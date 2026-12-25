@@ -31,18 +31,8 @@ const snowPic = () => pic(256, 336, (c, w, h) => {
   const snow = c.createLinearGradient(0, 200, 0, h); snow.addColorStop(0, '#dfe9fb'); snow.addColorStop(1, '#f7faff'); c.fillStyle = snow; c.fillRect(0, 206, w, h);
   c.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 60; i++) { c.beginPath(); c.arc((i * 73) % w, (i * 131) % h, 1.4 + (i % 3), 0, 7); c.fill(); }
 });
-// 문 너머: 내 집 거실 (노란 벽 · 액자 · 스탠드 · 안락의자 · 러그)
-const homePic = () => pic(168, 336, (c, w, h) => {
-  const wall = c.createLinearGradient(0, 0, 0, h); wall.addColorStop(0, '#ffe6b0'); wall.addColorStop(1, '#ffd79a'); c.fillStyle = wall; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#cf935a'; c.beginPath(); c.moveTo(0, h); c.lineTo(0, 250); c.lineTo(22, 216); c.lineTo(146, 216); c.lineTo(w, 250); c.lineTo(w, h); c.fill();
-  c.strokeStyle = 'rgba(130,78,38,.32)'; c.lineWidth = 2; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(84 + i * 14, 216); c.lineTo(84 + i * 34, h); c.stroke(); }
-  c.fillStyle = 'rgba(208,150,90,.35)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(22, 34); c.lineTo(22, 216); c.lineTo(0, 250); c.fill(); c.beginPath(); c.moveTo(w, 0); c.lineTo(146, 34); c.lineTo(146, 216); c.lineTo(w, 250); c.fill();
-  c.fillStyle = '#8fb9ac'; c.beginPath(); c.ellipse(84, 262, 56, 15, 0, 0, 7); c.fill(); c.fillStyle = '#b9d6cc'; c.beginPath(); c.ellipse(84, 262, 42, 10, 0, 0, 7); c.fill();
-  c.fillStyle = '#a8713f'; c.fillRect(34, 92, 40, 32); c.fillStyle = '#fff6e2'; c.fillRect(37, 95, 34, 26); c.fillStyle = '#e0533c'; c.beginPath(); c.arc(52, 106, 8, 0, 7); c.fill(); c.fillStyle = '#a8713f'; c.fillRect(57, 111, 8, 4);
-  c.fillStyle = '#5f8fc2'; c.beginPath(); c.roundRect(36, 172, 52, 42, 12); c.fill(); c.fillStyle = '#78a6d6'; c.beginPath(); c.roundRect(32, 198, 60, 30, 10); c.fill(); c.fillStyle = '#ffd98a'; c.beginPath(); c.roundRect(50, 186, 22, 18, 5); c.fill();
-  c.fillStyle = '#8a5f3a'; c.fillRect(119, 158, 4, 66); c.fillStyle = '#fff3c8'; c.beginPath(); c.moveTo(108, 160); c.lineTo(134, 160); c.lineTo(128, 132); c.lineTo(114, 132); c.fill();
-  const glow = c.createRadialGradient(121, 150, 4, 110, 150, 150); glow.addColorStop(0, 'rgba(255,255,232,.95)'); glow.addColorStop(0.2, 'rgba(255,244,200,.6)'); glow.addColorStop(1, 'rgba(255,236,180,0)'); c.fillStyle = glow; c.fillRect(0, 0, w, h);
-});
+// 문 너머: 내 집 = 그림 없이 노란 빛만 (12/25 사용자: 거실 그림이 몰입을 깸) — 화면을 덮는 빛(home.css .hm-fade.warm)과 같은 색
+const homePic = () => pic(64, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fbdca2'); g.addColorStop(0.55, '#fde3b0'); g.addColorStop(1, '#f6cf90'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
 // 문 너머: 부동산 사무실 (열쇠 판 · 집 그림 · 책상과 스탠드)
 const officePic = () => pic(168, 336, (c, w, h) => {
   const wall = c.createLinearGradient(0, 0, 0, h); wall.addColorStop(0, '#ffedc2'); wall.addColorStop(1, '#ffdca2'); c.fillStyle = wall; c.fillRect(0, 0, w, h);

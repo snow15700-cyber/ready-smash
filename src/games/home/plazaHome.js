@@ -410,7 +410,7 @@ function villageHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const NEAR_TXT = { get out() { return mode === 'model' ? '🏢 부동산으로 돌아가기' : '🚪 문 열고 나가기'; }, in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 function setNear(k) {
   nearK = k; if (k === 'sh:furn') view?.prepStore(); // 🛋️ 문 앞에 서면 가게 안을 미리 준비
   const b = cover?.querySelector('.hm-near'); if (!b) return;
@@ -470,7 +470,7 @@ const FURN_NAME = (id) => { const f = FURNITURE.find((q) => q.id === id); return
 async function openShop(k, id) {
   const ok = () => outNow() || (k === 'furn' && inHome && !moving && !swapping && !!view?.inStore());
   if (shop || shopBusy || !ok()) return;
-  shopBusy = true; closePhoto(); const fx = k === 'real' ? view.shopFx() : null; if (!fx) playUI('click'); // 🎬 부동산 = 누르는 순간 문이 열림 (cutscene.md 4-3장)
+  shopBusy = true; closePhoto(); if (k !== 'real' || !view.shopFx()) playUI('click'); // 🎬 부동산 = 누르는 순간 문이 열림 (cutscene.md 4-3장)
   const v = view, [m] = await Promise.all([(k === 'furn' ? import('./furnShop.js') : import('./realEstate.js')).catch(() => null), k === 'real' && account.loggedIn && !account.home ? loadHome().catch(() => {}) : 0]);
   shopBusy = false;
   if (!m) { v?.shopShut(); hud.toast('가게를 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
@@ -479,7 +479,7 @@ async function openShop(k, id) {
   const knew = !!account.home, was = account.home?.house;
   shop = m.closeRealty;
   m.openRealty(id, {
-    fx, visit: (q) => { shop = null; v.shopShut(); visitFromShop(q); },
+    visit: (q) => { shop = null; v.shopShut(); visitFromShop(q); },
     onClose: () => { shop = null; v.shopShut(); if (knew && account.home?.house && account.home.house !== was) moveIn(); }, // 🚚 집을 샀음 → 창을 닫으면 새 집으로
   });
 }
@@ -671,7 +671,7 @@ setInterval(() => { if (inHome && vill && !document.hidden) renderWho(); }, 1000
 function outUI() {
   const on = !!view?.isOut(), st = !!view?.inStore();
   cover.classList.toggle('outside', on || st); cover.classList.toggle('in-store', st);
-  cover.classList.toggle('can-out', on || st || !!view?.canOut());
+  cover.classList.toggle('can-out', on || st || (mode !== 'model' && !!view?.canOut()));
   cover.querySelector('.hm-out').textContent = on ? '🏠 집으로' : '🏘️ 마을로 나가기';
   setHelp();
 }
@@ -691,19 +691,19 @@ function villClose(quiet = false) {
   if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(null);
   plazaApi.sendInfo?.();
 }
-// 🎬 가게 문·우리 집 현관·가구점 계단 (cutscene.md): 5분 안에 같은 쪽으로 또 지나가면 절반 길이 · 기기의 '애니메이션 끄기' 설정은 따르지 않음(12/25 사용자 확정)
-const DOOR_AGAIN = 5 * 60000, doorSeen = {};
+// 🎬 가게 문·우리 집 현관·가구점 계단 (cutscene.md): 기기의 '애니메이션 끄기' 설정은 따르지 않음(12/25 사용자 확정)
 const LIGHT = { store: 'warm', in: 'warm', 'store-out': 'snow', out: 'snow', up: 'soft', dn: 'soft' }; // 화면을 덮는 빛 (home.css .hm-fade)
 async function swapDoor(way) {
   if (swapping || moving || !view || !inHome || view.deco.editing) return;
+  if (way === 'out' && mode === 'model') { exitHere(); return; } // 🏡 구경하는 집은 밖이 없음 → 바로 부동산 (12/25 사용자)
   closePhoto();
   swapping = true;
   const v = view, fade = cover.querySelector('.hm-fade'); let hello = false;
-  const q = performance.now() - (doorSeen[way] ?? -1e9) < DOOR_AGAIN ? 0.5 : 1; let why = '', ok = true;
+  let why = '', ok = true;
   const lit = (ms, on) => { fade.style.transitionDuration = ms + 'ms'; fade.classList.toggle('on', on); };
   fade.className = 'hm-fade'; fade.style.transitionDuration = '';
-  doorSeen[way] = performance.now(); fade.classList.add(LIGHT[way]); cover.classList.add('door-cut');
-  why = await v.doorGone(way, { q, light: (ms) => lit(ms, true) });
+  fade.classList.add(LIGHT[way]); cover.classList.add('door-cut');
+  why = await v.doorGone(way, { light: (ms) => lit(ms, true) });
   if (why === 'far') { lit(240, true); await wait(260); why = 'done'; } // 문에서 먼 곳에서 단추를 누름
   else if (why === 'skip' || why === 'late') { lit(120, true); await wait(130); }
   if (view === v && !moving) { // moving = ⚡ 연출 도중 빠른 매치가 화면을 가져감
@@ -714,8 +714,8 @@ async function swapDoor(way) {
     outUI();
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); // 처음 나갈 때 그림 준비를 막 뒤에서
   }
-  const play = why === 'done' && ok && view === v && !moving, come = play ? v.doorCome(way, { q }) : v.doorEnd();
-  lit(play ? 340 * q : 160, false); if (hello && view === v) v.storeHello();
+  const play = why === 'done' && ok && view === v && !moving, come = play ? v.doorCome(way, {}) : v.doorEnd();
+  lit(play ? 340 : 160, false); if (hello && view === v) v.storeHello();
   await come; cover.classList.remove('door-cut');
   swapping = false;
 }
@@ -744,7 +744,7 @@ function setHelp(editing = false) {
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E · 🕺 G 춤추기')
     : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요 · 🚗 주차장의 차도 타 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요 · 🚗 주차장의 차도 타 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
-    : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 마을로');
+    : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : `끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 ${mode === 'model' ? '부동산으로' : '마을로'}`);
 }
 
 // 집에서 놓인 가구를 누름 (꾸미기 아닐 때) → true면 걷지 않음
@@ -1742,7 +1742,7 @@ async function goBack() {
     return;
   }
   if (b.m === 'walk' || (b.m !== 'model' && account.home?.house)) await enter(); else await visit(b.m === 'model' ? b.id : HOUSE_PLANS[0].id);
-  if (b.out && inHome && mode !== 'walk' && !moving && view?.canOut()) swapDoor('out');
+  if (b.out && inHome && mode === 'own' && !moving && view?.canOut()) swapDoor('out');
 }
 // 지금 자리로 돌아올 표 { m, id, out, n 마을 번호, at 쉼터에 있었으면 그 자리 }
 const backTicket = () => {

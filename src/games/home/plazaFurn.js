@@ -11,7 +11,8 @@ let mod = null, req = null;
 const load = () => (req ||= import('./furnShop.js').catch((e) => { req = null; throw e; })); // 누르는 순간부터 받기 시작 (걸어가는 동안)
 async function open(id) {
   try { mod ||= await load(); await doorReady(); } catch { hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
-  mod.openFurnShop(typeof id === 'string' ? id : undefined, { fx: openDoor('furniture'), onClose: closeDoor }); // 🎬 문이 열리며 창이 뜸
+  openDoor('furniture'); // 🎬 문이 열리는 동시에 창이 뜸 (cutscene.md 4-3장)
+  mod.openFurnShop(typeof id === 'string' ? id : undefined, { onClose: closeDoor });
 }
 registerAddon({
   id: 'furnshop',

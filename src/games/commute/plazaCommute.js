@@ -27,12 +27,11 @@ export const UNTIL09_URL = '/until09/';
 let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
 let unguard = null; // 🚪 안 열릴 때 빠져나오기 (ui/frameGuard.js, HANDOVER E-06)
 
-// 🎬 '지각이다!' (lateCut.js, cutscene.md 4-4장): late = 지금 연출 { frame, cut, dispose } — 그동안 09시는 안 보이는 덮개 안에서 준비하고 쉼(smash-link.js rest)
-let late = null, lateLib = null, lateMod = null, lateAt = -9e9, reveal = null;
-const LATE_AGAIN = 5 * 60000; // 5분 안에 또 가면 짧게
+// 🎬 '지각이다!' (lateCut.js, cutscene.md 4-4장): late = 지금 연출 { frame, cut, dispose } — 09시는 연출의 줄무늬가 화면을 다 덮은 뒤 그 뒤에서 불러옴
+let late = null, lateLib = null, lateMod = null, reveal = null, fetched = false;
 const loadLate = () => (lateLib ||= import('./lateCut.js').then((m) => (lateMod = m)).catch((e) => { lateLib = null; throw e; }));
 
-function open(hide = false) { // hide = 연출이 끝날 때까지 안 보이게 불러옴 → reveal()로 보임
+function open(hide = false) { // hide = 연출의 줄무늬 뒤에서 불러옴 → 다 그려지면 reveal()
   if (cover) return;
   cover = document.createElement('div');
   cover.id = 'commute-cover';
@@ -62,15 +61,16 @@ function open(hide = false) { // hide = 연출이 끝날 때까지 안 보이게
     requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
     document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
   };
-  if (hide) { cover.style.pointerEvents = 'none'; reveal = show; } else show();
+  if (hide) { Object.assign(cover.style, { pointerEvents: 'none', transition: 'none', opacity: '1' }); document.body.classList.add('cover-on'); reveal = show; } else show();
 }
 function close(msg = '🏓 광장으로 돌아왔어요') {
+  if (late) { lateOff(true); msg = ''; } // 09시를 불러오는 동안 빠른 매치가 잡힘
   if (!cover) return;
   const c = cover;
   cover = null; reveal = null;
   unguard?.(); unguard = null;
   document.body.classList.remove('cover-on', 'story-on');
-  c.style.opacity = '0';
+  c.style.transition = 'opacity .35s ease-out'; c.style.opacity = '0';
   setTimeout(() => c.remove(), 350);
   plazaApi.sendInfo?.();
   if (msg) hud.toast(msg, msg.length > 14 ? 2600 : 1400);
@@ -79,7 +79,15 @@ function close(msg = '🏓 광장으로 돌아왔어요') {
 addEventListener('message', (e) => {
   if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '⚡ 빠른 매치로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
 });
-const lateOff = (now) => { late?.dispose(now); late = null; setTimeout(() => { if (!late) document.body.classList.remove('trip-on'); }, cover ? 360 : 0); }; // 덮개가 다 나타난 뒤에 광장 단추를 되돌림
+const lateOff = (now) => { late?.dispose(now); late = null; if (!cover) plazaApi.sendInfo?.(); setTimeout(() => { if (!late) document.body.classList.remove('trip-on'); }, cover ? 620 : 0); }; // 줄무늬가 다 걷힌 뒤에 광장 단추를 되돌림
+const myCar = () => { const own = account.cmSave?.cars, mine = account.home?.car; return mine && (!own || own.includes(mine)) ? mine : 'roadster'; };
+// 걸어가는 동안 미리: 연출 코드·차·캐릭터 + 09시 파일 받아 두기 (받기만 하고 실행은 안 함 = 화면이 안 멈춤)
+function prepGo() {
+  loadLate().then((m) => m.prepLate({ car: myCar(), look: myEquip() })).catch((e) => console.warn('[출근길] 준비', e));
+  if (fetched) return; fetched = true;
+  fetch(UNTIL09_URL).then((r) => r.text()).then((t) => { const at = new URL(UNTIL09_URL, location.href); for (const [, u] of t.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^":]+\.(?:js|css)[^"]*)"/g)) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: new URL(u, at).href })); }).catch(() => { fetched = false; });
+}
+const click = () => { prepGo(); plazaApi.walkNear(PARKING.gate, go); };
 async function go() {
   if (cover || late) return;
   const view = plazaApi.view, was = plazaApi.pos?.();
@@ -88,12 +96,11 @@ async function go() {
   const p = plazaApi.pos?.(); if (was && p && Math.hypot(p[0] - was[0], p[1] - was[1]) > 1.5) return; // 기다리는 사이 다른 데로 감
   if (!lib || document.hidden) { hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200); open(); return; }
   if (plazaApi.seat?.()) plazaApi.unseat?.();
-  const short = performance.now() - lateAt < LATE_AGAIN, own = account.cmSave?.cars, mine = account.home?.car, car = mine && (!own || own.includes(mine)) ? mine : 'roadster';
   try {
-    open(true); const f = cover.querySelector('iframe');
     document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
-    late = lib.lateCut({ car, look: myEquip(), short, ready: () => { try { return !!f.contentWindow.Smash?.warm; } catch { return false; } },
-      onEnd: (why) => { if (why === 'cut') { lateOff(true); return; } lateAt = performance.now(); reveal?.(); lateOff(); } });
+    late = lib.lateCut({ car: myCar(), look: myEquip(), load: () => open(true), ready: () => { try { return !!cover.querySelector('iframe').contentWindow.Smash?.warm; } catch { return false; } },
+      onEnd: (why) => { if (why === 'cut') { lateOff(true); return; } reveal?.(); lateOff(); } });
+    plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
   } catch (e) { console.error(e); lateOff(); if (cover) reveal?.(); else open(); } // 연출을 못 만들면 바로 09시
 }
 
@@ -316,11 +323,11 @@ function frame() {
 registerAddon({
   id: 'commute',
   key: 'cm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 09시 게임 하는 중
-  state: () => (cover ? 1 : null),
+  state: () => (cover || late ? 1 : null),
   clean: (v) => (v === 1 ? 1 : null),
   msgKind: 'cm', // 53: 광장 소식 (처음 클리어 · 무한 신기록)
   onMsg: onNews,
-  spots: { parking: () => { loadLate().catch(() => {}); plazaApi.walkNear(PARKING.gate, go); } }, // 걸어가는 동안 연출 코드를 받아 둠
+  spots: { parking: click },
   takesOver: () => !!late, noWalk: () => !!late,
   yieldTo: () => { if (!late) return; late.cut(); close(''); }, // ⚡ 연출 중에 빠른 매치가 잡힘 → 09시를 안 열고 경기로
   frame,
@@ -348,7 +355,6 @@ function shareNews(r) {
 let shapeKey = '', shapeP = null; // 🧑‍✈️ 차에 태울 내 캐릭터 모양 (commute/driver.md) — 꾸미기가 같으면 다시 안 뽑음
 window.smashCommute = {
   who,
-  waiting: () => !!late, // 🎬 연출이 끝나기를 기다리는 중 (09시는 첫 그림만 그려 두고 쉼)
   xmas: SEASON_XMAS,
   driverShape() {
     const eq = myEquip(), k = JSON.stringify([eq.body, eq.head, eq.face, eq.acc]);
@@ -395,4 +401,4 @@ function newsText(nick, m) {
   return null;
 }
 
-export const commuteDebug = { get late() { return late; }, get roof() { return roof; }, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };
+export const commuteDebug = { get late() { return late; }, get roof() { return roof; }, click, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

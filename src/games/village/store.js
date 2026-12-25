@@ -12,9 +12,9 @@ import { WALLPAPERS, FLOORS as FLOOR_ITEMS } from '../home/surfaces.js';
 import { THEMES, FLOORS, DESK_ROOM } from './storeRooms.js';
 import { makeClerk } from './clerk.js';
 
-export const STORE_X = 6, STORE_Z = 4.5; // 안 크기 12 × 9m
+export const STORE_X = 7.5, STORE_Z = 5.7; // 안 크기 15 × 11.4m (12/25 사용자: 12 × 9에서 넓힘)
 export const STORE_SPEED = 4.2, FLOOR_DX = 40; // 걷기 m/s · 👥 소식에 실을 때 층마다 x에 더하는 거리 (층 번호를 따로 안 보냄)
-const AISLE = 1, Z0 = -3.4, Z1 = -0.4, Y = 0.05, T = 0.08, PART = 3.4, PART_H = 2; // 통로 반 폭 · 계단(뒤 → 앞) · 바닥 윗면 · 칸막이 반 두께·길이·높이
+const AISLE = 1, Z0 = -4.4, Z1 = -1.4, Y = 0.05, T = 0.08, PART = 4.3, PART_H = 2; // 통로 반 폭 · 계단(뒤 → 앞) · 바닥 윗면 · 칸막이 반 두께·길이·높이
 const byId = Object.fromEntries(FURNITURE.map((f) => [f.id, f])), surf = Object.fromEntries([...WALLPAPERS, ...FLOOR_ITEMS].map((s) => [s.id, s]));
 const F = "Jua, 'Pretendard Variable', sans-serif", won = (n) => n.toLocaleString('ko-KR');
 export const furnName = (id) => (byId[id]?.name || surf[id]?.name || '').replace(/ · .*/, '');
@@ -73,7 +73,7 @@ export function createStore(o) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#5b6c9c');
   scene.add(new THREE.HemisphereLight('#fff6e6', '#c9a07a', 1.55));
   const sun = new THREE.DirectionalLight('#fff0d8', 1.85); sun.position.set(-4.5, 14, 8.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035; sun.shadow.autoUpdate = false;
-  Object.assign(sun.shadow.camera, { left: -8.5, right: 8.5, top: 8.5, bottom: -8.5, near: 1, far: 32 }); scene.add(sun);
+  Object.assign(sun.shadow.camera, { left: -10.6, right: 10.6, top: 10.6, bottom: -10.6, near: 1, far: 36 }); scene.add(sun);
   let ground; { const t = canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 50, 128, 128, 128); r.addColorStop(0, '#c2cde6'); r.addColorStop(0.45, 'rgba(158,174,212,.8)'); r.addColorStop(1, 'rgba(91,108,156,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }); const m = ground = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = -0.3; m.renderOrder = -1; scene.add(m); } // 가게 둘레 눈밭
   const built = []; let at = -1, cur = null, dirty = true;
 
@@ -84,12 +84,12 @@ export function createStore(o) {
     const kit = houseKit({ deco: [...S, hall] }), root = new THREE.Group(); root.add(kit.root); root.visible = false; scene.add(root);
     const items = [], ticks = [];
     kit.room('a', -X, -Z, -AISLE, 0, { seed: 3 }).room('b', AISLE, -Z, X, 0, { seed: 5 }).room('c', -X, 0, -AISLE, Z, { seed: 7 }).room('d', AISLE, 0, X, Z, { seed: 9 });
-    kit.room('통로', -AISLE, Z1, AISLE, Z, { seed: 11 }).room('', -AISLE, -Z, AISLE, Z0, { seed: 13 }); // 계단 자리(−3.4 ~ −0.4)는 비움
+    kit.room('통로', -AISLE, Z1, AISLE, Z, { seed: 11 }).room('', -AISLE, -Z, AISLE, Z0, { seed: 13 }); // 계단 자리(Z0 ~ Z1)는 비움
     // 벽: 뒤 셋 · 옆 둘씩 · 앞(문·창) · 칸막이
     const W = [], wall = (a, b, h = {}, out = null) => { const i = kit.walls.length, before = new Set(kit.root.children); kit.wall(a, b, h); const w = kit.walls[i]; W.push({ w, out, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a, b, k: 1, mats: [], extra: [], base: kit.root.children.filter((q) => !before.has(q) && q !== w.mesh && q !== w.mesh.userData.trim) }); return W.at(-1); };
     const back = [wall([-X, -Z], [-AISLE, -Z], {}, [0, -1]), wall([AISLE, -Z], [X, -Z], {}, [0, -1])], mid = wall([-AISLE, -Z], [AISLE, -Z], {}, [0, -1]);
     const side = [wall([-X, 0], [-X, -Z], {}, [-1, 0]), wall([X, -Z], [X, 0], {}, [1, 0]), wall([-X, Z], [-X, 0], {}, [-1, 0]), wall([X, 0], [X, Z], {}, [1, 0])];
-    const win = [{ k: 'win', u: 2.5, w: 2.6, y0: 0.95, y1: 2.15, cols: 3, rows: 1 }];
+    const win = [{ k: 'win', u: 3.25, w: 3.2, y0: 0.95, y1: 2.15, cols: 3, rows: 1 }];
     const f1 = wall([-AISLE, Z], [-X, Z], { holes: win }, [0, 1]), f2 = wall([X, Z], [AISLE, Z], { holes: win }, [0, 1]), f3 = wall([AISLE, Z], [-AISLE, Z], { holes: n ? [{ k: 'win', u: 1, w: 1.1, y0: 0.95, y1: 2.15, cols: 1, rows: 1 }] : [{ k: 'door', u: 1, w: 1.5, h: 2.1 }] }, [0, 1]);
     const part = [wall([-X, 0], [-X + PART, 0], { h: PART_H, both: true }), wall([X - PART, 0], [X, 0], { h: PART_H, both: true })];
     setGrid(kit, false);
@@ -115,7 +115,7 @@ export function createStore(o) {
     }
     const still = new THREE.Group(); root.add(still); let clerk = null, bub = null, bubT = -9;
     D.rooms.forEach((k, q) => {
-      const r = rooms[q], u0 = q < 2 ? 2.5 : 1.7;
+      const r = rooms[q], u0 = q < 2 ? 3.2 : 2.15;
       if (r) { const p = place(q, u0, 0), s = sign(r.name, 1.15 + r.name.length * 0.1, 0.36, { sub: '', size: 0.6, bg: r.lim ? '#3f78b8' : '#7a4a2c' }); s.position.set(p.x, q < 2 ? 2.34 : PART_H + 0.16, q < 2 ? p.z + 0.03 : 0); root.add(s); if (q < 2) back[q].extra.push(s); else part[q - 2].extra.push(s); }
       if (k === 'desk') counter(q); else if (r) for (const e of r.items) { const g = put(q, e); if (g) still.add(g); } else soon(q);
     });
@@ -123,9 +123,9 @@ export function createStore(o) {
     function counter(q) {
       const put1 = (id, w, x, y, z, ry, mesh) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; rbox(g, 0.66, 0.6, 0.05, toon(COL.trim), 0, 0, 0.025, 0.02); mesh(g); root.add(g); bake(g); w.extra.push(g);
         const hx = abs(cos(ry)) * 0.33 + 0.04, hz = abs(sin(ry)) * 0.33 + 0.04; items.push({ id, key: 'it:' + id, wall: w, box: new THREE.Box3(new THREE.Vector3(x - hx, y - 0.3, z - hz), new THREE.Vector3(x + hx, y + 0.3, z + hz)), top: y + 0.22, x, z, face: [sin(ry), cos(ry)], soft: 0.3 }); };
-      WALLPAPERS.forEach((w, i) => { const p = place(q, 0.5 + (i % 4) * 0.8, 0); put1(w.id, part[q - 2], p.x, i < 4 ? 1.58 : 0.86, p.z, 0, (g) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.52), wallpaperMat(w.id)), uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.58, uv.getY(k) * 0.52); m.position.z = 0.053; g.add(m); }); });
-      FLOOR_ITEMS.forEach((f, i) => { const p = place(q, 0, 1.0 + (i % 3) * 0.85, PI / 2); put1(f.id, side[q], p.x, i < 3 ? 1.58 : 0.86, p.z, p.ry, (g) => { const h = new THREE.Group(); floorRect(h, -0.29, -0.25, 0.29, 0.25, { seed: 4 + i }, f.id); h.rotation.x = PI / 2; h.position.z = 0.03; h.traverse((m) => { m.userData.live = true; }); g.add(h); }); });
-      const c = place(q, 3.0, 2.0), wd = toon(0xb9804e), dk = toon(0x8f5b36), g = new THREE.Group(); g.position.set(c.x, Y, c.z); still.add(g);
+      WALLPAPERS.forEach((w, i) => { const p = place(q, 0.65 + (i % 4) * 1, 0); put1(w.id, part[q - 2], p.x, i < 4 ? 1.58 : 0.86, p.z, 0, (g) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.52), wallpaperMat(w.id)), uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.58, uv.getY(k) * 0.52); m.position.z = 0.053; g.add(m); }); });
+      FLOOR_ITEMS.forEach((f, i) => { const p = place(q, 0, 1.4 + (i % 3) * 1.1, PI / 2); put1(f.id, side[q], p.x, i < 3 ? 1.58 : 0.86, p.z, p.ry, (g) => { const h = new THREE.Group(); floorRect(h, -0.29, -0.25, 0.29, 0.25, { seed: 4 + i }, f.id); h.rotation.x = PI / 2; h.position.z = 0.03; h.traverse((m) => { m.userData.live = true; }); g.add(h); }); });
+      const c = place(q, 3.9, 2.6), wd = toon(0xb9804e), dk = toon(0x8f5b36), g = new THREE.Group(); g.position.set(c.x, Y, c.z); still.add(g);
       rbox(g, 0.62, 0.84, 2.1, toon(0x59b0a4), 0, 0.42, 0, 0.03); rbox(g, 0.78, 0.07, 2.28, wd, 0, 0.875, 0, 0.03); rbox(g, 0.7, 0.1, 2.16, dk, 0, 0.05, 0, 0.02);
       const s = q & 1 ? -1 : 1; for (let i = 0; i < 3; i++) rbox(g, 0.03, 0.5, 0.56, toon(0xe9f3ec), s * 0.315, 0.46, -0.66 + i * 0.66, 0.02);
       rbox(g, 0.36, 0.2, 0.42, toon(0xe0333c), 0, 1.01, -0.5, 0.05); const sc = rbox(g, 0.05, 0.22, 0.34, toon(0x2f3a5c), -s * 0.02, 1.2, -0.5, 0.02); sc.rotation.z = s * 0.25; rbox(g, 0.4, 0.05, 0.46, toon(0x9c2027), 0, 0.935, -0.5, 0.02); // 금전 등록기
@@ -145,14 +145,14 @@ export function createStore(o) {
         prof.forEach(([r, y, k], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * PI * 2, e = 4, c = cos(a), s = sin(a), R = r / ((abs(c) ** e + abs(s) ** e) ** (1 / e)), f = 1 + (j > 3 ? (j - 3) * 0.028 * sin(a * 11 + u) : 0); pos.push(c * R * f * w / 2, y + (j === 5 ? 0.025 * abs(sin(a * 5.5)) : 0), s * R * f * d / 2); } });
         for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); }
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const o2 = new THREE.Mesh(geo, m); o2.position.set(p.x, Y, p.z); o2.rotation.y = p.ry; o2.castShadow = true; g.add(o2); const r = max(w, d) / 2; kit.blocks.push([p.x - r + 0.05, p.z - r + 0.05, p.x + r - 0.05, p.z + r - 0.05]); };
-      drape(1.1, 0.75, 1.5, 0.9, 0.95, 0, cloth[0]); drape(0.6, 2.4, 0.8, 0.9, 1.35, 0.1, cloth[1]); drape(2.6, 0.65, 0.8, 0.75, 1.6, 0.08, cloth[1]); drape(2.05, 2.35, 1.1, 1.1, 0.6, 0.3, cloth[0]);
+      drape(1.3, 0.75, 1.5, 0.9, 0.95, 0, cloth[0]); drape(0.6, 3.0, 0.8, 0.9, 1.35, 0.1, cloth[1]); drape(3.4, 0.65, 0.8, 0.75, 1.6, 0.08, cloth[1]); drape(2.7, 3.0, 1.1, 1.1, 0.6, 0.3, cloth[0]);
       const box = (u, v, s, y, ry) => { const p = place(q, u, v, ry), b = new THREE.Group(); b.position.set(p.x, Y + y, p.z); b.rotation.y = p.ry; rbox(b, s, s * 0.8, s, toon(0xd9a86c), 0, s * 0.4, 0, 0.015); rbox(b, s * 0.18, s * 0.81, s * 1.01, toon(0xf2d9a8), 0, s * 0.405, 0, 0.005); g.add(b); if (!y) kit.blocks.push([p.x - s / 2, p.z - s / 2, p.x + s / 2, p.z + s / 2]); };
-      box(0.6, 3.7, 0.62, 0, 0.2); box(0.62, 3.68, 0.42, 0.5, -0.3); box(1.35, 3.8, 0.5, 0, -0.15);
-      const p = place(q, 3.75, 1.5, PI / 2 * 0.72), b = new THREE.Group(), wd = toon(0xb9804e); b.position.set(p.x, Y, p.z); b.rotation.y = p.ry; root.add(b);
+      box(0.6, 4.8, 0.62, 0, 0.2); box(0.62, 4.78, 0.42, 0.5, -0.3); box(1.4, 4.9, 0.5, 0, -0.15);
+      const p = place(q, 4.9, 2.0, PI / 2 * 0.72), b = new THREE.Group(), wd = toon(0xb9804e); b.position.set(p.x, Y, p.z); b.rotation.y = p.ry; root.add(b);
       for (const s of [-1, 1]) { rbox(b, 0.05, 1.5, 0.05, wd, s * 0.52, 0.75, 0, 0.012); rbox(b, 0.05, 1.4, 0.05, wd, s * 0.52, 0.68, -0.28, 0.012).rotation.x = 0.36; } const s = sign('다음 테마 준비 중', 1.25, 0.62, { sub: '어떤 방이 될까요?', bg: '#3f8f86', size: 0.34 }); s.position.set(0, 1.12, 0.04); b.add(s); kit.blocks.push([p.x - 0.42, p.z - 0.42, p.x + 0.42, p.z + 0.42]);
-      for (const [i, c] of [0xe0333c, 0x3f6fb5, 0xffd23f].entries()) { const k = place(q, 3.0 + i * 0.27, 0.3 + (i % 2) * 0.12), can = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 18), toon(0xcfd6e2)), pt = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.01, 18), toon(c)); can.position.set(k.x, Y + 0.1, k.z); pt.position.set(k.x, Y + 0.205, k.z); can.castShadow = true; g.add(can, pt); }
+      for (const [i, c] of [0xe0333c, 0x3f6fb5, 0xffd23f].entries()) { const k = place(q, 4.0 + i * 0.27, 0.3 + (i % 2) * 0.12), can = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 18), toon(0xcfd6e2)), pt = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.01, 18), toon(c)); can.position.set(k.x, Y + 0.1, k.z); pt.position.set(k.x, Y + 0.205, k.z); can.castShadow = true; g.add(can, pt); }
     }
-    // 계단: 올라가는 층 = 앞(z −0.4)에서 뒤로 13칸 · 내려가는 층 = 바닥 구멍 + 난간
+    // 계단: 올라가는 층 = 앞(Z1)에서 뒤로 13칸 · 내려가는 층 = 바닥 구멍 + 난간
     const wood = toon(0xc98f5c), wood2 = toon(0xa86f42), cream = toon(COL.trim), st = new THREE.Group(); still.add(st);
     const SN = 13, dz = (Z1 - Z0) / SN, dy = WALL_H / SN, rail = (x, z0, y0, z1, y1) => { const L = hypot(z1 - z0, y1 - y0), m = rbox(st, 0.07, 0.07, L + 0.06, wood2, x, (y0 + y1) / 2, (z0 + z1) / 2, 0.03); m.rotation.x = Math.atan2(-(y1 - y0), z1 - z0); };
     const post = (x, z, y0, h) => rbox(st, 0.05, h, 0.05, cream, x, y0 + h / 2, z, 0.012), newel = (x, z, y0, h = 1.02) => { rbox(st, 0.12, h, 0.12, wood2, x, y0 + h / 2, z, 0.025); const b = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), wood); b.position.set(x, y0 + h + 0.05, z); b.castShadow = true; st.add(b); };
@@ -162,14 +162,17 @@ export function createStore(o) {
       for (const s of [-1, 1]) { newel(s * 0.9, Z1 + 0.04, Y); rail(s * 0.9, Z1 - dz * 0.5, dy + 0.9, Z0 + dz * 0.5, WALL_H + 0.88); }
       kit.blocks.push([-AISLE + 0.02, -STORE_Z, AISLE - 0.02, Z1 + 0.06]);
       items.push({ id: 'up', key: 'up', box: new THREE.Box3(new THREE.Vector3(-AISLE, 0, Z0), new THREE.Vector3(AISLE, 1.9, Z1)), top: 1.7, x: 0, z: Z1 + 0.1, face: [0, 1], nb: [-0.9, Z1, 0.9, Z1 + 0.9], soft: -0.1 });
-      const b = new THREE.Group(), next = FLOORS[n + 1].rooms.map((k) => THEMES[k]).filter(Boolean); b.position.set(1.32, Y, 0.62); b.rotation.y = -0.22; root.add(b); // 층 안내판
-      for (const s of [-1, 1]) rbox(b, 0.045, 1.42, 0.045, wood2, s * 0.43, 0.71, 0, 0.012); rbox(b, 1.0, 0.05, 0.34, wood2, 0, 0.05, 0, 0.015); const s1 = sign(`↑ ${FLOORS[n + 1].name}`, 0.98, 0.56, { sub: next.map((t) => t.name).join(' · '), bg: '#2f5aa8', size: 0.36 }); s1.position.set(0, 1.12, 0.03); b.add(s1); kit.blocks.push([0.98, 0.48, 1.68, 0.76]); bake(b);
+      const b = new THREE.Group(), next = FLOORS[n + 1].rooms.map((k) => THEMES[k]).filter(Boolean); b.position.set(1.32, Y, Z1 + 1.02); b.rotation.y = -0.22; root.add(b); // 층 안내판
+      for (const s of [-1, 1]) rbox(b, 0.045, 1.42, 0.045, wood2, s * 0.43, 0.71, 0, 0.012); rbox(b, 1.0, 0.05, 0.34, wood2, 0, 0.05, 0, 0.015); const s1 = sign(`↑ ${FLOORS[n + 1].name}`, 0.98, 0.56, { sub: next.map((t) => t.name).join(' · '), bg: '#2f5aa8', size: 0.36 }); s1.position.set(0, 1.12, 0.03); b.add(s1); kit.blocks.push([0.98, Z1 + 0.88, 1.68, Z1 + 1.16]); bake(b);
     }
     if (down) {
       for (let i = 0; i < 9; i++) { const z = Z0 + dz * (i + 0.5), y = -dy * (i + 1); rbox(st, AISLE * 2, 0.06, dz + 0.04, wood, 0, y, z, 0.012); rbox(st, AISLE * 2, dy, 0.03, cream, 0, y + dy / 2, z - dz / 2, 0); }
       for (const s of [-1, 1]) { rbox(st, 0.05, WALL_H * 0.75, Z1 - Z0, toon(0xe9d9bd), s * (AISLE + 0.02), -WALL_H * 0.375, (Z0 + Z1) / 2, 0); newel(s * AISLE, Z0, Y); newel(s * AISLE, Z1, Y); rail(s * AISLE, Z0, Y + 0.95, Z1, Y + 0.95); for (let z = Z0 + 0.3; z < Z1 - 0.1; z += 0.3) post(s * AISLE, z, Y, 0.93); kit.blocks.push(s < 0 ? [-AISLE - 0.02, Z0, -AISLE + 0.02, Z1] : [AISLE - 0.02, Z0, AISLE + 0.02, Z1]); }
       rbox(st, AISLE * 2, 0.07, 0.07, wood2, 0, Y + 0.95, Z1, 0.03); for (let x = -0.7; x < 0.8; x += 0.35) post(x, Z1, Y, 0.93); kit.blocks.push([-AISLE, Z1 - 0.02, AISLE, Z1 + 0.02]);
-      const dark = new THREE.Mesh(new THREE.PlaneGeometry(AISLE * 2, Z1 - Z0), new THREE.MeshBasicMaterial({ color: 0x5b4534 })); dark.rotation.x = -PI / 2; dark.position.set(0, -WALL_H * 0.72, (Z0 + Z1) / 2); root.add(dark);
+{ // 아래층은 그리지 않고 노란 빛만 (12/25 사용자): 아래로 갈수록 밝아지는 네 벽 + 바닥
+        const H = WALL_H * 0.72, g = new THREE.BoxGeometry(AISLE * 2 - 0.02, H, Z1 - Z0 - 0.02), n = g.attributes.position, c = new Float32Array(n.count * 3), lo = new THREE.Color(0xffe0a0), hi = new THREE.Color(0xe9c78c); g.setIndex([...g.index.array].filter((_, i) => i < 12 || i >= 18)); // 윗면은 뺌
+        for (let i = 0; i < n.count; i++) (n.getY(i) > 0 ? hi : lo).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); m.position.set(0, -H / 2, (Z0 + Z1) / 2); m.userData.live = true; root.add(m); }
       items.push({ id: 'dn', key: 'dn', box: new THREE.Box3(new THREE.Vector3(-AISLE, -1, Z0), new THREE.Vector3(AISLE, 0.9, Z1)), top: 1.2, x: 0, z: Z0 - 0.4, face: [0, -1], nb: [-0.7, -STORE_Z, 0.7, Z0], soft: 0 });
       const s1 = sign('↓ 1층 · 나가는 길', 1.3, 0.34, { bg: '#2f5aa8', size: 0.56 }); s1.position.set(0, 1.98, -STORE_Z + 0.03); root.add(s1); mid.extra.push(s1);
     } else { const s1 = sign('마을 가구점', 1.7, 0.42, { size: 0.62, bg: '#3f8f86' }); s1.position.set(0, 2.42, Z - 0.03); s1.rotation.y = PI; root.add(s1); f3.extra.push(s1); }
@@ -178,7 +181,7 @@ export function createStore(o) {
     // 천장 (1인칭일 때만): 계단 위는 뚫림 · 동그란 등
     const ceil = new THREE.Group(); ceil.visible = false; root.add(ceil); { const m = new THREE.MeshBasicMaterial({ color: 0xf3e6cd }), hole = up ? [Z0, Z1] : [0, 0], pl = (x0, z0, x1, z1) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), m); p.rotation.x = PI / 2; p.position.set((x0 + x1) / 2, WALL_H, (z0 + z1) / 2); ceil.add(p); };
       pl(-X, -Z, -AISLE, Z); pl(AISLE, -Z, X, Z); pl(-AISLE, hole[1], AISLE, Z); if (up) { const p = new THREE.Mesh(new THREE.BoxGeometry(AISLE * 2, 2.4, Z1 - Z0), new THREE.MeshBasicMaterial({ color: 0xfbf0db, side: THREE.BackSide })); p.position.set(0, WALL_H + 1.2, (Z0 + Z1) / 2); ceil.add(p); } else pl(-AISLE, -Z, AISLE, 0);
-      const l = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 24), new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), 9), M = new THREE.Matrix4(); [[-3.5, -2.2], [3.5, -2.2], [-3.5, 2.2], [3.5, 2.2], [-3.5, 0.6], [3.5, 0.6], [0, 1.2], [0, 3.2], [-3.5, -0.9]].forEach(([x, z], i) => l.setMatrixAt(i, M.makeTranslation(x, WALL_H - 0.04, z))); ceil.add(l); }
+      const l = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 24), new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), 9), M = new THREE.Matrix4(); [[-4.3, -3.8], [4.3, -3.8], [-4.3, 4.1], [4.3, 4.1], [-4.3, 1.5], [4.3, 1.5], [0, 1.2], [0, 3.9], [-4.3, -1.4]].forEach(([x, z], i) => l.setMatrixAt(i, M.makeTranslation(x, WALL_H - 0.04, z))); ceil.add(l); }
     // 벽마다 흐려질 재질 (벽지는 여러 벽이 같이 써서 복사)
     for (const w of W) { const own = new Map(); for (const g of [w.w.mesh, w.w.mesh.userData.trim, ...w.base]) g?.traverse((m) => { if (!m.isMesh) return; const f = (mt) => { if (!own.has(mt)) { const c = mt.clone(); c.userData.op = mt.opacity; c.userData.tr = mt.transparent; own.set(mt, c); } return own.get(mt); }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); }); w.mats = [...own.values()]; }
     const tags = items.filter((i) => i.key.startsWith('it:')).map((it) => ({ it, s: null, k: 0 }));

@@ -1,12 +1,17 @@
 /* 🎬 09시 '지각이다!' (src/games/commute/lateCut.js, docs/dev/cutscene.md 4-4장): 자명종 + 번쩍 줄무늬. transform·opacity만 = 09시를 불러오느라 화면이 바빠도 안 끊김 */
-#late-cut { position: fixed; inset: 0; z-index: 210; overflow: hidden; pointer-events: none; transition: opacity .26s linear .24s; }
-#late-cut.out { opacity: 0; } /* 뒤에서 09시가 다 나타난 다음 걷힘 */
+#late-cut { position: fixed; inset: 0; z-index: 210; overflow: hidden; pointer-events: none; }
+#late-cut.hold { pointer-events: auto; }
 .lc-clock { position: absolute; left: 50%; top: 4%; width: min(32vmin, 250px); margin-left: calc(min(32vmin, 250px) / -2); animation: lcPop .26s cubic-bezier(.3, 1.7, .5, 1) both; }
 .lc-clock svg { display: block; width: 100%; filter: drop-shadow(0 8px 14px rgba(20, 28, 50, .35)); animation: lcRing .09s linear infinite alternate; will-change: transform; }
 .lc-clock b { position: absolute; left: 0; right: 0; top: 55.7%; transform: translateY(-50%); text-align: center; font: 700 min(6.9vmin, 54px)/1 ui-monospace, 'SF Mono', Consolas, monospace; letter-spacing: -.04em; color: #ff5a3c; text-shadow: 0 0 14px rgba(255, 90, 60, .75); animation: lcBlink .36s steps(1) infinite; }
 .lc-clock i { font-style: normal; }
 .lc-say { position: absolute; left: 0; right: 0; top: calc(4% + min(29.5vmin, 230px)); text-align: center; font: 400 min(10vmin, 70px)/1.1 'Jua', var(--font-ui); color: #fff; -webkit-text-stroke: 10px #e0453a; paint-order: stroke fill; animation: lcSay .3s cubic-bezier(.3, 1.8, .5, 1) .16s both; }
 #late-cut.go .lc-clock, #late-cut.go .lc-say { animation: lcGone .24s ease-in forwards; }
+/* 줄무늬가 다 덮은 뒤 09시를 불러오는 동안: 자명종이 가운데서 다시 울림 (금방 뜨면 안 보임) */
+#late-cut.hold .lc-clock { z-index: 1; top: calc(50% - min(16vmin, 125px)); animation: lcPop .26s cubic-bezier(.3, 1.7, .5, 1) .22s both; }
+#late-cut.hold .lc-say { visibility: hidden; }
+#late-cut.out { pointer-events: none; }
+#late-cut.out .lc-clock { animation: lcGone .18s ease-in forwards; }
 .lc-ham { transform-box: view-box; transform-origin: 120px 50px; animation: lcHam .07s linear infinite alternate; }
 @keyframes lcPop { 0% { transform: scale(.2) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
 @keyframes lcRing { from { transform: rotate(-3.2deg); } to { transform: rotate(3.2deg); } }
@@ -19,5 +24,6 @@
 .lc-wipe i { position: absolute; left: 0; width: 100%; height: 13%; top: calc(var(--i) * 11.4%); background: linear-gradient(90deg, #ffb35c, #ffe3a6 30%, #fff6dd); transform: translateX(-104%) skewX(-24deg); will-change: transform; }
 .lc-wipe i:nth-child(3n) { background: linear-gradient(90deg, #ff9a52, #ffc978 40%, #ffeec6); }
 #late-cut.wipe .lc-wipe i { transition: transform .22s cubic-bezier(.4, 0, .7, 1) calc(var(--i) * 7ms); transform: translateX(0) scaleX(1.3) skewX(-24deg); }
+#late-cut.wipe.out .lc-wipe i { transition: transform .34s cubic-bezier(.5, 0, .8, .6) calc(var(--i) * 14ms); transform: translateX(125%) scaleX(1.3) skewX(-24deg); }
 #late-cut.wipe .lc-wipe i:nth-child(even) { transition-delay: calc(var(--i) * 7ms + 28ms); }
-@media (orientation: portrait) { .lc-clock { top: 15%; } .lc-say { top: calc(15% + min(29.5vmin, 230px)); } } /* 휴대폰 세로: ⚡ 빠른 매치 칸 아래로 */
+@media (orientation: portrait) { #late-cut:not(.hold) .lc-clock { top: 15%; } .lc-say { top: calc(15% + min(29.5vmin, 230px)); } } /* 휴대폰 세로: ⚡ 빠른 매치 칸 아래로 */

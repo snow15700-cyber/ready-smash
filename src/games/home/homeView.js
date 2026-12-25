@@ -21,7 +21,7 @@ import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
 import { createDoorCut } from '../village/doorCut.js';
-import { POP_MS, createShopDoor, popFrom } from '../village/shopDoor.js';
+import { createShopDoor } from '../village/shopDoor.js';
 import { createShelterTable } from '../village/shelterTable.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
@@ -594,7 +594,7 @@ export function createHomeView(canvas, o) {
   const doorCut = createDoorCut({ ren, camera });
   // 🏢 마을 부동산: 문이 열리며 창이 뜸 (village/shopDoor.js)
   const shopDoor = createShopDoor({ ren, camera }), realAt = () => { const s = SHOPS.real, dx = s.door[0]; return { kind: 'real', scene: village.scene, x: s.x + dx * Math.cos(s.rot), y: groundY(s.x, s.z), z: s.z - dx * Math.sin(s.rot), rot: s.rot }; };
-  const shopFx = () => { if (!out || !village) return null; const at = shopDoor.open(realAt()); return { pop: (el) => popFrom(el, at), lag: POP_MS }; };
+  const shopFx = () => { if (!out || !village) return false; shopDoor.open(realAt()); return true; };
   const leaf = []; door?.mesh.userData.trim.traverse((m) => { if (m.userData.leaf) leaf.push(m); }); // 진짜 현관문 (연출 동안 감춤)
   const homeRot = door ? Math.atan2(door.nx, door.nz) : 0;
   function homeDoor(kind) { // 🏠 내 집 현관: 'hin' 집 안에서 · 'hout' 마을에서 (겉모습은 가벼운 집 = 벽 바깥 면 기준)

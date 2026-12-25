@@ -151,7 +151,7 @@ function gameLoop() {
     if (dt > 0.1) dt = 0.1;
     statFrame(dt);   // 평균 FPS (관리자 통계)
 
-    if (window.Smash && Smash.rest()) { animationId = requestAnimationFrame(gameLoop); return; }   // 🎬 광장 '지각이다!' 연출이 끝나기를 기다림
+    if (window.Smash) Smash.drew();   // 🎬 광장 '지각이다!' 연출에 '다 그렸다' 알림
 
     if (storyFilm.tick(dt)) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
 
