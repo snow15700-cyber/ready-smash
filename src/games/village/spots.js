@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GOAL } from './puckSim.js';
 import { boothParts } from './clubStage.js';
-import { SPOTS, PARKING, STEP_H, LAKE_Y, pol, groundY, nearRoad } from './map.js';
+import { SPOTS, PARK_TT, PARKING, STEP_H, LAKE_Y, pol, groundY, nearRoad } from './map.js';
 
 const C = { snow: 0xffffff, snow2: 0xeaf0fa, wood: 0x8a5a3c, wood2: 0xa97650, wood3: 0xc08a5a, iron: 0x3a4350, stone: 0xa39c98, stone2: 0x8d8787, walk: 0xcfd3da, ice: 0xb7dff0, ice2: 0xe2f5fb, ice3: 0x8fc8e6, warm: 0xffd48a, warm2: 0xffbf6b, red: 0xd8483f, blue: 0x2f6fb5, yellow: 0xf2c14e, green: 0x4c8a68, black: 0x2b303b, orange: 0xf08a3c };
 const D = Math.PI / 180;
@@ -77,7 +77,7 @@ export function* buildSpots(P, boxes, puffs) {
 
   // 🏓 탁구 쉼터: 지붕 밑 탁구대 + 모닥불
   { const k = 'park', s = SPOTS.park; P.frame(s.x, 0, s.z, s.rot); P.box(k, 13, 0.08, 10, C.walk, 0, 0.03, 0);
-    const tx = -2.7, tz = 0.3; P.box(k, 2.74, 0.06, 1.52, C.blue, tx, 0.77, tz); for (const [w, d, x, z] of [[2.74, 0.04, 0, 0.74], [2.74, 0.04, 0, -0.74], [0.04, 1.52, 1.35, 0], [0.04, 1.52, -1.35, 0], [2.74, 0.02, 0, 0]]) P.box(k, w, 0.015, d, C.snow, tx + x, 0.805, tz + z);
+    const [tx, tz] = PARK_TT; P.box(k, 2.74, 0.06, 1.52, C.blue, tx, 0.77, tz); for (const [w, d, x, z] of [[2.74, 0.04, 0, 0.74], [2.74, 0.04, 0, -0.74], [0.04, 1.52, 1.35, 0], [0.04, 1.52, -1.35, 0], [2.74, 0.02, 0, 0]]) P.box(k, w, 0.015, d, C.snow, tx + x, 0.805, tz + z);
     P.box(k, 0.03, 0.15, 1.72, C.snow, tx, 0.88, tz); for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) P.box(k, 0.07, 0.75, 0.07, C.iron, tx + x, 0.38, tz + z); block(tx - 1.4, tx + 1.4, tz - 0.8, tz + 0.8);
     P.put(k, new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10), C.red, tx + 0.9, 0.83, tz + 0.35); P.box(k, 0.035, 0.03, 0.12, C.wood3, tx + 0.9, 0.83, tz + 0.5); P.put(k, ball(0.03, 6, 4), C.snow, tx + 0.6, 0.84, tz + 0.2);
     for (const x of [-2.9, 2.9]) for (const z of [-2.4, 2.4]) { P.box(k, 0.2, 2.9, 0.2, C.wood, tx + x, 1.45, tz + z); P.box(k, 0.36, 0.2, 0.36, C.stone, tx + x, 0.12, tz + z); block(tx + x - 0.15, tx + x + 0.15, tz + z - 0.15, tz + z + 0.15); }

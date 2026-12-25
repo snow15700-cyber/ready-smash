@@ -181,7 +181,7 @@ function build() {
       e.target.closest('.roofbtn').textContent = roofOn ? '🏠 지붕 벗기기' : '🏠 지붕 덮기';
       return;
     }
-    if (e.target.closest('.peek')) { playUI('click'); const id = cur.id; closeRealty(); addon('home')?.visit?.(id); } // 🏡 모델 하우스 구경 (plazaHome.js)
+    if (e.target.closest('.peek')) { playUI('click'); const id = cur.id, v = opt.visit || addon('home')?.visit; opt = {}; closeRealty(); v?.(id); } // 🏡 모델 하우스 구경 (plazaHome.js)
   });
   // 끌어서 돌리기
   const v = el.querySelector('.view');
@@ -264,8 +264,10 @@ async function fetchHome() {
 }
 let firstLoad = true;
 
-export function openRealty(id) {
+let opt = {}; // 🏘️ 마을에서 열 때 { visit(id) 들어가 보기, onClose } (plazaHome.js)
+export function openRealty(id, o = {}) {
   if (!el) build();
+  opt = o;
   const mine = myHouse();
   cur = PLANS.find((p) => p.id === (id || mine)) || cur;
   sure = false; firstLoad = !account.home;
@@ -278,5 +280,6 @@ export function closeRealty() {
   if (!el?.classList.contains('open')) return;
   el.classList.remove('open');
   stopView();
+  const f = opt.onClose; opt = {}; f?.();
 }
 export const realtyOpen = () => !!el?.classList.contains('open');

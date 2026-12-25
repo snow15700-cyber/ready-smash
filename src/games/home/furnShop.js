@@ -312,8 +312,10 @@ function pick(id) {
   render();
 }
 
-export function openFurnShop(id) {
+let onShut = null; // 🏘️ 마을에서 열 때 (plazaHome.js)
+export function openFurnShop(id, { onClose = null } = {}) {
   if (!el) build();
+  onShut = onClose;
   if (el.classList.contains('open')) { if (id) { if (tabOf(id) !== tab) { tab = tabOf(id); fillList(); } pick(id); } return; } // 이미 열려 있으면 고르기만
   if (id && (isPack(id) || byId[id] || isSurf(id))) cur = id;
   tab = tabOf(cur);
@@ -329,5 +331,6 @@ export function closeFurnShop() {
   if (!el?.classList.contains('open')) return;
   el.classList.remove('open');
   stopView();
+  const f = onShut; onShut = null; f?.();
 }
 export const furnShopOpen = () => !!el?.classList.contains('open');

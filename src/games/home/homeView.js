@@ -19,7 +19,7 @@ import { makeArrive } from './homeArrive.js';
 import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
-import { walkY, PARKING } from '../village/map.js';
+import { walkY, PARKING, SHOPS, PARK_TABLE } from '../village/map.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
 import { createTrain } from '../village/trainPlay.js';
@@ -417,7 +417,7 @@ export function createHomeView(canvas, o) {
   const canThrow = () => !!out && on && !shot && !drive && !sled?.on && !inCar();
   let car = null, camT = 0, camWas = null; // 🚗 내 차 운전 (village.md 26장, 내 집일 때만) · camT = 마지막으로 끌어서 돌린 때 · camWas = 타기 전 카메라 거리
   let trails = null; const sk = { on: false, push: false, v: [0, 0], boostT: -9 }; // ⛸️ 날 자국 · 내 스케이트 (village.md 23장)
-  let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('gar' 🚗 차고 | 'out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
+  let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('gar' 🚗 차고 | 'out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'tt' 🏓 쉼터 탁구대 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
   const rewalk = () => {
     const b = deco.blocks(), key = JSON.stringify(b);
     if (key === blockKey) return;
@@ -530,7 +530,7 @@ export function createHomeView(canvas, o) {
   }
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
   const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
-  function goOut() {
+  function goOut(at = null) { // at = [x, z] 문 앞 대신 이 자리에 (🏓 쉼터에서 탁구 치고 돌아옴, village.md 31장)
     const G = o.land?.walk && village ? gateSpot() : null; // 🏘️ 집 없이 마을만
     if (out || !(G || canOut())) return false;
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
@@ -543,6 +543,7 @@ export function createHomeView(canvas, o) {
     st.x = p[0]; st.z = p[1]; turnTo(e);
     st.yaw = G ? G.yaw : Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
     rules = R2; village.shell.visible = true;
+    const back = at && R2.nearest(...at); if (back) { [st.x, st.z] = back; out.y = walkY(...back); st.yaw = cam.yaw = Math.atan2(back[0] - PARK_TABLE[0], back[1] - PARK_TABLE[1]); } // 탁구대를 봄
     sled ||= createSledRide({
       scene: village.scene, me: { st, y: 0, lean: 0 }, others, nearest: (x, z) => R2.nearest(x, z), myId: () => o.myId?.() || '', send: (m) => o.onSled?.send(m), count: () => o.onSled?.count() || 0,
       nick: (k) => others.get(k)?.nick || '친구', onUI: (u) => o.onSled?.ui(u), onSeats: () => { if (near?.startsWith('sl:')) o.onNear?.(near); }, onEnd: () => { st.path = []; keys.clear(); o.onSled?.end(); },
@@ -561,7 +562,7 @@ export function createHomeView(canvas, o) {
     });
     snow ||= createSnowPlay({ scene: village.scene, st, others, myId: () => o.myId?.() || 'me', nick: () => o.nick || '', send: (m) => o.onSnow?.send(m), lead: () => o.onSnow?.lead() ?? true, store: `smash-snow-${o.onSnow?.village?.() || 1}`, plate: (t) => village.plate(t), onUI: (u) => o.onSnow?.ui(u), onSay: (t) => o.onSnow?.say(t) });
     fight = o.fight?.({ scene: village.scene, camera, canvas, st, sk, me, others, rules: () => rules, train: () => train, fp: () => cam.fpK > 0.5, can: canThrow, shown: onFoot, zoom: (k) => { zoomK = Math.max(1, k || 1); }, before: () => { if (snow?.rolling) snow.letGo(); } }) || null;
-    { const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); for (const L of [4.5, 3.5, 2.5]) { const q = [p[0] + fx * L, p[1] + fz * L]; if (R2.clear(p, q)) { st.path = [q]; st.pathId++; break; } } } // 마당 앞까지 몇 걸음 저절로 (카메라가 벽에 안 막히게)
+    if (!back) { const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); for (const L of [4.5, 3.5, 2.5]) { const q = [p[0] + fx * L, p[1] + fz * L]; if (R2.clear(p, q)) { st.path = [q]; st.pathId++; break; } } } // 마당 앞까지 몇 걸음 저절로 (카메라가 벽에 안 막히게)
     return true;
   }
   function goIn() {
@@ -579,17 +580,21 @@ export function createHomeView(canvas, o) {
   }
   // 가까이에 무엇이 있나 → 화면 아래 단추 (바뀔 때만 알림) · 지금 있는 곳 이름
   const nearLot = (d) => { const l = doorLots.find((q) => d(...village.world.fronts[q]) < 2.2); return l ? 'd:' + l : null; };
+  const nearShop = (d) => { const k = Object.keys(SHOPS).find((q) => d(...SHOPS[q].front) < 2.4); return k ? 'sh:' + k : null; }; // 🛋️🏢 마을 가게 앞
   function lookNear() {
     const d = (x, z) => Math.hypot(st.x - x, st.z - z);
     const sl = out && sled && !sled.on ? sled.near(st.x, st.z) : -1;
     const tr = out && sk.on && !sled?.on ? train?.near() : null;
     const pal = out && !car?.on && !sled?.on ? pals?.near() : null;
-    const n = car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on || pals?.on ? null : pal ? 'rd:' + pal : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
+    const n = car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on || pals?.on ? null : pal ? 'rd:' + pal : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : d(...PARK_TABLE) < 2.9 ? 'tt' : nearShop(d) || nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     if (n !== near) { near = n; o.onNear?.(n); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
     if (doorGo && !st.path.length) { const g = doorGo; doorGo = null; if (n === g) o.onDoor?.(n); }
   }
+  // 🛋️🏢 가게 문 앞까지 걸어가서 창 열기 (이미 문 앞이면 바로)
+  function toShop(k) { const [x, z] = SHOPS[k].front; if (near === 'sh:' + k && !st.moving) { o.onDoor?.(near); return; } walkTo(x, z); if (st.path.length) doorGo = 'sh:' + k; }
+  function atShop(k) { if (!out) return; const s = SHOPS[k], p = rules.nearest(...s.front); if (!p) return; [st.x, st.z] = p; st.path = []; st.yaw = cam.yaw = s.rot; out.y = walkY(...p); cam.init = false; lookNear(); } // 문 앞에 세우기 (모델 하우스에서 돌아올 때, 막 뒤에서)
   // 🛷 언덕 위 썰매까지 걸어가서 바로 타기
   function toSled(l = 0) { if (!out || !sled || sled.on || inCar()) return; walkTo(...sled.spot(l)); if (st.path.length) doorGo = 'sl:' + l; }
   const maxDist = () => (out ? OUT_MAX : HOME_CAM.maxDist);
@@ -655,7 +660,8 @@ export function createHomeView(canvas, o) {
       const h = groundHit(ray.ray.origin, ray.ray.direction, rules);
       if (!h) return;
       if (shot) { walkTo(h[0], h[1]); return; } // 📸 사진 찍는 중 = 걷기만
-      if (h[2]?.lot === village.world.myLot && isGarage(h[0], h[1])) toGarage(); // 🚗 내 차고 = 광장으로
+      if (h[2]?.shop) toShop(h[2].shop); // 🛋️🏢 가게
+      else if (h[2]?.lot === village.world.myLot && isGarage(h[0], h[1])) toGarage(); // 🚗 내 차고 = 광장으로
       else if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor();
       else if (h[2] && doorLots.includes(h[2].lot) && Math.hypot(h[0] - village.world.fronts[h[2].lot][0], h[1] - village.world.fronts[h[2].lot][1]) < 2.6) toDoor(h[2].lot); // 🔔 이웃 집 문
       else if (sk.on && puck) walkTo(...puck.aim(h[0], h[1], st.x, st.z)); // 🏒 퍽을 누르면 달려가 부딪침
@@ -914,7 +920,7 @@ export function createHomeView(canvas, o) {
     let px = ox - fx * hd, pz = oz - fz * hd, py = by + HOME_CAM.lookY + Math.sin(pitch) * dist;
     if (out) { // 카메라가 건물 속·땅 밑으로 안 들어가게: 나에게서 뒤로 가며 처음 막히는 곳까지만
       const ty = by + HOME_CAM.lookY; let q = 1;
-      for (let s = 0.6; s < dist; s += 0.4) { const f = s / dist, x = ox + (px - ox) * f, z = oz + (pz - oz) * f, y = ty + (py - ty) * f, b = rules.boxAt(x, z, 0.25); if (b?.lot && y < walkY(x, z) + 4.2) { q = Math.max(0.12, f - 0.4 / dist); break; } }
+      for (let s = 0.6; s < dist; s += 0.4) { const f = s / dist, x = ox + (px - ox) * f, z = oz + (pz - oz) * f, y = ty + (py - ty) * f, b = rules.boxAt(x, z, 0.25); if ((b?.lot || b?.shop) && y < walkY(x, z) + (b.shop ? b.h : 4.2)) { q = Math.max(0.12, f - 0.4 / dist); break; } }
       px = ox + (px - ox) * q; pz = oz + (pz - oz) * q; py = Math.max(ty + (py - ty) * q, walkY(px, pz) + 0.45);
     }
     const ahead = S ? 0 : 0.6; let lx = ox + fx * ahead, ly = by + HOME_CAM.lookY, lz = oz + fz * ahead;
@@ -1132,7 +1138,7 @@ export function createHomeView(canvas, o) {
       walkTo(f.x + (dx / d) * 1.2, f.z + (dz / d) * 1.2);
       return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳에 있어요';
     },
-    toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, party: () => party, fight: () => fight, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },
+    toDoor, atShop, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, party: () => party, fight: () => fight, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },
     // 👥 친구 차로 같이 오고 감 (village.md 26-13의 4-2): rideIn 다리에서 운전자를 기다림 → fogIn 앉은 뒤 안개 속에서 시작 → fogGo(-1 걷힘 · 1 짙어짐)
     rideIn(id, s) { const p = rules.nearest(LANE, 81) || [st.x, st.z]; [st.x, st.z] = p; st.path = []; st.yaw = cam.yaw = 0; pals?.come(id, s); cam.init = false; },
     driverAt(id) { const f = others.get('v:' + id); return !f?.out ? 0 : f.fresh || fleet?.of('v:' + id) ? 1 : 2; },

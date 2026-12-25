@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
-import { ROADS, ROAD, LOTS, SPOTS, PARKING, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
+import { ROADS, ROAD, LOTS, SPOTS, PARKING, SHOPS, inShop, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
+import { buildShops, shopSigns, shopKey } from './shops.js';
 import { halos } from './sky.js';
 import { farBridge, farPlaza } from './farPlaza.js';
 
@@ -99,6 +100,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
+  const farNight = { value: 0 }; // 밤 정도 0~1 (sky.js가 바꿈: 먼 광장 그림·지붕 열쇠)
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }
 
   mesh(yield* terrain(), landMat); yield '땅';
@@ -136,6 +138,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   for (const r of [35, 54.7, 65, 88, 98]) cuts.push([...pol(r, 0), 2.6]);
   cuts.push([PARKING.x + 5, PARKING.z, 3.9], [...pol(35, 103), 3.5], [5, 52, 4], [...pol(35, -113), 3], [...sledPath.at(-1), 2.4]);
 
+  for (const s of Object.values(SHOPS)) { const k = Math.hypot(...s.front); cuts.push([(s.front[0] * 35.2) / k, (s.front[1] * 35.2) / k, 2.2]); } // 🛋️🏢 가게 문 앞
+
   // 🛣️ 길 + 횡단보도
   for (const [id, pts] of Object.entries(ROADS)) { sweep(P, id === 'plaza' ? 'far' : 'road', id, pts, cuts); if (id === 't1' || id === 'e2') yield '길'; }
   crosswalk(P, 'road', 0, 0, -30, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H, -60, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H * 2, -93, Math.PI / 2); crosswalk(P, 'road', 0, 0, 46, 0); crosswalk(P, 'road', ...[pol(30, 103)].flatMap(([x, z]) => [x, 0, z]), -103 * Math.PI / 180 + Math.PI / 2);
@@ -148,10 +152,11 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   // 호수 둘레 의자
   for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
   yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
+  yield* buildShops(P, boxes, smokes); for (const o of [shopSigns(), shopKey(farNight)]) { o.matrixAutoUpdate = false; root.add(o); } // 🛋️🏢 가구점·부동산 (shops.js)
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
-  const farLamps = [], farNight = { value: 0 }; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
+  const farLamps = []; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
@@ -162,7 +167,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
   const free = (x, z, pad) => { const n = nearRoad(x, z); if (n && n.d < 6.6 + pad) return false; for (const l of LOTS) { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.rot), s = Math.sin(l.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < l.w / 2 + pad && lz < 1 + pad && lz > -l.depth - pad) return false; } if (Math.abs(x) < 4.5 && z < 0) return false; if (Math.hypot(x, z + 120) < 9 || Math.hypot(x, z) < 26 || z > shoreZ(x) - 7) return false; for (const s of [SPOTS.park, SPOTS.snack]) if (Math.hypot(x - s.x, z - s.z) < 8.5) return false; if (Math.hypot(x - SPOTS.snow.x, z - SPOTS.snow.z) < 13) return false; const q = SPOTS.sled, u = q.run * Math.PI / 180; return Math.hypot(x - q.x, z - q.z) > 17 && Math.hypot(x - q.x - Math.sin(u) * 24, z - q.z - Math.cos(u) * 24) > 11 && !sledPath.some((p) => Math.hypot(x - p[0], z - p[1]) < 2.6); };
-  const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)); if (Math.hypot(x - PARKING.x - 1, z - PARKING.z) > 7) groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.clone()); }; // 주차장 자리 나무만 뺌 (다른 나무 자리는 그대로)
+  const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)); if (Math.hypot(x - PARKING.x - 1, z - PARKING.z) > 7 && !inShop(x, z, 2.2)) groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.clone()); }; // 주차장·가게 자리 나무만 뺌 (다른 나무 자리는 그대로)
   let made = 0; for (let i = 0; i < 6000 && made < 330; i++) { const a = -128 + rnd() * 256, r = (Math.abs(a) < 48 ? 124 : Math.abs(a) < 80 ? 104 : 74) + Math.pow(rnd(), 1.5) * 85, [x, z] = pol(r, a); if (free(x, z, 1)) { tree(x, z, 1.1 + rnd() * 1.1); made++; } }
   for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const [x, z] = pol(36 + rnd() * 70, -140 + rnd() * 280); if (free(x, z, 0.3)) { tree(x, z, 0.75 + rnd() * 0.45); k++; } }
   const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); }
