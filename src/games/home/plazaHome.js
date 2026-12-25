@@ -318,7 +318,7 @@ function build() {
     </div>`;
   document.body.appendChild(cover);
   watchIcons(cover);
-  cover.querySelector('.hm-exit').addEventListener('click', () => { playUI('click'); leave(); });
+  cover.querySelector('.hm-exit').addEventListener('click', () => { playUI('click'); exitHere(); });
   cover.querySelector('.hm-out').addEventListener('click', () => { playUI('click'); if (view?.isOut()) swapDoor('in'); else if (!view?.toDoor()) swapDoor('out'); }); // 안 = 문까지 걸어가서 나감 · 밖 = 어디서든 바로 집으로
   cover.querySelector('.hmr-go').addEventListener('click', () => view?.sled()?.act());
   cover.querySelector('.hmr-off').addEventListener('click', () => view?.sled()?.stand());
@@ -410,21 +410,70 @@ const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가�
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${D ? D.text : NEAR_TXT[k]}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
 }
 function useNear(k = nearK) {
   if (k === 'plaza' && view?.car()?.on) leave(false, false, true); // 🚗 다리 끝에서 차로
-  else if (k === 'plaza' || k === 'gar') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
+  else if (k === 'gar') exitHere();
+  else if (k === 'plaza') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
   else if (k === 'park') view?.car()?.park();
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('tr:')) trainInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('rd:')) palInfo(k.slice(3))?.go?.();
+  else if (k?.startsWith('sh:')) shopInfo(k.slice(3)).go();
   else if (k) swapDoor(k);
 }
+// 🛋️🏢 마을 가구점·부동산 (village.md 30장): 문 앞에서 [E]·건물 누르기 → 광장 가게와 같은 창. shop = 지금 연 창의 닫기 함수 · villBack = 마을 부동산에서 모델 하우스에 간 때 돌아올 곳 { n, id }
+let shop = null, shopBusy = false, villBack = null;
+const shopInfo = (k) => ({ text: k === 'furn' ? '🛋️ 가구점 구경하기' : '🏢 부동산 들어가기', go: () => openShop(k) });
+async function openShop(k, id) {
+  if (shop || shopBusy || !outNow()) return;
+  shopBusy = true; playUI('click'); closePhoto();
+  const v = view, [m] = await Promise.all([(k === 'furn' ? import('./furnShop.js') : import('./realEstate.js')).catch(() => null), k === 'real' && account.loggedIn && !account.home ? loadHome().catch(() => {}) : 0]);
+  shopBusy = false;
+  if (!m) { hud.toast('가게를 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
+  if (view !== v || !outNow()) return; // 기다리는 동안 다른 곳으로 감
+  if (k === 'furn') { shop = m.closeFurnShop; m.openFurnShop(undefined, { onClose: () => { shop = null; } }); return; }
+  const knew = !!account.home, was = account.home?.house;
+  shop = m.closeRealty;
+  m.openRealty(id, {
+    visit: (q) => { shop = null; visitFromShop(q); },
+    onClose: () => { shop = null; if (knew && account.home?.house && account.home.house !== was) moveIn(); }, // 🚚 집을 샀음 → 창을 닫으면 새 집으로
+  });
+}
+const shutShop = () => { const close = shop; shop = null; close?.(); };
+addEventListener('keydown', (e) => { // 창이 열린 동안 걷기·E 등이 마을로 새지 않게
+  if (!shop) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shutShop(); } else if (!e.target?.closest?.('#realty, #furnshop')) e.stopImmediatePropagation();
+}, true);
+async function moveIn() {
+  const plan = HOUSE_PLANS.find((q) => q.id === account.home?.house); if (!plan || !outNow()) return;
+  const n = spot?.n || 0;
+  await leaveHere('🚚 새 집으로 가는 중…');
+  await go(plan, 'own', { n });
+}
+// 👀 마을 부동산에서 모델 하우스 구경 → 나올 때 마을 부동산 앞으로
+async function visitFromShop(id) {
+  const plan = HOUSE_PLANS.find((q) => q.id === id); if (!plan || !outNow() || knocking) return;
+  if (account.loggedIn && account.home?.house === id) { if (mode === 'own' && modelId === id) hud.toast('🏠 지금 살고 있는 집이에요 · 집 문으로 들어가 보세요', 2600); else await moveIn(); return; }
+  if (guestStay()) return;
+  const n = spot?.n || villBack?.n || 0;
+  await leaveHere('모델 하우스로 가는 중…');
+  villBack = { n, id };
+  await go(plan, 'model');
+}
+async function backToShop() {
+  const b = villBack; if (!b || !inHome || moving || swapping) return;
+  const plan = account.loggedIn && HOUSE_PLANS.find((q) => q.id === account.home?.house);
+  await leaveHere('겨울 마을로 돌아가는 중…');
+  await go(plan || HOUSE_PLANS[0], plan ? 'own' : 'walk', { n: b.n, at: 'real' });
+  if (outNow()) openShop('real', b.id); // 보던 집으로 창을 다시 엶
+}
+const exitHere = () => (mode === 'model' && villBack ? backToShop() : leave());
 // 🛷 눈썰매 (village.md 19장, village/sledRide.js)
 function sledInfo(k) {
   const s = view?.sled(); if (!s) return null;
@@ -628,7 +677,7 @@ const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
   const t = TOUCH();
   cover.querySelector('.hm-help').textContent = editing && tab === 'surf'
-    ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 (🔒 = 섬 가구점에서 사기)'
+    ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 (🔒 = 가구점에서 사기)'
     : editing && tab === 'win'
     ? '🌅 풍경을 누르면 창밖이 바로 바뀌어요 · ◀ ▶ 로 구도 돌리기 · 집 안에서 창을 보면 보여요 · ✅ 완료로 저장'
     : editing && tab === 'car'
@@ -801,7 +850,7 @@ async function startEdit() {
   v.deco.start();
   setTab('furn');
   showReady(SHOW_IDS).then(() => { if (view === v && v.deco.editing) v.deco.refresh(SHOW_IDS, old); }).catch(() => {}); // 🏆 전시 기록은 창을 먼저 띄우고 받음 (기다리느라 늦게 뜨던 것)
-  if (!Object.entries(own).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
+  if (!Object.entries(own).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 가구점에서 살 수 있어요', 2800);
 }
 // ── 🎨 벽지·바닥 탭 (3단계 ④-3): 방 고르기 → 가진 벽지·바닥 누르면 바로 바뀜 → [✅ 완료] 때 배치와 같이 저장(SQL 135)
 let tab = 'furn', cat = 'base', heldWas = null, room = 0, decoSaved = [], decoCur = [];
@@ -875,7 +924,7 @@ function renderSurf() {
 }
 function pickSurf(k, id) {
   if (!view || saving) return;
-  if (id && !(account.furn?.furn?.[id] > 0)) { hud.toast(`🔒 섬 가구점에서 살 수 있어요 (🪙 ${SURF_PRICE.toLocaleString('ko-KR')})`, 2000); return; }
+  if (id && !(account.furn?.furn?.[id] > 0)) { hud.toast(`🔒 가구점에서 살 수 있어요 (🪙 ${SURF_PRICE.toLocaleString('ko-KR')})`, 2000); return; }
   playUI('click');
   const e = { ...(decoCur[room] || {}) };
   if (id) e[k] = id; else delete e[k];
@@ -917,7 +966,7 @@ function renderDeco(s) {
       const why = left <= 0 ? '모두 놓았어요 · 가구점에서 더 살 수 있어요' : full ? `한 집에 ${FURN_MAX}개까지 놓을 수 있어요` : '';
       return `<button type="button" class="hmd-card${s.held === f.id ? ' held' : ''}${why ? ' off' : ''}" data-f="${f.id}" data-why="${why}">${furnThumb(f.id) ? `<u><img src="${furnThumb(f.id)}" alt=""></u>` : `<i>${f.icon}</i>`}<span>${f.name}</span><em>×${Math.max(0, left)}</em></button>`;
     }).join('')
-    : `<p class="hmd-empty">🛋️ ${any ? '이 분류엔 가진 가구가' : '가진 가구가'} 없어요 · 섬 가구점에서 살 수 있어요</p>`;
+    : `<p class="hmd-empty">🛋️ ${any ? '이 분류엔 가진 가구가' : '가진 가구가'} 없어요 · 가구점에서 살 수 있어요</p>`;
 }
 async function finishEdit() {
   if (!view?.deco.editing || saving) return;
@@ -946,7 +995,7 @@ async function finishEdit() {
   if (!view || view.deco !== deco) return;
   if (r.status === 'ok') { endEdit(false); hud.toast('💾 꾸민 집을 저장했어요', 1800); sendHome(); return; }
   renderDeco(deco.state());
-  const why = r.status === 'not_owned' && /^paddle_/.test(r.f || '') ? '🏓 안 가진 탁구채가 벽걸이에 걸려 있어요 · 다시 골라 주세요' : r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요', car_not_owned: '🚗 09시에서 아직 안 가진 차예요 · 다른 차를 골라 주세요', win_not_owned: '🌅 아직 안 가진 배경이에요 · 다른 창밖을 골라 주세요' }[r.status];
+  const why = r.status === 'not_owned' && /^paddle_/.test(r.f || '') ? '🏓 안 가진 탁구채가 벽걸이에 걸려 있어요 · 다시 골라 주세요' : r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요', car_not_owned: '🚗 09시에서 아직 안 가진 차예요 · 다른 차를 골라 주세요', win_not_owned: '🌅 아직 안 가진 배경이에요 · 다른 창밖을 골라 주세요' }[r.status];
   hud.toast(why || '저장하지 못했어요 · 잠깐 뒤 다시 눌러 주세요', 2600);
 }
 function cancelEdit() {
@@ -1241,6 +1290,7 @@ async function askIn(p, code, inv) {
 }
 // 광장 목록에서 또는 🏘️ 마을에서 그 집 문 앞까지 걸어와서
 let guestWarn = 0;
+const guestStay = () => { if (mode !== 'own' || !admit.size || performance.now() - guestWarn <= 6000) return false; guestWarn = performance.now(); hud.toast('👥 우리 집에 손님이 있어요 · 내가 다른 집에 가면 손님은 광장으로 가요. 그래도 가려면 한 번 더', 4200); return true; }; // 손님이 있으면 한 번 알림 → true
 const outNow = () => inHome && !moving && !swapping && !!view?.isOut();
 async function visitFriend(p) {
   if (moving || knocking || (inHome && !outNow())) return;
@@ -1250,7 +1300,7 @@ async function visitFriend(p) {
   if (why) { hud.toast(why, 2200); return; }
   const inv = invOk(p.id);
   if (p.hdr === 3 && !inv) { hud.toast(`🔒 ${p.nick}님 집은 문이 잠겨 있어요 · 초대받으면 들어갈 수 있어요`, 2400); return; }
-  if (inHome && mode === 'own' && admit.size && performance.now() - guestWarn > 6000) { guestWarn = performance.now(); hud.toast('👥 우리 집에 손님이 있어요 · 내가 다른 집에 가면 손님은 광장으로 가요. 그래도 가려면 한 번 더', 4200); return; }
+  if (inHome && guestStay()) return;
   knocking = true;
   const from = view, V = await askIn(p, code, inv);
   knocking = false;
@@ -1344,7 +1394,7 @@ async function homeReady() { // 내 집 정보를 읽어 둠 → 됐나
 async function walkIn(car = false, since = performance.now()) {
   let n = 0; if (car) { const T = await together('roadster', busyVillage); if (!T || !(await driveOut('roadster', T.since, 0, T.pals))) return; n = T.n; since = T.since; }
   await go(HOUSE_PLANS[0], 'walk', { car, since, n });
-  if (inHome && mode === 'walk') hud.toast(account.loggedIn ? '🏘️ 섬 부동산에서 집을 사면 이 마을에 내 집이 생겨요' : '🏘️ 겨울 마을에 왔어요 · 로그인하면 여기에 내 집도 가질 수 있어요', 3200);
+  if (inHome && mode === 'walk') hud.toast(account.loggedIn ? '🏘️ 마을 입구 부동산에서 집을 사면 이 마을에 내 집이 생겨요' : '🏘️ 겨울 마을에 왔어요 · 로그인하면 여기에 내 집도 가질 수 있어요', 3200);
 }
 // 👥 광장에서 친구와 같이 출발 (village.md 26-13의 4-2, village/rideAsk.js): 차고 앞 6m 안의 사람에게 묻고 → 운전자가 [출발] → 같은 마을 번호로 · 저마다 자기 화면에서 같은 장면
 const lookOf = (id) => plazaApi.people?.().get(id)?.look || {}, inTrip = new Set(); // inTrip = 차에 탄 친구들 (광장에 서 있는 모습은 숨김)
@@ -1420,10 +1470,10 @@ async function visit(id) {
 }
 // ⚡ 들어오는 중에 빠른 매치 GO가 오면 그 자리에서 그만둠 (yieldTo): goN = 이번에 들어온 번호, cutAt = 그만두라고 한 때
 let goN = 0, cutAt = -9e9, backTo = null; // backTo = 빠른 매치로 떠난 곳 { m, id, out } → 경기 뒤 [🏘️ 마을로 돌아가기]
-async function go(plan, m, { car = false, since = performance.now(), n = 0, ride = null } = {}) { // n = 정해 둔 마을 번호(0 = 알아서) · ride = 👥 친구 차에 탐 { driver, seat, nick } // since = 들어가려고 누른 때 (그 뒤에 온 '그만둠'만 셈 — 막 나온 자리의 cutAt은 아님)
+async function go(plan, m, { car = false, since = performance.now(), n = 0, ride = null, at = null } = {}) { // at = 마을 가게 문 앞에서 시작 ('real') · n = 정해 둔 마을 번호(0 = 알아서) · ride = 👥 친구 차에 탐 { driver, seat, nick } // since = 들어가려고 누른 때 (그 뒤에 온 '그만둠'만 셈 — 막 나온 자리의 cutAt은 아님)
   const no = ++goN, ok = async (p) => { const v = await p; if (no !== goN) throw new Error('cut'); return v; };
   backTo = null;
-  mode = m; modelId = plan.id;
+  mode = m; modelId = plan.id; if (m !== 'model') villBack = null;
   closePhoto(); moving = true; // 📸 광장에서 찍던 중이면 먼저 끝냄
   if (!cover) build();
   if (m === 'own') { hostCode = makeHomeCode(); admit.clear(); invited.clear(); invSent.clear(); for (const id of [...knocks.keys()]) dropKnock(id); } // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
@@ -1487,10 +1537,10 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
     keyStep(3); await ok(view.loaded()); // 🏘️ 마을·바깥 배경까지 다 지음
     keyStep(4);
-    const outside = m === 'walk' || (car && view.canOut());
+    const outside = m === 'walk' || ((car || at) && view.canOut());
     if (outside) { // 🏘️ 막 뒤에서 바로 마을 길로 · 🚗 차로 왔으면 다리 위 운전석에
       if (!view.goOut()) throw new Error('마을 없음');
-      refreshVillage(); if (m === 'own') sendAway(); villOpen(); if (ride) view.rideIn(ride.driver, ride.seat); else if (car) view.driveIn();
+      refreshVillage(); if (m === 'own') sendAway(); villOpen(); if (ride) view.rideIn(ride.driver, ride.seat); else if (car) view.driveIn(); else if (at) view.atShop(at);
     }
     await ok(view.warm()); // 그림 준비(셰이더·모양을 조금씩) + 첫 화면 몇 장
     keyStep(5);
@@ -1518,7 +1568,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
 
 // 지금 집(또는 마을)을 닫고 치움
 async function shutHere(title, car = false) {
-  closePhoto(); goN++;
+  closePhoto(); goN++; shutShop();
   await keyClose(title, car);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
@@ -1548,7 +1598,7 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
   if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)
-  const model = mode === 'model';
+  const model = mode === 'model'; villBack = null;
   mode = 'own';
   const mod = car && !stay ? await import('../village/plazaDrive.js').catch(() => null) : null;
   if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
@@ -1645,6 +1695,7 @@ registerAddon({
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
     cutAt = performance.now(); rideAsk.cancel(); trip?.cut();
     if (!inHome) return;
+    shutShop();
     const b = { m: mode, id: modelId, out: !!view?.isOut() };
     leave(true, true); backTo = b;
   },

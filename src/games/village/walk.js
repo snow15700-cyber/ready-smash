@@ -1,6 +1,6 @@
 // 🚶 겨울 마을 걷기 규칙 (docs/dev/village.md 15장) — three 없음. 자리·높이는 map.js, 막는 곳(boxes)은 build.js가 만든 것
 // 집 안 규칙(homeView.js walkRules)과 같은 이름: ok · nearest · route → 걷기 코드를 그대로 같이 씀
-import { nearRoad, shoreZ, walkY, SPOTS, STEP_H, LAKE_R, ROADS } from './map.js';
+import { nearRoad, shoreZ, walkY, SPOTS, STEP_H, LAKE_R, ROADS, inShop } from './map.js';
 
 const R = 0.35, CELL = 0.6, HASH = 8, EDGE = 128; // 몸 반지름 · 길 찾기 칸 · 막는 곳 모음 칸 · 걸을 수 있는 끝(뒷산 앞)
 export const GATE = ROADS.plaza.at(-1); // 광장 가는 길 끝 [x, z]
@@ -60,8 +60,8 @@ export function villageRules(boxes) {
 export function groundHit(o, d, rules, max = 130) {
   let hi = 0;
   for (let t = 0.5; t < max; t += Math.max(0.25, t * 0.02)) {
-    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, g = walkY(x, z), b = y < g + 2.6 ? rules.boxAt(x, z, 0) : null;
-    if (b) return [x, z, b];
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, g = walkY(x, z), b = y < g + 9 ? rules.boxAt(x, z, 0) : null;
+    if (b && y < g + (b.h || 2.6)) return [x, z, b];
     if (y <= g) { let a = hi, c = t; for (let i = 0; i < 10; i++) { const m = (a + c) / 2; if (o.y + d.y * m <= walkY(o.x + d.x * m, o.z + d.z * m)) c = m; else a = m; } return [o.x + d.x * c, o.z + d.z * c, null]; }
     hi = t;
   }
@@ -76,6 +76,7 @@ export function placeName(x, z) {
   if (near(SPOTS.park, 9)) return '🏓 탁구 쉼터';
   if (near(SPOTS.view, 9)) return '🔭 전망대';
   if (near(SPOTS.snow, 13)) return '⛄ 눈사람 마당';
+  const s = inShop(x, z, 3.2); if (s) return s.name;
   if (z > 66) return '🌉 광장 가는 길';
   if (z > 42 && Math.abs(x) < 18) return '⛩️ 마을 문';
   const y = walkY(x, z);
