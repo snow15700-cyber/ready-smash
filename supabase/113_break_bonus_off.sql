@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 113: ☕ 쉬는 시간 코인 +50% 폐기 (사용자 12/14, accounts.md 7장)
--- ⚠️ 현행 아님(P-06): pingpong_match_result → 158번 / pingpong_ai_rally → 159번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_ai_rally → 159번 / pingpong_match_result → 160번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 112 다음에.
 --  · 1대1·2대2 경기(pingpong_match_result)·혼자 하기(pingpong_ai_rally)에서 쉬는 시간 +50%(휴가 중 세트 +75%·+100%)를 더 이상 안 줌
 --  · 두 함수는 107과 똑같고, 쉬는 시간인지 보는 곳만 pingpong__break_bonus_on(늘 false)으로 바꿈

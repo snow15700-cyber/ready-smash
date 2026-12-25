@@ -21,7 +21,7 @@ import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/prop
 import * as CM from './games/commute/rules.js';
 import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
-import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
+import { BF_HOME_COINS, bfLostCoins, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
 import { FOUND as NPC_FOUND, NPC, OPEN as NPC_OPEN, REWARDS as NPC_REWARDS, goalOf as npcGoal, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
@@ -1157,18 +1157,18 @@ function localServerCore(fn, a) {
       rows.sort((x, y) => y.at - x.at);
       out = { status: 'ok', rows: rows.slice(0, 60).map((r) => ({ ...r, at: new Date(r.at).toISOString() })) };
     }
-  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 50 (앞 막은 다 잡았고 그 막부터는 안 잡음)
+  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 80 (160, 2분 30초가 안 된 배는 50 · 앞 막은 다 잡았고 그 막부터는 안 잡음)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
     else if (v.crew.length < 2) out = { status: 'alone' };
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
     else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
     else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
-    else out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
+    else out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
@@ -1240,10 +1240,11 @@ function localServerCore(fn, a) {
         if (a.p_won) p['w' + f] = (p['w' + f] || 0) + 1; else p['l' + f] = (p['l' + f] || 0) + 1;
         p.streak = a.p_won ? (p.streak || 0) + 1 : 0;
       }
-      // 107: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
+      // 107: 참여 30(160: 50, 2분 30초가 안 된 판은 30) · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
       const clamp = (n, mx) => Math.min(mx, Math.max(0, n | 0));
       const nPerf = clamp(a.p_perfect3, 7), nRally = clamp(a.p_rally10, 10);
-      const items = join ? [{ label: '경기 참여', coins: 30 }] : [];
+      const long = mp.claimAt - m.at >= 150e3; // 160
+      const items = join ? [long ? { label: '경기 참여', coins: 50 } : { label: '경기 참여 (2분 30초가 안 된 판)', coins: 30 }] : [];
       if (full && !coinsOnly) {
         items.push(a.p_won ? { label: '승리', coins: 50 } : { label: '패배', coins: 30 });
         if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: Math.min(15 * nPerf, 100) });

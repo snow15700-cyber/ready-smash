@@ -13,7 +13,7 @@ import { followStep, laneRun } from './carLink.js';
 import { CAR, driveStep } from './driveStep.js';
 import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
 import { route, bend, makeRun, nodeAt, fwd, yawOf, LANE } from './roadNet.js';
-import { createEngine, playCarHorn, playCarBump, playUI } from '../../audio.js';
+import { createEngine, playBoost, playCarHorn, playCarBump, playUI } from '../../audio.js';
 
 export { CAR }; // 느낌 숫자 = driveStep.js
 const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
@@ -31,7 +31,7 @@ export function createCarDrive(o) {
   const axis = (z) => toWorld(sx - 0.3, z), outDir = fwd(homeYaw), inDir = [-outDir[0], -outDir[1]];
 
   let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
-  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false;
+  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, boostKey = false;
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
   const S = createSeat(me), P = createPose(ground), haze = createHaze(o.scene, SHAPE.village, [0, 1, BRIDGE[0]], () => (pal ? pal.groups() : mine()), () => [village.world.pool, village.world.halo]); let mist = 0, going = false, pal = null; const mine = () => [car.g, me.group, ...(o.bodies?.() || [])]; // 🌫️ 안개 정도 · 광장으로 떠나는 중 · pal = 👥 친구 차에 탄 나의 안개 { groups(), way: 1 짙어짐 | 0 그대로 | -1 걷힘 }
   const fx = createCarFx(o.scene);
@@ -54,7 +54,7 @@ export function createCarDrive(o) {
     toPark = false; at = performance.now(); S.on(car); car.g.visible = true; village.showCar(false); eng ||= createEngine(); v = 0; turn = 0; wantOff = false; stop = 0; held = OFF; P.snap(); asked = false; going = false; o.onSeat(true);
   }
   function unseat() {
-    S.off(st.yaw); eng?.stop(); eng = null; jobs = []; after = null; shotOn = null; wantOff = false;
+    boostKey = false; car?.boost(false); S.off(st.yaw); eng?.stop(); eng = null; jobs = []; after = null; shotOn = null; wantOff = false;
   }
 
   // 차고(주차장)에 세워 둠: 집 차고는 집 그림의 차(showCar), 주차장은 타는 차를 그대로 세움
@@ -127,6 +127,12 @@ export function createCarDrive(o) {
   }
   function horn() { const n = performance.now(); if (on() && n - hornT > 500) { hornT = n; playCarHorn(); o.onHorn?.(); } }
 
+  // 🔥 9강 부스터 (carup.md 5-7): 누르는 동안만 불꽃. 빠르기·길은 그대로(보기만). 찌그러진 차는 '푸슉'
+  function boost(v) {
+    v = !!v && on() && !!car?.canBoost; if (v === boostKey) return; boostKey = v; car?.boost(v);
+    if (v) playBoost(car.dented); eng?.boost(v && !car.dented); ui();
+  }
+
   /* 직접 운전 한 걸음 (계산 = driveStep.js) */
   const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, brakeOn: false };
   function drive(dt, k) {
@@ -187,16 +193,16 @@ export function createCarDrive(o) {
     return Math.hypot(o.gar[0] - st.x, o.gar[1] - st.z) < 2.6 ? 'home' : st.z > OUT_Z - 4 && Math.abs(st.x) < 6 ? 'call' : null;
   }
   function ui() {
-    const w = near(), u = on() ? { drive: true, kmh: Math.round(Math.abs(v) * 3.6), back: v < -0.1, auto: mode === 'auto', shot: shotOn, home: !!jobs.home } : w ? { ride: w === 'home' && mode === 'road' ? 'call' : w } : null, k = JSON.stringify(u);
+    const w = near(), u = on() ? { drive: true, kmh: Math.round(Math.abs(v) * 3.6), back: v < -0.1, auto: mode === 'auto', shot: shotOn, home: !!jobs.home, boost: car.canBoost ? (boostKey ? 2 : 1) : 0 } : w ? { ride: w === 'home' && mode === 'road' ? 'call' : w } : null, k = JSON.stringify(u);
     if (k !== uiKey) { uiKey = k; o.onUI(u); }
   }
   // 남에게 알릴 지금 모습 (carLink.js createCarSender)
-  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, lk: car.lk, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
+  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, lk: car.lk, boost: boostKey, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
   if (o.lot) { build(); stow(); }
   return {
     host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
     wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id, lk: car.lk } : null), // 길가에 세워 둔 차
-    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
+    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, boost, get canBoost() { return on() && !!car?.canBoost; }, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, pal ? pal.groups() : mine(), draw), get mist() { return mist; }, cine: (cam) => { if (on() || pal) crossCam(cam, on() ? car.g : pal.groups()[0], camPull(mist)); },
     palFog(groups, way, k = mist) { if (on() || (!groups && !pal)) return; if (!groups) { haze.set(0, night()); pal = null; mist = 0; return; } pal = { groups, way }; mist = k; }, palWay(way) { if (pal) pal.way = way; }, get fogged() { return !!pal; }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },

@@ -42,6 +42,7 @@ function createOtherCar(scene, id, lk, ren, fx) {
     reseat() { S?.on(car); }, // 옷·탁구채를 바꿔 입음
     tick(dt, now, t) { // → 차 가운데 [x, z]
       lostCar(b, t); rollCar(b, (t - b.at) / 1000); b.at = t;
+      car.boost(!!who && !!b.boost); // 🔥
       if (real) { lostCar(real, t); rollCar(real, (t - real.at) / 1000); real.at = t; if (t - pushT > UNPUSH) { const q = real; real = null; take(q); } } // 💥 그 사람 화면에선 안 부딪혔음 → 살살 제자리로
       const e = Math.exp(-dt * 4); ox *= e; oz *= e; oy *= e;
       s.x = b.x + ox; s.z = b.z + oz; s.yaw = b.yaw + oy; s.v = b.v; s.turn = b.turn; [cx, cz] = carCenter({ ...s, wb });
