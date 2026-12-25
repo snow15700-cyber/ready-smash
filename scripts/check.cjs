@@ -2454,10 +2454,12 @@ async function browserChecks() {
       await click('#btn-test-coins');
       await waitFor(page, () => !document.querySelector('#btn-gacha-10').disabled, null, 10000, '뽑기 버튼 (시험 코인)');
       await click('#btn-gacha-10');
-      // 광장 뽑기 기계 (plaza.md 19장 ⓒ): 꾸미기 창이 잠깐 숨고 캡슐이 굴러 나온 뒤 연출 화면으로
+      // 광장 뽑기 기계 (plaza.md 19장 ⓒ): 꾸미기 창이 잠깐 숨고 캡슐이 굴러 나온 뒤 가챠샵 화면으로
       must(await page.evaluate(() => document.body.classList.contains('pz-gacha') || !!window.__gachaTest?.active), '뽑기 기계 연출이 안 시작됐어요');
-      // 뽑기 연출 화면: 공 10개가 다 떨어지면 '모두 깨기' → (금빛 공은 직접 깨야 하니) 점검용으로 바로 결과 → 나가기
-      await waitFor(page, () => window.__gachaTest?.mode === 'tap', null, 30000, '뽑기 연출: 공 10개');
+      // 가챠샵 화면: 손잡이 돌리기 → 캡슐 10개가 쟁반에 모이고 색이 오르면 '모두 열기' → (전설·신화는 직접 열어야 하니) 점검용으로 바로 결과 → 나가기
+      await waitFor(page, () => ['turn', 'tap'].includes(window.__gachaTest?.mode), null, 30000, '뽑기 화면: 손잡이');
+      await page.evaluate(() => window.__gachaTest.turn());
+      await waitFor(page, () => window.__gachaTest?.mode === 'tap', null, 60000, '뽑기 화면: 캡슐 10개');
       await page.evaluate(() => [...document.querySelectorAll('#gacha-show .gs-btns button')].find((b) => b.dataset.act === 'all')?.click());
       await page.waitForTimeout(800);
       await page.evaluate(() => window.__gachaTest.finishNow());
