@@ -324,9 +324,10 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 .home-cover.editing :is(.hm-out, .hm-near), .home-cover.outside .hm-edit { display: none; }
 .hm-fade { position: absolute; inset: 0; z-index: 25; background: #16223f; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 .hm-fade.on { opacity: 1; pointer-events: auto; }
-/* 🎬 문 열고 들어가기 (cutscene.md): 들어갈 땐 따뜻한 빛, 나갈 땐 눈빛 · 그동안 단추·글은 숨김 */
+/* 🎬 문 열고 들어가기 (cutscene.md): 들어갈 땐 따뜻한 빛, 나갈 땐 눈빛, 계단은 크림색 · 그동안 단추·글은 숨김 */
 .hm-fade.warm { background: radial-gradient(circle at 50% 46%, #fffdf0 0, #ffefc4 38%, #ffd890 100%); }
 .hm-fade.snow { background: radial-gradient(circle at 50% 46%, #ffffff 0, #e6effd 42%, #bfd2f1 100%); }
+.hm-fade.soft { background: radial-gradient(circle at 50% 46%, #fffaf0 0, #fbeed6 55%, #f1dcb8 100%); }
 .home-cover.door-cut > :is(.hm-top, .hm-chat, .hm-help, .hm-out, .hm-near, .hm-exit, .hm-dance, .hm-emos, .hm-ppl, .hm-who, .hm-tt, .hm-snow, .hm-car, .hm-ride) { visibility: hidden; }
 .hm-near.note { color: #fff; background: rgba(28,38,66,.72); box-shadow: none; cursor: default; font-weight: 600; font-size: 15px; height: 42px; pointer-events: none; }
 /* 🚗 내 차 운전 (village.md 26장): 가까이 가면 [내 차 타기] · 운전 중 = 빠르기 + 단추 줄 */

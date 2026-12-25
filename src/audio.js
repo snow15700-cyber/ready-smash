@@ -1275,13 +1275,19 @@ export function playSmashBounce(pos, when, look = 'fire') {
 }
 
 // 헛스윙: 작은 휙
-// 🚪 가게 문 (cutscene.md): open = 손잡이 '찰칵' + 나무 문 미는 소리 + 종 '딸랑' · 아니면 문이 닫히는 낮은 '툭'
-export function playDoor(open) {
+// 🪜 나무 계단 네 칸 '토독토독' (cutscene.md)
+export function playStairs(q = 1) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.35);
+  for (let i = 0; i < 4; i++) { const w = t + 0.08 + i * 0.15 * q, f = i % 2 ? 205 : 182; mode(out, w, f, 0.075, 0.028); mode(out, w, f * 2.7, 0.02, 0.014); tick(out, w, 620 + (i % 2) * 90, 1.3, 0.07, 0.013); }
+}
+// 🚪 가게·집 문 (cutscene.md): open = 손잡이 '찰칵' + 나무 문 미는 소리 + (bell = 가게) 종 '딸랑' · 아니면 문이 닫히는 낮은 '툭'
+export function playDoor(open, bell = false) {
   if (!ctx) return;
   const t = at(), out = chain(t, null, 0.45);
   if (!open) { mode(out, t, 118, 0.12, 0.045); tick(out, t, 420, 1.2, 0.14, 0.02, 'bandpass'); return; }
   tick(out, t, 1700, 2.2, 0.16, 0.01); mode(out, t, 210, 0.05, 0.03);
-  tick(out, t + 0.04, 520, 1.4, 0.05, 0.09);
+  tick(out, t + 0.04, 520, 1.4, 0.05, 0.09); if (!bell) { mode(out, t + 0.05, 156, 0.03, 0.12); return; }
   for (const [d, a] of [[0.12, 1], [0.27, 0.7], [0.44, 0.4]]) for (const [f, k, l] of [[2349, 0.03, 0.2], [3729, 0.014, 0.12], [6100, 0.006, 0.06]]) mode(out, t + d, f * (d > 0.2 && d < 0.4 ? 1.122 : 1), k * a, l);
 }
 export function playWhoosh(pos) {

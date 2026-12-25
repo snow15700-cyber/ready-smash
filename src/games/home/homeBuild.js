@@ -120,9 +120,10 @@ export function wall(p, a, b, o = {}) {
       rbox(g, tw, q.h, fd, tm, q.u - q.w / 2 - tw / 2 + 0.02, q.h / 2, 0); rbox(g, tw, q.h, fd, tm, q.u + q.w / 2 + tw / 2 - 0.02, q.h / 2, 0);
       rbox(g, q.w + tw * 2 - 0.04, tw, fd, tm, q.u, q.h + tw / 2, 0);
       if (q.panel) { // 닫힌 문 (밖으로 나가는 문)
+        const n0 = g.children.length; // 문짝 = userData.leaf (🎬 문 연출 동안 감추고 똑같은 문을 열어 보임, village/doorCut.js)
         rbox(g, q.w - 0.06, q.h - 0.03, 0.07, toon(q.panel), q.u, (q.h - 0.03) / 2, 0, 0.03);
         for (const yy of [0.55, 1.45]) rbox(g, q.w - 0.36, 0.62, 0.02, toon(q.panel), q.u, yy, 0.045, 0.02);
-        const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), toon(0xf2c14e)); kn.position.set(q.u + q.w / 2 - 0.16, 1.0, 0.08); g.add(kn);
+        const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), toon(0xf2c14e)); kn.position.set(q.u + q.w / 2 - 0.16, 1.0, 0.08); g.add(kn); for (const m of g.children.slice(n0)) m.userData.leaf = true;
       }
     }
   }

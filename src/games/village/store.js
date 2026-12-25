@@ -197,8 +197,13 @@ export function createStore(o) {
     build(n) { return (built[n] ||= build(n)); },
     show(n) { S.build(n); if (cur) cur.root.visible = false; at = n; cur = built[n]; cur.root.visible = true; ground.position.y = n ? -3.4 : -0.3; dirty = true; return cur; },
     // 들어올 때 서는 곳 (from: 'door' 문 안쪽 · 'up' 아래층에서 올라옴 · 'dn' 위층에서 내려옴) → { x, z, yaw, look: 3인칭 카메라가 보는 쪽 } (2층은 뒤쪽 테마 방 두 칸이 바로 보이게)
-    enterAt: (from) => (from === 'up' ? { x: 0, z: (Z0 - STORE_Z) / 2, yaw: PI, look: 0 } : from === 'dn' ? { x: 0, z: Z1 + 0.7, yaw: PI } : { x: 0, z: STORE_Z - 0.75, yaw: 0 }),
+    enterAt: (from) => (from === 'up' ? { x: 0, z: (Z0 - STORE_Z) / 2, yaw: PI, look: 0 } : from === 'dn' ? { x: 0, z: Z1 + 0.7, yaw: PI, look: 0 } : { x: 0, z: STORE_Z - 0.75, yaw: 0 }),
     hello(now) { if (!cur.clerk || now - greetAt < 60) return; greetAt = now; cur.clerk.tick(now, 0.016, null); cur.clerk.greet(); cur.say('어서 오세요! 천천히 보세요', now + 0.6); },
+    // 🪜 계단 연출 (doorCut.js): way 'up'·'dn' × 'go' 떠나는 층 · 'arrive' 도착한 층 → 계단 위를 걷는 길 { from, to, y(z) }
+    stairAt(way, phase) {
+      const dz = (Z1 - Z0) / 13, dy = WALL_H / 13, F = (z) => Math.max(Y, dy * ((Z1 - z) / dz + 0.5)), H = (z) => Math.min(Y, -dy * ((z - Z0) / dz + 0.5));
+      return way === 'up' ? (phase === 'go' ? { from: Z1 + 0.2, to: Z1 - dz * 7, y: F } : { from: Z0 + dz * 4.5, y: H }) : phase === 'go' ? { from: Z0 - 0.15, to: Z0 + dz * 7, y: H } : { from: Z1 - dz * 5, y: F };
+    },
     doorAt: { x: 0, y: 0, z: STORE_Z + T, rot: 0 },
     hideDoor(on) { if (!glassDoor || (!on && !doorHid)) return; doorHid = on; glassDoor.g.visible = !on && glassDoor.W.k > 0.9; },
     say: (t, now) => cur.say(t, now),

@@ -106,7 +106,7 @@ function doorAt(P, k, q, r) {
   const d2 = new THREE.Color(q.panel).multiplyScalar(0.86).getHex();
   for (const s of [-1, 1]) P.box(k, 0.12, q.h, 0.16, COL.trim, q.u + s * (q.w / 2 + 0.04), q.h / 2, 0.03); P.box(k, q.w + 0.2, 0.12, 0.16, COL.trim, q.u, q.h + 0.06, 0.03);
   P.put(k, quads([[q.u, q.h / 2, q.w - 0.04, q.h, q.panel, q.panel, 0.02], [q.u, 0.55, q.w - 0.36, 0.62, d2, d2, 0.028], [q.u, 1.45, q.w - 0.36, 0.62, d2, d2, 0.028]]), null);
-  P.box(k, 0.09, 0.09, 0.08, 0xf2c14e, q.u + q.w / 2 - 0.16, 1.0, 0.06);
+  P.box(k, 0.09, 0.09, 0.08, 0xf2c14e, q.u + (q.flip ? -1 : 1) * (q.w / 2 - 0.16), 1.0, 0.06); // 손잡이 = 진짜 집과 같은 쪽
   P.box(k, q.w + 0.5, BASE, 0.75, COL.slab, q.u, -BASE / 2, 0.45); P.box(k, q.w - 0.1, 0.03, 0.42, 0x8a6a58, q.u, 0.01, 0.42); // 디딤돌 + 깔개
   P.box(k, 0.2, 0.05, 0.22, STEEL, q.u, q.h + 0.36, 0.12); P.box('glow', 0.15, 0.2, 0.15, 0xffe2a0, q.u, q.h + 0.24, 0.14); // 현관등
 }
@@ -219,7 +219,7 @@ export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = tr
   for (const w of plan.walls) {
     const e0 = w.ends[0] ? T / 2 : 0, e1 = w.ends[1] ? T / 2 : 0, L = w.L + e0 + e1; P.at.copy(mul(h, M4(w.x, 0, w.z, w.ry)));
     P.box(k, L, w.h, T, w.paint, (e1 - e0) / 2, w.h / 2, 0); if (w.peak) P.put(k, tri2([[-w.L / 2 - T, -0.01], [w.L / 2 + T, -0.01], [0, w.peak - w.h]], T), w.paint, 0, w.h, 0);
-    P.at.multiply(M4(0, 0, T / 2)); const holes = w.holes.map((q) => ({ ...q, u: (q.u - w.L / 2) * (w.s < 0 ? -1 : 1) }));
+    P.at.multiply(M4(0, 0, T / 2)); const holes = w.holes.map((q) => ({ ...q, u: (q.u - w.L / 2) * (w.s < 0 ? -1 : 1), flip: w.s < 0 }));
     for (const q of holes) if (q.k === 'win') windowAt(P, k, q, w.frame, r, snow); else if (q.k === 'round') roundAt(P, k, q, w.frame, r); else doorAt(P, k, q, r);
     if (id === '1-A') { const ln = []; for (let x = -w.L / 2 + 0.25; x < w.L / 2; x += 0.25) if (!holes.some((q) => Math.abs(x - q.u) < (q.r || q.w / 2) + 0.18)) ln.push([x, w.h / 2, 0.02, w.h, 0xa9bdb0, 0xa9bdb0, 0.004]); P.put(k, quads(ln), null); } // 세로 판자
     if (snow) { // 벽 밑에 쌓인 눈 (문 앞은 비움)
