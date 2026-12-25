@@ -118,7 +118,7 @@ export const onNextDraw = (ren, scene, cam, fn) => new Promise((ok) => {
 });
 
 /* ── 흐르는 안개·등: 3D 장면과 막 위에 걸쳐 이어지는 한 겹 (움직임은 CSS = home.css .cx-*) */
-let ov = null, hold = false, live = 0;
+let ov = null, hold = false, live = 0, walk = false;
 function puffPic() { // 안개 덩이 그림 한 장
   const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), lat = {}; let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (const f of [4, 8, 16, 32]) lat[f] = Float32Array.from({ length: f * f }, rnd);
@@ -132,14 +132,14 @@ function over(k) {
   live = k; const a = hold ? 1 : ss(k * 1.5 - 0.35);
   if (!ov) { if (!a) return; const n = (c, f) => Array.from({ length: c }, (_, i) => f(i)).join(''), pic = puffPic(); ov = document.createElement('div'); ov.className = 'cx-over'; ov.setAttribute('aria-hidden', 'true');
     ov.innerHTML = n(6, (i) => `<i class="cx-lamp" style="--i:${i >> 1};--s:${i % 2 ? 1 : -1}"></i>`) + n(6, (i) => `<i class="cx-puff" style="--i:${i};--x:${[-34, 30, -12, 38, -40, 10][i]};--y:${[8, -6, 22, 18, -10, -16][i]};background-image:url(${pic})"></i>`); document.body.append(ov); }
-  ov.style.opacity = a.toFixed(3); ov.classList.toggle('on', a > 0);
+  ov.style.opacity = a.toFixed(3); ov.classList.toggle('on', a > 0); if (a > 0) ov.classList.toggle('foot', walk);
 }
 
 /* ── 막 (stormScreen.js의 막 안에 넣음). shot = snapCar (건너뛰면 null) · from·to = 떠나는 쪽·닿는 쪽의 밤 정도 */
-export function crossCover(cover, shot, from, to, home) { // home = 마을로 가는 중
-  const s = cover.querySelector('.hm-storm'); s.querySelector('.cx')?.remove(); if (!hold) flow.t0 = performance.now() - (flow.p / V) * 1000; hold = true; over(live);
+export function crossCover(cover, shot, from, to, home, foot = false) { // home = 마을로 가는 중 · foot = 차 없이(도로·등 없이 안개만, cutscene.md 4-4장)
+  const s = cover.querySelector('.hm-storm'); s.querySelector('.cx')?.remove(); if (!hold) flow.t0 = performance.now() - (flow.p / V) * 1000; hold = true; walk = foot; over(live);
   const el = document.createElement('div'); el.className = 'cx'; el.innerHTML = `<div class="cx-bg cx-from" style="background:${color(from).getStyle()}"></div><div class="cx-bg cx-to" style="background:${color(to).getStyle()}"></div><div class="cx-car"></div>`;
-  const way = home ? [SHAPE.plaza, SHAPE.village] : [SHAPE.village, SHAPE.plaza], roads = (Math.abs(to - from) > 0.05 ? [from, to] : [to]).map((n) => roadLayer(n, ...way)); roads.forEach((r, i) => { if (roads[1]) r.el.classList.add(i ? 'cx-to' : 'cx-out'); el.querySelector('.cx-car').before(r.el); });
+  const way = home ? [SHAPE.plaza, SHAPE.village] : [SHAPE.village, SHAPE.plaza], roads = foot ? [] : (Math.abs(to - from) > 0.05 ? [from, to] : [to]).map((n) => roadLayer(n, ...way)); roads.forEach((r, i) => { if (roads[1]) r.el.classList.add(i ? 'cx-to' : 'cx-out'); el.querySelector('.cx-car').before(r.el); });
   const car = shot?.car; if (car) { el.querySelector('.cx-from').style.background = shot.fog; const w = el.querySelector('.cx-car'); w.append(car);
     if (Math.abs(to - from) > 0.2) { const b = document.createElement('canvas'), g = b.getContext('2d'); b.width = car.width; b.height = car.height; b.className = 'cx-to'; if (to < from) g.filter = 'brightness(1.5)'; g.drawImage(car, 0, 0); g.filter = 'none'; if (to > from) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(26,36,78,.5)'; g.fillRect(0, 0, b.width, b.height); } w.append(b); } } // 가는 동안 닿는 쪽 밝기로 서서히
   s.prepend(el); roads.forEach((r) => r.run());

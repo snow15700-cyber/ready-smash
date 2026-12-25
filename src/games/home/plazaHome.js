@@ -1546,7 +1546,9 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   cover.classList.remove('emo-on', 'ppl-on', 'who-on', 'outside', 'can-out', 'in-store'); setNear(null);
   renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
-  const t0 = performance.now(), storm = cover.classList.contains('storm-shut');
+  const t0 = performance.now(); let storm = cover.classList.contains('storm-shut');
+  const foot = m === 'walk' && !storm; // 🌫️ 집 없는 사람·손님의 [마을 가기]: 열쇠 대신 바다 안개 (cutscene.md 4-4장)
+  if (foot) { storm = true; playUI('click'); cover.classList.add('to-plaza'); crossCover(cover, null, plazaNight(), 1, true, true); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); cover.classList.remove('to-plaza'); }
   if (storm) { keySteps = KEY_STEPS; keyStep(-1); } else keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
   if (!storm) { playUI('click'); await wait(260); }
   if (cutAt > since) { endTrip(); cover.classList.remove('on', 'key-shut'); stormOff(cover); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
@@ -1612,7 +1614,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     await leave(true);
     return;
   }
-  await wait(storm ? 0 : Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
+  await wait(storm && !foot ? 0 : Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
   if (no !== goN) return;
   if (ride && view.pals()?.waiting !== undefined) {
     const w = await waitDriver(ride, since, no); if (w === 'cut') return;
@@ -1653,7 +1655,8 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   const t0 = performance.now(), carId = ride?.car || (mode === 'own' && account.home?.car) || 'roadster', seat = ride?.seat || 0;
   const pals = car ? (ride?.pals || view.pals()?.mates(plazaApi.myId?.()) || []).map((p) => ({ ...p, look: lookOf(p.id) })) : [];
   if (car) { const c = view.car(); if (ride) view.fogGo(1); else c?.exit(); for (let i = 0; i < 60 && (c?.on || c?.fogged) && c.mist < 1; i++) await wait(40); crossCover(cover, await view.snapCar(), c?.night ?? 1, plazaNight()); if (!ride && pals.length) await wait(350); /* 친구 화면이 차를 다 찍을 때까지 채널에 남음 */ } // 🌫️ 안개가 다 짙어진 뒤에 덮음
-  await shutHere(undefined, car); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
+  const foot = !car && !stay && mode === 'walk'; if (foot) crossCover(cover, null, 1, plazaNight(), false, true); // 🌫️ 집 없는 사람은 돌아올 때도 안개 (4-4장)
+  await shutHere(undefined, car || foot); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
   if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)

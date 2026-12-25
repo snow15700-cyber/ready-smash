@@ -399,6 +399,7 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 .cx-over { position: fixed; inset: 0; z-index: 61; overflow: hidden; pointer-events: none; visibility: hidden; } /* 막(.to-plaza 60)보다 위 */
 .cx-over.on { visibility: visible; }
 .cx-over:not(.on) i { animation: none; }
+.cx-over.foot { transition: opacity .35s linear, visibility 0s .35s; } .cx-over.foot.on { transition: opacity .35s linear, visibility 0s; } .cx-over.foot .cx-lamp { display: none; } /* 차 없이 [마을 가기]: 안개만 (cutscene.md 4-4장) */
 .cx-lamp { position: absolute; left: 50%; top: 45%; width: 26vmin; height: 26vmin; margin: -13vmin; border-radius: 50%; background: radial-gradient(circle, #fff3d2 0 5%, rgba(255,200,110,.75) 12%, rgba(255,170,80,.22) 38%, transparent 68%); animation: cxLamp 2.4s linear calc(var(--i) * -.8s) infinite; will-change: transform, opacity; }
 @keyframes cxLamp { 0% { transform: translate(calc(var(--s) * 7vmin), -4vmin) scale(.12); opacity: 0; } 35% { transform: translate(calc(var(--s) * 13vmin), -8vmin) scale(.24); opacity: .55; } 70% { transform: translate(calc(var(--s) * 30vmin), -18vmin) scale(.5); opacity: 1; } 88% { transform: translate(calc(var(--s) * 68vmin), -40vmin) scale(1.1); opacity: 1; } 100% { transform: translate(calc(var(--s) * 150vmin), -88vmin) scale(2.4); opacity: .4; } }
 .cx-puff { position: absolute; left: 50%; top: 50%; width: 90vmax; height: 60vmax; margin: -30vmax -45vmax; background-size: 100% 100%; opacity: 0; animation: cxPuff 3.6s linear calc(var(--i) * -.6s) infinite; will-change: transform, opacity; }

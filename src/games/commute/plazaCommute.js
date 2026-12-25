@@ -27,7 +27,12 @@ export const UNTIL09_URL = '/until09/';
 let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
 let unguard = null; // 🚪 안 열릴 때 빠져나오기 (ui/frameGuard.js, HANDOVER E-06)
 
-function open() {
+// 🎬 '지각이다!' (lateCut.js, cutscene.md 4-4장): late = 지금 연출 { frame, cut, dispose } — 그동안 09시는 안 보이는 덮개 안에서 준비하고 쉼(smash-link.js rest)
+let late = null, lateLib = null, lateMod = null, lateAt = -9e9, reveal = null;
+const LATE_AGAIN = 5 * 60000; // 5분 안에 또 가면 짧게
+const loadLate = () => (lateLib ||= import('./lateCut.js').then((m) => (lateMod = m)).catch((e) => { lateLib = null; throw e; }));
+
+function open(hide = false) { // hide = 연출이 끝날 때까지 안 보이게 불러옴 → reveal()로 보임
   if (cover) return;
   cover = document.createElement('div');
   cover.id = 'commute-cover';
@@ -44,36 +49,53 @@ function open() {
   f.title = '09시까지 출근하세요';
   f.allow = 'autoplay; fullscreen';
   f.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
-  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { f.focus(); } });
+  f.addEventListener('load', () => { if (reveal) return; try { f.contentWindow.focus(); } catch { f.focus(); } }); // 연출 중엔 글쇠가 09시로 안 가게
   cover.appendChild(f);
   document.body.appendChild(cover);
-  unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요'),
-    // 덮개가 안 열리는 브라우저(12/11 삼성 인터넷): 새 탭으로 — 09시가 window.opener.smashCommute로 계정을 이어 씀(smash-link.js)
-    alt: { label: '🔗 새 탭에서 열기', go: () => { const w = window.open(url, '_blank'); close(w ? '🚗 새 탭에서 출근길이 열렸어요' : '🚗 새 탭을 열지 못했어요 · 팝업 차단을 꺼 주세요'); } } });
-  requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
-  document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
   plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
   if (account.loggedIn) commuteMe(); // 09시가 뜨기 전에 차·반려동물·오늘 코인을 미리 (2-2)
+  const show = () => {
+    reveal = null; cover.style.pointerEvents = ''; try { f.contentWindow.focus(); } catch { f.focus(); }
+    unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요'),
+      // 덮개가 안 열리는 브라우저(12/11 삼성 인터넷): 새 탭으로 — 09시가 window.opener.smashCommute로 계정을 이어 씀(smash-link.js)
+      alt: { label: '🔗 새 탭에서 열기', go: () => { const w = window.open(url, '_blank'); close(w ? '🚗 새 탭에서 출근길이 열렸어요' : '🚗 새 탭을 열지 못했어요 · 팝업 차단을 꺼 주세요'); } } });
+    requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
+    document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
+  };
+  if (hide) { cover.style.pointerEvents = 'none'; reveal = show; } else show();
 }
 function close(msg = '🏓 광장으로 돌아왔어요') {
   if (!cover) return;
   const c = cover;
-  cover = null;
+  cover = null; reveal = null;
   unguard?.(); unguard = null;
   document.body.classList.remove('cover-on', 'story-on');
   c.style.opacity = '0';
   setTimeout(() => c.remove(), 350);
   plazaApi.sendInfo?.();
-  hud.toast(msg, msg.length > 14 ? 2600 : 1400);
+  if (msg) hud.toast(msg, msg.length > 14 ? 2600 : 1400);
   if (achLater.length) { const n = achLater.splice(0); setTimeout(() => gotAch({ status: 'ok', new: n }), 900); } // 덮개 동안 깬 업적은 광장에서 '🏅 업적 달성!'
 }
 addEventListener('message', (e) => {
   if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '⚡ 빠른 매치로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
 });
-function go() {
-  if (cover) return;
-  hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200);
-  open();
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lateOff = (now) => { late?.dispose(now); late = null; setTimeout(() => { if (!late) document.body.classList.remove('trip-on'); }, cover ? 360 : 0); }; // 덮개가 다 나타난 뒤에 광장 단추를 되돌림
+async function go() {
+  if (cover || late) return;
+  const view = plazaApi.view, was = plazaApi.pos?.();
+  let lib = lateMod; if (calm() || !view) lib = null; else if (!lib) try { lib = await Promise.race([loadLate(), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { console.warn('[출근길] 연출', e); }
+  if (cover || late || plazaApi.busy?.() || document.body.classList.contains('home-on')) return;
+  const p = plazaApi.pos?.(); if (was && p && Math.hypot(p[0] - was[0], p[1] - was[1]) > 1.5) return; // 기다리는 사이 다른 데로 감
+  if (!lib || document.hidden) { hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200); open(); return; }
+  if (plazaApi.seat?.()) plazaApi.unseat?.();
+  const short = performance.now() - lateAt < LATE_AGAIN, own = account.cmSave?.cars, mine = account.home?.car, car = mine && (!own || own.includes(mine)) ? mine : 'roadster';
+  try {
+    open(true); const f = cover.querySelector('iframe');
+    document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
+    late = lib.lateCut({ car, look: myEquip(), short, ready: () => { try { return !!f.contentWindow.Smash?.warm; } catch { return false; } },
+      onEnd: (why) => { if (why === 'cut') { lateOff(true); return; } lateAt = performance.now(); reveal?.(); lateOff(); } });
+  } catch (e) { console.error(e); lateOff(); if (cover) reveal?.(); else open(); } // 연출을 못 만들면 바로 09시
 }
 
 // 주차 빌딩 위 말풍선 '🚗 n명 출근 중' (다른 사람이 덮개를 띄운 동안) — 멀리서도 같은 크기로 보임
@@ -278,7 +300,8 @@ function moveDone(x, carN, petN) {
 }
 
 function frame() {
-  moveFrame();
+  late?.frame();
+  if (!late) moveFrame();
   const view = plazaApi.view;
   if (!view) return;
   if (!sign) { sign = makeSign(); view.root.add(sign); }
@@ -298,8 +321,11 @@ registerAddon({
   clean: (v) => (v === 1 ? 1 : null),
   msgKind: 'cm', // 53: 광장 소식 (처음 클리어 · 무한 신기록)
   onMsg: onNews,
-  spots: { parking: () => plazaApi.walkNear(PARKING.gate, go) },
+  spots: { parking: () => { if (!calm()) loadLate().catch(() => {}); plazaApi.walkNear(PARKING.gate, go); } }, // 걸어가는 동안 연출 코드를 받아 둠
+  takesOver: () => !!late, noWalk: () => !!late,
+  yieldTo: () => { if (!late) return; late.cut(); close(''); }, // ⚡ 연출 중에 빠른 매치가 잡힘 → 09시를 안 열고 경기로
   frame,
+  hidden: () => { if (late) { late.cut(); close(''); } }, // 광장이 다른 화면으로 바뀜
 });
 // 🏓 덮개 안 09시 게임 → 탁구 계정 (public/until09/js/smash-link.js가 부름). 결과는 JSON으로 복사해서 넘김(창끼리 안전하게)
 const plain = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
@@ -323,6 +349,7 @@ function shareNews(r) {
 let shapeKey = '', shapeP = null; // 🧑‍✈️ 차에 태울 내 캐릭터 모양 (commute/driver.md) — 꾸미기가 같으면 다시 안 뽑음
 window.smashCommute = {
   who,
+  waiting: () => !!late, // 🎬 연출이 끝나기를 기다리는 중 (09시는 첫 그림만 그려 두고 쉼)
   xmas: SEASON_XMAS,
   driverShape() {
     const eq = myEquip(), k = JSON.stringify([eq.body, eq.head, eq.face, eq.acc]);
@@ -369,4 +396,4 @@ function newsText(nick, m) {
   return null;
 }
 
-export const commuteDebug = { get roof() { return roof; }, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };
+export const commuteDebug = { get late() { return late; }, get roof() { return roof; }, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

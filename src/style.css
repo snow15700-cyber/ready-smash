@@ -9,6 +9,7 @@
 @import './styles/overlays.css';
 @import './styles/photo.css'; /* 📸 사진 찍기 (docs/dev/xmas.md 7단계) */
 @import './styles/home.css'; /* 🏠 내 집 들어가기 (docs/dev/home.md 2단계) */
+@import './styles/commute.css'; /* 🎬 09시 '지각이다!' (docs/dev/cutscene.md 4-4장) */
 @import './styles/xmas.css'; /* 🎄 연말 겨울 유리 테마 (html.xmas-theme일 때만) */
 @import './styles/news.css'; /* ❄️ 겨울 맞이 대단장 1·2탄 큰 소식 창 */
 @import './styles/ctaTactile.css'; /* 🔘 ?cta=tactile 주요 CTA 입체 눌림감 비교 */

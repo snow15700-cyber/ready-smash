@@ -1290,6 +1290,18 @@ export function playDoor(open, bell = false) {
   tick(out, t + 0.04, 520, 1.4, 0.05, 0.09); if (!bell) { mode(out, t + 0.05, 156, 0.03, 0.12); return; }
   for (const [d, a] of [[0.12, 1], [0.27, 0.7], [0.44, 0.4]]) for (const [f, k, l] of [[2349, 0.03, 0.2], [3729, 0.014, 0.12], [6100, 0.006, 0.06]]) mode(out, t + d, f * (d > 0.2 && d < 0.4 ? 1.122 : 1), k * a, l);
 }
+// 🚗 09시 '지각이다!' (cutscene.md 4-4장): alarm = 자명종 '따르르릉' · skid = 타이어 '끼이익'
+export function playLate(kind) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.35);
+  if (kind === 'alarm') { for (let i = 0; i < 15; i++) { const w = t + 0.02 + i * 0.045, a = 0.045 * (i < 12 ? 1 : 0.5), f = i % 2 ? 2210 : 1870; mode(out, w, f, a, 0.04); mode(out, w, f * 2.41, a * 0.35, 0.02); tick(out, w, 4200, 1.5, 0.03, 0.004); } return; }
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(), T = 0.72;
+  o.type = 'sawtooth'; o2.type = 'triangle'; for (const [q, k] of [[o, 1], [o2, 1.52]]) { q.frequency.setValueAtTime(820 * k, t); q.frequency.linearRampToValueAtTime(1120 * k, t + 0.28); q.frequency.linearRampToValueAtTime(760 * k, t + T); lg.connect(q.frequency); }
+  lfo.frequency.value = 31; lg.gain.value = 46; lfo.connect(lg); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 1.1; o.connect(bp); o2.connect(bp); bp.connect(g).connect(out);
+  n.buffer = noiseBuf; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 2300; nf.Q.value = 0.9; n.connect(nf).connect(ng).connect(out);
+  for (const [q, a] of [[g, 0.05], [ng, 0.075]]) { q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(a, t + 0.05); q.gain.setValueAtTime(a, t + 0.42); q.gain.linearRampToValueAtTime(0, t + T); }
+  for (const q of [o, o2, lfo, n]) { q.start(t); q.stop(t + T + 0.05); }
+}
 export function playWhoosh(pos) {
   if (!ctx) return;
   const t = at();

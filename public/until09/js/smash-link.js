@@ -13,12 +13,15 @@
         try { const o = window.opener; if (o && o !== window && o.smashCommute) return o.smashCommute; } catch (e) {} // 🔗 광장 '새 탭에서 열기'(12/11)
         return null;
     }
-    const api = bridge();
+    const api = bridge(), inside = window.parent !== window;
     const q = new URLSearchParams(location.search);
     window.XMAS_ON = !!(api && api.xmas) || q.get('xmas') === '1';
     window.SLEIGH_PREVIEW = q.get('sleigh') === '1';   // 🎄 시승 스위치(?sleigh=1): 미보유여도 루돌프 썰매·루돌프 시승
     const first = api && api.who();
     const S = window.Smash = { inPlaza: !!api, acct: first ? first.id : null, run: null, me: first || null, st: null, serverCars: null, serverPets: null };
+    // 🎬 광장 '지각이다!' 연출(src/games/commute/lateCut.js)이 도는 동안: 첫 그림 3장만 그려 두고(warm = 준비 끝) 쉼 → 연출이 안 끊김 (14-race-intro.js gameLoop)
+    let drawn = 0;
+    S.rest = function () { if (drawn < 4 && ++drawn < 4) return false; S.warm = true; try { return !!(inside && api.waiting && api.waiting()); } catch (e) { return false; } };
     S.dataKey = S.acct ? 'racingGameData@' + S.acct : null;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const has = () => typeof userData === 'object' && userData;

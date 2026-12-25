@@ -20,7 +20,7 @@
   - **경사로 두 칸을 북쪽 안에 나란히**(11/29 사용자: 예전엔 X자로 엇갈려 못 올라감): 바깥 칸 = 1층 → 2층, 안쪽 칸 = 2층 → 옥상. 둘 다 뒤(바다)에서 앞(광장)으로 오르고, 그 층 판은 경사로 칸만 비워 앞쪽 띠에 딱 닿음. 노란 테두리·흰 화살표, 구멍 옆 낮은 벽. 뒤쪽은 건물이 바닥판 끝까지라 덤불 없음.
 - 자리: `src/campusLayout.js` `PARKING`(가운데 x −28.6, z 25, 16 × 11.5m, 앞 = 동쪽) — 광장 서쪽 밖 풀밭, 축구장 남쪽·바다 앞. 광장 걷는 곳(x ≥ −21.5) 밖이라 막는 칸은 없음. 탁구대 1·3번 관전 원(6m) 밖. 그 자리 서쪽 소나무는 `campusBuild.js`에서 뺌.
 - 그리기: `src/games/commute/parkingLot.js` `buildParkingLot()` → `campusBuild.js buildCampus`가 넣음. 카메라 막기 `arena-plaza.js camBlocks` 한 줄.
-- 누르기: `arena-plaza.js PLAZA.spots`의 `parking`(주차장 전체 상자) → `src/games/commute/plazaCommute.js` `registerAddon({ id: 'commute', key: 'cm', … })` → 정산소 앞(`PARKING.gate`)까지 걸어가서 '🚗 출근길로 출발!' → **같은 화면에 덮개(iframe `/until09/`)**. 광장 페이지는 안 떠남(11/29 사용자 요청: 돌아오면 주차장 앞 · 다른 사람에게 '하는 중' 보이기).
+- 누르기: `arena-plaza.js PLAZA.spots`의 `parking`(주차장 전체 상자) → `src/games/commute/plazaCommute.js` `registerAddon({ id: 'commute', key: 'cm', … })` → 정산소 앞(`PARKING.gate`)까지 걸어가서 🎬 '지각이다!' 연출 약 2.4초(`cutscene.md` 4-4장) → **같은 화면에 덮개(iframe `/until09/`)**. 광장 페이지는 안 떠남(11/29 사용자 요청: 돌아오면 주차장 앞 · 다른 사람에게 '하는 중' 보이기).
   - 덮개가 있는 동안 `body.cover-on` → `main.js`가 광장 3D를 쉼(뽑기 연출 `gacha-on`과 같은 방식). 광장 채널은 그대로.
   - 돌아오기: 09시 로비 '🏓 광장으로 돌아가기'가 iframe 안이면 `postMessage({ smash: 'until09-back' })` → 덮개 걷기 → **주차장 앞 그 자리**. (`/until09/`를 따로 열었을 때는 그냥 `/`로 감)
   - **남들에게 보이기**: 내 상태 칸 **`cm`**(1 = 출근 중, ⚠️ 이름 바꾸지 않기). 다른 사람 화면엔 주차 빌딩 입구 위 말풍선 **'🚗 n명 출근 중!'**(n > 0일 때만, 멀리서도 같은 크기, 건물에 안 가려짐). 하는 사람의 캐릭터는 정산소 앞에 서 있음.

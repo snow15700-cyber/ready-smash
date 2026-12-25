@@ -192,7 +192,7 @@ export function buildFurnitureShop() {
     ],
   });
   // 나무 기둥·보 (반목조)
-  for (const x of [-W / 2 + 0.05, -1.45 + 0.05, W / 2 - 0.05]) rbox(gi, 0.16, H, 0.12, timber, x, H / 2, D / 2 + 0.1, 0.03);
+  for (const x of [-W / 2 + 0.05, -0.45, W / 2 - 0.05]) rbox(gi, 0.16, H, 0.12, timber, x, H / 2, D / 2 + 0.1, 0.03);
   rbox(gi, W + 0.1, 0.16, 0.14, timber, 0, H - 0.08, D / 2 + 0.11, 0.03);
   rbox(gi, 2.9, 0.42, 0.06, toon(0xb9d3c0), 1.05 + 0.4 - 0.4, 0.27, D / 2 + 0.1, 0.03); // 진열창 아래 민트 판
   // 유리 문 두 짝
