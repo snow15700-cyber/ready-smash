@@ -16,16 +16,25 @@ import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './o
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
 import { countUp, enableWheelX, flipList } from '../util.js';
 
-// 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
-let gachaMod = null, gachaLoad = null;
-const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= import('../gachaShow.js').then((m) => (gachaMod = m)).catch((e) => { gachaLoad = null; throw e; })));
+// 뽑기 화면 = 가챠샵 3D (src/gachaShop.js). 꾸미기를 열 때 파일을 불러 두고, 뽑기 탭을 열면 장면을 미리 만들어 둠
+// 3D를 못 만들거나 도중에 꺼졌으면 예전 2D 화면(src/gachaShow.js)이 대신함. ?gacha=old = 예전 화면과 비교
+let gachaMod = null, gachaLoad = null, gachaOld = new URLSearchParams(location.search).get('gacha') === 'old';
+async function pickGacha() {
+  if (!gachaOld) { const m = await import('../gachaShop.js'); if (m.prepareGacha()) return m; gachaOld = true; }
+  return import('../gachaShow.js');
+}
+function loadGacha() {
+  if (gachaMod && !(gachaMod.gachaBroken?.() && !gachaMod.gachaState.active)) return Promise.resolve(gachaMod);
+  if (gachaMod) { gachaMod = null; gachaLoad = null; } // 도중에 3D가 꺼졌음 → 예전 화면으로
+  return (gachaLoad ||= pickGacha().then((m) => (gachaMod = m)).catch((e) => { gachaLoad = null; throw e; }));
+}
 
 /* ───────── 꾸미기 (옷장 · 뽑기 · 칭호를 한 화면에) ─────────
    뽑기·구매·장착은 서버(supabase/06_shop.sql)가 정하고, 화면은 결과만 보여 준다.
    패널은 오른쪽, 왼쪽에는 내 캐릭터(입어 보기)와 고른 아이템을 크게 보여 주는 카드(#spot). */
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
-// 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
+// 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro() = 카메라가 뽑기방 문으로 들어가는 연출 (Promise, 못 하면 바로 끝남)
 export const dressHooks = { gachaIntro: null, smashDemo: null, smashBusy: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
@@ -63,7 +72,7 @@ const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 �
 // 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
 const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic', cut ? { label: account.player?.nick || '' } : null); };
 // 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
-//   (gachaShow.js mythCut이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
+//   (gachaShop.js cutScene이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
 async function mythCut(it, hide) {
   if (!it?.fx || !dressHooks.smashDemo) return;
   const old = preview;
@@ -110,7 +119,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   if (unseen) { dressTab = 'gacha'; if (POOLS[unseen.pool]) shopTab = unseen.pool; }
   show('dress');
   renderDress();
-  loadGacha().catch(() => {});
+  if (!gachaOld) import('../gachaShop.js').catch(() => {}); // 파일만 미리 (장면은 뽑기 탭에서)
   if (!account.shop) {
     setMsg('불러오는 중…');
     const r = await loadShop();
@@ -151,7 +160,7 @@ export function renderDress() {
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
   renderOutfitSets(dressTab === 'closet');
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
-  if (g) renderGacha();
+  if (g) { renderGacha(); setTimeout(() => { if (dressTab === 'gacha') loadGacha().catch(() => {}); }, 400); }
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
   renderSpot();
 }
@@ -484,7 +493,7 @@ function renderGacha() {
   if (open && free > 0) $('gacha-desc').insertAdjacentHTML('afterbegin', `<div class="free-row">🎁 무료 뽑기 <b>${free}회</b> 남았어요<small>🎉 무료 뽑기 횟수는 모든 뽑기 통에서 <b>같이 쓰는</b> 횟수예요. 나눠서 뽑아 보세요!</small></div>`);
 }
 
-// 뽑기: 누르자마자 연출 화면(src/gachaShow.js)이 뜨고, 서버 결과가 오면 탁구공이 떨어진다.
+// 뽑기: 뽑기방 문으로 들어가 가챠샵 화면(src/gachaShop.js)이 뜨고, 서버 결과가 오면 동전부터 시작한다.
 // 연출 화면의 '한 번 더'는 여기로 다시 오고, '나가기'를 누르면 결과를 오른쪽 목록에 남기고 가장 좋은 것을 입혀 보여 준다.
 let lastPull = null;
 const pullPool = () => shopTab;
@@ -505,10 +514,10 @@ async function doGacha(count) {
     setMsg('');
     $('gacha-result').innerHTML = '';
     lastPull = null;
-    // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
+    // 광장: 카메라가 뽑기방 문으로 들어감 (plaza.md 7장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
     const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
-    if (canPay) await (dressHooks.gachaIntro?.(count) || null);
+    if (canPay) await (dressHooks.gachaIntro?.() || null);
     let gs;
     try { gs = await gachaP; } catch {
       document.body.classList.remove('pz-gacha');
@@ -517,7 +526,7 @@ async function doGacha(count) {
       renderDress();
       return;
     }
-    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha, onMyth: mythCut });
+    gs.openGacha({ pool, coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha, onMyth: mythCut });
   }
   let gs;
   try { gs = await gachaP; } catch {
@@ -592,6 +601,8 @@ function renderPull(res) {
 // 자동 점검용 (scripts/check.cjs)
 window.__gachaTest = {
   finishNow: () => gachaMod?.gachaFinishNow(),
+  turn: () => gachaMod?.gachaTurn?.(), // 손잡이를 한 번에 돌리기
+  get dbg() { return gachaMod?.gachaDebug?.(); },
   get mode() { return gachaMod?.gachaState.mode ?? null; },
   get active() { return gachaMod?.gachaState.active ?? false; },
 };
@@ -815,7 +826,7 @@ async function mythDemo(n = 1) {
   let gs;
   try { gs = await loadGacha(); } catch { shopBusy = false; return; }
   lastPull = null;
-  if (!gs.gachaState.active) gs.openGacha({ coins: () => Infinity, free: () => 0, price: GACHA_PRICE, pity: null, onAgain: (k) => mythDemo(k), onExit: exitGacha, onMyth: mythCut });
+  if (!gs.gachaState.active) gs.openGacha({ pool: 'arena', coins: () => Infinity, free: () => 0, price: GACHA_PRICE, pity: null, onAgain: (k) => mythDemo(k), onExit: exitGacha, onMyth: mythCut });
   gs.playGacha(list, null);
 }
 $('btn-myth-demo').addEventListener('click', () => { playUI('click'); mythDemo(1); });

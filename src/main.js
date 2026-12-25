@@ -209,7 +209,7 @@ entrySplash.init({ at: guessStart(), onOther: toPlazaStart, onEnter: (r, at) => 
 let shadowT = -1e9, shadowSun = null;
 const shadowLast = { tx: 1e9, tz: 1e9, dx: 0, dy: 0, dz: 0 };
 function loop() {
-  // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
+  // 뽑기 연출 화면(src/gachaShop.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
   // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
   // 📁 사진 앨범·네컷 창(src/ui/photoAlbum.js, body.photo-cover)도 같이 쉼
   // ❄️ 겨울 맞이 대단장 창(src/ui/newsWin.js, body.news-cover)도 같이 쉼 — 흐린 배경 + 영상 여러 개 + 3D가 한꺼번에 돌면 약한 노트북 그래픽이 버거움(12/14)

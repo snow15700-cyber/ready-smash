@@ -53,6 +53,7 @@ import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
+
 export const PLAZA_MAX = 40;
 const SAY_GAP = 2; // 한 사람 2초에 한 번
 // 📡 내 상태 다시 알리기 (village.md 14장 ①, 12/22): 15초마다 보되, 마지막으로 보낸 것과 같으면 안 보냄 → 가만히 있으면 2분에 한 번.
@@ -957,8 +958,8 @@ export function plazaFrame(now) {
   return true;
 }
 
-// ⓒ 뽑기 기계 캡슐 연출 (ui/plazaGacha.js): 광장이 보일 때만
-dressHooks.gachaIntro = (count) => (plazaShown() ? gachaIntro(count) : null);
+// ⓒ 뽑기방 문으로 들어가기 (ui/plazaGacha.js): 광장이 보일 때만
+dressHooks.gachaIntro = () => (plazaShown() ? gachaIntro() : null);
 
 // 점검·디버그용
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)

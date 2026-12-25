@@ -1,6 +1,6 @@
-// 🎵 광장 캐럴(mp3 4곡, 시계로 모두 같은 곳) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
-// - 캐럴 = public/carol/carol1~4.mp3 (64kbps 모노, 합쳐서 3.2MB · 한 번 받으면 브라우저에 저장)
-//   '지금 시각 ÷ 4곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
+// 🎵 광장 음악(mp3 7곡 = 캐럴 4 + 새해 3, 시계로 모두 같은 곳) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
+// - 곡 = public/carol/carol1~4.mp3 + newyear1~3.mp3 (64kbps 모노, 합쳐서 6.2MB, 듣는 곡만 그때그때 받음 · 한 번 받으면 브라우저에 저장)
+//   '지금 시각 ÷ 7곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
 // - 소리 크기: 트리 옆 25% → 광장 가장자리·선착장·산책로 12% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
 // - 끔(바로): 🎣 낚시하기 중(body.fishing-on)·🐋 대어잡이 배에 탐(bf-aboard)·09시/대어잡이 덮개(cover-on — 이때 광장 프레임이 안 돌아서 body 클래스를 지켜봄)
 //   · 탁구 경기(배경 '눈 오는 밤'일 때만 켬)
@@ -14,10 +14,14 @@ import { game, world } from '../ui/state.js';
 
 const KEY = 'pp-xmas-carol';
 // 🎶 곡 목록 (길이 d = 초, ffprobe로 잰 값 — 곡을 바꾸면 길이도 같이 고치기. 모든 사람이 같은 목록이어야 맞음)
+// 캐럴과 새해 노래를 번갈아 (쉬는 시간에 잠깐 들어와도 둘 다 들리게)
 const TRACKS = [
   { src: '/carol/carol1.mp3', d: 88.058776 }, // vibehorn - Magic Christmas Holiday
+  { src: '/carol/newyear1.mp3', d: 74.631837 }, // tatamusic - New Year Music (644885)
   { src: '/carol/carol2.mp3', d: 66.925714 }, // nastelbom - Christmas
+  { src: '/carol/newyear2.mp3', d: 175.046531 }, // ViacheslavStarostin - New Year Music (645442)
   { src: '/carol/carol3.mp3', d: 129.802449 }, // mickeyscat - Christmas Magic Bells
+  { src: '/carol/newyear3.mp3', d: 119.745306 }, // Starostin - New Year Music (654071)
   { src: '/carol/carol4.mp3', d: 114.938776 }, // sub_clair - Christmas
 ];
 const TOTAL = TRACKS.reduce((a, t) => a + t.d, 0);

@@ -1,0 +1,65 @@
+/* 뽑기 화면 (src/gachaShop.js) — 화면 모양 기준 docs/dev/design.md 0장. 휴대폰도 같은 화면을 씀 */
+#gacha-show.gshop {
+  --c: #efe0c2; --dim: #c9bda9; --gold: #ffd48a; --sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099;
+  --serif: 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; --s: 1;
+  position: fixed; inset: 0; z-index: 15; overflow: hidden; background: #1b1626; color: var(--c); user-select: none; -webkit-user-select: none;
+  font-family: 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; animation: gpIn .35s ease-out both;
+}
+@keyframes gpIn { from { opacity: 0; } }
+#gacha-show.gshop.hidden, .gshop .gs-hide { display: none !important; }
+.gshop .gp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.gshop.flat .gp-cv { display: none; }
+.gshop .gp-shade, .gshop .gp-flash { position: absolute; inset: 0; pointer-events: none; }
+.gshop .gp-shade { background: linear-gradient(#17142aa6, #17142a00 18%, #17142a00 68%, #17142ab8); }
+.gshop .gp-flash { opacity: 0; }
+.gshop .gp-ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--s); text-shadow: var(--sh); }
+.gshop .gp-place { position: absolute; left: 54px; top: 46px; }
+.gshop .gp-place b { display: block; font: 700 39px/1.15 var(--serif); }
+.gshop .gp-place span { display: block; margin-top: 6px; font-size: 21px; font-variant-numeric: tabular-nums; }
+.gshop .gp-coins { position: absolute; right: 54px; top: 50px; display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gshop .gp-coins span { font-size: 21px; color: var(--gold); margin-left: 8px; }
+.gshop .gp-coin { display: inline-block; width: .85em; height: .85em; border-radius: 50%; background: #e9b44c; box-shadow: inset 0 0 0 .1em #f7d58a; }
+/* 아래: 안내 글 · 단추 */
+.gshop .gp-dock { position: absolute; left: 0; right: 0; bottom: 48px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.gshop .gp-hint { min-height: 32px; font-size: 24px; text-align: center; padding: 0 20px; }
+.gshop .gp-row, .gshop .gs-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+#gacha-show.gshop button {
+  width: auto; flex: none; margin: 0; height: 56px; padding: 0 28px; border: 0; border-radius: 5px; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; pointer-events: auto;
+  font: 500 20px 'Pretendard Variable', Pretendard, sans-serif; letter-spacing: 0; color: var(--c); background: #1e182dd9; box-shadow: inset 0 0 0 1px #efe0c25c; text-shadow: none; transition: filter .15s; transform: none;
+}
+#gacha-show.gshop button.main { background: var(--c); color: #3a2c3f; font-weight: 700; box-shadow: none; }
+#gacha-show.gshop button:hover:not(:disabled) { filter: brightness(1.1); }
+#gacha-show.gshop button:disabled { opacity: .45; cursor: default; }
+.gshop button small { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 뽑은 아이템 이름 */
+.gshop .gp-res { position: absolute; left: 0; right: 0; bottom: 126px; text-align: center; opacity: 0; }
+.gshop .gp-res.on { opacity: 1; animation: gpUp .4s ease-out; }
+@keyframes gpUp { from { opacity: 0; transform: translateY(12px); } }
+.gshop .gp-res small { display: block; font-size: 23px; font-weight: 600; }
+.gshop .gp-res b { display: block; margin: 4px 0 6px; font: 700 52px/1.2 var(--serif); word-break: keep-all; padding: 0 20px; }
+.gshop .gp-res span { font-size: 21px; }
+.gshop small.g-rare { color: #c4a5ff; } .gshop small.g-legend { color: #ffc24a; } .gshop small.g-myth { color: #ff7382; }
+/* 결과 목록 */
+.gshop .gp-sum { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); width: min(960px, calc(100% - 40px)); padding: 30px 36px 32px; border-radius: 6px; background: #1e182df5; text-shadow: none; animation: gpIn .3s ease-out; }
+.gshop .gp-sum h3 { margin: 0 0 18px; padding-bottom: 16px; border-bottom: 1px solid #efe0c226; font: 700 28px/1.2 var(--serif); }
+.gshop .gp-sum ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px 14px; }
+.gshop .gp-sum ul.one { grid-template-columns: 220px; justify-content: center; }
+.gshop .gp-sum li { min-width: 0; text-align: center; }
+.gshop .gp-sum img, .gshop .gp-sum .no { display: block; width: 96px; height: 96px; margin: 0 auto; object-fit: contain; }
+.gshop .gp-sum img.bg { width: 140px; object-fit: cover; height: 84px; margin: 6px auto; border-radius: 3px; }
+.gshop .gp-sum b { display: block; margin-top: 8px; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gshop .gp-sum span { display: block; margin-top: 3px; font-size: 16px; color: var(--dim); }
+.gshop .gp-sum li::after { content: ''; display: block; width: 44px; height: 3px; margin: 9px auto 0; background: #efe0c240; }
+.gshop .gp-sum .g-rare b { color: #c4a5ff; } .gshop .gp-sum .g-legend b { color: #ffc24a; } .gshop .gp-sum .g-myth b { color: #ff7382; }
+.gshop .gp-sum .g-rare::after { background: #8a5ce0; } .gshop .gp-sum .g-legend::after { background: #e2a02c; } .gshop .gp-sum .g-myth::after { background: #d8213f; }
+/* 좁은 세로 화면 (휴대폰) */
+@media (max-width: 760px) and (orientation: portrait) {
+  .gshop .gp-place { left: 24px; top: 26px; } .gshop .gp-place b { font-size: 32px; } .gshop .gp-place span { font-size: 18px; }
+  .gshop .gp-coins { right: 24px; top: 28px; font-size: 25px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+  .gshop .gp-sum { padding: 22px 14px; } .gshop .gp-sum ul { gap: 16px 6px; } .gshop .gp-sum img, .gshop .gp-sum .no { width: 66px; height: 66px; } .gshop .gp-sum img.bg { width: 72px; height: 48px; margin: 9px auto; } .gshop .gp-sum b { font-size: 14px; } .gshop .gp-sum span { font-size: 13px; }
+  #gacha-show.gshop button { height: 60px; padding: 0 20px; } .gshop .gp-res { bottom: 210px; } .gshop .gp-res b { font-size: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { #gacha-show.gshop, .gshop .gp-res.on, .gshop .gp-sum { animation: none; } }
+
+/* 🔴 신화 컷신 중: 3D 화면과 컷신 글자(#smash-…)만 남기고 꾸미기 창·광장 버튼 등은 모두 숨김 */
+body.myth-cut > *:not(#c):not([id^="smash-"]):not(#gacha-show) { visibility: hidden !important; }

@@ -77,14 +77,14 @@ let lostEl = null, glLost = false, held = false;
 // 🔎 원인 찾기 기록 (12/15): 그래픽이 꺼진 순간 무엇을 하던 중인지 — 창 아래 작은 글씨로 보여 줌 → 사용자가 사진만 보내면 됨
 const glEvents = [];
 let gpuName = '';
-const MODE_KO = { idle: '시작 전', drop: '공 떨어지는', tap: '공 깨기', busy: '공 깨지는', legend: '전설 등장', legendWait: '전설 등장 뒤', done: '결과 보기' };
+const MODE_KO = { idle: '시작 전', turn: '손잡이 돌리는', pick: '캡슐 집는', open: '캡슐 두드리는', mythCut: '신화 컷신', wait: '전설 등장 뒤', drop: '공 떨어지는', tap: '공 깨기', busy: '공 깨지는', legend: '전설 등장', legendWait: '전설 등장 뒤', done: '결과 보기' };
 function phaseNow() {
   const g = window.__gachaInfo?.();
   if (g?.active) return `뽑기 ${g.n}회 '${MODE_KO[g.mode] || g.mode}' 중(연 지 ${g.t}초)${g.exiting ? ' · 나가는 중' : ''}`;
-  if (document.body.classList.contains('pz-gacha')) return '뽑기 기계 연출 중';
+  if (document.body.classList.contains('pz-gacha')) return '뽑기방 들어가는 중';
   return '뽑기 밖';
 }
-export function noteGL(kind) { // kind: '3D 꺼짐' | '2D 리셋' | '3D 돌아옴' (gachaShow.js도 부름)
+export function noteGL(kind) { // kind: '3D 꺼짐' | '2D 리셋' | '3D 돌아옴' (gachaShop.js·gachaShow.js도 부름)
   const e = `${kind} · ${phaseNow()} · ${Math.round(performance.now() / 1000)}초`;
   glEvents.push(e);
   report('glNote', e);
