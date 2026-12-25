@@ -2,8 +2,8 @@
 
 모든 파일은 **여러 번 실행해도 괜찮아요**. Supabase → SQL Editor → New query → 파일 내용을 통째로 붙여넣기 → Run.
 
-> 🔴 **아직 실행 안 함**(이 줄이 기준 — 실행하면 여기서 빼고 아래 그 번호 줄도 '실행 완료'로): `146`(🎨 텔레스트레이션 즉시 정산) · `120`(🧪 상점 닫아도 테스트 계정만 뽑기 — 필요할 때만). `111`은 기간이 지나 실행할 필요 없음.
-> 🔢 **다음 새 SQL 번호: `155`**(다른 문서에는 번호를 적지 않는다).
+> 🔴 **아직 실행 안 함**(이 줄이 기준 — 실행하면 여기서 빼고 아래 그 번호 줄도 '실행 완료'로): `155`(🚗 자동차 강화) · `146`(🎨 텔레스트레이션 즉시 정산) · `120`(🧪 상점 닫아도 테스트 계정만 뽑기 — 필요할 때만). `111`은 기간이 지나 실행할 필요 없음.
+> 🔢 **다음 새 SQL 번호: `156`**(다른 문서에는 번호를 적지 않는다).
 
 > **실행 완료**: `supabase/01`~`85` 모두 (79~85는 12/9 사용자 실행, 상세 내역은 git 기록).
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
@@ -18,6 +18,7 @@
 > ```
 
 ## 실행할 것
+- **`155_carup.sql`**(12/25, test, **실행 전**) — 🚗 강화하시고, 출발! 3단계 서버(`carup.md`): 새 표 3개(`pingpong_carup_wallet`·`pingpong_carup_cars`·`pingpong_carup_log`, 모두 RLS 잠금·권한 회수·정책 0개) + 내부 도우미 5개 + 브라우저용 함수 4개(`pingpong_carup_top3` 손님 조회 가능 · `pingpong_carup_me` · `pingpong_carup_buy_ticket` 하루 3장 200·300·500코인/상점 닫기 반영 · `pingpong_carup_enhance` 1~13강 피파온라인 확률·5강↑ 보호권·공용 5회 천장·3↓ 찌그러짐/성공 시 복구). 기존 보상 함수(`pingpong_commute_finish`·`pingpong_match_result` 7/5칸·`pingpong_fish_finish`·`pingpong__bf_pay`)는 **받는 인자·기존 반환 칸 100% 그대로** 두고 부품·강화 덤(`car_parts`·`car_bonus_pct`·`car_coins`)만 추가 → main 화면과 같은 DB에서도 안전(기본 1강은 코인 계산 그대로). 147·153 뒤에 실행(147·153을 다시 실행하면 155도 다시), 여러 번 실행해도 됨. 점검(`CHECK_PG=... node scripts/check.cjs --no-browser`, PostgreSQL 16, 155개 파일 × 2회 실행) 통과. 확인: 마지막 줄 `done = ok 155` · `supabase/check_l01.sql` 결과 0줄.
 - **`154_fish_harbor.sql`**(12/24, test, **실행 완료**(12/24 사용자)) — ⚓ 항구 낚시터(`fishing/pier.md` 2장): 서는 곳·찌 자리·장르·기포 함수(`pingpong__fish_spot`(새) `_stand` `_genre` `_land` `_bubbles`). 117 뒤에. main 화면은 항구 자리를 안 보내고 원래 세 곳의 찌·기포 계산은 그대로라 먼저 실행해도 됨(항구 기포는 main 화면에 안 보일 뿐). 실행 전엔 항구에서도 낚시는 되지만 재즈·발라드 자리 물고기가 더 나오고 항구 기포 효과가 없음.
 - **`153_fish_wholesale.sql`**(12/24, test, **실행 완료**(12/24 사용자)) — 🎒 가방 = 도매가(`fishing/market.md` 7장): 새 함수 `pingpong_fish_wholesale`(가방에서 도매로 팔기)·`pingpong_fish_finish_ws`(새 화면의 잡기 — 꽉 찬 가방은 도매가) + `pingpong_fish_finish`는 받는 값 그대로 몸만 바꿈. 147 뒤에. main 화면은 새 함수를 안 불러서 먼저 실행해도 됨(main은 전처럼 시세로 팔림). 실행 전엔 가방 창에서 '지금은 도매로 못 팔아요'가 나오고, 꽉 찬 가방은 시세로 팔림.
 - **`152_lastride.sql`**(12/22, main, ✅ **실행 완료**(12/24 사용자)) — ❄️ 09시 '마지막 퇴근길' 엔딩 기록·코인·업적(`commute/lastride.md` 11장): 표 `pingpong_story_runs`·`pingpong_story_ends` + 업적 7개(`cm_last_*`) + `pingpong_commute_story_me/start/finish`. 엔딩마다 처음 한 번 200코인. 기존 표·함수는 안 건드림. 실행 전엔 이야기는 끝까지 되고 끝 화면에 '기록을 보내지 못했어요'만 나옴. main 화면은 안 불러서 먼저 실행해도 됨.

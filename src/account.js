@@ -972,3 +972,31 @@ export async function xmasWishLike(wishId) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_xmas_wish_like', { p_token: token(), p_wish_id: wishId });
 }
+
+/* ───────── 🚗 자동차 강화 (supabase/155_carup.sql, docs/dev/carup.md 3단계) ───────── */
+// account.carup = { wallet, cars, top3, recent }
+account.carup = null;
+const takeCarup = (r) => {
+  if (r?.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r?.status === 'ok' && r.wallet && r.cars) {
+    account.carup = { wallet: r.wallet, cars: r.cars, top3: r.top3 || [], recent: r.recent || [] };
+  }
+  return r;
+};
+export async function carupMe() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCarup(await call('pingpong_carup_me', { p_token: token() }));
+}
+export async function carupEnhance(car, useTicket = false) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCarup(await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: !!useTicket }));
+}
+export async function carupBuyTicket() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCarup(await call('pingpong_carup_buy_ticket', { p_token: token() }));
+}
+// 뒤 상위 3대 (손님도 조회 가능) → rows | null
+export async function carupTop3() {
+  const r = await call('pingpong_carup_top3', {});
+  return r && r.status === 'ok' ? r.rows : null;
+}

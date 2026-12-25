@@ -1,4 +1,4 @@
-# 🚗 강화하시고, 출발! — 자동차 강화, 13강, 피파온라인 확률 (12/25 2단계 전시대·연출 시안 test, 사용자 테스트 전)
+# 🚗 강화하시고, 출발! — 자동차 강화, 13강, 피파온라인 확률 (12/25 3단계 서버 SQL·가짜 서버 test, SQL 실행 전)
 
 ✅ = 사용자가 정함 · 💡 = Claude 제안(사용자 확정 전) · ❓ = 사용자가 정할 것
 검 강화(`sword.md`)를 자동차로 바꾼 것. 검 시안의 강화 코드(`src/games/sword/`: 표 `rules.js` · 장면 `forge.js` · 칸 `panel.js`)는 고쳐서 다시 씀.
@@ -6,10 +6,10 @@
 **한 줄**: 09시를 달려 번 부품으로 내 차를 강화하고, 바뀐 차를 마을·09시·전시대에서 자랑한다.
 
 ## 0. 🔜 이어 갈 때는 여기부터 (새 대화)
-**지금 상태 = 5장 1단계 '차 모습 시안'(`/carup-mock.html`, 차 5종 5·8·11강 차체 진화) + 2단계 '광장 섬 전시대 + 공식 조용한 모양 HUD + 5강↑ 급암전·하늘 변화·에너지 파장 연출 시안'(`/carup-forge-mock.html`) test 완료, 사용자 테스트 전.** 1장(확정)은 다시 묻지 않기. 3-1장(💡)은 시안을 보며 맞춤.
-- 코드: `carup-mock.html` · `carup-forge-mock.html` · `src/games/carup/{levels,rules,carTuner,sculptKit,roadsterBodies,suvLightBodies,driftTimeBodies,showroomStage,forgeAnim,mockPage,forgeMockPage}.js` · `vite.config.js`(`carupMock`, `carupForgeMock`).
+**지금 상태 = 1단계 '차 모습 시안'(`/carup-mock.html`) + 2단계 '광장 섬 전시대 + 연출 시안'(`/carup-forge-mock.html`) + 3단계 '서버(부품·강화·저장 SQL `supabase/155_carup.sql` + `localServer.js` + `account.js`)' test 완료 (PostgreSQL 16 `check.cjs --no-browser` 통과, Supabase SQL 실행 전).** 1장(확정)은 다시 묻지 않기.
+- 코드: `carup-mock.html` · `carup-forge-mock.html` · `src/games/carup/{levels,rules,carTuner,sculptKit,roadsterBodies,suvLightBodies,driftTimeBodies,showroomStage,forgeAnim,mockPage,forgeMockPage}.js` · `vite.config.js`(`carupMock`, `carupForgeMock`) · `supabase/155_carup.sql` · `supabase/check_l01.sql` · `src/localServer.js` · `src/account.js`.
 - 확정된 AI 참고 그림 v2: `docs/dev/ref/carup/1-lineup.jpg`~`4-dented.jpg` (`carup-prompts.md`).
-- **다음 할 일**: 사용자 테스트·숫자(연출 초·부품·보호권·덤) 피드백 반영 → **3단계(서버: 부품·강화·저장 SQL + 가짜 서버)**.
+- **다음 할 일**: 사용자가 `supabase/155_carup.sql` · `supabase/check_l01.sql` 실행 → **4단계(마을·09시·광장 섬에서 강화한 차 보이기 + 광장 알림)**.
 
 | 볼 코드 | 왜 |
 |---|---|
@@ -137,7 +137,7 @@
 ## 5. 만드는 순서 (💡 단계마다 멈추고 사용자 테스트)
 1. 차 모습 시안 페이지: 1~13강을 단추로 바꿔 보기(서버 없음) ✅ test(12/25, 차 5종 5·8·11강 차체 진화 포함)
 2. 전시대 + 강화 연출 시안(결과는 브라우저에서) ✅ test(12/25, `/carup-forge-mock.html`), 사용자 테스트 전
-3. 서버: 부품·강화·저장(SQL + 가짜 서버)
+3. 서버: 부품·강화·저장(SQL + 가짜 서버) ✅ test(12/25, `supabase/155_carup.sql` 실행 전)
 4. 마을·09시에서 강화한 차 보이기 + 광장 알림
 5. 부스터·점프·변신 → 반응 보고 기능 더하기
 

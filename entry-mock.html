@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>접속 화면 시안 (광장 · 집)</title>
+<!-- 접속 화면 새 디자인 시안 (docs/dev/entry.md, 코드 src/entryMock.js) — 진짜 게임과 연결 안 됨. 그림 = scripts/entry-pics.cjs
+     주소: ?v=1|2 &at=plaza|home &t=evening|noon &load=fast|mid|slow &mode=full|short &font=batang|jua &auto=1(저절로 들어가기) &lab=0(위 단추 숨김) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  :root { --c: #efe0c2; --c2: #eadfca; --gold: #ffd48a; --sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099; --serif: 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; --s: clamp(.5, min(100vw / 1600px, 100vh / 900px), 1.25); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: var(--c); font-family: 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; background: center / cover no-repeat; opacity: 0; pointer-events: none; transition: opacity .5s; } #hud.on { opacity: 1; }
+  .shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(#17142a80, #17142a00 16%, #17142a00 62%, #17142ab0); transition: opacity .5s; }
+  .ui { position: fixed; inset: 0; pointer-events: none; text-shadow: var(--sh); }
+  .title { position: absolute; left: 54px; bottom: 54px; transition: opacity .3s; } .title.off { opacity: 0; }
+  .title b { display: block; font: 700 62px/1.15 var(--serif); letter-spacing: -.01em; } .jua .title b { font: 400 66px/1.1 Jua, sans-serif; }
+  .title p { margin: 14px 0 0; font-size: 22px; color: var(--c2); min-height: 32px; } .title p.go { color: var(--c); font-weight: 600; }
+  .mid .title { left: 0; right: 0; bottom: 13%; text-align: center; }
+  .other { position: absolute; right: 54px; bottom: 54px; all: unset; position: absolute; right: 54px; bottom: 56px; font-size: 20px; color: var(--c2); cursor: pointer; pointer-events: auto; border-bottom: 1px solid #efe0c25c; padding-bottom: 3px; transition: opacity .3s; } .other.off { opacity: 0; pointer-events: none; }
+  .place { position: absolute; left: 54px; top: 46px; opacity: 0; transition: opacity .5s; } .place.on { opacity: 1; } .place b { display: block; font: 700 39px/1.15 var(--serif); } .place span { display: block; margin-top: 6px; font-size: 21px; }
+  .place.r { left: auto; right: 54px; top: 50px; font-size: 21px; word-spacing: 14px; }
+  .lab { position: fixed; z-index: 5; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 20px; white-space: nowrap; padding: 7px 16px; background: #1e182de8; border-radius: 5px; font-size: 14px; }
+  .lab div { display: flex; gap: 10px; } .lab button { all: unset; cursor: pointer; color: #c9bda9; padding-bottom: 2px; } .lab button.on { color: var(--c); box-shadow: inset 0 -2px var(--gold); } .lab button.re { color: var(--gold); }
+  .lab.hide { display: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><div class="shade" id="shade"></div><canvas id="cv"></canvas><div id="hud"></div>
+<div class="ui" id="ui">
+  <div class="place" id="place"><b></b><span></span></div><div class="place r" id="placeR"></div>
+  <div class="title" id="title"><b>준비하시고, 스매시!</b><p id="msg"></p></div>
+  <button type="button" class="other off" id="other">광장에서 시작하기</button>
+</div>
+<div class="lab" id="lab"></div>
+<script type="module" src="/src/entryMock.js"></script>
+</body>
+</html>

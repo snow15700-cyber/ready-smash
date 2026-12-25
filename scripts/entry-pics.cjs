@@ -1,0 +1,77 @@
+// 🚪 접속 화면 시안 그림 찍기 (docs/dev/entry.md) — 실제 광장·집을 찍고, '공이 닿은 곳부터 깨어나는 순서' 그림(map)도 같이 만듦
+// 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/entry-pics.cjs evening | noon | home   → public/mock/entry/
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirname, '../public/mock/entry/'), WHAT = process.argv[2] || 'evening';
+const SPOT = require('./entry-spots.json'); // 카메라·공이 닿는 곳 (시안 페이지 src/entryMock.js와 같이 씀)
+const save = (n, u) => { fs.writeFileSync(OUT + n, Buffer.from(u.split(',')[1], 'base64')); console.log(n, Math.round(fs.statSync(OUT + n).size / 1024) + 'KB'); };
+// 화면 점마다 3D 자리를 재서 → R = 깨어나는 순서(0~1) · G = 하늘(1)
+const mapFn = `(THREE, ren, scene, cam, spots, hide) => {
+  const W = 1600, H = 900, rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType }), off = [];
+  scene.traverse((o) => { const m = [].concat(o.material || [])[0]; if (o.visible && (o.isSprite || o.isPoints || o.isLine || (m && m.transparent && o.name !== 'sea') || hide(o))) { off.push(o); o.visible = false; } });
+  const bg = scene.background, over = scene.overrideMaterial; scene.background = null;
+  scene.overrideMaterial = new THREE.ShaderMaterial({ side: 2, vertexShader: 'varying vec3 w; void main(){ vec4 p = vec4(position, 1.); \\n#ifdef USE_INSTANCING\\n p = instanceMatrix * p;\\n#endif\\n p = modelMatrix * p; w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: 'varying vec3 w; void main(){ gl_FragColor = vec4(w, 1.); }' });
+  const old = ren.getRenderTarget(), cc = new THREE.Color(), ca = ren.getClearAlpha(); ren.getClearColor(cc); ren.setRenderTarget(rt); ren.setClearColor(0, 0); ren.clear(); ren.render(scene, cam);
+  const px = new Float32Array(W * H * 4); ren.readRenderTargetPixels(rt, 0, 0, W, H, px); ren.setRenderTarget(old); ren.setClearColor(cc, ca);
+  scene.overrideMaterial = over; scene.background = bg; for (const o of off) o.visible = true;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), n = spots.length;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const s = ((H - 1 - j) * W + i) * 4, d = (j * W + i) * 4, a = px[s + 3], X = px[s], Y = px[s + 1], Z = px[s + 2]; let v = 1, sky = 0;
+    if (!a || Math.hypot(X, Y, Z) > 85) sky = 1;
+    else for (let k = 0; k < n; k++) { const q = spots[k], r = Math.hypot(X - q.at[0], (Y - q.at[1]) * 0.7, Z - q.at[2]); if (r < q.r || k === n - 1) { v = (k + Math.min(k === n - 1 ? 1 : 0.96, r / q.r)) / n; break; } }
+    im.data[d] = Math.round(v * 255); im.data[d + 1] = sky * 255; im.data[d + 2] = 0; im.data[d + 3] = 255;
+  }
+  x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+}`;
+const LAUNCH = { args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] };
+
+async function plaza(b) {
+  const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', (e) => console.log('오류', e.message));
+  await p.addInitScript(() => { localStorage.setItem('smash-howto-seen', '1'); });
+  await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${WHAT}`);
+  await p.waitForSelector('#login-nick', { state: 'attached' });
+  await p.evaluate(() => { const n = document.querySelector('#login-nick'); n.value = '손님'; n.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#btn-guest').click(); });
+  await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
+  await p.addStyleTag({ content: '.howto-pop,#news2,#news-win,#toast{display:none!important}' });
+  await p.waitForTimeout(7000);
+  await p.evaluate(() => { document.body.classList.remove('news-cover'); });
+  await p.waitForTimeout(3000); await p.evaluate(() => { window.__smashPause = true; }); await p.waitForTimeout(700);
+  await p.addStyleTag({ content: 'html,body{background:transparent!important}#c{visibility:hidden!important}' });
+  const shot = await p.screenshot({ type: 'png', omitBackground: true, timeout: 60000 }); // 새 HUD만 (투명)
+  const r = await p.evaluate(async ([S, mapSrc, shot]) => {
+    const THREE = await import('/node_modules/.vite/deps/three.js'), w = __smash.world, k = w.camera, cv = w.renderer.domElement;
+    const webp = (src, q = 0.84) => { const c = document.createElement('canvas'); c.width = 1600; c.height = 900; c.getContext('2d').drawImage(src, 0, 0, 1600, 900); return c.toDataURL('image/webp', q); };
+    const im = new Image(); im.src = 'data:image/png;base64,' + shot; await im.decode();
+    w.renderer.shadowMap.needsUpdate = true; w.render(); const inn = webp(cv); // 들어간 뒤 = 게임 카메라 그대로
+    w.scene.traverse((o) => { if (o.isSprite && o.material.map?.image?.width > o.material.map?.image?.height * 1.3) o.visible = false; }); // 이름표·안내 글
+    k.position.set(...S.cam.p); k.fov = S.cam.fov; k.aspect = 16 / 9; k.updateProjectionMatrix(); k.up.set(0, 1, 0); k.lookAt(...S.cam.l); k.updateMatrixWorld(); w.renderer.shadowMap.needsUpdate = true; w.render();
+    const pic = webp(cv); return { pic, inn, hud: webp(im, 0.9), map: eval(mapSrc)(THREE, w.renderer, w.scene, k, S.spots, () => false) };
+  }, [SPOT.plaza, mapFn, shot.toString('base64')]);
+  save(`plaza-${WHAT}.webp`, r.pic); save(`plaza-in-${WHAT}.webp`, r.inn); if (WHAT === 'evening') { save('plaza-map.png', r.map); save('plaza-hud.webp', r.hud); }
+}
+
+async function home(b) {
+  const p = await b.newPage({ viewport: { width: 320, height: 240 } }); p.on('pageerror', (e) => console.log('오류', e.message));
+  await p.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html');
+  const out = await p.evaluate(async ([S, mapSrc]) => {
+    const THREE = await import('/node_modules/.vite/deps/three.js'), { HOUSE_PLANS } = await import('/src/games/home/plans.js'), { houseKit, setGrid } = await import('/src/games/home/homeBuild.js'), { makeFurniture } = await import('/src/games/home/furniture.js'), N = await import('/src/games/home/furnitureNew.js'), SH = await import('/src/games/home/furnitureShow.js'), { TANK_BUILD, TANK_SAMPLE } = await import('/src/games/home/furnitureTank.js'), { makeCat } = await import('/src/games/cats/models.js'), { makeCharacter } = await import('/src/scene.js'), { applyLook } = await import('/src/items.js');
+    const isNew = new Set(N.NEW_FURNITURE.map((f) => f.id)), isShow = new Set(SH.SHOW_FURNITURE.map((f) => f.id));
+    const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; ren.setSize(1600, 900, false);
+    const sc = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fff3de', '#c08d60', 1.15), sun = new THREE.DirectionalLight('#ffe6bf', 1.45); sc.background = new THREE.Color('#2a2348'); sc.add(hemi, sun);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.position.set(-2.5, 12, 8);
+    const k = houseKit({ deco: [] }), r = k.root; HOUSE_PLANS.find((q) => q.id === S.plan).build(k); setGrid(k, false); sc.add(r);
+    for (const [id, x, z, ry, y] of S.items) {
+      let f; if (TANK_BUILD[id]) { f = new THREE.Group(); TANK_BUILD[id](f, { fish: TANK_SAMPLE[id] }); f.traverse((o) => { if (o.isMesh && !o.userData.ns) o.castShadow = o.receiveShadow = true; }); }
+      else f = isShow.has(id) ? SH.makeShowFurniture(id) : isNew.has(id) ? N.makeNewFurniture(id) : makeFurniture(id);
+      f.position.set(x, y || 0.05, z); f.rotation.y = ry || 0; r.add(f);
+    }
+    const c = makeCharacter('#e0333c'); applyLook(c, S.me.look); r.add(c.group); c.group.position.set(S.me.at[0], 0.05, S.me.at[1]); c.group.rotation.y = S.me.yaw;
+    const m = makeCat('cheese'), g = m.group || m.root || m; g.scale.setScalar(0.75); g.position.set(S.cat[0], 0.12, S.cat[1]); g.rotation.y = 0.3; r.add(g);
+    const lamps = S.lights.map(([x, y, z, col, i, d]) => { const l = new THREE.PointLight(col, i, d, 1.6); l.position.set(x, y, z); r.add(l); return l; });
+    const cam = new THREE.PerspectiveCamera(S.cam.fov, 16 / 9, 0.1, 200), at = (q) => { cam.position.set(...q.p); cam.fov = q.fov; cam.updateProjectionMatrix(); cam.lookAt(...q.l); cam.updateMatrixWorld(); };
+    const snap = () => { for (let i = 0; i < 3; i++) { r.traverse((o) => o.userData.tick?.(3 + i * 0.05)); ren.render(sc, cam); } return ren.domElement.toDataURL('image/webp', 0.86); };
+    const o = {}; at(S.cam); o['home.webp'] = snap(); o['home-map.png'] = eval(mapSrc)(THREE, ren, sc, cam, S.spots, () => false);
+    at(S.inn); o['home-in.webp'] = snap(); return o;
+  }, [SPOT.home, mapFn]);
+  for (const [n, u] of Object.entries(out)) save(n, u);
+}
+(async () => { const b = await chromium.launch(LAUNCH); await (WHAT === 'home' ? home : plaza)(b); await b.close(); })().catch((e) => { console.log('X', e.message); process.exit(1); });

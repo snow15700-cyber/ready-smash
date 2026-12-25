@@ -11,6 +11,26 @@ export const ANNOUNCE_START_LV = 11; // 10→11강 이상 시작 시 광장 상�
 export const NOTIFY_SUCCESS_LV = 8; // 8강 이상 성공 시 광장 상단 알림
 export const NOTIFY_FAIL_MIN_LV = 6; // 보호권 없이 6강 이상에서 3단계 이상 하락 시 광장 알림
 export const BONUS_BY_TIER = { basic: 0, bronze: 5, silver: 10, gold: 15, platinum: 20 };
+export const CARUP_CARS = ['roadster', 'suv', 'light', 'drift', 'time']; // 눈썰매('sleigh') 제외
+export const MAX_LV = 13;
+export const DAY_PARTS_MAX = 300;
+export const DAY_OTHER_PARTS_MAX = 100;
+export const COMMUTE_PARTS_RUN_MAX = 60;
+export const MATCH_PARTS = 20;
+export const FISH_PARTS = 5;
+export const BIGFISH_PARTS_HOME = [15, 25, 35]; // 1·2·3막 귀항
+export const BIGFISH_PARTS_LOST = 10;
+export const TICKET_DAY_MAX = 3;
+
+export function carupCommuteParts(secs, bonusPct = 0) {
+  const base = Math.min(Math.max(0, Math.floor(Number(secs) || 0)), COMMUTE_PARTS_RUN_MAX);
+  const bonus = bonusPct > 0 && base > 0 ? Math.ceil((base * bonusPct) / 100) : 0;
+  return { base, bonus, total: base + bonus };
+}
+
+export function carupCommuteCoinBonus(baseCoins, bonusPct = 0) {
+  return bonusPct > 0 && baseCoins > 0 ? Math.ceil((baseCoins * bonusPct) / 100) : 0;
+}
 
 // key = 현재 단계 (1..12) → 다음 단계 도전
 // failDrops[i] = 실패 시 (i + 1)강으로 떨어질 확률(%) — 합계 100
