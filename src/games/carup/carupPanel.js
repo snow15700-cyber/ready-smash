@@ -1,5 +1,6 @@
 // 🚗 강화 창·고르는 창·연출 글자 (docs/dev/carup.md 4-1 · 화면 모양 = docs/dev/design.md 0장 '조용한 모양', src/styles/quietCarup.css)
 //  화면만 그림: 서버 부르기·3D는 plazaCarup.js
+import { CM_GACHA } from '../commute/rules.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
 import { ENHANCE_TABLE, PART_COST, PITY_MAX, PROTECT_MIN_LV, bonusPctForCar, failSummary } from './rules.js';
 import { getAnimPlan } from './forgeAnim.js';
@@ -62,7 +63,7 @@ export function createPanel(on) {
     if (!w) { tabs.innerHTML = ''; body.innerHTML = `<p class="cu-dim">${s.fail ? '강화 정보를 불러오지 못했어요.' : '불러오는 중…'}</p>${s.fail ? '<button type="button" class="cu-main" data-do="reload">다시 불러오기</button>' : ''}`; return; }
     tabs.innerHTML = CARUP_CARS.map(({ id }) => { const c = C[id], own = !!c?.owned; return `<button type="button" role="tab" data-car="${id}" aria-selected="${s.car === id}" class="${s.car === id ? 'on' : ''}${c?.dented ? ' dent' : ''}${own ? '' : ' lock'}"${s.busy ? ' disabled' : ''}><span>${SHORT_NAME[id]}</span><b>${own ? `${c.lv}강` : '잠김'}</b></button>`; }).join('');
     const c = C[s.car] || { lv: 1 }, lv = c.lv, L = CARUP_LEVELS[lv], next = lv < MAX_LEVEL ? lv + 1 : 0;
-    if (!c.owned) { body.innerHTML = `<div class="cu-sec"><div class="cu-lv">아직 없는 차예요</div><p class="cu-dim">09시까지 출근하세요의 차고 뽑기(25코인)에서 얻으면 강화할 수 있어요.</p></div>`; return; }
+    if (!c.owned) { body.innerHTML = `<div class="cu-sec"><div class="cu-lv">아직 없는 차예요</div><p class="cu-dim">09시까지 출근하세요의 차고 뽑기(${CM_GACHA}코인)에서 얻으면 강화할 수 있어요.</p></div>`; return; }
     const row = next ? ENHANCE_TABLE[lv] : null, ok = row ? Math.round(row.rate * 100) : 0, F = row && ok < 100 ? failSummary(lv) : null, prot = !!next && lv >= PROTECT_MIN_LV && s.ticket && w.tickets > 0;
     const price = w.ticket_prices?.[w.ticket_bought], poor = w.parts < (w.part_cost || PART_COST), sec = next ? getAnimPlan(lv, { ok: true, toLv: next }).totalDur : 0;
     const drop = !F ? '실패하지 않아요.' : prot ? `실패해도 <b>${lv}강</b> 그대로예요.` : `실패하면 <b>${F.minLv === F.maxLv ? F.minLv : `${F.minLv}~${F.maxLv}`}강</b>으로 떨어져요.${F.dentChancePct > 0 ? ` <em>크게 떨어지면(실패의 ${Math.round(F.dentChancePct)}%) 찌그러져요.</em>` : ''}`;

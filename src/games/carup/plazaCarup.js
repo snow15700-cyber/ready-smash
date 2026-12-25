@@ -17,6 +17,7 @@ import { closeChoice, createPanel, openChoice, SHORT_NAME } from './carupPanel.j
 import { buildTunedCar } from './carTuner.js';
 import { applyForgeFrame, createForgeFx, getAnimPlan } from './forgeAnim.js';
 import { dressLive, idleCar } from './idleCar.js';
+import { CM_GACHA } from '../commute/rules.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
 import { tellNews } from './news.js';
 import { DENT_DROP, ENHANCE_TABLE, PROTECT_MIN_LV } from './rules.js';
@@ -120,7 +121,7 @@ export function openShowChoice(go) { // 전시대를 누름 (plazaHome.js spots.
 // 내 차 바꾸기: 바로 바뀌어 보이고 저장 — 안 되면 되돌림
 async function pickCar(id) {
   if (!account.home || id === homeCar()) return;
-  if (!owned(id)) { hud.toast(id === 'sleigh' ? '아직 없는 차예요. 눈썰매는 연말 출석 선물이에요' : '아직 없는 차예요. 09시 차고 뽑기(25코인)에서 얻어요', 2400); return; }
+  if (!owned(id)) { hud.toast(id === 'sleigh' ? '아직 없는 차예요. 눈썰매는 연말 출석 선물이에요' : `아직 없는 차예요. 09시 차고 뽑기(${CM_GACHA}코인)에서 얻어요`, 2400); return; }
   const was = account.home.car, n = ++pickN; playUI('click'); account.home.car = wantCar = id; draw(); drawChoice();
   const r = await (saving = saving.then(() => saveHomeCar(id)).catch(() => null)); // 빨리 여러 번 눌러도 누른 차례대로 저장
   if (n !== pickN) { if (account.home) account.home.car = wantCar; return; }
