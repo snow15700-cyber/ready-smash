@@ -777,7 +777,7 @@ export class Game {
         if ((two || this.spectator) && this.playerNames && (this.spectator || s !== me)) {
           const nx = this.order[this.turn];
           const next = this.phase !== 'point' && this.phase !== 'over' && nx.side === s && nx.slot === sl;
-          c.setTag(this.playerNames[s][sl], next, this.playerTitles?.[s]?.[sl] || '');
+          c.setTag(this.playerNames[s][sl], next && 'next', this.playerTitles?.[s]?.[sl] || '');
         }
       }
     }

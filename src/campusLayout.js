@@ -95,7 +95,7 @@ export function onIsland(x, z, m = 0) {
 export const onIslandBridge = (x, z) => x >= ISLAND.x1 - 1 && x <= CLIFF.x0 + 0.5 && ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) <= B.w / 2);
 
 export const DECK = { x0: 4, x1: 18, z0: 32.3, z1: 39, h: 0.25 }; // 광장 좌표 네모 + 바닥 높이
-export const CLIFF = { x0: -38.7, x1: 34.2, face: 39 }; // 절벽 벽 (광장 땅 끝 z = face, 서쪽 끝~동쪽 끝 전체)
+export const CLIFF = { x0: -38.7, x1: 34.2, face: 39, back: -31 }; // 절벽 벽 (땅 끝: 남쪽 z = face · 북쪽 z = back · 서쪽 x0 · 동쪽 x1 — 네 면 전체)
 export const PIER = { x0: -6, x1: 28, z0: 39, z1: 46.5, y: SEA_Y + 1.65 }; // 앞 판 (데크 가운데 x 11 기준 좌우 같게). y = 나무 판 윗면
 // 팔 2개: 앞 판 양 끝에서 남쪽(바다)으로 11m. 팔 끝 바깥 모서리에 등대
 export const ARMS = [

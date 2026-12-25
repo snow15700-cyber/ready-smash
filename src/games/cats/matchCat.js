@@ -4,6 +4,7 @@
 //  · **내 화면에서만**(네트워크 메시지·판정 그대로). 관전 땐 없음. 고양이 = 데리고 다니는 ♥5 고양이(없으면 선착장에 둔 ♥5 중 하트 가장 높은 · 우리 집에 둔 고양이는 안 옴)
 //  · 시간은 performance.now 기준 — 보기만 하므로 결정론과 상관없음
 import * as THREE from 'three';
+import { QUIET, popInk } from '../../quietTag.js';
 import { account } from '../../account.js';
 import { HALF_L, HALF_W, TY, sideSign } from '../../physics.js';
 import { playMeow } from '../../audio.js';
@@ -19,7 +20,8 @@ function nya(pos) {
   if (!nyaTex) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
     const x = cv.getContext('2d'); x.font = 'bold 44px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 8; x.strokeStyle = '#fff'; x.strokeText('냥!', 64, 34); x.fillStyle = '#ff7b54'; x.fillText('냥!', 64, 34);
+    if (QUIET()) popInk(x, '냥!', 64, 34, '#ffe3b0');
+    else { x.lineWidth = 8; x.strokeStyle = '#fff'; x.strokeText('냥!', 64, 34); x.fillStyle = '#ff7b54'; x.fillText('냥!', 64, 34); }
     nyaTex = new THREE.CanvasTexture(cv);
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: nyaTex, depthWrite: false, transparent: true }));

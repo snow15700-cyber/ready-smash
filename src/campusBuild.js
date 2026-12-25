@@ -90,14 +90,13 @@ export function buildCampus({ game = false } = {}) {
   // 언덕 위 땅 (광장 둘레 잔디) + 가장자리 절벽 아래 바다
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(34 - CLIFF.x0, 70), new THREE.MeshLambertMaterial({ color: 0x86b96a }));
   ground.rotation.x = -Math.PI / 2; ground.position.set((34 + CLIFF.x0) / 2, -0.02, 4); ground.receiveShadow = true; ground.name = 'grass'; ground.userData.noBake = true; root.add(ground); // 서쪽 끝 = 해안 절벽(CLIFF.x0) · 눈이 오면 하얗게 (plazaSky)
-  // 땅 둘레 숲 언덕 (사진 3: 숲 언덕 위 건물)
-  const slope = std(0x4e7d3e, { flatShading: true }), seaRock = std(0x6f7468, { roughness: 0.95, flatShading: true });
+  // 동쪽 해안 바위 몇 개 — 땅 옆면은 네 면 모두 campusPier.js 절벽이 채움 (12/25: 옛 초록 언덕 덩어리는 틈으로 바다가 보여 뺌)
+  const seaRock = std(0x6f7468, { roughness: 0.95, flatShading: true });
   for (let i = 0; i < 40; i++) {
-    const t = i / 40, a = t * Math.PI * 2;
-    const x = Math.cos(a) * 36 - 1, z = Math.sin(a) * 36 + 4;
-    // 바다 쪽(남쪽)은 바다가 높아져서(낚시 12장) 물 위로 드러나는 부분이 바위 절벽처럼 보이게
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + rnd() * 2, 0), z > 20 ? seaRock : slope); b.position.set(x, -5 + rnd(), z); b.scale.y = 0.8; // 전망대 데크 위로 안 솟게 낮춤
-    if (!(z > 28 || (x < -30 && z > 10))) root.add(b); // 남쪽·서쪽 해안은 3단 절벽·계단·선착장·항구 (campusPier.js)
+    const a = (i / 40) * Math.PI * 2, x = Math.cos(a) * 36 - 1, z = Math.sin(a) * 36 + 4;
+    const r = 4 + rnd() * 2, y = -5 + rnd(); // rnd는 40번 그대로 불러야 다른 물건 자리가 안 바뀜
+    if (z <= 20 || z > 28 || x < 0) continue;
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), seaRock); b.position.set(x, y, z); b.scale.y = 0.8; root.add(b);
   }
   // 바다 (남·동쪽 아래)
   const sea = makeSea(SEA_Y); sea.group.name = 'sea'; root.add(sea.group); anim.push(sea.update); // 물결 (src/campusFx.js). 낚시 12장: −12 → −6
@@ -132,6 +131,11 @@ export function buildCampus({ game = false } = {}) {
   root.add(trailMesh());
   for (const B of TRAIL_BENCHES) { const b = bench(); b.position.set(B.x, 0, B.z); b.rotation.y = B.yaw; root.add(b); }
   buildIsland(root, { groundMat: ground.material, lamp, tree, rnd }); // 🏝️ 서쪽 섬 + 나무 다리 2개 + 🏠 내 집 건물 3채 (plaza.md 14장, src/campusIsland.js)
+  { // 본관 북서쪽 돌기둥 둘레 돌바닥 + 연석 (12/25 — 풀밭 위에 그냥 꽂힌 느낌 없애기)
+    const x = -32, z = -24, w = 6.4, d = 8.4, T = 0.24, curb = std(0xc9c6bf, { roughness: 0.85 });
+    root.add(floorMesh(w, d, x, z));
+    for (const s of [-1, 1]) { addBox(root, w + T, 0.1, T, curb, x, 0.05, z + s * d / 2); addBox(root, T, 0.1, d - T, curb, x + s * w / 2, 0.05, z); }
+  }
   // 서쪽 밖 축구장 (사진 2, 줄무늬)
   const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(9, 20), new THREE.MeshLambertMaterial({ map: pitchT }));
@@ -170,7 +174,9 @@ export function buildCampus({ game = false } = {}) {
   place(vending(), SPOTS.vending);
   place(deck(DECK.z1 - DECK.z0), SPOTS.deck); // 광장 끝 ~ 절벽 끝 (낚시 12장)
   root.add(buildParkingLot()); // 🚗 2층 주차 빌딩 — '09시까지 출근하세요' 입구 (docs/dev/commute.md 3장)
-  root.add(buildPierArea(anim)); // 전망대 옆 돌계단 · 바로 밑 바위 턱 · 나무 선착장 (낚시터)
+  const pier = buildPierArea(anim), shore = pier.userData.shore; delete pier.userData.shore;
+  root.add(shore); // 북쪽 절반 해안 (울타리·바위·축대)
+  root.add(pier); // 전망대 옆 돌계단 · 바로 밑 바위 턱 · 나무 선착장 (낚시터)
   // 가장자리 가로등·벤치·소나무
   for (const sx of [-1, 1]) {
     for (const z of [-6, 6, 18, 30]) { const l = lamp(); l.position.set(sx * 22.3, 0, z); l.rotation.y = sx > 0 ? Math.PI : 0; root.add(l); }

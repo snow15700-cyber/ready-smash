@@ -4,6 +4,7 @@
 // g.userData.anim(t, B): B = 박자(beat.js BEAT와 같은 모양 { on, pulse, accent, n, phase, side, spb } + hit 0~1 '내가 맞춤').
 //   B.on이 거짓이면 쉬는 동작(낚시 안 할 때·다른 사람 화면).
 import * as THREE from 'three';
+import { QUIET, popInk } from '../../quietTag.js';
 import { KIT } from './models.js';
 
 const { toon, basic, finish, mesh, noOl, makeBlush } = KIT;
@@ -47,7 +48,8 @@ const glow = (color, s) => { const sp = noOl(new THREE.Sprite(new THREE.SpriteMa
 function textSprite(txt, color, s = 0.16) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'); x.font = 'bold 50px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 7; x.strokeStyle = '#fff'; x.strokeText(txt, 32, 34); x.fillStyle = color; x.fillText(txt, 32, 34);
+  if (QUIET()) popInk(x, txt, 32, 34, `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35).getHexString()}`, 46);
+  else { x.lineWidth = 7; x.strokeStyle = '#fff'; x.strokeText(txt, 32, 34); x.fillStyle = color; x.fillText(txt, 32, 34); }
   const sp = noOl(new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })));
   sp.scale.setScalar(s); return sp;
 }

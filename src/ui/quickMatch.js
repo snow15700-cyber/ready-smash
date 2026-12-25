@@ -274,7 +274,7 @@ function render() {
   const mine = list.find((r) => r.me);
   const rows = list.filter((r) => !r.me);
   let html = `<div class="qm-board">${qm.menu ? menuHtml(list) : headHtml(list)}${mine ? mineHtml(mine) : ''}${rows.map(rowHtml).join('')}</div>`;
-  const quiet = document.documentElement.classList.contains('qh-on'); // 🌙 조용한 HUD: 그림 글자 없이 글만
+  const quiet = ['qh-on', 'qh-home'].some((c) => document.documentElement.classList.contains(c)); // 🌙 조용한 HUD: 그림 글자 없이 글만
   if (quiet) html = html.replace(/(?:🏓|🐋|👑|✅|⏱)\s?/gu, '');
   // 시간·문구를 뺀 모양이 같으면 다시 그리지 않음 (버튼 위 마우스 안내가 안 깜박이게)
   const key = quiet + html.replace(/<span data-at="[^"]*">[^<]*<\/span>/g, '').replace(/<div class="qm-fun">[^<]*<\/div>/, '');

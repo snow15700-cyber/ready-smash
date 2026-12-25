@@ -1,0 +1,54 @@
+/* 🌙 조용한 상호작용 안내 (docs/dev/design.md 4-8장, 12/25 사용자 시안 C) — PC만
+   동그란 글쇠 + 글자가 문·물건 옆에 떠 있음(자리 = ui/nearPin.js의 --pin). 운전 중 = 화면 아래 한 줄. 상자 없음 */
+html.quiet-hud:not(#q) {
+  --qa-ink: 0 0 2px #181226, 0 1px 3px #181226, 0 0 9px #181226d9, 0 0 18px #18122699;
+  .home-cover :is(.hm-near, .hm-dance:not(.stop), .hm-car:not(.drive)) { zoom: 1; left: 0; top: 0; bottom: auto; transform: var(--pin, translate(-999px, 0)); transition: none; z-index: 3; }
+  .home-cover :is(.hm-near, .hm-dance, .hm-car button) { height: calc(44px * var(--qh-s)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none; align-items: center; gap: calc(11px * var(--qh-s));
+    font: 600 calc(21px * var(--qh-s))/1 var(--font-ui); color: #fff3d8; text-shadow: var(--qa-ink); white-space: nowrap; }
+  .home-cover :is(.hm-near.on, .hm-car button) { display: flex; animation: qaIn .15s ease-out; }
+  .home-cover.outside.on-ice .hm-dance.on { display: flex; }
+  .home-cover :is(.hm-near, .hm-dance, .hm-car) .ic { display: none; }
+  .home-cover :is(.hm-near, .hm-dance, .hm-car) kbd { order: -1; flex: none; display: grid; place-items: center; box-sizing: border-box; width: calc(34px * var(--qh-s)); height: calc(34px * var(--qh-s)); margin: 0; padding: 0; border-radius: 50%; opacity: 1;
+    background: var(--qh-c); box-shadow: 0 0 0 calc(3px * var(--qh-s)) #efe0c247, 0 2px 8px #120e2099; font: 700 calc(17px * var(--qh-s))/1 var(--font-ui); color: var(--qw-ink); text-shadow: none; }
+  .home-cover :is(.hm-near, .hm-dance, .hm-car button):hover { filter: none; color: #fff; } .home-cover :is(.hm-near, .hm-dance, .hm-car button):hover kbd { background: #fff3d8; }
+  .home-cover .hm-near.note { height: calc(44px * var(--qh-s)); font: 500 calc(20px * var(--qh-s))/1 var(--font-ui); color: var(--qh-c2); }
+
+  .home-cover.outside .hm-help .ic { display: none; }
+  /* 운전·춤추는 중: 화면 아래 한 줄 */
+  .home-cover.outside :is(.hm-car.drive, .hm-dance.stop) { zoom: 1; bottom: calc(172px * var(--qh-s)); }
+  .home-cover.outside .hm-car.drive { height: calc(44px * var(--qh-s)); gap: calc(34px * var(--qh-s)); align-items: center; }
+  .hmc-kmh { min-width: calc(132px * var(--qh-s)); height: auto; padding: 0; border-radius: 0; background: none; gap: calc(7px * var(--qh-s)); font: 400 calc(18px * var(--qh-s))/1 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qa-ink); }
+  .hmc-kmh b { min-width: calc(62px * var(--qh-s)); font: 600 calc(42px * var(--qh-s))/1 var(--font-ui); color: #fff3d8; }
+  .hmc-pal { height: auto; padding: 0; border-radius: 0; background: none; font: 500 calc(21px * var(--qh-s))/1.3 var(--font-ui); color: var(--qh-c); text-shadow: var(--qa-ink); }
+  .home-cover .hm-car.drive button[data-c='horn'] { width: auto; }
+
+  /* 눈썰매 숫자 · 퍽 골 · 눈덩이 모으는 막대 */
+  .hm-ride, .hm-goal { color: var(--qh-c); text-shadow: var(--qa-ink); }
+  .hm-ride b, .hm-goal b { font: 700 calc(64px * var(--qh-s))/1.2 var(--qw-serif); } .hm-ride.wait b { min-height: 0; font-size: calc(38px * var(--qh-s)); }
+  :is(.hm-ride, .hm-goal) p { margin: 6px 0 16px; font: 500 calc(20px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c2); }
+  :is(.hm-ride, .hm-goal) .ic { display: none; }
+  .hm-ride div { gap: calc(12px * var(--qh-s)); } .hm-ride button { height: calc(46px * var(--qh-s)); padding: 0 calc(24px * var(--qh-s)); border-radius: 5px; background: var(--qw-pop); font: 500 calc(18px * var(--qh-s))/1 var(--font-ui); color: var(--qh-c); }
+  .hm-ride .hmr-go { background: var(--qh-c); color: var(--qw-ink); font-weight: 700; } .hm-ride .hmr-go:hover { background: #fff3d8; }
+  .vs-gauge b { padding: 0; border-radius: 0; background: none; font: 600 calc(19px * var(--qh-s))/1.3 var(--font-ui); color: #fff3d8; text-shadow: var(--qa-ink); }
+  .vs-gauge i { height: 6px; border-radius: 3px; background: #181226b3; box-shadow: 0 0 0 1px #efe0c280; } .vs-gauge u { background: var(--qh-c); } .vs-gauge s { width: 1px; background: #181226; }
+  .vs-gauge[data-t="1"] u { background: #ffd48a; } .vs-gauge[data-t="2"] u { background: #ffb13d; } .vs-gauge[data-t="3"] u { background: #ff7a5c; }
+
+  /* 광장 선착장 '바다를 누르면 낚시해요' */
+  #fish-ui .fish-start, #fish-ui .fish-start.going { zoom: 1; bottom: calc(176px * var(--qh-s)); height: auto; padding: 6px 0; border-radius: 0; background: none; box-shadow: none; font: 600 calc(22px * var(--qh-s))/1.3 var(--font-ui); color: #fff3d8; text-shadow: var(--qa-ink); }
+  #fish-ui .fish-start:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; } #fish-ui .fish-start.going { font-weight: 500; color: var(--qh-c2); }
+
+  /* 🔭 망원경 */
+  #scope-view .top { top: calc(46px * var(--qh-s)); gap: calc(26px * var(--qh-s)); align-items: baseline; padding: 0; border-radius: 0; background: none; backdrop-filter: none; font: 500 calc(21px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c); }
+  #scope-view .top .t { font-weight: 600; color: var(--qh-gold); font-variant-numeric: tabular-nums; }
+  #scope-view .top button { padding: 0; border: 0; box-shadow: none; border-radius: 0; background: none; color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+  #scope-view .card { overflow: visible; content-visibility: visible; contain: none; box-shadow: none; bottom: calc(40px * var(--qh-s)); width: auto; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; font: 400 calc(19px * var(--qh-s))/1.6 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); }
+  #scope-view .card b { font: 700 calc(28px * var(--qh-s))/1.5 var(--qw-serif); color: var(--qh-c); } #scope-view .ic { display: none; }
+  #scope-view .found { font: 700 calc(40px * var(--qh-s))/1.2 var(--qw-serif); color: var(--qh-c); text-shadow: var(--qa-ink); }
+
+  /* 🚗 ○○의 차를 탈까요? */
+  .pz-ride .pzr-who { gap: 4px 18px; } .pz-ride .pzr-who span, .pz-ride .pzr-who :is(.y, .n) { padding: 0; border-radius: 0; background: none; } .pz-ride .pzr-who .y { color: var(--qh-gold); }
+  .pz-ride .pzr-car, .pz-ride .pzr-car .full { color: var(--qh-c2); }
+}
+html.quiet-hud .home-cover:has(.hm-chat .pz-qbar:not(.hidden)) :is(.hm-car.drive, .hm-dance.stop) { visibility: hidden; }
+@keyframes qaIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.quiet-hud .home-cover :is(.hm-near.on, .hm-car button) { animation: none !important; } }

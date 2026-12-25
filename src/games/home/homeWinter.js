@@ -11,11 +11,13 @@ import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
 import { HOUSE_PLANS } from './plans.js';
+import { INK, QUIET, worldText } from '../../quietTag.js';
 
 const FLOOR = 0.2; // 집 바닥이 땅보다 높은 만큼 (이웃 집 받침과 같음)
 export const HOME_LOT = ['1-5', '2-5', '3-4']; // 집 크기(원룸·투룸·쓰리룸)마다 내 땅 번호 (map.js LOTS) — 모델 하우스·땅 번호를 모를 때만. 보통은 서버가 준 땅(150)
 export const goodLot = (lot, house) => typeof lot === 'string' && LOTS.some((l) => l.id === lot) && HOUSE_PLANS.some((p) => p.id === house) && lot[0] === house[0]; // 땅 크기 = 집 크기
 function plateSprite(text, me) {
+  if (QUIET()) { const s = worldText([[text, 44, me ? '#fff6df' : INK, true]], me ? 0.5 : 0.44, me); s.material.depthWrite = false; return s; } // 🌙 PC: 상자 없이 고운바탕, 내 집은 금색 밑줄
   const c = document.createElement('canvas'), g = c.getContext('2d'), F = '700 40px Pretendard, sans-serif'; g.font = F;
   const w = c.width = Math.ceil(g.measureText(text).width) + 48; c.height = 68; g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = me ? '#ffd23f' : '#fffaf0'; g.beginPath(); g.roundRect(2, 2, w - 4, 64, 18); g.fill(); g.strokeStyle = '#7a4a2c'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#3a2a1e'; g.fillText(text, w / 2, 36);

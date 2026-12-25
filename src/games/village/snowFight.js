@@ -8,6 +8,7 @@ import { SKATE, onIce } from './skate.js';
 import { rollBody } from './skateLink.js';
 import { TIERS, tierOf } from './trainPlay.js';
 import { playUI } from '../../audio.js';
+import { noIcon } from '../../ui/nearPin.js';
 import { alongPath } from '../home/homeWalk.js';
 
 const NAMES = ['🐌 느리게', '✂️ 줄 끊기', '💥 뒤쪽 모두', '🌪️ 기차 해체'];
@@ -27,7 +28,7 @@ export function createSnowFight(o) {
     if (p === null) { bar?.remove(); bar = null; step = 0; return; }
     if (!bar) { bar = document.createElement('div'); bar.className = 'vs-gauge'; bar.innerHTML = `<b></b><i><u></u>${TIERS.map((t) => `<s style="left:${t * 100}%"></s>`).join('')}</i>`; o.layer.appendChild(bar); }
     const t = tierOf(Math.round(p * 100) / 100);
-    if (t !== step || !bar.dataset.t) { if (t > step) playUI('click'); step = t; bar.dataset.t = t; bar.firstChild.textContent = NAMES[t]; }
+    if (t !== step || !bar.dataset.t) { if (t > step) playUI('click'); step = t; bar.dataset.t = t; bar.firstChild.textContent = noIcon(NAMES[t]); }
     bar.querySelector('u').style.width = `${p * 100}%`;
     bar.style.left = `${Math.max(90, Math.min(innerWidth - 90, x))}px`; bar.style.top = `${Math.max(120, y - 46)}px`;
   }

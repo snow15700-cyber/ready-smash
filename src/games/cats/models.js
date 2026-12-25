@@ -4,6 +4,7 @@
 // 뼈대 없이 몸·머리·꼬리·발 4개를 돌리고 옮겨서 자세를 만듦(김제빵과 같은 방식).
 // g.userData.anim(t, pose): pose = 'sit' | 'pet'(쓰다듬어 줄 때: 눈 감고 고개를 손에 비빔) | 'nod'(리듬에 까딱) | 'stand'(두리번) | 'walk' | 'loaf'(식빵) | 'belly'(배 보이고 zzz)
 import * as THREE from 'three';
+import { QUIET, popInk } from '../../quietTag.js';
 import { KIT } from '../fishing/models.js';
 import { bakeWithMoving } from '../fishing/friendBake.js';
 import { BEAT } from '../fishing/beat.js';
@@ -143,7 +144,7 @@ export function makeCat(id = 'cheese') {
 function makeZzz() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
   const x = cv.getContext('2d'); x.font = 'bold 54px Jua, sans-serif'; x.fillStyle = '#6d7fd6'; x.strokeStyle = '#fff'; x.lineWidth = 8;
-  for (const [s, px, py] of [['z', 20, 110], ['z', 55, 75], ['Z', 85, 45]]) { x.strokeText(s, px, py); x.fillText(s, px, py); }
+  for (const [s, px, py] of [['z', 20, 110], ['z', 55, 75], ['Z', 85, 45]]) { if (QUIET()) { popInk(x, s, px, py, '#dfe4ff', 50); continue; } x.strokeText(s, px, py); x.fillText(s, px, py); }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false }));
   sp.scale.set(0.3, 0.3, 1); sp.userData.noOutline = true;
   return sp;

@@ -5,14 +5,13 @@ html.quiet-hud:not(#q) {
     background: linear-gradient(#1e162894, #1e162800 170px), linear-gradient(0deg, #1e1628a6, #1e162800 190px); }
   .fishing-on .fish-ui::before { opacity: 1; }
 
-  #fish-ui .fish-genre { zoom: var(--qh-s); left: 54px; top: 46px; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  #fish-ui .fish-genre { zoom: var(--qh-s); left: 54px; top: 46px; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
     font: 700 39px/1.15 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); text-shadow: var(--qh-sh); }
   .fish-genre .ic { display: none; }
 
   #fish-ui .fish-bar { zoom: var(--qh-s); right: 54px; top: 50px; gap: 30px; align-items: center; }
-  #fish-ui .fish-start { zoom: var(--qh-s); bottom: 150px; height: 46px; font-size: 19px; }
 
-  .fish-bar button { height: auto; padding: 0; border-radius: 0; background: none !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  .fish-bar button { height: auto; padding: 0; border-radius: 0; background: none !important; box-shadow: none; backdrop-filter: none;
     font-size: 22px; line-height: 1.4; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); font-variant-numeric: tabular-nums; }
   .fish-bar button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
   .fish-bar #fish-bag.full { color: var(--qh-gold); }
@@ -20,7 +19,7 @@ html.quiet-hud:not(#q) {
   .fish-bar #fish-snd .ic { width: 24px; height: 24px; filter: drop-shadow(0 1px 3px #0009); }
 
   .lobby #fish-ui .fish-chat { zoom: var(--qh-s); left: 54px; bottom: 44px; gap: 16px; }
-  .lobby #fish-ui .fish-chat .pz-say { height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  .lobby #fish-ui .fish-chat .pz-say { height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
     font-size: 22px; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); }
   .lobby #fish-ui .fish-chat .pz-say:hover { color: #fff3d8; }
   .fishing-on #lobby > #pz-log-wrap { left: calc(54px * var(--qh-s) / var(--ui-scale)); bottom: calc(92px * var(--qh-s) / var(--ui-scale)); }

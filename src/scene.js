@@ -19,6 +19,7 @@ import { installGrade, clearGrade } from './plazaGrade.js';
 import { warmPlaza } from './plazaWarm.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
+import { QUIET, drawQuietTag, watchTagFonts } from './quietTag.js';
 
 // 머리 위 이름표 그리기 (칭호 알약 + 이름 알약). fx 'gold' = 금빛 반짝 칭호 (plaza.css .tpill.gold와 같은 모양·움직임, t = 초)
 const goldStar = (g, x, y, r, a) => {
@@ -62,6 +63,7 @@ function drawLastPill(g, c, title, t) {
   g.fillStyle = '#fff'; g.fillText(title, mid, y0 + h / 2 + 6, tw - 48);
 }
 function drawTag(tag, text, on, title, fx, t, guest = false) {
+  if (QUIET()) { drawQuietTag(tag, text, on, title, fx, t, guest); return; } // 🌙 PC 새 모양
   const c = tag.material.map.image;
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
@@ -1205,13 +1207,13 @@ export function makeCharacter(paddleColor) {
       }
     });
   };
-  // 머리 위 이름표 (2v2). text가 없으면 숨김, on이면 '다음에 칠 사람'으로 노랗게 강조
+  // 머리 위 이름표 (2v2). text가 없으면 숨김, on = true 나 · 'next' 다음에 칠 사람(예전 모양은 둘 다 노란 알약)
   let tag = null;
   // 이름표 (B안: 칭호가 있으면 이름 위에 남색 칭호 알약을 한 줄 더)
   const setTag = (text, on = false, title = '', guest = false) => {
     const key = text ? `${text}/${on}/${title}/${guest}` : '';
     if (group.userData.tag === key) return;
-    group.userData.tag = key;
+    group.userData.tag = key; group.userData.tagTitle = !!(text && title); // 말풍선이 칭호 위로 비켜 뜨게
     if (!text) { if (tag) tag.visible = false; return; }
     if (!tag) {
       const c = document.createElement('canvas');
@@ -1247,6 +1249,7 @@ export function makeCharacter(paddleColor) {
       tag.userData.draw();
     } : () => {};
     tag.userData.draw();
+    if (QUIET()) watchTagFonts(text, title, () => tag.userData.draw());
   };
   // 대기실: 탁구채를 몸 옆에 붙여 들기 (팔이 없어서 멀리 띄우면 어색하다). off면 경기 자세로 되돌린다
   const ARM0 = arm.position.clone();

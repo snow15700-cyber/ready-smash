@@ -7,6 +7,7 @@ import { makeSign, drawSign } from './plazaSigns.js';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
+import { QUIET, drawQuietSpot } from './quietTag.js';
 import { applyLook } from './items.js';
 import { stopEmote, tickEmote } from './emotes.js';
 import { playEmoteSfx } from './audio.js';
@@ -175,6 +176,7 @@ function spotBubble() {
   sp.center.set(0.5, 0);
   sp.visible = false;
   sp.draw = (text) => {
+    if (QUIET()) { drawQuietSpot(sp, text); return; } // 🌙 PC 새 모양 (quietTag.js)
     const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
     g.font = 'bold 54px Jua, sans-serif';
