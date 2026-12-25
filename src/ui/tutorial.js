@@ -2,9 +2,19 @@
 //  위에 탭 6개: 🌱 처음 시작 · 🚶 광장 이동 · 🏓 탁구 · 🎣 낚시 · 🐋 대어잡이 · 🚗 09시. 처음 열면 광장 이동(처음 온 사람에게 한 번 저절로 — screen.js HOWTO_KEY)
 //  휴대폰(IS_MOBILE)은 마우스 대신 손가락 말로. 서버·네트워크 없음
 //  탁구 탭 그림 = CSS 애니메이션 한 개(마우스가 위로 올라가는 중에 딸깍 → 지나간 자리가 글자 고르듯 파랗게)
-import { $, IS_MOBILE } from './state.js';
+import { $, IS_MOBILE, QUIET_M } from './state.js';
 
 const M = IS_MOBILE;
+// 📱 휴대폰 조용한 화면의 채팅은 숫자 대신 글자 탭 (quiet-mobile.md 4장)
+const QM_CHAT = [
+  '화면 맨 아래 <b>채팅</b>을 누르면 판이 올라와요',
+  '위쪽 <b>글자 탭</b>에서 종류를 고르고, <b>문구를 누르면 바로 보내요</b>',
+  '<b>상황 추천</b>은 지금 있는 곳이나 방금 한 일에 맞는 말이에요. 누가 말을 걸면 <b>대답</b> 탭이 노랗게 바뀌어요',
+  '"한 판 할래요?" 같은 말을 받으면 그 사람 발밑에 <b>[콜!]</b>이 떠요. 누르면 대답하고 그쪽으로 걸어가요',
+  '<b>감정표현</b>은 채팅 옆 단추에 따로 있어요',
+];
+// 글 앞·사이의 그림 글자는 빼되, 뜻이 있는 것(맞음·틀림, 원 색깔, 좋아요)은 남김
+const plainM = (t) => (QUIET_M ? t.replace(/(?![↖↗❌⭕🟡🔵🟢🟣🔴👍👎👈])\p{Extended_Pictographic}\uFE0F?\s*/gu, '') : t);
 const TABS = [
   { // 🌱 처음 시작 (HANDOVER E-07, 12/10) — 로그인·PIN·손님·탁구 시작·코인·뽑기·미션·칭호
     tab: '🌱 처음 시작',
@@ -16,7 +26,7 @@ const TABS = [
       '👤 <b>손님</b>은 닉네임만 쓰고 바로 놀 수 있지만, 전적·코인·물고기가 <b>저장되지 않아요</b>',
       M ? '🏓 휴대폰은 광장의 🍞 <b>김제빵</b>이랑 탁구를 쳐요 (사람 대결은 PC에서)'
         : '🏓 광장의 <b>탁구대를 클릭해서 자리에 서면</b>, 친구가 맞은편에 설 때 경기가 시작돼요. 혼자면 🍞 <b>김제빵</b>, 상대를 찾으려면 오른쪽 아래 <b>⚡ 빠른 매치</b>',
-      '🪙 <b>코인</b>은 탁구(이기면 더!)·<b>오늘의 미션</b>(' + (document.documentElement.classList.contains('quiet-m') ? '아래 메뉴' : '오른쪽 위 메뉴') + ', 매일 3개)·업적, 그리고 낚은 물고기를 <b>횟집</b>에 팔아서 모아요',
+      '🪙 <b>코인</b>은 탁구(이기면 더!)·<b>오늘의 미션</b>(' + (QUIET_M ? '아래 메뉴' : '오른쪽 위 메뉴') + ', 매일 3개)·업적, 그리고 낚은 물고기를 <b>횟집</b>에 팔아서 모아요',
       '🎁 코인으로 <b>뽑기방</b>에서 탁구채·옷·탁구공 등을 뽑고, <b>옷장</b>에서 갈아입어요. 꾸미기는 <b>모습만</b> 바뀌고 실력에는 영향이 없어요',
       '🏆 업적을 깨면 <b>칭호</b>가 생겨서 이름 옆에 달 수 있어요',
     ],
@@ -30,7 +40,7 @@ const TABS = [
       '건물·탁구대·물건을 누르면 <b>그 앞까지</b> 걸어가요',
       '<b>한 손가락으로 끌면</b> 화면이 빙글 돌아요',
       '<b>두 손가락</b>을 벌리면 가까이, 오므리면 멀리 봐요',
-      '<b>끝까지 벌리면</b> <b>👁️ 1인칭</b>(내 눈으로 보기)이 돼요. 오므리면 다시 3인칭 (위쪽 👁️ 버튼으로도 바꿔요)',
+      '<b>끝까지 벌리면</b> <b>👁️ 1인칭</b>(내 눈으로 보기)이 돼요. 오므리면 다시 3인칭 (' + (QUIET_M ? '아래 메뉴의 <b>시점</b>으로도' : '위쪽 👁️ 버튼으로도') + ' 바꿔요)',
     ] : [
       '가고 싶은 <b>바닥을 클릭</b>하면 그곳까지 걸어가요',
       '건물·탁구대·물건을 클릭하면 <b>그 앞까지</b> 걸어가요',
@@ -46,7 +56,7 @@ const TABS = [
     pic: 'swing',
     items: M ? [
       '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>대자마자 위로 쓱</b> 밀어요 → Perfect!',
-      '❌ 미리 대 놓고 나중에 밀기 &nbsp;⭕ <b>타이밍에 톡 대면서 바로 위로</b>',
+      QUIET_M ? '미리 대 놓고 나중에 밀면 안 돼요. <b>타이밍에 톡 대면서 바로 위로</b> 밀어요' : '❌ 미리 대 놓고 나중에 밀기 &nbsp;⭕ <b>타이밍에 톡 대면서 바로 위로</b>',
       '미는 방향(↖ ↑ ↗)으로 공이 날아가요',
       '서브: <b>한 번 톡</b> 하면 공이 떠요 → 떨어질 때 똑같이',
       '캐릭터는 자동으로 움직여요. 밀지 않고 톡만 하면 약한 블록',
@@ -116,9 +126,9 @@ const TABS = [
   },
   {
     tab: '💬 채팅',
-    title: '💬 빠른 채팅 — 숫자 두 번이면 말해요',
+    title: QUIET_M ? '빠른 채팅은 두 번 누르면 끝' : '💬 빠른 채팅 — 숫자 두 번이면 말해요',
     pic: '',
-    items: [
+    items: QUIET_M ? QM_CHAT : [
       M ? '광장 아래 <b>💬 단추</b>를 누르면 작은 줄 <b>1~0</b>이 떠요' : '광장 아래 <b>💬 단추</b>를 누르거나, 그냥 <b>숫자 키 1~0</b>을 눌러요',
       M ? '분류를 누르면 목록이 열리고, <b>문구를 누르면 바로 보내요</b>' : '숫자 하나 = 분류 열기 → <b>숫자 한 번 더 = 바로 보내기</b> (예: 3 → 1 = 🏓 한 판 할래요?) · Esc 닫기',
       '<b>1 💬 상황 추천</b> = 지금 있는 곳·방금 한 일에 맞는 말 · <b>2 ↩ 대답</b> = 누가 말을 걸면 노랗게 빛나요',
@@ -144,26 +154,26 @@ let cur = 0;
 const box = $('howto');
 const inner = box.querySelector('.howto');
 inner.classList.add('tu');
-inner.querySelector('.tu-tabs').innerHTML = TABS.map((t, i) => `<button type="button" data-i="${i}">${t.tab}</button>`).join('');
+inner.querySelector('.tu-tabs').innerHTML = TABS.map((t, i) => `<button type="button" data-i="${i}">${plainM(t.tab)}</button>`).join('');
 inner.querySelector('.tu-body').innerHTML = `
   <b class="howto-title tu-title"></b>
   <div class="tu-pic"></div>
   <ul class="tu-list"></ul>
   <div class="tu-extra"></div>
-  <p class="note tu-ear">🎧 이어폰을 끼고 즐겨 보세요</p>`;
+  <p class="note tu-ear">${plainM('🎧 ')}이어폰을 끼고 즐겨 보세요</p>`;
 
 export function showTutorialTab(i = 0) {
   cur = i;
   const t = TABS[i];
   box.querySelectorAll('.tu-tabs button').forEach((b, j) => b.classList.toggle('on', j === i));
-  box.querySelector('.tu-title').textContent = t.title;
+  box.querySelector('.tu-title').textContent = plainM(t.title);
   box.querySelector('.tu-pic').innerHTML = t.pic === 'swing' ? SWING : '';
   const fold = t.items.length > 4;
   const main = fold ? t.items.slice(0, 3) : t.items;
   const rest = fold ? t.items.slice(3) : [];
-  box.querySelector('.tu-list').innerHTML = main.map((s) => `<li>${s}</li>`).join('');
+  box.querySelector('.tu-list').innerHTML = main.map((s) => `<li>${plainM(s)}</li>`).join('');
   box.querySelector('.tu-extra').innerHTML = rest.length
-    ? `<details class="tu-more"><summary>자세히·심화 팁 더 보기 (${rest.length}개)</summary><ul>${rest.map((s) => `<li>${s}</li>`).join('')}</ul></details>`
+    ? `<details class="tu-more"><summary>자세히·심화 팁 더 보기 (${rest.length}개)</summary><ul>${rest.map((s) => `<li>${plainM(s)}</li>`).join('')}</ul></details>`
     : '';
   box.querySelector('.tu-ear').classList.toggle('hidden', t.pic !== 'swing');
   box.querySelector('.tu-body').scrollTop = 0;

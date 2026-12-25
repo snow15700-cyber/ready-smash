@@ -2,7 +2,7 @@ import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, 
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { show } from './screen.js';
-import { $, esc, HOWTO_KEY } from './state.js';
+import { $, esc, HOWTO_KEY, QUIET_M } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';
@@ -316,7 +316,7 @@ export function showLogin(msg = '') {
   $('login-pin').value = '';
   $('login-msg').textContent = msg;
   show('login');
-  ($('login-nick').value ? $('login-pin') : $('login-nick')).focus();
+  if (!QUIET_M) ($('login-nick').value ? $('login-pin') : $('login-nick')).focus(); // 📱 휴대폰은 키보드가 바로 올라와 화면을 가리지 않게
 }
 
 async function doLogin() {

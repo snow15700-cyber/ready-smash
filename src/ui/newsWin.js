@@ -88,7 +88,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
   }
 
   function layout() {
-    const n = innerWidth < 760 ? 1 : 3;
+    const n = innerWidth < 760 || (innerHeight < 560 && document.documentElement.classList.contains('quiet-m')) ? 1 : 3; // 📱 눕힌 휴대폰도 한 장씩
     if (n !== per) { page = Math.floor((page * per) / n); per = n; }
     el.style.setProperty('--xn-per', per);
     el.classList.toggle('xn-one', per === 1);

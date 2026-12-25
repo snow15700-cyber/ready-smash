@@ -14,7 +14,7 @@ import { ACH } from '../../achievements.js';
 import { ITEM, swatch, emoteSlots } from '../../items.js';
 import { setShowSource, autoPaddles, isPaddle } from './furnitureShow.js';
 import { hud } from '../../ui/hud.js';
-import { myNick, myNemesis, world } from '../../ui/state.js';
+import { QUIET_M, myNick, myNemesis, world } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
 import { closePhoto, openPhoto, photoAfterRender, photoHold } from '../../ui/photoCam.js';
@@ -678,7 +678,7 @@ function renderWho() {
   if (!cover.classList.contains('who-on')) return;
   const ppl = plazaApi.people?.(), hid = (p) => !!(p.hid || ppl?.get(p.id)?.hid);
   const row = (p, sub, btn) => `<div class="hpp-row"><span>${esc(p.nick)}${p.guest ? ' <small>손님</small>' : ''}${sub ? `<br><small>${esc(sub)}</small>` : ''}</span>${btn}</div>`;
-  const html = `<div class="hpp-sec">${shop ? '🛋️ 지금 가구점 안에' : '🏘️ 지금 이 마을에'} ${here.length + 1}명</div>
+  const html = `${QUIET_M ? '<button type="button" class="mw-x" aria-label="닫기"></button>' : ''}<div class="hpp-sec">${shop ? '🛋️ 지금 가구점 안에' : '🏘️ 지금 이 마을에'} ${here.length + 1}명</div>
     <div class="hpp-row"><span>${esc(myNick())} (나)${account.loggedIn ? '' : ' <small>손님</small>'}</span></div>
     ${here.map((p) => (hid(p) ? row(p, '🙈 숨긴 사람', '') : row(p, view?.palPlace(p.id), `<button type="button" data-to="${esc(p.id)}">🚶 가기</button>`))).join('')}
     <div class="hpp-sec">🌏 다른 곳에 ${away.length}명</div>
