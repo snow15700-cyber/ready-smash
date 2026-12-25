@@ -21,7 +21,7 @@
     const S = window.Smash = { inPlaza: !!api, acct: first ? first.id : null, run: null, me: first || null, st: null, serverCars: null, serverPets: null };
     // 🎬 광장 '지각이다!' 연출(src/games/commute/lateCut.js)에 알림: 첫 그림 3장을 그리면 warm = 준비 끝 → 줄무늬가 걷힘 (14-race-intro.js gameLoop)
     let drawn = 0;
-    S.drew = function () { if (!S.warm && ++drawn > 3) S.warm = true; };
+    S.drew = function () { if (!S.warm && ++drawn > 3 && (drawn > 90 || !TunedCar.busy)) S.warm = true; };   // 강화한 내 차 모양을 받는 중이면 조금 더
     S.dataKey = S.acct ? 'racingGameData@' + S.acct : null;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const has = () => typeof userData === 'object' && userData;
@@ -181,7 +181,9 @@
         const r = S.run; S.run = null;
         S.fin = Promise.resolve(null);
         const row = document.getElementById('smashCoin');
-        const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } };
+        const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } showParts('-'); };
+        const pRow = document.getElementById('smashParts');   // ⚙️ 강화 부품 (155 · 얼마를 줄지는 서버가 정함)
+        const showParts = (h, cls) => { if (pRow) { pRow.innerHTML = h; pRow.className = 'font-bold ' + (cls || 'text-gray-400'); } };
         if (!api) { show('광장 주차장에서 열면 받아요'); return; }
         if (!S.acct) { show('로그인하면 받아요'); return; }
         if (r && r.preview) { show('🎄 시승 모드 (미보유 차량)'); return; }
@@ -194,6 +196,9 @@
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
             if (x.status === 'ok' && x.capped && !x.coins) show(`오늘 한도(${x.day_max})를 다 받았어요`, 'text-amber-300');
             else show(`+${x.coins} <i class="coin-dot"></i>${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');
+            const w = x.parts;   // { n 받은 부품, pct 강화 덤 %, day 오늘 받은 것, max 하루 한도 } — 아직 서버에 없으면 '-'
+            if (w && !w.n && w.max && w.day >= w.max) showParts(`오늘 한도(${w.max})를 다 받았어요`, 'text-amber-300');
+            else if (w) { const more = [w.pct ? `강화 덤 ${w.pct}%` : '', w.max ? `오늘 ${w.day}/${w.max}` : ''].filter(Boolean).join(', '); showParts(`+${w.n}${more ? ` <span class="text-gray-400 font-normal">(${more})</span>` : ''}`, w.n ? 'text-yellow-300' : ''); }
             if (x.day_max && S.me) S.me.day = { coins: x.day_coins, cap: x.day_max };
             pill();
         }).catch(() => show('받지 못했어요 (연결 확인)'));

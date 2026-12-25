@@ -37,7 +37,7 @@ function updatePreviewCar() {
     if (key === previewCarKey) return;
     previewCarKey = key;
     previewPivot.children.slice().forEach(c => removeCar(c));
-    const m = createCarMesh(car.model, car.color).mesh;
+    const m = (owned ? TunedCar.make(car) : createCarMesh(car.model, car.color)).mesh;
     if (!owned) m.traverse(o => { if (o.isMesh) o.material = silhouetteMat; }); // 미보유: 검은 실루엣
     previewPivot.add(m);
     ttRing.material.color.set(owned ? 0x34d399 : 0x6b7280);

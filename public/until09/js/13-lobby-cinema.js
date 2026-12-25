@@ -26,7 +26,7 @@ function refreshLobbyCar(force) {
     if (!force && key === lobbyCarKey && player.meshGroup) return;
     lobbyCarKey = key;
     if (player.meshGroup) removeCar(player.meshGroup);
-    const pc = createCarMesh(car.model, car.color);
+    const pc = TunedCar.make(car);
     player.meshGroup = pc.mesh; player.width = pc.width; player.length = pc.length;
     player.meshGroup.position.set(laneCenters[1], 0, 0);
     scene.add(player.meshGroup);

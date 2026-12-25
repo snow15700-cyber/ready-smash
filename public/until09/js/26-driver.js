@@ -99,7 +99,7 @@ const Driver = (() => {
             const s = SEAT[model] || SEAT.pony;
             // 발 높이 (차체 속으로 들어가도 됨): 지붕 있는 차 = 머리 꼭대기가 지붕 바로 아래(12/7 사용자 '위치를 좀 내려')
             // 오픈카·썰매 = 지붕 한계 안에서 머리·어깨(위 45%)는 차체 위로
-            const low = s.roof - 0.06 - shape.h * size;
+            const low = (carMesh.userData.roof || s.roof) - 0.06 - shape.h * size;   // roof = 강화해서 낮아진 지붕 (27-tuned-car.js)
             const y = (model === 'roadster' || model === 'sleigh') ? Math.max(low, s.y - shape.h * size * 0.55) : low;
             const person = build(shape, (s.y - y) / size);   // 차체 윗면(s.y)보다 아래는 잘라 냄
             person.scale.setScalar(size);
@@ -119,7 +119,7 @@ const Driver = (() => {
                 return;
             }
             if (!shape) return;
-            const key = model;
+            const key = model + (carMesh.userData.tuned ? '+' : '');   // 강화한 차는 지붕 높이가 달라 따로
             if (!people[key]) people[key] = this.mount(carMesh, model, shape);
             else { carMesh.add(people[key]); seeThrough(carMesh, model); }
         }

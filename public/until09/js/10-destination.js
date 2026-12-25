@@ -268,7 +268,7 @@ function initGame(opts = {}) {
 
     // 플레이어 셋업
     if(player.meshGroup) removeCar(player.meshGroup);
-    const pCar = createCarMesh(carInfo.model, carInfo.color);
+    const pCar = TunedCar.make(carInfo);   // 🚗 강화했으면 강화한 모습 (27-tuned-car.js)
     player.meshGroup = pCar.mesh;
     player.width = pCar.width;
     player.length = pCar.length;
@@ -277,6 +277,7 @@ function initGame(opts = {}) {
     PetKit.setLobby(false);
     PetKit.mount(player.meshGroup, carInfo.model, userData.pet);   // 반려동물 탑승
     Driver.ride(player.meshGroup, carInfo.model);   // 🧑‍✈️ 내 캐릭터 운전석에 (26-driver.js)
+    TunedCar.arrive(player.meshGroup);   // ✨ 13강 전용 등장 (3-2-1 동안)
     lobbyCarKey = '';
 
     // 능력 초기화

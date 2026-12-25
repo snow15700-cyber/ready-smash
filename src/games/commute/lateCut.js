@@ -35,23 +35,23 @@ const CLOCK = `<div class="lc-clock"><svg viewBox="0 0 240 210" aria-hidden="tru
 
 let me = null, kit = null;
 // 걸어가는 동안 미리: 차·캐릭터·먼지·바퀴 자국을 만들고 셰이더를 뒤에서 준비 (연출이 시작될 때 안 멈칫하게)
-export function prepLate({ car: id, look }) {
+export function prepLate({ car: id, lk = 0, look }) { // lk = 강화한 모습 (carup/lookCode.js)
   const view = plazaApi.view; if (!view) return null;
-  if (kit && (kit.id !== id || kit.view !== view)) { kit.dispose(); kit = null; }
+  if (kit && (kit.id !== id || kit.lk !== lk || kit.view !== view)) { kit.dispose(); kit = null; }
   const c = (me ||= makeCharacter('#e0333c')), G = c.group; applyLook(c, look); c.setTag?.(null); G.traverse((o) => { if (o.isMesh) o.castShadow = false; }); if (kit) return kit;
-  const car = rideCar(id), rootG = new THREE.Group(); rootG.add(car.g, G); rootG.visible = false;
+  const car = rideCar(id, lk, world.renderer), rootG = new THREE.Group(); rootG.add(car.g, G); rootG.visible = false;
   const puffs = Array.from({ length: 22 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex(), color: 0xf1f4f8, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; rootG.add(s); return { s, t: 9, v: [0, 0, 0], k: 1 }; });
   const mark = new THREE.BufferGeometry(), mp = new Float32Array(N * 4 * 3), mi = []; for (let i = 0; i < N - 1; i++) for (const o of [0, 2]) { const q = i * 4 + o; mi.push(q, q + 1, q + 4, q + 1, q + 5, q + 4); }
   mark.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mark.setIndex(mi); mark.setDrawRange(0, 0);
   const marks = new THREE.Mesh(mark, new THREE.MeshBasicMaterial({ color: 0x23252c, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); marks.frustumCulled = false; marks.renderOrder = 2; rootG.add(marks);
   car.night(0.35); car.brake(true); view.root.add(rootG); world.renderer.initTexture?.(dustTex());
   const ready = world.renderer.compileAsync ? world.renderer.compileAsync(rootG, world.camera, world.scene).catch(() => {}) : Promise.resolve();
-  kit = { id, view, car, rootG, puffs, mark, mp, marks, ready, dispose() { G.removeFromParent(); car.dispose(); mark.dispose(); marks.material.dispose(); for (const p of puffs) p.s.material.dispose(); rootG.removeFromParent(); } };
+  kit = { id, lk, view, car, rootG, puffs, mark, mp, marks, ready, dispose() { G.removeFromParent(); car.dispose(); mark.dispose(); marks.material.dispose(); for (const p of puffs) p.s.material.dispose(); rootG.removeFromParent(); } };
   return kit;
 }
 /* car = 차 id · look = 내 꾸미기 · load() = 줄무늬가 다 덮었으니 09시를 불러오라 · ready() = 09시가 다 그려졌나 · onEnd('go' | 'cut') */
-export function lateCut({ car: id, look, load, ready, onEnd }) {
-  const view = plazaApi.view, cam = world.camera, K0 = prepLate({ car: id, look }), { car, rootG, puffs, mark, mp } = K0, F = view.figs.get(plazaApi.myId?.()), at = F?.disp ? [...F.disp] : [...plazaApi.pos()], yaw0 = F?.yaw ?? Math.PI / 2; kit = null;
+export function lateCut({ car: id, lk = 0, look, load, ready, onEnd }) {
+  const view = plazaApi.view, cam = world.camera, K0 = prepLate({ car: id, lk, look }), { car, rootG, puffs, mark, mp } = K0, F = view.figs.get(plazaApi.myId?.()), at = F?.disp ? [...F.disp] : [...plazaApi.pos()], yaw0 = F?.yaw ?? Math.PI / 2; kit = null;
   const c = me, G = c.group, B = c.body; G.scale.setScalar(1); B.position.y = 0; B.rotation.set(0, 0, 0); rootG.visible = true;
   const seat = createSeat(c);
   const path = new THREE.CatmullRomCurve3(ROAD.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = path.getLength(); path.arcLengthDivisions = 120;
@@ -90,7 +90,7 @@ export function lateCut({ car: id, look, load, ready, onEnd }) {
   }
   function runner(dt) { // 폴짝 → 허겁지겁
     if (inCar) return; const r = clamp((t - HOP) / RUN, 0, 1);
-    if (r >= 1) { inCar = true; B.position.y = 0; B.rotation.set(0, 0, 0); seat.on(car, 0); playUI('clunk'); eng = createEngine(1.2); return; }
+    if (r >= 1) { inCar = true; car.doors(false); B.position.y = 0; B.rotation.set(0, 0, 0); seat.on(car, 0); playUI('clunk'); eng = createEngine(1.2); return; }
     const d = FL * r, i = d > fl[0] ? 1 : 0, k = (d - (i ? fl[0] : 0)) / (fl[i] || 1), a = foot[i], b = foot[i + 1], x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k;
     yaw += adiff(r > 0 ? Math.atan2(a[0] - b[0], a[1] - b[1]) : yaw0, yaw) * (1 - Math.exp(-dt * 18)); G.position.set(x, x < EDGE ? PAD : 0, z); G.rotation.set(0, yaw, 0); ph += dt * 30;
     if (r <= 0) { const h = clamp(t / HOP, 0, 1); B.position.y = 0.42 * Math.sin(h * Math.PI); B.rotation.set(0.16 * Math.sin(h * Math.PI), 0, 0); } else {
@@ -107,7 +107,7 @@ export function lateCut({ car: id, look, load, ready, onEnd }) {
       if (!wiped && u > D - WIPE) { wiped = now; el.classList.add('wipe'); }
       if (k >= 1) hold();
     }
-    P = place(s); eng?.set(u < 0 ? 0.12 : clamp(spd / 16, 0.3, 1), u < 0 ? 0.4 : 1); car.night(0.35); car.brake(u < 0);
+    car.live(dt, u < 0 ? 0 : spd); P = place(s); eng?.set(u < 0 ? 0.12 : clamp(spd / 16, 0.3, 1), u < 0 ? 0.4 : 1); car.night(0.35); car.brake(u < 0);
     if (u >= 0 && (u < 0.3 || (P.up >= 1 && P.slip > 0.12))) { // 연기 · 바퀴 자국 (뒷바퀴)
       dT += dt; const bx = P.p.x - P.f[0] * P.wb, bz = P.p.z - P.f[1] * P.wb, rx = -P.f[1] * 0.45, rz = P.f[0] * 0.45, y = floor(bx) + 0.012;
       if (dT > 0.035) { dT = 0; for (const e of [-1, 1]) puff(bx + rx * e, 0.22 + floor(bx), bz + rz * e, 1, -P.f[0] * 1.6, -P.f[1] * 1.6); }
@@ -120,7 +120,7 @@ export function lateCut({ car: id, look, load, ready, onEnd }) {
     const base = clamp((2 * Math.atan(Math.tan(0.4) / cam.aspect) * 180) / Math.PI, 41, 74), fov = from.fov + (base + 9 * (u < 0 ? 0 : ss(spd / 16)) - from.fov) * e; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   place(0); G.position.set(at[0], 0, at[1]); G.rotation.set(0, yaw0, 0);
-  view.setCamOff(true); document.body.append(el, hint); ears(true); playLate('alarm');
+  car.doors(true); view.setCamOff(true); document.body.append(el, hint); ears(true); playLate('alarm');
   return {
     frame, get t() { return t; }, get u() { return u; }, get held() { return held; }, cut() { end('cut'); },
     dispose(now = false) { // now = 바로 치움(빠른 매치로 끊김) · 아니면 줄무늬가 옆으로 걷히며 09시가 나타남
