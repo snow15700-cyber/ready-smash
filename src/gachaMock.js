@@ -1,6 +1,6 @@
 // 뽑기 장면 새 디자인 시안: 일본 가챠샵 (docs/dev/gacha-shop.md, 12/25 사용자 "일본 가챠샵에서 하는 것처럼") — gacha-mock.html에서만 씀
-//  순서: 가게(기계가 가득한 벽) → 다가감 → 동전 → 손잡이를 끌어 돌리기(드르륵) → 캡슐이 툭 → 캡슐을 톡톡톡(틈으로 새는 빛 색 = 등급 예고) → 뿅
-//  전설·신화: 돌리다가 손잡이가 묵직해지며 가게 불이 꺼짐 → 캡슐이 열리면 기계 등이 가운데부터 차례로 켜짐
+//  순서: 가게(기계가 가득한 벽) → 다가감 → 동전 → 손잡이를 끌어 돌리기(드르륵) → 캡슐이 툭 → 캡슐을 톡톡톡(캡슐 색 = 등급) → 뿅
+//  전설·신화: 돌리다가 손잡이가 묵직해지며 기계 등이 모두 꺼짐 → 캡슐이 열리면 기계 등이 가운데부터 차례로 켜짐
 //  10회: 손잡이를 돌리면 캡슐 10개가 쟁반으로 → 하나씩 눌러 열기
 //  가볍게: 이웃 기계 44대는 같은 모양을 한 번에 그림(InstancedMesh), 그림자는 가운데 기계 둘레만
 import * as THREE from 'three';
@@ -19,7 +19,11 @@ const pic = (id) => PIC[`./thumbs/${id}.webp`], big = (id) => BIG[`./thumbs/big/
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const E = { out: (k) => 1 - (1 - k) ** 3, io: (k) => k * k * (3 - 2 * k), in: (k) => k * k, back: (k) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, lin: (k) => k };
 const GC = { common: 0xfff4dc, rare: 0xb58cff, legend: 0xffc24a, myth: 0xff4a5e };
-const CAPS = [0xe8505b, 0xf2b632, 0x3f9bd8, 0x6fb562, 0xf08fb4, 0x8d74c9, 0xf0843c, 0x4fb8b0];
+// 캡슐 색 = 등급 (12/25 사용자): 흰색 일반 · 보라 고급 · 금 전설 · 진홍 신화. 가게에 보이는 캡슐도 이 네 색만, 섞인 비율 = 실제 확률
+const CAPC = { common: [0xf3ecdd, 0xf6f8f8], rare: [0x7d4fd0, 0xcdb4ff], legend: [0xe2a02c, 0xffdf94], myth: [0xc2142f, 0xff9aa2] }; // [아래 반쪽, 비치는 뚜껑]
+const mixCap = (i) => CAPC[i % 36 === 17 ? 'myth' : i % 18 === 5 ? 'legend' : i % 4 === 2 ? 'rare' : 'common'][0];
+
+const high = (g) => g === 'legend' || g === 'myth';
 
 /* ───────── 소리: 플라스틱·동전 (진짜로 만들 땐 audio.js로) ───────── */
 let ac = null, nb = null;
@@ -47,13 +51,15 @@ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, envMapIntensity: 0.35, ...o });
 const add = (p, geo, m, x = 0, y = 0, z = 0, sh = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = sh; p.add(o); return o; };
 const rb = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 3, r);
-const M = { white: std(0xf1eee6), panel: std(0xc93a34, { roughness: 0.42 }), dark: std(0x2a2530, { roughness: 0.8 }), metal: std(0xcfd2d6, { metalness: 0.75, roughness: 0.32, envMapIntensity: 0.9 }), grip: std(0xf7f4ec, { roughness: 0.4 }), inner: std(0xe4e0d8, { roughness: 0.9 }) };
+const M = { white: std(0xf1eee6), panel: std(0x1f6f6a, { roughness: 0.42 }), dark: std(0x2a2530, { roughness: 0.8 }), metal: std(0xcfd2d6, { metalness: 0.75, roughness: 0.32, envMapIntensity: 0.9 }), grip: std(0xf7f4ec, { roughness: 0.4 }), inner: std(0x8d8494, { roughness: 0.9 }) };
 const hemi = new THREE.HemisphereLight(0xffeed8, 0x6f5c66, 0.62), sun = new THREE.DirectionalLight(0xfff3df, 1.7), spot = new THREE.SpotLight(0xffdca0, 0, 9, 0.27, 0.75, 1.2);
 sun.position.set(1.7, 3.6, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.01;
 Object.assign(sun.shadow.camera, { left: -1.7, right: 1.7, top: 1.5, bottom: -1.5, near: 0.5, far: 9 });
 spot.position.set(0, 2.1, 3.4); spot.target.position.set(0, -0.1, 0.4); scene.add(hemi, sun, sun.target, spot, spot.target);
-let shopK = 1; // 가게 불 (1 켜짐 ~ 0 꺼짐)
-function setShop(k) { shopK = k; hemi.intensity = lerp(0.07, 0.5, k); sun.intensity = lerp(0.03, 1.15, k); spot.intensity = lerp(15, 0, k); scene.environmentIntensity = lerp(0.1, 0.42, k); tubeM.color.setScalar(lerp(0.06, 1, k)); signM.color.setScalar(lerp(0.06, 0.85, k)); }
+let shopK = 1; // 기계 등 (1 켜짐 ~ 0 꺼짐). 천장 불은 늘 꺼져 있음 (12/25 사용자 '상시 어둡게')
+const key = new THREE.PointLight(0xffe6c4, 1.1, 4.2, 1.6); key.position.set(0.7, 1.15, 3.0); scene.add(key); // 손에 든 캡슐·쟁반을 비추는 빛
+const UG = { value: 0.5 }, lit = (m, k = 1) => { m.onBeforeCompile = (q) => { q.uniforms.uG = UG; q.fragmentShader = `uniform float uG;\n${q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uG * ${k.toFixed(2)};`)}`; }; m.customProgramCacheKey = () => `lit${k}`; return m; }; // 기계 창 안에서 새는 불
+function setShop(k) { shopK = k; hemi.intensity = lerp(0.03, 0.075, k); sun.intensity = lerp(0.01, 0.07, k); spot.intensity = lerp(6, 4.5, k); scene.environmentIntensity = lerp(0.05, 0.085, k); UG.value = lerp(0.008, 0.5, k); signM.color.setScalar(lerp(0.05, 0.62, k)); }
 
 /* ───────── 가게: 이웃 기계들 ───────── */
 const CW = 1.06, CH = 1.22, rnd = seeded(77);
@@ -71,7 +77,7 @@ function inst(geo, m, locals, colorOf, shadow = false) { // 기계마다 locals 
 }
 const C = (h) => new THREE.Color(h), PAN = [0xc93a34, 0x2f6fa8, 0xd8951f, 0x3f8763, 0xc9607f, 0x66539c, 0xcf6428, 0x2f8787].map(C), panOf = spots.map(() => PAN[Math.floor(rnd() * PAN.length)]);
 inst(rb(1.0, 1.16, 0.8, 0.035), M.white, [at(0, 0, -0.4)], null, true);
-inst(new THREE.PlaneGeometry(0.86, 0.5), std(0x6b6470, { roughness: 0.9 }), [at(0, 0.27, 0.003)]);
+inst(new THREE.PlaneGeometry(0.86, 0.5), lit(std(0x6b6470, { roughness: 0.9 }), 0.7), [at(0, 0.27, 0.003)]);
 inst(rb(0.9, 0.56, 0.04, 0.02), std(0xffffff, { roughness: 0.45 }), [at(0, -0.285, 0)], (k) => panOf[k]);
 inst(new THREE.CylinderGeometry(0.15, 0.16, 0.035, 28), M.metal, [at(0, -0.17, 0.035, Math.PI / 2)]);
 const nGrip = inst(rb(0.25, 0.06, 0.055, 0.02), M.grip, [at(0, -0.17, 0.07)]);
@@ -82,8 +88,8 @@ const lampM = new THREE.MeshBasicMaterial({ color: 0xffffff }), lamps = inst(new
 const halfLo = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), halfUp = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
 const tilt = Array.from({ length: 14 }, (_, i) => { const x = -0.36 + (i % 7) * 0.12 + (i > 6 ? 0.03 : 0), y = i > 6 ? 0.185 : 0.085; return () => new THREE.Matrix4().compose(new THREE.Vector3(x + (rnd() - 0.5) * 0.03, y + (rnd() - 0.5) * 0.02, 0.0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3(0.062, 0.062, 0.045)); });
 const tl = tilt.map((f) => { const c = []; return (k) => (c[k] ||= f()); });
-inst(halfLo, std(0xffffff, { roughness: 0.35 }), tl, () => C(CAPS[Math.floor(rnd() * CAPS.length)]));
-inst(halfUp, std(0xfbf9f4, { roughness: 0.25 }), tl);
+let nCap = 0; inst(halfLo, lit(std(0xffffff, { roughness: 0.35 })), tl, () => C(mixCap(nCap++)));
+inst(halfUp, lit(std(0xfbf9f4, { roughness: 0.25 }), 0.75), tl);
 
 /* 안내 종이 (진짜 아이템 그림) */
 const POST = [['탁구채', 'paddle'], ['머리', 'head'], ['얼굴', 'face'], ['악세사리', 'acc'], ['몸', 'body'], ['탁구공', 'ball'], ['탁구대', 'table'], ['감정표현', 'emote']];
@@ -104,7 +110,7 @@ async function drawPosters() {
   await Promise.all(jobs); postTex.needsUpdate = true;
 }
 const postGeo = (i, w = 0.86, h = 0.26) => { const p = new THREE.PlaneGeometry(w, h), u = p.attributes.uv, c = i >> 3, r = i % 8; for (let k = 0; k < 4; k++) u.setXY(k, (u.getX(k) + c) / 2, 1 - (r + 1 - u.getY(k)) / 8); return p; };
-const postM = std(0xffffff, { map: postTex, roughness: 0.85 });
+const postM = lit(std(0xffffff, { map: postTex, roughness: 0.85 }));
 add(scene, mergeGeometries(mats.map((m, k) => postGeo((k * 5 + 3) % 16).applyMatrix4(at(0, 0.39, 0.012)).applyMatrix4(m))), postM).castShadow = false;
 
 /* 가게 바닥·천장·간판 */
@@ -114,7 +120,7 @@ add(scene, new THREE.PlaneGeometry(6.4, 10), std(0xffffff, { map: floorT, roughn
 add(scene, new THREE.PlaneGeometry(6.4, 10), std(0xe9e4da, { roughness: 0.95 }), 0, 2.42, 4).rotation.x = Math.PI / 2;
 add(scene, new THREE.PlaneGeometry(6.4, 4.6), M.dark, 0, 0.2, -0.7);
 for (const s of [-1, 1]) add(scene, new THREE.BoxGeometry(0.16, 3.7, 0.3), std(0xd8d1c4), s * 2.74, 0, 0.03);
-const tubeM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const tubeM = new THREE.MeshBasicMaterial({ color: 0x2b2533 }); // 꺼진 형광등
 for (const x of [-1.2, 1.2]) for (const z of [1.4, 4]) add(scene, new THREE.BoxGeometry(0.16, 0.05, 2), tubeM, x, 2.38, z, false);
 const signT = canvasTex(2048, 200, (c) => { c.fillStyle = '#f4ead2'; c.fillRect(0, 0, 2048, 200); });
 const signM = new THREE.MeshBasicMaterial({ map: signT });
@@ -140,7 +146,7 @@ add(mc, new THREE.BoxGeometry(0.36, 0.2, 0.02), M.dark, 0, -0.44, -0.3); add(mc,
 add(mc, rb(0.4, 0.03, 0.1, 0.012), M.white, 0, -0.545, 0.035); // 받침 턱
 const flap = new THREE.Group(); flap.position.set(0, -0.345, 0.012); mc.add(flap);
 const flapM = std(0xe8f2f4, { transparent: true, opacity: 0.32, roughness: 0.12, envMapIntensity: 1 }); add(flap, new THREE.BoxGeometry(0.33, 0.12, 0.008), flapM, 0, -0.06, 0).castShadow = false;
-const mainPoster = add(mc, new THREE.PlaneGeometry(0.86, 0.24), std(0xffffff, { map: mainT, roughness: 0.85 }), 0, 0.375, -0.035); mainPoster.castShadow = false;
+const mainPoster = add(mc, new THREE.PlaneGeometry(0.86, 0.24), lit(std(0xffffff, { map: mainT, roughness: 0.85 })), 0, 0.375, -0.035); mainPoster.castShadow = false;
 const glass = add(mc, new THREE.PlaneGeometry(0.87, 0.5), std(0xffffff, { transparent: true, opacity: 0.07, roughness: 0.05, envMapIntensity: 1.6 }), 0, 0.255, -0.004); glass.castShadow = false;
 // 손잡이
 add(mc, new THREE.CylinderGeometry(0.168, 0.175, 0.03, 48), M.white, 0, -0.17, 0.03).rotation.x = Math.PI / 2;
@@ -160,9 +166,9 @@ const arrow = add(mc, new THREE.PlaneGeometry(0.52, 0.52), new THREE.MeshBasicMa
 
 /* 창 안 캡슐 더미: 공끼리 밀어내는 간단한 계산 — 손잡이를 돌리면 뒤섞임 */
 const NB = 36, BR = 0.061, bx = { x: 0.425, z0: -0.485, z1: -0.045, y0: 0.017 };
-const B = Array.from({ length: NB }, (_, i) => ({ p: new THREE.Vector3((rnd() - 0.5) * 0.7, 0.08 + (i / NB) * 0.8, -0.1 - rnd() * 0.32), v: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), c: CAPS[i % CAPS.length] }));
+const B = Array.from({ length: NB }, (_, i) => ({ p: new THREE.Vector3((rnd() - 0.5) * 0.7, 0.08 + (i / NB) * 0.8, -0.1 - rnd() * 0.32), v: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), c: mixCap((i * 7 + 3) % 36) }));
 const hLo = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), hUp = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-const pLo = new THREE.InstancedMesh(hLo, std(0xffffff, { roughness: 0.3 }), NB), pUp = new THREE.InstancedMesh(hUp, std(0xfcfaf5, { roughness: 0.2 }), NB);
+const pLo = new THREE.InstancedMesh(hLo, lit(std(0xffffff, { roughness: 0.3 }), 0.6), NB), pUp = new THREE.InstancedMesh(hUp, lit(std(0xfcfaf5, { roughness: 0.2 }), 0.45), NB);
 for (const I of [pLo, pUp]) { I.castShadow = I.receiveShadow = true; I.frustumCulled = false; mc.add(I); } B.forEach((b, i) => pLo.setColorAt(i, C(b.c)));
 let awake = 2; const V = new THREE.Vector3(), VQ = new THREE.Quaternion(), VM = new THREE.Matrix4(), VS = new THREE.Vector3();
 function pile(dt) {
@@ -183,11 +189,12 @@ for (let i = 0; i < 260; i++) pile(0.02); drawPile();
 /* ───────── 뽑힌 캡슐 (열리는 것) ───────── */
 const glowT = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#ffffff70'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 const gLo = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), gUp = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), gRim = new THREE.CylinderGeometry(1.035, 1.035, 0.13, 40, 1, true), gRoll = new THREE.CylinderGeometry(0.3, 0.3, 1.0, 20);
-function makeCap(col, gold = false) { // 반지름 1. lo = 색 반쪽 · up = 투명 반쪽(돌리면 열림) · 안에 돌돌 만 종이
+function makeCap(grade) {
+  const [col, upCol] = CAPC[grade], hot = high(grade); // 반지름 1. lo = 색 반쪽 · up = 투명 반쪽(돌리면 열림) · 안에 돌돌 만 종이
   const g = new THREE.Group(), lo = new THREE.Group(), up = new THREE.Group(); g.add(lo, up);
-  const m = std(col, gold ? { metalness: 0.35, roughness: 0.3, envMapIntensity: 1, emissive: 0x6a3c04, emissiveIntensity: 0.9 } : { roughness: 0.3, envMapIntensity: 0.6, side: THREE.DoubleSide }); m.side = THREE.DoubleSide;
+  const m = std(col, hot ? { metalness: 0.3, roughness: 0.3, envMapIntensity: 1, emissive: col, emissiveIntensity: 0.3 } : { roughness: 0.3, envMapIntensity: 0.6, emissive: col, emissiveIntensity: 0.26, side: THREE.DoubleSide }); m.side = THREE.DoubleSide;
   add(lo, gLo, m); const rim = add(lo, gRim, m, 0, -0.03, 0); rim.material = m;
-  const um = std(gold ? 0xffeec2 : 0xf4f8fa, { transparent: true, opacity: 0.42, roughness: 0.08, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }); add(up, gUp, um).castShadow = false; add(up, new THREE.TorusGeometry(1.0, 0.03, 8, 48), std(0xffffff, { transparent: true, opacity: 0.6, roughness: 0.2 }), 0, 0.05, 0).rotation.x = Math.PI / 2;
+  const um = std(upCol, { transparent: true, opacity: 0.5, roughness: 0.08, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }); add(up, gUp, um).castShadow = false; add(up, new THREE.TorusGeometry(1.0, 0.03, 8, 48), std(0xffffff, { transparent: true, opacity: 0.6, roughness: 0.2 }), 0, 0.05, 0).rotation.x = Math.PI / 2;
   const roll = add(lo, gRoll, std(0xfbf5e6, { roughness: 0.9 }), 0, 0.12, 0); roll.rotation.z = 1.1;
   const seam = add(g, new THREE.TorusGeometry(1.03, 0.07, 8, 60), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, toneMapped: false, depthWrite: false }), 0, 0.05, 0, false); seam.rotation.x = Math.PI / 2;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); glow.scale.setScalar(4.4); glow.renderOrder = -1; g.add(glow);
@@ -224,7 +231,6 @@ const btns = (list) => { $('btns').className = `btns${list ? ' on' : ''}`; $('bt
 /* ───────── 뽑기 한 판 ───────── */
 let mode = 'idle', want = Q.get('g') || 'random', next = null, turned = 0, turnMax = Math.PI * 2, stuckAt = 0, coins = 4820, props = [], caps10 = [];
 const roll = (g) => { const r = Math.random(); const gr = g !== 'random' ? g : r < 0.68 ? 'common' : r < 0.93 ? 'rare' : r < 0.98 ? 'legend' : 'myth'; if (Q.get('item')) return ITEMS.find((i) => i.id === Q.get('item')); const L = ITEMS.filter((i) => i.grade === gr && (i.pool === 'char' || gr === 'myth') && forSale(i) && big(i.id)); return L[Math.floor(Math.random() * L.length)]; };
-const high = (g) => g === 'legend' || g === 'myth';
 const waitTap = (m) => { mode = m; return new Promise((r) => { next = r; if (AUTO) setTimeout(() => { if (next === r) act(); }, 450); }); };
 function act() { const n = next; if (n) { next = null; n(); } }
 
@@ -269,10 +275,10 @@ async function drop(c, r, sp = 1) {
   await tw(0.42 * sp, (k) => { c.position.set(0, y0 + Math.abs(Math.sin(k * Math.PI * 2)) * 0.035 * (1 - k), lerp(-0.2, -0.03, k)); c.rotation.x = k * 2.6; flap.rotation.x = -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 0.45; if (k > 0.5 && !hit) { hit = true; S.knock(0.5); } }, E.out);
 }
 async function one(it, dead) {
-  const hi = high(it.grade), c = makeCap(hi ? 0xe2a63a : CAPS[Math.floor(Math.random() * CAPS.length)], hi); scene.add(c); props.push(c);
+  const hi = high(it.grade), c = makeCap(it.grade); scene.add(c); props.push(c);
   go('out', 0.5); await wait(0.12); await drop(c, 0.066, hi ? 1.5 : 1); if (dead()) return;
   hint('캡슐을 집어요'); await waitTap('pick'); if (dead()) return; mode = 'busy'; hint(''); A.playUI('click');
-  go('open', 0.75); setVeil(hi ? 0.35 : 0.62);
+  go('open', 0.75); setVeil(0.4);
   const a = c.position.clone(), sx = c.rotation.x; // 손에 든 것처럼 눈앞으로
   await tw(0.75, (k) => { flap.rotation.x = -Math.sin(Math.min(1, k * 2.4) * Math.PI) * 0.9; c.position.set(0, lerp(a.y, 0.03, k), lerp(a.z, 1.5, Math.min(1, k * 1.05))); c.position.y += Math.sin(k * 3.14) * 0.04; c.scale.setScalar(lerp(0.066, 0.17, k)); c.rotation.set(lerp(sx, 0.28, k), k * 0.6, lerp(0, -0.14, k)); }); if (dead()) return;
   await openCap(c, it, dead); if (dead()) return;
@@ -280,7 +286,7 @@ async function one(it, dead) {
 }
 // 톡톡톡: ① 틈에서 빛 ② 비틀림(등급 색) ③ 뿅
 async function openCap(c, it, dead) {
-  const g = it.grade, P = c.P, steps = [[GC.common, 0.35], [g === 'myth' ? GC.legend : GC[g], 0.75], [GC[g], 1]], base = c.rotation.clone(), pos = c.position.clone(), s0 = c.scale.x;
+  const g = it.grade, P = c.P, steps = [[GC[g], 0.35], [GC[g], 0.75], [GC[g], 1]], base = c.rotation.clone(), pos = c.position.clone(), s0 = c.scale.x;
   for (let i = 0; i < 3; i++) {
     hint(['캡슐을 톡톡톡 두드려 열어요', '한 번 더', high(g) ? '열려요' : '마지막'][i]);
     await waitTap('open'); if (dead()) return; mode = 'busy';
@@ -293,12 +299,12 @@ async function openCap(c, it, dead) {
   }
   hint(''); S.pop(); A.playGacha(high(g) ? 'shine' : 'pop');
   const m = itemPlane(it, 0.44); m.position.copy(pos); scene.add(m); props.push(m); P.roll.visible = false;
-  if (high(g)) { shake = 0.03; lampWave(GC[g]); tw(1.2, (k) => setShop(lerp(0, 0.3, k))); setVeil(0.6, 1); A.playGacha('choir'); setTimeout(() => { if (!dead()) { confetti(g === 'myth' ? [0xe2425a, 0xffb3a8, 0xfff0d8, 0xb8243c] : [0xffc24a, 0xfff0d0, 0xe8866a, 0x8fb8d8]); A.playCrowd('roar', 0.5, null, 8); } }, 380); }
+  if (high(g)) { shake = 0.03; lampWave(GC[g]); tw(1.2, (k) => setShop(lerp(0, 0.6, k))); setVeil(0.5, 1); A.playGacha('choir'); setTimeout(() => { if (!dead()) { confetti(g === 'myth' ? [0xe2425a, 0xffb3a8, 0xfff0d8, 0xb8243c] : [0xffc24a, 0xfff0d0, 0xe8866a, 0x8fb8d8]); A.playCrowd('roar', 0.5, null, 8); } }, 380); }
   const halo = high(g) && new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: GC[g], transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); if (halo) { halo.position.set(0, pos.y + 0.115, pos.z - 0.1); halo.renderOrder = 1; scene.add(halo); props.push(halo); m.userData.halo = halo; props.splice(props.indexOf(m), 1); props.push(m); }
   await tw(0.62, (k) => {
     if (halo) { halo.material.opacity = 0.5 * E.out(k); halo.scale.setScalar(0.5 + 0.75 * E.out(k)); }
     const o = E.out(k), b = E.back(k);
-    P.up.position.set(o * 1.9, 0.15 + o * 2.0 - k * k * 0.9, -o * 0.6); P.up.rotation.set(k * 2.2, -2.2, -k * 2.6); P.um.opacity = 0.42 * (1 - k * k);
+    P.up.position.set(o * 1.9, 0.15 + o * 2.0 - k * k * 0.9, -o * 0.6); P.up.rotation.set(k * 2.2, -2.2, -k * 2.6); P.um.opacity = 0.5 * (1 - k * k);
     P.lo.position.set(0, -k * k * 3.4, 0); P.lo.rotation.z = -o * 0.3; tint(c, GC[g], 1 - k);
     m.position.set(0, pos.y + b * 0.115, pos.z + 0.02); m.scale.setScalar(0.4 * (0.25 + 0.75 * b)); m.userData.s = 0.4;
   }, E.lin);
@@ -307,21 +313,21 @@ async function openCap(c, it, dead) {
 async function ten(items, dead) {
   tray.visible = true; go('out', 0.4); await wait(0.25); if (dead()) return; const jobs = [];
   items.forEach((it, i) => {
-    const hi = high(it.grade), c = makeCap(hi ? 0xe2a63a : it.grade === 'rare' ? 0x8d74c9 : [0x3f9bd8, 0x6fb562, 0xf08fb4, 0x4fb8b0][i % 4], hi); c.visible = false; scene.add(c); props.push(c); caps10.push({ c, it, i, open: false });
+    const hi = high(it.grade), c = makeCap(it.grade); c.visible = false; scene.add(c); props.push(c); caps10.push({ c, it, i, open: false });
     jobs.push((async () => { await wait(i * 0.17); if (dead()) return; c.visible = true; stir(0.5); S.tick(0.8); await drop(c, 0.066, 0.55); if (dead()) return;
       const a = c.position.clone(), b = slot(i); let h = false; await tw(0.6, (k) => { const f = k < 0.72 ? k / 0.72 : 1, y = k < 0.72 ? lerp(a.y, b.y, f * f) + Math.sin(f * 3.14) * 0.2 : b.y + Math.sin((k - 0.72) / 0.28 * 3.14) * 0.05; if (f === 1 && !h) { h = true; S.knock(0.6); } c.position.set(lerp(a.x, b.x, E.out(k)), y, lerp(a.z, b.z, E.out(k))); c.scale.setScalar(lerp(0.066, TR, k)); c.rotation.set(2.6 + k * 4 - (k > 0.9 ? 0 : 0), i, lerp(0, 0.3, k)); }, E.lin);
       const r0 = c.rotation.clone(); await tw(0.2, (k) => c.rotation.set(lerp(r0.x, 6.283 + 0.35, k), lerp(i, 0.3, k), lerp(0.3, (i % 3 - 1) * 0.18, k))); })());
   });
   setTimeout(() => { if (!dead()) go('tray', 1.1); }, 750);
-  await Promise.all(jobs); if (dead()) return; if (shopK < 0.5) { const a = shopK; await tw(0.5, (k) => setLamp(lerp(a, 0.75, k))); } if (dead()) return;
+  await Promise.all(jobs); if (dead()) return; if (shopK < 0.5) { const a = shopK; await tw(0.5, (k) => setLamp(lerp(a, 1, k))); } if (dead()) return;
   tenReady();
 }
-function tenReady() { const left = caps10.filter((q) => !q.open); if (!left.length) { mode = 'done'; hint(''); btns([['10', '열 번 더', 1], ['1', '한 번 뽑기']]); return; } mode = 'tray'; hint(left.every((q) => high(q.it.grade)) ? '금빛 캡슐이 남았어요. 눌러서 열어요' : '캡슐을 눌러 열어요'); btns(left.some((q) => !high(q.it.grade)) ? [['all', '모두 열기']] : null); $('hint').style.bottom = left.some((q) => !high(q.it.grade)) ? '130px' : ''; if (AUTO) setTimeout(() => (left.some((q) => !high(q.it.grade)) ? openAll() : openTray(left[0])), 900); }
+function tenReady() { const left = caps10.filter((q) => !q.open); if (!left.length) { mode = 'done'; hint(''); btns([['10', '열 번 더', 1], ['1', '한 번 뽑기']]); return; } mode = 'tray'; hint(left.every((q) => high(q.it.grade)) ? '빛나는 캡슐이 남았어요. 눌러서 열어요' : '캡슐을 눌러 열어요'); btns(left.some((q) => !high(q.it.grade)) ? [['all', '모두 열기']] : null); $('hint').style.bottom = left.some((q) => !high(q.it.grade)) ? '130px' : ''; if (AUTO) setTimeout(() => (left.some((q) => !high(q.it.grade)) ? openAll() : openTray(left[0])), 900); }
 async function popSmall(q) {
   q.open = true; const { c, it } = q, P = c.P, p = c.position.clone(), my = gen; S.crack(); tint(c, GC[it.grade], 1);
   await tw(0.14, (k) => { P.up.rotation.y = -k * 1.2; }); if (gen !== my) return; S.pop(); if (it.grade === 'rare') A.playGacha('upRare');
   const m = itemPlane(it, 0.33); m.position.copy(p); scene.add(m); props.push(m); q.m = m; P.roll.visible = false;
-  await tw(0.45, (k) => { const o = E.out(k); P.up.position.set(o * 1.2, o * 1.6, -o); P.up.rotation.z = -k * 2; P.um.opacity = 0.42 * (1 - k); tint(c, GC[it.grade], 1 - k); m.position.set(p.x, p.y + E.back(k) * 0.17, p.z + 0.03); m.scale.setScalar(0.33 * (0.2 + 0.8 * E.back(k))); }, E.lin); P.up.visible = false; m.userData.bob = p.y + 0.17;
+  await tw(0.45, (k) => { const o = E.out(k); P.up.position.set(o * 1.2, o * 1.6, -o); P.up.rotation.z = -k * 2; P.um.opacity = 0.5 * (1 - k); tint(c, GC[it.grade], 1 - k); m.position.set(p.x, p.y + E.back(k) * 0.17, p.z + 0.03); m.scale.setScalar(0.33 * (0.2 + 0.8 * E.back(k))); }, E.lin); P.up.visible = false; m.userData.bob = p.y + 0.17;
 }
 async function openTray(q) {
   if (mode !== 'tray' || q.open) return; if (!high(q.it.grade)) { popSmall(q).then(() => { if (mode === 'tray') tenReady(); }); return; }
@@ -330,7 +336,7 @@ async function openTray(q) {
   await tw(0.8, (k) => { c.position.set(lerp(home.x, 0, k), lerp(home.y, 0.03, k) + Math.sin(k * 3.14) * 0.1, lerp(home.z, 1.5, k)); c.scale.setScalar(lerp(TR, 0.17, k)); c.rotation.set(lerp(r.x, 6.283 + 0.28, k), lerp(r.y, 0.6, k), lerp(r.z, -0.14, k)); }); if (dead()) return;
   tray.visible = false; await openCap(c, it, dead); if (dead()) return; res(it); await wait(1.4); if (dead()) return; hint('화면을 눌러 계속'); await waitTap('open'); if (dead()) return; mode = 'busy'; hint(''); res(null); conf.visible = false;
   tray.visible = true; const m = props.at(-1); q.m = m; m.userData.bob = home.y + 0.17; m.position.set(home.x, home.y + 0.17, home.z + 0.03); m.userData.s = 0.33; m.scale.setScalar(0.33); c.position.copy(home); c.scale.setScalar(TR); c.rotation.copy(r); if (m.userData.halo) m.userData.halo.visible = false; c.P.lo.position.set(0, 0, 0); c.P.lo.rotation.z = 0; c.P.lo.visible = true;
-  caps10.forEach((o) => { o.c.visible = true; if (o.m) o.m.visible = true; }); const a = shopK; lampReset(); tw(0.6, (k) => setLamp(lerp(a, 0.75, k))); setVeil(0, 0.4); await go('tray', 0.7); if (!dead()) tenReady();
+  caps10.forEach((o) => { o.c.visible = true; if (o.m) o.m.visible = true; }); const a = shopK; lampReset(); tw(0.6, (k) => setLamp(lerp(a, 1, k))); setVeil(0, 0.4); await go('tray', 0.7); if (!dead()) tenReady();
 }
 async function openAll() { if (mode !== 'tray') return; mode = 'busy'; btns(null); hint(''); const my = gen; await Promise.all(caps10.filter((q) => !q.open && !high(q.it.grade)).map(async (q, i) => { await wait(i * 0.13); if (gen === my) await popSmall(q); })); if (gen === my) tenReady(); }
 
