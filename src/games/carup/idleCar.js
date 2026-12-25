@@ -6,10 +6,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { makeHomeCar } from '../home/homeCars.js';
 import { buildTunedCar } from './carTuner.js';
 
-// 유광 도장·크롬에 비치는 방 (광장엔 반사할 것이 없어 까맣게 보임) — 한 번 만들어 같이 씀
-let env = null;
+// 유광 도장·크롬에 비치는 방 (광장엔 반사할 것이 없어 까맣게 보임) — 그림판(광장·집/마을)마다 한 번 만들어 같이 씀
+const envs = new WeakMap();
 export function carEnv(renderer) {
-  if (!env) { const p = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); env = p.fromScene(room, 0.04).texture; room.dispose?.(); p.dispose(); }
+  let env = envs.get(renderer);
+  if (!env) { const p = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(); env = p.fromScene(room, 0.04).texture; room.dispose?.(); p.dispose(); envs.set(renderer, env); }
   return env;
 }
 // 튜닝카의 유광 재질에 반사를 붙임 (연출용 진짜 차)
@@ -33,8 +34,8 @@ function matOf(kind, renderer) {
   return (MATS[kind] = kind === 'glow' ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }) : kind === 'metal' ? std(0.28, 0.75, 0.7) : kind === 'gloss' ? std(0.24, 0.25, 0.6) : std(0.75, 0, 0.3));
 }
 const _c = new THREE.Color();
-const shown = (o, top) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === top) return true; } return true; };
-function piece(o, m, inv) { // 메시 → 자리·색을 꼭짓점에 구운 모양 (면이 각진 재질은 각지게)
+export const shown = (o, top) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === top) return true; } return true; };
+export function piece(o, m, inv) { // 메시 → 자리·색을 꼭짓점에 구운 모양 (면이 각진 재질은 각지게)
   let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
   if (m.flatShading || !g.attributes.normal) g.computeVertexNormals();

@@ -34,3 +34,5 @@ export const LINEUP_LEVELS = [1, 5, 8, 11, 13];
 export const CARUP_CARS = HOME_CARS.filter((c) => c.id !== 'sleigh');
 export const CARUP_CAR_BY_ID = Object.fromEntries(CARUP_CARS.map((c) => [c.id, c]));
 export const tierOfLevel = (lv) => CARUP_TIERS[CARUP_LEVELS[Math.max(1, Math.min(MAX_LEVEL, lv))].tier];
+
+export const tunable = (id) => Object.hasOwn(CARUP_CAR_BY_ID, id); // 강화할 수 있는 차인가 (눈썰매는 아님)

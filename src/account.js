@@ -974,12 +974,12 @@ export async function xmasWishLike(wishId) {
 }
 
 /* ───────── 🚗 자동차 강화 (supabase/155_carup.sql, docs/dev/carup.md 3단계) ───────── */
-// account.carup = { wallet, cars, top3, recent }
+// account.carup = { wallet, cars, top3, recent, of(누구 것) }
 account.carup = null;
 const takeCarup = (r) => {
   if (r?.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (r?.status === 'ok' && r.wallet && r.cars) {
-    account.carup = { wallet: r.wallet, cars: r.cars, top3: r.top3 || [], recent: r.recent || [] };
+    account.carup = { wallet: r.wallet, cars: r.cars, top3: r.top3 || [], recent: r.recent || [], of: account.player?.id };
   }
   return r;
 };

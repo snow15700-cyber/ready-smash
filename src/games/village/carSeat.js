@@ -24,7 +24,7 @@ export function createSeat(me) {
     place(pitch, yaw, lean, fp, now = null) { // 차 그림을 옮긴 뒤 부름 (fp = 1인칭인가 → 유리 맑게 · null = 유리는 그대로) · now = { show(차 안을 보이나), speed 0~1, night } — 내 자리만
       if (now) car.inside((inside = now.show), me.hands?.off?.material.color.getHex() ?? 0xffffff, now.speed, turnNow, now.night, seatNo);
       const G = me.group, F = car.body(seatNo) || foot, E = now && car.eye(seatNo); tv.set(...F).applyMatrix4(car.tilt.matrixWorld); G.position.copy(tv); G.scale.setScalar(K * DRIVER_K); G.rotation.order = 'YXZ'; G.rotation.set(pitch, yaw, -lean); me.body.position.y = 0; me.body.rotation.set(0, 0, 0);
-      (E ? eye.set(...E) : eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2])).applyMatrix4(car.tilt.matrixWorld); if (fp !== null) car.glass.opacity = (fp ? 0.1 : 0.45) * car.alpha;
+      (E ? eye.set(...E) : eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2])).applyMatrix4(car.tilt.matrixWorld); if (fp !== null) car.glass.opacity = (fp ? 0.1 : car.glassA) * car.alpha;
     },
     dispose() { wheel.children.forEach((m) => m.geometry.dispose()); },
   };
