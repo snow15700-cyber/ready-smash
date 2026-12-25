@@ -610,13 +610,14 @@ export function buildPierArea(anim = null) {
 
   // ── 📈 시세 칠판 (횟집 오른쪽 앞, 남쪽을 봄) — 진짜 시세(market.js)를 쉬는 시간마다 다시 그림
   {
-    const B = BOARD, frameM = woodDark;
-    for (const ox of [-B.w / 2 + 0.08, B.w / 2 - 0.08]) { const leg = addBox(g, 0.07, 1.9, 0.07, frameM, B.x + ox, top + 0.95, B.z); leg.rotation.x = -0.08; }
-    addBox(g, B.w, 1.18, 0.06, frameM, B.x, top + 1.25, B.z - 0.02);
+    const B = BOARD, frameM = woodDark, bg = new THREE.Group(); bg.name = 'priceBoard'; // 한 묶음: 바로 앞에서 낚시할 땐 숨김 (ui/fishing.js boardClear)
+    for (const ox of [-B.w / 2 + 0.08, B.w / 2 - 0.08]) { const leg = addBox(bg, 0.07, 1.9, 0.07, frameM, B.x + ox, top + 0.95, B.z); leg.rotation.x = -0.08; }
+    addBox(bg, B.w, 1.18, 0.06, frameM, B.x, top + 1.25, B.z - 0.02);
+    bg.traverse((o) => { o.userData.noBake = true; }); g.add(bg);
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 720; // 두 칸: 왼쪽 일반 7 · 오른쪽 희귀 8 + 전설 2 (13-1 ②)
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(B.w - 0.12, 1.06), new THREE.MeshBasicMaterial({ map: tex }));
-    face.position.set(B.x, top + 1.25, B.z + 0.015); face.userData.noBake = true; face.name = 'priceBoard'; g.add(face);
+    face.position.set(B.x, top + 1.25, B.z + 0.015); face.userData.noBake = true; bg.add(face);
     let shown = '';
     const draw = () => {
       const ms = nowMs(), p = period(ms), key = p.day + ':' + p.idx + ':' + wxFor(p) + ':' + JSON.stringify(demandOf(p)); // 📰 회차 날씨·🛒 지난 회차 판매를 알게 되면 값이 바뀌어 다시 그림

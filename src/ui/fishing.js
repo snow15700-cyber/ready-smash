@@ -12,7 +12,7 @@ import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, GENRE_LABEL, landingPoint, st
 import { isSea, planCast } from '../games/fishing/castPlan.js';
 import { initSound, quietSound } from '../games/fishing/sound.js';
 import { hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from '../games/fishing/world.js';
-import { BF_DOCK, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
+import { BF_DOCK, BOARD, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { pinFind } from './chatPin.js';
@@ -150,6 +150,13 @@ const setArmFence = (v) => {
     o.material.transparent = !v; o.material.opacity = v ? 1 : 0.18; o.material.depthWrite = v; o.castShadow = v;
     o.material.needsUpdate = true;
   });
+};
+// 📈 시세 칠판은 카메라(3m 뒤)와 나 사이에 끼므로, 그 둘레에서 낚시하는 동안만 숨김 (12/25 사용자)
+let board = null;
+const boardClear = (x, z) => {
+  const root = world.plaza?.root; if (!root) return;
+  if (board?.root !== root) board = { root, o: root.getObjectByName('priceBoard') };
+  if (board.o) board.o.visible = x == null || Math.hypot(x - BOARD.x, z - BOARD.z) > 5;
 };
 // 🔊 낚시 소리 안내 (plaza.md 10-3 ①, 사용자 확정 12/1 · 12/23 바다를 누를 때마다 뜨지 않게 접속당 한 번): 낚시는 리듬(박자)을 들어야 잘 잡힘
 //  · 소리가 꺼져 있으면 처음 바다를 누를 때 큰 창: [🔊 소리 켜기](보통으로) / [그냥 할게요] → 어느 쪽이든 던지러 감
@@ -297,7 +304,7 @@ function stop() {
   const wasWalk = walk;
   on = false; walk = false; me.b = null;
   shopMod?.closeShop();
-  setArmFence(true);
+  setArmFence(true); boardClear();
   const face = F.me.group.rotation.y, cam = F.S.cam.h + F.S.cam.yaw;
   F.setActive(false);
   document.body.classList.remove('fishing-on');
@@ -632,6 +639,7 @@ function frame(now, p, walking) {
     const d = myPos(); F.follow(d[0], d[1], castHeading(goal.x, goal.z));
   }
   F.frame(rdt);
+  boardClear(F.S.standX, F.S.standZ); // 좌우로 걸어도 따라가게 매 프레임
   chatFrame(now);
   $('fish-genre').classList.toggle('fight', F.S.mode === 'fight'); // 휴대폰: 줄다리기 중엔 거리 게이지와 겹쳐서 숨김
   if (camFrom.t < 1) { // 광장 카메라 → 낚시 카메라 (부드럽게 출발·도착)

@@ -184,21 +184,23 @@ function paintCoins() {
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
 }
 
-// 📍 곳 이름 (design.md 4-0): 들어온 뒤 4초는 큰 이름(탁구 광장·겨울 마을), 그다음은 서 있는 구역. 경계에서 깜빡이지 않게 두 번(0.5초) 이어서 같은 곳일 때만 바꿈
-let placeNow = '', placeNext = '', placeFrom = 0;
+// 📍 곳 이름 (design.md 4-4): 화면에 들어오면(낚시·집에서 돌아와도) 바로 서 있는 구역, 걸어서 옮기면 새 구역에 1.5초 이어서 있어야 바뀜 (경계를 오가도 안 깜빡이게)
+const PLACE_STAY = 1500;
+let placeNow = '', placeNext = '', placeNextT = 0;
 function placeName(store) {
-  if (store) return (placeNow = '가구점');
+  if (store) { placeNow = ''; return '가구점'; }
   const whole = village ? '겨울 마을' : '탁구 광장';
-  if (performance.now() - placeFrom < 4000) return (placeNow = placeNext = whole);
   const p = village ? null : plazaApi.view?.figs?.get(plazaApi.myId?.())?.disp || plazaApi.pos?.();
   const n = (village ? addon('homeOut')?.where?.() : p && plazaPlace(p[0], p[1])) || whole;
-  if (n === placeNext) placeNow = n; else placeNext = n;
+  if (!placeNow) placeNow = placeNext = n;
+  else if (n !== placeNext) { placeNext = n; placeNextT = performance.now(); }
+  else if (performance.now() - placeNextT > PLACE_STAY) placeNow = n;
   return placeNow;
 }
 
 function paint() {
   const c = cover();
-  const name = esc(placeName(village && c.classList.contains('in-store'))); // 남의 닉네임('○○님 집 앞')이 들어감
+  const name = placeName(village && c.classList.contains('in-store'));
   const time = village ? (c.classList.contains('in-store') ? '' : '밤') : (plazaApi.sky?.() || '').split(' · ')[0].replace(/^\S+\s/, '');
   const src = village ? c.querySelector('.hm-count') : $('pz-count');
   const full = !village && /꽉/.test(src.textContent);
@@ -235,7 +237,7 @@ function tick() {
   root.classList.toggle('qh-fish', !on && plaza && body.classList.contains('fishing-on')); // 🎣 낚시 중: 빠른 매치 판도 글자만 (quietFish.css)
   if (!on) { seenKey = ''; if (page) openPage(''); return; }
   const key = vil ? 'v' : 'p';
-  if (key !== seenKey) { seenKey = key; placeFrom = performance.now(); namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
+  if (key !== seenKey) { seenKey = key; placeNow = ''; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
   el.classList.toggle('names', performance.now() < namesT);
   paint();
   if (page && page !== 'set') paintPage();
