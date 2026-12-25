@@ -3,6 +3,7 @@ import { room } from './room.js';
 import { curScreen } from './screen.js';
 import { myNick } from './state.js';
 import { AI_NAME, KIM_ID } from '../match.js';
+import { isVt } from '../tableIds.js';
 
 let lobbyLink = null; // 로비 채널
 export let lobbyRooms = []; // 지금 경기 중이거나 곧 시작하는 광장 탁구대들 (방장이 올림)
@@ -28,7 +29,7 @@ function cleanRooms(list) {
   const out = [];
   for (const r of list) {
     if (!r || typeof r.code !== 'string' || !/^[A-Z0-9]{4}$/.test(r.code)) continue;
-    const pt = Number.isInteger(r.pt) && r.pt >= 0 && r.pt < 8 ? r.pt : null;
+    const pt = Number.isInteger(r.pt) && ((r.pt >= 0 && r.pt < 8) || isVt(r.pt)) ? r.pt : null;
     const score = Array.isArray(r.score) && r.score.length === 2 ? r.score.map((v) => Math.max(0, Math.min(99, v | 0))) : null;
     const pl = Array.isArray(r.pl) ? r.pl.filter((p) => p && typeof p.id === 'string').slice(0, 4).map((p) => ({ id: p.id, side: p.side ? 1 : 0, slot: p.slot ? 1 : 0, nick: typeof p.nick === 'string' ? p.nick.slice(0, 10) : '' })) : null;
     out.push({ code: r.code, mode: r.mode === '2v2' ? '2v2' : '1v1', nick: typeof r.nick === 'string' ? r.nick.slice(0, 10) : '방장', n: r.n | 0, cap: r.cap | 0, play: !!r.play, score, pl, pt });

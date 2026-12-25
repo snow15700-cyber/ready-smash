@@ -28,7 +28,6 @@
 //   away(사람)     true면 그 사람 캐릭터를 광장에 안 그림 (🏠 내 집에 있음 — 명단·사람 목록에는 남음)
 //   yieldTo()     ⚡ 빠른 매치 GO처럼 광장이 나를 다른 자리로 옮길 때: 화면을 맡고 있던 콘텐츠가 스스로 닫기 (🏠 내 집)
 //   roomEnd(r, why)  경기 채널(ui/room.js)이 끝나고 광장으로 돌아왔을 때 (why: 'end'·'gone'·'quit'·'timeout'·'error')
-//   aiEnd()       김제빵 혼자 하기가 끝나 광장으로 돌아오는 순간 — true면 물결 대신 콘텐츠가 화면을 맡음 (🏘️ 마을 쉼터로 돌아가기)
 const list = [];
 export function registerAddon(def) {
   if (list.some((a) => a.id === def.id)) throw new Error(`광장 콘텐츠 이름이 겹쳐요: ${def.id}`);

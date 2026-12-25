@@ -49,9 +49,9 @@ import { cleanSpot, layVillage, pickIn, pickSpot, spotKey } from '../village/all
 import { crossArrive, crossCover } from '../village/crossing.js';
 import { STORM_IN, stormHtml, stormShut, stormText, stormOpen, stormOff } from '../village/stormScreen.js';
 import { FAR_ON, farGate } from '../village/farVillage.js';
-import { PARK_TABLE } from '../village/map.js';
-import { qmTable } from '../../ui/quickMatch.js';
-import { prepLeft } from '../../matchPrep.js';
+import { PARK_BY, PARK_TABLE } from '../village/map.js';
+import { createShelterPlay } from '../village/shelterPlay.js';
+import { isVt, vtN, vtOf } from '../../tableIds.js';
 import { farLights } from '../village/farLights.js';
 import { setIslandCar } from '../../campusIsland.js';
 
@@ -293,7 +293,7 @@ function build() {
     <button type="button" class="hm-out">🏘️ 마을로 나가기</button>
     <button type="button" class="hm-near"></button>
     <button type="button" class="hm-dance"></button>
-    <button type="button" class="hm-near2"></button>
+    <div class="lobby hm-tt"></div>
     <div class="hm-goal"><b></b><p></p></div>
     <div class="hm-ride"><b></b><p></p><div><button type="button" class="hmr-go">지금 출발</button><button type="button" class="hmr-off">내리기</button></div></div>
     <div class="hm-car"></div>
@@ -334,7 +334,6 @@ function build() {
   fightLink.paint(false); cover.querySelector('.hm-fight').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); fightLink.toggle(); });
   cover.querySelector('.hm-dance').addEventListener('click', (e) => { e.currentTarget.blur(); danceLink.toggle(); });
   cover.querySelector('.hm-near').addEventListener('click', () => { playUI('click'); useNear(); });
-  cover.querySelector('.hm-near2').addEventListener('click', useNear2);
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
   { const b = cover.querySelector('.hm-song'), paint = () => { b.innerHTML = clubSong() ? '🎵 노래 켬' : '🔇 노래 끔'; b.title = clubSong() ? '얼음 클럽 노래 끄기' : '얼음 클럽 노래 켜기'; }; paint(); b.addEventListener('click', () => { playUI('click'); toggleClubSong(); paint(); b.blur(); }); } // 🪩 스케이트장에서만 보임
@@ -411,24 +410,44 @@ function villageHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', tt: '🍞 김제빵과 한 판', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${D ? D.text : NEAR_TXT[k]}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
-  { const c = cover.querySelector('.hm-near2'), t = k === 'tt' && !shooting() ? qmTable() : ''; c.classList.toggle('on', !!t); if (t && c.dataset.h !== t) { c.dataset.h = t; c.innerHTML = `${t}${TOUCH() ? '' : ' <kbd>R</kbd>'}`; } }
 }
-// 🏓 쉼터 탁구대의 둘째 단추 = ⚡ 빠른 매치 (R)
-function useNear2() { if (nearK !== 'tt' || !outNow() || shooting()) return; qmTable(true); setNear('tt'); }
-setInterval(() => { if (nearK === 'tt') setNear('tt'); }, 700); // 모집이 생기고 없어지면 글이 바뀜
+// 🏓 마을 탁구 쉼터에서 사람끼리 한 판 (village/shelterPlay.js, village.md 31장)
+const shelter = createShelterPlay({
+  api: plazaApi, view: () => view, cover: () => cover, n: () => spot?.n || 0,
+  out: () => outNow() && !swapping && !shooting(), inside: () => inHome && !!view?.isOut(),
+  isNear: () => nearK === 'tt', near: () => { if (nearK === 'tt') setNear('tt'); }, sound: () => playUI('rare'),
+  go: () => { // 마을은 치우지 않고 쉬게만 (끝나면 바로 이 자리) · 마을 채널에서 빠짐 = 경기 중엔 마을 소식 0건
+    closePhoto(); shutShop(); moving = true; cover.classList.add('tt-go'); cover.classList.remove('emo-on', 'ppl-on', 'who-on');
+    villClose(true); plazaApi.chat?.setHost(null); view.stop(); document.body.classList.remove('home-on');
+  },
+  back: () => { document.body.classList.add('home-on', 'tt-back'); cover.classList.add('on'); view.start(); plazaApi.join?.(); },
+  done: () => { document.body.classList.remove('tt-back'); cover.classList.remove('tt-go'); moving = false; plazaApi.chat?.setHost(chatHost()); villOpen(); refreshVillage(); if (nearK === 'tt') setNear('tt'); },
+});
+// 광장에서 [가기]: 그 마을 쉼터 탁구대 옆으로 → 빈자리에 서기 (그 마을에 내 땅이 있으면 내 집 주인으로, 없으면 걷기만)
+async function toShelter(t) {
+  const n = vtN(t);
+  if (inHome) { if (outNow() && spot?.n === n) shelter.sit(); return; }
+  if (moving || trip) return;
+  const why = busyWhy(); if (why) { hud.toast(why, 2200); return; }
+  const since = performance.now();
+  if (account.loggedIn && !account.home) await loadHome().catch(() => {});
+  const plan = account.loggedIn && account.home?.lot && pickIn(n, account.home.lot, claims()) ? HOUSE_PLANS.find((p) => p.id === account.home.house) : null;
+  await go(plan || HOUSE_PLANS[0], plan ? 'own' : 'walk', { since, n, at: PARK_BY });
+  if (inHome && !moving && spot?.n === n) shelter.sit();
+}
 function useNear(k = nearK) {
   if (k === 'plaza' && view?.car()?.on) leave(false, false, true); // 🚗 다리 끝에서 차로
   else if (k === 'gar') exitHere();
   else if (k === 'plaza') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
   else if (k === 'park') view?.car()?.park();
-  else if (k === 'tt') soloTable();
+  else if (k === 'tt') shelter.info()?.go?.();
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
@@ -679,10 +698,9 @@ async function swapDoor(way) {
 const sendAway = () => link?.send({ k: 'away' });
 addEventListener('keydown', (e) => {
   if ((e.code === 'KeyE' || e.code === 'Space') && view?.sled()?.on && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) { e.preventDefault(); if (!e.repeat) view.sled().act(); return; } // 🛷 밀기
-  const second = e.code === 'KeyR' && nearK === 'tt';
-  if ((e.code !== 'KeyE' && !second) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !nearK || !inHome || moving || shooting()) return;
+  if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !nearK || !inHome || moving || shooting()) return;
   if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable || view?.deco.editing) return;
-  if (second) useNear2(); else useNear();
+  useNear();
 });
 const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
@@ -1537,7 +1555,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
@@ -1579,7 +1597,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
 
 // 지금 집(또는 마을)을 닫고 치움
 async function shutHere(title, car = false) {
-  closePhoto(); goN++; shutShop();
+  closePhoto(); goN++; shutShop(); shelter.leave();
   await keyClose(title, car);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
@@ -1685,7 +1703,7 @@ function frame() {
   renderBtn();
 }
 
-setInterval(() => { if (backTo && !inHome && !moving && !plazaApi.seat?.() && !plazaApi.busy?.() && !backTo.solo) backTo = null; }, 1500); // 자리에서 내려와 광장을 다니면 잊음
+setInterval(() => { if (backTo && !inHome && !moving && !plazaApi.seat?.() && !plazaApi.busy?.()) backTo = null; }, 1500); // 자리에서 내려와 광장을 다니면 잊음
 async function goBack() {
   const b = backTo, why = busyWhy(); if (!b || inHome || moving) return;
   if (why) { hud.toast(why, 2200); return; }
@@ -1703,23 +1721,6 @@ const backTicket = () => {
   const out = !!view?.isOut(), p = out ? view.myPos() : null;
   return { m: mode, id: modelId, out, n: spot?.n || 0, at: p && Math.hypot(p.x - PARK_TABLE[0], p.z - PARK_TABLE[1]) < 6 ? [p.x, p.z] : null };
 };
-// 🏓 쉼터 탁구대에서 김제빵과 한 판 (village.md 31장): 막 뒤에서 광장 김제빵 탁구대로 → 물결 → 경기 → 끝나면(aiEnd) 바로 쉼터로
-let soloWarn = -9e9;
-async function soloTable() {
-  if (!outNow() || knocking || shooting() || nearK !== 'tt') return;
-  if (mode === 'own' && admit.size && performance.now() - soloWarn > 6000) { soloWarn = performance.now(); hud.toast('👥 우리 집에 손님이 있어요 · 탁구를 치러 가면 손님은 광장으로 가요. 그래도 치려면 한 번 더', 4200); return; }
-  const b = backTicket(); moving = true;
-  await shutHere('쉼터 탁구대로 가는 중…');
-  cover.classList.add('to-plaza'); keyStep(2); mode = 'own';
-  document.body.classList.remove('home-on');
-  const start = plazaApi.kimHere?.(), since = performance.now(); // 옮기면서 yieldTo가 한 번 불림 → 그 뒤에 온 '그만둠'만 셈
-  keyStep(3); plazaApi.sendInfo?.();
-  if (start) { await plazaSettled(); keyStep(4); for (let i = 0; i < 40 && prepLeft() > 0 && cutAt <= since; i++) await wait(100); keyStep(5); if (cutAt <= since) await keyOpen(); } // 경기 준비물이 다 될 때까지(최대 4초) 막 뒤에서
-  cover.classList.remove('on', 'key-shut', 'key-done', 'key-open', 'fade-out', 'to-plaza'); moving = false;
-  if (cutAt > since || plazaApi.seat?.()) { backTo = b; return; } // ⚡ 그사이 빠른 매치가 잡힘 → 그 경기 뒤 [마을로 돌아가기]
-  if (!start) { hud.toast('지금은 시작할 수 없어요 · 잠시 뒤 다시 눌러 주세요', 2200); return; }
-  backTo = { ...b, solo: true }; start();
-}
 registerAddon({
   id: 'home',
   key: 'hm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 내 집에 있음
@@ -1741,7 +1742,12 @@ registerAddon({
   // 경기 뒤 자리 판: 마을(집)에서 빠른 매치로 왔으면 그리로 돌아가기 (village.md 21장)
   afterBtn: (st, after) => (after && backTo ? `<button class="big" data-pzt="ad:home:back">${backTo.out ? '🏘️ 마을로 돌아가기' : '🏠 집으로 돌아가기'}</button>` : ''),
   panelClick: (k) => { if (k === 'back') goBack(); },
-  aiEnd: () => { if (!backTo?.solo) return false; backTo.solo = false; if (inHome || moving || busyWhy()) return false; keyShut('쉼터로 돌아가는 중…'); goBack(); return true; }, // 🏓 쉼터에서 온 혼자 하기가 끝남
+  toShelter, roomEnd: (r) => shelter.end(r),
+  hearCall: (t, need) => { // 📣 '구해요': 집·마을에 있는 동안 (광장 띠는 가려짐)
+    if (!inHome) return false;
+    if (isVt(t) && view?.isOut() && vtOf(spot?.n || 0) === t && !shelter.playing) { hud.toast(`🏓 탁구 쉼터에서 ${need} 구해요!`, 3600); playUI('turn'); }
+    return true;
+  },
   frame,
   hidden: renderBtn,
 });
