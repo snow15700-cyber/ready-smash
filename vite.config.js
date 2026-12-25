@@ -42,6 +42,7 @@ export default defineConfig({
         glbMock: fileURLToPath(new URL('./glb-mock.html', import.meta.url)), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
         songMock: fileURLToPath(new URL('./song-mock.html', import.meta.url)), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
         swordMock: fileURLToPath(new URL('./sword-mock.html', import.meta.url)), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)
+        carupMock: fileURLToPath(new URL('./carup-mock.html', import.meta.url)), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
