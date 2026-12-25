@@ -33,7 +33,7 @@ html.quiet-hud:not(#q) {
     color: var(--qw-ink); background: var(--qh-c); border: 0; border-radius: 5px; box-shadow: none; font-family: var(--font-ui); font-weight: 700; text-shadow: none; }
   .gx button.big:hover:not(:disabled), .gx .spot-acts button.primary:hover:not(:disabled), .gx .t-list button.primary:hover:not(:disabled), .gx .os-acts > button.primary:hover:not(:disabled), .gx .upd-move-btns button[data-cm='old']:hover:not(:disabled), .gx .upd-xmas-news button:hover:not(:disabled), #pz-table button.big:not(.on):hover:not(:disabled), .pz-pop button.big:hover:not(:disabled), .xw-primary:hover:not(:disabled), .xw-body button.big:hover:not(:disabled), #cat-pop button:not(.x, .my, .pet):hover:not(:disabled), #realty .buy button:hover:not(:disabled), #fshop .all:hover:not(:disabled) { background: #fff3d8; }
   .gx button:focus-visible, #pz-who button:focus-visible, #pz-table button:focus-visible, .pz-pop button:focus-visible, #mycats button:focus-visible, #realty button:focus-visible, #furnshop button:focus-visible, #fshop button:focus-visible, #fbag button:focus-visible, #cat-pop button:focus-visible, .xw-card button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
-  .gx button:disabled, #lobby button:disabled { opacity: .45; }
+  .gx button:disabled, #lobby button:disabled:not(.qh-coins) { opacity: .45; }
   .gx button.ghost, .gx button.link-btn, .gx button.guide-link { background: none; box-shadow: none; color: var(--qw-dim); }
   .gx button.ghost:hover:not(:disabled) { background: none; color: #fff3d8; }
 
