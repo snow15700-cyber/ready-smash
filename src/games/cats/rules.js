@@ -16,9 +16,17 @@ export const OUTFITS = [
   { slot: 'bell', heart: 1, icon: '🔔', name: '방울 목걸이' },
   { slot: 'ribbon', heart: 2, icon: '🎀', name: '리본' },
   { slot: 'hat', heart: 3, icon: '🎅', name: '산타 모자' },
-  // later = 옷 모양이 아직 없음 → 내 고양이 창에는 옷 대신 그 하트에 생기는 것(perk)을 보여 줌 (HANDOVER P-03)
-  { slot: 'coat', heart: 4, icon: '🧥', name: '옷', later: true, perk: '🏃 마중 나와요', perkTip: '광장에 두면, 접속할 때 멀리서 달려와 반겨 줘요' },
-  { slot: 'set', heart: 5, icon: '✨', name: '전용 세트', later: true, perk: '📣 탁구 응원', perkTip: '광장에 두면, 탁구할 때 탁구대 옆에서 응원해요 · 내 점수에 폴짝!' },
+  { slot: 'coat', heart: 4, icon: '🧥', name: '옷', later: true }, // later = 옷 모양이 아직 없음 → 내 고양이 창에 안 보임
+  { slot: 'set', heart: 5, icon: '✨', name: '전용 세트', later: true },
+];
+// 하트마다 하는 일 (내 고양이 창에 보이는 글, 12/25). sw = 끄고 켤 수 있음(follow.js does) · 나머지는 '있는 곳'으로 정해짐
+export const DUTIES = [
+  { k: 'rub', heart: 1, sw: true, name: '달려와 비비기', desc: '선착장에 가면 달려와요' },
+  { k: 'watch', heart: 2, sw: true, name: '낚시 구경', desc: '옆에서 박자에 맞춰 까딱여요' },
+  { k: 'follow', heart: 3, name: '나를 따라다니기', desc: '광장 어디든 같이 가요' },
+  { k: 'greet', heart: 4, sw: true, name: '마중 나오기', desc: '접속하면 달려와 반겨요' },
+  { k: 'cheer', heart: 5, sw: true, name: '탁구 응원', desc: '내가 득점하면 폴짝 냥!' },
+  { k: 'live', heart: 6, name: '우리 집에서 살기', desc: '집 안을 돌아다니고 자요' },
 ];
 export const canWear = (pts, slot) => { const o = OUTFITS.find((x) => x.slot === slot); return !!o && heartOf(pts) >= o.heart; };
 export const heartsText = (pts) => '♥'.repeat(heartOf(pts)) + '♡'.repeat(MAX_HEART - heartOf(pts));

@@ -1,16 +1,16 @@
-// 🐱 내 고양이 창 (docs/dev/cats.md 3c): 6마리 하트·다음 밥 시간·옷 입히기(🔔 ♥1 · 🎀 ♥2, 🎩🧥✨는 4·5단계)
+// 🐱 내 고양이 창 (docs/dev/cats.md 3c): 6마리 하트·다음 밥 시간·있는 곳·옷 스위치·하트마다 하는 일(끄고 켜기, 12/25 A안)
 // 여는 곳: 낚시 화면 오른쪽 위 '🐱' 버튼(ui/fishing.js) · 고양이 말풍선의 '🐱 내 고양이'(plazaCats.js)
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, catList, catWear, loadHome, saveHomeCat } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { esc } from '../../ui/state.js';
-import { CAT_NAME, CAT_IDS, HOME_CAT_HEART, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
+import { CAT_NAME, CAT_IDS, DUTIES, HOME_CAT_HEART, PER_HEART, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
 import { HOME_OPEN } from '../home/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { createHomeCut } from './homeCut.js';
 import { followChoice, setFollowing } from './plazaCats.js';
-import { placeOf } from './follow.js';
+import { cheerCat, does, placeOf, setDoes } from './follow.js';
 
 const css = document.createElement('style');
 css.textContent = `
@@ -19,48 +19,63 @@ css.textContent = `
 #mycats .box { position: relative; width: min(440px, calc(100vw - 36px)); max-height: calc(100vh - 64px); max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 22px; background: rgba(15,25,50,.9); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
 #mycats .top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; }
 #mycats h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
-#mycats .sub { padding: 0 16px; font-size: 12px; color: rgba(255,255,255,.7); }
 #mycats button { font: 700 13px 'Pretendard Variable', sans-serif; border: 0; border-radius: 99px; cursor: pointer; color: #fff; }
 #mycats .x { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); padding: 7px 12px; }
-#mycats .page { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 4px; touch-action: pan-y; }
-#mycats .card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; border-radius: 18px; padding: 14px 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }
+#mycats .page { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 6px; touch-action: pan-y; }
+#mycats .card { display: flex; flex-direction: column; text-align: left; gap: 8px; border-radius: 18px; padding: 9px 10px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }
 #mycats .card.new .pic img { opacity: .6; }
-#mycats .pic { width: min(170px, 40vw, 24dvh); aspect-ratio: 1; border-radius: 18px; background: radial-gradient(circle at 50% 60%, rgba(255,214,170,.35), rgba(255,255,255,.04)); }
+#mycats .hd { display: flex; gap: 12px; align-items: center; }
+#mycats .hd > div:last-child { flex: 1; min-width: 0; }
+#mycats .pic { flex: none; width: 84px; aspect-ratio: 1; border-radius: 18px; background: radial-gradient(circle at 50% 60%, rgba(255,214,170,.35), rgba(255,255,255,.04)); }
 #mycats .pic img { width: 100%; height: 100%; display: block; }
-#mycats .nm { font: 400 26px Jua, sans-serif; }
-#mycats .note { font-size: 13px; color: rgba(255,255,255,.65); margin-top: -4px; }
-#mycats .ht { color: #ff8fb0; font-size: 22px; letter-spacing: 2px; }
-#mycats .bar { width: 80%; height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
+#mycats .nm { font: 400 23px/1.1 Jua, sans-serif; }
+#mycats .nm small { font: 500 12px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.65); margin-left: 6px; }
+#mycats .ht { color: #ff8fb0; font-size: 17px; line-height: 1.3; letter-spacing: 1px; }
+#mycats .bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
 #mycats .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff9db8, #ff5f8f); }
-#mycats .meal { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.8); }
-#mycats .wear { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-#mycats .wear button { padding: 8px 12px; background: rgba(255,255,255,.12); font-size: 13px; }
-#mycats .wear .perk { padding: 8px 12px; border-radius: 14px; font-size: 13px; color: #fff; background: rgba(255,214,120,.16); border: 1px solid rgba(255,214,120,.45); }
-#mycats .wear button.on { background: linear-gradient(180deg, #ff8fb0, #ff5f8f); box-shadow: 0 3px 10px rgba(255,95,143,.35); }
-#mycats .where { width: 100%; max-width: 420px; margin-top: 4px; }
-#mycats .where p { margin: 0 0 5px; font-size: 12.5px; color: rgba(255,255,255,.7); }
+#mycats .meal { margin-top: 5px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.8); }
+#mycats .tt { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px -3px; font-size: 13px; font-weight: 700; }
+#mycats .tt i { font-style: normal; font-weight: 500; font-size: 11.5px; color: rgba(255,255,255,.6); }
+#mycats .sw { flex: none; display: block; position: relative; width: 40px; height: 23px; border-radius: 99px; background: rgba(255,255,255,.2); transition: background .15s; }
+#mycats .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: left .15s; }
+#mycats [aria-checked=true] .sw { background: #3fae62; }
+#mycats [aria-checked=true] .sw::after { left: 20px; }
+#mycats .wear { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#mycats .wear button { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border-radius: 13px; background: rgba(0,0,0,.2); border: 1.5px solid transparent; box-shadow: none; font-size: 12.5px; white-space: nowrap; }
+#mycats .wear button[aria-checked=true] { border-color: #3fae62; background: rgba(63,174,98,.16); }
+#mycats .wear button:disabled { opacity: .5; cursor: default; }
+#mycats .wear small { font-size: 11.5px; font-weight: 600; }
+#mycats .duty { display: flex; flex-direction: column; gap: 4px; }
+#mycats .duty > * { box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center; gap: 9px; padding: 4px 8px; border-radius: 12px; background: rgba(0,0,0,.2); box-shadow: none; text-align: left; }
+#mycats .duty .h { flex: none; width: 28px; font-size: 13px; font-weight: 700; color: #ff8fb0; white-space: nowrap; }
+#mycats .duty .d { flex: 1; min-width: 0; }
+#mycats .duty b { display: block; font-size: 13.5px; font-weight: 700; }
+#mycats .duty small { display: block; font-size: 11.5px; font-weight: 500; line-height: 1.3; color: rgba(255,255,255,.68); }
+#mycats .duty em { flex: none; padding: 4px 8px; border-radius: 99px; font-style: normal; font-size: 11.5px; font-weight: 700; white-space: nowrap; color: rgba(255,255,255,.8); background: rgba(255,255,255,.12); }
+#mycats .duty em.now { background: rgba(255,210,63,.2); color: #ffd98a; }
+#mycats .duty .rest .h, #mycats .duty .rest .d { opacity: .5; }
 #mycats .where .seg { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(0,0,0,.22); }
 #mycats .where .seg button { flex: 1; min-width: 0; padding: 9px 4px; border-radius: 12px; font-size: 13.5px; background: transparent; white-space: nowrap; }
 #mycats .where .seg button.on { background: linear-gradient(180deg, #ffd23f, #f0a500); color: #3a2a00; box-shadow: 0 3px 10px rgba(240,165,0,.3); }
 #mycats .where .seg button:disabled { opacity: .45; cursor: default; }
 #mycats .sum:empty { display: none; }
 #mycats .sum { padding: 4px 16px 0; font-size: 13px; font-weight: 700; color: #ffd98a; }
-#mycats .wear button.go { background: linear-gradient(180deg, #7fd38a, #3fa85a); }
-#mycats .wear button.go.on { background: linear-gradient(180deg, #ffd23f, #f0a500); color: #3a2a00; }
-#mycats .wear button:disabled { opacity: .45; cursor: default; }
-#mycats .nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px 6px; }
+#mycats .nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px 12px; }
 #mycats .nav .ar { width: 44px; height: 44px; font-size: 20px; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 #mycats .dots { display: flex; gap: 6px; align-items: center; }
 #mycats .dots button { width: 10px; height: 10px; padding: 0; background: rgba(255,255,255,.3); box-shadow: none; border: 0; transform: none; }
 #mycats .dots button.on { width: 22px; background: #ff8fb0; }
 #mycats .pg { font-size: 12px; color: rgba(255,255,255,.6); min-width: 34px; }
 #mycats .tip { padding: 2px 16px 14px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.6); text-align: center; }
+@media (max-height: 899px) { #mycats .tip { display: none; } } /* 낮은 화면은 하트마다 하는 일이 한눈에 다 보이게 */
+#mycats .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (max-height: 800px) and (min-width: 700px) { #mycats .box { width: min(740px, calc(100vw - 36px)); } #mycats .card { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } } /* 낮은 노트북·가로 휴대폰 = 두 칸 */
 `;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'mycats';
-el.innerHTML = `<div class="box"><div class="top"><h3>🐱 내 고양이</h3><button class="x">닫기</button></div><div class="sub">생선을 주면 하트가 오르고, 하트가 오르면 옷이 생겨요</div><div class="sum"></div><div class="page"></div>
+el.innerHTML = `<div class="box"><div class="top"><h3>🐱 내 고양이</h3><button class="x">닫기</button></div><div class="sum"></div><div class="page"></div>
 <div class="nav"><button class="ar prev" aria-label="이전 고양이">◀</button><div class="dots"></div><span class="pg"></span><button class="ar next" aria-label="다음 고양이">▶</button></div>
-<div class="tip">🐟 밥은 고양이마다 1시간에 한 마리 · 선착장 고양이를 눌러서 줘요 · 하트는 줄지 않아요 · 옷은 그 고양이 것이에요</div></div>`;
+<div class="tip">🐟 밥은 고양이마다 1시간에 한 마리 · 선착장 고양이를 눌러서 줘요 · 하트는 줄지 않아요</div></div>`;
 document.body.appendChild(el); watchIcons(el);
 for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
 el.addEventListener('click', (e) => { if (e.target === el) closeMyCats(); });
@@ -123,33 +138,44 @@ export async function openMyCats() {
 }
 function render() {
   if (!open) return;
+  const fo = document.activeElement?.closest?.('#mycats .page button')?.dataset, back = fo && (fo.slot ? `[data-slot="${fo.slot}"]` : fo.duty ? `[data-duty="${fo.duty}"]` : `[data-place="${fo.place}"]`); // 다시 그려도 누르던 단추에 그대로 (키보드)
   const mine = account.cats || {};
   el.querySelector('.page').innerHTML = [CAT_IDS[page]].map((id) => {
     const me = mine[id], pts = me?.pts || 0, [a, b] = heartProgress(pts), out = me?.outfit || {};
     const left = me ? Math.ceil((me.readyAt - Date.now()) / 60000) : 0;
-    const meal0 = !me ? '아직 처음 만났어요 · 선착장에서 🐟를 줘 보세요' : left > 0 ? `😴 배불러요 · 다음 밥 ${left}분 뒤` : '🐟 지금 밥을 줄 수 있어요';
-    const wear = OUTFITS.map((o) => {
-      const ok = canWear(pts, o.slot), on = !!out[o.slot];
-      // ♥4·♥5 옷은 아직 없어서(cats.md 남은 일) 그 하트에 실제로 생기는 것(마중·응원)을 보여 줌 (HANDOVER P-03, 12/10)
-      if (o.later) return ok ? `<span class="perk" title="${esc(o.perkTip)}">${o.perk}</span>` : `<button disabled title="♥${o.heart}에 열려요">🔒 ♥${o.heart} ${o.perk}</button>`;
-      if (!ok) return `<button disabled title="♥${o.heart}에 열려요">🔒 ♥${o.heart} ${o.icon}</button>`;
-      return `<button class="${on ? 'on' : ''}" data-cat="${id}" data-slot="${o.slot}">${o.icon} ${esc(o.name)}${on ? ' ✓' : ''}</button>`;
+    const meal = !me ? '선착장에서 생선을 줘 보세요' : `${heartOf(pts) >= HOME_CAT_HEART ? '하트를 다 채웠어요' : `다음 하트까지 ${b - a}점`} · ${left > 0 ? `밥은 ${left}분 뒤에` : '밥 줄 수 있어요'}`;
+    const more = (heart) => `🔒 ${heart * PER_HEART - pts}점 더`;
+    const wear = OUTFITS.filter((o) => !o.later).map((o) => {
+      if (!canWear(pts, o.slot)) return `<button disabled>${esc(o.name)}<small>${more(o.heart)}</small></button>`;
+      return `<button role="switch" aria-checked="${!!out[o.slot]}" data-cat="${id}" data-slot="${o.slot}">${esc(o.name)}<span class="sw"></span></button>`;
     }).join('');
     // 있는 곳 고르기: 광장 · 우리 집(♥6, 집이 있을 때만) · 선착장 — 한 곳에만 (12/25)
     const at = placeOf(id), h = heartOf(pts), house = HOME_OPEN && !!account.home?.house;
     const seg = (to, text, no = '') => `<button class="${at === to ? 'on' : ''}" data-place="${to}" data-cat="${id}" aria-pressed="${at === to}"${no ? ` disabled title="${no}"` : ''}>${no ? '🔒 ' : ''}${text}</button>`;
-    const go = !at ? `<div class="wear"><button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button></div>`
-      : `<div class="where"><p>${{ plaza: '🐾 광장에서 나를 따라다녀요', home: '🏠 우리 집에서 살고 있어요', pier: '⚓ 선착장에서 쉬고 있어요' }[at]}</p><div class="seg">${seg('plaza', '🐾 광장')}${house ? (h >= HOME_CAT_HEART ? seg('home', '🏠 우리 집') : seg('home', `♥${HOME_CAT_HEART} 🏠 집`, `♥${HOME_CAT_HEART}에 열려요`)) : ''}${seg('pier', '⚓ 선착장')}</div></div>`;
-    return `<div class="card${me ? '' : ' new'}"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
-      <div class="nm">${esc(CAT_NAME[id])}</div><div class="note">${esc(COATS[id].note)}</div>
-      <div class="ht">${heartsText(pts)}</div><div class="bar"><i style="width:${(a / b) * 100}%"></i></div>
-      <div class="meal">${h >= HOME_CAT_HEART ? '🏠 우리 집에 올 수 있는 사이!' : h >= 5 ? `💞 단짝! · 🏠 ♥${HOME_CAT_HEART}까지 ${b - a}마리` : `다음 ♥까지 ${b - a}마리`}<br>${meal0}</div>
-      ${go}<div class="wear">${wear}</div></div>`;
+    const go = !at ? '' : `<div class="where"><div class="seg">${seg('plaza', '🐾 광장')}${house ? (h >= HOME_CAT_HEART ? seg('home', '🏠 우리 집') : seg('home', `♥${HOME_CAT_HEART} 🏠 집`, `♥${HOME_CAT_HEART}에 열려요`)) : ''}${seg('pier', '⚓ 선착장')}</div></div>`;
+    // 하트마다 하는 일: 🔒 n점 더 · 지금 있는 곳에서 못 하면 그 까닭 · 하는 중 · 끄고 켜는 스위치
+    const cheer = cheerCat();
+    const duty = DUTIES.map((d) => {
+      const no = h < d.heart ? more(d.heart)
+        : d.k === 'rub' && at === 'plaza' ? '이미 옆에 있어요'
+          : (d.k === 'follow' || d.k === 'greet') && at !== 'plaza' ? '광장에서만'
+            : d.k === 'cheer' && at === 'home' ? '집에선 쉬어요'
+              : d.k === 'live' && at !== 'home' ? (house ? '우리 집에서만' : '집이 필요해요') : '';
+      const desc = d.k === 'cheer' && !no && does(id, 'cheer') && cheer && cheer !== id ? `한 마리만 와요 · 지금은 ${CAT_NAME[cheer]} 차례` : d.desc;
+      const t = `<span class="h">♥ ${d.heart}</span><span class="d"><b>${d.name}</b><small>${desc}</small></span>`;
+      return no ? `<div class="rest">${t}<em>${no}</em></div>` : d.sw ? `<button role="switch" aria-checked="${does(id, d.k)}" data-cat="${id}" data-duty="${d.k}">${t}<span class="sw"></span></button>` : `<div>${t}<em class="now">하는 중</em></div>`;
+    }).join('');
+    return `<div class="card${me ? '' : ' new'}"><div class="col"><div class="hd"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
+      <div><div class="nm">${esc(CAT_NAME[id])}<small>${esc(COATS[id].note)}</small></div><div class="ht">${heartsText(pts)}</div><div class="bar"><i style="width:${(a / b) * 100}%"></i></div><div class="meal">${meal}</div></div></div>
+      ${go}<div class="tt">옷<i>${h >= 1 ? '누르면 입고, 또 누르면 벗어요' : '하트가 오르면 생겨요'}</i></div><div class="wear">${wear}</div></div>
+      <div class="col"><div class="tt">하트마다 하는 일<i>${duty.includes('role="switch"') ? '끄고 켤 수 있어요' : ''}</i></div><div class="duty">${duty}</div></div></div>`;
   }).join('');
   el.querySelectorAll('.dots button').forEach((d, i) => d.classList.toggle('on', i === page));
   el.querySelector('.pg').textContent = `${page + 1} / ${CAT_IDS.length}`;
   for (const bt of el.querySelectorAll('.wear button[data-slot]')) bt.onclick = () => toggle(bt.dataset.cat, bt.dataset.slot);
   for (const bt of el.querySelectorAll('.where button[data-place]')) bt.onclick = () => place(bt.dataset.cat, bt.dataset.place);
+  for (const bt of el.querySelectorAll('.duty button')) bt.onclick = () => { setDoes(bt.dataset.cat, bt.dataset.duty, !does(bt.dataset.cat, bt.dataset.duty)); render(); };
+  if (back) el.querySelector('.page ' + back)?.focus();
   const at = CAT_IDS.map(placeOf), n = (k) => at.filter((x) => x === k).length;
   el.querySelector('.sum').textContent = at.filter(Boolean).length > 1 ? [['🐾 광장', n('plaza')], ['🏠 우리 집', n('home')], ['⚓ 선착장', n('pier')]].filter((x) => x[1]).map(([t, k]) => `${t} ${k}마리`).join(' · ') : ''; // 여러 마리면 어디에 몇 마리인지
 }

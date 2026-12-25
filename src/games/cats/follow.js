@@ -39,3 +39,23 @@ export function setPier(id, on) {
   if (on) s.add(id); else s.delete(id);
   try { localStorage.setItem(PIER_KEY(account.player?.id), JSON.stringify([...s])); } catch { /* 무시 */ }
 }
+// 행동 끄고 켜기 (12/25 사용자): 비비기 rub · 낚시 구경 watch · 마중 greet · 탁구 응원 cheer (rules.js DUTIES) — 기본 켜짐, 끈 것만 이 PC에 기억
+const OFF_KEY = (pid) => 'smash-cat-off-' + pid;
+let offFor = null, off = new Set(); // 매 프레임 물어보므로 한 번만 읽음
+function offSet() {
+  const pid = account.player?.id;
+  if (offFor !== pid) { offFor = pid; try { off = new Set(JSON.parse(localStorage.getItem(OFF_KEY(pid)) || '[]')); } catch { off = new Set(); } }
+  return off;
+}
+export const does = (id, k) => !offSet().has(id + ':' + k);
+export function setDoes(id, k, on) {
+  const s = offSet();
+  if (on) s.delete(id + ':' + k); else s.add(id + ':' + k);
+  try { localStorage.setItem(OFF_KEY(account.player?.id), JSON.stringify([...s])); } catch { /* 무시 */ }
+}
+// 📣 탁구할 때 응원 올 한 마리: 광장 줄에서 맨 앞 ♥5(없으면 선착장에 둔 ♥5 중 하트 가장 높은) · 집에 둔 고양이와 응원을 끈 고양이는 안 옴
+export function cheerCat() {
+  if (!account.loggedIn || !account.cats) return null;
+  const ok = (id) => heartOf(account.cats[id]?.pts) >= 5 && does(id, 'cheer');
+  return followList().find(ok) || CAT_IDS.filter((id) => ok(id) && placeOf(id) === 'pier').sort((a, b) => account.cats[b].pts - account.cats[a].pts)[0] || null;
+}

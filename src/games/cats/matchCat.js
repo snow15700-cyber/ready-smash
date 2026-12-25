@@ -9,16 +9,11 @@ import { HALF_L, HALF_W, TY, sideSign } from '../../physics.js';
 import { playMeow } from '../../audio.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { CAT_IDS, heartOf } from './rules.js';
-import { followList, placeOf } from './follow.js';
+import { cheerCat } from './follow.js';
 
 const SCALE = 0.75, JUMP = 0.45, STAY = 1.6;
 let cat = null; // { id, m, g, s, floor, top, yaw, jump, earT, hopT, hops }
 
-function pickCat() {
-  if (!account.loggedIn || !account.cats) return null;
-  const five = (id) => heartOf(account.cats[id]?.pts) >= 5;
-  return followList().find(five) || CAT_IDS.filter((id) => five(id) && placeOf(id) !== 'home').sort((a, b) => account.cats[b].pts - account.cats[a].pts)[0] || null;
-}
 let nyaTex = null;
 function nya(pos) {
   if (!nyaTex) {
@@ -36,7 +31,7 @@ const meow = (kind) => { try { playMeow(kind, COATS[cat.id]?.meow || 1); } catch
 
 export function matchCatStart(world, mySide) {
   matchCatStop();
-  const id = pickCat();
+  const id = cheerCat();
   if (!id) return;
   const s = sideSign(mySide), m = makeCat(id), g = new THREE.Group();
   m.scale.setScalar(SCALE); g.add(m); world.scene.add(g);

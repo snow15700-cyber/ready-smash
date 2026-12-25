@@ -14,7 +14,7 @@ import { esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { playMeow } from '../../audio.js';
-import { followList, setPier } from './follow.js';
+import { does, followList, setPier } from './follow.js';
 import { pinFind } from '../../ui/chatPin.js';
 // '야옹' (고양이마다 음높이 COATS.meow) — 한 마리가 1초 안에 또 울지 않게
 const meowT = {};
@@ -234,9 +234,10 @@ function petFrame(t) {
 // ── 3b: 다가오기 · 비비기 · 옆에 앉기 (내 화면만) ──
 const myHeart = (c) => heartOf(account.cats?.[c.id]?.pts || 0);
 let wasOnPier = false, wasFishing = false, lastT = 0;
+const watches = (c) => myHeart(c) >= 2 && does(c.id, 'watch'); // 낚시 구경 (♥2, 끌 수 있음)
 function callCats(me, force) {
-  const now = performance.now() / 1000;
-  const list = cats.filter((c) => !myFollows.some((f) => f.id === c.id) && myHeart(c) >= 1 && (force || now - c.comeT > 90)).sort((a, b) => myHeart(b) - myHeart(a)).slice(0, 3);
+  const now = performance.now() / 1000, fishing = !!fishSpot();
+  const list = cats.filter((c) => !myFollows.some((f) => f.id === c.id) && myHeart(c) >= 1 && (does(c.id, 'rub') || (fishing && watches(c))) && (force || now - c.comeT > 90)).sort((a, b) => myHeart(b) - myHeart(a)).slice(0, 3);
   list.forEach((c, i) => {
     if (!c.cur || (c.ov && c.ov.mode !== 'return' && c.ov.mode !== 'hold')) return; // 이미 옆에
     c.comeT = now;
@@ -269,7 +270,7 @@ function fishEvent(ev) { // 낚시 한 판의 일 (ui/fishing.js onEvent)
   if (!cats) return;
   const t = performance.now() / 1000;
   for (const c of [...cats, ...myFollows]) {
-    if (c.ov?.mode !== 'sit' && c.mode !== 'sit') continue;
+    if ((c.ov?.mode !== 'sit' && c.mode !== 'sit') || !does(c.id, 'watch')) continue;
     if ((ev.k === 'note' && ev.res === 'Perfect') || (ev.k === 'hook' && ev.g === 'Perfect')) {
       if (t - c.hopT > 0.5) { c.hopT = t; nyaTex ||= textTex('냥!', '#ff7b54'); floatSprite(nyaTex, c.g.position.clone().add(new THREE.Vector3(0, 0.75, 0)), 0.9, 0.35, 0.42); }
     } else if ((ev.k === 'note' && ev.res === 'Miss') || ev.k === 'miss') c.earT = t + (ev.k === 'miss' ? 1.2 : 0);
@@ -309,7 +310,7 @@ function frame(now, p) {
           if (Math.hypot(me[0] - ov.aim[0], me[1] - ov.aim[1]) > 2.5) { ov.path = catPath([c.cur.x, c.cur.z], me); ov.aim = me.slice(); }
           ov.path[ov.path.length - 1] = [me[0], me[1] - 0.45];
           pose = 'walk'; tailUp = true;
-          if (walkPath(c, ov.path, 2.0 * dt)) { c.ov = { mode: 'rub', t0: t, a: Math.atan2(c.cur.x - me[0], c.cur.z - me[1]), slot: ov.slot }; meow(c.id, 'hi', ov.slot * 350); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(c.cur.x, y + 0.7, c.cur.z), 1.4, 0.5, 0.4); }
+          if (walkPath(c, ov.path, 2.0 * dt)) { if (!does(c.id, 'rub')) c.ov = { mode: 'sit', slot: ov.slot, path: null }; else { c.ov = { mode: 'rub', t0: t, a: Math.atan2(c.cur.x - me[0], c.cur.z - me[1]), slot: ov.slot }; meow(c.id, 'hi', ov.slot * 350); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(c.cur.x, y + 0.7, c.cur.z), 1.4, 0.5, 0.4); } }
         }
       } else if (ov.mode === 'rub') { // 다리 둘레를 한 바퀴 반 비비며 돌기
         ov.a += dt * 1.6;
@@ -319,11 +320,11 @@ function frame(now, p) {
         if (gone) c.ov = { mode: 'return' };
         else if (t - ov.t0 > 4.5) {
           const fishing = fishSpot();
-          c.ov = myHeart(c) >= 2 && fishing ? { mode: 'sit', slot: ov.slot, path: null } : { mode: 'return' };
+          c.ov = watches(c) && fishing ? { mode: 'sit', slot: ov.slot, path: null } : { mode: 'return' };
         }
       } else if (ov.mode === 'sit') { // ♥2: 낚시하는 내 옆에 앉아 구경
         const f = fishSpot();
-        if (!f || gone) c.ov = { mode: 'return' };
+        if (!f || gone || !watches(c)) c.ov = { mode: 'return' };
         else {
           const to = besideSpot(f, ov.slot);
           if (Math.hypot(to[0] - c.cur.x, to[1] - c.cur.z) > 0.08) { if (!ov.path || Math.hypot(ov.path.at(-1)[0] - to[0], ov.path.at(-1)[1] - to[1]) > 0.3) ov.path = catPath([c.cur.x, c.cur.z], to); pose = 'walk'; walkPath(c, ov.path, 1.4 * dt); }
@@ -448,7 +449,7 @@ function stepFollower(f, own, h, t, dt) {
   if (own.fish) {
     const to = besideSpot(own.fish, own.slot || 0), ex = to[0] - f.cur.x, ez = to[1] - f.cur.z, e = Math.hypot(ex, ez);
     if (e > 0.08) { const s = Math.min(e, 2.4 * dt); f.cur.x += (ex / e) * s; f.cur.z += (ez / e) * s; f.wantYaw = Math.atan2(ex, ez); pose = 'walk'; f.mode = 'come'; }
-    else { f.mode = 'sit'; f.wantYaw = Math.atan2(own.fish.x - f.cur.x, own.fish.z - 0.8 - f.cur.z); pose = t - f.tapT < 2.5 ? 'tap' : own.fish.mode === 'fight' || own.fish.mode === 'land' ? 'nod' : 'sit'; }
+    else { f.mode = 'sit'; f.wantYaw = Math.atan2(own.fish.x - f.cur.x, own.fish.z - 0.8 - f.cur.z); pose = !does(f.id, 'watch') ? 'loaf' : t - f.tapT < 2.5 ? 'tap' : own.fish.mode === 'fight' || own.fish.mode === 'land' ? 'nod' : 'sit'; }
     y = gy(f.cur.x, f.cur.z);
   } else if (f.mode === 'greet') { // ♥4 로그인 마중: 꼬리 세우고 달려옴 → 💕 비비기
     pose = 'walk'; tailUp = true;
@@ -502,7 +503,7 @@ function followFrame(t, dt, p, sp) {
       if (old.has(id)) { const f = old.get(id); old.delete(id); return f; }
       const f = makeFollower(id);
       // ♥4: 이번에 로그인해서 처음 나타나면 화면 안쪽에서 뛰어옴 (시작 자리는 stepFollower가, 내 캐릭터가 보일 때)
-      if (heartOf(account.cats[id].pts) >= 4 && greetFor !== account.player?.id) f.mode = 'greet';
+      if (heartOf(account.cats[id].pts) >= 4 && greetFor !== account.player?.id && does(id, 'greet')) f.mode = 'greet';
       return f;
     });
     for (const f of old.values()) dropFollower(f);
