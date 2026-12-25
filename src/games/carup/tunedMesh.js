@@ -6,15 +6,16 @@ import { buildTunedCar } from './carTuner.js';
 import { carEnv, piece, shown } from './idleCar.js';
 import { lookOf } from './lookCode.js';
 
-// surf = [거칠기, 금속, 스스로 빛남(0|1)]
+// surf = [거칠기, 금속, 스스로 빛남(0|1)] · aura(x 온몸이 빛나는 정도, y 훑고 지나가는 빛의 z) = 🪽 13강 변신 때만, 평소 0
 export function surfMat(renderer) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: carEnv(renderer), envMapIntensity: 0.55 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: carEnv(renderer), envMapIntensity: 0.55 }), aura = m.userData.aura = { value: new THREE.Vector2(0, -99) };
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf;')
+    s.uniforms.aura = aura;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vSurf; varying float vLong;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf; vLong = position.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf; varying float vLong; uniform vec2 aura;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * vSurf.z; diffuseColor.rgb *= 1.0 - vSurf.z;')
-      .replace('#include <opaque_fragment>', 'if (vSurf.z > 0.5) outgoingLight = totalEmissiveRadiance;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'if (vSurf.z > 0.5) outgoingLight = totalEmissiveRadiance;\nif (aura.x > 0.0) { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0), band = exp(-pow((vLong - aura.y) * 2.6, 2.0)); outgoingLight += vec3(0.16, 0.72, 1.0) * (aura.x * (0.05 + 0.6 * rim) + band * 0.9); }\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'carup-surf'; return m;
 }
