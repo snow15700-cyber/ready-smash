@@ -227,7 +227,7 @@ function makeMarker() {
 
 // 탁구대 자리 칸 (바닥 동그라미) + 탁구대 위 상태 표지판. 색: A팀 주황, B팀 파랑
 export const TEAM_COLOR = ['#ff8a3d', '#3d8bff'];
-function makeSeatMark(team) {
+export function makeSeatMark(team) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 32), new THREE.MeshBasicMaterial({ color: TEAM_COLOR[team], transparent: true, opacity: 0.95, depthWrite: false }));
   const fill = new THREE.Mesh(new THREE.CircleGeometry(0.3, 32), new THREE.MeshBasicMaterial({ color: TEAM_COLOR[team], transparent: true, opacity: 0.18, depthWrite: false }));
