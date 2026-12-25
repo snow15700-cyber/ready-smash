@@ -47,22 +47,22 @@ controls.maxDistance = 44;
 // ── 시간대별 하늘·빛 (진짜 PointLight 없음)
 const LIGHT_CFG = {
   day: {
-    top: '#5ea4e0', mid: '#a8d3f3', low: '#e6f1fa', fog: 0xdcebf7,
+    top: '#5ea4e0', mid: '#a8d3f3', low: '#e6f1fa', fog: 0xdcebf7, snow: 0xeef3fa, road: 0xffffff,
     hemiUp: 0xf0f7ff, hemiDown: 0xd4dfe8, hemiI: 1.45,
     sunCol: 0xfff5e0, sunI: 1.9, sunPos: [-18, 28, 24], envI: 0.78,
     sea: 0x62a4cc, night: 0, lampGlow: 0, stars: 0,
   },
   dusk: {
-    top: '#445285', mid: '#927fa6', low: '#f2bd98', fog: 0xd2b7c4,
+    top: '#445285', mid: '#927fa6', low: '#f2bd98', fog: 0xd2b7c4, snow: 0xe2e8f3, road: 0xf0e8f0,
     hemiUp: 0xd6d9f5, hemiDown: 0x8e86a2, hemiI: 1.35,
     sunCol: 0xffcfa0, sunI: 1.85, sunPos: [-18, 24, 24], envI: 0.66,
     sea: 0x4b749c, night: 0.62, lampGlow: 0.56, stars: 0.15,
   },
   night: {
-    top: '#0c1538', mid: '#1f2f66', low: '#3d518f', fog: 0x263566,
-    hemiUp: 0x89a5f0, hemiDown: 0x455387, hemiI: 1.05,
-    sunCol: 0xc8d8ff, sunI: 1.15, sunPos: [16, 24, 22], envI: 0.45,
-    sea: 0x1d3459, night: 1, lampGlow: 0.82, stars: 1,
+    top: '#0c1538', mid: '#1f2f66', low: '#3d518f', fog: 0x22305c, snow: 0x7c8db8, road: 0x6f83b0,
+    hemiUp: 0x7a96e0, hemiDown: 0x354370, hemiI: 0.74,
+    sunCol: 0xc8d8ff, sunI: 0.80, sunPos: [16, 24, 22], envI: 0.42,
+    sea: 0x16294a, night: 1, lampGlow: 0.82, stars: 1,
   },
 };
 
@@ -268,6 +268,8 @@ function applyTime(timeKey) {
 
   scene.fog.color.setHex(c.fog);
   scene.environmentIntensity = c.envI;
+  snowGround.material.color.setHex(c.snow);
+  roadStrip.material.color.setHex(c.road);
   hemi.color.setHex(c.hemiUp);
   hemi.groundColor.setHex(c.hemiDown);
   hemi.intensity = c.hemiI;
@@ -294,10 +296,10 @@ function clearCars() {
 
 function resetCamera() {
   if (state.mode === 'lineup') {
-    camera.position.set(1.2, 4.1, 18.8);
+    camera.position.set(1.2, 4.3, 20.4);
     controls.target.set(0, 0.9, -0.2);
   } else if (state.mode === 'dented') {
-    camera.position.set(0.6, 2.8, 10.2);
+    camera.position.set(0.6, 2.8, 10.6);
     controls.target.set(0, 0.85, 0.0);
   } else {
     const camPreset = q.get('cam');
@@ -317,7 +319,7 @@ function rebuildCars(keepCam = false) {
   roadStrip.visible = state.mode === 'single';
 
   if (state.mode === 'lineup') {
-    const spacing = 4.45;
+    const spacing = 4.75;
     LINEUP_LEVELS.forEach((lv, i) => {
       const car = buildTunedCar(state.car, { level: lv, dented: false });
       car.root.position.set((i - 2) * spacing, 0, 0);
@@ -405,7 +407,7 @@ function renderUI() {
   const meta = CARUP_LEVELS[state.lv];
   const tier = tierOfLevel(state.lv);
   if (state.mode === 'lineup') {
-    lvInfo.innerHTML = `<span class="tier-badge" style="background:${CARUP_TIERS.gold.color}">비교</span> <b>3강(동) · 5강(은) · 8강(금) · 11강(백금) · 13강(변신)</b> 나란히 보기`;
+    lvInfo.innerHTML = `<span class="tier-badge" style="background:${CARUP_TIERS.gold.color}">진화</span> <b>1강(순정) · 5강(은·튜닝카) · 8강(금·스포츠카) · 11강(백금·하이퍼카) · 13강(변신)</b> 나란히 보기`;
   } else if (state.mode === 'dented') {
     lvInfo.innerHTML = `<span class="tier-badge" style="background:#ef4444;color:#fff">찌그러짐</span> 왼쪽: 멀쩡한 <b>${state.lv}강</b> · 오른쪽: 3단계 이상 떨어져 찌그러진 내 차`;
   } else {

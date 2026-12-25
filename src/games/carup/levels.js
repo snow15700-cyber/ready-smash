@@ -16,19 +16,19 @@ export const CARUP_LEVELS = [
   { lv: 2, tier: 'basic', label: '번쩍이는 새 휠', desc: '멀티스포크 + 반짝이는 림', when: '늘' },
   { lv: 3, tier: 'bronze', label: '차체 낮추기 + 경주 줄무늬', desc: '스탠스 다운 + 2줄 줄무늬 + 동빛 포인트', when: '늘' },
   { lv: 4, tier: 'bronze', label: '색 바퀴 자국', desc: '달릴 때 눈길에 색 타이어 자국', when: '달릴 때' },
-  { lv: 5, tier: 'silver', label: '앞·옆 에어로 + 짙은 유리', desc: '스플리터·사이드 스커트·디퓨저·스모크 틴팅', when: '늘' },
+  { lv: 5, tier: 'silver', label: '둥근 스포츠 차체 + 에어로·틴팅', desc: '곡선 휠 아치·브레이크 캘리퍼·LED 등·에어로·짙은 유리', when: '늘' },
   { lv: 6, tier: 'silver', label: '바닥 네온', desc: '차 밑 은은한 네온 빛 번짐(밤에 돋보임)', when: '늘' },
   { lv: 7, tier: 'silver', label: '색 연기', desc: '달릴 때 알록달록 뭉게 연기', when: '달릴 때' },
-  { lv: 8, tier: 'gold', label: '넓은 차체 + 큰 뒷날개', desc: '와이드 펜더·금빛 GT 윙·쌍 배기구', when: '늘' },
+  { lv: 8, tier: 'gold', label: '와이드 스포츠카 차체 + GT 윙', desc: '쐐기형 와이드바디·보닛 덕트·스완넥 윙·버킷 시트', when: '늘' },
   { lv: 9, tier: 'gold', label: '부스터 불꽃', desc: '배기구에서 주황·금빛 부스터 불꽃', when: '부스터' },
   { lv: 10, tier: 'gold', label: '하이드로 점프', desc: '제자리 폴짝 점프 + 착지 링', when: '점프' },
-  { lv: 11, tier: 'platinum', label: '백금 차체 + 위로 열리는 문', desc: '백금 흰은색 차체(원래 색 포인트) + 시저 도어', when: '늘·문 열기' },
+  { lv: 11, tier: 'platinum', label: '하이퍼카 차체 + 시저 도어', desc: '펄 백금 하이퍼카·투명 V12 엔진룸·일자 테일바·시저 도어', when: '늘·문 열기' },
   { lv: 12, tier: 'platinum', label: '빛 꼬리 + 빛나는 휠', desc: '달릴 때 발광 리본 꼬리 + 네온 휠 링', when: '달릴 때' },
   { lv: 13, tier: 'platinum', label: '부스터 변신 + 전용 등장', desc: '옆 날개 펼침·온몸 빛·파란 불꽃·하늘 빛기둥 등장', when: '부스터·등장' },
 ];
 
 export const MAX_LEVEL = 13;
-export const LINEUP_LEVELS = [3, 5, 8, 11, 13];
+export const LINEUP_LEVELS = [1, 5, 8, 11, 13];
 
 // 루돌프 눈썰매는 바퀴가 없어 제외 (carup.md 1·3장)
 export const CARUP_CARS = HOME_CARS.filter((c) => c.id !== 'sleigh');
