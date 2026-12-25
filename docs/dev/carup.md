@@ -1,4 +1,4 @@
-# 🚗 강화하시고, 출발! — 자동차 강화, 13강, 피파온라인 확률 (12/25 차 5종 5·8·11강 차체 진화 시안 test, 사용자 테스트 전)
+# 🚗 강화하시고, 출발! — 자동차 강화, 13강, 피파온라인 확률 (12/25 2단계 전시대·연출 시안 test, 사용자 테스트 전)
 
 ✅ = 사용자가 정함 · 💡 = Claude 제안(사용자 확정 전) · ❓ = 사용자가 정할 것
 검 강화(`sword.md`)를 자동차로 바꾼 것. 검 시안의 강화 코드(`src/games/sword/`: 표 `rules.js` · 장면 `forge.js` · 칸 `panel.js`)는 고쳐서 다시 씀.
@@ -6,10 +6,10 @@
 **한 줄**: 09시를 달려 번 부품으로 내 차를 강화하고, 바뀐 차를 마을·09시·전시대에서 자랑한다.
 
 ## 0. 🔜 이어 갈 때는 여기부터 (새 대화)
-**지금 상태 = 5장 1단계 '차 모습 시안'(`/carup-mock.html`) + 차 5종 전부 5·8·11강 차체 비주얼 진화 시안 test 완료, 사용자 테스트 전.** 1장(확정)은 다시 묻지 않기. 3-1장(💡)은 시안을 보며 맞춤.
-- 코드: `carup-mock.html` · `src/games/carup/{levels,carTuner,sculptKit,roadsterBodies,suvLightBodies,driftTimeBodies,mockPage}.js` · `vite.config.js`(`carupMock`).
+**지금 상태 = 5장 1단계 '차 모습 시안'(`/carup-mock.html`, 차 5종 5·8·11강 차체 진화) + 2단계 '광장 섬 전시대 + 최대 20초 강화 연출 시안'(`/carup-forge-mock.html`) test 완료, 사용자 테스트 전.** 1장(확정)은 다시 묻지 않기. 3-1장(💡)은 시안을 보며 맞춤.
+- 코드: `carup-mock.html` · `carup-forge-mock.html` · `src/games/carup/{levels,rules,carTuner,sculptKit,roadsterBodies,suvLightBodies,driftTimeBodies,showroomStage,forgeAnim,mockPage,forgeMockPage}.js` · `vite.config.js`(`carupMock`, `carupForgeMock`).
 - 확정된 AI 참고 그림 v2: `docs/dev/ref/carup/1-lineup.jpg`~`4-dented.jpg` (`carup-prompts.md`).
-- **다음 할 일**: 사용자 테스트 피드백 반영 → **2단계(섬 전시대 + 최대 20초 강화 연출 시안)**.
+- **다음 할 일**: 사용자 테스트·숫자(연출 초·부품·보호권·덤) 피드백 반영 → **3단계(서버: 부품·강화·저장 SQL + 가짜 서버)**.
 
 | 볼 코드 | 왜 |
 |---|---|
@@ -130,12 +130,12 @@
 - **차고 → 열린 전시대**(12/25 사용자 의견 '차고를 없애고 차만 놓아 구경하게', Claude 찬성): 낮은 전시대·바닥 조명·공구대, 광장 섬부터. 같이 고칠 것 = 출발 장면(`village/plazaDrive.js` 셔터)·안내 상자(`home/garageSign.js`)·먼 광장 그림(`scripts/plaza-far-pic.cjs`)·걷기/카메라 막기(`arena-plaza.js`).
 
 ## 4. 남은 것
-- 1단계 차 모습 시안(`/carup-mock.html`, 차 5종 5·8·11강 차체 진화 포함) 사용자 테스트 → 피드백 반영 후 2단계
+- 2단계 전시대 + 최대 20초 강화 연출 시안(`/carup-forge-mock.html`) 사용자 테스트 → 피드백·세부 숫자 반영 후 3단계(서버·SQL)
 - 3-1장 세부 숫자(부품·보호권 값·덤·찌그러진 차 빠르기·구간별 연출 초 수·11강+ 도전 예고 알림)는 시안에서 해 보며 확정(✅)
 
 ## 5. 만드는 순서 (💡 단계마다 멈추고 사용자 테스트)
-1. 차 모습 시안 페이지: 1~13강을 단추로 바꿔 보기(서버 없음) ✅ test(12/25, 차 5종 5·8·11강 차체 진화 포함), 사용자 테스트 전
-2. 전시대 + 강화 연출 시안(결과는 브라우저에서)
+1. 차 모습 시안 페이지: 1~13강을 단추로 바꿔 보기(서버 없음) ✅ test(12/25, 차 5종 5·8·11강 차체 진화 포함)
+2. 전시대 + 강화 연출 시안(결과는 브라우저에서) ✅ test(12/25, `/carup-forge-mock.html`), 사용자 테스트 전
 3. 서버: 부품·강화·저장(SQL + 가짜 서버)
 4. 마을·09시에서 강화한 차 보이기 + 광장 알림
 5. 부스터·점프·변신 → 반응 보고 기능 더하기

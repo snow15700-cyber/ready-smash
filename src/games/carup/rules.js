@@ -1,0 +1,167 @@
+// 🚗 '강화하시고, 출발!' 강화 규칙 & 피파온라인 확률표 (docs/dev/carup.md 1·2·3-1장)
+//  - 3단계 서버(SQL)에서도 그대로 재사용할 순수 JS 모듈
+import { tierOfLevel } from './levels.js';
+
+export const PART_COST = 5; // ⚙️ 부품 1회 비용
+export const PITY_MAX = 5; // 차 5종 합산 · 보호권 없이 5번마다 🎟️ 1장 (1→2 포함)
+export const TICKET_PRICES = [200, 300, 500]; // 하루 최대 3장 코인 구매 가격
+export const PROTECT_MIN_LV = 5; // 5→6강부터 보호권 사용 가능
+export const DENT_DROP = 3; // 보호권 없이 3단계 이상 떨어지면 찌그러짐
+export const ANNOUNCE_START_LV = 11; // 10→11강 이상 시작 시 광장 상단 '도전 예고'
+export const NOTIFY_SUCCESS_LV = 8; // 8강 이상 성공 시 광장 상단 알림
+export const NOTIFY_FAIL_MIN_LV = 6; // 보호권 없이 6강 이상에서 3단계 이상 하락 시 광장 알림
+export const BONUS_BY_TIER = { basic: 0, bronze: 5, silver: 10, gold: 15, platinum: 20 };
+
+// key = 현재 단계 (1..12) → 다음 단계 도전
+// failDrops[i] = 실패 시 (i + 1)강으로 떨어질 확률(%) — 합계 100
+export const ENHANCE_TABLE = {
+  1: { rate: 1.00, failDrops: [] },
+  2: { rate: 0.81, failDrops: [100] },
+  3: { rate: 0.64, failDrops: [65, 35] },
+  4: { rate: 0.50, failDrops: [45, 40, 15] },
+  5: { rate: 0.26, failDrops: [35, 40, 25] },
+  6: { rate: 0.15, failDrops: [10, 32, 36, 22] },
+  7: { rate: 0.07, failDrops: [4, 10, 30, 35, 21] },
+  8: { rate: 0.05, failDrops: [2, 4, 10, 28, 35, 21] },
+  9: { rate: 0.04, failDrops: [1, 2, 4, 10, 28, 34, 21] },
+  10: { rate: 0.03, failDrops: [1, 1, 2, 4, 10, 28, 34, 20] },
+  11: { rate: 0.02, failDrops: [1, 1, 1, 2, 4, 9, 28, 34, 20] },
+  12: { rate: 0.01, failDrops: [1, 1, 1, 1, 2, 4, 9, 27, 34, 20] },
+};
+
+export function bonusPctForCar(lv, dented = false) {
+  if (dented) return 0;
+  return BONUS_BY_TIER[tierOfLevel(lv).id] || 0;
+}
+
+export function failSummary(lv) {
+  const row = ENHANCE_TABLE[lv];
+  if (!row || !row.failDrops.length) {
+    return { minLv: lv, maxLv: lv, dentChancePct: 0, drops: [] };
+  }
+  const drops = row.failDrops.map((pct, i) => {
+    const toLv = i + 1;
+    return { toLv, pct, isDent: lv - toLv >= DENT_DROP };
+  });
+  const dentChancePct = drops.filter((d) => d.isDent).reduce((s, d) => s + d.pct, 0);
+  return {
+    minLv: drops[0].toLv,
+    maxLv: drops[drops.length - 1].toLv,
+    dentChancePct,
+    drops,
+  };
+}
+
+function pickDrop(lv, failDrops, rnd) {
+  const roll = rnd() * 100;
+  let acc = 0;
+  for (let i = 0; i < failDrops.length; i++) {
+    acc += failDrops[i];
+    if (roll < acc) return i + 1;
+  }
+  return failDrops.length;
+}
+
+/**
+ * 한 번 강화 판정 (브라우저 시안용, 나중엔 서버 SQL이 동일 로직 실행)
+ * force: null | 'ok' | 'mild_fail' | 'dent_fail'
+ */
+export function rollEnhance({ lv, dented = false, useTicket = false, force = null }, rnd = Math.random) {
+  const row = ENHANCE_TABLE[lv];
+  if (!row) return null;
+
+  const canProtect = lv >= PROTECT_MIN_LV && useTicket;
+  let ok;
+  if (force === 'ok') ok = true;
+  else if (force === 'mild_fail' || force === 'dent_fail') ok = row.rate >= 1;
+  else ok = rnd() < row.rate;
+
+  if (ok) {
+    return {
+      ok: true,
+      fromLv: lv,
+      toLv: lv + 1,
+      drop: 0,
+      protected: false,
+      dented: false,
+      becameDented: false,
+      recovered: Boolean(dented),
+      usedProtection: canProtect,
+    };
+  }
+
+  if (canProtect) {
+    return {
+      ok: false,
+      fromLv: lv,
+      toLv: lv,
+      drop: 0,
+      protected: true,
+      dented: Boolean(dented),
+      becameDented: false,
+      recovered: false,
+      usedProtection: true,
+    };
+  }
+
+  let toLv;
+  const maxDropLv = row.failDrops.length;
+  if (force === 'dent_fail') {
+    const dentTargets = [];
+    for (let i = 0; i < row.failDrops.length; i++) {
+      if (lv - (i + 1) >= DENT_DROP) dentTargets.push(i + 1);
+    }
+    if (dentTargets.length) {
+      // 자연스러운 3~4단계 하락 우선 (가능하면 lv - 3)
+      toLv = dentTargets.includes(lv - DENT_DROP) ? lv - DENT_DROP : dentTargets[dentTargets.length - 1];
+    } else {
+      toLv = 1;
+    }
+  } else if (force === 'mild_fail') {
+    toLv = maxDropLv; // 가장 덜 떨어지는 단계(1~2단계 하락)
+  } else {
+    toLv = pickDrop(lv, row.failDrops, rnd);
+  }
+
+  const drop = Math.max(0, lv - toLv);
+  const becameDented = drop >= DENT_DROP;
+  return {
+    ok: false,
+    fromLv: lv,
+    toLv,
+    drop,
+    protected: false,
+    dented: Boolean(dented) || becameDented,
+    becameDented,
+    recovered: false,
+    usedProtection: false,
+  };
+}
+
+/**
+ * 뒤 전시대 상위 3대 계산:
+ *  - 사람당 제일 높은 차 1대씩 (서로 다른 3명)
+ *  - 동률이면 먼저 달성한 사람 우선 (achievedAt 오름차순)
+ *  - 떨어진 차도 현재 단계 그대로 자연 반영 (3위 안이면 찌그러진 모습 유지)
+ */
+export function computeTop3(playerEntry, npcs = []) {
+  const bestByOwner = new Map();
+  const consider = (e) => {
+    if (!e || !e.owner) return;
+    const prev = bestByOwner.get(e.owner);
+    if (
+      !prev ||
+      e.lv > prev.lv ||
+      (e.lv === prev.lv && (e.achievedAt ?? 0) < (prev.achievedAt ?? 0))
+    ) {
+      bestByOwner.set(e.owner, { ...e });
+    }
+  };
+  if (Array.isArray(playerEntry)) playerEntry.forEach(consider);
+  else if (playerEntry) consider(playerEntry);
+  for (const n of npcs) consider(n);
+
+  return [...bestByOwner.values()]
+    .sort((a, b) => (b.lv - a.lv) || ((a.achievedAt ?? 0) - (b.achievedAt ?? 0)))
+    .slice(0, 3);
+}
