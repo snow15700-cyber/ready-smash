@@ -17,7 +17,7 @@ import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { PARK_SEATS } from '../games/village/map.js';
-import { isVt, tName } from '../tableIds.js';
+import { VT_AT, isVt, tName } from '../tableIds.js';
 import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
 import { breakAt, breakLines, nowMs as breakNow } from '../breaks.js';
@@ -94,6 +94,7 @@ const spawn = () => {
   return { from: p, to: p, t: Date.now() };
 };
 const pz = {
+  watch: 0, watchW: null, // 👀 관전 중인 마을 쉼터 탁구대 번호 · 돌아갈 광장 자리
   link: null, at: 0, people: new Map(), kimN: 0, kimPpl: [], myW: spawn(), full: false,
   sayT: -9, lastSay: new Map(), seen: new Map(), gone: new Map(), away: new Map(), resOut: null, myRes: '', // seen·gone·away·resOut·myRes = 📜 기록 창(들어옴·나감·경기 결과)
   pending: null, route: [], face: null, // face: 서 있을 때 바라볼 쪽 (꾸미기 창에서 카메라 쪽으로 돌아섬, 걸으면 null)
@@ -327,6 +328,7 @@ function onMsg(link, m) {
   if (m.k === 'inv') { onInvite(m); return; }
   if (m.k === 'res') { if (typeof m.id === 'string') onRes(m); return; }
   const ad = addons().find((a) => a.msgKind && a.msgKind === m.k);
+  if ((m.k === 'say' || m.k === 'emo' || m.k === 'snow') && (pz.people.get(m.id)?.wt || 0) !== pz.watch) return; // 👀 마을 쉼터 경기장 안의 말·감정표현은 그 안 사람끼리만
   if (typeof m.id === 'string' && pz.people.get(m.id)?.hid) return; // 🙈 숨긴 사람의 말풍선·감정표현·소식은 안 받음 (E-14)
   if (ad) { if (typeof m.id === 'string' && pz.people.has(m.id)) ad.onMsg?.(m, pz.people.get(m.id)); return; }
   if (m.k !== 'say' || typeof m.id !== 'string') return;
@@ -943,7 +945,9 @@ export function plazaFrame(now) {
   boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
   plap('뽑기·전광판', pt);
   // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
-  const busy = PLAZA.tables.map((_, t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null);
+  const busyOf = (t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null;
+  const busy = pz.watch ? [] : PLAZA.tables.map((_, t) => busyOf(t));
+  if (pz.watch) busy[pz.watch] = busyOf(pz.watch); // 👀 마을 쉼터 관전 (watchOn)
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
   pt = pnow();
@@ -976,6 +980,21 @@ Object.assign(plazaApi, {
     if (pz.link && performance.now() - pz.beatT > BEAT) { beat(); askMissing(); }
     if (pz.seat && !room && Date.now() - pz.lastAct > afkMs()) { unseat(); hud.toast('1분 동안 아무것도 안 해서 탁구대에서 내려왔어요', 2800); }
     renderTables();
+  },
+  // 👀 쉼터 경기 관전 (village.md 31장): 거품 관전을 그대로 씀. 광장에선 쉼터를 탁구대 VT_AT 자리로 치고 걸음 (p = 탁구대 기준 [x, z], yaw = 보는 쪽)
+  bub, watching: () => pz.watch,
+  watchOn: (t, p, yaw) => {
+    if (!pz.watch) { pz.watchW = pz.myW; bub.block = ''; } // 돌아갈 광장 자리
+    pz.watch = t; const T = PLAZA.tables[VT_AT], q = [T.x + p[0], T.z + p[1]];
+    pz.route = []; pz.pending = null; pz.face = null; pz.myW = { from: q, to: q, t: Date.now() };
+    view.put(myFig()); const f = view.figs.get(myId); if (f) { f.yaw = yaw; f.disp = [...q]; }
+    view.resetCam(true); rebuild(); sendInfo();
+  },
+  watchAt: () => { const T = PLAZA.tables[VT_AT], q = posAt(pz.myW, Date.now()); return { p: [q[0] - T.x, q[1] - T.z], yaw: view.cam.yaw }; },
+  watchOff: () => {
+    if (!pz.watch) return;
+    bubbleStop(); pz.watch = 0; pz.route = []; pz.pending = null; pz.myW = pz.watchW; pz.watchW = null;
+    view.put(myFig()); view.resetCam(true); rebuild(); sendInfo();
   },
   join: () => { if (!pz.link && !pz.full) connect(); },
   goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },

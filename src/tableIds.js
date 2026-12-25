@@ -3,5 +3,6 @@
 //  ⚠️ 숫자를 바꾸지 않기 (다른 사람 PC와 주고받는 값)
 export const vtOf = (n) => 100 + n; // 마을 번호 → 탁구대 번호
 export const isVt = (t) => Number.isInteger(t) && t > 100 && t < 110;
+export const VT_AT = 0; // 쉼터를 관전할 때 걷는 자리로 빌리는 광장 탁구대 (ui/plazaBubble.js)
 export const vtN = (t) => t - 100;
 export const tName = (t) => (isVt(t) ? '마을 탁구 쉼터' : `${t + 1}번 탁구대`);

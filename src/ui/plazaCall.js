@@ -227,7 +227,7 @@ export function renderWho() {
   const me = meShow ? `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${tName(pz.seat.t)}` : '광장'}</small></span></li>` : '';
   // 🏓 경기 중인 선수: 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
   const playRow = (p) => `<li><span class="who"><b>${esc(p.nick)}</b><small>${esc(playText(p))}</small></span>`
-    + (p.t != null && !isVt(p.t) ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
+    + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
   const mainRows = `${me}${shown.map(row).join('')}${playing.map(playRow).join('')}${kimPpl.map(row).join('')}`;
   const html = (mainRows ? `<ul>${mainRows}</ul>` : (q && !hid.length ? `<p>'${esc(whoQ.trim())}'에 맞는 사람이 없어요</p>` : ''))
     + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')

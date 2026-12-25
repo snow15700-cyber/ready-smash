@@ -1184,8 +1184,11 @@ export function createHomeView(canvas, o) {
       return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳에 있어요';
     },
     // 🏓 쉼터 탁구대 (31장): 자리로 걸어가기 · 판·칸 모습 + 서 있는 사람은 탁구대를 봄 · 화면에서 탁구대 자리(px)
-    toSeat(i) { walkTo(...PARK_SEATS[i]); seatTo = i; seatCam = 1.4; }, // 서면 카메라가 내 등 뒤로
+    toSeat(i, now = false) { if (now) { const [x, z] = PARK_SEATS[i]; this.putAt([x, z], faceTable(x, z)); } else walkTo(...PARK_SEATS[i]); seatTo = i; seatCam = now ? 0 : 1.4; }, // 서면 카메라가 내 등 뒤로
     setShelter(s, ids) { shelter?.set(s); ids.forEach((id, i) => { const f = id && others.get('v:' + id); if (f?.out && !f.fresh && !f.moving && !f.walk && Math.hypot(f.x - PARK_SEATS[i][0], f.z - PARK_SEATS[i][1]) < 0.7) f.ty = faceTable(f.x, f.z); }); },
+    // 👀 쉼터 관전 (31장): 지금 카메라 쪽 · 경기장에서 돌아온 자리에 서기
+    camYaw: () => cam.yaw,
+    putAt([x, z], yaw) { const p = out && rules.nearest(x, z); if (!p) return; [st.x, st.z] = p; st.path = []; st.pathId++; st.moving = false; st.yaw = cam.yaw = yaw; out.y = walkY(...p); mark.visible = false; cam.init = false; lookNear(); },
     tableXY() { const v = new THREE.Vector3(PARK_TABLE[0], walkY(...PARK_TABLE) + 0.8, PARK_TABLE[1]).project(camera); return v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 ? [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] : null; },
     toDoor, atShop, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, party: () => party, fight: () => fight, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },
     // 👥 친구 차로 같이 오고 감 (village.md 26-13의 4-2): rideIn 다리에서 운전자를 기다림 → fogIn 앉은 뒤 안개 속에서 시작 → fogGo(-1 걷힘 · 1 짙어짐)

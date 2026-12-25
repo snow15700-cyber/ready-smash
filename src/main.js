@@ -192,7 +192,7 @@ function loop() {
   // ❄️ 겨울 맞이 대단장 창(src/ui/newsWin.js, body.news-cover)도 같이 쉼 — 흐린 배경 + 영상 여러 개 + 3D가 한꺼번에 돌면 약한 노트북 그래픽이 버거움(12/14)
   const bc = document.body.classList;
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
-  if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || bc.contains('home-on'))) { requestAnimationFrame(loop); return; }
+  if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
   // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
@@ -266,7 +266,8 @@ function loop() {
   world.crowd.setShown(!!game || bubbleSeated()); // 관중석은 경기 화면에서만 (경기장 거품에서는 관중석에 앉았을 때만)
   world.crowd.update(world.slowClock(now)); // 관중석 (관중이 없으면 바로 끝남). 💥 스매시 멈춤 동안 느려지는 시계
   plap('관중석', pt);
-  if (!perf) world.render();
+  if (bc.contains('tt-join')) { /* 👀 마을 쉼터 관전에 붙는 중: 경기장만 짓고 그리진 않음 (마을 화면이 덮고 있음, village.md 31장) */ }
+  else if (!perf) world.render();
   else { if (perf.beforeRender(now)) world.render(); perf.afterRender(); }
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {

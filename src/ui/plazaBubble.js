@@ -26,6 +26,7 @@ import { CHEERS, cheerHooks, cheerState, crowdJoin, crowdLeave, pickCheerTeam, s
 import { INTRO, introHooks } from './intro.js';
 import { myId } from './room.js';
 import { $, esc, myNemesis, myNick, world } from './state.js';
+import { VT_AT, isVt, tName } from '../tableIds.js';
 
 const JOIN_WAIT = 6000; // 이 안에 경기 소식(방장)이 안 오면 그만
 const failed = new Map(); // 경기 코드 → 붙기 실패한 시각 (채널에 들락날락하지 않게)
@@ -72,8 +73,10 @@ const cutMe = new THREE.Vector3();
 const myIdRef = () => myId;
 // ───── 걸을 수 있는 범위 (경기장 좌표 네모, src/arenaWalls.js) ─────
 // 광장 좌표 ↔ 경기장 좌표 (그 탁구대가 원점, plaza.js setFrame과 같은 90° 돌림)
-const toA = (t, p) => { const T = PLAZA.tables[t]; return [p[1] - T.z, -(p[0] - T.x)]; };
-const toP = (t, a) => { const T = PLAZA.tables[t]; return [T.x - a[1], T.z + a[0]]; };
+// 🏓 마을 쉼터(번호 100+, village.md 31장)는 광장에 없는 탁구대 → 광장 탁구대 하나의 자리를 빌림 (사람은 plaza.js가 층으로 나눔: 서로 안 보임)
+const at = (t) => (isVt(t) ? VT_AT : t);
+const toA = (t, p) => { const T = PLAZA.tables[at(t)]; return [p[1] - T.z, -(p[0] - T.x)]; };
+const toP = (t, a) => { const T = PLAZA.tables[at(t)]; return [T.x - a[1], T.z + a[0]]; };
 let wallsOf = null, wallsRoot = null;
 function walls() {
   if (!world.arena) return null;
@@ -219,28 +222,29 @@ function start(t, r) {
 function beginIn() {
   bub.phase = 'in';
   pmark('경기장 거품 들어감');
-  bub.q = 0;
-  snapStart(true);
+  bub.q = isVt(bub.t) ? 1 : 0; // 🏓 마을 쉼터: 물결은 마을 화면 쪽 불꽃 고리가 함 (shelterPlay.js) → 바로 경기장
+  if (!isVt(bub.t)) snapStart(true);
   const pl = bub.r.pl;
   const n = names();
   bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
   bub.game.view = 'free';
   setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
-  view.setFrame(bub.t);
+  view.setFrame(at(bub.t));
   view.setCamClamp(camClamp);
   // 원(6m) 안이지만 방(실내 배경) 밖이면 방 안으로 몇 걸음
   const w = walls(), me = bub.mePos && toA(bub.t, bub.mePos);
   if (w && me && !inRect(me, w, 0.2)) bubbleHooks.walk?.(toP(bub.t, [Math.max(w.x0 + 0.6, Math.min(w.x1 - 0.6, me[0])), Math.max(w.z0 + 0.6, Math.min(w.z1 - 0.6, me[1]))]));
-  prep();
+  prep(!isVt(bub.t));
   renderBar();
-  playUI('rare');
+  if (!isVt(bub.t)) playUI('rare');
 }
 function beginOut() {
   if (bub.phase === 'out') return;
   if (bub.phase === 'join') { stop(); return; }
   bub.seated = false;
   view.setCamOff(false);
+  if (isVt(bub.t)) { bub.phase = 'out'; bub.q = 1; renderBar(); return; } // 🏓 경기장은 그대로 두고, 마을이 고리로 덮은 뒤 shelterPlay.js가 stop()
   bub.q = bub.phase === 'in' ? 1 - bub.q : 0; // 들어가던 중이면 그 자리에서 되돌아감
   if (liteWave()) { bub.q = 0; snapStart(false); } // 가벼운 물결: 지금 화면(경기장)을 찍고 처음부터
   bub.phase = 'out';
@@ -326,8 +330,8 @@ function onMsg(m) {
 
 // ───── 물결 (광장 ↔ 경기장) ─────
 let pw = null, aw = null, awRoot = null;
-function prep() {
-  if (!liteWave()) pw = prepWave(world.plaza.root); // 가벼운 물결은 광장 재질을 안 바꿈 (광장은 사진으로)
+function prep(plaza = true) {
+  if (plaza && !liteWave()) pw = prepWave(world.plaza.root); // 가벼운 물결은 광장 재질을 안 바꿈 (광장은 사진으로)
   if (awRoot !== world.arena.root) { awRoot = world.arena.root; aw = prepWave(awRoot); }
 }
 // 경기 시작 전 미리 준비 (12/2): 물결은 처음 한 번 광장·배경 재질을 물결용으로 바꾸는데(prepWave), 그 새 재질의 그림 준비(셰이더)가
@@ -557,7 +561,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
     return;
   }
   if (bub.phase === 'off') lastEnv = plazaEnv; // 광장일 때 하늘·빛 기억 (경기 시작 물결용)
-  const dist = (t) => Math.hypot(me[0] - PLAZA.tables[t].x, me[1] - PLAZA.tables[t].z);
+  const dist = (t) => Math.hypot(me[0] - PLAZA.tables[at(t)].x, me[1] - PLAZA.tables[at(t)].z);
   // 들어가기
   bub.mePos = me;
   if (bub.phase === 'off') {
@@ -581,17 +585,18 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
     return;
   }
   // 물결
+  const vt = isVt(bub.t);
   if (bub.phase === 'in' || bub.phase === 'out') bub.q = Math.min(1, bub.q + dt / WAVE_DUR);
-  const enter = bub.phase !== 'out';
+  const enter = vt || bub.phase !== 'out';
   const q = bub.phase === 'inside' ? 1 : bub.q;
-  drawWave(q, enter, now, plazaEnv, bub.phase === 'in' || bub.phase === 'out');
+  drawWave(q, enter, now, plazaEnv, !vt && (bub.phase === 'in' || bub.phase === 'out'));
   view.setPlazaBits(!(enter && q > 0.3) && !(bub.phase === 'out' && q < 0.7));
   // 원 안에서는 원 안 사람만 보인다 (광장에 있는 사람이 경기장 위에 떠 보이지 않게)
-  const T = PLAZA.tables[bub.t];
+  const T = PLAZA.tables[at(bub.t)];
   view.setFilter((f, p) => Math.hypot(p[0] - T.x, p[1] - T.z) < BUBBLE_OUT + 0.5);
   if (bub.phase === 'in' && bub.q >= 1) { bub.phase = 'inside'; renderBar(); }
   edgeFrame(now, bub.phase === 'inside' && !bub.seated);
-  if (bub.phase === 'out' && bub.q >= 1) { stop(); return; }
+  if (!vt && bub.phase === 'out' && bub.q >= 1) { stop(); return; }
   // 벽 투명 구멍: 카메라와 내 캐릭터 사이를 가리는 경기장 벽·물건은 그 자리만 뚫어서 (관중석에 앉았을 땐 끔)
   if (aw) {
     const mf = view.figs.get(myIdRef()), on = !bub.seated && !!mf && (bub.phase === 'inside' || bub.phase === 'in');
@@ -619,8 +624,8 @@ function renderBar() {
   const n = bub.game ? bub.game.names : names().names;
   const cs = cheerState();
   const result = bub.over ? `<b class="pzb-over">🏆 ${esc(n[bub.over.winner] || '')} 승리!</b>` : '';
-  el.innerHTML = `<div class="pzb-top"><span class="pzb-t">${bub.t + 1}번 탁구대</span><span class="pzb-sc"><em class="t0">${esc(n[0] || 'A팀')}</em> <b>${bub.score[0]} : ${bub.score[1]}</b> <em class="t1">${esc(n[1] || 'B팀')}</em></span><span class="pzb-eye">👀 ${cs.n}명</span>${result}</div>`
-    + `<div class="pzb-row"><button type="button" class="small pzb-seat" data-bub="seat">${bub.seated ? '🚶 일어나기' : '🪑 관중석에 앉기'}</button>`
+  el.innerHTML = `<div class="pzb-top"><span class="pzb-t">${tName(bub.t)}</span><span class="pzb-sc"><em class="t0">${esc(n[0] || 'A팀')}</em> <b>${bub.score[0]} : ${bub.score[1]}</b> <em class="t1">${esc(n[1] || 'B팀')}</em></span><span class="pzb-eye">👀 ${cs.n}명</span>${result}</div>`
+    + `<div class="pzb-row"><button type="button" class="small pzb-seat" data-bub="seat">${bub.seated ? '🚶 일어나기' : '🪑 관중석에 앉기'}</button>${isVt(bub.t) ? '<button type="button" class="small" data-bub="exit">🏘️ 마을로</button>' : ''}`
     + [0, 1].map((t) => `<button type="button" class="small${cs.team === t ? ' on' : ''}" data-team="${t}" data-emoji>${t ? '💙' : '🧡'}</button>`).join('')
     + Object.entries(CHEERS).map(([k, c]) => `<button type="button" class="small" data-cheer="${k}" data-emoji${cs.cool ? ' disabled' : ''}>${c.text.slice(0, 2)}</button>`).join('') + '</div>';
 }
@@ -631,6 +636,7 @@ $('pz-bub').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   if (b.dataset.bub === 'seat') { playUI('click'); setSeated(!bub.seated); return; }
+  if (b.dataset.bub === 'exit') { playUI('click'); bubbleLeave(); return; }
   if (b.dataset.team) { playUI('click'); pickCheerTeam(+b.dataset.team); return; }
   if (b.dataset.cheer) sendCheer(b.dataset.cheer);
 });

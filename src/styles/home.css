@@ -312,6 +312,8 @@ body:has(#home-cover.who-on) #qm { visibility: hidden; } /* ⚡ 빠른 매치 �
 .home-cover.outside:has(.hm-tt .pz-table:not(.hidden)) .hm-help { display: none; }
 .home-cover.tt-go { background: none; animation: none; }
 .home-cover.tt-go > :not(.hm-cv, .hm-tt) { visibility: hidden !important; }
+body.tt-watch #lobby > :not(#plaza-ui), body.tt-watch #plaza-ui > :not(#pz-bub, .pz-chat) { visibility: hidden; } /* 👀 쉼터 관전: 광장 단추는 숨기고 관전 막대·채팅만 */
+body.tt-watch #pz-bub { width: max-content; } body.tt-watch #btn-xmas-snow { display: none; }
 body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 광장 단추·창이 비치지 않게 (경기장만 보임) */
 .tt-ring { position: fixed; z-index: 16; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; box-sizing: content-box; border: 5px solid #fff1b0; box-shadow: 0 0 34px 14px rgba(255,138,53,.9), 0 0 90px 34px rgba(255,90,30,.45), inset 0 0 30px 10px rgba(255,190,80,.85); }
 .hm-near.on + .hm-dance { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 150px); }

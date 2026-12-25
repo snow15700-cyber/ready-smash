@@ -428,19 +428,23 @@ const shelter = createShelterPlay({
     villClose(true); plazaApi.chat?.setHost(null); view.stop(); document.body.classList.remove('home-on');
   },
   back: () => { document.body.classList.add('home-on', 'tt-back'); cover.classList.add('on'); view.start(); plazaApi.join?.(); },
+  // 👀 관전: 마을 채널엔 그대로 있음 (친구 화면엔 탁구대 옆에 서 있는 모습) — 말은 경기장 안 사람끼리
+  onFoot: () => { const w = view?.walkInfo(); return !!w && !w.ride && !w.carried && !w.train && !view.inStore(); },
+  look: () => { closePhoto(); shutShop(); moving = true; cover.classList.add('tt-go'); cover.classList.remove('emo-on', 'ppl-on', 'who-on'); plazaApi.chat?.setHost(null); view.stop(); document.body.classList.remove('home-on', 'tt-join'); document.body.classList.add('tt-watch'); },
+  seen: () => { document.body.classList.remove('tt-back', 'tt-watch', 'tt-join'); document.body.classList.add('home-on'); cover.classList.add('on'); cover.classList.remove('tt-go'); view?.start(); moving = false; plazaApi.chat?.setHost(chatHost()); if (nearK === 'tt') setNear('tt'); },
   done: () => { document.body.classList.remove('tt-back'); cover.classList.remove('tt-go'); moving = false; plazaApi.chat?.setHost(chatHost()); villOpen(); refreshVillage(); if (nearK === 'tt') setNear('tt'); },
 });
 // 광장에서 [가기]: 그 마을 쉼터 탁구대 옆으로 → 빈자리에 서기 (그 마을에 내 땅이 있으면 내 집 주인으로, 없으면 걷기만)
 async function toShelter(t) {
   const n = vtN(t);
-  if (inHome) { if (outNow() && spot?.n === n) shelter.sit(); return; }
+  if (inHome) { if (outNow() && spot?.n === n) { if (plazaApi.table(t).busy) shelter.watch(); else shelter.sit(); } return; }
   if (moving || trip) return;
   const why = busyWhy(); if (why) { hud.toast(why, 2200); return; }
   const since = performance.now();
   if (account.loggedIn && !account.home) await loadHome().catch(() => {});
   const plan = account.loggedIn && account.home?.lot && pickIn(n, account.home.lot, claims()) ? HOUSE_PLANS.find((p) => p.id === account.home.house) : null;
   await go(plan || HOUSE_PLANS[0], plan ? 'own' : 'walk', { since, n, at: PARK_BY });
-  if (inHome && !moving && spot?.n === n) shelter.sit();
+  if (inHome && !moving && spot?.n === n && !plazaApi.table(t).busy) shelter.sit(); // 경기 중이면 가까이 온 것만으로 관전이 시작됨
 }
 function useNear(k = nearK) {
   if (view?.inStore()) { if (k) storeInfo(k)?.go(); return; }
@@ -1737,16 +1741,16 @@ registerAddon({
   key: 'hm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 내 집에 있음
   state: () => (inHome ? (mode === 'model' || mode === 'walk' ? 2 : mode === 'visit' ? 3 : 1) : null), // 1 = 내 집 · 2 = 🏡 모델 하우스 구경 · 3 = 🚪 친구 집에 놀러 감
   clean: (v) => (v === 1 || v === 2 || v === 3 ? v : null),
-  away: (p) => !!p.hm || inTrip.has(p.id), // 광장에서 그 사람 캐릭터를 안 그림
-  whoRow: (p) => (p.hm === 1 ? homeRow(p)
+  away: (p) => (plazaApi.watching?.() ? p.wt !== plazaApi.watching() : !!p.hm || inTrip.has(p.id)), // 👀 쉼터 경기장 안에선 같이 보는 사람만 // 광장에서 그 사람 캐릭터를 안 그림
+  whoRow: (p) => (p.wt ? { where: '👀 마을 탁구 쉼터에서 관전 중' } : p.hm === 1 ? homeRow(p)
     : p.vo ? { where: VO[p.vo] } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit, toVillage,
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => enter(true)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 차 타고 마을로 (12/23 사용자, 26장) · 집이 없으면 기본 로드스터로
-  takesOver: () => !!trip, noWalk: () => !!trip,
+  takesOver: () => !!trip, noWalk: () => !!trip || shelter.joining,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
     cutAt = performance.now(); rideAsk.cancel(); trip?.cut();
     if (!inHome) return;
-    shutShop();
+    shelter.cut(); shutShop();
     const b = backTicket();
     leave(true, true); backTo = b;
   },
@@ -1772,6 +1776,8 @@ registerAddon({ id: 'homeDoorRule', key: 'hdr', state: () => (inHome && mode ===
 registerAddon({ id: 'homeSpot', key: 'vl', state: () => (inHome && mode === 'own' ? spotKey(spot) : null), clean: cleanSpot });
 // 🏘️ 마을 바깥에 나와 있음 (⚠️ 칸 이름 'vo' 바꾸지 않기)
 registerAddon({ id: 'homeOut', key: 'vo', state: () => (inHome && vill ? (view?.inStore() ? 2 : 1) : null), clean: (v) => (v === 1 || v === 2 ? v : null) }); // 1 마을 · 2 가구점 안
+// 👀 쉼터 경기를 관전 중 (⚠️ 칸 이름 'wt' 바꾸지 않기): 그 탁구대 번호 — 같은 번호끼리만 경기장 안에서 서로 보임
+registerAddon({ id: 'shelterWatch', key: 'wt', state: () => plazaApi.watching?.() || null, clean: (v) => (isVt(v) ? v : null) });
 // 👥 광장 사람 목록에서 '🏠 집에 있음' 줄 — 문 규칙대로 버튼 (초대받았으면 5분 동안 잠금·두드리기 없이)
 function homeRow(p) {
   const at = p.vo ? VO[p.vo] : '🏠 집에 있음';
@@ -1782,4 +1788,4 @@ function homeRow(p) {
   return { where: inv && d !== 1 ? `${at} · 📩 초대받음` : at, btn: '🚪 놀러 가기', go: () => visitFriend(p) };
 }
 
-export const homeDebug = { rideAsk, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { rideAsk, shelter, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };

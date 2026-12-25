@@ -73,7 +73,7 @@ export const SPOTS = {
 };
 // 🏓 쉼터 탁구대 가운데 (쉼터 틀 [x, z] = spots.js가 짓는 자리 · 마을 좌표 = 다가가면 단추, 31장)
 export const PARK_TT = [-2.7, 0.3];
-const parkAt = (lx, lz) => { const s = SPOTS.park, c = Math.cos(s.rot), n = Math.sin(s.rot), x = PARK_TT[0] + lx, z = PARK_TT[1] + lz; return [s.x + x * c + z * n, s.z - x * n + z * c]; };
+export const parkAt = (lx, lz) => { const s = SPOTS.park, c = Math.cos(s.rot), n = Math.sin(s.rot), x = PARK_TT[0] + lx, z = PARK_TT[1] + lz; return [s.x + x * c + z * n, s.z - x * n + z * c]; };
 export const PARK_TABLE = parkAt(0, 0), PARK_BY = parkAt(0, 1.7); // 가운데 · 옆 (광장에서 바로 올 때 서는 곳)
 export const PARK_SEATS = [[-2.12, -0.5], [-2.12, 0.5], [2.12, 0.5], [2.12, -0.5]].map(([x, z]) => parkAt(x, z)); // 자리 4칸: 0·1 = A팀, 2·3 = B팀 (광장 탁구대 arena-plaza.js와 같은 차례·거리)
 export const parkIn = (x, z) => { const s = SPOTS.park, dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), n = Math.sin(s.rot); return [dx * c - dz * n - PARK_TT[0], dx * n + dz * c - PARK_TT[1]]; }; // 마을 → 탁구대 기준 [x, z]
