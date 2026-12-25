@@ -18,7 +18,7 @@ export function cmCoins(secs, car, mode = 'normal', boost = 0) {
 }
 
 // 52 🚗 차·반려동물 (2-2, 값은 원래의 절반) — 서버 supabase/52_commute_garage.sql · 83_xmas_commute.sql과 같게
-export const CM_GACHA = 25, CM_REFUND = 10;
+export const CM_GACHA = 200, CM_REFUND = 10;
 export const CM_BASE_PETS = ['corgi', 'cat', 'hamster', 'rabbit', 'parrot', 'turtle'];   // 원래 6마리 ('동물 농장' 기준)
 export const CM_PETS = [...CM_BASE_PETS, 'rudolph'];                                     // + 🎄 83: 반려동물 루돌프
 // 조건 달성 할인가 / 바로 입양가 — 조건은 서버가 쌓은 기록 st로
