@@ -15,4 +15,5 @@
 @import './styles/ctaTactile.css'; /* 🔘 ?cta=tactile 주요 CTA 입체 눌림감 비교 */
 @import './styles/quietHud.css'; /* 🌙 조용한 HUD — 광장·마을 PC (html.quiet-hud일 때만) */
 @import './styles/quietWin.css'; /* 🌙 조용한 창 — 광장·마을에서 여는 창들 (html.quiet-hud일 때만) */
+@import './styles/quietMatch.css'; /* 🌙 조용한 경기 화면 (html.quiet-hud일 때만) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

@@ -111,7 +111,7 @@ export function initQuickChat(deps) {
   }
   function render(k) {
     const cat = CATS.find((c) => c.k === k);
-    const quiet = document.documentElement.classList.contains('quiet-hud') && !inMatch(); // 🌙 조용한 화면: 그림 없이 이름만
+    const quiet = document.documentElement.classList.contains('quiet-hud'); // 🌙 조용한 화면: 그림 없이 이름만
     const bare = (t) => (quiet ? String(t).replace(/^[^가-힣\w'"]+/, '') : t);
     let head = quiet ? cat.name : cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
     items = [];

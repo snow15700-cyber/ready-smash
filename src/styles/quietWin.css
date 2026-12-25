@@ -223,25 +223,25 @@ html.quiet-hud:not(#q) {
   .pz-bub button.small.on { background: var(--qh-c); color: var(--qw-ink); }
 
   /* ── 채팅 줄: 그림 단추 대신 글자 ── */
-  :is(#lobby, .home-cover) .pz-qbar { gap: 22px; padding: 6px 14px; background: none; border: 0; box-shadow: none; }
-  :is(#lobby, .home-cover) .pz-qbar button.qk { height: auto; min-width: 0; padding: 4px 0; gap: 6px; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c); font: 500 19px/1.4 var(--font-ui); text-shadow: var(--qh-sh); white-space: nowrap; }
-  :is(#lobby, .home-cover) .pz-qbar button.qk b { position: static; font: inherit; color: var(--qh-gold); }
-  :is(#lobby, .home-cover) .pz-qbar button.qk[data-qk] > :is(span, em) { display: none; }
-  :is(#lobby, .home-cover) .pz-qbar button.qk[data-qk]::before { content: attr(title); order: 1; }
-  :is(#lobby, .home-cover) .pz-qbar button.qk:hover:not(:disabled) { background: none; color: #fff3d8; }
-  :is(#lobby, .home-cover) .pz-qbar button.qk.on { background: none; color: #fff3d8; box-shadow: inset 0 -2px var(--qh-gold); }
-  :is(#lobby, .home-cover) .pz-qbar button.qk.hear { box-shadow: none; color: var(--qh-gold); }
-  :is(#lobby, .home-cover) .pz-qlist { width: 380px; padding: 16px 20px; box-sizing: border-box; background: var(--qw-pop); }
-  :is(#lobby, .home-cover) .pz-qlist .qh { padding: 0 0 6px; font: 600 18px var(--font-ui); color: var(--qh-c); }
-  :is(#lobby, .home-cover) .pz-qlist .qh > b { display: none; }
-  :is(#lobby, .home-cover) .pz-qlist .qs { font-size: 15px; font-weight: 400; color: var(--qw-dim); }
-  :is(#lobby, .home-cover) .pz-qlist .qto { font: 400 15px var(--font-ui); color: var(--qh-gold); }
-  :is(#lobby, .home-cover) .pz-phrases.pz-qlist button.ql { gap: 12px; padding: 6px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c); font: 400 18px/1.4 var(--font-ui); }
-  :is(#lobby, .home-cover) .pz-phrases.pz-qlist button.ql:hover:not(:disabled) { background: none; color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
-  :is(#lobby, .home-cover) .pz-qlist button.ql > b { min-width: 14px; height: auto; background: none; font: 500 18px/1.4 var(--font-ui); color: var(--qh-gold); }
-  :is(#lobby, .home-cover) .pz-qlist button.ql > i { font: 400 14px var(--font-ui); color: var(--qw-dim); }
-  :is(#lobby, .home-cover) .pz-phrases.pz-qlist button.ql.off { color: #9d9189; }
-  :is(#lobby, .home-cover) .pz-qlist :is(.qmsg, .qtip) { margin: 6px 0 0; font-size: 14px; color: var(--qw-dim); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar { gap: 22px; padding: 6px 14px; background: none; border: 0; box-shadow: none; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk { height: auto; min-width: 0; padding: 4px 0; gap: 6px; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c); font: 500 19px/1.4 var(--font-ui); text-shadow: var(--qh-sh); white-space: nowrap; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk b { position: static; font: inherit; color: var(--qh-gold); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk[data-qk] > :is(span, em) { display: none; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk[data-qk]::before { content: attr(title); order: 1; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk:hover:not(:disabled) { background: none; color: #fff3d8; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk.on { background: none; color: #fff3d8; box-shadow: inset 0 -2px var(--qh-gold); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qbar button.qk.hear { box-shadow: none; color: var(--qh-gold); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist { width: 380px; padding: 16px 20px; box-sizing: border-box; background: var(--qw-pop); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist .qh { padding: 0 0 6px; font: 600 18px var(--font-ui); color: var(--qh-c); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist .qh > b { display: none; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist .qs { font-size: 15px; font-weight: 400; color: var(--qw-dim); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist .qto { font: 400 15px var(--font-ui); color: var(--qh-gold); }
+  :is(#lobby, .home-cover, #qc-match) .pz-phrases.pz-qlist button.ql { gap: 12px; padding: 6px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c); font: 400 18px/1.4 var(--font-ui); }
+  :is(#lobby, .home-cover, #qc-match) .pz-phrases.pz-qlist button.ql:hover:not(:disabled) { background: none; color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist button.ql > b { min-width: 14px; height: auto; background: none; font: 500 18px/1.4 var(--font-ui); color: var(--qh-gold); }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist button.ql > i { font: 400 14px var(--font-ui); color: var(--qw-dim); }
+  :is(#lobby, .home-cover, #qc-match) .pz-phrases.pz-qlist button.ql.off { color: #9d9189; }
+  :is(#lobby, .home-cover, #qc-match) .pz-qlist :is(.qmsg, .qtip) { font-family: var(--font-ui); margin: 6px 0 0; font-size: 14px; color: var(--qw-dim); }
 
   /* ── '같이 하자'에 답하는 단추 ── */
   .pz-callpop { background: none; box-shadow: none; border-radius: 0; }
