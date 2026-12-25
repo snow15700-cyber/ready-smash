@@ -1,13 +1,6 @@
-// 🚗 '강화하시고, 출발!' 3박자 타격감 강화 연출 엔진 (건너뛰기 없음 · 무음 가독 · PointLight 0개 · InstancedMesh 1회 그리기)
-//  - 1. 대기 단계: 딤 0→0.55 · 진동 점진 증가 + 상승 · 외곽→중심 15입자 수렴
-//  - 2. 임팩트 정지 (120ms): 정지 + 흰 플래시 (성공 시 이 순간 새 단계 차로 교체)
-//  - 3. 결과 단계:
-//       성공 = 셰이크 250ms(≈8px) + 방사형 40입자 폭발 + scale 1→1.35→1.0 탄성 복귀
-//       방어 = 수평 셰이크 180ms + 푸른 방패 번쩍 + 20파편 튕김
-//       실패 = 짧은 숫자 룰렛(3강↑) → 수평 셰이크 180ms(≈4px) + 채도↓ 400ms 후 복구
-//       찌그러짐(3↓) = 짧은 숫자 룰렛 → 강한 셰이크 400ms(≈14px) + 회색 파편 30개 낙하 + 채도↓ 400ms 후 복구
+// 🚗 '강화하시고, 출발!' 3박자 타격감 + 5강↑ 급암전·하늘 변화·에너지 파장 연출 엔진
+//  - 건너뛰기 없음 · 무음 가독 · PointLight 0개 · InstancedMesh 1회 그리기 · 조용한 모양(이모지 없는 짧은 문구)
 import * as THREE from 'three';
-import { tierOfLevel } from './levels.js';
 import { DENT_DROP, ENHANCE_TABLE } from './rules.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -52,8 +45,9 @@ const LAND_DUR = {
   10: 0.98, 11: 1.02, 12: 1.10,
 };
 
-const TIER_GLOW_HEX = { 1: 0xd99252, 2: 0xdbeafe, 3: 0xf5c542, 4: 0x67e8f9 };
-const OK_COLORS = [0xfacc15, 0xfef08a, 0xffffff, 0x38bdf8, 0xf97316];
+const TIER_GLOW_HEX = { 1: 0xd99252, 2: 0xdbeafe, 3: 0xffd48a, 4: 0x67e8f9 };
+const TIER_SKY = { 1: 'none', 2: 'silver', 3: 'gold', 4: 'platinum' };
+const OK_COLORS = [0xffd48a, 0xfef08a, 0xefe0c2, 0x67e8f9, 0xf59e0b];
 const DEBRIS_COLORS = [0x334155, 0x475569, 0x64748b, 0x94a3b8];
 const PROTECT_COLORS = [0x38bdf8, 0x7dd3fc, 0xe0f2fe, 0xffffff];
 
@@ -129,12 +123,12 @@ function drawChallengeBanner(canvas, text, color) {
   const g = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   g.clearRect(0, 0, w, h);
-  g.fillStyle = 'rgba(15, 23, 42, 0.92)';
-  g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 20); g.fill();
-  g.lineWidth = 5; g.strokeStyle = color; g.stroke();
-  g.font = 'bold 42px Pretendard, system-ui, sans-serif';
+  g.fillStyle = 'rgba(30, 24, 45, 0.94)';
+  g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 10); g.fill();
+  g.lineWidth = 3.5; g.strokeStyle = color; g.stroke();
+  g.font = '700 38px Pretendard, system-ui, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#f8fafc';
+  g.fillStyle = '#efe0c2';
   g.fillText(text, w / 2, h / 2 + 2);
 }
 
@@ -155,29 +149,82 @@ export function createForgeFx(scene, padCenter) {
   root.position.set(padCenter.x, padCenter.y, padCenter.z);
   scene.add(root);
 
-  // 1) 바닥 빛 원판 + 충격파 링 (과한 빛기둥 제거)
+  // 1) 바닥 빛 원판 + 에너지 파장 링 2겹 + 반구형 에너지 돔 (성공 시 38m까지 퍼지며 암전을 밀어냄)
   const floorDisc = new THREE.Mesh(
     geo(new THREE.PlaneGeometry(8.0, 8.0)),
-    mat(new THREE.MeshBasicMaterial({ map: glowTex, color: 0xf5c542, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
+    mat(new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffd48a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   );
   floorDisc.rotation.x = -Math.PI / 2;
   floorDisc.position.y = 0.03;
   root.add(floorDisc);
 
   const waveRing = new THREE.Mesh(
-    geo(new THREE.RingGeometry(2.82, 3.12, 44)),
+    geo(new THREE.RingGeometry(2.65, 3.15, 48)),
     mat(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })),
   );
   waveRing.rotation.x = -Math.PI / 2;
   waveRing.position.y = 0.05;
+  waveRing.frustumCulled = false;
   root.add(waveRing);
+
+  const waveRing2 = new THREE.Mesh(
+    geo(new THREE.RingGeometry(2.75, 3.10, 48)),
+    mat(new THREE.MeshBasicMaterial({ color: 0xffd48a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })),
+  );
+  waveRing2.rotation.x = -Math.PI / 2;
+  waveRing2.position.y = 0.06;
+  waveRing2.frustumCulled = false;
+  waveRing2.visible = false;
+  root.add(waveRing2);
+
+  const domeUniforms = {
+    uCol: { value: new THREE.Color(0xffd48a) },
+    uOp: { value: 0 },
+  };
+  const energyDomeMat = mat(new THREE.ShaderMaterial({
+    uniforms: domeUniforms,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vNormW;
+      varying vec3 vViewW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vNormW = normalize(mat3(modelMatrix) * normal);
+        vViewW = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uCol;
+      uniform float uOp;
+      varying vec3 vNormW;
+      varying vec3 vViewW;
+      void main() {
+        float fres = pow(1.0 - abs(dot(normalize(vNormW), normalize(vViewW))), 1.7);
+        float alpha = (0.14 + fres * 0.86) * uOp;
+        gl_FragColor = vec4(uCol, alpha);
+      }
+    `,
+  }));
+  energyDomeMat.color = domeUniforms.uCol.value;
+  const energyDome = new THREE.Mesh(
+    geo(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.52)),
+    energyDomeMat,
+  );
+  energyDome.position.y = -0.1;
+  energyDome.frustumCulled = false;
+  energyDome.visible = false;
+  root.add(energyDome);
 
   // 2) 얇은 회전 궤도 링 (2~4단계 1/2/3겹)
   const rings = [];
   const ringConfigs = [
     { r: 3.15, tube: 0.052, col: 0x38e8ff, tiltX: Math.PI / 2 },
-    { r: 3.62, tube: 0.048, col: 0xf5c542, tiltX: Math.PI / 2 + 0.42 },
-    { r: 4.05, tube: 0.045, col: 0xf8fafc, tiltX: Math.PI / 2 - 0.52 },
+    { r: 3.62, tube: 0.048, col: 0xffd48a, tiltX: Math.PI / 2 + 0.42 },
+    { r: 4.05, tube: 0.045, col: 0xfef3d8, tiltX: Math.PI / 2 - 0.52 },
   ];
   for (const rc of ringConfigs) {
     const rm = mat(new THREE.MeshBasicMaterial({ color: rc.col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -189,7 +236,7 @@ export function createForgeFx(scene, padCenter) {
     rings.push({ mesh, mat: rm, baseTiltX: rc.tiltX });
   }
 
-  // 3) 보호권 반투명 돔 방패
+  // 3) 보호권 반투명 돔 방패 (NormalBlending으로 낮·저녁에도 선명한 하늘색)
   const shieldGroup = new THREE.Group();
   shieldGroup.position.y = 1.2;
   const shieldShellMat = mat(new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
@@ -277,6 +324,12 @@ export function createForgeFx(scene, padCenter) {
     floorDisc.material.opacity = 0;
     waveRing.material.opacity = 0;
     waveRing.scale.setScalar(1);
+    waveRing2.visible = false;
+    waveRing2.material.opacity = 0;
+    waveRing2.scale.setScalar(1);
+    energyDome.visible = false;
+    domeUniforms.uOp.value = 0;
+    energyDome.scale.setScalar(1);
     for (const r of rings) { r.mesh.visible = false; r.mat.opacity = 0; }
     shieldGroup.visible = false;
     shieldShellMat.opacity = 0;
@@ -290,7 +343,7 @@ export function createForgeFx(scene, padCenter) {
   }
 
   return {
-    root, floorDisc, waveRing, rings, shieldGroup, shieldShellMat, shieldWireMat,
+    root, floorDisc, waveRing, waveRing2, energyDome, domeUniforms, rings, shieldGroup, shieldShellMat, shieldWireMat,
     pInst, pMat, carFlash, carFlashMat, banner,
     setBanner, hideAllParticles, setParticle, flushParticles, reset,
     dispose() {
@@ -308,6 +361,7 @@ export function createForgeFx(scene, padCenter) {
 export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, spectatorView, plan, t }) {
   const { tier, fromLv, targetLv, res, chargeDur, hitstopDur, revealStart, shockDur, rollDur, dropLandAt, totalDur, maxDropLv, useShield } = plan;
   const tierHex = TIER_GLOW_HEX[tier];
+  const baseSkyTheme = TIER_SKY[tier];
   const done = t >= totalDur;
 
   const startDented = Boolean(res.recovered ? true : res.protected ? res.dented : (res.dented && !res.becameDented));
@@ -331,9 +385,13 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
   let drive = false;
   let boost = false;
   let dimAmt = 0;
+  let blackout = 0;
+  let skyTheme = baseSkyTheme;
+  let skyPulse = 0;
   let desatAmt = 0;
   let flashAmt = 0;
   let rimHex = null;
+  let waveRadius = -1;
   let crowdMood = 'watch';
   const crowdCount = tier >= 4 ? 12 : tier >= 3 ? 9 : tier >= 2 ? 6 : 4;
 
@@ -351,39 +409,49 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
   };
 
   if (t < chargeDur) {
-    // ── 1. 대기 단계: 딤 0→0.55 · 진동 점진 증가 + 상승 · 외곽→중심 15입자 수렴
+    // ── 1. 대기 단계: (5강↑ 0.18s 급암전 + 등급별 하늘 변화) · 진동 증가 + 상승 · 15입자 수렴
     const p = clamp(t / chargeDur);
-    dimAmt = easeOutQuad(p) * 0.55;
+    if (tier >= 2) {
+      blackout = easeOutCubic(clamp(t / 0.18));
+      skyTheme = baseSkyTheme;
+      skyPulse = tier >= 3
+        ? (0.4 + 0.6 * Math.max(0, Math.sin(p * Math.PI * (tier + 2)))) * clamp((p - 0.3) / 0.7)
+        : 0;
+      dimAmt = blackout * 0.55;
+    } else {
+      skyTheme = 'none';
+      blackout = 0;
+      dimAmt = easeOutQuad(p) * 0.28;
+    }
     drive = true;
     boost = fromLv >= 9 && p > 0.35;
     crowdMood = p > 0.62 ? 'tense' : 'watch';
     hud.phase = p > 0.72 ? 'charge_peak' : 'charge';
 
     if (tier >= 3) {
-      fx.setBanner(`🔥 ${fromLv}→${targetLv}강`, tier === 4 ? '#67e8f9' : '#f5c542');
+      fx.setBanner(`${fromLv} → ${targetLv}강 도전`, tier === 4 ? '#67e8f9' : '#ffd48a');
       fx.banner.position.y = 4.35 + maxLift * 0.5 + Math.sin(t * 5) * 0.06;
     } else {
       fx.setBanner(null);
     }
 
-    // 점진 증가하는 좌우 진동 (2px→8px 느낌) + 중간 리듬 맥동
     const pulse = tier >= 2 ? 1 + 0.25 * Math.max(0, Math.sin(p * Math.PI * (tier + 1))) : 1;
     const vibAmp = (0.024 + (p ** 1.8) * 0.11) * (0.85 + tier * 0.08) * pulse;
     shakeX = Math.sin(t * (28 + p * 38)) * vibAmp;
     shakeY = Math.cos(t * (22 + p * 26)) * vibAmp * 0.25;
     lift = easeInOut(p) * maxLift;
-    // 초반만 살짝 회전 후 마지막 25%에서 정면 3/4 각도로 정렬
     const spinAmt = tier >= 4 ? Math.PI * 2 : tier >= 3 ? Math.PI * 0.45 : 0;
     if (spinAmt > 0 && p < 0.75) rotY = baseRotY + easeInOut(p / 0.75) * spinAmt;
     else rotY = baseRotY + spinAmt;
 
-    // 바닥 빛 + 얇은 회전 궤도 링
     fx.floorDisc.material.color.setHex(tierHex);
-    fx.floorDisc.material.opacity = 0.14 + p * 0.34;
+    fx.floorDisc.material.opacity = 0.16 + p * 0.34;
     fx.waveRing.material.opacity = 0;
+    fx.waveRing2.visible = false;
+    fx.energyDome.visible = false;
     fx.carFlash.visible = false;
     fx.carFlashMat.opacity = 0;
-    rimHex = p > 0.55 ? tierHex : null;
+    rimHex = p > 0.25 && tier >= 2 ? tierHex : p > 0.55 ? tierHex : null;
 
     const activeRings = tier >= 4 ? 3 : tier === 3 ? 2 : tier === 2 ? 1 : 0;
     for (let i = 0; i < fx.rings.length; i++) {
@@ -392,7 +460,7 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
       if (r.mesh.visible) {
         const rp = clamp((p - (0.10 + i * 0.08)) / 0.28);
         const implode = p > 0.78 ? 1 - easeInOut((p - 0.78) / 0.20) * 0.58 : 1;
-        r.mat.opacity = rp * (tier === 4 ? 0.80 : 0.62);
+        r.mat.opacity = rp * (tier === 4 ? 0.85 : 0.68);
         r.mesh.scale.setScalar((0.82 + rp * 0.25) * implode);
         r.mesh.rotation.x = r.baseTiltX + Math.sin(t * (1.5 + i * 0.4)) * 0.14;
         r.mesh.rotation.z = t * (i % 2 === 0 ? 1.8 : -2.2) * (1 + p * 2.4);
@@ -400,19 +468,17 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
       }
     }
 
-    // 보호권 돔
     fx.shieldGroup.visible = useShield && p > 0.12;
     if (fx.shieldGroup.visible) {
       const sp = clamp((p - 0.12) / 0.24);
-      fx.shieldShellMat.color.setHex(0x38bdf8);
-      fx.shieldShellMat.opacity = sp * (0.10 + 0.04 * Math.sin(t * 7));
-      fx.shieldWireMat.opacity = sp * 0.34;
+      fx.shieldShellMat.color.setHex(0x0ea5e9);
+      fx.shieldShellMat.opacity = sp * (0.12 + 0.04 * Math.sin(t * 7));
+      fx.shieldWireMat.opacity = sp * 0.36;
       fx.shieldGroup.rotation.y = t * 0.55;
       fx.shieldGroup.position.y = 1.2 + lift;
     }
 
-    // 외곽에서 중심으로 수렴하는 15개 입자 (0..14 사용, 15..39 숨김)
-    fx.pMat.opacity = 0.92;
+    fx.pMat.opacity = 0.95;
     fx.hideAllParticles();
     const centerY = 1.05 + lift;
     for (let i = 0; i < 15; i++) {
@@ -424,14 +490,16 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
       const y0 = 0.55 + hash(i, 4) * 3.1;
       const py = y0 + (centerY - y0) * inK;
       const s = (1.15 + p * 0.55) * (1 - inK * 0.65) * Math.min(1, u * 5);
-      const colHex = i % 3 === 0 ? 0xffffff : i % 2 === 0 ? tierHex : 0xfacc15;
+      const colHex = i % 3 === 0 ? 0xffffff : i % 2 === 0 ? tierHex : 0xffd48a;
       fx.setParticle(i, Math.cos(ang) * r, py, Math.sin(ang) * r, t * 4 + i, t * 3, 0, s, s, s, colHex);
     }
     fx.flushParticles();
   } else if (t < revealStart) {
-    // ── 2. 임팩트 정지 (120ms): 진동·입자 정지 + 흰색 플래시 오버레이
+    // ── 2. 임팩트 정지 (120ms): 정지 + 흰 플래시 (이 순간 성공 모델로 교체)
     const hk = clamp((t - chargeDur) / hitstopDur);
     hud.phase = 'hitstop';
+    blackout = tier >= 2 ? 1 : 0;
+    skyTheme = baseSkyTheme;
     dimAmt = 0.55;
     flashAmt = 1 - hk * 0.65;
     lift = maxLift;
@@ -441,7 +509,6 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
     crowdMood = 'tense';
     rimHex = 0xffffff;
 
-    // 흰 플래시 한가운데서 성공 모델로 교체 (1프레임 멈칫 은폐)
     if (res.ok && hk >= 0.45) {
       swapLv = res.toLv;
       swapDented = false;
@@ -454,6 +521,8 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
     fx.floorDisc.material.color.setHex(0xffffff);
     fx.floorDisc.material.opacity = 0.45 * flashAmt;
     fx.waveRing.material.opacity = 0;
+    fx.waveRing2.visible = false;
+    fx.energyDome.visible = false;
     fx.carFlash.visible = true;
     fx.carFlash.position.y = 1.2 + lift;
     fx.carFlash.scale.setScalar(7.2 + hk * 1.4);
@@ -465,29 +534,35 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
     for (const r of fx.rings) r.mesh.visible = false;
     fx.carFlash.visible = false;
     fx.carFlashMat.opacity = 0;
+    fx.waveRing2.visible = false;
+    fx.energyDome.visible = false;
 
     if (res.ok) {
-      // 🎉 [성공]: 셰이크 250ms(≈8px) + 방사형 40입자 폭발 + scale 1→1.35→1.0 탄성 복귀
+      // [성공]: 2겹 에너지 파장(38m까지 확산하며 암전 밀어내기) + 파도타기 환호 + 셰이크 250ms + 40입자 + 탄성 1→1.35→1.0
       swapLv = res.toLv;
       swapDented = false;
       crowdMood = 'cheer';
       hud.phase = 'result_ok';
       drive = res.toLv >= 13;
       boost = res.toLv >= 13;
-      rimHex = res.toLv >= 11 ? 0x67e8f9 : 0xfacc15;
-      dimAmt = Math.max(0, 0.55 * (1 - resPhase / 0.35));
+      const waveCol = res.toLv >= 11 ? 0x67e8f9 : 0xffd48a;
+      rimHex = waveCol;
 
-      // 착지 (0.22초)
+      // 2겹 에너지 파장 (0..0.85s → 2.5m..36m)
+      const waveK = clamp(resPhase / 0.85);
+      waveRadius = 2.5 + easeOutCubic(waveK) * 33.5;
+      blackout = tier >= 2 ? Math.max(0, 1 - easeOutQuad(clamp(resPhase / 0.72))) : 0;
+      skyTheme = baseSkyTheme;
+      dimAmt = Math.max(0, 0.55 * (1 - resPhase / 0.42));
+
       lift = maxLift * (1 - easeOutCubic(clamp(resPhase / 0.22)));
 
-      // 화면 셰이크 250ms (강도 ≈8px)
       if (resPhase < 0.25) {
         const amp = 0.24 * ((1 - resPhase / 0.25) ** 2);
         camShakeX = Math.sin(resPhase * 115) * amp;
         camShakeY = Math.cos(resPhase * 145) * amp * 0.7;
       }
 
-      // 탄성 scale 1 → 1.35 → 0.94 → 1.0 (0.48초)
       let s = 1;
       if (resPhase < 0.11) s = 1 + 0.35 * easeOutCubic(resPhase / 0.11);
       else if (resPhase < 0.27) s = 1.35 - 0.41 * easeInOut((resPhase - 0.11) / 0.16);
@@ -497,15 +572,31 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
       }
       carSx = carSy = carSz = s;
 
-      // 바닥 빛 + 충격파 링
-      const wk = clamp(resPhase / 0.75);
-      fx.floorDisc.material.color.setHex(0xfacc15);
+      fx.floorDisc.material.color.setHex(waveCol);
       fx.floorDisc.material.opacity = Math.max(0, 0.42 * (1 - resPhase / 1.1));
-      fx.waveRing.material.color.setHex(0xfef08a);
-      fx.waveRing.scale.setScalar(1 + easeOutCubic(wk) * 3.0);
-      fx.waveRing.material.opacity = Math.max(0, 0.58 * (1 - wk));
 
-      // 방사형 40입자 폭발
+      fx.waveRing.material.color.setHex(waveCol);
+      fx.waveRing.scale.setScalar(waveRadius / 3.0);
+      fx.waveRing.material.opacity = Math.max(0, 0.90 * (1 - waveK));
+
+      fx.energyDome.visible = resPhase < 0.88;
+      if (fx.energyDome.visible) {
+        fx.domeUniforms.uCol.value.setHex(waveCol);
+        fx.energyDome.scale.setScalar(waveRadius);
+        fx.domeUniforms.uOp.value = Math.max(0, 0.72 * (1 - waveK));
+      }
+
+      // 13강 전용 2차 금빛 잔파장 (+0.25s)
+      if (res.toLv === 13 && resPhase >= 0.25) {
+        const wk2 = clamp((resPhase - 0.25) / 0.70);
+        fx.waveRing2.visible = wk2 < 1;
+        if (fx.waveRing2.visible) {
+          fx.waveRing2.material.color.setHex(0xffd48a);
+          fx.waveRing2.scale.setScalar((2.5 + easeOutCubic(wk2) * 32) / 3.0);
+          fx.waveRing2.material.opacity = Math.max(0, 0.62 * (1 - wk2));
+        }
+      }
+
       const pk = clamp(resPhase / 1.05);
       fx.pMat.opacity = Math.max(0, 1 - pk);
       if (resPhase < 1.05) {
@@ -527,18 +618,20 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
 
       hud.impact = {
         kind: 'ok',
-        text: res.toLv === 13 ? '👑 13강!' : '+1 강화!',
-        sub: res.recovered ? '✨ 복구!' : `${res.toLv}강`,
+        text: res.toLv === 13 ? '13강 달성!' : '+1 강화!',
+        sub: res.recovered ? '복구 완료' : `${res.toLv}강`,
       };
     } else if (res.protected) {
-      // 🛡️ 보호권 방어: 수평 셰이크 180ms + 푸른 방패 번쩍 + 20파편 튕김
+      // [보호권 방어]: 부드러운 암전 해제(0.6s) + 하늘색 방패 + 20파편 튕김 + 수평 셰이크 180ms
       swapLv = fromLv;
       swapDented = Boolean(res.dented);
       crowdMood = 'watch';
       hud.phase = 'result_protect';
       hud.shieldState = 'block';
       rimHex = 0x38bdf8;
-      dimAmt = Math.max(0, 0.55 * (1 - resPhase / 0.35));
+      blackout = tier >= 2 ? Math.max(0, 1 - easeInOut(clamp(resPhase / 0.60))) : 0;
+      skyTheme = baseSkyTheme;
+      dimAmt = Math.max(0, 0.55 * (1 - resPhase / 0.45));
       lift = maxLift * (1 - easeOutCubic(clamp(resPhase / 0.22)));
 
       if (resPhase < 0.18) {
@@ -548,8 +641,8 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
       const sk = clamp(resPhase / 0.9);
       fx.shieldGroup.visible = resPhase < 0.95;
       fx.shieldGroup.position.y = 1.2 + lift;
-      fx.shieldShellMat.color.setHex(resPhase < 0.06 ? 0x7dd3fc : 0x38bdf8);
-      fx.shieldShellMat.opacity = Math.max(0, 0.26 * (1 - sk));
+      fx.shieldShellMat.color.setHex(resPhase < 0.06 ? 0x7dd3fc : 0x0ea5e9);
+      fx.shieldShellMat.opacity = Math.max(0, 0.28 * (1 - sk));
       fx.shieldWireMat.opacity = Math.max(0, 0.72 * (1 - sk));
 
       fx.floorDisc.material.color.setHex(0x38bdf8);
@@ -574,20 +667,21 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
 
       hud.impact = {
         kind: 'protect',
-        text: '🛡️ 방어!',
+        text: '방어!',
         sub: `${fromLv}강 유지`,
       };
     } else {
-      // 💥 보호권 없는 실패
+      // [보호권 없는 실패]
       fx.shieldGroup.visible = false;
       const shockEnd = shockDur;
       const rollEnd = shockDur + rollDur;
 
       if (rollDur > 0 && resPhase < shockEnd) {
-        // 짧은 1차 충격 → 어디까지 떨어질지 굴림 시작
         const sk = clamp(resPhase / Math.max(0.01, shockEnd));
         hud.phase = 'fail_shock';
         crowdMood = 'shock';
+        blackout = tier >= 2 ? 0.65 : 0;
+        skyTheme = baseSkyTheme;
         dimAmt = 0.42;
         lift = maxLift * (1 - easeOutCubic(sk));
         camShakeX = Math.sin(resPhase * 95) * 0.12 * (1 - sk);
@@ -603,10 +697,11 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
           dentThresholdLv: fromLv - DENT_DROP, landed: false, finalLv: null,
         };
       } else if (rollDur > 0 && resPhase < rollEnd) {
-        // 짧은 숫자 하락 룰렛 (0.85~1.25초)
         const rk = clamp((resPhase - shockEnd) / rollDur);
         hud.phase = 'fail_roll';
         crowdMood = 'shock';
+        blackout = tier >= 2 ? 0.65 : 0;
+        skyTheme = baseSkyTheme;
         dimAmt = 0.36;
         const span = Math.max(0.5, maxDropLv - 1);
         const settle = easeOutCubic(rk);
@@ -624,7 +719,6 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
           dentThresholdLv: fromLv - DENT_DROP, landed: false, finalLv: null,
         };
       } else {
-        // 최종 착지!
         const landT = Math.max(0, t - dropLandAt);
         swapLv = res.toLv;
         swapDented = Boolean(res.dented);
@@ -640,9 +734,11 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
         }
 
         if (res.becameDented) {
-          // 💥 3단계 이상 하락 (찌그러짐 — 파괴 연출 매핑): 강한 셰이크 400ms(≈14px) + 회색 파편 30개 낙하 + 채도↓ 400ms
+          // 찌그러짐: 먹구름 하늘 + 강한 셰이크 400ms + 회색 금속 파편 30개 낙하 + 채도↓ 400ms
           hud.phase = 'result_dent';
           crowdMood = 'shock';
+          skyTheme = 'gloom';
+          blackout = landT < 0.75 ? 0.85 : Math.max(0, 0.85 * (1 - (landT - 0.75) / 0.35));
           rimHex = 0xef4444;
           tiltZ = 0.055;
           if (landT < 0.16) {
@@ -660,7 +756,6 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
           fx.floorDisc.material.color.setHex(0x64748b);
           fx.floorDisc.material.opacity = Math.max(0, 0.40 * (1 - landT / 0.85));
 
-          // 회색 금속 파편 30개 낙하 + 1회 바닥 튕김
           const dk = clamp(landT / 1.0);
           fx.pMat.opacity = Math.max(0, 1 - dk * 0.92);
           fx.hideAllParticles();
@@ -693,13 +788,15 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
 
           hud.impact = {
             kind: 'dent',
-            text: '💥 찌그러짐',
-            sub: `${res.fromLv}→${res.toLv}강`,
+            text: '찌그러짐',
+            sub: `${res.fromLv} → ${res.toLv}강`,
           };
         } else {
-          // 📉 약한 실패 (1~2단계 하락): 수평 셰이크 180ms(≈4px) + 채도↓ 400ms 후 복구 + 짧은 잿빛 연기
+          // 약한 실패: 수평 셰이크 180ms + 채도↓ 400ms + 부드러운 암전 해제
           hud.phase = 'result_fail';
           crowdMood = 'watch';
+          blackout = tier >= 2 ? Math.max(0, 0.65 * (1 - landT / 0.65)) : 0;
+          skyTheme = baseSkyTheme;
           rimHex = 0x94a3b8;
           if (landT < 0.18) {
             camShakeX = Math.sin(landT * 95) * 0.12 * (1 - landT / 0.18);
@@ -725,8 +822,8 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
 
           hud.impact = {
             kind: 'fail',
-            text: `📉 ${res.toLv}강`,
-            sub: `-${res.drop}`,
+            text: `${res.toLv}강`,
+            sub: `-${res.drop} 하락`,
           };
         }
       }
@@ -751,7 +848,6 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
     carObj.root.scale.set(carTransform.sx, carTransform.sy, carTransform.sz);
   }
 
-  // 카메라 줌 + 셰이크 (박스 transform 대신 3D 카메라 자체를 흔들어 가장자리 여백·합성 비용 0)
   if (camera && baseCam) {
     const zoomK = !spectatorView && t < revealStart && tier >= 3
       ? easeInOut(clamp(t / Math.max(0.01, chargeDur))) * (tier === 4 ? 0.16 : 0.10)
@@ -769,7 +865,7 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
   }
 
   return {
-    swapLv, swapDented, drive, boost, dimAmt, desatAmt, flashAmt, rimHex,
+    swapLv, swapDented, drive, boost, dimAmt, blackout, skyTheme, skyPulse, desatAmt, flashAmt, rimHex, waveRadius,
     carTransform, crowdMood, crowdCount, hud, done,
   };
 }

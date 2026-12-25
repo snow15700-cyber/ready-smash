@@ -70,27 +70,25 @@ function drawRankPlaque(canvas, rank, entry) {
   const w = canvas.width, h = canvas.height;
   g.clearRect(0, 0, w, h);
   if (!entry) return;
-  const medals = ['🥇', '🥈', '🥉'];
-  const borders = ['#f5c542', '#cbd5e1', '#d98a4e'];
-  const tier = tierOfLevel(entry.lv);
+  const borders = ['#ffd48a', 'rgba(239,224,194,0.42)', 'rgba(239,224,194,0.42)'];
 
-  g.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  g.fillStyle = 'rgba(30, 24, 45, 0.94)';
   g.beginPath();
-  g.roundRect(6, 6, w - 12, h - 12, 22);
+  g.roundRect(8, 8, w - 16, h - 16, 10);
   g.fill();
-  g.lineWidth = 5;
-  g.strokeStyle = entry.dented ? '#ef4444' : borders[rank - 1];
+  g.lineWidth = rank === 1 || entry.dented ? 4 : 2.5;
+  g.strokeStyle = entry.dented ? '#ff8a84' : borders[rank - 1];
   g.stroke();
 
-  g.font = 'bold 34px Pretendard, system-ui, sans-serif';
+  g.font = '700 32px Pretendard, system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = '#f8fafc';
-  g.fillText(`${medals[rank - 1]} ${entry.owner}`, w / 2, h * 0.36);
+  g.fillStyle = '#efe0c2';
+  g.fillText(`${rank}위 · ${entry.owner}`, w / 2, h * 0.37);
 
-  g.font = 'bold 28px Pretendard, system-ui, sans-serif';
-  g.fillStyle = entry.dented ? '#fca5a5' : tier.color;
-  g.fillText(`${entry.lv}강${entry.dented ? ' · 💥 찌그러짐' : ''}`, w / 2, h * 0.70);
+  g.font = '700 28px Pretendard, system-ui, sans-serif';
+  g.fillStyle = entry.dented ? '#ff8a84' : '#ffd48a';
+  g.fillText(`${entry.lv}강${entry.dented ? ' · 찌그러짐' : ''}`, w / 2, h * 0.71);
 }
 
 function drawBubbleTex(text, border = '#ef4444') {
@@ -124,16 +122,79 @@ export function createShowroomStage(scene, renderer) {
   scene.environmentIntensity = 0.66;
   pmrem.dispose();
 
-  // 하늘 + 별
-  const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 4; skyCanvas.height = 256;
-  const skyTex = tex(new THREE.CanvasTexture(skyCanvas));
-  skyTex.colorSpace = THREE.SRGBColorSpace;
+  // 하늘 (실시간 3색 셰이더, 매 프레임 텍스처 업로드 0) + 오로라 커튼 (11~13강 전용) + 별
   const skyGeo = geo(new THREE.SphereGeometry(150, 24, 16));
-  const skyUv = skyGeo.attributes.uv;
-  const skyPos = skyGeo.attributes.position;
-  for (let i = 0; i < skyUv.count; i++) skyUv.setY(i, Math.max(0, skyPos.getY(i) / 150));
-  scene.add(new THREE.Mesh(skyGeo, mat(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }))));
+  const skyUniforms = {
+    uTop: { value: new THREE.Color(LIGHT_CFG.dusk.top) },
+    uMid: { value: new THREE.Color(LIGHT_CFG.dusk.mid) },
+    uHor: { value: new THREE.Color(LIGHT_CFG.dusk.low) },
+  };
+  const skyMat = mat(new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    fog: false,
+    depthWrite: false,
+    vertexShader: `
+      varying float vH;
+      void main() {
+        vH = max(0.0, position.y / 150.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uMid;
+      uniform vec3 uHor;
+      varying float vH;
+      void main() {
+        float t = clamp(vH, 0.0, 1.0);
+        vec3 col = t < 0.45
+          ? mix(uHor, uMid, smoothstep(0.0, 0.45, t))
+          : mix(uMid, uTop, smoothstep(0.45, 1.0, t));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  function makeAuroraTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 64);
+    for (let x = 0; x < 256; x += 2) {
+      const a = Math.sin((x / 256) * Math.PI * 2);
+      const b = Math.sin((x / 256) * Math.PI * 6 + 1.2);
+      const k = Math.max(0.18, 0.55 + a * 0.32 + b * 0.25);
+      const gr = g.createLinearGradient(0, 64, 0, 0);
+      gr.addColorStop(0.0, 'rgba(45, 212, 191, 0)');
+      gr.addColorStop(0.24, `rgba(103, 232, 249, ${(Math.min(1, k * 0.92)).toFixed(3)})`);
+      gr.addColorStop(0.55, `rgba(110, 231, 183, ${(Math.min(1, k * 0.68)).toFixed(3)})`);
+      gr.addColorStop(0.82, `rgba(255, 212, 138, ${(Math.min(1, k * 0.26)).toFixed(3)})`);
+      gr.addColorStop(1.0, 'rgba(239, 224, 194, 0)');
+      g.fillStyle = gr;
+      g.fillRect(x, 0, 2, 64);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const auroraTex = tex(makeAuroraTex());
+  const auroraMat = mat(new THREE.MeshBasicMaterial({
+    map: auroraTex, transparent: true, opacity: 0,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  }));
+  const auroraMesh = new THREE.Mesh(
+    geo(new THREE.CylinderGeometry(88, 92, 22, 32, 1, true, Math.PI * 0.65, Math.PI * 0.70)),
+    auroraMat,
+  );
+  auroraMesh.position.set(0, 16.5, 0);
+  auroraMesh.frustumCulled = false;
+  auroraMesh.visible = false;
+  scene.add(auroraMesh);
 
   const starGeo = geo(new THREE.BufferGeometry());
   const starPts = [];
@@ -422,7 +483,9 @@ export function createShowroomStage(scene, renderer) {
     spectators.push({ g, armL, armR, bub, idlePos, watchPos, ph: i * 0.73 });
   }
 
-  function updateCrowd(dt, t, mood = 'idle', gatherCount = 6) {
+  let curEffectiveNight = LIGHT_CFG.dusk.night;
+
+  function updateCrowd(dt, t, mood = 'idle', gatherCount = 6, waveRadius = -1) {
     const gathering = mood !== 'idle';
     const kMove = Math.min(1, dt * 2.8);
     for (let i = 0; i < spectators.length; i++) {
@@ -432,16 +495,25 @@ export function createShowroomStage(scene, renderer) {
       s.g.position.x += (dst.x - s.g.position.x) * kMove;
       s.g.position.z += (dst.z - s.g.position.z) * kMove;
       s.g.lookAt(padCenter.x, 0.5, padCenter.z);
+      const dist = Math.hypot(s.g.position.x - padCenter.x, s.g.position.z - padCenter.z);
 
       let y = 0;
       s.armL.rotation.z = 0.45;
       s.armR.rotation.z = -0.45;
       s.bub.visible = false;
       if (mood === 'cheer' && i < gatherCount) {
-        y = Math.abs(Math.sin(t * 9.5 + s.ph)) * 0.46;
-        s.armL.rotation.z = 2.4;
-        s.armR.rotation.z = -2.4;
-        if (i % 3 === 0) { s.bub.material.map = cheerTex; s.bub.visible = true; }
+        if (waveRadius >= 0 && waveRadius < dist) {
+          // 에너지 파장이 아직 안 닿은 구경꾼은 긴장 상태로 대기
+          y = Math.sin(t * 4.2 + s.ph) * 0.04;
+        } else {
+          const crest = waveRadius >= 0
+            ? Math.sin(Math.max(0, Math.min(1, (waveRadius - dist) / 5.5)) * Math.PI) * 0.55
+            : 0;
+          y = Math.abs(Math.sin(t * 9.5 + s.ph)) * 0.46 + crest;
+          s.armL.rotation.z = 2.4;
+          s.armR.rotation.z = -2.4;
+          if (i % 3 === 0) { s.bub.material.map = cheerTex; s.bub.visible = true; }
+        }
       } else if (mood === 'shock' && i < gatherCount) {
         y = Math.abs(Math.sin(t * 14 + s.ph)) * 0.14;
         s.armL.rotation.z = 2.1;
@@ -456,25 +528,57 @@ export function createShowroomStage(scene, renderer) {
       s.g.position.y = y;
     }
 
-    // 뒤 전시대 차도 살짝 살아 있게 유지
+    // 뒤 전시대 차도 살짝 살아 있게 유지 (암전 중 전조등·네온도 함께 점등)
     for (const slot of podiumSlots) {
       if (slot.carObj) {
-        slot.carObj.update(dt, t, { drive: false, boost: false, doors: false, night: curLight.night });
+        slot.carObj.update(dt, t, { drive: false, boost: false, doors: false, night: curEffectiveNight });
       }
     }
   }
 
+  const SKY_THEMES = {
+    silver: { top: 0x060b20, mid: 0x101c42, hor: 0x1f3060, fog: 0x121b38, stars: 0.60, aurora: 0, hemiCol: 0x5c72ad, sunCol: 0x9db8ff },
+    gold: { top: 0x0a0922, mid: 0x26183d, hor: 0xc27b2b, fog: 0x2c1d34, stars: 0.78, aurora: 0, hemiCol: 0x9b79b8, sunCol: 0xffc870 },
+    platinum: { top: 0x04091b, mid: 0x0b1d3d, hor: 0x1a5473, fog: 0x0b1c36, stars: 1.0, aurora: 1.0, hemiCol: 0x6ba6c8, sunCol: 0xcffafe },
+    gloom: { top: 0x28303e, mid: 0x454f60, hor: 0x6a7486, fog: 0x586274, stars: 0, aurora: 0, hemiCol: 0x8792a3, sunCol: 0xaab4c4 },
+  };
+
   let curLight = LIGHT_CFG.dusk;
   let curTimeKey = 'dusk';
+  const baseTop = new THREE.Color(LIGHT_CFG.dusk.top);
+  const baseMid = new THREE.Color(LIGHT_CFG.dusk.mid);
+  const baseHor = new THREE.Color(LIGHT_CFG.dusk.low);
+  const _cTmp = new THREE.Color();
+  const _cGray = new THREE.Color();
+  const _cPulse = new THREE.Color(0xffd48a);
+
+  const applyDesatInPlace = (col, amt) => {
+    if (amt <= 0.001) return;
+    const lum = col.r * 0.299 + col.g * 0.587 + col.b * 0.114;
+    _cGray.setRGB(lum, lum, lum);
+    col.lerp(_cGray, amt);
+  };
+
+  function blendColor(baseHex, themeHex, blk, des, out, pulseAmt = 0) {
+    out.setHex(baseHex);
+    if (themeHex != null && blk > 0.001) {
+      _cTmp.setHex(themeHex);
+      if (pulseAmt > 0.001) _cTmp.lerp(_cPulse, pulseAmt);
+      out.lerp(_cTmp, blk);
+    }
+    applyDesatInPlace(out, des);
+  }
+
   function applyTime(timeKey) {
     curTimeKey = LIGHT_CFG[timeKey] ? timeKey : 'dusk';
     curLight = LIGHT_CFG[curTimeKey];
     const c = curLight;
-    const g = skyCanvas.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, c.top); gr.addColorStop(0.55, c.mid); gr.addColorStop(1, c.low);
-    g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-    skyTex.needsUpdate = true;
+    baseTop.set(c.top);
+    baseMid.set(c.mid);
+    baseHor.set(c.low);
+    skyUniforms.uTop.value.copy(baseTop);
+    skyUniforms.uMid.value.copy(baseMid);
+    skyUniforms.uHor.value.copy(baseHor);
 
     scene.fog.color.setHex(c.fog);
     scene.environmentIntensity = c.envI;
@@ -488,40 +592,83 @@ export function createShowroomStage(scene, renderer) {
     sun.intensity = c.sunI;
     sun.position.set(...c.sunPos);
     starMat.opacity = c.stars;
+    auroraMesh.visible = false;
+    auroraMat.opacity = 0;
+    curEffectiveNight = c.night;
     for (const h of lampHalos) h.material.opacity = c.lampGlow * 0.65;
     for (const p of lampPools) p.material.opacity = c.lampGlow * 0.34;
   }
 
-  // 연출 중 극적인 조명 어둡기 + 채도 빠짐 조절 (CSS filter 없이 3D 색·조명만으로 렉 0)
-  const _cTmp = new THREE.Color();
-  const _cGray = new THREE.Color();
-  const desatHex = (hex, amt, out) => {
-    _cTmp.setHex(hex);
-    if (amt <= 0.001) { out.copy(_cTmp); return; }
-    const lum = _cTmp.r * 0.299 + _cTmp.g * 0.587 + _cTmp.b * 0.114;
-    _cGray.setRGB(lum, lum, lum);
-    out.copy(_cTmp).lerp(_cGray, amt);
-  };
+  function getEffectiveNight(blackout = 0) {
+    return Math.max(curLight.night, blackout >= 0.25 ? 1 : 0);
+  }
+
+  // 연출 중 급암전·하늘 변화·오로라·가로등 점등·채도 감소 (모두 3D 값만 바꿔 CSS 필터/렉 0)
+  function applyStageDrama({ dimAmt = 0, blackout = 0, skyTheme = 'none', skyPulse = 0, desatAmt = 0, rimHex = null, t = 0 } = {}) {
+    const dim = Math.max(0, Math.min(0.65, dimAmt));
+    const blk = Math.max(0, Math.min(1, blackout));
+    const des = Math.max(0, Math.min(1, desatAmt));
+    const pulse = Math.max(0, Math.min(1, skyPulse));
+    const c = curLight;
+    const theme = SKY_THEMES[skyTheme] || null;
+    const effBlk = theme ? blk : 0;
+
+    // 하늘 그라데이션 보간 + 금빛 맥동
+    skyUniforms.uTop.value.copy(baseTop);
+    skyUniforms.uMid.value.copy(baseMid);
+    skyUniforms.uHor.value.copy(baseHor);
+    if (theme && effBlk > 0.001) {
+      skyUniforms.uTop.value.lerp(_cTmp.setHex(theme.top), effBlk);
+      skyUniforms.uMid.value.lerp(_cTmp.setHex(theme.mid), effBlk);
+      _cTmp.setHex(theme.hor);
+      if (skyTheme === 'gold' && pulse > 0.001) _cTmp.lerp(_cPulse, pulse * 0.35);
+      skyUniforms.uHor.value.lerp(_cTmp, effBlk);
+    }
+    applyDesatInPlace(skyUniforms.uTop.value, des);
+    applyDesatInPlace(skyUniforms.uMid.value, des);
+    applyDesatInPlace(skyUniforms.uHor.value, des);
+
+    // 조명 세기 (스포트라이트 암전)
+    hemi.intensity = c.hemiI * (1 - Math.max(dim * 0.52, effBlk * 0.76));
+    sun.intensity = c.sunI * (1 - Math.max(dim * 0.58, effBlk * 0.80));
+    scene.environmentIntensity = c.envI * (1 - Math.max(dim * 0.30, effBlk * 0.42));
+
+    // 조명·안개·지형 색
+    blendColor(c.hemiUp, theme?.hemiCol, effBlk, des, hemi.color);
+    _cTmp.setHex(c.hemiDown);
+    if (theme && effBlk > 0.001) _cTmp.multiplyScalar(1 - effBlk * 0.45);
+    applyDesatInPlace(_cTmp, des);
+    hemi.groundColor.copy(_cTmp);
+    blendColor(c.sunCol, theme?.sunCol, effBlk, des, sun.color);
+    blendColor(c.fog, theme?.fog, effBlk, des, scene.fog.color);
+    blendColor(c.snow, null, 0, des, snowMat.color);
+    blendColor(c.brick, null, 0, des, brickMat.color);
+    blendColor(c.sea, null, 0, des, seaMat.color);
+
+    // 별·가로등·전조등 밤 상태
+    starMat.opacity = theme ? Math.max(c.stars, effBlk * theme.stars) : c.stars;
+    const lampK = Math.max(c.lampGlow, effBlk * 0.85);
+    for (const h of lampHalos) h.material.opacity = lampK * 0.65;
+    for (const p of lampPools) p.material.opacity = lampK * 0.34;
+    curEffectiveNight = getEffectiveNight(effBlk);
+
+    // 오로라 커튼 (11~13강 전용)
+    const au = theme && theme.aurora > 0 && effBlk > 0.02;
+    auroraMesh.visible = au;
+    if (au) {
+      auroraMat.opacity = effBlk * theme.aurora * (0.88 + pulse * 0.18);
+      auroraTex.offset.x = (t * 0.03) % 1;
+    }
+
+    rimMat.color.setHex(rimHex != null ? rimHex : (effBlk > 0.15 || dim > 0.12 ? 0xffd48a : 0xffdf99));
+  }
 
   function applyStageMood(dimAmt = 0, desatAmt = 0, rimHex = null) {
-    const dim = Math.max(0, Math.min(0.65, dimAmt));
-    const des = Math.max(0, Math.min(1, desatAmt));
-    const c = curLight;
-    hemi.intensity = c.hemiI * (1 - dim * 0.58);
-    sun.intensity = c.sunI * (1 - dim * 0.65);
-    scene.environmentIntensity = c.envI * (1 - dim * 0.35);
-    desatHex(c.hemiUp, des, hemi.color);
-    desatHex(c.hemiDown, des, hemi.groundColor);
-    desatHex(c.sunCol, des, sun.color);
-    desatHex(c.fog, des, scene.fog.color);
-    desatHex(c.snow, des, snowMat.color);
-    desatHex(c.brick, des, brickMat.color);
-    desatHex(c.sea, des, seaMat.color);
-    rimMat.color.setHex(rimHex != null ? rimHex : (dim > 0.12 ? 0xf5c542 : 0xffdf99));
+    applyStageDrama({ dimAmt, desatAmt, rimHex });
   }
 
   function applyDramaDim(dimAmt = 0) {
-    applyStageMood(dimAmt, 0, null);
+    applyStageDrama({ dimAmt });
   }
 
   applyTime('dusk');
@@ -529,8 +676,10 @@ export function createShowroomStage(scene, renderer) {
   return {
     padCenter,
     applyTime,
+    applyStageDrama,
     applyStageMood,
     applyDramaDim,
+    getEffectiveNight,
     setTop3,
     updateCrowd,
     getNight: () => curLight.night,

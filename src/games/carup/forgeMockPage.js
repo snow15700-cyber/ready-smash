@@ -1,9 +1,10 @@
-// 🏝️ '강화하시고, 출발!' 2단계 시안 (/carup-forge-mock.html) — 광장 섬 전시대 + 3박자 타격감 강화 연출
-//  - 서버·SQL 없음 · 모든 결과는 rules.js로 브라우저에서 계산 · 건너뛰기 없음
-//  - AMD 내장 그래픽/Iris Xe 최적화: backdrop-filter 0 · CSS saturate 0 · InstancedMesh 1회 그리기 · 결과 차 미리 조립
+// 🏝️ '강화하시고, 출발!' 2단계 시안 (/carup-forge-mock.html)
+//  - 공식 '조용한 모양' HUD (docs/dev/design.md 0장) · 5강↑ 급암전·하늘 변화·에너지 파장·파도타기 구경꾼
+//  - 서버·SQL 없음 · 모든 결과는 rules.js로 브라우저에서 계산 · 건너뛰기 없음 · AMD 내장/Iris Xe 최적화
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL, tierOfLevel } from './levels.js';
+import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
 import { buildTunedCar } from './carTuner.js';
 import {
   PART_COST, PITY_MAX, TICKET_PRICES, PROTECT_MIN_LV, DENT_DROP,
@@ -15,6 +16,13 @@ import { createForgeFx, getAnimPlan, applyForgeFrame } from './forgeAnim.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('ko-KR');
+
+// '조용한 모양' 공통 배율 (1600×900 기준, 0.72~1.15)
+function updateHudScale() {
+  const s = Math.max(0.72, Math.min(1.15, Math.min(innerWidth / 1600, innerHeight / 900)));
+  document.documentElement.style.setProperty('--qh-s', s.toFixed(3));
+}
+updateHudScale();
 
 // ── 기본 시안 상태
 const INIT_NPCS = [
@@ -84,7 +92,7 @@ const fx = createForgeFx(scene, stage.padCenter);
 stage.applyTime(st.time);
 
 const CAMS = {
-  owner: { pos: [-2.4, 6.0, 17.6], target: [2.5, 1.35, -1.0] },
+  owner: { pos: [-2.4, 6.0, 17.6], target: [2.8, 1.35, -1.0] },
   spectator: { pos: [-10.8, 5.2, 16.2], target: [0, 1.35, -1.6] },
   wide: { pos: [-1.2, 8.6, 20.5], target: [0, 1.1, -1.8] },
 };
@@ -204,7 +212,7 @@ function resetOverlays() {
   lastImpactKey = '';
 }
 
-// ── 상단 광장 알림 토스트
+// ── 상단 광장 알림 띠 (조용한 모양, 이모지 없음)
 function showToast(text, kind = 'warn', durMs = 4500) {
   const el = $('plaza-toast');
   el.textContent = text;
@@ -219,12 +227,14 @@ function addLog(text, cls = '') {
   if (st.logs.length > 5) st.logs.pop();
 }
 
-// ── UI 렌더링
+// ── UI 렌더링 (이모지 없는 '조용한 모양')
 const SHORT_NAME = { roadster: '로드스터', suv: 'SUV', light: '해치백', drift: '드리프트', time: '타임' };
+const TIER_NAME = (lv) => (lv >= 11 ? '백금' : lv >= 8 ? '금' : lv >= 5 ? '은' : lv >= 3 ? '동' : '기본');
+
 function renderTimeBar() {
   const bar = $('time-bar');
   bar.innerHTML = '';
-  for (const [id, lbl] of [['day', '☀️ 낮'], ['dusk', '🌇 저녁'], ['night', '🌙 밤']]) {
+  for (const [id, lbl] of [['day', '낮'], ['dusk', '저녁'], ['night', '밤']]) {
     const b = document.createElement('button');
     b.textContent = lbl;
     b.className = st.time === id ? 'on' : '';
@@ -249,7 +259,7 @@ function renderDevControls() {
     lvs.append(b);
   }
   const fBar = $('dev-force'); fBar.innerHTML = '';
-  for (const [id, lbl] of [[null, '확률대로'], ['ok', '성공'], ['mild_fail', '약한 실패'], ['dent_fail', '찌그러짐 하락']]) {
+  for (const [id, lbl] of [[null, '확률대로'], ['ok', '성공'], ['mild_fail', '약한 실패'], ['dent_fail', '찌그러짐']]) {
     const b = document.createElement('button');
     b.textContent = lbl;
     if (st.force === id) b.className = 'on';
@@ -269,15 +279,14 @@ function renderUI() {
   renderTimeBar();
   renderDevControls();
 
-  // 차 5종 탭
+  // 차 5종 탭 (글자 + 금색 밑줄)
   const tabs = $('car-tabs'); tabs.innerHTML = '';
   for (const c of CARUP_CARS) {
     const cs = st.cars[c.id];
-    const t = tierOfLevel(cs.lv);
     const b = document.createElement('button');
     b.className = `car-tab${st.selectedCar === c.id ? ' on' : ''}${cs.dented ? ' dent' : ''}`;
     b.disabled = Boolean(animating);
-    b.innerHTML = `<span>${SHORT_NAME[c.id]}</span><span class="lv" style="color:${cs.dented ? '#fca5a5' : t.color}">${cs.lv}강${cs.dented ? '💥' : ''}</span>`;
+    b.innerHTML = `<span>${SHORT_NAME[c.id]}</span><span class="lv">${cs.lv}강</span>`;
     b.onclick = () => {
       st.selectedCar = c.id;
       if (st.cars[c.id].lv < PROTECT_MIN_LV) st.useTicket = false;
@@ -289,21 +298,17 @@ function renderUI() {
 
   const cs = st.cars[st.selectedCar];
   const curMeta = CARUP_LEVELS[cs.lv];
-  const curTier = tierOfLevel(cs.lv);
   const bonus = bonusPctForCar(cs.lv, cs.dented);
   const nextLv = cs.lv < MAX_LEVEL ? cs.lv + 1 : null;
   const nextMeta = nextLv ? CARUP_LEVELS[nextLv] : null;
 
   $('status-card').innerHTML = `
     <div class="cur-line">
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="badge" style="background:${curTier.color}">${curTier.name}</span>
-        <b style="font-size:15px">${cs.lv}강 · ${curMeta.label}</b>
-      </div>
+      <div class="cur-lv"><em>${TIER_NAME(cs.lv)}</em>${cs.lv}강 · ${curMeta.label}</div>
       <span class="bonus${cs.dented ? ' zero' : ''}">09시 +${bonus}%</span>
     </div>
-    ${nextMeta ? `<div class="unlock-line">다음 <b>${nextLv}강</b>: ${nextMeta.label} <span style="opacity:.7">(${nextMeta.desc})</span></div>` : `<div class="unlock-line">👑 최고 단계(13강)에 도달했어요!</div>`}
-    ${cs.dented ? `<div class="dent-warn">💥 찌그러진 상태! 다음 강화에 성공하면 복구돼요.</div>` : ''}
+    ${nextMeta ? `<div class="unlock-line">다음 ${nextLv}강 · ${nextMeta.label} <small>(${nextMeta.desc})</small></div>` : `<div class="unlock-line">최고 단계(13강)에 도달했어요.</div>`}
+    ${cs.dented ? `<div class="dent-warn">찌그러진 상태 · 다음 강화에 성공하면 복구돼요.</div>` : ''}
   `;
 
   if (nextLv) {
@@ -314,20 +319,20 @@ function renderUI() {
     const canProt = cs.lv >= PROTECT_MIN_LV && st.tickets > 0;
     const activeProt = canProt && st.useTicket;
     $('prob-card').innerHTML = `
-      <div class="prob-grid">
-        <div class="prob-box ok"><div class="k">성공</div><div class="v">${okPct}%</div></div>
-        <div class="prob-box fail"><div class="k">실패</div><div class="v">${failPct}%</div></div>
+      <div class="prob-row">
+        <div class="prob-item ok"><span class="k">성공</span><span class="v">${okPct}%</span></div>
+        <div class="prob-item fail"><span class="k">실패</span><span class="v">${failPct}%</span></div>
       </div>
       <div class="prob-sub">${
         failPct === 0
-          ? '1→2강은 무조건 성공해요! (보호권 카운트 +1)'
+          ? '1 → 2강은 무조건 성공해요. (보호권 카운트 +1)'
           : activeProt
-          ? `🛡️ <b>보호권 사용 중</b>: 실패해도 ${cs.lv}강 그대로 유지!`
-          : `실패 시 <b>${fSum.minLv}~${fSum.maxLv}강</b>으로 하락${fSum.dentChancePct > 0 ? ` · <span style="color:#fca5a5">💥 찌그러짐 위험 ${fSum.dentChancePct}%</span>` : ''}`
+          ? `보호권 사용 중 · 실패해도 <b>${cs.lv}강</b> 그대로 유지`
+          : `실패 시 <b>${fSum.minLv}~${fSum.maxLv}강</b> 하락${fSum.dentChancePct > 0 ? ` · <span class="risk">찌그러짐 위험 ${fSum.dentChancePct}%</span>` : ''}`
       }</div>
     `;
   } else {
-    $('prob-card').innerHTML = `<div class="prob-sub" style="text-align:center">더 이상 강화할 단계가 없어요. 다른 차를 골라 보세요!</div>`;
+    $('prob-card').innerHTML = `<div class="prob-sub">더 이상 강화할 단계가 없어요. 다른 차를 골라 보세요.</div>`;
   }
 
   // 보호권 토글 & 코인 구매 & 공용 5칸
@@ -336,15 +341,15 @@ function renderUI() {
   protBtn.disabled = !canUseTkt;
   protBtn.classList.toggle('on', canUseTkt && st.useTicket);
   protBtn.textContent = cs.lv < PROTECT_MIN_LV
-    ? `🎟️ 보호권 (5강~)`
-    : (canUseTkt && st.useTicket ? '🛡️ 보호권 사용 ON' : `🎟️ 보호권 쓰기 (${st.tickets})`);
+    ? '보호권 (5강부터)'
+    : (canUseTkt && st.useTicket ? '보호권 켜짐' : `보호권 쓰기 (${st.tickets})`);
 
   const buyBtn = $('btn-buy');
   const nextPrice = TICKET_PRICES[st.boughtToday];
   buyBtn.disabled = st.guest || Boolean(animating) || nextPrice == null || st.coins < nextPrice;
   buyBtn.textContent = nextPrice == null
-    ? '오늘 구매 끝 (3/3)'
-    : `🪙 사기 (${nextPrice} · ${st.boughtToday}/3)`;
+    ? '구매 끝 (3/3)'
+    : `사기 ${nextPrice} (${st.boughtToday}/3)`;
 
   $('pity-text').textContent = `보호권 없이 ${st.pity}/${PITY_MAX} (공용)`;
   const pips = $('pity-pips'); pips.innerHTML = '';
@@ -354,28 +359,28 @@ function renderUI() {
     pips.append(d);
   }
 
-  // 강화하기 버튼 (연출 중 비활성화로 연타 방지)
+  // 강화하기 버튼 (창에서 유일한 크림색 꽉 찬 단추)
   const goBtn = $('btn-go');
   const estPlan = nextLv ? getAnimPlan(cs.lv, { ok: true, toLv: nextLv }) : null;
   const estSec = estPlan ? estPlan.totalDur.toFixed(1) : '0';
   const noParts = nextLv && st.parts < PART_COST;
   goBtn.disabled = Boolean(animating) || st.guest || !nextLv || noParts;
   goBtn.innerHTML = animating
-    ? `강화 중…`
+    ? '강화 중…'
     : !nextLv
-    ? `최고 단계 달성`
+    ? '최고 단계 달성'
     : noParts
-    ? `부품이 모자라요 (⚙️ ${PART_COST} 필요)`
-    : `🔧 강화하기 (⚙️ ${PART_COST})<small>${cs.lv}→${nextLv}강 · 약 ${estSec}초 · 건너뛰기 없음</small>`;
+    ? `부품 부족 (${PART_COST} 필요)`
+    : `강화하기<small>부품 ${PART_COST} · 약 ${estSec}초 · 건너뛰기 없음</small>`;
   $('guest-note').hidden = !st.guest;
 
   const logEl = $('log');
   logEl.innerHTML = st.logs.length
-    ? st.logs.map((l) => `<div class="row"><span>${l.text}</span><span class="${l.cls}">●</span></div>`).join('')
-    : `<div style="opacity:.6">아직 기록이 없어요.</div>`;
+    ? st.logs.map((l) => `<div class="row"><span>${l.text}</span><span class="${l.cls}">${l.cls === 'ok' ? '성공' : l.cls === 'prot' ? '방어' : '실패'}</span></div>`).join('')
+    : `<div style="color:#c9bda9;padding:4px 0">아직 기록이 없어요.</div>`;
 }
 
-// ── 연출 HUD 갱신 (짧은 인디케이터 + DOM 재사용 룰렛)
+// ── 연출 HUD 갱신 (짧은 글자 + DOM 재사용 룰렛)
 function renderAnimHud(plan, frame) {
   if (!frame || !frame.hud.active) {
     resetOverlays();
@@ -386,19 +391,15 @@ function renderAnimHud(plan, frame) {
   elDesat.style.opacity = String(frame.desatAmt.toFixed(3));
   elFlash.style.opacity = String(Math.min(0.85, frame.flashAmt * 0.85).toFixed(3));
 
-  // 하단 1줄 진행 스트립
   elStrip.hidden = false;
-  const tier = tierOfLevel(h.targetLv);
-  $('hud-badge').textContent = `${h.fromLv}→${h.targetLv}강`;
-  $('hud-badge').style.background = tier.color;
+  $('hud-badge').textContent = `${h.fromLv} → ${h.targetLv}강`;
   const fill = $('hud-fill');
   fill.style.width = `${Math.round(h.progress * 100)}%`;
-  fill.style.background = tier.color;
+  fill.style.background = h.targetLv >= 11 ? '#67e8f9' : '#ffd48a';
   $('hud-shield').hidden = !h.shieldOn;
-  $('hud-shield').textContent = h.shieldState === 'block' ? '🛡️ 방어' : '🛡️ 보호';
+  $('hud-shield').textContent = h.shieldState === 'block' ? '방어' : '보호';
   $('hud-clock').textContent = `${Math.min(plan.totalDur, animating.t).toFixed(1)} / ${plan.totalDur.toFixed(1)}s`;
 
-  // 짧은 숫자 하락 룰렛 (노드 1회 생성 후 classList만 토글)
   if (h.roulette) {
     elRoulette.hidden = false;
     const { minLv, maxLv, dentThresholdLv, curLvFloat } = h.roulette;
@@ -415,7 +416,7 @@ function renderAnimHud(plan, frame) {
         rCellNodes.push({ lv, el: div });
       }
       if (dentThresholdLv >= minLv) {
-        elRCap.textContent = `💥 ${minLv}~${dentThresholdLv}강`;
+        elRCap.textContent = `찌그러짐 구간 ${minLv}~${dentThresholdLv}강`;
         elRCap.hidden = false;
       } else {
         elRCap.hidden = true;
@@ -427,7 +428,6 @@ function renderAnimHud(plan, frame) {
     elRoulette.hidden = true;
   }
 
-  // 짧은 결과 인디케이터 (+1 강화! / 🛡️ 방어! / 실패 / 💥 찌그러짐)
   if (h.impact) {
     const iKey = `${h.impact.kind}:${h.impact.text}:${h.impact.sub}`;
     elImpact.hidden = false;
@@ -470,10 +470,9 @@ function startEnhance({ carId = st.selectedCar, isNpc = false, forceLv = null, f
   });
   const plan = getAnimPlan(cs.lv, res);
 
-  // 11강 이상 도전 예고 (광장 위 한 줄 알림)
   if (plan.targetLv >= ANNOUNCE_START_LV) {
     const who = isNpc ? '김제빵' : '나';
-    showToast(`📣 ${who} · ${SHORT_NAME[carId]} ${plan.fromLv}→${plan.targetLv}강 도전`, 'warn', 6500);
+    showToast(`${who} · ${SHORT_NAME[carId]} ${plan.fromLv} → ${plan.targetLv}강 도전`, 'warn', 6500);
   }
 
   // 시작 차 고정 + 결과 차 미리 조립 (흰 플래시 교체 순간 멈칫 0)
@@ -503,26 +502,25 @@ function finalizeAnimation(anim) {
     cs.lv = r.toLv;
     cs.dented = r.dented;
     if (r.ok) cs.achievedAt = ++st.seq;
-    // 보호권 없이 5번 누를 때마다 공용 보호권 +1 (1→2 포함)
     if (!r.usedProtection) {
       st.pity += 1;
       if (st.pity >= PITY_MAX) {
         st.pity = 0;
         st.tickets += 1;
-        addLog('🎟️ 5회 보너스 · 보호권 +1', 'prot');
+        addLog('5회 도전 보너스 · 보호권 +1', 'prot');
       }
     }
     if (st.tickets <= 0 || cs.lv < PROTECT_MIN_LV) st.useTicket = false;
     const tag = `${SHORT_NAME[carId]} ${r.fromLv}→${r.toLv}강`;
-    if (r.ok) addLog(`+1 강화! ${tag}${r.recovered ? ' (복구)' : ''}`, 'ok');
-    else if (r.protected) addLog(`방어! ${SHORT_NAME[carId]} ${r.fromLv}강 유지`, 'prot');
-    else addLog(`실패 ${tag}${r.becameDented ? ' 💥' : ''}`, 'bad');
+    if (r.ok) addLog(`${tag}${r.recovered ? ' (복구)' : ''}`, 'ok');
+    else if (r.protected) addLog(`${SHORT_NAME[carId]} ${r.fromLv}강 유지`, 'prot');
+    else addLog(`${tag}${r.becameDented ? ' (찌그러짐)' : ''}`, 'bad');
     refreshTop3();
   }
   animating = null;
   controls.enabled = true;
   fx.reset();
-  stage.applyStageMood(0, 0, null);
+  stage.applyStageDrama({ dimAmt: 0, blackout: 0, skyTheme: 'none', desatAmt: 0 });
   clearCarCaches();
   applyCameraPreset(st.spectator ? 'spectator' : 'owner', false);
   refreshCenterIdle();
@@ -537,10 +535,10 @@ function maybeTriggerResultToast(anim) {
   const who = isNpc ? '김제빵' : '나';
   if (r.ok && t >= plan.revealStart && r.toLv >= NOTIFY_SUCCESS_LV) {
     anim.toastDone = true;
-    showToast(`🎉 ${who} · ${SHORT_NAME[carId]} ${r.toLv}강 성공!`, 'good', 4500);
+    showToast(`${who} · ${SHORT_NAME[carId]} ${r.toLv}강 성공`, 'good', 4500);
   } else if (!r.ok && !r.protected && r.fromLv >= NOTIFY_FAIL_MIN_LV && r.drop >= DENT_DROP && t >= plan.dropLandAt) {
     anim.toastDone = true;
-    showToast(`💥 ${who} · ${SHORT_NAME[carId]} ${r.fromLv}→${r.toLv}강 찌그러짐`, 'bad', 4500);
+    showToast(`${who} · ${SHORT_NAME[carId]} ${r.fromLv} → ${r.toLv}강 찌그러짐`, 'bad', 4500);
   }
 }
 
@@ -560,7 +558,7 @@ $('ch-close').onclick = () => { $('choice-bg').hidden = true; };
 $('ch-enhance').onclick = () => { $('choice-bg').hidden = true; };
 $('ch-village').onclick = () => {
   $('choice-bg').hidden = true;
-  showToast('🚗 진짜 게임에서는 여기서 겨울 마을로 출발해요!', 'warn', 3200);
+  showToast('실제 게임에서는 겨울 마을로 출발해요', 'warn', 3200);
 };
 $('btn-protect').onclick = () => {
   if (st.cars[st.selectedCar].lv < PROTECT_MIN_LV || st.tickets <= 0) return;
@@ -573,7 +571,7 @@ $('btn-buy').onclick = () => {
   st.coins -= price;
   st.tickets += 1;
   st.boughtToday += 1;
-  addLog(`🪙 보호권 구매 (${price}코인)`, 'prot');
+  addLog(`보호권 구매 (${price}코인)`, 'prot');
   renderUI();
 };
 $('btn-go').onclick = () => startEnhance();
@@ -597,6 +595,7 @@ $('dev-reset').onclick = () => {
 };
 
 addEventListener('resize', () => {
+  updateHudScale();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -616,17 +615,26 @@ function applyFrameAt(anim, dt) {
     plan: anim.plan, t: anim.t,
   });
   mountCenterCar(anim.carId, frame.swapLv, frame.swapDented);
+  const effNight = stage.getEffectiveNight(frame.blackout);
   if (centerCar) {
     const tf = frame.carTransform;
     centerCar.root.position.set(tf.x, tf.y, tf.z);
     centerCar.root.rotation.set(tf.rx, tf.ry, tf.rz);
     centerCar.root.scale.set(tf.sx, tf.sy, tf.sz);
     centerCar.update(dt, tNow, {
-      drive: frame.drive, boost: frame.boost, doors: false, night: stage.getNight(),
+      drive: frame.drive, boost: frame.boost, doors: false, night: effNight,
     });
   }
-  stage.applyStageMood(frame.dimAmt, frame.desatAmt, frame.rimHex);
-  stage.updateCrowd(dt, tNow, frame.crowdMood, frame.crowdCount);
+  stage.applyStageDrama({
+    dimAmt: frame.dimAmt,
+    blackout: frame.blackout,
+    skyTheme: frame.skyTheme,
+    skyPulse: frame.skyPulse,
+    desatAmt: frame.desatAmt,
+    rimHex: frame.rimHex,
+    t: tNow,
+  });
+  stage.updateCrowd(dt, tNow, frame.crowdMood, frame.crowdCount, frame.waveRadius);
   renderAnimHud(anim.plan, frame);
   maybeTriggerResultToast(anim);
   return frame;
@@ -646,7 +654,7 @@ function loop(now) {
     if (centerCar) {
       centerCar.update(dt, tNow, { drive: false, boost: false, doors: false, night: stage.getNight() });
     }
-    stage.updateCrowd(dt, tNow, 'idle', 0);
+    stage.updateCrowd(dt, tNow, 'idle', 0, -1);
     controls.update();
   }
   renderer.render(scene, camera);
