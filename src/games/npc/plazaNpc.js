@@ -1,4 +1,4 @@
-// 🧭 숨은 단골들 — 광장 (docs/dev/npc.md 4·5·7장). 내 화면에만 있음(네트워크 0건), 진행·보상은 서버(159)가 정함
+// 🧭 숨은 단골들 — 광장 (docs/dev/npc.md 4·5·7장). 내 화면에만 있음(네트워크 0건), 진행·보상은 서버(159·161)가 정함
 //  · 위치 힌트 없음(12/25 사용자 확정): 소리·이름표·지도 표시·채팅 소식 X. 아주 가까이 서야만 E 글쇠가 뜸
 //  · 김제빵은 원래 서 있는 사람(plazaView.js kim)에게 말만 걸 수 있게 함 — 탁구대를 누르면 혼자 하기는 그대로
 import * as THREE from 'three';
@@ -17,15 +17,22 @@ import { PICS } from './pics.js';
 import { bookHtml, talkHtml } from './talkUi.js';
 
 const { hypot, atan2, exp, min, max } = Math, PI = Math.PI, K = PLAZA.kim.chef;
-// 자리: at = 서 있는 곳 · near = 여기서 r(m) 안에 서야 말을 걸 수 있음 · hide = 평소 내려앉은 깊이(말을 걸면 일어남) · cam = 말할 때 카메라 [자리, 보는 곳]
+// 자리: at = 평소 있는 곳 [x, y, z] · near = 여기서 r(m) 안에 서야 말을 걸 수 있음 · out = 말할 때 서는 곳(없으면 at 그대로) — 온몸이 다 보이는 자리(12/25 사용자)
+//       cam = 말할 때 카메라 [자리, 보는 곳] · h = 말풍선 높이 · hop = 나올 때 뛰어오르는 높이 · pin = E 글쇠 자리(없으면 at) · rock = 앉은 갯바위
 const SPOT = {
-  baker: { at: [K[0], K[1]], near: [K[0], K[1]], r: 1.9, h: 1.86, cam: [[K[0] - 2.35, 1.5, K[1] + 0.75], [K[0], 0.92, K[1]]] },
-  late: { at: [-31.15, 18.62], y: 0.12, hide: 0.74, yaw: PI, near: [-31.2, 16.35], r: 1.15, h: 1.66, cam: [[-30.35, 1.75, 15.35], [-31.15, 0.98, 18.62]] },
+  baker: { at: [K[0], 0, K[1]], near: [K[0], K[1]], r: 1.9, h: 1.86, cam: [[K[0] - 2.35, 1.5, K[1] + 0.75], [K[0], 0.92, K[1]]] },
+  late: { at: [-31.15, -0.62, 18.62], out: [-29.2, 0, 15.8], hop: 1.1, yaw: PI, near: [-31.2, 16.35], r: 1.15, h: 1.66, cam: [[-30.2, 1.5, 12.2], [-29.2, 0.66, 15.8]] },
+  angler: { at: [-61.6, -4.75, -13.2], yaw: -2.4, near: [-58.6, -9.95], pin: [-58.6, 1.2, -9.95], r: 0.7, h: 1.7, rock: 1.5, cam: [[-64.6, -3.1, -16.4], [-61.6, -3.98, -13.2]] },
+  butler: { at: [30.8, 3.0, 36.2], out: [28.9, 0, 34.9], hop: 0.4, yaw: PI, near: [30.7, 36.1], pin: [30.7, 1.2, 36.1], r: 0.7, h: 1.72, cam: [[27.6, 1.5, 31.4], [28.9, 0.68, 34.9]] },
 };
 const people = {}; // 내가 세운 사람 { npc, up(0 숨음 ~ 1 일어섬) }
 let ui = null, pin = null, bub = null, talk = null, book = null, nearId = '', askT = 0, last = 0;
 const v = new THREE.Vector3();
 
+const seaRock = (S) => { // 영감이 앉은 갯바위 (멀면 안 그림)
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(S.rock, 1), new THREE.MeshLambertMaterial({ color: 0x8a877d, flatShading: true }));
+  m.position.set(S.at[0], S.at[1] - S.rock * 0.68, S.at[2]); m.scale.set(1.15, 0.7, 1.05); m.receiveShadow = true; return m;
+};
 function build() {
   ui = document.createElement('div'); ui.id = 'npc-ui';
   pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: `${IS_MOBILE ? '' : '<kbd>E</kbd>'}<span>말 걸기</span>` });
@@ -40,6 +47,7 @@ function build() {
   const size = () => { const s = min(1.25, max(0.5, min(innerWidth / 1600, innerHeight / 900))); for (const el of [ui, pin]) el.style.setProperty('--s', s); };
   addEventListener('resize', size); size();
 }
+const opened = () => (account.loggedIn && account.npcOpen ? OPEN.filter((id) => account.npcOpen.includes(id)) : OPEN);
 const mine = (id) => account.npc?.[id] || null;
 
 /* ── 말하기 ── */
@@ -69,7 +77,7 @@ function now() {
 function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) bub.set(talk.line); draw(); }
 function draw() {
   if (book) return; const m = talk && mine(talk.id);
-  ui.innerHTML = talk ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, ...talk }) : '';
+  ui.innerHTML = talk ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, big: m?.big, ...talk }) : '';
 }
 const fail = () => hud.toast('지금은 이야기할 수 없어요. 잠시 뒤 다시 와 주세요', 2600);
 async function next() {
@@ -105,7 +113,7 @@ export async function openBook(sel) {
   if (!ui || !hasBook()) return; book = { sel: sel || 'baker' }; if (bub) bub.s.visible = false; drawBook();
   const b = book, r = await npcMe(); if (book === b && r.status === 'ok') drawBook();
 }
-function drawBook() { ui.innerHTML = bookHtml(Object.fromEntries(Object.values(account.npc || {}).map((m) => [m.id, { found: 1, step: m.step, on: m.on, prog: m.n }])), PICS, book.sel, OPEN); }
+function drawBook() { ui.innerHTML = bookHtml(Object.fromEntries(Object.values(account.npc || {}).map((m) => [m.id, { found: 1, step: m.step, on: m.on, prog: m.n, big: m.big }])), PICS, book.sel, opened()); }
 function closeBook() { book = null; playUI('click'); if (talk) { bub.set(talk.line); draw(); } else ui.innerHTML = ''; }
 
 /* ── 매 프레임 ── */
@@ -126,23 +134,25 @@ function frame(_, p) {
   const rt = performance.now() / 1000, dt = min(0.05, rt - (last || rt)); last = rt;
   if (account.loggedIn && account.npc === null && rt > askT) { askT = rt + 60; npcMe().then((r) => r.status === 'ok' && npcDoneToast()); }
   const off = account.loggedIn && account.npc === false; // 서버에 아직 없음 (SQL 실행 전) → 아무도 없는 것처럼
-  for (const id of OPEN) {
-    const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[1]); let o = people[id];
-    if (!o && !off && d < 26) { const n = createNpc(id); n.root.position.set(S.at[0], S.y - S.hide, S.at[1]); n.root.rotation.y = S.yaw; view.root.add(n.root); o = people[id] = { n, up: 0 }; }
+  const ids = opened();
+  for (const id of ids) {
+    const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[2]); let o = people[id];
+    if (!o && !off && d < 26) { const n = createNpc(id); n.root.rotation.y = S.yaw; view.root.add(n.root); if (S.rock) view.root.add((n.rock = seaRock(S))); o = people[id] = { n, up: 0 }; }
     if (!o) continue;
-    const on = talk?.id === id; o.up += ((on ? 1 : 0) - o.up) * (1 - exp(-dt * (on ? 9 : 4))); o.n.root.visible = !off && d < 30; if (!o.n.root.visible) continue;
-    o.n.root.position.y = S.y - S.hide * (1 - o.up); if (on) o.n.root.rotation.y = atan2(S.cam[0][0] - S.at[0], S.cam[0][2] - S.at[1]);
+    const on = talk?.id === id; o.up += ((on ? 1 : 0) - o.up) * (1 - exp(-dt * (on ? 9 : 4))); o.n.root.visible = !off && d < 30; if (o.n.rock) o.n.rock.visible = o.n.root.visible; if (!o.n.root.visible) continue;
+    const A = S.at, B = S.out || A, u = o.up; o.n.root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + (S.hop || 0) * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u);
+    if (on) o.n.root.rotation.y = atan2(S.cam[0][0] - B[0], S.cam[0][2] - B[2]); else if (u < 0.02) o.n.root.rotation.y = S.yaw;
     o.n.tick(rt, dt, on && !['doing', 'end'].includes(talk.stage)); // 다 듣고 나면 다시 졸면서 말함
   }
-  nearId = ''; if (!off && free()) for (const id of OPEN) { const S = SPOT[id]; if (S && hypot(p[0] - S.near[0], p[1] - S.near[1]) < S.r) nearId = id; }
+  nearId = ''; if (!off && free()) for (const id of ids) { const S = SPOT[id]; if (S && hypot(p[0] - S.near[0], p[1] - S.near[1]) < S.r) nearId = id; }
   pin.classList.toggle('on', !!nearId);
   if (nearId) {
-    const S = SPOT[nearId], s = parseFloat(pin.style.getPropertyValue('--s')) || 1; v.set(S.at[0], (S.y || 0) + 1.2, S.at[1]); view.root.localToWorld(v).project(world.camera);
+    const S = SPOT[nearId], s = parseFloat(pin.style.getPropertyValue('--s')) || 1; v.fromArray(S.pin || [S.at[0], 1.2, S.at[2]]); view.root.localToWorld(v).project(world.camera);
     const nx = v.x, ok = v.z < 1, ny = v.y; v.set(p[0], 1.2, p[1]); view.root.localToWorld(v).project(world.camera); // 내 캐릭터 반대쪽에 (이름표와 안 겹치게)
     const x = ok ? (nx * 0.5 + 0.5) * innerWidth + (v.x > nx ? -46 * s - pin.offsetWidth : 46 * s) : innerWidth / 2, y = ok ? (0.5 - ny * 0.5) * innerHeight : innerHeight * 0.6;
     pin.style.transform = `translate(${max(16, min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${max(120 * s, min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
   }
-  if (talk && bub.s.visible) { const S = SPOT[talk.id]; bub.s.position.set(S.at[0], S.h, S.at[1]); bub.fit(world.camera, dt); }
+  if (talk && bub.s.visible) { const S = SPOT[talk.id]; const B = S.out || S.at; bub.s.position.set(B[0], B[1] + S.h, B[2]); bub.fit(world.camera, dt); }
   if (!talk) npcDoneToast();
 }
 function hidden() { nearId = ''; pin?.classList.remove('on'); if (talk) close(); if (book) { book = null; ui.innerHTML = ''; } }

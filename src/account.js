@@ -315,7 +315,7 @@ function takeAnniv(r) {
 function takeNpc(r) {
   if (r?.status === 'ok') {
     account.player = { ...EMPTY_STATS, ...r.player };
-    account.npc = Object.fromEntries(r.npc.map((x) => [x.id, x]));
+    account.npc = Object.fromEntries(r.npc.map((x) => [x.id, x])); account.npcOpen = r.open || null; // 서버에 나와 있는 사람만 (새 사람의 SQL을 아직 안 돌렸으면 안 보임)
     if (r.got?.item) account.shop?.owned?.add(r.got.item);
     if (r.got?.free && account.shop) account.shop.free = (account.shop.free || 0) + r.got.free;
     if (r.got?.title && account.ach) account.ach.got.set(r.got.title, new Date().toISOString());
@@ -323,6 +323,8 @@ function takeNpc(r) {
   return r || { status: 'error' };
 }
 const npcCall = async (act, id) => (account.loggedIn ? takeNpc(await call('pingpong_npc_' + act, { p_token: token(), ...(id ? { p_npc: id } : {}) })) : { status: 'guest' });
+// 부탁을 받았고 아직 덜 했으면 진행을 다시 셈 (잡기·밥 주기·쓰다듬기 뒤)
+const npcSync = (id) => { const m = account.npc?.[id]; if (m?.on && m.n < m.goal) npcMe(); };
 export const npcMe = () => npcCall('me'), npcMeet = (id) => npcCall('meet', id), npcTake = (id) => npcCall('take', id), npcClaim = (id) => npcCall('claim', id);
 
 export async function annivGet() {
@@ -708,6 +710,7 @@ export async function fishFinish(castId, ok, perfect, q = null) {
   if (r.status === 'ok' && r.caught && r.cast?.kind === 'paddle' && !r.pieces) account.shop?.owned.add(r.cast.item);
   setFishDay(r);
   if (r.status === 'ok' && r.new?.length && account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
+  if (r.status === 'ok' && r.caught) npcSync('angler'); // 🧭 (161)
   return r;
 }
 // 🎒 꽉 찬 가방 + 오늘 한도 끝일 때 물어본 것에 대답 (61_fish_swap.sql): yes = 가방에서 가장 싼 1마리를 놓아주고 넣기
@@ -799,6 +802,7 @@ export async function catFeed(cat) {
   const r = await call('pingpong_cat_feed', { p_token: token(), p_cat: cat });
   setCats(r.cats);
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  if (r.status === 'ok') npcSync('butler'); // 🧭 (161)
   return r;
 }
 // ✋ 쓰다듬기 (58_cat_pet.sql): ½점, 고양이마다 1시간에 한 번. 결과 { status: ok | wait | guest | ..., pts, half, up, wait }
@@ -806,6 +810,7 @@ export async function catPet(cat) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_cat_pet', { p_token: token(), p_cat: cat });
   setCats(r.cats);
+  if (r.status === 'ok' || r.status === 'wait') npcSync('butler'); // 🧭 1시간이 안 지나도 인사로는 셈 (161)
   return r;
 }
 // 옷 입기/벗기 (38_cat_wear.sql). 결과 { status: ok | locked | ... }

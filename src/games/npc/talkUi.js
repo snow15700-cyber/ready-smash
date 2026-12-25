@@ -9,6 +9,7 @@ export function rewardParts(n, i) {
   const r = REWARDS[i], L = [`<b>${fmt(r.coins)}</b>코인`]; if (r.free) L.push(`무료 뽑기 <b>${r.free}</b>회`);
   if (r.item === 'title') L.push(`칭호 ‘${esc(n.title)}’`); else if (r.item) L.push(esc(n.items[r.item])); return L;
 }
+const more = (big) => (big == null ? '' : ` (지금 ${big}마리)`); // 낚시 영감 ⑤: 대물 대신 모으는 월척
 const bar = (v, max) => `<span class="nq-bar"><i style="width:${Math.min(100, (v / max) * 100)}%"></i></span>`;
 
 // 말하기: v = { npc, step(0~4)|null, prog, stage:'hello'|'offer'|'doing'|'done'|'got'|'end', btn, got: [작은 글, 큰 글, 덧말], subs: [[하는 일, 글]] }  (할 말은 그 사람 머리 위 말풍선 = 부르는 쪽)
@@ -16,7 +17,7 @@ export function talkHtml(v) {
   const n = v.npc, q = v.step != null ? n.quests[v.step] : null; let mid = '';
   if (v.got) mid = `<div class="nq-ask"><small>${esc(v.got[0])}</small><strong>${v.got[1]}</strong>${v.got[2] ? `<p>${esc(v.got[2])}</p>` : ''}</div>`;
   else if (q && ['offer', 'doing', 'done'].includes(v.stage)) {
-    mid = `<div class="nq-ask"><small>${NUM[v.step]} 부탁</small><strong>${esc(q[0])}</strong>${v.stage === 'offer' ? '' : `<div class="nq-prog">${bar(v.prog, q[1])}<span><b>${fmt(v.prog)}</b> / ${fmt(q[1])}${q[2]}</span></div>`}${q[5] ? `<p>${esc(q[5])}</p>` : ''}<p>${rewardParts(n, v.step).join('<i>·</i>')}</p></div>`;
+    mid = `<div class="nq-ask"><small>${NUM[v.step]} 부탁</small><strong>${esc(q[0])}</strong>${v.stage === 'offer' ? '' : `<div class="nq-prog">${bar(v.prog, q[1])}<span><b>${fmt(v.prog)}</b> / ${fmt(q[1])}${q[2]}</span></div>`}${q[5] ? `<p>${esc(q[5])}${more(v.stage === 'offer' ? null : v.big)}</p>` : ''}<p>${rewardParts(n, v.step).join('<i>·</i>')}</p></div>`;
   }
   const subs = v.subs || (v.stage === 'offer' ? [['close', '나중에']] : []);
   return `<div class="nq-talk"><div class="nq-who"><h2>${esc(n.name)}</h2><span>${esc(n.role)}</span></div>${mid}
@@ -37,7 +38,7 @@ export function bookHtml(s, pics, sel, ids = NPCS.map((n) => n.id)) {
   }).join('');
   const side = n
     ? `<div class="nb-head"><img src="${pics[n.id] || ''}" alt=""><div><h3>${esc(n.name)}</h3><p>${esc(n.role)}</p><p class="dim">${esc(n.map)}, ${esc(n.place)}</p></div></div>
-      <ol class="nb-steps">${n.quests.map((q, i) => { const st = i < me.step ? 'done' : i === me.step ? 'now' : 'later'; return `<li class="${st}"><span class="num">${i + 1}</span><div><strong>${st === 'later' ? '아직 비밀' : esc(q[0])}</strong>${st === 'now' && me.on ? `<div class="nq-prog">${bar(me.prog, q[1])}<span><b>${fmt(me.prog)}</b> / ${fmt(q[1])}${q[2]}</span></div>${q[5] ? `<small>${esc(q[5])}</small>` : ''}` : ''}${st === 'now' && !me.on ? '<small>찾아가서 말을 걸면 부탁을 들을 수 있어요</small>' : ''}</div><p>${st === 'done' ? '받았어요' : rewardParts(n, i).join('<br>')}</p></li>`; }).join('')}</ol>`
+      <ol class="nb-steps">${n.quests.map((q, i) => { const st = i < me.step ? 'done' : i === me.step ? 'now' : 'later'; return `<li class="${st}"><span class="num">${i + 1}</span><div><strong>${st === 'later' ? '아직 비밀' : esc(q[0])}</strong>${st === 'now' && me.on ? `<div class="nq-prog">${bar(me.prog, q[1])}<span><b>${fmt(me.prog)}</b> / ${fmt(q[1])}${q[2]}</span></div>${q[5] ? `<small>${esc(q[5])}${more(me.big)}</small>` : ''}` : ''}${st === 'now' && !me.on ? '<small>찾아가서 말을 걸면 부탁을 들을 수 있어요</small>' : ''}</div><p>${st === 'done' ? '받았어요' : rewardParts(n, i).join('<br>')}</p></li>`; }).join('')}</ol>`
     : `<div class="nb-hint">${SHADOW}<h3>아직 못 찾은 단골</h3><p>어디에 있는지는 아무도 몰라요.</p><small>찾으면 <b>${FOUND.coins}</b>코인</small></div>`;
   return `<div class="nb-back" data-act="close"></div><section class="nb" role="dialog" aria-label="단골 수첩"><header><h2>단골 수첩</h2><p>숨은 단골 <b>${found}</b> / ${hid.length}명</p><button class="nq-sub" data-act="close">닫기</button></header><div class="nb-body"><nav>${list}</nav><div class="nb-side">${side}</div></div>${ids.length === NPCS.length ? '<footer>모두의 세 번째 부탁까지 들어주면 김제빵의 겨울 잔치가 열려요.</footer>' : ''}</section>`;
 }

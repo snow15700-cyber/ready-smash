@@ -16,7 +16,7 @@
 | **움직임** | 150ms 안팎으로 짧게, 값이 바뀐 것만 · `prefers-reduced-motion`이면 없음 | 늘 깜빡이거나 숨 쉬는 빛 |
 | **크기** | 1600×900에서 잰 px를 그대로 쓰고 `zoom: var(--qh-s)` | 새 화면에 80% 다이얼 `--ui-scale` |
 - **어디에 쓰나**: `html.quiet-hud`(PC) 안. 떠 있는 것 `quietHud.css` · 창 `quietWin.css` · 경기 `quietMatch.css` · 낚시 `quietFish.css` · 집 안 `quietHome.css`. 새 화면이면 그 게임 이름으로 `quiet○○.css`를 만들어 `style.css`에서 `uiScale.css` 바로 앞에 불러오기. 자바스크립트에서 이모지·글을 다르게 쓸 땐 `document.documentElement.classList.contains('quiet-hud')`.
-- **휴대폰**은 아직 1장 모양 — 나중에 **한꺼번에** 바꾸기로 함(12/25 사용자). 그때까지 휴대폰 화면은 건드리지 않음.
+- **휴대폰**은 아직 1장 모양. 12/25부터 단계로 바꾸는 중 → `quiet-mobile.md`(조사 결과·순서). 그 순서 밖에서 휴대폰 화면을 따로 건드리지 않음.
 - **흐림 끄기는 `backdrop-filter: none` 하나만** 적기. `-webkit-` 줄을 같이 적으면 빌드 도구가 앞의 것을 버려서 흐린 네모가 남음(12/25 고침).
 - 만든 뒤엔 1600×900과 1366×640에서 찍어 보고, 겹침·글자 읽힘을 확인.
 
