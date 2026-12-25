@@ -1854,3 +1854,7 @@ BUILD.boss_bandana = (g) => {
   }
   return (t) => { tails.forEach((tl, i) => { tl.rotation.x = 0.35 + Math.sin(t * 4 + i) * 0.1; }); };
 };
+
+// 다른 파일에서 같은 방식으로 머리를 더할 때 (🧭 숨은 단골들 src/games/npc/looks.js)
+export const HAT_KIT = { HR, mesh, grp, lam, phong, bandGeo, capGeo, fuzzGeo, grain };
+export function addHat(id, build) { BUILD[id] = build; }
