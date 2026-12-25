@@ -1275,6 +1275,15 @@ export function playSmashBounce(pos, when, look = 'fire') {
 }
 
 // 헛스윙: 작은 휙
+// 🚪 가게 문 (cutscene.md): open = 손잡이 '찰칵' + 나무 문 미는 소리 + 종 '딸랑' · 아니면 문이 닫히는 낮은 '툭'
+export function playDoor(open) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.45);
+  if (!open) { mode(out, t, 118, 0.12, 0.045); tick(out, t, 420, 1.2, 0.14, 0.02, 'bandpass'); return; }
+  tick(out, t, 1700, 2.2, 0.16, 0.01); mode(out, t, 210, 0.05, 0.03);
+  tick(out, t + 0.04, 520, 1.4, 0.05, 0.09);
+  for (const [d, a] of [[0.12, 1], [0.27, 0.7], [0.44, 0.4]]) for (const [f, k, l] of [[2349, 0.03, 0.2], [3729, 0.014, 0.12], [6100, 0.006, 0.06]]) mode(out, t + d, f * (d > 0.2 && d < 0.4 ? 1.122 : 1), k * a, l);
+}
 export function playWhoosh(pos) {
   if (!ctx) return;
   const t = at();

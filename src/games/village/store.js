@@ -77,6 +77,7 @@ export function createStore(o) {
   let ground; { const t = canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 50, 128, 128, 128); r.addColorStop(0, '#c2cde6'); r.addColorStop(0.45, 'rgba(158,174,212,.8)'); r.addColorStop(1, 'rgba(91,108,156,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }); const m = ground = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = -0.3; m.renderOrder = -1; scene.add(m); } // 가게 둘레 눈밭
   const built = []; let at = -1, cur = null, dirty = true;
 
+  let glassDoor = null, doorHid = false; // 앞 유리문 (🎬 문 연출 동안은 doorCut.js가 똑같은 문을 대신 세움)
   function build(n) {
     const D = FLOORS[n], up = n < FLOORS.length - 1, down = n > 0, rooms = D.rooms.map((k) => (k === 'desk' ? DESK_ROOM : THEMES[k]) || null), X = STORE_X, Z = STORE_Z;
     const S = rooms.map((r) => ({ w: r?.wall || 'w_cream', f: r?.floor || 'f_oak' })), hall = { w: 'w_cream', f: 'f_pale' };
@@ -93,7 +94,7 @@ export function createStore(o) {
     const part = [wall([-X, 0], [-X + PART, 0], { h: PART_H, both: true }), wall([X - PART, 0], [X, 0], { h: PART_H, both: true })];
     setGrid(kit, false);
     if (!n) { // 유리문 두 짝 (밖 = 눈 오는 마을)
-      const g = new THREE.Group(); g.position.set(0, 0, Z + T); f3.extra.push(g); root.add(g); const fr = toon(0x3f8f86);
+      const g = new THREE.Group(); g.position.set(0, 0, Z + T); f3.extra.push(g); root.add(g); glassDoor = { g, W: f3 }; const fr = toon(0x3f8f86);
       for (const s of [-1, 1]) { for (const [w, h, x, y] of [[0.08, 2.05, 0.04, 1.03], [0.08, 2.05, 0.7, 1.03], [0.66, 0.1, 0.37, 2.0], [0.66, 0.5, 0.37, 0.26], [0.66, 0.06, 0.37, 1.15]]) rbox(g, w, h, 0.07, fr, s * x, y, 0, 0.015); rbox(g, 0.035, 0.42, 0.05, toon(0xf2c14e), s * 0.14, 1.15, -0.07, 0.015); }
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 1.5), new THREE.MeshBasicMaterial({ color: 0x7f97c8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); gl.position.set(0, 1.25, 0); g.add(gl); bake(g);
       const mt = rbox(root, 1.5, 0.02, 0.8, toon(0x3f8f86), 0, Y + 0.008, Z - 0.6, 0.01); mt.castShadow = false; const mi = rbox(root, 1.36, 0.02, 0.66, toon(0x59b0a4), 0, Y + 0.011, Z - 0.6, 0.01); mi.castShadow = false; // 발 매트
@@ -198,6 +199,8 @@ export function createStore(o) {
     // 들어올 때 서는 곳 (from: 'door' 문 안쪽 · 'up' 아래층에서 올라옴 · 'dn' 위층에서 내려옴) → { x, z, yaw, look: 3인칭 카메라가 보는 쪽 } (2층은 뒤쪽 테마 방 두 칸이 바로 보이게)
     enterAt: (from) => (from === 'up' ? { x: 0, z: (Z0 - STORE_Z) / 2, yaw: PI, look: 0 } : from === 'dn' ? { x: 0, z: Z1 + 0.7, yaw: PI } : { x: 0, z: STORE_Z - 0.75, yaw: 0 }),
     hello(now) { if (!cur.clerk || now - greetAt < 60) return; greetAt = now; cur.clerk.tick(now, 0.016, null); cur.clerk.greet(); cur.say('어서 오세요! 천천히 보세요', now + 0.6); },
+    doorAt: { x: 0, y: 0, z: STORE_Z + T, rot: 0 },
+    hideDoor(on) { if (!glassDoor || (!on && !doorHid)) return; doorHid = on; glassDoor.g.visible = !on && glassDoor.W.k > 0.9; },
     say: (t, now) => cur.say(t, now),
     palIn(now) { if (!cur.clerk || now - palAt < 8 || now - greetAt < 6) return; palAt = now; cur.clerk.greet(); cur.say('어서 오세요!', now); }, // 👥 친구가 문으로 들어옴
     // 가장 가까운 것 (보는 쪽 우선) → 'it:bed' | 'ck' | 'up' | 'dn' | 'sx' | null

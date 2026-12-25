@@ -19,7 +19,8 @@ import { makeArrive } from './homeArrive.js';
 import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
-import { walkY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
+import { walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
+import { createDoorCut } from '../village/doorCut.js';
 import { createShelterTable } from '../village/shelterTable.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
@@ -586,7 +587,12 @@ export function createHomeView(canvas, o) {
   }
   // 🛋️ 마을 가구점 안 (village/store.js): 문 앞에서 코드·모양을 미리 준비(prepStore) → 막 뒤에서 들어감. 마을은 닫고(goIn) 나올 때 가게 문 앞에서 다시 엶
   let prep = null;
-  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross }); shopM.speed = m.STORE_SPEED; shopM.floorDx = m.FLOOR_DX; shopM.build(0); return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
+  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross }); shopM.speed = m.STORE_SPEED; shopM.floorDx = m.FLOOR_DX; shopM.build(0); if (out) { doorCut.prep('out', village.scene); doorCut.prep('in', shopM.scene); } return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
+  // 🎬 문 열고 들어가기 (village/doorCut.js, cutscene.md): way = 'store' 들어감 · 'store-out' 나감 → 보는 문 (go = 떠나는 쪽, arrive = 도착한 쪽)
+  const doorCut = createDoorCut({ ren, camera });
+  const doorAt = (kind) => { if (kind === 'in') return { kind, scene: shopM.scene, ...shopM.doorAt }; const s = SHOPS.furn, dx = s.door[0]; return { kind, scene: village.scene, x: s.x + dx * Math.cos(s.rot), y: groundY(s.x, s.z), z: s.z - dx * Math.sin(s.rot), rot: s.rot }; };
+  const doorGone = (way, q) => { st.path = []; keys.clear(); doorGo = null; mark.visible = false; if (st.emo) stopEmote(meF); return doorCut.go(doorAt(way === 'store' ? 'out' : 'in'), q); };
+  function doorCome(way, q) { if (way === 'store-out') { st.yaw = SHOPS.furn.rot + Math.PI; if (cam.fp) cam.yaw = st.yaw; } return doorCut.arrive(doorAt(way === 'store' ? 'in' : 'out'), q); }
   let storeFl = 0; // 👥 남에게 알리는 내 층 (자리를 옮긴 뒤에 바뀜)
   const flDx = () => (store ? storeFl * shopM.floorDx : 0);
   function putStore(from) { const p = store.enterAt(from); [st.x, st.z] = store.rules.nearest(p.x + (Math.random() - 0.5) * 0.9, p.z) || [p.x, p.z]; storeFl = store.at; st.path = []; st.yaw = p.yaw; cam.yaw = cam.fp ? p.yaw : p.look ?? p.yaw; rules = store.rules; doorGo = null; mark.visible = false; petGo = null; keys.clear(); cam.init = false; if (st.emo) stopEmote(meF); near = ''; store.redraw(); lookNear(); }
@@ -865,7 +871,7 @@ export function createHomeView(canvas, o) {
       if (car.on && !ptrs.size && performance.now() - camT > 900 && !car.busy) { let d = car.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * car.speed))); } // 카메라가 차 뒤로 (끌어서 돌리면 잠깐 그대로)
     }
     if (pals?.mine && !ptrs.size && performance.now() - camT > 900) { let d = pals.mine.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * Math.min(1, Math.max(0, pals.mine.v) / CAR.max)))); }
-    if (!sled?.on && !inCar()) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
+    if (!sled?.on && !inCar() && !doorCut.on) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
     if (out) { sled?.tick(dt); if (sled?.on && snow?.rolling) snow.letGo(); snow?.tick(dt); train?.tick(dt, now); puck?.tick(dt); party?.tick(dt); }
     if (!!sled?.on !== sat) { sat = !sat; if (sat) { cam.yaw = DOWN_YAW + 0.22; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = Math.min(cam.dist, 6.5); } } // 🛷 앉으면 내려가는 쪽을 봄 (끌어서 돌리기는 그대로)
     lookNear();
@@ -943,6 +949,8 @@ export function createHomeView(canvas, o) {
     o.photo?.frame(meF, others); // 📱 손에 든 폰
     if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
     cats.tick(now, dt, out || store ? FAR : st);
+    const cutting = doorCut.here(out ? village.scene : store?.scene);
+    if (cutting) { doorCut.pose(sk.dt || dt, st, me, blob, walkY); for (const f of others.values()) doorCut.clear(f.c.group, f.blob); } // 🎬
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
@@ -984,9 +992,10 @@ export function createHomeView(canvas, o) {
     const zk = shot ? shot.k : zoomK, fz1 = zk > 1.001 ? (2 * Math.atan(Math.tan((fv * Math.PI) / 360) / zk) * 180) / Math.PI : fv; // 📸 망원 줌 · ❄️ 눈덩이 모으는 동안 당겨 봄
     const nr = out ? (cam.fpK > 0.02 ? 0.12 : 0.3) : 0.08;
     if (Math.abs(camera.fov - fz1) > 0.01 || camera.near !== nr) { camera.fov = fz1; camera.near = nr; camera.updateProjectionMatrix(); }
+    if (cutting) doorCut.cam(cam.look, cam.fpK > 0.5); // 🎬 문 지나는 동안
     if (out) { shelter?.tick(camera); if (seatTo != null && !st.path.length) { const q = PARK_SEATS[seatTo]; if (Math.hypot(st.x - q[0], st.z - q[1]) < 0.5) { if (!st.moving && !cam.fp) { let d = faceTable(st.x, st.z) - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * (1 - Math.exp(-dt * 8)); if (seatCam > 0) { seatCam -= dt; let c = faceTable(st.x, st.z) - cam.yaw; c = Math.atan2(Math.sin(c), Math.cos(c)); cam.yaw += c * (1 - Math.exp(-dt * 5)); } } } else if (!st.moving) seatTo = null; }
       car?.cine(camera); trails?.tick(now); village.tick(now, dt, st, clubNear(), canvas.height, party?.n || 0); drawScene(now); o.photo?.drawn(); return; } // 🚶 마을에 나가 있음 = 집 안은 안 그림 (벽 흐리기·마법 창 등 건너뜀)
-    if (store) { store.tick(now, dt, st, cam.pos, fpE, near); drawScene(now); o.photo?.drawn(); return; } // 🛋️ 가구점 안 = 집은 안 그림
+    if (store) { store.tick(now, dt, st, cutting ? camera.position : cam.pos, fpE, near); store.hideDoor(doorCut.here(store.scene)); drawScene(now); o.photo?.drawn(); return; } // 🛋️ 가구점 안 = 집은 안 그림
     selfRoof += ((S && cam.pos.y < WALL_H - 0.35 ? 1 : 0) - selfRoof) * (1 - Math.exp(-dt * 8)); if (selfRoof < 0.005) selfRoof = 0; else if (selfRoof > 0.995) selfRoof = 1;
     tickRoof(dv ? Math.max(fpE, 1 - dv.b) : Math.max(fpE, selfRoof)); // 도착 장면 동안은 지붕 보임 (밖에서 보는 집)
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
@@ -1037,7 +1046,7 @@ export function createHomeView(canvas, o) {
     isFP: () => cam.fp,
     deco,
     dispose() {
-      this.stop();
+      this.stop(); doorCut.dispose();
       car?.dispose(); car = null; sled?.leave(); goIn(); if (store) { store = null; moveMe(scene); } shopM?.dispose(); shopM = null; photo.end(); o.photo?.end(); // 나(옷·모자 재질은 광장과 같이 씀)를 마을 장면에서 빼 놓고 치움
       disposed = true;
       skipBtn?.remove(); drive?.dispose(); win.job++; clearWin();
@@ -1196,7 +1205,7 @@ export function createHomeView(canvas, o) {
     driverAt(id) { const f = others.get('v:' + id); return !f?.out ? 0 : f.fresh || fleet?.of('v:' + id) ? 1 : 2; },
     rideOff(id) { pals?.quit(); car?.palFog(null); const f = others.get('v:' + id), p = f?.out && !f.fresh ? rules.nearest(f.x + 1.2, f.z) : rules.nearest(LANE, 81); if (p) [st.x, st.z] = p; st.path = []; cam.init = false; return !!(f?.out && !f.fresh); },
     fogGo(way, k) { const id = pals?.driver, hc = id && fleet?.of('v:' + id)?.car; if (!hc) { car?.palWay(way); return false; } /* 그사이 내렸으면 안개만 마저 */ if (k) cam.init = false; car?.palFog(() => [hc.g, me.group, ...pals.bodies(id).filter((g) => g !== me.group)], way, k); return true; },
-    goOut, goIn, isOut: () => !!out, canOut, photo, goStore, storeFloor, leaveStore, prepStore, inStore: () => !!store, storeSpeed: () => store?.speed, isAway: () => !!(out || store), storeSay: (t) => store?.say(t, performance.now() / 1000), storeHello: () => store?.hello(performance.now() / 1000),
+    goOut, goIn, doorGone, doorCome, doorEnd: () => doorCut.end(), isOut: () => !!out, canOut, photo, goStore, storeFloor, leaveStore, prepStore, inStore: () => !!store, storeSpeed: () => store?.speed, isAway: () => !!(out || store), storeSay: (t) => store?.say(t, performance.now() / 1000), storeHello: () => store?.hello(performance.now() / 1000),
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
     //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
