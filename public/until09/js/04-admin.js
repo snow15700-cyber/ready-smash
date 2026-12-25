@@ -256,7 +256,7 @@ document.getElementById('adoptName').addEventListener('keydown', e => { if (e.ke
 
 // 정식 버전 가격
 const GACHA_COST = 200;  // 🏓 탁구 코인 (서버 162와 같게, ready-smash commute/account.md)
-const GACHA_REFUND = 10; // 중복 시 돌려받음
+const GACHA_REFUND = 80; // 중복 시 돌려받음 (비용의 40%)
 
 // rollGacha()는 아래 '차량 뽑기 연출'에 있음
 

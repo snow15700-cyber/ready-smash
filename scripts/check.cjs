@@ -1664,13 +1664,13 @@ async function sqlCheck() {
     const Y = json(`public.pingpong_signup('점검루돌프끝', '1234')`);
     must(json(`public.pingpong_commute_adopt('${Y.token}', 'rudolph')`).status === 'bad', '83: 판매가 끝났는데 루돌프가 입양돼요');
     if (+wasOn > 0) psql(DB, `update public.pingpong_items set on_sale = true where pool = 'xmas';`);
-    // 162 🚗 차량 뽑기 200코인: 199면 못 뽑고 그대로 · 200이면 새 차 0 / 중복 10 남음 · 다 모았으면 안 빠짐
+    // 162 🚗 차량 뽑기 200코인: 199면 못 뽑고 그대로 · 200이면 새 차 0 / 중복 80 남음 · 다 모았으면 안 빠짐
     {
       const cars = (list) => psql(DB, `update public.pingpong_commute_save set cars = array[${list.map((c) => `'${c}'`).join()}] where player_id = (select id from public.pingpong_players where nick = '점검산타뽑기');`);
       const had = psql(DB, `select array_to_string(s.cars, ',') from public.pingpong_commute_save s join public.pingpong_players p on p.id = s.player_id where p.nick = '점검산타뽑기';`).trim().split(',');
       const coins = (n) => psql(DB, `update public.pingpong_players set coins = ${n} where nick = '점검산타뽑기';`), pull = () => json(`public.pingpong_commute_gacha(${tx})`);
       cars(['roadster']); coins(199); const p0 = pull(); must(p0.status === 'coins' && p0.price === 200 && p0.player.coins === 199, '162: 199코인으로 차량 뽑기가 돼요: ' + JSON.stringify(p0).slice(0, 200));
-      const seen = new Set(); for (let i = 0; i < 40 && seen.size < 2; i++) { cars(['roadster', 'suv', 'light']); coins(200); const q = pull(); seen.add(q.new); must(q.status === 'ok' && q.refund === (q.new ? 0 : 10) && q.player.coins === q.refund, '162: 차량 뽑기 코인이 이상해요: ' + JSON.stringify(q).slice(0, 200)); }
+      const seen = new Set(); for (let i = 0; i < 40 && seen.size < 2; i++) { cars(['roadster', 'suv', 'light']); coins(200); const q = pull(); seen.add(q.new); must(q.status === 'ok' && q.refund === (q.new ? 0 : 80) && q.player.coins === q.refund, '162: 차량 뽑기 코인이 이상해요: ' + JSON.stringify(q).slice(0, 200)); }
       must(seen.size === 2, '162: 새 차·중복 가운데 하나가 안 나와요');
       cars(['roadster', 'suv', 'light', 'drift', 'time']); coins(200); const pa = pull(); must(pa.status === 'all' && pa.player.coins === 200, '162: 다 모았는데 코인이 빠져요');
       cars(had);
