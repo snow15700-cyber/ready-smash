@@ -40,13 +40,18 @@ const TunedCar = (() => {
     }
     // 날렵해진 지붕: 운전석 위 지붕 높이(머리가 들어가게, 26-driver.js mount) · 반려동물이 얼굴을 내미는 옆 창 자리(08-pets.js mount)
     const PET_WIN = { santafe: [1.55, 0.17], pony: [1.10, 0.62], sonata: [0.93, 0.62], grandeur: [1.12, 0.27] };   // [창틀 높이, z] = 08-pets.js MOUNT보다 0.1 뒤(사이드미러에 안 가리게)
+    const OPEN_PET = { x: 0.46, z: 0.26, up: 0.03 };   // up = 방석을 의자에서 띄우는 틈
     function roofOf(k, model) {
-        const s = Driver.SEAT[model]; if (!s || model === 'roadster') return {};
+        const s = Driver.SEAT[model]; if (!s) return {};
         const list = [k.body, k.glass].filter(Boolean).map(g => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
         const hit = (from, dir) => { const h = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...dir)).intersectObjects(list)[0]; return h && h.point; };
+        const free = o => { list.forEach(m => m.material.dispose()); return o; };
+        if (model === 'roadster') {   // 오픈카: 강화하면 의자가 낮아짐 → 조수석 방석 윗면을 재서 그 위에 (등받이 바로 앞)
+            const q = hit([OPEN_PET.x, 9, OPEN_PET.z], [0, -1, 0]);
+            return free({ roof: null, pet: q ? { x: OPEN_PET.x, y: q.y + OPEN_PET.up, z: OPEN_PET.z, deep: 1 } : null });
+        }
         const up = hit([s.x, 9, s.z], [0, -1, 0]), [y, z] = PET_WIN[model], side = hit([9, y + 0.22, z], [-1, 0, 0]);
-        const out = { roof: up && up.y < s.roof ? up.y - 0.03 : null, pet: side ? { x: side.x, y, z } : null };
-        list.forEach(m => m.material.dispose()); return out;
+        return free({ roof: up && up.y < s.roof ? up.y - 0.03 : null, pet: side ? { x: side.x, y, z } : null });
     }
     function build(k, model) {
         const car = new THREE.Group(), add = (g, m, order) => { const q = new THREE.Mesh(g, m); if (order) q.renderOrder = order; car.add(q); return q; };
@@ -60,7 +65,7 @@ const TunedCar = (() => {
             const b = glowSprite(0xff2a2a, 1.3); b.position.set(sd * h.x, h.y, k.sh.rearZ + 0.15); car.add(b);
         });
         k.top = k.top || roofOf(k, model);
-        car.userData.tuned = k; car.userData.roof = k.top.roof; car.userData.petWin = k.top.pet; car.userData.ownMats = [];
+        car.userData.tuned = k; car.userData.roof = k.top.roof; car.userData.petAt = k.top.pet; car.userData.ownMats = [];
         return car;
     }
 
