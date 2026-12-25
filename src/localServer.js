@@ -32,7 +32,7 @@ import {
   MATCH_PARTS as CARUP_MATCH_PARTS, FISH_PARTS as CARUP_FISH_PARTS,
   BIGFISH_PARTS_HOME as CARUP_BF_HOME_PARTS, BIGFISH_PARTS_LOST as CARUP_BF_LOST_PARTS,
   bonusPctForCar as carupBonusPctCalc, rollEnhance as carupRollEnhance,
-  carupCommuteParts, carupCommuteCoinBonus,
+  carupCommuteParts, carupCommuteCoinBonus, carupStat, carupAch,
 } from './games/carup/rules.js'; // 155 🚗 자동차 강화
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
@@ -2293,6 +2293,8 @@ function localServerCore(fn, a) {
           became_dented: res.becameDented, recovered: res.recovered, at: new Date(now).toISOString(),
         });
         if (w.log.length > 15) w.log.length = 15;
+        const fresh = []; p.ach ||= {}; // 157: 업적
+        for (const id of carupAch(carupStat(w.stat ||= {}, carId, res), carId, w.cars)) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
         const notifyOk = res.ok && res.toLv >= CARUP_NOTIFY_SUCCESS_LV;
         const notifyFail = !res.ok && !res.protected && res.fromLv >= CARUP_NOTIFY_FAIL_MIN_LV && res.drop >= CARUP_DENT_DROP;
         out = {
@@ -2300,7 +2302,7 @@ function localServerCore(fn, a) {
           drop: res.drop, protected: res.protected, used_ticket: useTicket,
           dented: res.dented, became_dented: res.becameDented, recovered: res.recovered,
           pity_ticket: pityTicket, notify_success: notifyOk, notify_fail: notifyFail,
-          coins: p.coins || 0, ...carupStateJson(p, db, now),
+          coins: p.coins || 0, player: pj(p), new: fresh, ...carupStateJson(p, db, now),
         };
       }
     }
