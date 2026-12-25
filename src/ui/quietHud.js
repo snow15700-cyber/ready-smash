@@ -4,7 +4,7 @@
 //  · 판(#qh) 하나를 광장(#lobby)과 마을(#home-cover) 사이로 옮겨 다님 → 낚시·사진·문 연출 때 숨는 규칙을 그대로 따름
 //  · 휴대폰은 아직 예전 화면. PC에서 예전 화면과 비교 = 주소에 ?hud=old
 import { playUI } from '../audio.js';
-import { account } from '../account.js';
+import { account, carupMe } from '../account.js';
 import { VOL_LEVELS, setVolLevel, volLevel } from '../volume.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { qIcon } from './quietIcons.js';
@@ -37,7 +37,7 @@ function build() {
     <div class="qh-shade"></div>
     <button type="button" class="qh-place" title="지금 있는 사람 보기"><b></b><span></span></button>
     <div class="qh-menu" role="dialog" aria-label="메뉴"><div class="qh-list"></div><div class="qh-set"></div></div>
-    <div class="qh-me"><button type="button" class="qh-coins"></button><button type="button" class="qh-bars" aria-label="메뉴" aria-expanded="false">${BARS}</button></div>
+    <div class="qh-me"><div class="qh-wal"><button type="button" class="qh-coins"></button><dl class="qh-more"></dl></div><button type="button" class="qh-bars" aria-label="메뉴" aria-expanded="false">${BARS}</button></div>
     <button type="button" class="qh-get"></button>
     <div class="qh-act">${ACTS.map(([k, t, key]) => `<button type="button" data-k="${k}" aria-label="${t}">${qIcon(k, 46)}<em>${t}${key ? ` <i>${key}</i>` : ''}</em></button>`).join('')}</div>
     <button type="button" class="qh-play"><u>${qIcon('bat', 50)}</u><span>빠른 매치</span></button>`;
@@ -73,6 +73,8 @@ function build() {
   }, true);
   addEventListener('hud:missions', () => openPage('mission')); // 게시판 '오늘의 미션' 종이 (ui/plaza.js)
   new MutationObserver(paintCoins).observe($('me-coins'), { childList: true, characterData: true, subtree: true, attributes: true });
+  q('.qh-wal').addEventListener('pointerenter', moreOn);
+  q('.qh-wal').addEventListener('pointerleave', () => { moreIn = false; });
   addEventListener('resize', fit);
   fit(); paintCoins(); tick();
   setInterval(tick, 250);
@@ -182,9 +184,31 @@ function paintCoins() {
   const n = $('me-coins').querySelector('.coin-num')?.textContent, b = q('.qh-coins'), had = b.dataset.h;
   set(b, account.loggedIn && n != null ? `${COIN}<span>${esc(n)}</span>` : '<span class="login">로그인하기</span>');
   b.disabled = account.loggedIn;
+  q('.qh-wal').classList.toggle('mine', !!account.loggedIn);
+  paintMore();
   if (!had || had === b.dataset.h || !account.loggedIn || performance.now() - coinT < 200) return;
   coinT = performance.now();
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+}
+
+// 코인에 마우스를 대면 아래에 강화 부품·퍼즐 조각 수 (보이고 숨기는 것은 quietHud.css)
+//  조각은 내 기록에 늘 있고, 부품은 서버에만 있어서 댈 때 다시 읽음(5초 안이면 읽은 것 그대로). 읽는 동안은 전에 읽은 수
+const MORE_MS = 5000;
+let moreIn = false, moreAt = 0, moreOf = null, moreWait = false, moreFail = false;
+function moreOn() {
+  moreIn = true;
+  const id = account.player?.id;
+  if (account.loggedIn && !moreWait && (moreFail || moreOf !== id || performance.now() - moreAt > MORE_MS)) {
+    moreWait = true; moreFail = false;
+    carupMe().then((r) => { moreFail = r?.status !== 'ok'; }, () => { moreFail = true; })
+      .finally(() => { moreWait = false; moreAt = performance.now(); moreOf = id; paintMore(); });
+  }
+  paintMore();
+}
+function paintMore() {
+  if (!moreIn || !account.loggedIn) return;
+  const w = account.carup?.of === account.player?.id ? account.carup?.wallet : null, n = (v) => (Number(v) || 0).toLocaleString('ko-KR');
+  set(q('.qh-more'), `<div><dt>강화 부품</dt><dd>${w ? n(w.parts) : moreFail ? '못 불러왔어요' : '…'}</dd></div><div><dt>퍼즐 조각</dt><dd>${n(account.player?.pieces)}</dd></div>`);
 }
 
 // 📍 곳 이름 (design.md 4-4): 화면에 들어오면(낚시·집에서 돌아와도) 바로 서 있는 구역, 걸어서 옮기면 새 구역에 1.5초 이어서 있어야 바뀜 (경계를 오가도 안 깜빡이게)
