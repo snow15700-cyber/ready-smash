@@ -7,7 +7,7 @@ import { TOON } from '../../outfits.js';
 import { ROADS, ROAD, LOTS, SPOTS, PARKING, SHOPS, inShop, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
-import { buildShops, shopSigns } from './shops.js';
+import { buildShops, shopSigns, shopKey } from './shops.js';
 import { halos } from './sky.js';
 import { farBridge, farPlaza } from './farPlaza.js';
 
@@ -100,6 +100,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
+  const farNight = { value: 0 }; // 밤 정도 0~1 (sky.js가 바꿈: 먼 광장 그림·지붕 열쇠)
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }
 
   mesh(yield* terrain(), landMat); yield '땅';
@@ -151,11 +152,11 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   // 호수 둘레 의자
   for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
   yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
-  yield* buildShops(P, boxes, smokes); { const o = shopSigns(); o.matrixAutoUpdate = false; root.add(o); } // 🛋️🏢 가구점·부동산 (shops.js)
+  yield* buildShops(P, boxes, smokes); for (const o of [shopSigns(), shopKey(farNight)]) { o.matrixAutoUpdate = false; root.add(o); } // 🛋️🏢 가구점·부동산 (shops.js)
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
-  const farLamps = [], farNight = { value: 0 }; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
+  const farLamps = []; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';

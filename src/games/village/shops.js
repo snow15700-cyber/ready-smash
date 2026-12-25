@@ -2,10 +2,12 @@
 // 광장 섬 가게(plazaBuildings.js, 6만~7만 개)와 같은 색·표시(주황 기와 / 파란 기와 + 금 열쇠)를 이웃 집처럼 가볍게 다시 만든 것. 글자 간판만 그림 한 장(그리기 1번)
 // 틀: 가게 앞벽 가운데 = (0, 0) · +z = 앞(호수 쪽) · 진열창은 앞벽에서 BAY만큼 나옴
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bigKey } from '../home/realKey.js';
 import { SHOPS, SHOP_BAY as BAY, groundY } from './map.js';
 
 const K = 'shops', PI = Math.PI;
-const C = { cream: 0xf6e7c8, cream2: 0xead7b2, wood: 0x8a5a3c, wood2: 0xb07a4a, wood3: 0xc98f5c, stone: 0xa39c98, snow: 0xffffff, snow2: 0xeaf0fa, mint: 0x9cc1b8, mint2: 0xb9d3c0, sky: 0x8fb6d8, white: 0xfbf3e2, terra: 0xd9785a, terra2: 0xc96c50, blue: 0x3f6fb0, blue2: 0x35609c, gold: 0xf2b63c, gold2: 0xd99a26, iron: 0x3a4350, warm: 0xffd48a, warm2: 0xffe4b0, leaf: 0x3f6f62, red: 0xd8483f, coral: 0xe8705c, night: 0x6e7f97 };
+const C = { cream: 0xf6e7c8, cream2: 0xead7b2, wood: 0x8a5a3c, wood2: 0xb07a4a, wood3: 0xc98f5c, stone: 0xa39c98, snow: 0xffffff, snow2: 0xeaf0fa, mint: 0x9cc1b8, mint2: 0xb9d3c0, sky: 0x8fb6d8, white: 0xfbf3e2, terra: 0xd9785a, terra2: 0xc96c50, blue: 0x3f6fb0, blue2: 0x35609c, tile: 0x5d86c2, tile2: 0x5079b6, gold: 0xf2b63c, gold2: 0xd99a26, iron: 0x3a4350, warm: 0xffd48a, warm2: 0xffe4b0, leaf: 0x3f6f62, red: 0xd8483f, coral: 0xe8705c, night: 0x6e7f97 };
 const tri = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); };
 
 // 불 켜진 진열창 안 물건: 'glow'는 빛을 안 받으므로 면 방향으로 명암을 직접 칠함
@@ -19,10 +21,11 @@ const lb = (P, w, h, d, c, x, y, z, ry = 0) => lit(P, new THREE.BoxGeometry(w, h
 const lc = (P, r0, r1, h, c, x, y, z, n = 8) => lit(P, new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z);
 
 // 용마루가 x 방향인 박공지붕: w = 벽 폭, d = 벽 깊이, 앞뒤로 기와 + 눈 (아래 처마 쪽 기와는 드러남)
-function gable(P, x, y, z, w, d, h, tile, tile2, wallC, { ov = 0.45, snow = 0.72 } = {}) {
+function gable(P, x, y, z, w, d, h, tile, tile2, wallC, { ov = 0.45, snow: snow0 = 0.72, front = snow0 } = {}) {
   const a = Math.atan2(h, d / 2), L = Math.hypot(h, d / 2) + ov / Math.cos(a) * 0.9, W = w + ov * 2;
   for (const s of [-1, 1]) P.put(K, tri(d, h, 0.16), wallC, x + s * (w / 2 - 0.08), y, z, PI / 2);
   for (const s of [-1, 1]) {
+    const snow = s > 0 ? front : snow0; // 앞 지붕은 눈을 덜 덮을 수 있음 (열쇠 자리)
     const at = (u, up) => [y + h - Math.sin(a) * u + Math.cos(a) * up, z + s * (Math.cos(a) * u + Math.sin(a) * up)];
     const rows = 6; for (let i = 0; i < rows; i++) { const [yy, zz] = at(((i + 0.5) * L) / rows, 0.07 + (i % 2) * 0.012); P.box(K, W, 0.13, L / rows + 0.05, i % 2 ? tile2 : tile, x, yy, zz, 0, s * (a + 0.03)); }
     { const [yy, zz] = at((L * snow) / 2, 0.21); P.box(K, W + 0.06, 0.2, L * snow, C.snow, x, yy, zz, 0, s * a); }
@@ -91,15 +94,14 @@ function furnShop(P, s, puffs) {
   edge(P, x0, -x0, -DP, -0.4);
 }
 
-/* 🏢 부동산: 파란 비늘 지붕에 큰 금 열쇠 */
+/* 🏢 부동산: 파란 지붕에 큰 금 열쇠(shopKey) */
+const RH = 3.0, RR = 2.35; // 벽 높이 · 지붕 높이
+const SX = -1.55; // 간판 가운데
 function realShop(P, s, puffs) {
-  const { w: W, d: DP } = s, H = 3.0, dx = s.door[0], h = 2.35;
+  const { w: W, d: DP } = s, H = RH, dx = s.door[0], h = RR;
   P.box(K, W + 0.36, 0.3, DP + 0.3, C.stone, 0, 0.1, -DP / 2); P.box(K, W, H, DP, C.cream, 0, H / 2 + 0.1, -DP / 2);
   for (const x of [-W / 2 + 0.09, dx - 0.78, W / 2 - 0.09]) P.box(K, 0.18, H, 0.14, C.wood2, x, H / 2 + 0.1, 0.04); P.box(K, W + 0.1, 0.2, 0.18, C.wood2, 0, H, 0.05);
-  gable(P, 0, H + 0.08, -DP / 2, W, DP, h, C.blue, C.blue2, C.cream2, { snow: 0.3 });
-  // 금 열쇠: 앞 지붕면에 눕힘
-  { const a = Math.atan2(h, DP / 2), at = P.at.clone(), M = new THREE.Matrix4().makeRotationX(a).setPosition(0, H + 0.08 + h * 0.5 + 0.2, -DP / 2 + (DP / 2) * 0.5 + 0.12); P.at.multiply(M);
-    const ring = new THREE.TorusGeometry(0.52, 0.15, 6, 16).rotateX(PI / 2); P.put(K, ring, C.gold, -1.45, 0, 0); P.box(K, 2.5, 0.2, 0.26, C.gold, 0.35, 0, 0); P.box(K, 0.26, 0.2, 0.62, C.gold, 1.4, 0, 0.32); P.box(K, 0.24, 0.2, 0.46, C.gold2, 0.92, 0, 0.26); P.box(K, 0.2, 0.22, 0.5, C.gold2, -0.72, 0, 0); P.at.copy(at); }
+  gable(P, 0, H + 0.08, -DP / 2, W, DP, h, C.tile, C.tile2, C.cream2, { snow: 0.45, front: 0.07 });
   P.box(K, 0.6, 1.3, 0.6, C.stone, W / 2 - 0.9, H + h - 0.1, -DP / 2 - 0.9); P.box(K, 0.74, 0.15, 0.74, C.snow, W / 2 - 0.9, H + h + 0.6, -DP / 2 - 0.9); puffs.push({ v: new THREE.Vector3(W / 2 - 0.9, H + h + 0.7, -DP / 2 - 0.9).applyMatrix4(P.at), s: 0.8 });
   // 진열창: 작은 집 모형 셋
   const x0 = -W / 2 + 0.22, bw = dx - 0.9 - x0, bx = x0 + bw / 2, y = bay(P, bx, bw, 0xb9c9dc, 0xffdfae, 0xf3ead6);
@@ -108,8 +110,8 @@ function realShop(P, s, puffs) {
   P.box(K, 1.3, 2.36, 0.12, C.wood2, dx, 1.28, 0.04); P.box(K, 1.04, 2.16, 0.08, C.blue, dx, 1.2, 0.1); P.box('glow', 0.62, 0.72, 0.05, C.warm2, dx, 1.68, 0.13); P.box(K, 0.05, 0.72, 0.06, C.white, dx, 1.68, 0.16); P.box(K, 0.1, 0.1, 0.12, C.gold, dx - 0.38, 1.15, 0.17);
   P.box(K, 1.5, 0.12, 0.8, C.stone, dx, 0.12, 0.4); P.box(K, 0.95, 0.05, 0.5, C.red, dx, 0.2, 0.45);
   awning(P, 0, W - 0.2, 2.98, 0x5f8fd0, C.white, 0.05, 1.45, 0.4); wallLamp(P, dx + 0.72, 2.1, 0.12); P.spill(dx, 0, 1.2, 5, 0.8);
-  // 간판 판 — 처마 위
-  P.box(K, 2.6, 0.7, 0.12, C.wood, -0.1, H + 0.42, 0.78); P.box(K, 2.76, 0.13, 0.3, C.snow, -0.1, H + 0.83, 0.78);
+  // 간판 판 — 처마 위 왼쪽 (열쇠 자루를 안 가리게)
+  P.box(K, 2.6, 0.7, 0.12, C.wood, SX, H + 0.42, 0.78); P.box(K, 2.76, 0.13, 0.3, C.snow, SX, H + 0.83, 0.78);
   // 집 그림 알림판
   { const x = -W / 2 - 0.55, z = 0.9; for (const q of [-0.55, 0.55]) P.box(K, 0.09, 1.7, 0.09, C.wood, x + q * 0.8, 0.85, z + q * 0.45, -0.5); P.box(K, 1.3, 0.86, 0.07, C.wood3, x, 1.25, z, -0.5); P.box(K, 1.46, 0.12, 0.26, C.snow, x, 1.74, z, -0.5);
     const cs = Math.cos(-0.5), sn = Math.sin(-0.5); for (let i = 0; i < 2; i++) { const u = -0.31 + i * 0.62, v = 0.045, X = (a, b) => x + a * cs + b * sn, Z = (a, b) => z - a * sn + b * cs; P.box(K, 0.52, 0.64, 0.02, C.white, X(u, v), 1.25, Z(u, v), -0.5); P.box(K, 0.28, 0.2, 0.02, i ? C.coral : C.mint, X(u, v + 0.015), 1.24, Z(u, v + 0.015), -0.5); P.put(K, new THREE.CircleGeometry(0.21, 3, PI / 2), i ? C.blue : C.terra, X(u, v + 0.03), 1.42, Z(u, v + 0.03), -0.5); } }
@@ -143,10 +145,32 @@ export function shopSigns() {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   document.fonts?.load?.('60px Jua', '가구점부동산').then(() => { paint(); tex.needsUpdate = true; }).catch(() => {}); // 글씨체가 늦게 오면 다시 그림
   const pos = [], uv = [], v = new THREE.Vector3();
-  for (const [id, x, y, z, w, h, v0, v1] of [['furn', 0, 4.4, 0.2, 4.2, 0.92, 1 - 116 / 256, 1], ['real', -0.1, 3.42, 0.85, 2.42, 0.62, 0, 1 - 116 / 256]]) {
+  for (const [id, x, y, z, w, h, v0, v1] of [['furn', 0, 4.4, 0.2, 4.2, 0.92, 1 - 116 / 256, 1], ['real', SX, 3.42, 0.85, 2.42, 0.62, 0, 1 - 116 / 256]]) {
     const s = SHOPS[id], M = new THREE.Matrix4().makeRotationY(s.rot).setPosition(s.x, groundY(s.x, s.z), s.z), q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
     for (const [a, b] of q) { v.set(x + (a * w) / 2, y + (b * h) / 2, z).applyMatrix4(M); pos.push(v.x, v.y, v.z); uv.push((a + 1) / 2, b < 0 ? v0 : v1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex })); o.name = 'shop-signs'; return o;
+}
+
+/* 🔑 부동산 지붕 열쇠 = 광장 섬 부동산과 같은 모형·같은 금색, 같은 자세(머리 = 왼쪽 위 용마루, 자루 = 오른쪽 아래). 한 덩어리로 합침(그리기 1번) · night = 밤이면 더 반짝(광장과 같은 값)
+   마을 해는 이 지붕을 비껴가서 광장처럼 번쩍이지 않음 → 열쇠에만 비치는 가짜 햇빛 하나를 재질 안에서 더함(진짜 불빛 추가 0) */
+const SUN = [1.7, 1.5]; // 가짜 햇빛 세기 [낮, 밤]
+export function shopKey(night) {
+  const s = SHOPS.real, k = bigKey(), slope = new THREE.Group(), g = new THREE.Group(), list = []; let mat = null;
+  g.position.set(s.x, groundY(s.x, s.z), s.z); g.rotation.y = s.rot;
+  slope.position.set(0, RH + 0.08 + RR, -s.d / 2); slope.rotation.x = Math.atan2(RR, s.d / 2); g.add(slope); // 용마루에서 앞 지붕면을 따라
+  k.position.set(-2.1, 0.2, 0.86); k.rotation.y = -0.36; k.scale.setScalar(1.6); slope.add(k); g.updateMatrixWorld(true);
+  k.traverse((o) => { if (!o.isMesh) return; mat = o.material; const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld); for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal') q.deleteAttribute(n); list.push(q); });
+  const o = new THREE.Mesh(mergeGeometries(list), mat), [day, dark] = mat.userData.glow; o.castShadow = true; o.name = 'shop-key';
+  const dir = { value: new THREE.Vector3(-0.2, 0.97, 0.06).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), s.rot) }, sun = { value: new THREE.Color() }, c1 = new THREE.Color(0xfff6e4).multiplyScalar(SUN[0]), c2 = new THREE.Color(0xffe0a8).multiplyScalar(SUN[1]);
+  mat.onBeforeCompile = (q) => {
+    q.uniforms.keyDir = dir; q.uniforms.keySun = sun;
+    q.fragmentShader = 'uniform vec3 keyDir, keySun;\n' + q.fragmentShader.replace('#include <lights_fragment_end>', `{ IncidentLight kl; kl.color = keySun; kl.direction = normalize((viewMatrix * vec4(keyDir, 0.)).xyz); kl.visible = true;
+      RE_Direct(kl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+#include <lights_fragment_end>`).replace('#include <opaque_fragment>', `{ float m = max(outgoingLight.r, outgoingLight.g); outgoingLight = mix(outgoingLight / max(1., m), vec3(.93, .79, .5), .8 * smoothstep(.85, 1.9, m)); }
+#include <opaque_fragment>`); // 너무 밝은 곳 = 레몬색이 아니라 크림빛 (광장은 색 보정이 해 주는 일)
+  };
+  o.onBeforeRender = () => { mat.emissiveIntensity = day + (dark - day) * night.value; sun.value.copy(c1).lerp(c2, night.value); };
+  return o;
 }
