@@ -144,6 +144,7 @@ export function walkRules(kit, extra = []) {
 /* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text), onUse(놓인 가구) → true면 걷지 않음 } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true }); // stencil = 🪟 마법 창
+  const carLk = (id) => (o.carLook ? o.carLook(id) : o.carLk) || 0; // 🚗 강화한 모습 숫자: 내 차 = o.carLook(차) · 친구 집 = 주인이 보낸 것
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
   ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; // PCFSoft라고 적으면 첫 그림자 때 three가 PCF로 바꿔서, 미리 준비한 셰이더(homeWarm.js)와 어긋나 물·차가 안 보임
   ren.outputColorSpace = THREE.SRGBColorSpace;
@@ -160,7 +161,7 @@ export function createHomeView(canvas, o) {
   // 집
   const kit = houseKit({ deco: o.deco || [], closed: true });
   const info = o.plan.build(kit) || {};
-  const garage = addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
+  const garage = addHomeGarage(kit, o.car || 'roadster', carLk(o.car || 'roadster'), ren); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
   const [garX, garZ] = garageSpot(kit);
   const RY = kit.roadYaw || 0; // 🛣️ 길 쪽 방향(plans.js road) — 처음 카메라·차고 보기도 이만큼 돌림
   let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
@@ -547,7 +548,7 @@ export function createHomeView(canvas, o) {
     const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(G ? G.x : f.x, G ? G.z : f.z);
     if (!p) return false;
     const gp = G ? null : new THREE.Vector3(grX, 0, grZ + 3.6).applyMatrix4(village.world.home); // 차고 앞 차 길 (집 없이 마을만 = 내 차고 없음)
-    if (!G) village.setCar?.(garage.userData.car.userData.carId);
+    if (!G) { const id = garage.userData.car.userData.carId; village.setCar?.(id, carLk(id), ren, { night: 1, dusk: 0.55 }[village.sky.kind] || 0); }
     out = { front: G ? [1e6, 1e6] : p, gar: gp ? R2.nearest(gp.x, gp.z) || p : [1e6, 1e6], turn: e, y: walkY(...p), dist: cam.dist };
     moveMe(village.scene);
     st.x = p[0]; st.z = p[1]; turnTo(e);
@@ -564,7 +565,7 @@ export function createHomeView(canvas, o) {
     party ||= createParty({ st, sk, others, myId: () => o.myId?.() || 'me', at: () => village.club.at(), busy: () => !!sled?.on || !!train?.on || inCar(), send: (m) => o.onDance?.send(m), onUI: (u) => o.onDance?.ui(u) });
     train ||= createTrain({ scene: village.scene, me: { st, sk }, others, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onTrain?.send(m), ok: (x, z) => rules.ok(x, z), height: () => canvas.height, onChange: () => { if (near?.startsWith('tr:')) near = ''; }, say: (t) => o.onTrain?.say(t) });
     const lotM = G && new THREE.Matrix4().makeRotationY(PARKING.rot).setPosition(PARKING.x, 0, PARKING.z), lotGar = G && new THREE.Vector3(PARKING.gar[0], 0, PARKING.gar[1]).applyMatrix4(lotM); // 🅿️ 집이 없으면 마을 문 앞 주차장이 차고 노릇
-    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, bodies: () => pals?.bodies(o.myId?.() || 'me') || [], onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn(), bump: bumper });
+    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], ren, carLook: carLk, carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, bodies: () => pals?.bodies(o.myId?.() || 'me') || [], onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn(), bump: bumper });
     pals ||= createRiders({
       me, st, others, myId: () => o.myId?.() || 'me', name: (id) => others.get('v:' + id)?.nick || '친구', send: (m) => o.onCar?.send(m), say: (t) => o.onCar?.say(t), nearest: (x, z) => rules.nearest(x, z), onUI: (u) => { palU = u; carUI(); },
       host: (id) => (id === (o.myId?.() || 'me') ? car?.host(cam.fpK > 0.5) : (() => { const h = fleet?.of('v:' + id)?.host(); if (h) { h.fp = cam.fpK > 0.5; h.deep = deepIn(); } return h || null; })()), hosts: () => [...(fleet?.ids() || [])].map((k) => k.slice(2)),
@@ -1150,7 +1151,7 @@ export function createHomeView(canvas, o) {
     },
     setDeco,
     // 🚪 5단계: 주인이 꾸미기를 바꿨을 때(손님 화면) — 가구·벽지·바닥·차 한 번에
-    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); setWin(h.win || null, h.wyaw || 0); },
+    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); o.carLk = h.lk || 0; setGarageCar(garage, h.car || 'roadster', carLk(h.car), ren); setWin(h.win || null, h.wyaw || 0); },
     // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
     //  vill = 🏘️ 마을 바깥 사람들 (others에는 'v:' + id로)
     setPeople(list, vill = false) {
@@ -1198,9 +1199,9 @@ export function createHomeView(canvas, o) {
     carOther(id, b, age) {
       const f = others.get(id); if (!f || !out || sled?.riding(id)) return;
       const seen = !f.fresh && !f.away && f.c.group.visible; if (f.hop) { f.c.group.scale.setScalar(1); f.hop = null; }
-      f.away = f.fresh = false; f.walk = f.sk = null; stopEmote(f); (fleet ||= createFleet(village.scene)).drive(id, f.c, b, age, seen);
+      f.away = f.fresh = false; f.walk = f.sk = null; stopEmote(f); (fleet ||= createFleet(village.scene, ren)).drive(id, f.c, b, age, seen);
     },
-    standOther(id, p) { const f = others.get(id); if (!f || !out || (!p && !fleet)) return; const h = (fleet ||= createFleet(village.scene)).stand(id, p); if (h) f.hop = h; }, // 길가에 세우고 내림 (p 없음 = 치움)
+    standOther(id, p) { const f = others.get(id); if (!f || !out || (!p && !fleet)) return; const h = (fleet ||= createFleet(village.scene, ren)).stand(id, p); if (h) f.hop = h; }, // 길가에 세우고 내림 (p 없음 = 치움)
     carHit(id, m) { // 💥 id가 모는 차에 누가 치임 (운전자 화면이 정함)
       const h = cleanHit(m), R = out && fleet?.of('v:' + id), me1 = h?.id === (o.myId?.() || 'me'), f = me1 ? st : h && others.get('v:' + h.id); if (!R || !f || h.id === id) return;
       if (me1 ? sled?.on || inCar() : !onFoot('v:' + h.id, f)) return;
@@ -1298,10 +1299,10 @@ export function createHomeView(canvas, o) {
     },
     setWin, // 🌅 창밖 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) → Promise
     winOf: () => ({ id: win.id, deg: Math.round((win.yaw * 180) / Math.PI) }),
-    setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
+    setCar: (id) => setGarageCar(garage, id, carLk(id), ren), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { sk, get store() { return store; }, get fleet() { return fleet; }, get train() { return train; }, get party() { return party; }, get fight() { return fight; }, get pals() { return pals; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id); village?.setCar?.(id); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
+    debug: { sk, get store() { return store; }, get fleet() { return fleet; }, get train() { return train; }, get party() { return party; }, get fight() { return fight; }, get pals() { return pals; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id, carLk(id), ren); village?.setCar?.(id, carLk(id), ren); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
   };
 }

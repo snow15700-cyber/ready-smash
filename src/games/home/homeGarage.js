@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildGarage } from './plazaBuildings.js';
 import { rbox, toon } from './homeBuild.js';
 import { makeHomeCar } from './homeCars.js';
+import { parkedCar } from '../village/carMesh.js';
 
 export const GARAGE_GAP = 1.05; // 집 오른쪽 벽 ~ 차고 화단 사이
 
@@ -28,7 +29,8 @@ export function garageSpotRoad(kit) {
 export function garageSpot(kit) { const [x, z] = garageSpotRoad(kit); return rot(x, z, kit.roadYaw || 0); }
 
 // kit.root에 차고 + 집까지 디딤돌을 붙임 → 그룹 (car = 09시 차 id) · 그룹은 길 쪽 틀(돌림 = kit.roadYaw)
-export function addHomeGarage(kit, car = 'roadster') {
+// lk = 강화한 모습 숫자(carup/lookCode.js) · ren = 그림판
+export function addHomeGarage(kit, car = 'roadster', lk = 0, ren = null) {
   const [gx, gz] = garageSpotRoad(kit);
   const root = new THREE.Group(); root.name = 'homeGarage'; root.rotation.y = kit.roadYaw || 0;
   // (12/20 잔디 판 없앰 — 집 바깥 잔디·풀·나무는 나중에 🏓 탁구 아이템 배경으로)
@@ -40,18 +42,21 @@ export function addHomeGarage(kit, car = 'roadster') {
   root.add(g);
   root.userData.car = g.userData.car; g.userData.car.userData.carId = car;
   kit.root.add(root);
+  if (lk) setGarageCar(root, car, lk, ren);
   return root;
 }
 
 // 세운 차만 바꿔 끼우기 (꾸미기 🚗 탭 미리보기) — 자리·크기는 buildGarage와 같게 (0.62배 · 앞이 문턱 D/2 − 0.08)
-export function setGarageCar(root, car) {
-  const old = root?.userData.car;
-  if (!old?.parent || old.userData.carId === car) return;
-  const cm = makeHomeCar(car, { parked: true });
-  cm.scale.setScalar(0.62); cm.rotation.y = Math.PI;
-  const bb = new THREE.Box3().setFromObject(cm);
-  cm.position.set(old.position.x, old.position.y, 4.4 / 2 - 0.08 - bb.max.z);
-  cm.userData.carId = car;
+export function setGarageCar(root, car, lk = 0, ren = null) {
+  const old = root?.userData.car, S = old && (root.userData.slot ||= old.position.clone());
+  if (!old?.parent || (old.userData.carId === car && (old.userData.lk || 0) === lk)) return;
+  let cm;
+  if (lk && ren) { cm = new THREE.Group(); const m = parkedCar(car, lk, ren, 0.4); m.geometry.computeBoundingBox(); const z = m.geometry.boundingBox.getCenter(new THREE.Vector3()).z; m.position.set(0.3, 0.02 - S.y, -z); cm.add(m); cm.position.set(S.x, S.y, z); cm.userData.free = m.userData.free; } // 강화한 차 (모양에 자리가 이미 들어 있음 → 그룹 자리 = 차 가운데)
+  else {
+    cm = makeHomeCar(car, { parked: true }); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI;
+    const bb = new THREE.Box3().setFromObject(cm); cm.position.set(S.x, S.y, 4.4 / 2 - 0.08 - bb.max.z);
+  }
+  old.userData.free?.(); cm.userData.carId = car; cm.userData.lk = lk;
   old.parent.add(cm); old.removeFromParent();
   root.userData.car = cm;
 }

@@ -92,7 +92,7 @@ export function createRideAsk(o) {
       return new Promise((ok) => { mine = { c, seats: o.seats(c), ok, beat: now(), ans: new Map(), nick: new Map(), at: new Map() }; run(); }); // 처음 묻기 = 첫 watch()
     },
     // 탄 사람들에게 출발 (나머지 화면은 상자가 닫힘)
-    go(l, to, c, n) { if (to.length) o.send({ k: 'ride', a: 'go', to, l, c, n }); },
+    go(l, to, c, n, lk = 0) { if (to.length) o.send({ k: 'ride', a: 'go', to, l, c, n, ...(lk ? { lk } : null) }); }, // lk = 강화한 모습
     onMsg(raw, from) {
       const m = from && cleanAsk(raw, (c) => Object.hasOwn(HOME_CAR, c)), me = o.myId(); if (!m || !m.to.includes(me)) return;
       if (m.a === 'ask') { onAsk(m, from.id); return; }
@@ -100,7 +100,7 @@ export function createRideAsk(o) {
       if (got?.from !== from.id) return;
       const want = got.want; got = null; idle(); if (!want) return;
       const e = m.a === 'go' && m.l.find((q) => q[0] === me);
-      if (e) o.onGo({ driver: from.id, c: m.c, n: m.n, seat: e[1], l: m.l }); else o.say(m.a !== 'go' ? '🚗 운전자가 출발을 그만뒀어요' : m.l.length >= o.seats(m.c) ? '🚗 자리가 꽉 차서 못 탔어요' : '🚗 차가 먼저 출발했어요');
+      if (e) o.onGo({ driver: from.id, c: m.c, lk: m.lk, n: m.n, seat: e[1], l: m.l }); else o.say(m.a !== 'go' ? '🚗 운전자가 출발을 그만뒀어요' : m.l.length >= o.seats(m.c) ? '🚗 자리가 꽉 차서 못 탔어요' : '🚗 차가 먼저 출발했어요');
     },
     cancel() { if (mine) finish(false); shut(); }, get asking() { return !!mine; }, get waiting() { return !!got?.want; },
   };

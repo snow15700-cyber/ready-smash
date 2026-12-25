@@ -1,8 +1,9 @@
 // 🚗 달리는 차를 서로 보이기 (docs/dev/village.md 26-12의 3-1) — 화면(three) 없음, 점검: node src/games/village/checkDrive.mjs
 //  스케이트(skateLink.js)와 같은 방법: 자리를 계속 보내지 않고 '자리·빠르기·누르는 키·때'를 키가 바뀌거나 어긋날 때만 보냄 → 받는 쪽도 같은 규칙(driveStep.js)으로 굴림.
 //  저절로 가는 중이면 키 대신 갈 곳: 찻길 = 길 점 번호 g(받는 쪽이 roadNet.js로 같은 길을 구함) · 차고 나오기·넣기·다리 = 짧은 줄 p
-//  메시지 'cr' { x, z(cm, 뒷바퀴 가운데), y(각 ×1000), v(cm/s), u(바퀴 꺾인 각 ×1000), b(1 앞 · 2 멈춤/뒤 · 4 내리려고 멈춤), s(핸들 −1·0·1), o(뒤로 가기 전 멈춘 때, 1/100초), c(차 이름), t(보낸 사람 시계 ms),
+//  메시지 'cr' { x, z(cm, 뒷바퀴 가운데), y(각 ×1000), v(cm/s), u(바퀴 꺾인 각 ×1000), b(1 앞 · 2 멈춤/뒤 · 4 내리려고 멈춤), s(핸들 −1·0·1), o(뒤로 가기 전 멈춘 때, 1/100초), c(차 이름), l(강화한 모습 carup/lookCode.js, 순정이면 없음), t(보낸 사람 시계 ms),
 //               g·h(갈 길 점 · 1 = 집 앞을 조금 지나서까지) | p·m·a·d·r·e(줄 cm · 최고 빠르기·밟기·멈추기 ×10 · 뒤로 · 끝 빠르기 ×10) }
+import { cleanLook } from '../carup/lookCode.js';
 import { nearRoad } from './map.js';
 import { CAR, driveStep } from './driveStep.js';
 import { route, extend, laneOf, joinLane, makeRun, resample, smooth, fwd, adiff, NODES } from './roadNet.js';
@@ -33,7 +34,7 @@ export const carCenter = (b) => { const f = fwd(b.yaw); return [b.x + (f[0] * b.
 
 // q = 지금 내 차(carDrive.js wire()) 또는 받은 몸 → 메시지
 export function packCar(q) {
-  const k = q.k || NONE, m = { x: cm(q.x), z: cm(q.z), y: Math.round(Math.atan2(Math.sin(q.yaw), Math.cos(q.yaw)) * 1000), v: cm(q.v), u: Math.round(q.turn * 1000), b: (k.gas ? 1 : 0) | (k.brk ? 2 : 0) | (k.off ? 4 : 0), s: k.side || 0, c: q.id };
+  const k = q.k || NONE, m = { x: cm(q.x), z: cm(q.z), y: Math.round(Math.atan2(Math.sin(q.yaw), Math.cos(q.yaw)) * 1000), v: cm(q.v), u: Math.round(q.turn * 1000), b: (k.gas ? 1 : 0) | (k.brk ? 2 : 0) | (k.off ? 4 : 0), s: k.side || 0, c: q.id }; if (cleanLook(q.lk)) m.l = q.lk;
   if (k.brk && q.stop) m.o = Math.min(99, Math.round(q.stop * 100));
   const R = q.run; if (!R) return m;
   if (R.goal != null && (R.s < 1 || R.left > 45)) { m.g = R.goal; if (R.past) m.h = 1; return m; } // 거의 다 왔으면 아래처럼 남은 줄을 그대로
@@ -46,7 +47,7 @@ export function cleanCar(m) {
   const int = (n, max, min = -max) => Number.isInteger(n) && n >= min && n <= max;
   if (!m || !int(m.x, FAR) || !int(m.z, FAR) || !int(m.y, 3200) || !int(m.v, CAR.max * 100 + 60, -CAR.back * 100 - 60) || !int(m.u, 1000) || !int(m.b, 7, 0) || !int(m.s, 1) || typeof m.c !== 'string' || !/^[a-z0-9_]{1,24}$/.test(m.c)) return null;
   if (!nearRoad(m.x / 100, m.z / 100)) return null; // 찻길·차고 근처만
-  const b = { x: m.x / 100, z: m.z / 100, yaw: m.y / 1000, v: m.v / 100, turn: m.u / 1000, stop: int(m.o, 99, 0) ? m.o / 100 : 0, brakeOn: false, k: { gas: !!(m.b & 1), brk: !!(m.b & 2), off: !!(m.b & 4), side: m.s }, id: m.c, run: null, go: null };
+  const b = { x: m.x / 100, z: m.z / 100, yaw: m.y / 1000, v: m.v / 100, turn: m.u / 1000, stop: int(m.o, 99, 0) ? m.o / 100 : 0, brakeOn: false, k: { gas: !!(m.b & 1), brk: !!(m.b & 2), off: !!(m.b & 4), side: m.s }, id: m.c, lk: cleanLook(m.l), run: null, go: null };
   if (m.g != null) { if (!int(m.g, NODES - 1, 0)) return null; b.go = { g: m.g, h: !!m.h }; } else if (m.p != null) {
     if (!Array.isArray(m.p) || !m.p.length || m.p.length > MAX_P || !m.p.every((q) => Array.isArray(q) && q.length === 2 && q.every((n) => int(n, FAR))) || !int(m.m, 130, 1) || !int(m.a, 100, 5) || !int(m.d, 100, 5) || !int(m.e, 130, 0)) return null;
     let a = [m.x, m.z]; for (const q of m.p) { if (Math.hypot(q[0] - a[0], q[1] - a[1]) > 800) return null; a = q; }
@@ -55,8 +56,8 @@ export function cleanCar(m) {
   return b;
 }
 // 길가에 세워 둔 차 'cs' { x, z, y, c } (없앰 = 빈 것) → { x, z, yaw, id } | null · standBody = 가만히 선 몸
-export const packStand = (p) => (p ? { x: cm(p.x), z: cm(p.z), y: Math.round(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) * 1000), c: p.id } : {});
-export function cleanStand(m) { const b = m && m.c != null ? cleanCar({ x: m.x, z: m.z, y: m.y, c: m.c, v: 0, u: 0, b: 0, s: 0 }) : null; return b && { x: b.x, z: b.z, yaw: b.yaw, id: b.id }; }
+export const packStand = (p) => (p ? { x: cm(p.x), z: cm(p.z), y: Math.round(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) * 1000), c: p.id, ...(cleanLook(p.lk) ? { l: p.lk } : null) } : {});
+export function cleanStand(m) { const b = m && m.c != null ? cleanCar({ x: m.x, z: m.z, y: m.y, c: m.c, l: m.l, v: 0, u: 0, b: 0, s: 0 }) : null; return b && { x: b.x, z: b.z, yaw: b.yaw, id: b.id, lk: b.lk }; }
 export const standBody = (p) => ({ x: p.x, z: p.z, yaw: p.yaw, v: 0, turn: 0, stop: 0, brakeOn: false, k: NONE, run: null });
 // 받은 몸이 달릴 줄을 만듦 (wb·half를 넣은 뒤 한 번)
 export function startCar(b, wb, half) {
@@ -108,5 +109,5 @@ export function cleanAsk(m, car = () => true) {
   if (['y', 'n', 'o', 'x'].includes(m.a)) return { a: m.a, to };
   const l = Array.isArray(m.l) ? m.l.filter((e) => Array.isArray(e) && goodId(e[0]) && goodSeat(e[1])).slice(0, 6).map(([i, s]) => [i, s]) : null; // 탄 사람들
   if (m.a === 'ask') return { a: 'ask', to, c, l: l || [] };
-  return m.a === 'go' && l && Number.isInteger(m.n) && m.n >= 1 && m.n <= 9 ? { a: 'go', to, c, n: m.n, l } : null;
+  return m.a === 'go' && l && Number.isInteger(m.n) && m.n >= 1 && m.n <= 9 ? { a: 'go', to, c, n: m.n, l, lk: cleanLook(m.lk) } : null;
 }

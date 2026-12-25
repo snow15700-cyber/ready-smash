@@ -8,6 +8,7 @@ import { nearRoad, ROADS, BRIDGE } from './map.js';
 import { rideCar, PARK_K } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { createPose, roadFloor } from './carPose.js';
+import { createCarFx } from './carFx.js';
 import { followStep, laneRun } from './carLink.js';
 import { CAR, driveStep } from './driveStep.js';
 import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
@@ -33,6 +34,7 @@ export function createCarDrive(o) {
   let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false;
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
   const S = createSeat(me), P = createPose(ground), haze = createHaze(o.scene, SHAPE.village, [0, 1, BRIDGE[0]], () => (pal ? pal.groups() : mine()), () => [village.world.pool, village.world.halo]); let mist = 0, going = false, pal = null; const mine = () => [car.g, me.group, ...(o.bodies?.() || [])]; // 🌫️ 안개 정도 · 광장으로 떠나는 중 · pal = 👥 친구 차에 탄 나의 안개 { groups(), way: 1 짙어짐 | 0 그대로 | -1 걷힘 }
+  const fx = createCarFx(o.scene);
   const center = () => { const f = fwd(yaw); return [x + (f[0] * wb) / 2, z + (f[1] * wb) / 2]; };
 
   /* 바닥 높이: 찻길 · 연석 위 · 내 차 길과 차고 안 */
@@ -45,8 +47,8 @@ export function createCarDrive(o) {
   const slotPose = () => { const c = axis(sz + car.slot[2]), f = fwd(homeYaw), h = wb / 2; return [c[0] - f[0] * h, c[1] - f[1] * h, homeYaw]; };
 
   function build() {
-    const id = o.carId(); if (car?.id === id) return;
-    car?.dispose(); car = rideCar(id); car.g.visible = false; o.scene.add(car.g); wb = car.axle * 2 * K;
+    const id = o.carId(), lk = o.carLook?.(id) || 0; if (car?.id === id && car.lk === lk) return;
+    car?.dispose(); car = rideCar(id, lk, o.ren); car.g.visible = false; o.scene.add(car.g); wb = car.axle * 2 * K;
   }
   function seat() {
     toPark = false; at = performance.now(); S.on(car); car.g.visible = true; village.showCar(false); eng ||= createEngine(); v = 0; turn = 0; wantOff = false; stop = 0; held = OFF; P.snap(); asked = false; going = false; o.onSeat(true);
@@ -153,6 +155,7 @@ export function createCarDrive(o) {
   }
   const night = () => ({ night: 1, dusk: 0.55 })[village.sky.kind] || 0;
   function tick(dt, keys, now) {
+    fx.tick(dt); if (car?.g.visible) fx.car(car, dt, on() ? v : 0, turn, on()); // ✨ 강화한 차가 남기는 것 (지난 장면 자리에서)
     if (car) { const q = village.sky.kind; car.night(mode === 'home' ? 0 : q === 'night' ? 1 : q === 'dusk' ? 0.55 : 0); }
     { const f = fwd(yaw), up = on() && z > GATE[1] - 16 && (f[1] > 0.3 || shotOn === 'in' || z > GATE[1] - 1) ? 1 : 0, b = bar + clamp(up - bar, -dt / 0.9, dt / 0.7); if (b !== bar || shotOn === 'in') village.world.bar?.(bar = b); } // 🚧 차가 나갈 때·들어올 때만 올라감
     if (pal && !on()) { mist = clamp(mist + (pal.way > 0 ? dt / MIST_IN : pal.way < 0 ? -dt / MIST_OUT : 0), 0, 1); haze.set(mist, night()); if (!mist && pal.way < 0) pal = null; }
@@ -188,19 +191,19 @@ export function createCarDrive(o) {
     if (k !== uiKey) { uiKey = k; o.onUI(u); }
   }
   // 남에게 알릴 지금 모습 (carLink.js createCarSender)
-  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
+  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, lk: car.lk, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
   if (o.lot) { build(); stow(); }
   return {
     host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
-    wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id } : null), // 길가에 세워 둔 차
-    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
+    wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id, lk: car.lk } : null), // 길가에 세워 둔 차
+    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, pal ? pal.groups() : mine(), draw), get mist() { return mist; }, cine: (cam) => { if (on() || pal) crossCam(cam, on() ? car.g : pal.groups()[0], camPull(mist)); },
     palFog(groups, way, k = mist) { if (on() || (!groups && !pal)) return; if (!groups) { haze.set(0, night()); pal = null; mist = 0; return; } pal = { groups, way }; mist = k; }, palWay(way) { if (pal) pal.way = way; }, get fogged() { return !!pal; }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },
     rideNear() { const w = near(); if (w) ride(w); },
     canPark: () => on() && !shotOn && !wantOff && !jobs.home && nearMouth(), atGate: () => on() && !shotOn && st.z > OUT_Z - 12 && Math.abs(st.x) < 6,
     leave() { if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; stow(); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로
-    dispose() { if (on()) this.leave(); eng?.stop(); haze.dispose(); car?.dispose(); car = null; S.dispose(); },
+    dispose() { if (on()) this.leave(); eng?.stop(); haze.dispose(); fx.dispose(); car?.dispose(); car = null; S.dispose(); },
     debug: { get s() { return { x, z, yaw, v, turn, mode, y: P.y, tip: P.tip, jobs: jobs.length, shotOn, bar, foot: S.foot, tall: S.tall }; }, set: (p, vv = 0) => { setPose(p); v = vv; mode = 'drive'; jobs = []; shotOn = null; P.snap(); }, mouth, parkRuns: (p) => { build(); return parkRuns(...p, 0); }, get car() { return car; } },
   };
 }

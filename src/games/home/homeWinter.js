@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.js';
 import { liteHouse, readPlan, GARAGE_DX } from '../village/liteHouse.js';
-import { flatCar } from '../village/carMesh.js';
+import { parkedCar } from '../village/carMesh.js';
 import { createClubLive } from '../village/clubLive.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
@@ -53,11 +53,11 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🚗 열린 차고에 세운 내 차 (처음 나갈 때 만들고, 차를 바꿨으면 다시)
   let carM = null;
-  const setCar = (id) => {
-    if (carM?.userData.carId === id) return;
-    if (carM) { shell.remove(carM); carM.geometry.dispose(); carM.material.dispose(); }
+  const setCar = (id, lk = 0, ren = null, night = 0) => { // lk = 강화한 모습 (carMesh.js)
+    const key = `${id}:${lk}`; if (carM?.userData.key === key) return;
+    if (carM) { shell.remove(carM); carM.userData.free(); }
     const { box } = readPlan(plan.id);
-    carM = new THREE.Mesh(flatCar(id), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); carM.userData.carId = id;
+    carM = parkedCar(id, lk, ren, night); carM.userData.key = key;
     carM.matrixAutoUpdate = false; carM.matrix.copy(world.home).multiply(new THREE.Matrix4().makeTranslation(box[2] + GARAGE_DX, 0, box[3] - 2.35)); shell.add(carM); carM.visible = carIn;
   };
   let carIn = true; const showCar = (on) => { carIn = on; if (carM) carM.visible = on; }; // 타고 나가 있으면 차고는 빔 (26장)

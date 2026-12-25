@@ -1086,5 +1086,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
     triggerJump,
     triggerArrival,
     dispose,
+    // 마을에서 타는 차로 합칠 때 따로 움직여야 하는 것들 (tunedMesh.js)
+    parts: { wheels, doors: doorPivots, neon: [neonPlane, neonPlane2].filter(Boolean), ribbons: tailRibbons, wings: transformWings, strips: transformStrips, skip: [...hoodSmokes, ...sparkSprites], anchors: A, color: meta.color },
   };
 }

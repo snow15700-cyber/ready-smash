@@ -3,6 +3,7 @@
 //  · 명단(presence, 들어올 때 한 번) = { id(광장 id), nick, look, title, g(손님), own(주인 1), at }
 //  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'w'·'p'(걷기: 갈 길·선 자리, homeWalk.js) · 'emo'(감정표현) · 'bye'(주인 나감)
 //  · 받은 것은 믿지 않고 모양·길이를 확인 (보기만 다름 — 서버 기록은 안 바뀜). 집 모습은 주인 화면이 보낸 것 (서버를 안 거침: 주인이 있을 때만이라)
+import { cleanLook } from '../carup/lookCode.js';
 import { joinHome } from '../../net.js';
 import { CAT_IDS, OUTFITS } from '../cats/rules.js';
 import { HOUSE_PLANS } from './plans.js';
@@ -71,7 +72,7 @@ export function cleanHome(m) {
     cats.push({ id: c.id, wear: Object.fromEntries(OUTFITS.filter((x) => c.o?.[x.slot] === true).map((x) => [x.slot, true])) });
   }
   const win = ['commute', 'evening', 'picnic', 'beach', 'snow'].includes(m.win) ? m.win : null, wyaw = win ? (int(m.wyaw, 0, 345) ?? 0) - ((int(m.wyaw, 0, 345) ?? 0) % 15) : 0; // 🌅 창밖 (SQL 148)
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats, ...cleanLand(m) };
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', lk: cleanLook(m.lk), win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats, ...cleanLand(m) };
 }
 
 // 🏘️ 주인 집이 있는 동·땅 (150) — 모르면 null (대표 자리에 지음)

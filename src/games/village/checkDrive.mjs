@@ -59,6 +59,9 @@ for (const lag of [0, 60, 200]) {
   if (endErr > 0.2 || sum / cnt > 0.6 || sent / T > 1.5) bad++;
 }
 for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c: 'suv' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: '<b>' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', g: 99999 }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', p: [[9000, 9000]], m: 50, a: 50, d: 50, e: 0 }, { x: 25000, z: 0, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv' }]) if (cleanCar(m)) { bad++; console.log('❌ 이상한 소식을 받음', JSON.stringify(m)); }
+{ // 🚗 강화한 모습 숫자(l): 그대로 닿고, 이상한 값·옛 화면(없음)은 순정 0
+  const at = (l) => cleanCar({ x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', ...(l === undefined ? null : { l }) })?.lk, st = cleanStand(packStand({ x: 1.5, z: 60.25, yaw: 0, id: 'suv', lk: 17 }))?.lk;
+  if (at(26) !== 26 || st !== 17 || [undefined, 0, 1, 2, 28, 5.5, '9', null, {}].some((l) => at(l) !== 0)) { bad++; console.log('❌ 강화한 모습 숫자'); } else console.log('강화한 모습 숫자 ✅'); }
 { const p = { x: 1.5, z: 60.25, yaw: 1.2, id: 'suv' }, q = cleanStand(packStand(p)); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01 || q.id !== 'suv' || cleanStand(packStand(null)) || cleanStand({ x: 25000, z: 0, y: 0, c: 'suv' }) || cleanStand({ x: 'a', z: 0, y: 0, c: 'suv' })) { bad++; console.log('❌ 세워 둔 차 소식'); } }
 { // 친구 태우기: 빈자리 · 같은 자리에 둘 · 이상한 소식
   const L = new Map([['b', { c: 'z', s: 1 }], ['c', { c: 'z', s: 1 }], ['d', { c: 'z', s: 2 }], ['e', { c: 'y', s: 3 }]]), good = [freeSeat(L, 'z', 3) === 3, freeSeat(L, 'z', 2) === 0, freeSeat(L, 'y', 1) === 1, settleSeat(L, 'b', 3) === null, settleSeat(L, 'c', 3) === 3, settleSeat(L, 'c', 2) === 0, settleSeat(L, 'd', 3) === null,

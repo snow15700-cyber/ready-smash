@@ -81,7 +81,7 @@ export function createRiders(o) {
     get waiting() { return !!link.get(my())?.come; },
     quit() { if (link.has(my())) drop(my()); }, // 기다리기 그만둠
     // 운전자가 다리로 나감 → 나도 같이 (내리지 않음) → { car, seat } | null
-    bye() { const L = link.get(my()), h = L && o.host(L.c); if (!h) return null; L.bye = true; want = false; ui(); return { car: h.car.id, seat: L.s, driver: L.c }; },
+    bye() { const L = link.get(my()), h = L && o.host(L.c); if (!h) return null; L.bye = true; want = false; ui(); return { car: h.car.id, lk: h.car.lk, seat: L.s, driver: L.c }; },
     mates(c) { return [...link].filter(([i, L]) => L.c === c && i !== my()).map(([i, L]) => ({ id: i, s: L.s })); }, // 그 차에 탄 나 말고 다른 친구들
     bodies(c) { return [...body].filter(([i]) => link.get(i)?.c === c).map(([, b]) => b.who.group); },
     off() { if (!link.has(my()) || link.get(my()).bye || link.get(my()).come) return; if (mine && Math.abs(mine.v) >= STILL) { want = !want; o.say(want ? '🚪 차가 멈추면 내려요' : '🚗 계속 타고 가요'); ui(); } else { drop(my()); playUI('click'); } }, // 달리는 중이면 멈출 때 · 다시 누르면 취소

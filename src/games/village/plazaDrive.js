@@ -12,6 +12,7 @@ import { islandGarage } from '../../campusIsland.js';
 import { createEngine, playUI } from '../../audio.js';
 import { FAR_ROAD, farBridgeAt, farGate } from './farVillage.js';
 import { PARK_K, rideCar } from './carMesh.js';
+import { createCarFx } from './carFx.js';
 import { createSeat } from './carSeat.js';
 import { adiff, bend, fwd, makeRun } from './roadNet.js';
 import { leaveCam } from './tripCam.js';
@@ -32,8 +33,9 @@ const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t);
 
 let me = null; const extras = []; // 나 · 👥 같이 탄 친구들 (광장 캐릭터는 숨김, 한 번 만들어 계속 씀)
 // seat = 내 자리 (0 = 내가 운전) · pals = 같이 탄 사람 [{ id, look, s: 자리 }] (26-13의 4-2: 저마다 자기 화면에서 같은 장면)
-export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd }) {
-  const out = way === 'out', view = plazaApi.view, cam = world.camera, car = rideCar(id), wb = car.axle * 2 * K;
+// lk = 강화한 모습 숫자 (carup/lookCode.js)
+export function plazaTrip({ way, id, lk = 0, look, seat: mySeat = 0, pals = [], onEnd }) {
+  const out = way === 'out', view = plazaApi.view, cam = world.camera, car = rideCar(id, lk, world.renderer), fx = createCarFx(view.root), wb = car.axle * 2 * K;
   const cast = [{ c: (me ||= makeCharacter('#e0333c')), look, s: mySeat, id: plazaApi.myId?.() }, ...pals.filter((q) => q.s !== mySeat && q.s <= car.seats).map((q, i) => ({ c: (extras[i] ||= makeCharacter('#3c7be0')), look: q.look || {}, s: q.s, id: q.id }))];
   view.root.add(car.g); for (const q of cast) { applyLook(q.c, q.look); q.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); q.c.setTag?.(null); view.root.add(q.c.group); q.S = createSeat(q.c); q.S.on(car, q.s); q.foot = null; }
   const groups = [car.g, ...cast.map((q) => q.c.group)], show = (on) => { for (const g of groups) g.visible = on; };
@@ -87,9 +89,9 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
     if (!I.hop) { I.hop = true; I.a = G.position.clone(); I.s = G.scale.x; B.position.y = 0; B.rotation.set(0, 0, 0); q.S.on(car, q.s); if (!q.s) q.S.steer(turn); q.S.place(tip, p.yaw, lean, q === cast[0] ? false : null); }
     const e = ss(h), s = G.scale.x; G.position.lerpVectors(I.a, v3.copy(G.position), e); G.position.y += 0.35 * Math.sin(h * Math.PI); G.scale.setScalar(I.s + (s - I.s) * e); G.rotation.set(0, I.yaw + adiff(p.yaw, I.yaw) * e, 0); // 앉은 자리(place)와 섞음
   }
-  let out0 = -1; // 🚶 내려서 걸어 나오기 (운전석부터 차례로) · 멈춘 뒤 지난 초
+  let burst = false, out0 = -1; // 🚶 내려서 걸어 나오기 (운전석부터 차례로) · 멈춘 뒤 지난 초
   function walkOut(dt) {
-    if (out0 < 0) { out0 = 0; eng?.stop(); eng = null; car.brake(false); } else out0 += dt;
+    if (out0 < 0) { out0 = 0; eng?.stop(); eng = null; car.brake(false); car.doors(true); } else out0 += dt;
     let left = 0; for (const q of cast) if (out0 < q.s * NEXT || !stepOut(q, dt)) left++;
     shoot(dt, false, cast[0].c.group.position); if (!left) end('home');
   }
@@ -108,7 +110,9 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
     if (going) t += dt;
     const roll = going && t > roll0; // 떠날 땐 다 탄 뒤
     for (let left = roll ? dt : 0; left > 1e-5; left -= 1 / 60) { const d = Math.min(left, 1 / 60), q = run.step(d), dy = adiff(q.yaw, p.yaw); if (q.v > 0.05) turn += (clamp(Math.atan((wb * dy) / (q.v * d)), -0.66, 0.66) - turn) * (1 - Math.exp(-d * 9)); p = q; v = q.v; spin -= (v * d) / (car.wr * K); }
+    fx.tick(dt); fx.car(car, dt, v, turn, going && !(out0 > 0));
     if (!out && run.left < 0.05) { walkOut(dt); return; }
+    if (roll && !burst && (out || t > 0.7)) { burst = true; car.doors(false); car.arrive(); } // ✨ 문을 닫고 출발 · 13강 전용 등장
     lean += (clamp((v * v * Math.tan(turn)) / wb, -8, 8) * 0.009 - lean) * (1 - Math.exp(-dt * 6));
     const up = out ? p.x < TURN_X + 3 && p.z > IN_Z + 1.5 : p.x < GATE_X + 4; // 🚧 차단기
     gate = clamp(gate + (up ? dt / 0.75 : -dt / 0.8), 0, 1); farGate.set(gate);
@@ -124,7 +128,7 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
       if (going || dead) return; going = true; last = 0; show(true);
       if (islandGarage.car) islandGarage.car.visible = false; eng = createEngine(); if (out) playUI('clunk');
       from.pos.copy(cam.position); from.look.copy(view.camLook()); from.fov = cam.fov; view.setCamOff(true);
-      if (out) { roll0 = 0.4; const F = view.figs.get(cast[0].id)?.disp || [from.look.x, from.look.z]; lead = leaveCam(cam, from, F, { door: [DOOR_X, IN_Z], eye: EYE }); walkers(); }
+      if (out) { roll0 = 0.4; const F = view.figs.get(cast[0].id)?.disp || [from.look.x, from.look.z]; car.doors(true); lead = leaveCam(cam, from, F, { door: [DOOR_X, IN_Z], eye: EYE }); walkers(); }
       document.body.append(hud); addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true);
     },
     hold() { view.setCamOff(true); if (islandGarage.car) islandGarage.car.visible = false; }, // 돌아올 때 안개 뒤에서 첫 자리에 세워 둠
@@ -134,7 +138,7 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
     // 치우고 광장 카메라로 (blend = 지금 자리에서 부드럽게 넘어감)
     dispose(blend) {
       if (dead) return; dead = true; if (!over) { over = true; hud.remove(); removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); }
-      eng?.stop(); haze.dispose(); for (const q of cast) { if (!q.foot) q.S.off(0); q.c.body.position.y = 0; q.c.body.rotation.set(0, 0, 0); q.S.dispose(); q.c.group.removeFromParent(); } car.dispose(); farGate.set(0);
+      eng?.stop(); haze.dispose(); fx.dispose(); for (const q of cast) { if (!q.foot) q.S.off(0); q.c.body.position.y = 0; q.c.body.rotation.set(0, 0, 0); q.S.dispose(); q.c.group.removeFromParent(); } car.dispose(); farGate.set(0);
       if (islandGarage.car) islandGarage.car.visible = true;
       if (blend) view.blendFrom(cam.position, aim, cam.fov, 0.9); view.setCamOff(false);
     },

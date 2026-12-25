@@ -48,8 +48,8 @@ const screens = ({ ink: [bg, hi, fg], kind }) => cv(1024, 512, (x) => {
   x.fillStyle = hi; x.fillRect(984, 472, 40, 40);
 });
 
-export function carInside(id, hand = 0xffffff) {
-  const L = insideOf(id), [ex, ey, ez] = L.eye, W = L.w, open = !!L.open, FR = L.fr + ez, BK = L.bk - ez, AF = L.ax + ez, geos = [], pics = [], c = new THREE.Color(), M = new THREE.Matrix4(), E = new THREE.Euler(), kept = [];
+export function carInside(id, hand = 0xffffff, paint = null) { // paint = 강화해서 바뀐 차 색 (11강 백금)
+  const L = paint == null ? insideOf(id) : { ...insideOf(id), paint, side: paint }, [ex, ey, ez] = L.eye, W = L.w, open = !!L.open, FR = L.fr + ez, BK = L.bk - ez, AF = L.ax + ez, geos = [], pics = [], c = new THREE.Color(), M = new THREE.Matrix4(), E = new THREE.Euler(), kept = [];
   const keep = (o) => { kept.push(o); return o; };
   // 모양 + 색 → 덩어리에. 아래로 갈수록·앞쪽 구석일수록 조금 어둡게(단색 판처럼 안 보이게)
   const put = (G, hex, x, y, z, rx = 0, ry = 0, rz = 0, flat = false) => {

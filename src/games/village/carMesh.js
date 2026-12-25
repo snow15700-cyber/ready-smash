@@ -1,10 +1,14 @@
 // 🚗 마을에서 보는 내 차 (docs/dev/village.md 25·26장): 09시 차(homeCars.js)를 색 칠한 덩어리로 합침
-//  flatCar = 차고에 세워 둔 차(그리기 1번) · rideCar = 타고 다니는 차(몸·유리·불빛 + 도는 바퀴 4개)
+//  parkedCar = 차고에 세워 둔 차(그리기 1~3번) · rideCar = 타고 다니는 차(몸·유리·불빛 + 도는 바퀴 4개)
+//  lk = 강화한 모습 숫자(carup/lookCode.js, 0 = 순정) · ren = 그 차를 그리는 그림판(도장에 비치는 방). 치수(부딪힘·길·자리)는 강화해도 순정 그대로
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
 import { CAR_SPECS } from '../../arena-cars.js';
 import { HOME_CAR, makeHomeCar } from '../home/homeCars.js';
+import { tunable } from '../carup/levels.js';
+import { cleanLook } from '../carup/lookCode.js';
+import { freeParts, lumpOf, neonGlow, neonMat, surfMat, tunedParts } from '../carup/tunedMesh.js';
 import { carInside, insideOf } from './carInside.js';
 
 export const PARK_K = 0.62; // 차고에 세운 차 크기 (homeGarage.js와 같음)
@@ -30,12 +34,19 @@ export function oneMesh(group, list) {
 function lowCar(id) { const car = makeHomeCar(id, { parked: true }), list = []; car.updateMatrixWorld(true); car.traverse((o) => { if (o.isMesh) list.push(painted(o)); }); return join(list); }
 const join = (list) => { const g = mergeGeometries(list); list.forEach((q) => q.dispose()); return g; };
 
-// 밖에서 보는 내 차 (열린 차고 안). 크기·자리는 homeGarage.js와 같음(0.62배, 앞이 문턱)
-export function flatCar(id) {
-  const car = makeHomeCar(id, { parked: true }), list = []; car.scale.setScalar(PARK_K); car.rotation.y = Math.PI; car.updateMatrixWorld(true);
-  car.traverse((o) => { if (o.isMesh) list.push(painted(o)); });
-  const g = join(list); g.computeBoundingBox(); g.translate(...slotOf(g.boundingBox.max.z)); g.computeBoundingSphere();
-  return g;
+// 밖에서 보는 내 차 (열린 차고 안). 크기·자리는 homeGarage.js와 같음(0.62배, 앞이 문턱) → 메시 (userData.free()로 치움)
+export function parkedCar(id, lk = 0, ren = null, night = 0) {
+  if (!tunable(id) || !cleanLook(lk) || !ren) {
+    const car = makeHomeCar(id, { parked: true }), list = []; car.scale.setScalar(PARK_K); car.rotation.y = Math.PI; car.updateMatrixWorld(true);
+    car.traverse((o) => { if (o.isMesh) list.push(painted(o)); });
+    const g = join(list); g.computeBoundingBox(); g.translate(...slotOf(g.boundingBox.max.z)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); m.userData.free = () => { g.dispose(); m.material.dispose(); }; return m;
+  }
+  const P = tunedParts(id, lk), g = lumpOf(P), mats = [surfMat(ren)]; g.computeBoundingBox();
+  const M = new THREE.Matrix4().makeRotationY(Math.PI).scale(new THREE.Vector3(PARK_K, PARK_K, PARK_K)).setPosition(...slotOf(-g.boundingBox.min.z * PARK_K)); g.applyMatrix4(M);
+  const m = new THREE.Mesh(g, mats[0]), geos = [g];
+  P.neon.forEach((n, i) => { const q = new THREE.Mesh(n.geo.clone().applyMatrix4(M).translate(0, 0.01, 0), neonMat(n, i)); q.material.opacity = neonGlow(i, night); q.renderOrder = 2; m.add(q); geos.push(q.geometry); mats.push(q.material); });
+  freeParts(P); m.userData.free = () => { geos.forEach((q) => q.dispose()); mats.forEach((q) => q.dispose()); }; return m;
 }
 const slotOf = (front) => [-0.3, 0.18, 4.4 / 2 - 0.08 - front]; // 차고 가운데에서 본 차 가운데 (front = 차 가운데 ~ 앞 끝)
 
@@ -53,9 +64,10 @@ const SEAT = {
 // 친구 자리 1번부터: [x, 운전석에서 뒤로, 위로] — 수는 사용자 확정(12/23): 로드스터·눈썰매 1 · SUV 4 · 나머지 3
 const back = (x, z) => [[x, 0], [-x, z], [x, z]], PALS = { roadster: [[0.45, 0]], pony: back(0.42, 1), sonata: back(0.42, 1), grandeur: back(0.45, 1.05), santafe: [[0.5, 0], [-0.55, 1.15], [0.55, 1.15], [0, 1.15]], sleigh: [[0, 0.95, 0.12]] };
 
-// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h, 자리 0 = 운전석) → [x, 발 높이, z], seats(태울 친구 수), slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), dispose }
-export function rideCar(id) {
-  const model = (HOME_CAR[id] || HOME_CAR.roadster).model, car = makeHomeCar(id, { parked: true }), body = [], glass = [], glow = [], tyre = new Map();
+const modelOf = (id) => (HOME_CAR[id] || HOME_CAR.roadster).model;
+// 순정 차 → { box3, axle, wr, paint(몸·바퀴 재질), glowM, glassM, shell[메시], wheels, far()(한 덩어리) }
+function stockCar(id) {
+  const model = modelOf(id), car = makeHomeCar(id, { parked: true }), body = [], glass = [], glow = [], tyre = new Map();
   car.updateMatrixWorld(true);
   const box3 = new THREE.Box3().setFromObject(car);
   const slab = (w, h, d, x, y, z, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.updateMatrixWorld(true); body.push(painted(m)); m.geometry.dispose(); m.material.dispose(); };
@@ -71,21 +83,36 @@ export function rideCar(id) {
     (o.material.isMeshBasicMaterial ? glow : o.material.color?.getHex() === 0x1c2a38 ? glass : body).push(painted(o));
   });
   if (model !== 'sleigh') { const s = CAR_SPECS[model]; slab(s.bw * 0.84, 0.32, s.bl * 0.9, 0, 0.28, 0, 0x15171b); } // 차 밑바닥 (캐릭터 아랫몸이 바퀴 사이로 안 보이게)
-  const g = new THREE.Group(), tilt = new THREE.Group(), toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }); g.rotation.order = 'YXZ'; g.add(tilt);
-  const shell = [new THREE.Mesh(join(body), toon)]; tilt.add(shell[0]);
-  const glassM = new THREE.MeshBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.45, depthWrite: false }); if (glass.length) { const m = new THREE.Mesh(join(glass), glassM); m.renderOrder = 3; tilt.add(m); shell.push(m); }
-  const glowM = new THREE.MeshBasicMaterial({ vertexColors: true }); if (glow.length) { const m = new THREE.Mesh(join(glow), glowM); tilt.add(m); shell.push(m); }
+  const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON });
+  const shell = [new THREE.Mesh(join(body), toon)];
+  const glassM = new THREE.MeshBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.45, depthWrite: false }); if (glass.length) { const m = new THREE.Mesh(join(glass), glassM); m.renderOrder = 3; shell.push(m); }
+  const glowM = new THREE.MeshBasicMaterial({ vertexColors: true }); if (glow.length) { shell.push(new THREE.Mesh(join(glow), glowM)); }
   // 바퀴: 바퀴 가운데를 원점으로 옮긴 한 덩어리씩 + 도는 게 보이게 살 두 줄
   const wheels = []; let axle = 0.95, wr = 0.38;
   for (const list of tyre.values()) {
     const q = list[0].position, geos = list.map((o) => painted(o).translate(-q.x, -q.y, -q.z)); axle = Math.abs(q.z); wr = q.y;
     for (const a of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, wr * 1.05, wr * 0.16), new THREE.MeshBasicMaterial({ color: 0x4a5058 })); m.rotation.x = a; m.updateMatrixWorld(true); geos.push(painted(m)); m.geometry.dispose(); m.material.dispose(); }
-    const m = new THREE.Mesh(join(geos), toon); m.position.copy(q); m.rotation.order = 'YXZ'; g.add(m); wheels.push({ m, front: q.z < 0 });
+    const m = new THREE.Mesh(join(geos), toon); m.position.copy(q); m.rotation.order = 'YXZ'; wheels.push({ m, front: q.z < 0 });
   }
+  return { box3, axle, wr, paint: toon, glowM, glassM, glassA: 0.45, shell, wheels, far: () => lowCar(id) };
+}
+// 강화한 차 → 같은 것 + P(움직이는 부품 모양). 치수는 순정 그대로
+const sizes = new Map(), sizeOf = (id) => { if (!sizes.has(id)) { const c = makeHomeCar(id, { parked: true }); c.updateMatrixWorld(true); sizes.set(id, { box3: new THREE.Box3().setFromObject(c), axle: CAR_SPECS[modelOf(id)].bl * 0.31 }); } return sizes.get(id); };
+function tunedCar(id, lk, ren) {
+  const P = tunedParts(id, lk), paint = surfMat(ren), glassM = new THREE.MeshBasicMaterial({ color: 0x16222f, transparent: true, opacity: 0.6, depthWrite: false }), shell = [new THREE.Mesh(P.body, paint)];
+  if (P.glass) { const m = new THREE.Mesh(P.glass, glassM); m.renderOrder = 3; shell.push(m); }
+  const wheels = P.wheels.map((w) => { const m = new THREE.Mesh(w.geo, paint); m.position.copy(w.p); m.rotation.order = 'YXZ'; return { m, front: w.front }; });
+  return { ...sizeOf(id), wr: P.anchors.wr, paint, glowM: null, glassM, glassA: 0.6, shell, wheels, far: () => lumpOf(P, true), P };
+}
+
+// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h, 자리 0 = 운전석) → [x, 발 높이, z], seats(태울 친구 수), slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), live(dt, v), doors(on), arrive(), dispose }
+export function rideCar(id, lk = 0, ren = null) {
+  lk = ren && tunable(id) ? cleanLook(lk) : 0;
+  const model = modelOf(id), B = lk ? tunedCar(id, lk, ren) : stockCar(id), { box3, axle, wr, shell, wheels, glassM, P } = B, A = P?.anchors, g = new THREE.Group(), tilt = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(tilt); tilt.add(...shell); for (const w of wheels) g.add(w.m);
   // 전조등·뒷등 번짐 (점 4개 = 그리기 1번) + 길에 비친 빛 (진짜 불빛 0개, 5장 규칙)
   const dot = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const hw = (box3.max.x - box3.min.x) / 2 - 0.62, ly = model === 'sleigh' ? 0.95 : CAR_SPECS[model].cy + 0.08, lp = new THREE.BufferGeometry();
-  lp.setAttribute('position', new THREE.Float32BufferAttribute([-hw, ly, box3.min.z - 0.12, hw, ly, box3.min.z - 0.12, -hw, ly, box3.max.z + 0.1, hw, ly, box3.max.z + 0.1], 3));
+  const hw = A?.head.x ?? (box3.max.x - box3.min.x) / 2 - 0.62, ly = A?.head.y ?? (model === 'sleigh' ? 0.95 : CAR_SPECS[model].cy + 0.08), zf = (A ? A.head.z : box3.min.z) - 0.12, zb = (A ? A.rearZ : box3.max.z) + 0.1, lp = new THREE.BufferGeometry();
+  lp.setAttribute('position', new THREE.Float32BufferAttribute([-hw, ly, zf, hw, ly, zf, -hw, ly, zb, hw, ly, zb], 3));
   const lc = new THREE.Float32BufferAttribute([1, 0.93, 0.72, 1, 0.93, 0.72, 1, 0.1, 0.1, 1, 0.1, 0.1], 3); lp.setAttribute('color', lc);
   const lm = new THREE.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: dot((x) => { const q = x.createRadialGradient(64, 64, 2, 64, 64, 63); q.addColorStop(0, '#fff'); q.addColorStop(0.25, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128); }) });
   tilt.add(new THREE.Points(lp, lm));
@@ -93,27 +120,66 @@ export function rideCar(id) {
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 15).rotateX(-Math.PI / 2), beamM); beam.position.set(0, 0.1, box3.min.z - 5.9); beam.renderOrder = 2; g.add(beam);
   const shadeM = new THREE.MeshBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, map: dot((x) => { x.filter = 'blur(9px)'; x.fillStyle = '#fff'; x.fillRect(22, 16, 84, 96); }) });
   const shade = new THREE.Mesh(new THREE.PlaneGeometry((box3.max.x - box3.min.x) * 1.15, (box3.max.z - box3.min.z) * 1.12).rotateX(-Math.PI / 2), shadeM); shade.position.y = 0.05; shade.renderOrder = 1; g.add(shade);
-  const S = SEAT[model]; let low = null, isLow = false, room = null, inn = false; // room = 1인칭에서 보는 차 안
+  // 강화한 차: 바닥 네온 · 문(11강) · 빛 꼬리(12강) · 변신 날개와 등장 빛(13강)
+  const X = P ? extras(P, g, tilt) : null, dim = !!P?.dented; if (dim) lc.setXYZ(1, 0, 0, 0); // 찌그러짐 = 한쪽 전조등이 나감
+  let S = SEAT[model], low = null, isLow = false, room = null, inn = false, nightK = 0, T = 0; // room = 1인칭에서 보는 차 안
+  if (P && !S.open) { const R = new THREE.Raycaster(new THREE.Vector3(S.x, 9, S.z), new THREE.Vector3(0, -1, 0)), h = R.intersectObjects(shell, false)[0]; if (h && h.point.y < S.roof) S = { ...S, roof: h.point.y - 0.03 }; } // 날렵해진 지붕 밑으로 머리
   return {
-    id, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
+    id, lk, lv: P?.lv || 1, dented: !!P?.dented, anchors: A, glassA: B.glassA, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
     seats: PALS[model].length,
     seat(h, i = 0) { const b = S.roof - 0.06 - h * DRIVER_K, y = S.open ? Math.max(b, S.y - h * DRIVER_K * 0.55) : b, q = PALS[model][i - 1]; return q ? [q[0], y + (q[2] || 0), S.z + q[1]] : [S.x, y, S.z]; },
     brake(on) { const v = on ? 1 : 0.4; if (lc.getX(2) !== v) { for (const i of [2, 3]) lc.setXYZ(i, v, 0.1 * v, 0.1 * v); lc.needsUpdate = true; } },
     low(on) { // 여러 대일 때 멀리 있는 차: 그리기 1번짜리로 바꿈
-      if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(lowCar(id), toon); tilt.add(low); }
-      for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) if (m !== room?.g) m.visible = (m === low) === on; beam.visible = false;
+      if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(B.far(), B.paint); tilt.add(low); }
+      for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) if (m !== room?.g) m.visible = (m === low) === on; beam.visible = false; X?.show(!on);
     },
-    night(k, off = false) { lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
+    night(k, off = false) { nightK = k; X?.night(k, this.alpha); lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
     alpha: 1,
     fade(a) { // 스르륵 (남의 차). night()은 그 뒤에
-      if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = 0.45 * a;
-      for (const m of [toon, glowM]) { m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
+      if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = B.glassA * a; X?.night(nightK, a);
+      for (const m of [B.paint, B.glowM]) { if (!m) continue; m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
     },
     // 👀 1인칭: 차 안을 보이고 바깥 몸통은 숨김 · 눈 자리 [x, y, z](원래 크기, 뒷자리는 앞 의자 사이로) | null(차 안 모양이 없는 차) · body = 차 안이 보일 때 앉은 사람의 발 (지붕에 맞춰 낮춘 seat 대신)
     eye(i = 0) { const E = insideOf(id)?.eye, q = PALS[model][i - 1]; return !E || !q ? E || null : q[1] < 0.5 ? [-E[0], E[1], E[2]] : [q[0] * 0.6, E[1] + 0.1, E[2] + q[1] - 0.2]; },
     body(i = 0) { const E = inn && insideOf(id)?.eye, q = PALS[model][i - 1]; return E ? [q ? q[0] : E[0], E[1] - 1.2 * DRIVER_K, E[2] + (q ? q[1] : 0)] : null; },
-    inside(on, hand, speed = 0, turn = 0, night = 0, seat = 0) { if (!insideOf(id)) return; if (on && !room) { room = carInside(id, hand); tilt.add(room.g); } if (on !== inn) { inn = on; if (room) room.g.visible = on; for (const m of shell) m.visible = !on; } if (on) room.set(speed, turn, night, seat); },
-    dispose() { room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
+    inside(on, hand, speed = 0, turn = 0, night = 0, seat = 0) { if (!insideOf(id)) return; if (on && !room) { room = carInside(id, hand, P?.lv >= 11 ? 0xf2f6ff : null); tilt.add(room.g); } if (on !== inn) { inn = on; if (room) room.g.visible = on; for (const m of shell) m.visible = !on; X?.inside(on); } if (on) room.set(speed, turn, night, seat); },
+    // 매 장면: 빛 꼬리·문·등장·깜빡이는 전조등 (v = 빠르기 m/초). 순정은 할 일 없음
+    live(dt, v = 0) { if (!X) return; T += dt; X.live(dt, isLow ? 0 : v, T, this.alpha); if (dim) { const f = Math.sin(T * 23) + Math.sin(T * 11) > -0.3 ? 1 : 0.15; if (lc.getX(0) !== f) { lc.setXYZ(0, f, 0.93 * f, 0.72 * f); lc.needsUpdate = true; } } },
+    doors(on) { X?.doors(on); }, // 11강부터 위로 열림
+    arrive() { return !!X?.arrive(); }, // 13강 전용 등장
+    dispose() { X?.dispose(); if (P) freeParts(P); room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }
 export const carSeats = (id) => PALS[(HOME_CAR[id] || HOME_CAR.roadster).model].length; // 👥 태울 수 있는 친구 수
+
+/* 강화한 차에만 있는 것들. g = 땅에 붙는 것 · tilt = 차 몸에 붙는 것 */
+// 13강 등장 빛기둥: 가장자리와 위쪽이 스르르 옅어짐
+const pillarMat = () => new THREE.ShaderMaterial({ uniforms: { a: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying float vH, vE; void main(){ vH = position.y / 11.0; vec4 p = modelViewMatrix * vec4(position, 1.0); vE = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'uniform float a; varying float vH, vE; void main(){ gl_FragColor = vec4(vec3(0.3, 0.85, 1.0), a * 0.5 * pow(vE, 1.6) * pow(max(0.0, 1.0 - vH), 1.5));\n#include <colorspace_fragment>\n}' });
+const UP_T = 1.8, ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+function extras(P, g, tilt) {
+  const add = (to, geo, mat, order = 0) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; to.add(m); return m; }, glow = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o });
+  const neon = P.neon.map((n, i) => add(g, n.geo, neonMat(n, i), 2)), doors = P.doors.map((d) => { const m = add(tilt, d.geo, tilt.children[0].material); m.position.copy(d.p); m.rotation.order = 'YXZ'; return { m, sd: d.sd }; });
+  const tail = P.ribbon && add(tilt, P.ribbon.geo, glow({ map: P.ribbon.map, vertexColors: true, side: THREE.DoubleSide }), 4); if (tail) tail.visible = false;
+  const wings = P.wings.map((w) => { const m = add(tilt, w.geo, tilt.children[0].material); m.position.copy(w.p); m.visible = false; return m; }), strips = P.strips && add(tilt, P.strips, tilt.children[0].material); if (strips) strips.visible = false;
+  let beam = null, ring = null, up = -1, wing = 0, open = 0, want = 0, tl = 0, on = true, inside = false;
+  if (P.lv >= 13) {
+    beam = add(g, new THREE.CylinderGeometry(2.1, 2.7, 22, 18, 1, true).translate(0, 11, 0), pillarMat(), 5); ring = add(g, new THREE.RingGeometry(1.95, 2.2, 40).rotateX(-Math.PI / 2).translate(0, 0.1, 0), glow({ color: 0x8fefff, side: THREE.DoubleSide }), 5); beam.visible = ring.visible = false;
+  }
+  const see = () => { for (const d of doors) d.m.visible = on && !inside; for (const m of wings) m.visible = on && !inside && wing > 0.02; if (strips) strips.visible = on && !inside && wing > 0.25; };
+  return {
+    show(v) { on = v; for (const m of neon) m.visible = true; if (!v) { if (tail) tail.visible = false; if (beam) beam.visible = ring.visible = false; } see(); }, // 멀리 있는 차 = 한 덩어리 + 바닥 네온
+    inside(v) { inside = v; see(); },
+    night(k, a) { neon.forEach((m, i) => { m.material.opacity = neonGlow(i, k) * a; }); },
+    doors(v) { want = v ? 1 : 0; },
+    arrive() { if (P.lv < 13 || P.dented || up >= 0) return false; up = 0; return true; },
+    live(dt, v, T, a) {
+      if (tail) { tl += ((v > 1.5 ? Math.min(1, v / 8) : 0) - tl) * (1 - Math.exp(-dt * 5)); tail.visible = on && tl > 0.02; tail.material.opacity = 0.8 * tl * a * (0.85 + 0.15 * Math.sin(T * 14)); tail.scale.z = 0.45 + 0.55 * tl; tail.position.z = P.anchors.rearZ * (1 - tail.scale.z); }
+      if (doors.length && Math.abs(want - open) > 0.001) { open += (want - open) * (1 - Math.exp(-dt * 9)); for (const { m, sd } of doors) m.rotation.set(-1.04 * open, sd * 0.24 * open, 0); }
+      const w = up >= 0 && up < 1.35 ? 1 : 0; if (wings.length && Math.abs(w - wing) > 0.001) { wing += (w - wing) * (1 - Math.exp(-dt * 8)); for (const m of wings) m.scale.x = Math.max(0.001, wing); see(); }
+      if (up >= 0) { up += dt; const k = up / UP_T, r = Math.max(0, (k - 0.18) / 0.82); if (k >= 1) up = -1; beam.visible = ring.visible = on && up >= 0; beam.material.uniforms.a.value = (k < 0.25 ? k / 0.25 : 1 - ss((k - 0.25) / 0.75)) * 0.75 * a; ring.scale.setScalar(0.7 + r * 2.8); ring.material.opacity = r > 0 ? (1 - r) * 0.9 * a : 0; }
+    },
+    dispose() { for (const m of [...neon, tail, beam, ring]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }, // 그림(map)은 모든 차가 같이 씀 → 안 버림
+  };
+}
