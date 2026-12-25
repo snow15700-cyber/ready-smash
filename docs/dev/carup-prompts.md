@@ -14,7 +14,10 @@
 `The same small roadster in its ultimate form driving on a snowy village road at night, platinum white body with unfolded side wings and glowing light lines, blue booster flames, long light trails behind, colorful tire tracks on the snow, dynamic low three-quarter rear view, warm village lights in the background`
 
 ## 3. 섬 전시대 (차고를 없앤 자리)
-`A small open-air car showroom on a cozy seaside plaza island, a low round platform with soft floor lights holding a tuned orange roadster, a tool cart and tire stack beside it, three smaller display pads with other tuned cars behind, chubby round-headed toy figure characters looking at the cars, light snow on the ground, bright cheerful daylight, three-quarter view from above`
+`A small open-air car showroom on a cozy seaside plaza island, a low round platform with soft floor lights holding a tuned orange roadster, a tool cart and tire stack beside it, three slightly raised display pads in a row behind it with three other tuned cars (gold, platinum white and silver), chubby round-headed toy figure characters looking at the cars, light snow on the ground, bright cheerful daylight, three-quarter view from above`
+
+## 4. 찌그러진 내 차
+`Two versions of the same small orange roadster side by side, left: shiny tuned car with a rear wing and clean paint, right: the same car funny and battered with a dented door, a dangling front bumper, one broken headlight, a crooked wing and a little puff of smoke from the hood, comical but cute, not scary, snowy plaza, three-quarter front view, soft evening light`
 
 ## 고른 그림
 (아직 없음)
