@@ -35,7 +35,7 @@ export function sunTimes(date, lat = PLACE.lat, lon = PLACE.lon) {
   return { rise: noon - 4 * ha, set: noon + 4 * ha, noon };
 }
 // 지금 한국 시각 (자정부터 분). ?clock=HH:MM 이면 그 시각
-function kstMinutes(now = new Date()) {
+export function kstMinutes(now = new Date()) {
   const c = Q.get('clock');
   if (c && /^\d{1,2}:\d{2}$/.test(c)) { const [h, m] = c.split(':').map(Number); return h * 60 + m; }
   return ((now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60 + KST) % 1440 + 1440) % 1440;

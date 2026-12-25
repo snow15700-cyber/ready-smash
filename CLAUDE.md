@@ -20,7 +20,7 @@
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
-| 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` · 뽑기 장면 새 디자인(가챠샵 시안 `/gacha-mock.html`) `gacha-shop.md` |
+| 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` · 🎰 뽑기 화면(가챠샵, 연습 `/gacha-mock.html`) `gacha-shop.md` |
 | 탁구공 / 탁구대 / 배경(경기장) | `balls.md` / `tables.md` / `arenas.md` |
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
@@ -44,8 +44,9 @@
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
 | 📦 무료 3D 모델(GLB) 쓰기·코드 모형과 비교 | `docs/dev/glb.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
-| 🚪 접속 화면(첫 연출·로딩 새 디자인 시안 `/entry-mock.html`)·집에서 시작하기 | `docs/dev/entry.md` |
+| 🚪 접속 화면(1안·2안 랜덤, 광장용·집용)·집에서 시작하기 | `docs/dev/entry.md` |
 | 화면 디자인(🌙 광장·마을 PC 메인 메뉴 '조용한 HUD' = 4장, **화면 모양 기준 = 0장**)·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
+| 🧹 옛 모양 찾아 바꾸기(닉네임·칭호·말풍선·상호작용 E 박스·열쇠 화면, 새 대화용 프롬프트) | `docs/dev/quiet-sweep.md` |
 | 코드 정리 / 최적화 순서표 | `cleanup.md` / `optimization.md` |
 | 🎂 오픈 한 달 기념 도장판(12/16~12/25) | `docs/dev/anniversary.md` |
 | 🎄 연말(크리스마스) 업데이트(`src/xmas/flag.js`, 끝내는 순서는 `sql-to-run.md`) | `docs/dev/xmas.md` |

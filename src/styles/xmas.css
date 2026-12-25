@@ -565,8 +565,8 @@ html.xmas-theme #toast {
   box-shadow: 0 6px 20px rgba(84, 119, 146, .48);
 }
 
-/* ── 링크 접속 대기화면(entrySplash) ── */
-html.xmas-theme .entry-splash {
+/* ── 접속 화면 — 휴대폰(예전 화면)만 ── */
+html.xmas-theme .entry-splash.old {
   background: radial-gradient(circle at 50% 34%, var(--x-green) 0%, var(--x-deep) 56%, #121F2D 100%);
 }
 html.xmas-theme #entry-bar-fill {

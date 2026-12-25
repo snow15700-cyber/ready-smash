@@ -7,8 +7,6 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { canvasTex, std, textTex } from './arena-kit.js';
 
 export const SHOP_W = 5.6, SHOP_D = 4.4;
-// 뽑기방 문 앞 노란 작은 뽑기 기계: 캡슐 나오는 곳 (가게 안쪽 좌표 [x, z], 높이 약 0.52)
-export const GACHA_OUT = [2.5 - 0.1, SHOP_D / 2 + 0.65 + 0.27];
 const FZ = SHOP_D / 2; // 앞면 z
 export const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 
@@ -79,7 +77,7 @@ function miniGacha(p, rnd, x, z, body, withKnob = false) {
   const g = new THREE.Group(); g.position.set(x, 0.3, z); p.add(g);
   box(g, 0.55, 0.75, 0.5, std(body, { roughness: 0.4 }), 0, 0.375, 0, 0.05);
   box(g, 0.4, 0.22, 0.04, MAT.white, 0, 0.55, 0.26, 0.02);
-  // 손잡이 (돌리는 것): 실제 광장 뽑기 연출이 돌림 (ui/plazaGacha.js gachaFrame, 이름 'gacha-knob')
+  // 손잡이 (돌리는 것): 장식으로 천천히 돎 (plazaSky.js, 이름 'gacha-knob')
   const knob = new THREE.Group(); knob.position.set(0.08, 0.55, 0.29);
   const disc = cyl(knob, 0.09, 0.09, 0.05, MAT.alu, 0, 0, 0, 16); disc.rotation.x = Math.PI / 2;
   box(knob, 0.17, 0.035, 0.035, MAT.dark, 0, 0, 0.035);
@@ -268,7 +266,7 @@ export function gachaShop(rnd) {
   };
   for (const x of [-0.35, 0.45, 1.25, 2.05]) mini(x, zf + 0.35);
   for (const z of [-1.5, -0.75, 0.0]) mini(xr + 0.35, z);
-  // 문 앞 노란 작은 뽑기 기계: 뽑기 연출에서 손잡이가 돌고 캡슐이 굴러 나옴 (GACHA_OUT)
+  // 문 앞 노란 작은 뽑기 기계 (장식)
   miniGacha(g, rnd, 2.5, FZ + 0.65, 0xffb000, true);
   // 지붕 위 거대 뽑기 기계: 빨간 받침(동전 판·손잡이·캡슐 나오는 곳) + 목 + 유리 공 + 큰 캡슐 8개 + 빨간 뚜껑
   const cx = 0.1, cz = -0.15, R0 = ROOF_Y;
