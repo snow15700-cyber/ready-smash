@@ -5,7 +5,7 @@ import { CATCH } from '../games/fishing/rules.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from '../games/bigfish/fish.js';
 import { playUI } from '../audio.js';
 import { closeWindow, show } from './screen.js';
-import { $, esc, tpill } from './state.js';
+import { $, QUIET_M, esc, tpill } from './state.js';
 import { flipList } from '../util.js';
 
 /* ───────── 랭킹 ───────── */
@@ -113,6 +113,7 @@ async function showRank(kind = rankKind) {
   else writeList();
   lastListKind = rows.length ? kind : '';
 
+  if (QUIET_M && !sameKind) document.querySelector('.rank-panel').scrollTop = 0; // 📱 1등부터 한 줄로 이어 밀어 보기 (내 순위는 맨 아래에 늘 보임)
   // 내 줄이 목록 아래쪽에 있으면 보이게 스크롤 (여러 칸이면 가장 높은 것)
   if (!sameKind) {
     list.scrollTop = 0;

@@ -15,6 +15,7 @@ if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 �
 import './ui/login.js';
 import './ui/mobileWin.js'; // 📱 휴대폰 창: 올라온 키보드만큼 비켜 주기 (quiet-mobile.md 5장)
 import { dressHooks } from './ui/dress.js';
+import { toStage } from './ui/mobileStage.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
 import './ui/breakPill.js';
@@ -155,7 +156,9 @@ function dressCam(now) {
   const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
   world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
   const z = world.smashZoom || 0, cam = world.camera;
-  smashLookAt.set(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  const ms = toStage([camBlend.x + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, CHAR_Z + Math.cos(th) * R], [camBlend.x, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, CHAR_Z], 2); // 📱 판에 안 가린 자리에
+  if (ms) { cam.position.set(...ms.pos); smashLookAt.set(...ms.look); }
+  else smashLookAt.set(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
   if (z > 0.001) smashLookAt.lerp(world.ball.position, PV_SMASH.look * z);
   cam.lookAt(smashLookAt);
   if (z <= 0.001 && camBlend.fov) { cam.fov = camBlend.fov; camBlend.fov = 0; cam.updateProjectionMatrix(); }

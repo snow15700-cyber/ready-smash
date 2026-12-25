@@ -4,6 +4,7 @@ import { account } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { toWorld } from '../campusLayout.js';
 import { dressTabNow } from './dress.js';
+import { toStage } from './mobileStage.js';
 import { myId } from './room.js';
 import { curScreen } from './screen.js';
 import { preview } from './state.js';
@@ -29,6 +30,10 @@ export const WIN_CAM = {
   emote: { r: 3.1, y: 1.45, lookY: 0.9, side: 0.75, angle: 0.2 },
   emoteFar: { r: 5.2, y: 2.1, lookY: 1.25, side: 1.3, angle: 0.2 },
 };
+// 📱 휴대폰: 창 위(눕히면 왼쪽) 자리에 건물 한가운데가 오게 볼 점
+export const M_LOOK = { rank: shopPt(RANK_SHOP, 0, 6.5, 0), gacha: shopPt(GACHA_SHOP, 0, 4.2, 2.9) };
+export const M_POS = { rank: shopPt(RANK_SHOP, -8, 6, 12) }; // 가운데 크리스마스트리를 피해 왼쪽에서
+const winCam = (k) => toStage(M_POS[k] || WIN_CAM[k].pos, M_LOOK[k], M_POS[k] ? 1 : 1.5) || WIN_CAM[k];
 const win = { scr: '', u: [0, 1], yaw0: null, look: '' };
 // 광장이 막 보이기 시작함 → 카메라를 날리지 않고 바로 그 자리에
 export const winFresh = (v) => { win.fresh = v; };
@@ -62,17 +67,19 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, g
     const sh = innerWidth < 760 || authedIntro ? 0 : L.shift;
     const lx = -cz * sh, lz = L.cz + sx * sh;
     view.setFocus({ pos: [lx + sx * L.r, L.y, lz + cz * L.r], look: [lx, 1.2, lz], dur: 1.15 }, win.fresh);
-  } else if (scr === 'dress' && dressTabNow() === 'gacha') view.setFocus(WIN_CAM.gacha);
+  } else if (scr === 'dress' && dressTabNow() === 'gacha') view.setFocus(winCam('gacha'));
   else if (scr === 'dress') {
     const lk = JSON.stringify(myLook());
     if (lk !== win.look) { win.look = lk; view.put(myFig()); }
     const C = WIN_CAM[preview?.cam] || (preview?.front ? WIN_CAM.face : WIN_CAM.dress);
     const ca = Math.cos(C.angle), sa = Math.sin(C.angle);
     const ux = win.u[0] * ca - win.u[1] * sa, uz = win.u[0] * sa + win.u[1] * ca; // 캐릭터에서 카메라 쪽
+    const m = toStage([p[0] + ux * C.r, C.y, p[1] + uz * C.r], [p[0], C.lookY, p[1]]); // 📱 판에 안 가린 자리에
+    if (m) { view.setFocus(m); win.fresh = false; return; }
     const side = innerWidth < 760 ? 0.1 : C.side; // 창을 피해 캐릭터를 화면 왼쪽으로: 보는 점을 카메라 오른쪽(uz, -ux)으로
     const lx = p[0] + uz * side, lz = p[1] - ux * side;
     view.setFocus({ pos: [lx + ux * C.r, C.y, lz + uz * C.r], look: [lx, C.lookY, lz] });
-  } else if (scr === 'rank') view.setFocus(WIN_CAM.rank);
+  } else if (scr === 'rank') view.setFocus(winCam('rank'));
   else if (photo) view.setFocus(photo);
   else { view.setFocus(null); win.look = ''; }
   win.fresh = false;

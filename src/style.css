@@ -24,4 +24,5 @@
 @import './styles/quietCarup.css'; /* 🚗 강화 전시대 창 */
 @import './styles/quietMobile.css'; /* 📱 휴대폰 조용한 모양 (html.quiet-m일 때만, docs/dev/quiet-mobile.md) */
 @import './styles/quietMobileWin.css'; /* 📱 휴대폰 창·로그인 (quiet-mobile.md 5장) */
+@import './styles/quietMobileDress.css'; /* 📱 휴대폰 꾸미기·랭킹 (quiet-mobile.md 6장) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

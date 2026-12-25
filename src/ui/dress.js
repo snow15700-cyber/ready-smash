@@ -7,7 +7,7 @@ import { SEASON_XMAS } from '../xmas/flag.js';
 import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, show } from './screen.js';
-import { $, esc, preview, setPreview, world } from './state.js';
+import { $, QUIET_M, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
@@ -67,7 +67,18 @@ function needLogin() {
   return true;
 }
 
-export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
+export const setMsg = (html, ok = false) => {
+  if (QUIET_M) html = msgM(html || '');
+  $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok);
+};
+// 📱 휴대폰: 안내 글은 캐릭터 아래에 잠깐 떴다 사라짐 · 그림 글자 없이 · '바로 사거나…'는 바로 아래 사기 단추가 있어서 뺌
+function msgM(html) {
+  if (html.includes('왼쪽 카드에서')) return '';
+  const el = $('dress-msg');
+  for (const a of el.getAnimations()) a.cancel();
+  if (html) el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: html.length > 60 ? 7000 : 3500, fill: 'forwards' });
+  return html.replace(/[\p{Extended_Pictographic}✔]\uFE0F? ?/gu, '');
+}
 const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
 // 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
 const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic', cut ? { label: account.player?.nick || '' } : null); };
@@ -177,6 +188,15 @@ const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
 const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
 function renderChips() {
   const cats = catsOf(closetGroup);
+  if (QUIET_M) { // 📱 큰 탭 없이 한 줄로 (밀어 보기). 묶음 사이엔 얇은 금
+    const old = $('cat-chips').querySelector('.chip-row')?.scrollLeft || 0;
+    $('cat-chips').innerHTML = '<div class="chip-row">' + Object.keys(GROUPS).map((g) => { const has = catsOf(g); return GROUPS[g].cats.filter((c) => c === closetCat || has.includes(c)).map((c) =>
+      `<button class="${c === closetCat ? 'on' : ''}" data-cat="${c}">${CATS[c].name}</button>`).join(''); }).join('<i class="chip-gap"></i>') + '</div>';
+    const row = $('cat-chips').querySelector('.chip-row'), on = row.querySelector('.on');
+    row.scrollLeft = old;
+    if (on) row.scrollLeft = Math.min(Math.max(old, on.offsetLeft + on.offsetWidth + 60 - row.clientWidth), on.offsetLeft - 60);
+    return;
+  }
   $('cat-chips').innerHTML = '<div class="seg sub group-tabs">' + Object.keys(GROUPS).map((g) =>
     `<button class="${g === closetGroup ? 'on' : ''}" data-group="${g}">${GROUPS[g].icon} ${GROUPS[g].name}</button>`).join('') + '</div>'
     + '<div class="chip-row">' + GROUPS[closetGroup].cats.filter((cat) => cat === closetCat || cats.includes(cat)).map((cat) =>
@@ -292,6 +312,8 @@ function setInfo(it) {
   return setsWith(it.id).map((st) => {
     const on = (id) => look[ITEM[id].cat] === id;
     const piece = (id) => `<b class="${on(id) ? 'on' : ''}">${on(id) ? '✓ ' : ''}${esc(ITEM[id].name)}</b>`;
+    if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, ${setBonusText(st)} <i>더 보기</i>` // 📱 한 줄만, 누르면 완전 세트까지
+      + `<p>${piece(st.third)}까지 입으면 ${setBonusText(st, true)}, 칭호도 받아요</p></div>`;
     return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → ${setBonusText(st)}`
       + `<br>완전 세트: + ${piece(st.third)} → ${setBonusText(st, true)} · 칭호도 받아요</div>`;
   }).join('');
@@ -392,7 +414,7 @@ function renderSpot() {
   $('spot-name').textContent = it.name;
   const status = isOn ? '장착 중' : have ? '가지고 있어요' : '입어 보는 중';
   const smashNote = it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '';
-  $('spot-desc').innerHTML = status + smashNote + fxTagsHtml(it) + setInfo(it);
+  $('spot-desc').innerHTML = (QUIET_M ? '' : status) + (QUIET_M ? smashNote.replace(' · ', '') : smashNote) + fxTagsHtml(it) + setInfo(it); // 📱 '장착 중·입어 보는 중'은 단추로 알 수 있어 뺌
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
@@ -425,7 +447,7 @@ function renderEmoteSpot(it) {
   $('spot-pic').innerHTML = swatch(it).replace('class="sw', 'class="sw big');
   $('spot-grade').textContent = gradeName(it.grade);
   $('spot-name').textContent = it.name;
-  $('spot-desc').innerHTML = (n >= 0 ? `${n + 1}번 칸에 들어 있어요` : have ? '가지고 있어요' : '해 보는 중 · 아직 없어요')
+  $('spot-desc').innerHTML = QUIET_M ? (n >= 0 ? `${n + 1}번 칸에 들어 있어요` : '') : (n >= 0 ? `${n + 1}번 칸에 들어 있어요` : have ? '가지고 있어요' : '해 보는 중 · 아직 없어요')
     + (it.grade !== 'common' ? ` · ${ic('volume')} 효과음` : '') + (it.grade === 'legend' ? ` · ${ic('sparkle')} 배경 효과` : '');
   let acts = `<button class="small" data-act="replay">${ic('play')} 다시 보기</button>`;
   if (n >= 0) acts += `<button class="small" data-act="unslot" ${shopBusy ? 'disabled' : ''}>칸에서 빼기</button>`;
@@ -734,11 +756,13 @@ $('cat-chips').addEventListener('click', (e) => {
   if (!b || b.disabled || b.dataset.cat === closetCat) return;
   playUI('click');
   closetCat = b.dataset.cat;
+  closetGroup = groupOf(closetCat); // 📱 한 줄 탭은 묶음을 건너뛰어 고름
   resetOutfitSets();
   select(null);
   if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
   renderDress();
+  if (QUIET_M) $('item-grid').scrollTop = 0; // 📱 새 종류는 맨 위부터
 });
 $('item-grid').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');
@@ -773,6 +797,7 @@ $('gacha-result').addEventListener('click', (e) => {
 $('spot-desc').addEventListener('click', (e) => { // 🏷️ 태그 누르면 자세한 설명 열고 닫기 (휴대폰)
   const t = e.target.closest('.fx-tags.has-more');
   if (t) t.classList.toggle('open');
+  if (QUIET_M) e.target.closest('.spot-set')?.classList.toggle('open');
 });
 $('spot-acts').addEventListener('click', (e) => {
   const b = e.target.closest('button');
