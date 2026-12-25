@@ -13,7 +13,7 @@ const K = { coral: 0xe9806e, coralDark: 0xcf6656, pillow: 0xf3e4c4, teal: 0x8ec9
 // 시계 바늘 (지금 시각을 따라감) — face = 바늘을 붙일 그룹(앞 = +z), r = 바늘 길이 기준
 function clockHands(face, r, z, col = 0x2b2a33) {
   const m = toon(col);
-  const mk = (len, w) => { const p = new THREE.Group(); p.position.z = z; face.add(p); const h = rbox(p, w, len, 0.012, m, 0, len / 2 - w / 2, 0, 0.004); h.castShadow = false; return p; };
+  const mk = (len, w) => { const p = new THREE.Group(); p.userData.live = true; p.position.z = z; face.add(p); const h = rbox(p, w, len, 0.012, m, 0, len / 2 - w / 2, 0, 0.004); h.castShadow = false; return p; };
   const hh = mk(r * 0.5, r * 0.09), mm = mk(r * 0.75, r * 0.07);
   ball(face, r * 0.08, toon(C.red), 0, 0, z + 0.008, 8);
   return () => { const d = new Date(), mi = d.getMinutes() + d.getSeconds() / 60, ho = (d.getHours() % 12) + mi / 60; mm.rotation.z = -mi / 60 * Math.PI * 2; hh.rotation.z = -ho / 12 * Math.PI * 2; };
