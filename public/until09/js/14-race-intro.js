@@ -162,6 +162,7 @@ function gameLoop() {
     updateFx(dt * (gameState === 'CRASH' && crash ? crash.fxSlow || 0.25 : 1));
     const worldSpeed = gameState === 'LOBBY' ? LOBBY_SPEED : (gameState === 'COUNTDOWN' && intro) ? intro.speed : (gameState === 'PLAYING' || gameState === 'SUCCESS_ANIM') ? roadSpeed * (gameState === 'PLAYING' ? player.timeScale : 1) : 0;
     if (typeof animateSleigh === 'function') animateSleigh(player.meshGroup, petTime, worldSpeed, player.isJumping, player.isGliding);
+    TunedCar.tick(dt);
     updateWeather(dt, worldSpeed);
     updateSpeedFx(dt, gameState === 'PLAYING');
     // 화면 흔들림

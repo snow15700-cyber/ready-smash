@@ -20,7 +20,9 @@ import { logNews } from '../../ui/plazaLog.js';
 import { playUI } from '../../audio.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { driverShape } from './driverShape.js';
-import { myEquip } from '../../account.js';
+import { myLook, readyLook } from '../carup/carLook.js';
+import { tunable } from '../carup/levels.js';
+import { carupMe, myEquip } from '../../account.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
 import { guardFrame } from '../../ui/frameGuard.js';
 
@@ -84,7 +86,7 @@ const lateOff = (now) => { late?.dispose(now); late = null; if (!cover) plazaApi
 const myCar = () => { const own = account.cmSave?.cars, mine = account.home?.car; return mine && (!own || own.includes(mine)) ? mine : 'roadster'; };
 // 걸어가는 동안 미리: 연출 코드·차·캐릭터 + 09시 파일 받아 두기 (받기만 하고 실행은 안 함 = 화면이 안 멈춤)
 function prepGo() {
-  loadLate().then((m) => m.prepLate({ car: myCar(), look: myEquip() })).catch((e) => console.warn('[출근길] 준비', e));
+  Promise.all([loadLate(), readyLook()]).then(([m]) => m.prepLate({ car: myCar(), lk: myLook(myCar()), look: myEquip() })).catch((e) => console.warn('[출근길] 준비', e));
   if (fetched) return; fetched = true;
   fetch(UNTIL09_URL).then((r) => r.text()).then((t) => { const at = new URL(UNTIL09_URL, location.href); for (const [, u] of t.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^":]+\.(?:js|css)[^"]*)"/g)) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: new URL(u, at).href })); }).catch(() => { fetched = false; });
 }
@@ -99,7 +101,7 @@ async function go() {
   if (plazaApi.seat?.()) plazaApi.unseat?.();
   try {
     document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
-    late = lib.lateCut({ car: myCar(), look: myEquip(), load: () => open(true), ready: () => { try { return !!cover.querySelector('iframe').contentWindow.Smash?.warm; } catch { return false; } },
+    late = lib.lateCut({ car: myCar(), lk: myLook(myCar()), look: myEquip(), load: () => open(true), ready: () => { try { return !!cover.querySelector('iframe').contentWindow.Smash?.warm; } catch { return false; } },
       onEnd: (why) => { if (why === 'cut') { lateOff(true); return; } reveal?.(); lateOff(); } });
     plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
   } catch (e) { console.error(e); lateOff(); if (cover) reveal?.(); else open(); } // 연출을 못 만들면 바로 09시
@@ -355,6 +357,21 @@ function shareNews(r) {
   const t = newsText(myNick(), m); if (t) logNews(t); // 📜 내 소식도 광장 기록 창에 (토스트는 다른 사람 화면에만)
 }
 let shapeKey = '', shapeP = null; // 🧑‍✈️ 차에 태울 내 캐릭터 모양 (commute/driver.md) — 꾸미기가 같으면 다시 안 뽑음
+// 🚗 강화한 차 모양 (carup.md 5-4): 차마다 한 번만 뽑음 → 순정이면 null
+const carShapes = {};
+async function carShapeOf(id) {
+  if (!tunable(id)) return null;
+  await readyLook();
+  const lk = myLook(id); if (!lk) return null;
+  if (carShapes[id]?.lk !== lk) { const { carShape } = await import('../carup/carShape.js'); carShapes[id] = carShape(id, lk); }
+  return carShapes[id];
+}
+// ⚙️ 이번 판에 받은 부품 (서버가 정함) → 09시 결과 창 + 광장 강화 창 숫자도 같이
+async function gotParts(r) {
+  if (r?.status !== 'ok' || !Number.isFinite(r.car_parts)) return null;
+  const w = await Promise.race([carupMe(), new Promise((f) => { setTimeout(f, 1500); })]).catch(() => null); // 오늘 받은 부품·하루 한도 (늦으면 이번 판 것만)
+  return { n: r.car_parts, pct: r.car_bonus_pct || 0, ...(w?.status === 'ok' && w.wallet ? { day: w.wallet.day_parts, max: w.wallet.day_parts_max } : null) };
+}
 window.smashCommute = {
   who,
   xmas: SEASON_XMAS,
@@ -363,13 +380,14 @@ window.smashCommute = {
     if (k !== shapeKey || !shapeP) { shapeKey = k; shapeP = driverShape(eq); }
     return shapeP;
   },
+  carShape: carShapeOf,
   async me() { if (account.loggedIn) await commuteMe(); return who(); },
   async start(course, mode, car, pet) { return plain(await commuteStart(course, mode, car, pet)); },
   async finish(run, secs, stat) {
     const r = await commuteFinish(run, secs, stat);
     shareNews(r);
     if (r?.status === 'ok') import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
-    return { ...coinsChanged(r), new: withAch(r.new) };
+    return { ...coinsChanged(r), parts: await gotParts(r), new: withAch(r.new) };
   },
   // 152 ❄️ 마지막 퇴근길 (public/until09/lastride-look.html이 부름)
   storyOn(on) { document.body.classList.toggle('story-on', !!on && !!cover); }, // 이야기 중엔 빠른 매치 판을 숨김 (ui/quickMatch.js)

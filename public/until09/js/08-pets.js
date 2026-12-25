@@ -504,7 +504,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                     cur.root.scale.setScalar(1); cur.base.scale.set(0.60, 1.05, 0.60); cur.holder.scale.setScalar(0.80); cur.holder.position.y = 0.18;
                 }
             } else {
-                cur.root.position.set(mt.x || 0, mt.y, mt.z);
+                cur.root.position.set(mt.x || 0, carMesh.userData.petY || mt.y, mt.z);   // petY = 강화해서 낮아진 지붕 (27-tuned-car.js)
                 cur.root.scale.setScalar(1); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;
             }
             cur.holder.rotation.y = 0;

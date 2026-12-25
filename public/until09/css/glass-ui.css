@@ -121,7 +121,7 @@ html.ui-g #endTitle.text-emerald-400 { text-shadow: 0 0 18px rgba(96,165,250,.75
 html.ui-g #finalTime { color: #fff !important; text-shadow: 0 0 14px rgba(170,200,255,.55); }
 html.ui-g #finalBest .text-emerald-300 { color: var(--tt-red-glow) !important; }
 html.ui-g .gm-end .gm-box .border-t { border-color: rgba(255,255,255,.14) !important; }
-html.ui-g #smashCoin.text-yellow-300, html.ui-g #smashCoin.text-amber-300 { color: var(--tt-ball) !important; }
+html.ui-g :is(#smashCoin, #smashParts):is(.text-yellow-300, .text-amber-300) { color: var(--tt-ball) !important; }
 html.ui-g .gm-link { color: rgba(255,255,255,.85) !important; }
 html.ui-g .gm-link .ic { color: #fcd34d; }
 html.ui-g .gm-blue { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
