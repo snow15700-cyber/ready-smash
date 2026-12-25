@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { CAR_SPECS, makeCar } from '../../arena-cars.js';
 import { CARUP_CAR_BY_ID } from './levels.js';
 import { buildSculptedRoadster } from './roadsterBodies.js';
+import { buildSculptedSuv, buildSculptedLight } from './suvLightBodies.js';
+import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
 // 차종별 부품 앵커 (src/arena-cars.js 치수·캐빈 좌표와 맞춤)
 const CAR_FIT = {
@@ -192,7 +194,15 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
 
   const root = new THREE.Group();
   const fxGroup = new THREE.Group();
-  const sculpted = type === 'roadster' && lv >= 5;
+  const SCULPT_BUILDERS = {
+    roadster: buildSculptedRoadster,
+    santafe: buildSculptedSuv,
+    pony: buildSculptedLight,
+    sonata: buildSculptedDrift,
+    grandeur: buildSculptedTime,
+  };
+  const sculptFn = lv >= 5 ? SCULPT_BUILDERS[type] : null;
+  const sculpted = !!sculptFn;
 
   let bodyGroup;
   let wheels = [];
@@ -209,10 +219,11 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
     hood: F.hood, sideWing: F.sideWing, dentSpot: F.dentSpot, head: F.head,
     doorH: F.door.h, exhaustY: F.exhaustY, exhaustOffset: 0.56, rearZ: F.rearZ,
     sideAccentY: cy + bh * 0.28, sideLowY: cy - bh * 0.04, hoodLineY: F.hood.y + 0.02,
+    hoodSlope: 0,
   };
 
   if (sculpted) {
-    const sc = buildSculptedRoadster({ lv, carHex: meta.color, geo, mat, stdMat, basicMat });
+    const sc = sculptFn({ lv, carHex: meta.color, geo, mat, stdMat, basicMat });
     bodyGroup = sc.bodyGroup;
     wheels = sc.wheels;
     frontBumpers = sc.frontBumpers;
@@ -226,8 +237,9 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
       bw: sa.bw, bl: sa.bl, wr: sa.wr, tireW: sa.tireW, wheelX: sa.wheelX, axle: sa.axle,
       front: -sa.bl / 2, back: sa.bl / 2,
       hood: sa.hood, sideWing: sa.sideWing, dentSpot: sa.dentSpot, head: sa.head,
-      doorH: 0.46, exhaustY: sa.exhaustY, exhaustOffset: sa.exhaustOffset, rearZ: sa.rearZ,
+      doorH: sa.doorH ?? 0.46, exhaustY: sa.exhaustY, exhaustOffset: sa.exhaustOffset, rearZ: sa.rearZ,
       sideAccentY: sa.sideAccentY, sideLowY: Math.max(0.20, sa.sideAccentY - 0.06), hoodLineY: sa.hoodLineY,
+      hoodSlope: sa.hoodSlope ?? -0.14,
     };
   } else {
     bodyGroup = new THREE.Group();
@@ -627,7 +639,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
       transformWings.push({ g: wg, sd });
 
       // 차체 모서리 빛나는 라인
-      const stripOff = sculpted ? A.bw / 2 + 0.05 : A.bw / 2 + 0.13;
+      const stripOff = sculpted ? A.bw / 2 + 0.06 : A.bw / 2 + 0.13;
       const st1 = addPart(bodyGroup, new THREE.BoxGeometry(0.045, 0.04, A.bl * (sculpted ? 0.56 : 0.94)), glowCyanMat, sd * stripOff, A.sideAccentY, sculpted ? 0.16 : 0, false);
       const st2 = addPart(bodyGroup, new THREE.BoxGeometry(0.04, 0.038, A.bl * (sculpted ? 0.42 : 0.72)), glowAccentMat, sd * stripOff, A.sideLowY, sculpted ? 0.16 : 0, false);
       st1.visible = false;
@@ -636,7 +648,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
     }
     // 보닛 중앙 빛 줄기
     const stHood = addPart(bodyGroup, new THREE.BoxGeometry(0.075, 0.035, A.hood.z1 - A.hood.z0), glowCyanMat, 0, A.hoodLineY, (A.hood.z0 + A.hood.z1) / 2, false);
-    if (sculpted) stHood.rotation.x = -0.14;
+    if (sculpted) stHood.rotation.x = A.hoodSlope;
     stHood.visible = false;
     transformStrips.push(stHood);
 

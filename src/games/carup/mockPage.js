@@ -296,8 +296,8 @@ function clearCars() {
 
 function resetCamera() {
   if (state.mode === 'lineup') {
-    camera.position.set(1.2, 4.3, 20.4);
-    controls.target.set(0, 0.9, -0.2);
+    camera.position.set(1.2, 4.4, 21.4);
+    controls.target.set(0, 0.95, -0.2);
   } else if (state.mode === 'dented') {
     camera.position.set(0.6, 2.8, 10.6);
     controls.target.set(0, 0.85, 0.0);
@@ -319,7 +319,7 @@ function rebuildCars(keepCam = false) {
   roadStrip.visible = state.mode === 'single';
 
   if (state.mode === 'lineup') {
-    const spacing = 4.75;
+    const spacing = 4.95;
     LINEUP_LEVELS.forEach((lv, i) => {
       const car = buildTunedCar(state.car, { level: lv, dented: false });
       car.root.position.set((i - 2) * spacing, 0, 0);

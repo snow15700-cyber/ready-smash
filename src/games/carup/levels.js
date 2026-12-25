@@ -22,7 +22,7 @@ export const CARUP_LEVELS = [
   { lv: 8, tier: 'gold', label: '와이드 스포츠카 차체 + GT 윙', desc: '쐐기형 와이드바디·보닛 덕트·스완넥 윙·버킷 시트', when: '늘' },
   { lv: 9, tier: 'gold', label: '부스터 불꽃', desc: '배기구에서 주황·금빛 부스터 불꽃', when: '부스터' },
   { lv: 10, tier: 'gold', label: '하이드로 점프', desc: '제자리 폴짝 점프 + 착지 링', when: '점프' },
-  { lv: 11, tier: 'platinum', label: '하이퍼카 차체 + 시저 도어', desc: '펄 백금 하이퍼카·투명 V12 엔진룸·일자 테일바·시저 도어', when: '늘·문 열기' },
+  { lv: 11, tier: 'platinum', label: '하이퍼카 차체 + 시저 도어', desc: '펄 백금 하이퍼카·투명 엔진·코어룸·일자 테일바·시저 도어', when: '늘·문 열기' },
   { lv: 12, tier: 'platinum', label: '빛 꼬리 + 빛나는 휠', desc: '달릴 때 발광 리본 꼬리 + 네온 휠 링', when: '달릴 때' },
   { lv: 13, tier: 'platinum', label: '부스터 변신 + 전용 등장', desc: '옆 날개 펼침·온몸 빛·파란 불꽃·하늘 빛기둥 등장', when: '부스터·등장' },
 ];
