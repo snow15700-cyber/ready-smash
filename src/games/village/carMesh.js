@@ -106,9 +106,10 @@ function tunedCar(id, lk, ren) {
 }
 
 // → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h, 자리 0 = 운전석) → [x, 발 높이, z], seats(태울 친구 수), slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), live(dt, v), doors(on), arrive(), dispose }
+export const JUMP = { sec: 1.25, dip: 0.13, high: 1.75, rest: 350 }; // 뛰어서 닿기까지 초 · 움찔하는 초 · 가장 높이 m · 닿은 뒤 다시 뛸 때까지 ms
 export function rideCar(id, lk = 0, ren = null) {
   lk = ren && tunable(id) ? cleanLook(lk) : 0;
-  const model = modelOf(id), B = lk ? tunedCar(id, lk, ren) : stockCar(id), { box3, axle, wr, shell, wheels, glassM, P } = B, A = P?.anchors, g = new THREE.Group(), tilt = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(tilt); tilt.add(...shell); for (const w of wheels) g.add(w.m);
+  const model = modelOf(id), B = lk ? tunedCar(id, lk, ren) : stockCar(id), { box3, axle, wr, shell, wheels, glassM, P } = B, A = P?.anchors, g = new THREE.Group(), lift = new THREE.Group(), tilt = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(lift); lift.add(tilt); tilt.add(...shell); for (const w of wheels) lift.add(w.m); // lift = 🛹 점프할 때 바퀴까지 통째로 뜨고 도는 것
   // 전조등·뒷등 번짐 (점 4개 = 그리기 1번) + 길에 비친 빛 (진짜 불빛 0개, 5장 규칙)
   const dot = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const hw = A?.head.x ?? (box3.max.x - box3.min.x) / 2 - 0.62, ly = A?.head.y ?? (model === 'sleigh' ? 0.95 : CAR_SPECS[model].cy + 0.08), zf = (A ? A.head.z : box3.min.z) - 0.12, zb = (A ? A.rearZ : box3.max.z) + 0.1, lp = new THREE.BufferGeometry();
@@ -122,7 +123,7 @@ export function rideCar(id, lk = 0, ren = null) {
   const shade = new THREE.Mesh(new THREE.PlaneGeometry((box3.max.x - box3.min.x) * 1.15, (box3.max.z - box3.min.z) * 1.12).rotateX(-Math.PI / 2), shadeM); shade.position.y = 0.05; shade.renderOrder = 1; g.add(shade);
   // 강화한 차: 바닥 네온 · 문(11강) · 빛 꼬리(12강) · 변신 날개와 등장 빛(13강)
   const X = P ? extras(P, g, tilt) : null, dim = !!P?.dented; if (dim) lc.setXYZ(1, 0, 0, 0); // 찌그러짐 = 한쪽 전조등이 나감
-  let S = SEAT[model], low = null, isLow = false, room = null, inn = false, nightK = 0, T = 0; // room = 1인칭에서 보는 차 안
+  let S = SEAT[model], low = null, isLow = false, room = null, inn = false, nightK = 0, T = 0, J = -1, side = 1; const mid = (box3.min.y + box3.max.y) / 2; // room = 1인칭에서 보는 차 안
   if (P && !S.open) { const R = new THREE.Raycaster(new THREE.Vector3(S.x, 9, S.z), new THREE.Vector3(0, -1, 0)), h = R.intersectObjects(shell, false)[0]; if (h && h.point.y < S.roof) S = { ...S, roof: h.point.y - 0.03 }; } // 날렵해진 지붕 밑으로 머리
   return {
     id, lk, lv: P?.lv || 1, dented: !!P?.dented, anchors: A, glassA: B.glassA, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
@@ -146,7 +147,16 @@ export function rideCar(id, lk = 0, ren = null) {
     // 매 장면: 빛 꼬리·문·등장·깜빡이는 전조등 (v = 빠르기 m/초). 순정은 할 일 없음
     live(dt, v = 0) { if (!X) return; T += dt; X.live(dt, isLow ? 0 : v, T, this.alpha); if (dim) { const f = Math.sin(T * 23) + Math.sin(T * 11) > -0.3 ? 1 : 0.15; if (lc.getX(0) !== f) { lc.setXYZ(0, f, 0.93 * f, 0.72 * f); lc.needsUpdate = true; } } },
     doors(on) { X?.doors(on); }, // 11강부터 위로 열림
-    boost(on) { X?.boost(on); }, get boosting() { return !!X?.boosting; }, get canBoost() { return (P?.lv || 1) >= 9; }, // 9강부터 (빠르기는 그대로, 보기만)
+    boost(on) { X?.boost(on); }, get boosting() { return !!X?.boosting; }, get canBoost() { return (P?.lv || 1) >= 9; }, // 9강부터 
+    // 🛹 10강 점프 = 테슬라 로드스터 '킥플립' (carup.md 5-7): 움찔 → 떠오르며 옆으로 한 바퀴 → 착지. d = 도는 쪽(왼쪽 +1). 자리·빠르기는 그대로 = 높이와 기울기만
+    get canJump() { return (P?.lv || 1) >= 10; }, get air() { return J >= 0; }, get up() { return lift.position.y * PARK_K; }, get roll() { return lift.rotation.z; }, get airT() { return J; }, get side() { return side; }, lift,
+    jump(d = 1) { if (!this.canJump || J >= 0) return false; J = 0; side = d < 0 ? -1 : 1; return true; },
+    land() { if (J >= 0) { J = 1e3; this.hop(0); } }, // 바로 바닥으로
+    hop(dt) { // 매 장면 (carPose.js) → 지금 돈 각
+      if (J < 0) return 0; J += dt; const u = (J - JUMP.dip) / (JUMP.sec - JUMP.dip); if (u >= 1) J = -1;
+      const h = J < 0 ? 0 : u < 0 ? -0.07 * Math.sin((J / JUMP.dip) * Math.PI) : (JUMP.high / PARK_K) * 4 * u * (1 - u), r = J < 0 || u < 0 ? 0 : side * Math.PI * 2 * ss((u - 0.1) / 0.78);
+      lift.rotation.z = r; lift.position.set(mid * Math.sin(r), h + mid * (1 - Math.cos(r)), 0); shade.scale.setScalar(1 - 0.35 * Math.max(0, h) * PARK_K / JUMP.high); return r;
+    },
     arrive() { return !!X?.arrive(); }, // 13강 전용 등장
     dispose() { X?.dispose(); if (P) freeParts(P); room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };

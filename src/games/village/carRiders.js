@@ -59,7 +59,7 @@ export function createRiders(o) {
     b ||= attach(id, h, L); const G = b.who.group; b.at = { x: h.x, z: h.z, yaw: h.yaw, half: h.half };
     b.S.place(h.pitch, h.yaw, h.lean, me ? h.fp : null, me ? { show: !!h.deep, speed: (Math.abs(h.v) * 3.6) / 60, night: h.night || 0 } : null);
     if (b.hop) { const t = b.hop; t.t += dt / HOP; if (t.t >= 1) b.hop = null; else { const k = ss(t.t); G.position.lerpVectors(t.p, G.position, k); G.position.y += 0.3 * Math.sin(k * Math.PI); G.scale.setScalar(t.k + (G.scale.x - t.k) * k); } }
-    if (me) { mine = { yaw: h.yaw, y: h.y, v: h.v, eye: b.S.eye }; o.st.x = h.x; o.st.z = h.z; o.st.yaw = h.yaw; o.st.moving = false; o.st.path = []; eng?.set(Math.min(1, Math.abs(h.v) / CAR.max), h.gas ? 0.8 : 0); return; }
+    if (me) { mine = { yaw: h.yaw, y: h.y, v: h.v, roll: h.car.roll, eye: b.S.eye }; o.st.x = h.x; o.st.z = h.z; o.st.yaw = h.yaw; o.st.moving = false; o.st.path = []; eng?.set(Math.min(1, Math.abs(h.v) / CAR.max), h.gas ? 0.8 : 0); return; }
     const f = fOf(id), was = b.op; b.op += Math.min(dt / FADE, Math.max(-dt / FADE, h.alpha - b.op)); if (was !== b.op) { const a = Math.round(b.op * 8) / 8; b.who.setOpacity(a, a); }
     f.fresh = f.away = false; f.x = f.tx = h.x; f.z = f.tz = h.z; f.yaw = f.ty = h.yaw; f.y = h.y; f.ox = f.oz = 0; G.visible = b.op > 0.05 && Math.hypot(h.x - o.st.x, h.z - o.st.z) < 90; b.who.body.visible = h.show;
   }

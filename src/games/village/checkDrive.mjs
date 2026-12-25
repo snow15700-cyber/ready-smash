@@ -1,6 +1,6 @@
 // 🚗 마을 운전 점검 (village.md 26장): node src/games/village/checkDrive.mjs — 22집 모두 다리·호수·꼭대기에서 집 앞까지 길이 있는지, 차가 찻길을 벗어나지 않는지, 가장 급한 모퉁이
 import { LOTS, ROADS, nearRoad } from './map.js';
-import { CAR, driveStep } from './driveStep.js';
+import { CAR, TOP, driveStep } from './driveStep.js';
 import { pickIn, pickSpot } from './allot.js';
 import { cleanAsk, cleanRide, freeSeat, settleSeat, cleanCar, cleanStand, createCarSender, packStand, followStep, laneRun, rollCar, startCar } from './carLink.js';
 import { createClock } from './skateLink.js';
@@ -28,7 +28,7 @@ let seed = 7, far = 0, drop = 0, km = 0, slow = 0, n0 = 0; const rnd = () => (se
 for (let r = 0; r < 60; r++) {
   const road = Object.values(ROADS)[r % Object.keys(ROADS).length], j = 1 + Math.floor(rnd() * (road.length - 2)), p = road[j], q = road[j + 1], s = { x: p[0], z: p[1], yaw: Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])), v: 0, turn: 0, stop: 0 };
   let next = 0, k = {};
-  go(s, (t) => { if (t >= next) { next = t + 0.2 + rnd() * 1.2; k = { gas: rnd() < 0.85, brk: false, side: [0, 0, 1, -1][Math.floor(rnd() * 4)] }; if (!k.gas) k.brk = rnd() < 0.4; } return k; }, 30, (o, v0, h) => {
+  go(s, (t) => { if (t >= next) { next = t + 0.2 + rnd() * 1.2; k = { gas: rnd() < 0.85, brk: false, side: [0, 0, 1, -1][Math.floor(rnd() * 4)] }; if (!k.gas) k.brk = rnd() < 0.4; s.jet = r % 2 && rnd() < 0.6; } return k; }, 30, (o, v0, h) => {
     const f = fwd(o.yaw); for (const w of [0, WB]) far = Math.max(far, nearRoad(o.x + f[0] * w, o.z + f[1] * w)?.d ?? 99);
     drop = Math.max(drop, Math.abs(v0) - Math.abs(o.v)); km += Math.abs(o.v) / 60000; n0++; if (k.gas && Math.abs(o.v) < 1) slow++; if (![o.x, o.z, o.yaw, o.v].every(Number.isFinite)) bad++;
   });
@@ -39,17 +39,18 @@ console.log(`직접 운전 ${km.toFixed(1)}km · 바퀴가 길 가운데에서 �
 for (const lag of [0, 60, 200]) {
   let sent = 0, T = 0, sum = 0, cnt = 0, worst = 0, over = 0, jump = 0, dropped = 0, endErr = 0, bytes = 0;
   for (let r = 0; r < 24; r++) {
-    const auto = r % 3 === 2, me = { x: 1.5, z: 100, yaw: 0, v: 6, turn: 0, stop: 0, id: 'suv', wb: WB, half: HALF, k: { gas: false, brk: false, off: false, side: 0 }, run: null, at: 0 }, mail = [], past = []; let other = null, oAt = 0, next = 0, clock = createClock();
+    const auto = r % 3 === 2, me = { x: 1.5, z: 100, yaw: 0, v: 6, turn: 0, stop: 0, id: 'suv', wb: WB, half: HALF, k: { gas: false, brk: false, off: false, side: 0 }, run: null, at: 0, lk: 18, j: 0, jet: false, boost: false }, mail = [], past = []; let other = null, oAt = 0, next = 0, clock = createClock();
     const S = createCarSender((m) => { sent++; bytes = Math.max(bytes, JSON.stringify(m).length); mail.push([me.at + lag * (1 + rnd() * 0.5) + 4 + rnd() * 6, JSON.stringify(m)]); });
     if (auto) { const l = LOTS[(r * 5) % LOTS.length], f = [Math.sin(l.rot), Math.cos(l.rot)]; me.run = laneRun(me, nodeAt(l.x + f[0] * 5.6, l.z + f[1] * 5.6), true); }
     let tick = 0; const end = 34;
     for (let t = 0; t < end; ) {
       const dt = 0.012 + rnd() * 0.012; t += dt; me.at = t * 1000;
       if (!auto && t > next) { next = t + 0.2 + rnd() * 1.4; me.k = t > end - 5 ? { gas: false, brk: t < end - 3.5, off: false, side: 0 } : { gas: rnd() < 0.8, brk: false, off: false, side: rnd() < 0.55 ? 0 : rnd() < 0.5 ? 1 : -1 }; if (!me.k.gas && t < end - 5) me.k.brk = rnd() < 0.4; }
+      if (r % 2 && rnd() < 0.02) me.jet = me.boost = !me.boost; if (t > end - 5) me.jet = me.boost = false; // 🔥 절반은 부스터를 켰다 껐다
       if (me.run) { for (let left = dt; left > 1e-5 && me.run; left -= 1 / 60) if (followStep(me, me.run, Math.min(left, 1 / 60), WB)) { me.v = 0; me.run = null; } } else for (let left = dt; left > 1e-5; left -= 1 / 60) driveStep(me, me.k, Math.min(left, 1 / 60), WB, HALF);
       past.push([t, me.x, me.z]); if (t > tick) { tick = t + 0.08; S.tick(me, 3); }
       if (other) { rollCar(other, t - oAt); oAt = t; }
-      mail.sort((a, b) => a[0] - b[0]); while (mail.length && mail[0][0] <= t * 1000) { const m = JSON.parse(mail.shift()[1]), age = clock(m.t + 5000, t * 1000), b = age == null ? null : cleanCar(m); if (!b) { dropped++; continue; } startCar(b, WB, HALF); rollCar(b, age / 1000); if (other) jump = Math.max(jump, Math.hypot(b.x - other.x, b.z - other.z)); other = b; oAt = t; }
+      mail.sort((a, b) => a[0] - b[0]); while (mail.length && mail[0][0] <= t * 1000) { const m = JSON.parse(mail.shift()[1]), age = clock(m.t + 5000, t * 1000), b = age == null ? null : cleanCar(m); if (!b) { dropped++; continue; } startCar(b, WB, HALF, other); rollCar(b, age / 1000); if (other) jump = Math.max(jump, Math.hypot(b.x - other.x, b.z - other.z)); other = b; oAt = t; }
       if (other && t > 1) { const w = t - Math.max(0, lag * 1.25 - 50) / 1000; while (past.length > 1 && past[1][0] < w) past.shift(); const e = Math.hypot(other.x - past[0][1], other.z - past[0][2]); // 늦은 만큼 전의 자리와 견줌 (남은 늘 조금 전 모습)
         sum += e; cnt++; worst = Math.max(worst, e); if (e > 1.5) over++; }
     }
@@ -65,6 +66,12 @@ for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c:
 { // 🔥 부스터(n): 켜고 끄는 순간 한 번씩만 보냄 · 움직임 숫자는 그대로 · 이상한 값은 꺼짐
   const l = [], S = createCarSender((m) => l.push(m)), base = { x: 0, z: 90, yaw: 0, v: 0, turn: 0, stop: 0, id: 'suv', lk: 18, wb: WB, half: HALF, k: { gas: false, brk: false, side: 0, off: false }, run: null }; for (let t = 0; t < 4000; t += 50) S.tick({ ...base, at: t, boost: t >= 1000 && t < 3000 }, 1);
   const on = cleanCar({ ...l[1] }), bad1 = [2, '1', true, null].some((n) => cleanCar({ ...l[1], n })?.boost !== false); if (l.length !== 3 || l[0].n || l[1].n !== 1 || l[2].n || !on?.boost || bad1) { bad++; console.log('❌ 부스터 소식', l.length); } else console.log('부스터 소식 ✅'); }
+{ // 🔥 부스터 빠르기: 오래 누를수록 빨라져 최고 1.3배 · 떼면 돌아옴 · 찌그러진 차·8강은 그대로 · 저절로 갈 때도 길을 안 벗어남
+  const ok = [], top = (jet, sec) => { const s = { x: 1.5, z: 100, yaw: 0, v: 0, turn: 0, stop: 0, jet }, l = []; for (let t = 0; t < sec; t += 1 / 60) { s.x = 1.5; s.z = 100; s.yaw = 0; s.jet = jet && t < 6; driveStep(s, { gas: true, side: 0 }, 1 / 60, WB, HALF); l.push(s.v); } return l; };
+  const a = top(false, 8), b = top(true, 9), at = (l, t) => l[Math.round(t * 60)]; ok.push(Math.abs(at(a, 7) - CAR.max) < 0.01, at(b, 5.9) > TOP - 0.05, Math.max(...b) <= TOP + 1e-9, at(b, 3) > at(b, 2) + 0.3, Math.abs(at(b, 8.5) - CAR.max) < 0.01);
+  const msg = (l, o) => cleanCar({ x: 150, z: 9000, y: 0, v: 1500, u: 0, b: 1, s: 0, c: 'suv', l, n: 1, j: 80, ...o }); ok.push(msg(18)?.jet === true, msg(18)?.j === 0.8, msg(19)?.jet === false, msg(16)?.j === 0, msg(18, { v: 1700 }) === null, msg(18, { j: 101 })?.j === 0);
+  let out = 0, fast = 0, ta = 0, tb = 0; for (const l of LOTS) { const f = [Math.sin(l.rot), Math.cos(l.rot)], g = nodeAt(l.x + f[0] * 5.6, l.z + f[1] * 5.6); for (const jet of [false, true]) { const s = { x: 1.5, z: 100, yaw: 0, v: 0, turn: 0, jet }, R = laneRun(s, g, true); let t = 0; while (!followStep(s, R, 1 / 60, WB) && t < 200) { t += 1 / 60; const F = fwd(s.yaw); for (const k of [0, WB]) out = Math.max(out, nearRoad(s.x + F[0] * k, s.z + F[1] * k)?.d ?? 99); fast = Math.max(fast, s.v); } if (jet) tb += t; else ta += t; } } ok.push(out < 3.9, fast > CAR.max, fast <= TOP, tb < ta);
+  if (ok.includes(false)) { bad++; console.log('❌ 부스터 빠르기', ok.map((q, i) => (q ? '' : i)).join(' ')); } else console.log(`부스터 빠르기 ✅ (1초 ${(at(b, 1) * 3.6).toFixed(0)} · 2초 ${(at(b, 2) * 3.6).toFixed(0)} · 3초 ${(at(b, 3) * 3.6).toFixed(0)} · 4초 ${(at(b, 4) * 3.6).toFixed(0)}km/h, 그냥 = ${(at(a, 4) * 3.6).toFixed(0)}) · 저절로 집까지 평균 ${(ta / LOTS.length).toFixed(1)} → ${(tb / LOTS.length).toFixed(1)}초`); }
 { const p = { x: 1.5, z: 60.25, yaw: 1.2, id: 'suv' }, q = cleanStand(packStand(p)); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01 || q.id !== 'suv' || cleanStand(packStand(null)) || cleanStand({ x: 25000, z: 0, y: 0, c: 'suv' }) || cleanStand({ x: 'a', z: 0, y: 0, c: 'suv' })) { bad++; console.log('❌ 세워 둔 차 소식'); } }
 { // 친구 태우기: 빈자리 · 같은 자리에 둘 · 이상한 소식
   const L = new Map([['b', { c: 'z', s: 1 }], ['c', { c: 'z', s: 1 }], ['d', { c: 'z', s: 2 }], ['e', { c: 'y', s: 3 }]]), good = [freeSeat(L, 'z', 3) === 3, freeSeat(L, 'z', 2) === 0, freeSeat(L, 'y', 1) === 1, settleSeat(L, 'b', 3) === null, settleSeat(L, 'c', 3) === 3, settleSeat(L, 'c', 2) === 0, settleSeat(L, 'd', 3) === null,
