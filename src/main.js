@@ -27,7 +27,8 @@ import './ui/seat.js'; // 🪑 중복 접속: 같은 아이디는 나중에 켠 
 import './ui/soundBtn.js';
 import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소리 (design.md 1-1장)
 import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
-import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
+import { guessStart, homeDue, noteStart } from './ui/startPlace.js';
+import { account, loadHome, autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { prepBusy, prepLook } from './matchPrep.js';
@@ -45,6 +46,7 @@ import { show, stopGame } from './ui/screen.js';
 import { $, game, match, preview, world } from './ui/state.js';
 import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
+import { addon } from './ui/plazaAddons.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
 import { catsDebug } from './games/cats/plazaCats.js'; // 🐱 선착장 고양이 (cats.md)
 import { propsDebug } from './games/props/plazaProps.js'; // 🚚🥤🪑 광장 물건 상호작용 (plaza.md 10장)
@@ -60,7 +62,8 @@ import { quietDebug } from './ui/quietHud.js'; // 🌙 조용한 HUD: 광장·�
 import './ui/glow.js'; // ✨ 하루 첫 입장·광장 사람 늘면 은은하게 깜빡 (design.md 7장)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { realtyDebug } from './games/home/plazaRealty.js'; // 🏢 서쪽 섬 부동산 → 집 사기 창 (docs/dev/home.md 7단계)
-import './games/home/garageSign.js'; // 🪧 섬 차고 위 '겨울 마을 가기' 상자 (docs/dev/village.md 26-9)
+import { carupDebug } from './games/carup/plazaCarup.js'; // 🚗 섬 강화 전시대·강화 창 (docs/dev/carup.md 4-1)
+import './games/home/garageSign.js'; // 🪧 섬 전시대 위 안내 상자 (docs/dev/village.md 26-9)
 import { furnDebug } from './games/home/plazaFurn.js'; // 🛋️ 서쪽 섬 가구점 → 가구점 창 (docs/dev/home.md 3단계)
 import { homeDebug } from './games/home/plazaHome.js'; // 🏠 내 집 들어가기 — 광장 왼쪽 아래 [🏠 내 집] (docs/dev/home.md 2단계)
 import { bfBoatDebug } from './games/bigfish/plazaBoat.js'; // 🐋 대어잡이 배 — 광장 선착장 (bigfish.md 8-7)
@@ -171,20 +174,40 @@ function dressCam(now) {
   const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
   lobbyDemo.update(now, world.chars, world, rallySound);
 }
-// 처음 열면: 대기·인트로 화면(entrySplash) 뒤에서 자동 로그인·광장 3D 준비를 끝낸 뒤 입장
-let plazaPrep = null; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
-entrySplash.init((r) => {
+// 처음 열면: 접속 화면(entrySplash) 뒤에서 자동 로그인·광장(또는 내 집) 준비를 끝낸 뒤 입장
+let plazaPrep = null, entryPlazaHooked = false; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
+let entryOther = false; // [광장에서 시작하기]를 누름
+function toPlazaStart() { // 집 대신 광장에서 시작 (누름 · 집 준비가 안 됨)
+  if (entryOther) return;
+  entryOther = true; addon('home')?.drop?.(); entrySplash.setPlace('plaza');
+  if (entryPlazaHooked) prepPlaza();
+}
+function prepPlaza() {
+  if (plazaPrep || !entrySplash.active) return;
+  plazaPrep = { stop() { plazaPrep.off = true; } };
+  (world.plaza.ready || Promise.resolve()).finally(() => {
+    entrySplash.setPlazaReady();
+    if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
+  });
+}
+async function prepHome() { // 🏠 집에서 시작 (docs/dev/entry.md): 광장은 짓기만 해 두고 집을 준비
+  const ok = await addon('home')?.prepare((k) => entrySplash.setHome(k));
+  if (ok) entrySplash.setHome(1); else toPlazaStart();
+}
+entrySplash.init({ at: guessStart(), onOther: toPlazaStart, onEnter: (r, at) => {
   plazaPrep?.stop(); // 아주 느려서 다 못 끝낸 채 들어가면 그만 (작은 칸에 그리는 게 화면에 보이지 않게)
-  if (r === 'ok') { showLobby(); checkDaily(); }
+  if (r === 'ok') { showLobby(); if (at === 'home') addon('home').arrive(); checkDaily(); noteStart(); }
   else showLogin(r === 'error' ? '서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 손님으로 해 주세요' : '');
-});
+} });
 (async () => {
   const r = await autoLogin();
   if (r === 'ok' && arenaOf(myEquip()) && arenaOf(myEquip()) !== 'gym') world.loadArenas(); // 내 경기 배경 코드를 미리 (입장 뒤가 아니라 로딩 창 뒤에서 짓게)
+  if (r === 'ok' && entrySplash.active && homeDue()) await Promise.race([loadHome().catch(() => {}), new Promise((q) => setTimeout(q, 5000))]); // 집이 있나 (집에서 시작할 차례일 때만 물어봄)
+  if (!entryOther) entrySplash.setPlace(r === 'ok' && entrySplash.active && homeDue() && account.home?.house ? 'home' : 'plaza');
   entrySplash.setAuthDone(r);
 })();
 /* ───────── 매 프레임 ───────── */
-let shadowT = -1e9, shadowSun = null, entryPlazaHooked = false;
+let shadowT = -1e9, shadowSun = null;
 const shadowLast = { tx: 1e9, tz: 1e9, dx: 0, dy: 0, dz: 0 };
 function loop() {
   // 뽑기 연출 화면(src/gachaShop.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
@@ -194,7 +217,7 @@ function loop() {
   const bc = document.body.classList;
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
   if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
-  // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
+  // 접속 화면(src/ui/entrySplash.js): 준비 중이거나 누르기를 기다리는 동안엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
@@ -273,10 +296,7 @@ function loop() {
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
-      (world.plaza.ready || Promise.resolve()).finally(() => {
-        entrySplash.setPlazaReady();
-        if (entrySplash.active) plazaPrep = world.warmPlaza({ canDraw: () => entrySplash.canDraw3D, onProgress: (k) => entrySplash.setPrep(k) });
-      });
+      entrySplash.placed.then((at) => (at === 'home' && !entryOther ? prepHome() : prepPlaza()));
     }
     entrySplash.start();
     if (world.isWarm && !world.arenaBusy) entrySplash.markWarmFrame(); // 내 경기 배경까지 지어진 뒤부터 셈
@@ -325,7 +345,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news2: news2Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news2: news2Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

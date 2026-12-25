@@ -1,0 +1,96 @@
+// 🚗 강화 창·고르는 창·연출 글자 (docs/dev/carup.md 4-1 · 화면 모양 = docs/dev/design.md 0장 '조용한 모양', src/styles/quietCarup.css)
+//  화면만 그림: 서버 부르기·3D는 plazaCarup.js
+import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
+import { ENHANCE_TABLE, PART_COST, PITY_MAX, PROTECT_MIN_LV, bonusPctForCar, failSummary } from './rules.js';
+import { getAnimPlan } from './forgeAnim.js';
+
+export const SHORT_NAME = { roadster: '로드스터', suv: 'SUV', light: '해치백', drift: '드리프트', time: '타임', sleigh: '눈썰매' };
+const TIER_NAME = (lv) => (lv >= 11 ? '백금' : lv >= 8 ? '금' : lv >= 5 ? '은' : lv >= 3 ? '동' : '기본');
+const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+const fit = (el) => { const f = () => el.style.setProperty('--cu-s', Math.max(0.68, Math.min(1.25, innerWidth / 1600, innerHeight / 900)).toFixed(3)); f(); addEventListener('resize', f); };
+
+// ── 고르는 창: [차 강화하기] / [겨울 마을 출발]
+let choice = null;
+export const choiceOpen = () => !!choice;
+export function closeChoice() { choice?.remove(); choice = null; }
+export function openChoice({ guest, onUp, onGo }) {
+  closeChoice();
+  const el = choice = document.createElement('div'); el.id = 'carup-choice'; el.className = 'cu-root';
+  el.innerHTML = `<div class="cu-card" role="dialog" aria-label="강화 전시대">
+    <h2>강화 전시대</h2>
+    <p>${guest ? '강화는 로그인하면 할 수 있어요. 손님은 구경할 수 있어요.' : '내 차를 강화하거나, 차를 타고 겨울 마을로 떠나요.'}</p>
+    <button type="button" class="${guest ? 'cu-rim' : 'cu-main'}" data-do="up"${guest ? ' disabled' : ''}>차 강화하기</button>
+    <button type="button" class="${guest ? 'cu-main' : 'cu-rim'}" data-do="go">겨울 마을 출발</button>
+    <button type="button" class="cu-text" data-do="x">닫기</button></div>`;
+  el.addEventListener('click', (e) => {
+    const k = e.target === el ? 'x' : e.target.closest('button')?.dataset.do; if (!k) return;
+    closeChoice(); if (k === 'up') onUp(); else if (k === 'go') onGo();
+  });
+  fit(el); document.body.append(el); el.querySelector('.cu-main')?.focus({ preventScroll: true });
+}
+
+// ── 강화 창 + 연출 글자. on = { close, pick(차), ticket(), buy(), go() }
+export function createPanel(on) {
+  const el = document.createElement('div'); el.id = 'carup'; el.className = 'cu-root';
+  el.innerHTML = `<div class="cu-shade"></div><div class="cu-vig"></div><div class="cu-desat"></div><div class="cu-flash"></div>
+  <header class="cu-top"><h1>강화 전시대</h1><div class="cu-res"></div></header>
+  <aside class="cu-panel"><button type="button" class="cu-text cu-back" data-do="close">← 광장으로</button><h2>차 강화</h2><div class="cu-tabs" role="tablist"></div><div class="cu-body"></div></aside>
+  <div class="cu-impact" hidden><b></b><span></span></div>
+  <div class="cu-roll" hidden><div></div><small></small></div>
+  <div class="cu-strip" hidden><b></b><i><u></u></i><em>보호</em></div>`;
+  const q = (s) => el.querySelector(s), body = q('.cu-body'), tabs = q('.cu-tabs'), res = q('.cu-res'), vig = q('.cu-vig'), des = q('.cu-desat'), fl = q('.cu-flash'), imp = q('.cu-impact'), roll = q('.cu-roll'), strip = q('.cu-strip');
+  let rKey = '', iKey = '', cells = [];
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.car) on.pick(b.dataset.car); else on[b.dataset.do]?.();
+  });
+  fit(el); document.body.append(el);
+
+  // s = { data: {wallet, cars, recent}|null, coins, car, ticket, busy, playing, fail }
+  function render(s) {
+    el.classList.toggle('playing', !!s.playing);
+    const w = s.data?.wallet, C = Object.fromEntries((s.data?.cars || []).map((c) => [c.car_id, c]));
+    res.innerHTML = w ? `<span>부품 <b>${fmt(w.parts)}</b></span><span>보호권 <b>${fmt(w.tickets)}</b></span><span>코인 <b>${fmt(s.coins)}</b></span>` : '';
+    if (!w) { tabs.innerHTML = ''; body.innerHTML = `<p class="cu-dim">${s.fail ? '강화 정보를 불러오지 못했어요.' : '불러오는 중…'}</p>${s.fail ? '<button type="button" class="cu-main" data-do="reload">다시 불러오기</button>' : ''}`; return; }
+    tabs.innerHTML = CARUP_CARS.map(({ id }) => { const c = C[id], own = !!c?.owned; return `<button type="button" role="tab" data-car="${id}" aria-selected="${s.car === id}" class="${s.car === id ? 'on' : ''}${c?.dented ? ' dent' : ''}${own ? '' : ' lock'}"${s.busy ? ' disabled' : ''}><span>${SHORT_NAME[id]}</span><b>${own ? `${c.lv}강` : '잠김'}</b></button>`; }).join('');
+    const c = C[s.car] || { lv: 1 }, lv = c.lv, L = CARUP_LEVELS[lv], next = lv < MAX_LEVEL ? lv + 1 : 0;
+    if (!c.owned) { body.innerHTML = `<div class="cu-sec"><div class="cu-lv">아직 없는 차예요</div><p class="cu-dim">09시까지 출근하세요의 차고 뽑기(25코인)에서 얻으면 강화할 수 있어요.</p></div>`; return; }
+    const row = next ? ENHANCE_TABLE[lv] : null, ok = row ? Math.round(row.rate * 100) : 0, F = row && ok < 100 ? failSummary(lv) : null, prot = !!next && lv >= PROTECT_MIN_LV && s.ticket && w.tickets > 0;
+    const price = w.ticket_prices?.[w.ticket_bought], poor = w.parts < (w.part_cost || PART_COST), sec = next ? getAnimPlan(lv, { ok: true, toLv: next }).totalDur : 0;
+    const drop = !F ? '실패하지 않아요.' : prot ? `실패해도 <b>${lv}강</b> 그대로예요.` : `실패하면 <b>${F.minLv === F.maxLv ? F.minLv : `${F.minLv}~${F.maxLv}`}강</b>으로 떨어져요.${F.dentChancePct > 0 ? ` <em>크게 떨어지면(실패의 ${Math.round(F.dentChancePct)}%) 찌그러져요.</em>` : ''}`;
+    body.innerHTML = `
+      <div class="cu-sec first">
+        <div class="cu-row"><div class="cu-lv"><small>${TIER_NAME(lv)}</small>${lv}강 · ${L.label}</div><span class="${c.dented ? 'bad' : 'gold'}">09시 +${bonusPctForCar(lv, !!c.dented)}%</span></div>
+        <p>${next ? `다음 ${next}강 · ${CARUP_LEVELS[next].label}` : '가장 높은 단계예요.'}${next ? `<small>${CARUP_LEVELS[next].desc}</small>` : ''}</p>
+        ${c.dented ? '<p class="bad">찌그러졌어요. 다음 강화에 성공하면 말끔해져요.</p>' : ''}
+      </div>
+      ${next ? `<div class="cu-sec">
+        <div class="cu-prob"><div><small>성공</small><b class="gold">${ok}%</b></div><div><small>실패</small><b>${100 - ok}%</b></div></div>
+        <p class="cu-dim">${drop}</p>
+      </div>
+      <div class="cu-sec">
+        <div class="cu-row2"><button type="button" class="cu-rim${prot ? ' on' : ''}" aria-pressed="${prot}" data-do="ticket"${lv < PROTECT_MIN_LV || w.tickets < 1 || s.busy ? ' disabled' : ''}>${lv < PROTECT_MIN_LV ? `보호권 (${PROTECT_MIN_LV}강부터)` : prot ? '보호권 켜짐' : '보호권 쓰기'}</button>
+        <button type="button" class="cu-rim" data-do="buy"${price == null || s.coins < price || s.busy ? ' disabled' : ''}>${price == null ? '오늘은 다 샀어요' : `보호권 사기 · ${price}코인`}</button></div>
+        <div class="cu-pity"><span>보호권 없이 ${PITY_MAX}번 강화하면 1장</span><i>${Array.from({ length: PITY_MAX }, (_, i) => `<u class="${i < w.pity ? 'on' : ''}"></u>`).join('')}</i></div>
+      </div>
+      <button type="button" class="cu-main cu-go" data-do="go"${s.busy || poor ? ' disabled' : ''}>${s.busy ? '강화 준비 중…' : poor ? `부품이 모자라요 (${w.part_cost || PART_COST}개 필요)` : `${next}강 도전하기<small>부품 ${w.part_cost || PART_COST}개 · 약 ${Math.round(sec)}초</small>`}</button>` : ''}
+      <p class="cu-dim cu-how">오늘 모은 부품 ${fmt(w.day_parts)}/${fmt(w.day_parts_max)} · 09시에서 가장 많이, 탁구·낚시·대어잡이에서도 조금 모여요.</p>
+      <div class="cu-log">${(s.data.recent || []).slice(0, 4).map((r) => `<div><span>${SHORT_NAME[r.car_id] || ''} ${r.protected ? `${r.from_lv}강` : `${r.from_lv} → ${r.to_lv}강`}</span><span class="${r.ok ? 'gold' : r.protected ? 'blue' : 'bad'}">${r.ok ? (r.recovered ? '성공 · 복구' : '성공') : r.protected ? '보호권으로 유지' : r.became_dented ? '찌그러짐' : '실패'}</span></div>`).join('')}</div>`;
+  }
+
+  // 연출 중 글자·화면 어둠 (매 프레임). f = applyForgeFrame 결과 | null(끝)
+  function anim(plan, f) {
+    if (!f || !f.hud.active) { vig.style.opacity = des.style.opacity = fl.style.opacity = 0; strip.hidden = roll.hidden = imp.hidden = true; rKey = iKey = ''; return; }
+    const h = f.hud; vig.style.opacity = f.dimAmt.toFixed(3); des.style.opacity = f.desatAmt.toFixed(3); fl.style.opacity = Math.min(0.8, f.flashAmt * 0.8).toFixed(3);
+    strip.hidden = false; strip.children[0].textContent = `${h.fromLv} → ${h.targetLv}강`; strip.querySelector('u').style.width = `${Math.round(h.progress * 100)}%`; strip.children[2].hidden = !h.shieldOn;
+    roll.hidden = !h.roulette;
+    if (h.roulette) {
+      const { minLv, maxLv, dentThresholdLv: D, curLvFloat } = h.roulette, k = `${minLv}:${maxLv}:${D}`;
+      if (k !== rKey) { rKey = k; cells = []; const box = roll.children[0]; box.textContent = ''; for (let lv = minLv; lv <= maxLv; lv++) { const d = document.createElement('span'); if (lv <= D) d.className = 'dent'; d.textContent = lv; box.append(d); cells.push([lv, d]); } roll.children[1].textContent = D >= minLv ? `${minLv === D ? D : `${minLv}~${D}`}강으로 떨어지면 찌그러져요` : ''; }
+      const hi = Math.round(curLvFloat); for (const [lv, d] of cells) d.classList.toggle('hit', lv === hi);
+    }
+    imp.hidden = !h.impact;
+    if (h.impact) { const k = h.impact.kind + h.impact.text; if (k !== iKey) { iKey = k; imp.className = `cu-impact ${h.impact.kind}`; imp.children[0].textContent = h.impact.text; imp.children[1].textContent = h.impact.text.includes(h.impact.sub) ? '' : h.impact.sub; void imp.offsetWidth; imp.classList.add('pop'); } } else iKey = '';
+  }
+  return { el, render, anim, show(v) { el.classList.toggle('on', v); if (!v) anim(null, null); } };
+}

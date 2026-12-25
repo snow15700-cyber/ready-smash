@@ -1,338 +1,220 @@
-// 링크 접속 시 겨울·산타 3종 랜덤 시네마틱 대기·인트로 화면 (뒤에서 3D 광장 로딩·안정화)
-// - 처음 접속(새 세션, 약 2.85초): 🏓 탁구 / 🎣 낚시(핑퐁 고래) / 🚗 09시(기본 로드스터 vs 대형 버스) 중
-//   직전에 본 것과 겹치지 않게 랜덤 재생 → 겨울 눈 내리는 '준비하시고, 스매시!' 로고 등장
-//   · 자동 로그인 완료: "아무 곳이나 클릭해서 입장" → 클릭 시 소리 켜짐 + 광장 전경에서 내 캐릭터로 카메라 내려오기
-//   · 비로그인: 클릭 없이 자동으로 광장 전경 + 로그인 화면 전환
-// - 같은 세션 새로고침: 겨울 로고 짧은 로딩(약 0.85초) 후 클릭 없이 바로 입장
-// - 그림은 일꾼(entryWorker.js, 그림 자체는 entryDraw.js)이 따로 그림 → 본 화면이 광장을 짓느라 멈춰도 안 끊김 (12/24). 못 쓰는 브라우저는 예전처럼 여기서 직접
-// - 입장 전에 광장 전체를 미리 준비(plazaWarm.js) — 막대는 실제로 끝난 만큼
-// - URL 시험용: ?intro=pingpong | fish | commute | 1 | short | 0
-import { initAudio, playUI } from '../audio.js';
-import { clamp, drawEntry, easeOut } from './entryDraw.js';
+// 🚪 접속 화면 (docs/dev/entry.md): 첫 연출 + 로딩이 하나로. 뒤에서 자동 로그인·광장(또는 내 집) 준비를 끝낸 뒤 들어감
+// - 그림 두 가지(1안 '공이 깨우는 곳' · 2안 '공 하나, 선 하나')를 접속할 때마다 아무거나, 각각 광장용·집용 (✅ 12/25 사용자)
+// - 공이 닿는 5곳 = 준비 5단계 (실제로 끝난 만큼). 처음 접속 = 다 되면 눌러서 들어감 · 새로고침 = 마지막 한 번만 튀고 저절로 · 로그인 안 됨 = 저절로 로그인 화면
+// - 그림은 일꾼(entryWorker.js → entryShow.js)이 따로 그림 → 본 화면이 광장을 짓느라 멈춰도 안 끊김. 못 쓰는 브라우저는 여기서 직접
+// - 휴대폰(과 ?hud=old)은 아직 예전 파란 화면 (휴대폰 모양은 나중에 한꺼번에, design.md 0장)
+// - 시험: ?intro=0(건너뛰기) | 1(처음 접속) | short(새로고침) · ?entry=1|2(그림 고르기) · ?start=home|plaza · ?sky=evening 등 · ?introworker=0
+import { initAudio, playDoor, playHit, playUI } from '../audio.js';
+import { lastNick } from '../account.js';
+import { kstMinutes, phaseAt } from '../plazaSky.js';
+import { SEASON_XMAS } from '../xmas/flag.js';
+import SPOT from '../../scripts/entry-spots.json';
+import { createShow, GO, N } from './entryShow.js';
+import { drawTitleBg } from './entryDraw.js';
+import { homePic } from './entryPics.js';
+import { QUIET } from './quietHud.js';
 
+const Q = new URLSearchParams(location.search);
 const SEEN_KEY = 'smash-intro-seen';
-const LAST_SCENE_KEY = 'smash-intro-last';
-const SCENES = ['pingpong', 'fish', 'commute'];
-const STATUS_MSG = {
-  pingpong: ['광장에 눈 치우는 중…', '산타 모자 챙기는 중…'],
-  fish: ['선착장 낚싯대 챙기는 중…', '핑퐁 고래 부르는 중…'],
-  commute: ['출근길 눈길 확인 중…', '09시 지각 막는 중…'],
+const PHASES = ['morning', 'noon', 'afternoon', 'sunset', 'evening', 'night'];
+const MSG = {
+  plaza: SEASON_XMAS ? ['탁구대를 펴는 중', '빵 굽는 중', '트리에 불 켜는 중', '모닥불 피우는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '빵 굽는 중', '트로피 닦는 중', '분수 트는 중', '거의 다 왔어요'],
+  home: ['마당 쓰는 중', '문 앞 눈 치우는 중', '방 데우는 중', '불 켜는 중', '거의 다 왔어요'],
 };
-
+const READY = '아무 곳이나 눌러 들어가기';
 const WARM_FRAMES = 4; // 가림막 뒤에서 미리 그려 둘 3D 프레임 수 (첫 프레임 '툭' 방지)
-const FULL_WIPE_AT = 2.18; // 이 시각부터 뒤 3D를 그려 봄 (2.2초 시네마틱 구간 60fps 보장)
-const FULL_MIN_DUR = 2.85; // 풀 인트로 최소 길이(초)
-const SHORT_MIN_DUR = 0.85; // 새로고침 최소 길이(초)
-const LOGIN_HOLD = 0.32; // 비로그인 자동 전환 전 100% 잠깐 보여 주는 시간(초)
-const FULL_MAX_WAIT = 12; // 네트워크·소품이 아주 느려도 무한 대기 방지 상한(초)
-const SHORT_MAX_WAIT = 10;
+const OLD_MIN = 0.85; // 휴대폰 화면 최소 길이(초)
+const MAX_WAIT = 12, HOME_MAX = 40; // 아주 느려도 이만큼 기다리면(초): 광장은 그냥 들어감 · 집은 광장으로 바꿈
 const WORKER_WAIT = 700; // 일꾼이 첫 장면을 그릴 때까지 광장 짓기를 미루는 상한(ms)
 
-function pickNonRepeatingScene() {
-  let last = '';
-  try { last = localStorage.getItem(LAST_SCENE_KEY) || ''; } catch { /* 무시 */ }
-  const pool = SCENES.filter((s) => s !== last);
-  const chosen = pool[Math.floor(Math.random() * pool.length)] || SCENES[0];
-  try { localStorage.setItem(LAST_SCENE_KEY, chosen); } catch { /* 무시 */ }
-  return chosen;
-}
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mode = (() => {
+  const q = Q.get('intro');
+  if (q === '0') return 'skip';
+  if (q === '1') return 'full';
+  if (q === 'short') return 'short';
+  try { return sessionStorage.getItem(SEEN_KEY) ? 'short' : 'full'; } catch { return 'full'; }
+})();
 
-function detectConfig() {
-  const q = (new URLSearchParams(location.search).get('intro') || '').toLowerCase();
-  if (q === '0') return { mode: 'skip', scene: 'pingpong' };
-  if (SCENES.includes(q)) return { mode: 'full', scene: q };
-  if (q === '1' || q === 'full') return { mode: 'full', scene: pickNonRepeatingScene() };
-  if (q === 'short') return { mode: 'short', scene: 'pingpong' };
-  let seen = false;
-  try { seen = !!sessionStorage.getItem(SEEN_KEY); } catch { /* 무시 */ }
-  if (seen) return { mode: 'short', scene: 'pingpong' };
-  return { mode: 'full', scene: pickNonRepeatingScene() };
-}
-
-const el = () => document.getElementById('entry-splash');
-const cvEl = () => document.getElementById('entry-cv');
-const uiEl = () => document.getElementById('entry-ui');
-const logoEl = () => document.getElementById('entry-logo');
-const barWrapEl = () => document.getElementById('entry-bar-wrap');
-const barFillEl = () => document.getElementById('entry-bar-fill');
-const statusEl = () => document.getElementById('entry-status');
-const enterEl = () => document.getElementById('entry-enter');
-
-const CFG = detectConfig();
 const S = {
-  mode: CFG.mode,
-  scene: CFG.scene,
-  active: false,
-  fading: false,
-  started: false,
-  t0: 0,
-  elapsed: 0,
-  authDone: false,
-  authResult: '',
-  plazaReady: false,
-  prep: 0, // 광장 통째 준비 진행 (0~1, plazaWarm.js)
-  prepDone: false,
-  waited: 0, // 기다린 시간(초) — 탭을 다녀온 동안은 안 셈
-  last: 0,
-  shown: 0, // 막대에 보여 준 % (뒤로 안 감)
-  warmFrames: 0,
-  titleShown: false,
-  canClick: false,
-  autoAt: 0,
-  entered: false,
-  onEnter: null,
-  raf: 0,
-  ctx: null,
-  worker: null,
-  boot: false, // 일꾼이 첫 장면을 그리는 중 (광장 짓기를 잠깐 미룸)
-  w: 1,
-  h: 1,
+  mode, old: !QUIET, at: 'plaza', v: 1, active: false, fading: false, started: false, entered: false, canClick: false,
+  authDone: false, authResult: '', plazaReady: false, prep: 0, prepDone: false, homeK: 0, warmFrames: 0,
+  waited: 0, last: 0, n: 0, shown: 0, showReady: false, boot: false, worker: null, show: null, x: null, msgs: MSG.plaza, t0: 0, raf: 0,
+  onEnter: null, onOther: null,
 };
+let placeOk; const placed = new Promise((r) => { placeOk = r; });
 
-const canvasSize = (cv) => {
-  const r = cv.getBoundingClientRect();
-  S.w = Math.max(1, r.width || innerWidth);
-  S.h = Math.max(1, r.height || innerHeight);
-  return Math.min(2, window.devicePixelRatio || 1);
-};
-function resizeCanvas() {
-  const cv = cvEl();
-  if (!cv) return;
-  const dpr = canvasSize(cv);
-  if (S.worker) { S.worker.postMessage({ size: [S.w, S.h, dpr] }); return; }
-  cv.width = Math.round(S.w * dpr);
-  cv.height = Math.round(S.h * dpr);
-  S.ctx = cv.getContext('2d');
-  if (S.ctx) S.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+// 이번 그림의 재료: 어디·어느 안·사진 주소·카메라와 공 자리
+function sceneOf() {
+  const pick = +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null };
+  S.msgs = MSG[S.at];
+  if (pick !== 1) return o;
+  if (home) { // 내 집 사진 (지난번 집에 있을 때 찍어 둔 것, entryPics.js). 없으면 2안
+    const h = homePic(lastNick());
+    if (!h) { o.v = 2; return o; }
+    S.homeMsgs = h.msgs; return { ...o, pics: h.pics, scene: h.scene };
+  }
+  const q = Q.get('sky'), s = SEASON_XMAS ? 'x' : 'n';
+  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[SEASON_XMAS ? 'plaza' : 'plazaN'] };
 }
+const say = (m) => {
+  if (m.v) { S.v = m.v; $('entry-splash')?.classList.toggle('v2', m.v === 2); S.msgs = S.at === 'home' && m.v === 1 ? S.homeMsgs : MSG[S.at]; if (!S.showReady) text(S.msgs[Math.max(0, S.mi || 0)]); }
+  if (m.msg != null) { S.mi = Math.min(N - 1, m.msg); if (!S.showReady) text(S.msgs[S.mi]); }
+  if (m.ready) S.showReady = true;
+};
+const text = (t, go = false) => { const p = $('entry-msg'); if (p) { p.textContent = t; p.classList.toggle('go', go); } };
+const box = () => [Math.max(1, innerWidth), Math.max(1, innerHeight), Math.min(2, devicePixelRatio || 1)];
 
-// ───────── 그림 일꾼 ─────────
-function startWorker() {
-  const cv = cvEl();
-  if (!cv?.transferControlToOffscreen || typeof Worker === 'undefined' || /[?&]introworker=0/.test(location.search)) return false; // ?introworker=0 = 예전 방식 (비교용)
+function resize() {
+  if (!S.active) return;
+  if (S.worker) S.worker.postMessage({ size: box() });
+  else if (S.show) S.show.size(...box());
+  else if (S.x) { const [w, h, d] = box(), cv = $('entry-cv'); cv.width = Math.round(w * d); cv.height = Math.round(h * d); S.x.setTransform(d, 0, 0, d, 0, 0); }
+}
+addEventListener('resize', resize);
+
+// ───────── 그림 시작: 일꾼 → 안 되면 직접 ─────────
+function startWorker(o) {
+  const cv = $('entry-cv'), gl = $('entry-gl');
+  if (!cv?.transferControlToOffscreen || typeof Worker === 'undefined' || Q.get('introworker') === '0') return false;
   let wk;
   try { wk = new Worker(new URL('./entryWorker.js', import.meta.url), { type: 'module' }); } catch { return false; }
-  const dpr = canvasSize(cv);
-  const off = cv.transferControlToOffscreen();
+  const a = cv.transferControlToOffscreen(), b = gl.transferControlToOffscreen();
   S.worker = wk; S.boot = true;
-  // 첫 장면이 화면에 나온 뒤(2프레임) 광장 짓기 시작. 이미 광장이 다 지어졌으면 그대로
-  const go = () => { if (S.boot) requestAnimationFrame(() => requestAnimationFrame(() => { S.boot = false; })); };
-  wk.onmessage = ({ data }) => { if (data.t0) { S.t0 = data.t0 - performance.timeOrigin; go(); } };
-  // 일꾼을 못 받았으면: 새 캔버스로 바꿔 예전처럼 직접 그림
-  wk.onerror = (e) => {
-    if (S.worker !== wk) return;
-    console.warn('[로딩 그림 일꾼]', e.message || e);
+  const go = () => { if (S.boot) requestAnimationFrame(() => requestAnimationFrame(() => { S.boot = false; })); }; // 첫 장면이 나온 뒤 광장 짓기 시작
+  wk.onmessage = ({ data }) => { if (data.t0) go(); else say(data); };
+  wk.onerror = (e) => { // 일꾼을 못 받음: 새 캔버스로 바꿔 직접 그림
+    if (S.worker !== wk || S.entered) return;
+    console.warn('[접속 화면 일꾼]', e.message || e);
     wk.terminate(); S.worker = null; S.boot = false;
-    const n = cv.cloneNode(false); cv.replaceWith(n);
-    if (S.active) resizeCanvas();
+    for (const c of [cv, gl]) c.replaceWith(c.cloneNode(false));
+    startHere(o);
   };
-  wk.postMessage({ cv: off, w: S.w, h: S.h, dpr, mode: S.mode, scene: S.scene }, [off]);
+  wk.postMessage({ cv: a, gl: b, size: box(), old: S.old, o }, [a, b]);
   setTimeout(() => { S.boot = false; }, WORKER_WAIT);
   return true;
 }
-
-// ───────── 상태 전환 & 입장 처리 ─────────
-function isBackendReady() {
-  const maxWait = S.mode === 'short' ? SHORT_MAX_WAIT : FULL_MAX_WAIT;
-  if (S.waited >= maxWait) return S.authDone;
-  return S.authDone && S.plazaReady && S.prepDone && S.warmFrames >= WARM_FRAMES;
-}
-// 실제로 끝난 만큼 (0~1): 로그인 · 소품 모델 · 광장 통째 준비 · 첫 장면 그려 보기
-const realProgress = () => (S.authDone ? 0.1 : 0) + (S.plazaReady ? 0.1 : 0) + 0.65 * S.prep + 0.15 * Math.min(1, S.warmFrames / WARM_FRAMES);
-// 막대: 최소 시간(minP)과 실제 진행 중 느린 쪽. 다 됐으면 100%. 뒤로는 안 감
-function setBar(minP, ready) {
-  const p = ready ? easeOut(minP) : Math.min(0.96, easeOut(minP), 0.12 + 0.84 * realProgress());
-  S.shown = Math.max(S.shown, Math.round(p * 100));
-  if (barFillEl()) barFillEl().style.transform = `translateX(${S.shown - 100}%)`;
-  return S.shown;
+function startHere(o) {
+  if (S.old) { S.x = $('entry-cv').getContext('2d'); resize(); return; }
+  S.show = createShow($('entry-gl'), $('entry-cv'), o, say); S.show.size(...box()); S.show.start(); S.show.prog(S.n);
 }
 
-function showTitleUI() {
-  if (S.titleShown) return;
-  S.titleShown = true;
-  uiEl()?.classList.remove('hidden');
-  const lg = logoEl();
-  if (lg) {
-    lg.classList.remove('entry-slam');
-    void lg.offsetWidth;
-    lg.classList.add('entry-slam');
-  }
-}
-
-function markSeen() {
-  try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* 무시 */ }
-}
-
-function dismiss(withSound) {
-  if (S.entered) return;
-  S.entered = true;
-  S.fading = true;
-  S.canClick = false;
-  markSeen();
-  if (withSound) {
-    initAudio();
-    playUI('enter');
-  }
-  const cb = S.onEnter;
-  S.onEnter = null;
-  cb?.(S.authResult);
-
-  const root = el();
-  if (root) {
-    root.classList.remove('can-enter');
-    root.classList.add('out');
-    setTimeout(() => {
-      S.active = false;
-      S.fading = false;
-      cancelAnimationFrame(S.raf);
-      root.classList.add('hidden');
-      root.classList.remove('out');
-      const cv = cvEl();
-      if (S.worker) { S.worker.terminate(); S.worker = null; cv?.remove(); }
-      else if (cv) { cv.width = 1; cv.height = 1; }
-    }, 480);
-  } else {
-    S.active = false;
-    S.fading = false;
-    cancelAnimationFrame(S.raf);
-  }
-}
-
+// ───────── 얼마나 됐나 ─────────
+const ready = () => (S.at === 'home' ? S.authDone && S.homeK >= 1 : S.authDone && (S.waited >= MAX_WAIT || (S.plazaReady && S.prepDone && S.warmFrames >= WARM_FRAMES)));
+const real = () => (S.at === 'home' ? (S.authDone ? 0.1 : 0) + (S.started ? 0.15 : 0) + 0.75 * S.homeK : (S.authDone ? 0.1 : 0) + (S.plazaReady ? 0.1 : 0) + 0.65 * S.prep + 0.15 * Math.min(1, S.warmFrames / WARM_FRAMES));
 function tick(now) {
-  if (!S.active) return;
-  const dt = Math.min(0.25, (now - (S.last || now)) / 1000);
-  S.last = now;
-  if (S.started) S.waited += dt;
-  if (!S.t0) { if (S.worker && S.boot) { S.raf = requestAnimationFrame(tick); return; } S.t0 = now; }
-  const elapsed = Math.max(0, (now - S.t0) / 1000);
-  S.elapsed = elapsed;
-
-  if (S.ctx) drawEntry(S.ctx, S.w, S.h, elapsed, S.mode, S.scene);
-
-  if (S.mode === 'short') {
-    showTitleUI();
-    const minP = clamp(elapsed / SHORT_MIN_DUR, 0, 1);
-    const ready = isBackendReady();
-    setBar(minP, ready);
-    if (statusEl()) statusEl().textContent = ready ? '준비 끝!' : '광장으로 돌아가는 중…';
-    if (minP >= 1 && ready) { dismiss(false); return; }
-  } else {
-    if (elapsed >= 2.16) showTitleUI();
-    if (S.titleShown && !S.canClick) {
-      const minP = clamp((elapsed - 2.16) / (FULL_MIN_DUR - 2.16), 0, 1);
-      const ready = isBackendReady();
-      const pct = setBar(minP, ready);
-      if (statusEl()) {
-        const msgs = STATUS_MSG[S.scene] || STATUS_MSG.pingpong;
-        statusEl().textContent = pct >= 100 ? '준비 끝!' : pct >= 55 ? msgs[1] : msgs[0];
-      }
-      if (minP >= 1 && ready) {
-        if (S.authResult === 'ok') {
-          S.canClick = true;
-          barWrapEl()?.classList.add('hidden');
-          enterEl()?.classList.remove('hidden');
-          el()?.classList.add('can-enter');
-        } else {
-          if (!S.autoAt) S.autoAt = elapsed;
-          if (elapsed - S.autoAt >= LOGIN_HOLD) { dismiss(false); return; }
-        }
-      }
-    }
-  }
-
+  if (!S.active || S.fading && !S.show) return;
   S.raf = requestAnimationFrame(tick);
+  const dt = Math.min(0.25, (now - (S.last || now)) / 1000); S.last = now; if (S.started) S.waited += dt; S.t0 += dt;
+  if (S.show) S.show.frame(now / 1000);
+  if (S.x) drawTitleBg(S.x, innerWidth, innerHeight, S.t0);
+  if (S.entered) return;
+  if (S.at === 'home' && S.waited > HOME_MAX && S.homeK < 1) { S.onOther?.(); return; }
+  const ok = ready() && S.placed;
+  if (S.old) { oldTick(ok); return; }
+  const n = ok ? N : clamp(1 + Math.floor(real() * 4.2), 1, N - 1);
+  if (n > S.n) { S.n = n; S.worker?.postMessage({ prog: n }); S.show?.prog(n); }
+  if (ok && S.showReady && !S.canClick) arrive();
+}
+function arrive() {
+  if (S.mode === 'short' || S.authResult !== 'ok') { enter(false); return; }
+  S.canClick = true; text(READY, true); $('entry-splash').classList.add('can-enter');
 }
 
-function handleEnterClick(e) {
-  if (!S.canClick || S.entered) return;
-  e?.preventDefault?.();
-  dismiss(true);
+// ───────── 휴대폰: 예전 파란 화면 (제목 + 막대) ─────────
+function buildOld() {
+  $('entry-splash').querySelector('.entry-ui').innerHTML = `<div class="entry-logo">준비하시고,<span>스매시!</span></div><div class="entry-foot">
+    <div class="entry-bar-wrap"><div class="entry-bar"><div id="entry-bar-fill"></div></div><p id="entry-msg" class="entry-status"></p></div>
+    <div class="entry-enter hidden"><button type="button" class="entry-enter-btn">아무 곳이나 눌러 들어가기</button></div></div>`;
+  oldText();
+}
+const oldText = () => text(S.at === 'home' ? '집으로 가는 중…' : '광장으로 가는 중…');
+function oldTick(ok) {
+  const k = 1 - (1 - clamp(S.t0 / OLD_MIN, 0, 1)) ** 3, p = ok ? k : Math.min(0.96, k, 0.12 + 0.84 * real());
+  S.shown = Math.max(S.shown, Math.round(p * 100));
+  const bar = $('entry-bar-fill'); if (bar) bar.style.transform = `translateX(${S.shown - 100}%)`;
+  if (!ok || S.t0 < OLD_MIN || S.canClick) return;
+  arrive();
+  if (S.canClick) { const r = $('entry-splash'); r.querySelector('.entry-bar-wrap').classList.add('hidden'); r.querySelector('.entry-enter').classList.remove('hidden'); }
 }
 
-function handleEnterKey(e) {
-  if (!S.canClick || S.entered) return;
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    dismiss(true);
+// ───────── 들어가기 ─────────
+function enter(sound) {
+  if (S.entered) return;
+  S.entered = S.fading = true; S.canClick = false;
+  try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* 무시 */ }
+  const go = S.old ? 0.48 : GO[S.v] + 0.05, root = $('entry-splash');
+  S.worker?.postMessage({ go: 1 }); S.show?.go();
+  if (sound) {
+    initAudio(); playUI('enter');
+    if (!S.old && S.v === 2) setTimeout(() => { if (S.at === 'home') playDoor(true); else playHit('perfect', null); }, 1000 * GO[2] * (S.at === 'home' ? 0.4 : 0.42)); // 선이 열리는 순간
   }
+  root.classList.remove('can-enter'); root.classList.add(S.old ? 'out' : 'go');
+  const cb = S.onEnter; S.onEnter = null; cb?.(S.authResult, S.at);
+  setTimeout(() => {
+    S.active = S.fading = false; cancelAnimationFrame(S.raf);
+    S.worker?.terminate(); S.worker = S.show = S.x = null;
+    root.classList.add('hidden'); root.classList.remove('out', 'go'); $('entry-gl')?.remove(); $('entry-cv')?.remove();
+  }, go * 1000);
 }
 
-window.addEventListener('resize', () => { if (S.active) resizeCanvas(); });
-
-// ───────── 공개 API (main.js에서 연결) ─────────
+// ───────── main.js에서 연결 ─────────
 export const entrySplash = {
   get active() { return S.active; },
   get mode() { return S.mode; },
+  placed, // 어디서 시작할지 정해지면 'plaza' | 'home'
 
-  init(onEnter) {
-    S.onEnter = onEnter;
-    const root = el();
-    if (S.mode === 'skip' || !root) {
-      root?.classList.add('hidden');
-      S.active = false;
-      return;
-    }
+  // onEnter(로그인 결과, 곳) · onOther = [광장에서 시작하기]를 누름 (또는 집이 너무 늦음)
+  init({ at, onEnter, onOther }) {
+    Object.assign(S, { at, onEnter, onOther });
+    const root = $('entry-splash');
+    if (S.mode === 'skip' || !root) { root?.classList.add('hidden'); S.mode = 'skip'; return; }
     S.active = true;
-    root.classList.remove('hidden', 'out', 'can-enter');
-    if (startWorker()) S.raf = requestAnimationFrame(tick); // 광장 짓기 전부터 바로 재생
-    else {
-      resizeCanvas();
-      if (S.ctx) drawEntry(S.ctx, S.w, S.h, 0, 'short'); // 광장을 짓는 동안 보일 첫 장면
+    root.classList.toggle('old', S.old); root.classList.toggle('at-home', at === 'home' && S.mode === 'full');
+    if (S.old) buildOld();
+    else { // 제목은 글꼴이 온 뒤에 (다른 글꼴로 잠깐 보이지 않게, 늦으면 그냥)
+      const f = async () => { for (let i = 0; i < 12; i++) { const l = await document.fonts?.load("700 62px 'Gowun Batang'", '준비하시고, 스매시!').catch(() => []); if (l?.length) return; await new Promise((r) => setTimeout(r, 90)); } };
+      Promise.race([f(), new Promise((r) => setTimeout(r, 1100))]).then(() => root.classList.add('titled'));
     }
-    root.addEventListener('click', handleEnterClick);
-    window.addEventListener('keydown', handleEnterKey);
-  },
-
-  // 광장을 다 지은 뒤 (첫 3D 프레임 끝). 일꾼이 있으면 그림은 이미 돌고 있음
-  start() {
-    if (!S.active || S.started) return;
-    S.started = true;
-    if (S.worker) return;
-    S.t0 = 0;
+    const o = S.old ? {} : sceneOf(); S.v = o.v || 1; root.classList.toggle('v2', o.v === 2); if (!S.old) text(S.msgs[0]);
+    if (!startWorker(o)) startHere(o);
     S.raf = requestAnimationFrame(tick);
+    root.addEventListener('click', (e) => {
+      if (e.target.closest('#entry-other')) { if (!S.entered) { initAudio(); playUI('click'); S.onOther?.(); } return; }
+      if (S.canClick) { e.preventDefault(); enter(true); }
+    });
+    addEventListener('keydown', (e) => { if (S.canClick && !S.entered && (e.key === 'Enter' || e.key === ' ') && e.target.id !== 'entry-other') { e.preventDefault(); enter(true); } });
   },
-
+  start() { S.started = true; }, // 광장 첫 3D 프레임이 끝남
   setAuthDone(r) {
-    S.authDone = true;
-    S.authResult = r;
-    if (S.mode === 'skip' && !S.entered) {
-      S.entered = true;
-      const cb = S.onEnter;
-      S.onEnter = null;
-      cb?.(r);
-    }
+    S.authDone = true; S.authResult = r;
+    if (S.mode === 'skip' && !S.entered) { S.entered = true; const cb = S.onEnter; S.onEnter = null; cb?.(r, S.at); }
   },
-
-  setPlazaReady() {
-    S.plazaReady = true;
+  // 어디서 시작할지 정함 (로그인 뒤). 짐작과 다르면 그림을 새로 시작
+  setPlace(at) {
+    const was = S.at; S.at = at; S.placed = true; placeOk(at);
+    if (at === was || !S.active || S.entered) return;
+    S.n = 0; S.showReady = S.canClick = false; S.waited = 0; $('entry-splash').classList.remove('can-enter'); $('entry-splash').classList.toggle('at-home', at === 'home' && S.mode === 'full');
+    if (S.old) { oldText(); return; }
+    const o = sceneOf(); S.worker?.postMessage({ start: o }); if (S.show) { S.show.reset(); S.show.start(o); }
   },
-
-  // 광장 통째 준비(plazaWarm.js) 진행
-  setPrep(k) { S.prep = Math.max(S.prep, k); if (k >= 1) S.prepDone = true; },
-  // 지금 3D를 그려 봐도 되나 (시네마틱이 한창일 때는 안 됨)
-  get canDraw3D() { return S.mode !== 'full' || S.elapsed >= FULL_WIPE_AT; },
-
-  markWarmFrame() {
-    if (S.active && !S.fading && S.authDone) S.warmFrames++;
-  },
-
+  setPlazaReady() { S.plazaReady = true; },
+  setPrep(k) { S.prep = Math.max(S.prep, k); if (k >= 1) S.prepDone = true; }, // 광장 통째 준비(plazaWarm.js)
+  setHome(k) { S.homeK = Math.max(S.homeK, k); }, // 집 준비 (1 = 다 됨)
+  markWarmFrame() { if (S.active && !S.fading && S.authDone && S.at === 'plaza') S.warmFrames++; },
+  // 뒤 3D를 쉬게 할 때: 접속 그림이 먼저 나올 때까지 · 어디서 시작할지 모를 때 · 광장(집) 준비 중 · 누르기를 기다리는 중
   pause3D() {
     if (!S.active || S.fading) return false;
-    if (S.boot) return true; // 로딩 그림이 먼저 나온 뒤에 광장 짓기
+    if (S.boot) return true;
     if (!S.started) return false;
-    if (S.mode === 'full' && S.elapsed < FULL_WIPE_AT) return true;
-    if (!S.prepDone && S.waited < (S.mode === 'short' ? SHORT_MAX_WAIT : FULL_MAX_WAIT)) return true; // 광장 통째 준비 중
-    if (S.warmFrames >= WARM_FRAMES && S.authDone && S.plazaReady) return true;
-    return false;
+    if (!S.placed || S.at === 'home') return true;
+    if (!S.prepDone && S.waited < MAX_WAIT) return true;
+    return S.warmFrames >= WARM_FRAMES && S.authDone && S.plazaReady;
   },
 };
 
 export const entryDebug = {
-  get state() {
-    return {
-      mode: S.mode, scene: S.scene, active: S.active, elapsed: +S.elapsed.toFixed(2),
-      authDone: S.authDone, authResult: S.authResult, plazaReady: S.plazaReady, prep: +S.prep.toFixed(2), prepDone: S.prepDone, worker: !!S.worker, warmFrames: S.warmFrames, canClick: S.canClick,
-    };
-  },
-  dismiss: () => dismiss(false),
+  get state() { const { mode: m, at, v, n, old, active, authDone, authResult, plazaReady, prep, prepDone, homeK, warmFrames, canClick, waited, showReady } = S; return { mode: m, at, v, n, old, active, authDone, authResult, plazaReady, prep: +prep.toFixed(2), prepDone, homeK, warmFrames, canClick, waited: +waited.toFixed(1), showReady, worker: !!S.worker }; },
+  dismiss: () => enter(false),
 };

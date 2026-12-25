@@ -2,12 +2,12 @@
 // 자리는 campusLayout.js ISLAND·ISLAND_BRIDGES·ISLAND_BUILDINGS · 걷기 막기는 arena-plaza.js. 움직이는 것 없음 → 광장 합치기(bakeArena)에 묶임.
 // 가볍게: 섬 땅 = 모양 하나 밀어내기(윗면 잔디 + 옆 바위), 울타리·갓돌은 작은 상자(합치면 재질별 몇 번), 진짜 빛 없음(밤 = 가로등 빛 웅덩이·창 불빛 판).
 import { FAR_ON, FAR_ROAD } from './games/village/farVillage.js';
-import { flatCar, oneMesh } from './games/village/carMesh.js';
+import { buildShowPads } from './games/carup/plazaStage.js';
 import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { pathMat } from './campusFloor.js';
 import { CLIFF, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_YARD, SEA_Y } from './campusLayout.js';
-import { buildFurnitureShop, buildGarage, buildRealEstate } from './games/home/plazaBuildings.js';
+import { buildFurnitureShop, buildRealEstate } from './games/home/plazaBuildings.js';
 import { HOME_OPEN } from './games/home/rules.js';
 
 // 둘레 점 (모서리 둥근 네모, 시계 반대 방향 상관없이 고리) — 둥근 모서리마다 7칸
@@ -120,19 +120,15 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   road(g, [[CLIFF.x0 - 0.3, bs.z], [-37.2, bs.z - 0.1], [-36.3, bs.z - 0.4]]);
   for (const B of ISLAND_BRIDGES) bridge(g, B.z, B.w);
   if (!HOME_OPEN) for (const B of ISLAND_BRIDGES) roadblock(g, B.z, B.w); // 🚧 내 집 닫힘: 다리 광장 쪽 끝에 공사 중 차단봉 (걷기는 arena-plaza.js가 막음)
-  // 건물 3채 (광장에선 차고 안 진짜 빛 끔)
-  const make = { garage: () => buildGarage({ light: false }), realestate: buildRealEstate, furniture: buildFurnitureShop };
-  for (const [id, S] of Object.entries(ISLAND_BUILDINGS)) { const b = make[id](); b.name = `home-${id}`; b.position.set(S.x, 0, S.z); b.rotation.y = S.yaw; g.add(b); if (id === 'garage') { islandGarage.shutter = oneMesh(b, b.userData.shutter); islandGarage.car = oneMesh(b, [b.userData.car]); } }
+  buildShowPads(g); // 🚗 강화 전시대 (12/25: 차고를 없앤 자리, carup.md 4-1) — 세운 차·이름표는 games/carup/plazaCarup.js
+  // 건물 2채
+  const make = { realestate: buildRealEstate, furniture: buildFurnitureShop };
+  for (const [id, S] of Object.entries(ISLAND_BUILDINGS)) { const b = make[id](); b.name = `home-${id}`; b.position.set(S.x, 0, S.z); b.rotation.y = S.yaw; g.add(b); }
   // 가로등 4개(밤 빛 웅덩이) · 나무 · 덤불
   for (const [x, z] of ISLAND_LAMPS) { const l = lamp(); l.position.set(x, 0, z); l.rotation.y = Math.PI; g.add(l); }
-  for (const [x, z, s] of [[-59, -9.3, 1.0], [-52.5, -10, 0.9], [-47.6, -9.2, 1.1], [-59.4, 25.6, 1.0], [-51.5, 26, 0.95], [-47.3, 26.2, 1.05]]) { const t = tree(s); t.position.set(x, 0, z); g.add(t); }
+  for (const [x, z, s] of [[-57.4, -10.75, 0.8], [-52.5, -10.4, 0.9], [-47.6, -9.2, 1.1], [-59.4, 25.6, 1.0], [-51.5, 26, 0.95], [-47.3, 26.2, 1.05]]) { const t = tree(s); t.position.set(x, 0, z); g.add(t); }
   return g;
 }
-export const islandGarage = { shutter: null, car: null, id: 'roadster' }; // 셔터 · 세운 차 · 🚗 차로 마을에 드나들 때 움직이는 것 (village/plazaDrive.js)
-export function setIslandCar(id) { // 섬 차고에 세운 차 = 내 차 (집 없으면 주황 기본 로드스터)
-  const G = islandGarage; if (!G.car || G.id === id) return;
-  const g = flatCar(id); g.computeBoundingBox(); g.translate(0, 0, 0.35 - (g.boundingBox.min.z + g.boundingBox.max.z) / 2); g.computeBoundingSphere(); // 자리는 buildGarage의 차와 같게
-  G.car.geometry.dispose(); G.car.geometry = g; G.id = id;
-}
+export const islandGarage = { car: null }; // 전시대 가운데 세운 차 (carup/plazaCarup.js가 넣음) · 🚗 차로 마을에 드나드는 동안 숨김 (village/plazaDrive.js)
 // 섬 가로등 (길 옆, 걷기 막기 arena-plaza.js에도)
-export const ISLAND_LAMPS = [[-48.6, -4.2], [-49.4, 3.2], [-49.4, 16], [-48.6, 22.8]];
+export const ISLAND_LAMPS = [[-46.5, -6.4], [-49.4, 3.2], [-49.4, 16], [-48.6, 22.8]];

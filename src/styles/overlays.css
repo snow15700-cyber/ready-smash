@@ -38,18 +38,35 @@
 @keyframes tu-sw-pop { 0%, 37.9% { opacity: 0; transform: translateY(4px); } 40% { opacity: 1; transform: translateY(0); } 58% { opacity: 1; } 66%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tu-sw-stage * { animation-duration: 6s; } }
 
-/* 🎬 링크 접속 시네마틱 대기화면 (src/ui/entrySplash.js) */
-.entry-splash {
-  position: fixed; inset: 0; z-index: 9000;
-  display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 34%, #2f69c8 0%, #1f4e9c 54%, #15346b 100%);
-  transition: opacity .45s ease, transform .45s ease;
-  cursor: default;
-}
+/* 🚪 접속 화면 (src/ui/entrySplash.js, docs/dev/entry.md): 그림 위에 크림색 제목과 준비 글 한 줄 */
+.entry-splash { position: fixed; inset: 0; z-index: 9000; cursor: default; --es: clamp(.5, min(100vw / 1600px, 100vh / 900px), 1.25); }
 .entry-splash.can-enter { cursor: pointer; }
-.entry-splash.out { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.entry-splash.go { background: none; pointer-events: none; }
 .entry-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.entry-ui {
+.entry-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#17142a80, #17142a00 16%, #17142a00 62%, #17142ab0); transition: opacity .5s; }
+.entry-ui { position: absolute; inset: 0; pointer-events: none; color: #efe0c2; text-shadow: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099; opacity: 0; transition: opacity .3s; }
+.titled .entry-ui { opacity: 1; }
+.entry-splash.go .entry-ui, .entry-splash.go .entry-shade { opacity: 0; }
+.entry-title { position: absolute; left: calc(54px * var(--es)); bottom: calc(54px * var(--es)); }
+.entry-title b { display: block; font: 700 calc(62px * var(--es))/1.15 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; letter-spacing: -.01em; word-break: keep-all; }
+.entry-title p { margin: calc(14px * var(--es)) 0 0; font: 400 max(15px, calc(22px * var(--es)))/1.4 var(--font-ui); color: #eadfca; min-height: 1.4em; }
+.entry-title p.go { color: #efe0c2; font-weight: 600; }
+.v2 .entry-shade { display: none; }
+.v2 .entry-title { left: 0; right: 0; bottom: 13%; text-align: center; }
+#entry-other {
+  all: unset; position: absolute; right: calc(54px * var(--es)); bottom: calc(56px * var(--es)); display: none; pointer-events: auto; cursor: pointer;
+  font: 400 max(14px, calc(20px * var(--es)))/1.4 var(--font-ui); color: #eadfca; border-bottom: 1px solid #efe0c25c; padding-bottom: 3px;
+}
+.at-home #entry-other { display: block; }
+#entry-other:hover { color: #ffd48a; }
+#entry-other:focus-visible { outline: 2px solid #ffd48a; outline-offset: 6px; }
+
+/* 휴대폰: 아직 예전 파란 화면 (휴대폰 모양은 나중에 한꺼번에, design.md 0장) */
+.entry-splash.old { display: flex; align-items: center; justify-content: center; transition: opacity .45s ease, transform .45s ease; }
+.old .entry-shade, .old #entry-gl { display: none; }
+.entry-splash.old.out { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.old .entry-ui {
+  opacity: 1;
   position: relative; z-index: 2;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 24px; pointer-events: none;
@@ -64,13 +81,6 @@
   display: block; margin-top: -2px;
   font-size: clamp(62px, 10.5vw, 96px); color: var(--tt-red-glow, #ff3b42);
   text-shadow: 0 4px 0 rgba(255,255,255,.96), 0 12px 28px rgba(0,0,0,.36);
-}
-.entry-logo.entry-slam { animation: entry-slam .48s cubic-bezier(.2, .85, .3, 1) forwards; }
-@keyframes entry-slam {
-  0% { opacity: 0; transform: scale(1.36) translateY(-10px); }
-  55% { opacity: 1; transform: scale(.95) translateY(2px); }
-  80% { transform: scale(1.03) translateY(0); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 .entry-foot { min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(290px, 78vw); }
 .entry-bar-wrap { width: 100%; }
@@ -99,5 +109,4 @@
   0%, 100% { transform: scale(1); box-shadow: 0 8px 24px rgba(215,38,46,.45), 0 0 0 0 rgba(255,255,255,.38); }
   50% { transform: scale(1.04); box-shadow: 0 10px 28px rgba(215,38,46,.6), 0 0 0 11px rgba(255,255,255,0); }
 }
-.entry-enter-sub { margin: 0; font: 500 13px/1.3 var(--font-ui); color: rgba(255,255,255,.86); text-shadow: 0 1px 4px rgba(0,0,0,.25); }
 

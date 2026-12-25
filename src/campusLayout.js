@@ -72,11 +72,18 @@ export const SEA_Y = -6;
 export const ISLAND = { x0: -61, x1: -45, z0: -12, z1: 28, r: 5 };
 // 나무 다리 2개: 섬 동쪽 끝(x1) ~ 서쪽 해안(CLIFF.x0), 폭 w(난간 포함)
 export const ISLAND_BRIDGES = [{ z: -2, w: 3.2 }, { z: 20.5, w: 3.2 }];
-// 건물 3채 (그룹 +z = 앞(문·진열창), yaw π/2 = 앞이 동쪽(광장 쪽)) — 모양은 src/games/home/plazaBuildings.js
+// 건물 2채 (그룹 +z = 앞(문·진열창), yaw π/2 = 앞이 동쪽(광장 쪽)) — 모양은 src/games/home/plazaBuildings.js
 export const ISLAND_BUILDINGS = {
-  garage: { x: -56.6, z: -3.2, yaw: Math.PI / 2 }, // 🚗 차고: 북쪽 다리 옆, 셔터가 다리 길을 봄
   realestate: { x: -57.2, z: 9.6, yaw: Math.PI / 2 }, // 🏢 부동산: 섬 가운데, 앞마당 너머 광장을 봄(지붕 금 열쇠)
   furniture: { x: -56.4, z: 20.4, yaw: Math.PI / 2 }, // 🛋️ 가구점: 남쪽 다리 옆
+};
+// 🚗 강화 전시대 (carup.md 4-1, 12/25: 차고를 없앤 자리) — 가운데 둥근 자리(내 차·강화) + 뒤(서쪽)에 상위 3대. 차는 모두 동쪽(광장)을 봄
+export const ISLAND_SHOW = {
+  x: -54.6, z: -5, r: 2.05, h: 0.2, // 가운데 자리 (h = 윗면 높이)
+  rear: [{ x: -58.35, z: -5, h: 0.3 }, { x: -58.35, z: -2.15, h: 0.2 }, { x: -58.35, z: -7.85, h: 0.2 }], // 1위(가운데) · 2위 · 3위
+  pad: [3.1, 2.3], // 뒤 자리 크기 (앞뒤 x · 옆 z)
+  floor: [-60, -52.35, -9.15, -0.75], // 바닥 네모 x0 x1 z0 z1
+  front: [-51.4, -4.3], // 눌렀을 때 걸어가 서는 곳
 };
 export const ISLAND_YARD = [-52.6, 9.6, 3.4]; // 부동산 앞 둥근 마당 (x, z, 반지름)
 export function onIsland(x, z, m = 0) {
