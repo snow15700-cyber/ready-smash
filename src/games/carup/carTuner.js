@@ -227,7 +227,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
       front: -sa.bl / 2, back: sa.bl / 2,
       hood: sa.hood, sideWing: sa.sideWing, dentSpot: sa.dentSpot, head: sa.head,
       doorH: 0.46, exhaustY: sa.exhaustY, exhaustOffset: sa.exhaustOffset, rearZ: sa.rearZ,
-      sideAccentY: sa.sideAccentY, sideLowY: sa.sideAccentY - 0.16, hoodLineY: sa.hoodLineY,
+      sideAccentY: sa.sideAccentY, sideLowY: Math.max(0.20, sa.sideAccentY - 0.06), hoodLineY: sa.hoodLineY,
     };
   } else {
     bodyGroup = new THREE.Group();

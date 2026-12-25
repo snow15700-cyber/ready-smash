@@ -216,6 +216,7 @@ function buildSeat({ tier, accentHex, geo, mat }) {
   const isRace = tier !== 'silver';
   const baseMat = mat(new THREE.MeshStandardMaterial({ color: isRace ? 0x1e222a : 0x523120, roughness: 0.78 }));
   const bolsterMat = mat(new THREE.MeshStandardMaterial({ color: tier === 'plat' ? accentHex : tier === 'gold' ? 0xf5c542 : 0x6b402a, roughness: 0.6 }));
+  const postMat = mat(new THREE.MeshStandardMaterial({ color: 0xbec8d6, roughness: 0.3, metalness: 0.7 }));
 
   const add = (geom, m, x, y, z, rx = 0, rz = 0) => {
     const mesh = new THREE.Mesh(geo(geom), m);
@@ -225,17 +226,50 @@ function buildSeat({ tier, accentHex, geo, mat }) {
     g.add(mesh);
     return mesh;
   };
+  // 앞 = -z, 뒤 = +z → rx > 0 이 뒤로 눕는 기울기 (자연스러운 스포츠 시트 9.2°)
+  const backTilt = 0.16;
+  const y0 = 0.10;
+  const z0 = 0.18;
   // 방석
-  add(extrudeProfile(bevelRect(0.46, 0.14, 0.04), 0.56, { bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2 }), baseMat, 0, 0.08, 0);
+  add(extrudeProfile(bevelRect(0.46, 0.14, 0.04), 0.54, { bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2 }), baseMat, 0, 0.08, 0.0);
   // 등받이
-  add(extrudeProfile(bevelRect(0.20, 0.72, 0.05), 0.52, { bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2 }), baseMat, 0, 0.42, 0.24, -0.22);
-  // 헤드레스트
-  add(extrudeProfile(bevelRect(0.16, 0.20, 0.06), 0.30, { bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }), isRace ? bolsterMat : baseMat, 0, 0.80, 0.31, -0.14);
-  if (isRace) {
-    // 옆 볼스터 날개
+  add(
+    extrudeProfile(bevelRect(0.15, 0.64, 0.045), 0.50, { bevelThickness: 0.028, bevelSize: 0.022, bevelSegments: 2 }),
+    baseMat,
+    0,
+    y0 + 0.32 * Math.cos(backTilt),
+    z0 + 0.32 * Math.sin(backTilt),
+    backTilt,
+  );
+  // 헤드레스트 (등받이 꼭대기에 앞쪽을 살짝 감싸듯 세움)
+  add(
+    extrudeProfile(bevelRect(0.13, isRace ? 0.20 : 0.17, 0.05), 0.28, { bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 2 }),
+    isRace ? bolsterMat : baseMat,
+    0,
+    y0 + 0.72 * Math.cos(backTilt),
+    z0 + 0.72 * Math.sin(backTilt) - 0.018,
+    0.06,
+  );
+  if (!isRace) {
+    // 5강 클래식 헤드레스트 금속 기둥 2개
     for (const sd of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.085, 0.54, 0.16), bolsterMat, sd * 0.27, 0.38, 0.18, -0.22, -sd * 0.18);
-      add(new THREE.BoxGeometry(0.085, 0.12, 0.44), bolsterMat, sd * 0.27, 0.14, -0.02, 0, -sd * 0.15);
+      add(
+        new THREE.CylinderGeometry(0.014, 0.014, 0.10, 8),
+        postMat,
+        sd * 0.07,
+        y0 + 0.65 * Math.cos(backTilt),
+        z0 + 0.65 * Math.sin(backTilt),
+        backTilt,
+      );
+    }
+  }
+  if (isRace) {
+    // 옆 볼스터 날개 (등받이 앞쪽 -z 방향을 감싸며 같은 기울기)
+    const wy = y0 + 0.28 * Math.cos(backTilt);
+    const wz = z0 + 0.28 * Math.sin(backTilt) - 0.055;
+    for (const sd of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.08, 0.50, 0.14), bolsterMat, sd * 0.265, wy, wz, backTilt, -sd * 0.06);
+      add(new THREE.BoxGeometry(0.08, 0.12, 0.42), bolsterMat, sd * 0.265, 0.13, -0.02, 0, -sd * 0.10);
     }
   }
   return g;
@@ -596,10 +630,11 @@ export function buildSculptedRoadster({ lv, carHex, geo, mat, stdMat, basicMat }
         fl.castShadow = true;
         bodyGroup.add(fl);
       }
-      // 문 뒤 사이드 에어 인테이크 (카본 공기흡입구)
-      const inG = add(bodyGroup, new THREE.BoxGeometry(0.16, isPlat ? 0.36 : 0.30, 0.56), darkInnerMat, sd * (bw / 2 + 0.01), prof.doorDipY - 0.12, 0.86, false);
-      inG.rotation.y = -sd * 0.12;
-      add(bodyGroup, new THREE.BoxGeometry(0.06, isPlat ? 0.38 : 0.32, 0.08), trimMat, sd * (bw / 2 + 0.06), prof.doorDipY - 0.12, 0.60, false);
+      // 문 뒤 사이드 에어 인테이크 (닫힌 시저 도어와 안 겹치게 뒤쪽으로 배치)
+      const inZ = isPlat ? 0.80 : 0.78;
+      const inG = add(bodyGroup, new THREE.BoxGeometry(0.14, isPlat ? 0.34 : 0.30, 0.36), darkInnerMat, sd * (bw / 2 + 0.01), prof.doorDipY - 0.12, inZ, false);
+      inG.rotation.y = -sd * 0.10;
+      add(bodyGroup, new THREE.BoxGeometry(0.05, isPlat ? 0.36 : 0.32, 0.06), trimMat, sd * (bw / 2 + 0.05), prof.doorDipY - 0.12, inZ - 0.18, false);
     }
 
     // 11강: 플라잉 버트레스 에어로 핀
@@ -611,22 +646,28 @@ export function buildSculptedRoadster({ lv, carHex, geo, mat, stdMat, basicMat }
   }
 
   // ── 6) 앞유리 + 사이드미러 + 콕핏 실내(대시보드·계기판·핸들·시트·롤후프·스피드스터 혹)
-  const wsZ = prof.cowlZ + 0.18;
+  // 앞 = -z, 뒤 = +z → rx > 0 이 뒤로 자연스럽게 누운 앞유리
   const wsW = isPlat ? bw * 0.78 : bw * 0.82;
-  const wsH = isPlat ? 0.58 : isGold ? 0.64 : 0.68;
-  const wsTilt = isPlat ? -0.78 : isGold ? -0.68 : -0.56;
-  const ws = add(bodyGroup, extrudeProfile(bevelRect(0.05, wsH, 0.02), wsW, { bevelThickness: 0.015, bevelSize: 0.01 }), glassTintMat, 0, prof.cowlY + wsH * 0.34, wsZ, false);
+  const wsH = isPlat ? 0.54 : isGold ? 0.60 : 0.64;
+  const wsTilt = isPlat ? 0.66 : isGold ? 0.58 : 0.48;
+  const wsBotY = prof.cowlY - 0.02;
+  const wsBotZ = prof.cowlZ + 0.02;
+  const wsCY = wsBotY + (wsH / 2) * Math.cos(wsTilt);
+  const wsCZ = wsBotZ + (wsH / 2) * Math.sin(wsTilt);
+  const ws = add(bodyGroup, extrudeProfile(bevelRect(0.05, wsH, 0.02), wsW, { bevelThickness: 0.015, bevelSize: 0.01 }), glassTintMat, 0, wsCY, wsCZ, false);
   ws.rotation.x = wsTilt;
   // A필러 & 상단 프레임
   const frameM = isPlat ? carbonMat : isGold ? carbonMat : chromeMat;
   for (const sd of [-1, 1]) {
-    const ap = add(bodyGroup, new THREE.BoxGeometry(0.07, wsH + 0.06, 0.08), frameM, sd * (wsW / 2), prof.cowlY + wsH * 0.34, wsZ);
+    const ap = add(bodyGroup, new THREE.BoxGeometry(0.07, wsH + 0.06, 0.08), frameM, sd * (wsW / 2), wsCY, wsCZ);
     ap.rotation.x = wsTilt;
     // 유선형 사이드미러
     add(bodyGroup, new THREE.BoxGeometry(0.14, 0.05, 0.08), frameM, sd * (bw / 2 + 0.06), prof.cowlY + 0.08, prof.cowlZ + 0.18);
     add(bodyGroup, extrudeProfile(bevelRect(0.24, 0.12, 0.04), 0.22, { bevelThickness: 0.02, bevelSize: 0.015 }), paintMat, sd * (bw / 2 + 0.18), prof.cowlY + 0.12, prof.cowlZ + 0.22);
   }
-  const topBar = add(bodyGroup, new THREE.BoxGeometry(wsW + 0.08, 0.055, 0.07), frameM, 0, prof.cowlY + wsH * Math.cos(wsTilt) * 0.72, wsZ - wsH * Math.sin(wsTilt) * 0.42);
+  const topY = wsBotY + wsH * Math.cos(wsTilt);
+  const topZ = wsBotZ + wsH * Math.sin(wsTilt);
+  const topBar = add(bodyGroup, new THREE.BoxGeometry(wsW + 0.08, 0.055, 0.07), frameM, 0, topY, topZ);
   topBar.rotation.x = wsTilt;
 
   // 대시보드 + 계기판 + 핸들
@@ -640,7 +681,7 @@ export function buildSculptedRoadster({ lv, carHex, geo, mat, stdMat, basicMat }
   // 시트 2개 + 아치형 롤후프 + 스피드스터 쌍 혹(8/11강)
   for (const sd of [-1, 1]) {
     const seat = buildSeat({ tier, accentHex: carHex, geo, mat });
-    seat.position.set(sd * 0.46, prof.botY + 0.11, 0.48);
+    seat.position.set(sd * 0.46, prof.botY + 0.11, 0.40);
     bodyGroup.add(seat);
 
     // 아치형 쌍 롤후프
@@ -703,23 +744,23 @@ export function buildSculptedRoadster({ lv, carHex, geo, mat, stdMat, basicMat }
     bodyGroup.add(wingGroup);
   }
 
-  // ── 9) 11강 전용 유선형 시저 도어 (닫혔을 때 옆선 밀착 · 열리면 위로 우아하게!)
+  // ── 9) 11강 전용 유선형 시저 도어 (닫혔을 때 옆선 밀착 · 열리면 위로 우아하게 · 깜빡임 없음)
   if (isPlat) {
-    const dLen = 1.24;
-    const dH = 0.50;
-    const dZFront = -0.34;
+    const dLen = 1.00;
+    const dH = 0.48;
+    const dZFront = -0.44;
     for (const sd of [-1, 1]) {
       const piv = new THREE.Group();
       piv.rotation.order = 'YXZ';
-      piv.position.set(sd * (bw / 2 + 0.01), prof.doorDipY - 0.22, dZFront);
-      // 바깥 백금 곡면 문 판
+      piv.position.set(sd * (bw / 2 + 0.02), prof.doorDipY - 0.22, dZFront);
+      // 바깥 백금 곡면 문 판 (로컬 X 범위 -0.075 .. +0.075)
       add(piv, extrudeProfile(bevelRect(dLen, dH, 0.08), 0.10, { bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2 }), paintMat, 0, 0, dLen / 2);
-      // 안쪽 카본 트림
-      add(piv, new THREE.BoxGeometry(0.055, dH * 0.84, dLen * 0.88), carbonMat, -sd * 0.04, 0, dLen / 2, false);
-      // 주황 하이라이트 에어로 줄
-      add(piv, new THREE.BoxGeometry(0.03, 0.065, dLen * 0.88), trimMat, sd * 0.06, dH * 0.20, dLen / 2, false);
-      // 시안 LED 악센트 슬릿
-      add(piv, new THREE.BoxGeometry(0.025, 0.025, dLen * 0.65), ledCyanMat, sd * 0.064, -dH * 0.12, dLen / 2 + 0.08, false);
+      // 안쪽 카본 트림 (안쪽 면 -0.088 로 뚜렷하게 분리)
+      add(piv, new THREE.BoxGeometry(0.032, dH * 0.82, dLen * 0.84), carbonMat, -sd * 0.072, 0, dLen / 2, false);
+      // 주황 하이라이트 에어로 줄 (바깥 면 +0.092 로 겹침·깜빡임 0)
+      add(piv, new THREE.BoxGeometry(0.026, 0.065, dLen * 0.84), trimMat, sd * 0.079, dH * 0.20, dLen / 2, false);
+      // 시안 LED 악센트 슬릿 (바깥 면 +0.089 로 겹침·깜빡임 0)
+      add(piv, new THREE.BoxGeometry(0.022, 0.026, dLen * 0.64), ledCyanMat, sd * 0.078, -dH * 0.12, dLen / 2 + 0.06, false);
       bodyGroup.add(piv);
       doorPivots.push({ piv, sd });
     }
@@ -757,7 +798,7 @@ export function buildSculptedRoadster({ lv, carHex, geo, mat, stdMat, basicMat }
       exhaustOffset: exOffset,
       rearZ: zRear + 0.06,
       bodyTopY: prof.cowlY,
-      sideAccentY: prof.doorDipY - 0.16,
+      sideAccentY: prof.botY + 0.11,
       hoodLineY: hoodBaseY + 0.03,
       stanceDrop: 0, // 이미 낮춰진 프로파일!
     },
