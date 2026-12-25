@@ -14,7 +14,7 @@ import { esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { playMeow } from '../../audio.js';
-import { followList, setHome } from './follow.js';
+import { followList, setPier } from './follow.js';
 import { pinFind } from '../../ui/chatPin.js';
 // '야옹' (고양이마다 음높이 COATS.meow) — 한 마리가 1초 안에 또 울지 않게
 const meowT = {};
@@ -191,7 +191,7 @@ async function pet(c) {
 // ♥이 올랐나 — 서버(37·58)는 ♥5까지만 알려 줘서 ♥6(143)은 화면이 셈 · ♥6이 되면 '🏠 집에 데려갈 수 있어요' 덧붙임
 function upTo(r, before) {
   const up = !!r.up || heartOf(r.pts) > heartOf(before);
-  if (up && heartOf(r.pts) >= HOME_CAT_HEART) setTimeout(() => hud.toast('🏠 이제 내 고양이 창에서 우리 집 고양이로 정할 수 있어요!', 3200), 2800);
+  if (up && heartOf(r.pts) >= HOME_CAT_HEART) setTimeout(() => hud.toast('🏠 이제 내 고양이 창에서 우리 집에 둘 수 있어요!', 3200), 2800);
   return up;
 }
 async function petToast(c, res) {
@@ -390,11 +390,11 @@ pinFind.cat = (x, z) => {
 export const catsDebug = { get cats() { return cats; }, get follow() { return myFollows[0] || null; }, get follows() { return myFollows; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
 
 // ── 4단계: 데리고 다니는 고양이 (♥3 따라옴 · ♥4 로그인하면 마중 · ♥5는 탁구할 때 matchCat.js) ──
-// 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 내 화면은 ♥3 이상 모두(집에 둔 것 빼고) 줄지어, 남에겐 맨 앞 한 마리.
+// 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 내 화면은 ♥3 이상 중 '광장'에 둔 것 모두(follow.js placeOf) 줄지어, 남에겐 맨 앞 한 마리.
 // 다른 사람에게는 내 상태(myState)의 ct = { c: 종류, h: 하트, o: 옷 } 하나만(바뀔 때만). 움직임은 각 PC가 주인 위치로 계산
 // 맨 앞 고양이 = 다른 사람에게 보이는 한 마리 (12/4: 내 화면은 ♥3 이상 모두 줄지어 따라옴, follow.js)
 export function followChoice() { return followList()[0] || null; }
-export function setFollowing(id, on) { setHome(id, !on); plazaApi.sendInfo(); }
+export function setFollowing(id, on) { setPier(id, !on); plazaApi.sendInfo(); }
 const wearOf = (o) => Object.fromEntries(OUTFITS.filter((x) => o?.[x.slot]).map((x) => [x.slot, true]));
 function myCatState() {
   const id = account.loggedIn && account.cats ? followChoice() : null;

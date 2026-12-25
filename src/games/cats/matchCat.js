@@ -1,7 +1,7 @@
 // 🐱 ♥5 탁구할 때 고양이 (docs/dev/cats.md 5단계 일부 · 사용자 12/4 A안): 내 쪽 탁구대 끝 옆 바닥에 앉아 공을 따라 고개를 돌림
 //  · 내 득점 → 탁구대 내 쪽 모서리로 폴짝 올라와 '냥!' → 1.6초 뒤 내려감(다음 서브 전) · 상대 득점 → 귀 접힘
 //  · 이기면 세 번 폴짝, 지면 귀 접힘
-//  · **내 화면에서만**(네트워크 메시지·판정 그대로). 관전 땐 없음. 고양이 = 데리고 다니는 ♥5 고양이(없으면 ♥5 중 하트 가장 높은)
+//  · **내 화면에서만**(네트워크 메시지·판정 그대로). 관전 땐 없음. 고양이 = 데리고 다니는 ♥5 고양이(없으면 선착장에 둔 ♥5 중 하트 가장 높은 · 우리 집에 둔 고양이는 안 옴)
 //  · 시간은 performance.now 기준 — 보기만 하므로 결정론과 상관없음
 import * as THREE from 'three';
 import { account } from '../../account.js';
@@ -9,7 +9,7 @@ import { HALF_L, HALF_W, TY, sideSign } from '../../physics.js';
 import { playMeow } from '../../audio.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { CAT_IDS, heartOf } from './rules.js';
-import { followList } from './follow.js';
+import { followList, placeOf } from './follow.js';
 
 const SCALE = 0.75, JUMP = 0.45, STAY = 1.6;
 let cat = null; // { id, m, g, s, floor, top, yaw, jump, earT, hopT, hops }
@@ -17,7 +17,7 @@ let cat = null; // { id, m, g, s, floor, top, yaw, jump, earT, hopT, hops }
 function pickCat() {
   if (!account.loggedIn || !account.cats) return null;
   const five = (id) => heartOf(account.cats[id]?.pts) >= 5;
-  return followList().find(five) || CAT_IDS.filter(five).sort((a, b) => account.cats[b].pts - account.cats[a].pts)[0] || null;
+  return followList().find(five) || CAT_IDS.filter((id) => five(id) && placeOf(id) !== 'home').sort((a, b) => account.cats[b].pts - account.cats[a].pts)[0] || null;
 }
 let nyaTex = null;
 function nya(pos) {

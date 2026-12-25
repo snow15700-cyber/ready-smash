@@ -488,7 +488,7 @@ export async function buyHome(house) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
   if (r.status === 'ok') {
-    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0), win: account.home?.win || null, wyaw: account.home?.wyaw || 0, dong: null, lot: null }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', cats: account.home?.cats || [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0), win: account.home?.win || null, wyaw: account.home?.wyaw || 0, dong: null, lot: null }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
     await loadHome().catch(() => {}); // 150: 새로 받은 땅
   }
