@@ -315,6 +315,7 @@ export function createWorld(canvas) {
       const ao = () => plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); });
       ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); renderer.shadowMap.needsUpdate = true; });
       scene.add(plaza.root);
+      if (plaza.after) { plaza.after(renderer); plaza.ready?.then(() => plaza.after(renderer)); } // 🏗️ 새 섬: 지붕 눈 (소품이 온 뒤 한 번 더)
     }
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;

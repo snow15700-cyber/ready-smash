@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
 import { ISLAND } from './campusLayout.js';
+import { ISLE } from './games/island/flag.js';
+import { ISLE_SNOW, ISLE_SNOW_GLSL, ISLE_SNOW_PARS } from './games/island/snowMap.js';
 import { PIER } from './campusLayout.js';
 import { PERF_ON, hold, pmark } from './perfProbe.js';
 
@@ -115,7 +117,7 @@ export function addGroundAO(mt) {
   const SW = WX2 && !mt.userData.noSnow; // 물에는 눈·젖음 안 붙임
   mt.onBeforeCompile = (sh) => {
     sh.uniforms.aoAmt = AO;
-    if (SW) Object.assign(sh.uniforms, WXU);
+    if (SW) Object.assign(sh.uniforms, WXU, ISLE ? ISLE_SNOW : null);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;' + (SW ? '\nvarying float vSnUp;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -134,7 +136,7 @@ export function addGroundAO(mt) {
           float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
           diffuseColor.rgb *= 1.0 - aoAmt * aoK;
         }${SW ? SNOW_WET : ''}`)
-      .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float west;\nuniform float wet;\nuniform vec3 wetCol;' + WEST_SNOW : '#include <common>');
+      .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float west;\nuniform float wet;\nuniform vec3 wetCol;' + (ISLE ? ISLE_SNOW_PARS : WEST_SNOW) : '#include <common>');
   };
   mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO');
   mt.needsUpdate = true; // 소품 모델은 늦게 와서 이미 한 번 그려졌을 수 있음 → 다시 준비
@@ -155,12 +157,12 @@ const WEST_SNOW = `
     float tr = (1.0 - smoothstep(0.22, 0.42, abs(r - 0.72))) * step(w.y, 0.12);
     return k * 0.92 * (1.0 - 0.72 * tr);
   }`;
-const SNOW_WET = `
-        bool wsOn = west > 0.5 && vAoW.x < ${ISLAND.x0 + 11}.0 && vAoW.x > ${ISLAND.x0 - 3}.0 && abs(vAoW.z - ${(ISLAND.z0 + ISLAND.z1) / 2}.0) < ${(ISLAND.z1 - ISLAND.z0) / 2 + 3}.0;
+const SNOW_WET = (ISLE ? ISLE_SNOW_GLSL : '') + `
+        bool wsOn = ${ISLE ? 'false' : 'west > 0.5'} && vAoW.x < ${ISLAND.x0 + 11}.0 && vAoW.x > ${ISLAND.x0 - 3}.0 && abs(vAoW.z - ${(ISLAND.z0 + ISLAND.z1) / 2}.0) < ${(ISLAND.z1 - ISLAND.z0) / 2 + 3}.0;
         if (wsOn || snowTop > 0.005 || wet > 0.005) {
           float snK = smoothstep(0.55, 0.85, vSnUp);
           float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), max(snowTop * (0.7 + 0.3 * snN), wsOn ? westSnow(vAoW) : 0.0) * snK);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), max(snowTop * (0.7 + 0.3 * snN), ${ISLE ? '0.0' : 'wsOn ? westSnow(vAoW) : 0.0'}) * snK);
           float wH = vAoW.y, wP = vAoW.y - (${PIER.y.toFixed(2)});
           float wK = smoothstep(0.9, 0.98, vSnUp) * ((1.0 - smoothstep(0.1, 0.6, wH)) * step(-0.2, wH) + (1.0 - smoothstep(0.1, 0.6, wP)) * step(-0.2, wP));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);

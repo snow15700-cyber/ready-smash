@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, onIsland, onIslandBridge } from './campusLayout.js';
+import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, HALL, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, MUSEUM, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
@@ -18,6 +18,9 @@ import { SEASON_WINTER, SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
 import { HOME_OPEN } from './games/home/rules.js';
+import { ISLE } from './games/island/flag.js';
+import { makeNav } from './games/island/nav.js';
+import { buildIsleCampus } from './games/island/campus.js';
 
 // 탁구대 (② 탁구대에 서서 경기, plaza.md 2장): 긴 쪽이 x. A팀(side 0) = 서쪽(x−) 끝, B팀(side 1) = 동쪽(x+) 끝.
 // 자리 4칸: 0·1 = A팀 1번·2번, 2·3 = B팀 1번·2번 (각 팀이 탁구대를 볼 때 1번이 왼쪽)
@@ -65,18 +68,20 @@ const islandBlocks = () => {
   return out;
 };
 const HB = ISLAND_BUILDINGS, circ = ([x, z], r) => ({ x, z, r });
+const inHall = (o) => ({ ...o, x: o.x + HALL[0], z: o.z + HALL[1], ...(o.y0 != null ? { y0: o.y0 + HALL[2] } : {}), ...(o.y1 != null ? { y1: o.y1 + HALL[2] } : {}) }); // 본관 묶음과 같이 옮겨지는 것
+const SHOW_AT = { x: ISLAND_SHOW.x, z: ISLAND_SHOW.z };
 const ISLAND_BLOCKS = [
-  ...islandBlocks(),
+  ...(ISLE ? [] : islandBlocks()),
   ...(FAR_ON ? [flat(ISLAND.x0 - 1, ISLAND.x0 + 0.75, FAR_ROAD.z - 2.8, FAR_ROAD.z + 2.8)] : []), // 🚧 겨울 마을 다리 입구 차단기 (못 들어감)
   circ([ISLAND_SHOW.x, ISLAND_SHOW.z], ISLAND_SHOW.r + 0.1), // 🚗 강화 전시대 가운데 자리
-  flat(-60.4, -56.7, -9.1, -0.95), // 전시대 뒤 상위 3대
-  flat(-53.7, -52.45, -9.1, -7.75), // 공구함·타이어
+  box(SHOW_AT, -5.8, -2.1, -4.1, 4.05), // 전시대 뒤 상위 3대
+  box(SHOW_AT, 0.9, 2.15, -4.1, -2.75), // 공구함·타이어
   box(HB.realestate, -2.55, 2.5, -2.1, 2.8), // 🏢 부동산 (진열창 앞 꽃 상자까지 — 옆(+x) 문 앞은 열림)
   circ(toWorld(HB.realestate, -2.1, 3.85), 1.05), // 부동산 앞 탁구 원탁·의자
   circ(toWorld(HB.realestate, 2.85, 2.1), 0.35), // 문 옆 나무 의자
   box(HB.furniture, -3.45, 3.45, -2.4, 2.75), // 🛋️ 가구점 (진열창 앞 화분까지)
   box(HB.furniture, 3.45, 5.5, 0.4, 2.95), // 가구점 옆 밖 의자 세트
-  ...ISLAND_LAMPS.map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)),
+  ...(ISLE ? [] : ISLAND_LAMPS).map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)),
 ];
 // 섬 ↔ 광장은 다리 한가운데를 지나감 (plazaView.js planWalk gates — 모서리 2개로는 물길을 못 돌아감)
 const BRIDGE_X = (ISLAND.x1 + CLIFF.x0) / 2;
@@ -100,7 +105,8 @@ const ISLAND_CAM = [ // 카메라 막기 (지붕 꼭대기 — 부동산은 열�
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
   // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
-  minX: HOME_OPEN ? ISLAND.x0 + 0.35 : SEA_E, maxX: 31, minZ: -28.6, // 🚧 내 집 닫힘(games/home/rules.js HOME_OPEN)이면 섬에 못 감(다리 막힘) · 12/15 🏝️ 서쪽 섬(plaza.md 14장)까지 — 섬 둘레 바다는 아래 ISLAND_BLOCKS // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  ...(ISLE ? { nav: makeNav(() => [...SHOPS.map((s) => s.rect), ...PLAZA.blocks]), hTop: 3.4 } : {}), // 🏗️ 새 섬 걷기 (plazaView.js가 있으면 이것만 씀) · 가장 높은 바닥
+  minX: ISLE ? ISLAND.x0 + 0.35 : HOME_OPEN ? ISLAND.x0 + 0.35 : SEA_E, maxX: ISLE ? 61 : 31, minZ: ISLE ? -61 : -28.6, // 🚧 내 집 닫힘(games/home/rules.js HOME_OPEN)이면 섬에 못 감(다리 막힘) · 12/15 🏝️ 서쪽 섬(plaza.md 14장)까지 — 섬 둘레 바다는 아래 ISLAND_BLOCKS // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
   maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
@@ -115,7 +121,7 @@ export const PLAZA = {
   kim: KIM,
   // 가게 말고 걸어서 못 지나가는 곳
   blocks: [
-    flat(-7.6, -0.4, -28.6, -19.4), flat(9.9, 16.1, -24.1, -15.9), flat(-34.1, -29.9, -27.1, -20.9), // 본관 검은 돌 기둥 3개 (둘레길이 본관 밑을 지나감, xmas.md 8단계)
+    ...[flat(-7.6, -0.4, -28.6, -19.4), flat(9.9, 16.1, -24.1, -15.9), flat(-34.1, -29.9, -27.1, -20.9), ...(ISLE ? [flat(31.4, 36.6, -24.1, -15.9)] : [])].map(inHall), // 본관 검은 돌 기둥 3개 (둘레길이 본관 밑을 지나감, xmas.md 8단계)
     { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 4.05 }, // 분수 (11/28 새 모습: 바깥 낮은 계단·돌멩이까지)
     ...TABLES.map((t) => flat(t.rect.x0, t.rect.x1, t.rect.z0, t.rect.z1)),
     flat(KIM.rect.x0, KIM.rect.x1, KIM.rect.z0, KIM.rect.z1),
@@ -127,13 +133,13 @@ export const PLAZA = {
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
     ...PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 네모 화분 4개 (xmas.md 8-4 ⑤)
-    ...REST_PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 쉼터 네모 화분 2개
-    flat(STATUE.x - 2.35, STATUE.x + 2.35, STATUE.z - 1.75, STATUE.z + 1.75), // 🌳 본관 앞 작은 정원 (xmas.md 8-4 ⑤-2)
-    flat(SIGNPOST.x - 0.35, SIGNPOST.x + 0.35, SIGNPOST.z - 0.35, SIGNPOST.z + 0.35), // 🪧 길 안내 표지판 (네모로 막아야 꺾어 돌아감)
-    ...ALLEY_LAMPS.map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)), // 상점 골목 가로등 2개
+    ...(ISLE ? [] : REST_PLANTERS).map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 쉼터 네모 화분 2개
+    ...(ISLE ? [] : [flat(STATUE.x - 2.35, STATUE.x + 2.35, STATUE.z - 1.75, STATUE.z + 1.75)]), // 🌳 본관 앞 작은 정원 (xmas.md 8-4 ⑤-2)
+    ...(ISLE ? [] : [flat(SIGNPOST.x - 0.35, SIGNPOST.x + 0.35, SIGNPOST.z - 0.35, SIGNPOST.z + 0.35)]), // 🪧 길 안내 표지판 (네모로 막아야 꺾어 돌아감)
+    ...(ISLE ? [] : ALLEY_LAMPS).map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)), // 상점 골목 가로등 2개
     box(SPOTS.truck, -2.55, 2.95, -1.2, 1.55), // 푸드트럭 (11/28 새 모습, 앞으로 나온 계산대까지)
     box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
-    box(MUSEUM, -2.95, 2.95, -2.95, 3.9), box(MUSEUM, 2.95, 5.05, 0.6, 3.65), box(MUSEUM, -5.1, -2.95, -1.15, 0.45), { x: MUSEUM.x - 4.35, z: MUSEUM.z - 2.45, r: 0.3 }, // 🏛️ 역사관: 건물·문 앞 계단 / 바깥 계단 / 차고의 차 / 가로등
+    box(MUSEUM, -2.95, 2.95, -2.95, 3.9), box(MUSEUM, 2.95, 5.05, 0.6, 3.65), box(MUSEUM, -5.1, -2.95, -1.15, 0.45), circ(toWorld(MUSEUM, -4.35, -2.45), 0.3), // 🏛️ 역사관: 건물·문 앞 계단 / 바깥 계단 / 차고의 차 / 가로등
     box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)
     box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.5), // 빵집 2층 (11/28, 받침·문 앞 계단까지)
     box(PARKING, -PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2), // 🚗 주차 빌딩 (광장 밖 잔디를 걸을 수 있게 된 뒤, 12/1) — 건물·정산소·만든 사람 판까지 통째로
@@ -158,7 +164,7 @@ export const PLAZA = {
     ...(SEASON_WINTER ? CAMPFIRE_BLOCKS : []),
     ...ISLAND_BLOCKS,
   ],
-  camTrees: [[-16.4, 36.8, 2.2, 5.6], [-14.2, 37.6, 1.7, 4.6], [-11.8, 36.5, 2, 5]], // ⚓ 항구에 서면 카메라 자리와 겹치는 절벽 끝 나무 [x, z, 반지름, 높이] (campusBuild.js addCluster) → 카메라를 더 위로
+  camTrees: ISLE ? [] : [[-16.4, 36.8, 2.2, 5.6], [-14.2, 37.6, 1.7, 4.6], [-11.8, 36.5, 2, 5]], // ⚓ 항구에 서면 카메라 자리와 겹치는 절벽 끝 나무 [x, z, 반지름, 높이] (campusBuild.js addCluster) → 카메라를 더 위로
   // 카메라가 못 들어가는 곳 (가게·건물·본관 기둥·유리 막대). 가게는 따로 더함
   camBlocks: [
     box(SPOTS.clock, -1.3, 1.3, -1.3, 1.3, { y1: 11 }),
@@ -166,11 +172,11 @@ export const PLAZA = {
     box(SPOTS.truck, -2.5, 2.9, -1.05, 1.05, { y1: 3.1 }),
     box(MUSEUM, -3.1, 3.1, -3.1, 3.1, { y1: 5 }), box(MUSEUM, -2.3, 2.4, -2, 1.9, { y0: 5, y1: 8.6 }), box(MUSEUM, 3.1, 4.9, 0.7, 3.5, { y1: 4.9 }), // 🏛️ 역사관
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35, { y1: 3.3 }), // 낚시 게시판 (계단 가는 길 옆)
-    flat(-7.5, -0.5, -28.5, -19.5), flat(10, 16, -24, -16), flat(-34, -30, -27, -21), // 본관 검은 돌 기둥
+    ...[flat(-7.5, -0.5, -28.5, -19.5), flat(10, 16, -24, -16), flat(-34, -30, -27, -21), ...(ISLE ? [flat(31.5, 36.5, -24, -16)] : [])].map(inHall), // 본관 검은 돌 기둥
     { ...flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2), y0: PIER.y, y1: PIER.y + 4.3 }, // 횟집 (낚시 14장 1b, 지붕 위 초밥까지)
     box(PARKING, -7.6, 8.6, -5.4, 3.3, { y1: 9.5 }), // 🚗 2층 주차 빌딩 (광장 서쪽 밖, commute.md 3장)
     ...ISLAND_CAM,
-    { ...flat(-36.3, 8.3, -30.3, -16.7), y0: 12.6, y1: 26.5 }, { ...flat(-0.3, 40.3, -25.3, -14.2), y0: 8.1, y1: 19.5 }, // 유리 막대 ①·②
+    ...[{ ...flat(-36.3, 8.3, -30.3, -16.7), y0: 12.6, y1: 26.5 }, { ...flat(-0.3, 40.3, -25.3, -14.2), y0: 8.1, y1: 19.5 }].map(inHall), // 유리 막대 ①·②
   ],
   // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plazaView.js pick → ui/plaza.js onSpot
   spots: [
@@ -247,7 +253,7 @@ export function lightMat(mt) {
 }
 
 export function buildPlaza() {
-  const c = buildCampus({ game: true });
+  const c = ISLE ? buildIsleCampus() : buildCampus({ game: true });
   const root = c.root;
   // 탁구대 4대 (사람 대결용 3대 + 김제빵 탁구대). 움직이지 않으니 합친다. 이름표·자리 칸·상태 표지판·김제빵은 src/plazaView.js
   for (const t of PLAZA.tables) root.add(plazaTable(t, 0x2a5db0));
@@ -295,6 +301,7 @@ export function buildPlaza() {
     a.glow = [...glow]; a.nightFx = fx; a.lamps = lamps;
   };
   a.relink();
+  if (c.after) a.after = c.after; // 🏗️ 새 섬: 합친 뒤 지붕 눈 (scene.js)
   a.ready = fillProps(root, props, lightMat).then(() => a.relink()).catch((e) => console.warn('[광장 소품 모델]', e));
   return a;
 }

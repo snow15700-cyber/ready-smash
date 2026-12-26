@@ -55,7 +55,7 @@ const ACT_THEMES = [
   },
 ];
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
-export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
+export const waterY = (x, z, t) => seaHeight(x, z - Z0, t, 1) - SEA_Y;
 
 export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
   renderer.shadowMap.enabled = true;

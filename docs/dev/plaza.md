@@ -34,7 +34,7 @@
 `src/arena-plaza.js`(광장 자리·걷기 막기 `PLAZA`) · `src/plazaView.js`(3D 뷰·걷기·카메라·클릭) · `src/ui/plaza.js`(채널·채팅·자리·화면 흐름) · `src/campusLayout.js`(모든 자리) · `src/campusBuild.js buildCampus`(실제 광장 3D 빌드) · `src/plazaSky.js`·`plazaLook.js`(하늘·분위기) · `src/ui/plazaBubble.js`(관전 거품) · `ui/plazaCall.js`(구해요·초대·사람 목록·김제빵 부르기) · `ui/plazaWinCam.js`(창 카메라) · `ui/plazaGacha.js`(뽑기 연출) · `src/games/props/`(물건). 디버그 `window.__smash.plaza`.
 
 ## 12. 남은 일
-- **🏗️ 새 광장 섬**(광장 + 서쪽 섬 → 하나의 섬): 배치 '안쪽 바다 마을' 사용자 확정(12/26), 시안 `/island-mock.html` → `plaza/redesign.md`. 실제 광장에는 아직 안 넣음.
+- **🏗️ 새 광장 섬**(광장 + 서쪽 섬 → 하나의 섬): 배치 '안쪽 바다 마을' 사용자 확정(12/26), 시안 `/island-mock.html` → `plaza/redesign.md`. 옛 광장을 완전히 대신함(다음 업데이트에 한꺼번에). 실제 게임에 숨겨 넣음 → `?isle=1`.
 - **⛰️ 북서쪽 다듬기**(12/25 사용자 요청, 단계마다 멈추고 테스트):
   - ① 땅 채우기 ✅ test(사용자 테스트 전) — 서쪽·동쪽 절벽(바위 + 돌 축대 + 울타리)을 북쪽 끝까지 잇고 본관 뒤 북쪽 면도 채움(`campusPier.js`, 북쪽 절반 = `northShore` 덩어리) · 북서쪽 돌기둥 둘레 돌바닥.
   - ② 축구장·길 ✅ test(사용자 테스트 전) — 축구장(`campusPitch.js`, 자리 = `campusLayout.js PITCH·GOAL`)을 9×20 → 8.3×16.6m로 줄여 둘레길·랜턴이 선 밖에 · 골대 2개(걷기 막음)·골문 앞 선 · 안에 있던 나무 3그루는 `PITCH_TREES`(벤치 뒤 2·북서쪽 1) · 둘레길 이음매 틈 · 섬 다리는 양 끝 돌 턱에서 돌길이 끝남.

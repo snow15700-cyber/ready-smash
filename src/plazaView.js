@@ -89,6 +89,7 @@ const insideOb = (o, p, pad) => {
 export function clipWalk(from, to) {
   const P = PLAZA;
   const tx = clampN(to[0], P.minX, P.maxX), tz = clampN(to[1], P.minZ, P.maxZ);
+  if (P.nav) return P.nav.clip(from, [tx, tz]); // 🏗️ 새 광장 섬 (games/island/nav.js)
   const dx = tx - from[0], dz = tz - from[1];
   let best = 1;
   const east = from[0] > -37 && tx > -37; // 🏝️ 섬 쪽 막기(o.west)는 광장 안 걸음과 상관없음
@@ -117,7 +118,7 @@ function clear(a, b, obs = obstacles()) {
   return Math.hypot(a[0] + dx * best - b[0], a[1] + dz * best - b[1]) < 1e-3;
 }
 const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const inside = (p) => obstacles().some((o) => insideOb(o, p, 0.36));
+const inside = (p) => (PLAZA.nav ? PLAZA.nav.solid(p[0], p[1]) : obstacles().some((o) => insideOb(o, p, 0.36)));
 // 돌아갈 모서리: 네모는 네 귀퉁이, 동그라미는 둘레 10곳 (조금 떨어져서)
 function cornersOf(o, pad) {
   if (o.r != null) {
@@ -131,6 +132,7 @@ function cornersOf(o, pad) {
 export function planWalk(from, to) {
   const P = PLAZA;
   let end = [clampN(to[0], P.minX, P.maxX), clampN(to[1], P.minZ, P.maxZ)];
+  if (P.nav) return P.nav.plan(from, end); // 🏗️ 새 광장 섬 (games/island/nav.js)
   if (P.snapEnd) end = P.snapEnd(end); // 🏝️ 섬 둘레 바다를 누르면 가까운 땅(섬·해안)으로
   // 높이가 다른 곳(광장 ↔ 전망대 밑 낚시 판)은 돌계단으로 (fishing.md 12장): 계단 입구 → 계단 → 그다음 평소처럼. 계단은 데크 양옆 2개 → 가까운 쪽
   const SS = P.stairs ? [].concat(P.stairs) : [];
@@ -444,7 +446,7 @@ export function createPlazaView(world, handlers) {
   // 화면 좌표 → 광장 (가게면 그 가게, 아니면 바닥 점)
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hitP = new THREE.Vector3();
   // 바닥 클릭: 높이가 다른 바닥(데크 0.25 · 계단 · 낚시 판 −4.35)을 광선이 처음 만나는 곳 — 높이 0 평면만 보면 낚시 판을 누를 때 그 위 빈 공중이 눌림
-  const H_MIN = Math.min(0, PLAZA.floorMin ?? 0) - 0.1, H_MAX = 0.75; // 가장 낮은 바닥(낚시 판) ~ 연못 다리 꼭대기보다 조금 위
+  const H_MIN = Math.min(0, PLAZA.floorMin ?? 0) - 0.1, H_MAX = PLAZA.hTop ?? 0.75; // 가장 낮은 바닥(낚시 판) ~ 연못 다리 꼭대기보다 조금 위
   function groundHit(r, out) {
     const H = PLAZA.heightAt || (() => 0), o = r.origin, d = r.direction;
     if (d.y > -1e-4) return false;

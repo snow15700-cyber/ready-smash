@@ -31,13 +31,13 @@ export function buildShowPads(root) {
   });
   // 빨간 공구함 (서랍 4칸 + 바퀴) · 쌓은 타이어 · 기대 둔 타이어
   const red = std(0xd03a34, { roughness: 0.5 }), redDk = std(0xb02c2a, { roughness: 0.5 }), chrome = std(0xe4eaf2, { roughness: 0.35 }), rubber = std(0x3b414d, { roughness: 0.9 });
-  const box = new THREE.Group(); box.position.set(-53.05, 0.04, -8.75); box.rotation.y = Math.PI / 2 - 0.3; g.add(box);
+  const box = new THREE.Group(); box.position.set(S.x + 1.55, 0.04, S.z - 3.75); box.rotation.y = Math.PI / 2 - 0.3; g.add(box);
   addBox(box, 0.8, 0.62, 0.44, red, 0, 0.38, 0).castShadow = true;
   for (let i = 0; i < 4; i++) { addBox(box, 0.7, 0.11, 0.03, redDk, 0, 0.16 + i * 0.14, 0.23); addBox(box, 0.42, 0.022, 0.03, chrome, 0, 0.18 + i * 0.14, 0.25); }
   addBox(box, 0.34, 0.03, 0.05, chrome, -0.12, 0.71, 0.04).rotation.y = 0.45;
   for (const x of [-0.3, 0.3]) for (const z of [-0.14, 0.14]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10), rubber); w.rotation.z = Math.PI / 2; w.position.set(x, 0.05, z); box.add(w); }
   const tyre = new THREE.TorusGeometry(0.27, 0.115, 8, 18);
-  for (let i = 0; i < 3; i++) add(tyre, rubber, -53.3, 0.15 + i * 0.22, -7.95, i === 2).rotation.x = Math.PI / 2;
-  const lean = add(tyre, rubber, -52.75, 0.4, -7.85); lean.rotation.set(-0.3, 1.1, 0);
+  for (let i = 0; i < 3; i++) add(tyre, rubber, S.x + 1.3, 0.15 + i * 0.22, S.z - 2.95, i === 2).rotation.x = Math.PI / 2;
+  const lean = add(tyre, rubber, S.x + 1.85, 0.4, S.z - 2.85); lean.rotation.set(-0.3, 1.1, 0);
   return g;
 }

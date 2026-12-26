@@ -18,6 +18,8 @@ import { buildFurnitureShop, buildRealEstate } from '../home/plazaBuildings.js';
 import { buildShowPads } from '../carup/plazaStage.js';
 import { makeFishingBoat } from '../bigfish/boat.js';
 import { buildXmasCozy, CAMPFIRE } from '../../xmas/cozy.js';
+import { SEASON_WINTER } from '../../xmas/flag.js';
+import { ISLE_SNOW } from './snowMap.js';
 import { SEA } from './layouts.js';
 
 // 바닥 반 크기 [x, z] (나무·가로등·걷기가 피하는 자리) · tall = 이름표 높이 · shop = 앞을 나무로 안 가림
@@ -44,15 +46,16 @@ function pier(anim) { // 선착장·횟집·등대·고양이 쉼터: 지금 모
   g.position.y = SEA - SEA_Y; return g;
 }
 
-export function buildReal(L, land, winter) {
-  const root = new THREE.Group(), anim = [], rnd = seeded(2511); root.name = 'real';
+export function buildReal(L, land, winter, game = null) {
+  const root = new THREE.Group(), anim = game?.anim || [], rnd = seeded(2511); root.name = 'real';
   const bare = new THREE.Group(); bare.name = 'bare'; // 눈이 안 쌓이는 것 (치우고 쓰는 탁구대·축구장·배)
   const put = (o, x, z, yaw = 0, y = land.Y(x, z), to = root) => { const g = new THREE.Group(); g.add(o); g.position.set(x, y + 0.02, z); g.rotation.y = yaw; to.add(g); return g; };
-  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z));
-  put(mainHall(rnd), L.hall[0], L.hall[1], 0, L.hall[2]); put(fountain(anim), L.plaza[0], L.plaza[1]);
-  L.tables.forEach(([x, z]) => put(plazaTable({ x: 0, z: 0 }, 0x2a5db0), x, z, 0, land.Y(x, z), bare)); put(plazaTable({ x: 0, z: 0 }, 0x2f8a4e), ...L.kim, 0, land.Y(...L.kim), bare);
-  put(at0(buildPitch(), (PITCH.x0 + PITCH.x1) / 2, 0, (PITCH.z0 + PITCH.z1) / 2), L.pitch[0], L.pitch[1], (L.pitch[2] * Math.PI) / 180, land.Y(L.pitch[0], L.pitch[1]) + 0.06, bare);
-  put(at0(buildXmasCozy(anim), CAMPFIRE.x, 0, CAMPFIRE.z), ...L.fire); put(deck(DECK.z1 - DECK.z0), SPOTS.deck.x, SPOTS.deck.z); root.add(pier(anim));
+  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (game && k === 'carshow') buildShowPads(root); else put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z));
+  put(mainHall(rnd), L.hall[0], L.hall[1], 0, L.hall[2]); if (!game?.noFountain) put(fountain(anim), L.plaza[0], L.plaza[1]);
+  if (!game) L.tables.forEach(([x, z]) => put(plazaTable({ x: 0, z: 0 }, 0x2a5db0), x, z, 0, land.Y(x, z), bare)); if (!game) put(plazaTable({ x: 0, z: 0 }, 0x2f8a4e), ...L.kim, 0, land.Y(...L.kim), bare); // 실제 광장 탁구대는 arena-plaza.js
+  put(at0(buildPitch(), (PITCH.x0 + PITCH.x1) / 2, 0, (PITCH.z0 + PITCH.z1) / 2), L.pitch[0], L.pitch[1], (L.pitch[2] * Math.PI) / 180, land.Y(L.pitch[0], L.pitch[1]) + 0.06, game ? root : bare);
+  if (!game || SEASON_WINTER) put(at0(buildXmasCozy(anim), CAMPFIRE.x, 0, CAMPFIRE.z), ...L.fire); put(deck(DECK.z1 - DECK.z0), SPOTS.deck.x, SPOTS.deck.z); root.add(pier(anim));
+  if (game) return { root, U: ISLE_SNOW }; // 재질·합치기·소품·눈은 광장 쪽에서 (arena-plaza.js · scene.js · plazaLook.js)
   const fb = makeFishingBoat().boat; put(fb, BF_BOAT.x, BF_BOAT.z, BF_BOAT.yaw, SEA, bare);
   const all = new THREE.Group(); all.add(root, bare);
   all.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.material = Array.isArray(o.material) ? o.material.map(lightMat) : lightMat(o.material); if (o.isMesh && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent) o.receiveShadow = true; });
@@ -60,7 +63,7 @@ export function buildReal(L, land, winter) {
   const props = new THREE.Group(); root.add(props); const tick = (t, cam) => { const c = cam?.isCamera ? cam : null; for (const f of anim) f(t, c); };
   const ready = fillProps(root, props, lightMat).then(() => link()).catch((e) => console.warn('[섬 소품]', e));
   bakeArena({ root, tick }, 'island'); bakeArena({ root: bare }, null);
-  let glow = [], fx = [], now = 0; const U = { snowMap: { value: null }, snowBox: { value: new THREE.Vector4() }, snowY: { value: new THREE.Vector2() }, snowK: { value: 0 } };
+  let glow = [], fx = [], now = 0; const U = ISLE_SNOW;
   bare.traverse((o) => { o.userData.bare = true; if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); });
   function link() { const G = new Set(); fx = []; all.traverse((o) => { for (const m of [].concat(o.material || [])) { if (m.userData?.glow || m.userData?.glowBase != null) G.add(m); if (winter && !o.userData.bare) snowy(m, U); } if (o.userData.nightFx) fx.push(o.userData.nightFx); }); glow = [...G]; night(now); }
   function night(k) { now = k; for (const m of glow) m.emissiveIntensity = m.userData.glow ? m.userData.glow[0] + (m.userData.glow[1] - m.userData.glow[0]) * k : m.userData.glowBase + k * 1.1; for (const f of fx) f(k); }
@@ -82,9 +85,15 @@ function snowy(m, U) {
       if (snowK > 0. && vSN > .45 && vSW.y > -.9) { vec2 q = (vSW.xz - snowBox.xy) / snowBox.zw; float top = snowY.x - texture2D(snowMap, vec2(q.x, 1. - q.y)).r * snowY.y; float on = smoothstep(.34, .14, top - vSW.y) * smoothstep(.45, .72, vSN); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, .97, 1.), on * .93 * snowK); }`);
   }; m.customProgramCacheKey = () => 'islandSnow'; m.needsUpdate = true;
 }
-export function bakeSnow(ren, scene, real) {
-  const X = 74, Z0 = -66, Z1 = 72, TOP = 40, D = 50, rt = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) }), c = new THREE.OrthographicCamera(-X, X, (Z1 - Z0) / 2, -(Z1 - Z0) / 2, 0, D);
+// hide = [[x, z, 폭, 깊이]] 눈이 안 쌓일 네모 (찍을 때만 하늘에 가림판)
+let snowRT = null;
+export function bakeSnow(ren, scene, real, hide = []) {
+  const X = 74, Z0 = -66, Z1 = 72, TOP = 40, D = 50, rt = (snowRT ||= new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) })), c = new THREE.OrthographicCamera(-X, X, (Z1 - Z0) / 2, -(Z1 - Z0) / 2, 0, D);
   c.position.set(0, TOP, (Z0 + Z1) / 2); c.up.set(0, 0, -1); c.lookAt(0, 0, (Z0 + Z1) / 2); const hid = []; scene.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite || (o.isMesh && [].concat(o.material).some((m) => m.transparent)))) { hid.push(o); o.visible = false; } });
-  const far = scene.fog; scene.fog = null; const bg = scene.background; scene.background = null; ren.setRenderTarget(rt); ren.clear(); ren.render(scene, c); ren.setRenderTarget(null); scene.fog = far; scene.background = bg; hid.forEach((o) => { o.visible = true; });
+  // 색은 필요 없으니 가벼운 재질 하나로 (진짜 재질로 찍으면 빛 없는 셰이더를 전부 새로 준비하느라 멈칫함)
+  const S = new THREE.Scene(), up = scene.parent, plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); S.overrideMaterial = plain;
+  const cover = hide.map(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), plain); m.position.set(x, 36, z); S.add(m); return m; });
+  const vis = scene.visible, auto = ren.shadowMap.autoUpdate, need = ren.shadowMap.needsUpdate; ren.shadowMap.autoUpdate = ren.shadowMap.needsUpdate = false; if (scene.isScene) { S.children.push(...scene.children); } else { scene.visible = true; S.children.push(scene); } S.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(true); cover.forEach((m) => m.updateMatrixWorld()); void up;
+  const prev = ren.getRenderTarget(); ren.setRenderTarget(rt); ren.clear(); ren.render(S, c); ren.setRenderTarget(prev); S.children.length = 0; scene.visible = vis; ren.shadowMap.autoUpdate = auto; ren.shadowMap.needsUpdate = need; cover.forEach((m) => m.geometry.dispose()); hid.forEach((o) => { o.visible = true; });
   real.U.snowMap.value = rt.depthTexture; real.U.snowBox.value.set(-X, Z0, X * 2, Z1 - Z0); real.U.snowY.value.set(TOP, D); real.U.snowK.value = 1;
 }

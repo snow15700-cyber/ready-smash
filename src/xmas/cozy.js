@@ -2,6 +2,8 @@
 // - 푸드트럭 메뉴 표시 이름·카드 그림만 연말 한정 스킨으로 교체 (서버 코인·버프 규칙 rules.js는 100% 동일!)
 // - 트리 남동쪽 여유 공간(9.5, 6.8)에 따뜻한 모닥불 + 둘러앉는 벤치 2개 배치 (plazaProps.js SEATS 앉기 연동)
 // - 노트북 저사양: PointLight 0개 · 돌/장작 InstancedMesh · userData.glow + 바닥 빛 웅덩이 · castShadow = false
+import { ISLE } from '../games/island/flag.js';
+import { LAYOUT } from '../games/island/layouts.js';
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../arena-kit.js';
 
@@ -106,13 +108,13 @@ export function drawXmasFood(x, id, cx, cy, s) {
 }
 
 // ── 2) 🔥 모닥불 쉼터 배치 (트리 남동쪽 여유 공간, 길/게시판/탁구대/트럭과 겹침 없음) ──
-export const CAMPFIRE = { x: 9.5, z: 6.8 };
+export const CAMPFIRE = ISLE ? { x: LAYOUT.fire[0], z: LAYOUT.fire[1] } : { x: 9.5, z: 6.8 };
 const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z)); // 캐릭터 앞 = -z
 
 // 모닥불 북서·북동쪽에 마주 보고 둘러앉는 벤치 2개 (남쪽 카메라에서 불꽃과 앉은 얼굴이 다 잘 보임)
 export const CAMPFIRE_BENCHES = [
-  { x: 7.95, z: 5.25, group: 'xcamp0' },
-  { x: 11.05, z: 5.25, group: 'xcamp1' },
+  { x: CAMPFIRE.x - 1.55, z: CAMPFIRE.z - 1.55, group: 'xcamp0' },
+  { x: CAMPFIRE.x + 1.55, z: CAMPFIRE.z - 1.55, group: 'xcamp1' },
 ].map((b) => {
   const yaw = yawTo(b.x, b.z, CAMPFIRE.x, CAMPFIRE.z);
   return { ...b, yaw };
@@ -140,7 +142,7 @@ export const CAMPFIRE_SEATS = (() => {
 // arena-plaza.js PLAZA.blocks에 추가할 충돌 (모닥불 원 1개 + 벤치 2개)
 export const CAMPFIRE_BLOCKS = [
   { x: CAMPFIRE.x, z: CAMPFIRE.z, r: 1.05 },
-  ...CAMPFIRE_BENCHES.map((b) => ({ x: b.x, z: b.z, r: 0.72 })),
+  ...CAMPFIRE_BENCHES.map((b) => (ISLE ? { x: b.x, z: b.z, yaw: b.yaw, x0: -0.92, x1: 0.92, z0: -0.12, z1: 0.36 } : { x: b.x, z: b.z, r: 0.72 })),
 ];
 
 let FIRE_GLOW_TEX = null;

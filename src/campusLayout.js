@@ -1,37 +1,44 @@
 // 광장 '경주캠퍼스 느낌' 배치 (docs/dev/plaza.md 20장) — 시안(campus.html)과 실제 광장(arena-plaza.js)이 같이 쓰는 자리.
 // 위가 북쪽(−z). 단위 m. yaw = 그 물건 그룹의 rotation.y (그룹의 +z가 앞)
-export const FOUNTAIN = [0, 2];
+// 🏗️ ISLE = 새 광장 섬(docs/dev/plaza/redesign.md, 숫자 = games/island/layouts.js). 이 파일 숫자를 쓰는 것은 모두 같이 옮겨 감
+import { ISLE } from './games/island/flag.js';
+import { LAYOUT as IL, SEA as ISLE_SEA } from './games/island/layouts.js';
+import { groundY } from './games/island/ground.js';
+const pick = (now, isle) => (ISLE ? isle : now);
+const put = (k) => { const [x, z, tx, tz] = IL.put[k]; return { x, z, yaw: Math.atan2(tx - x, tz - z) }; }; // 새 섬 건물 자리 + 바라보는 쪽
+export const HALL = pick([0, 0, 0], IL.hall); // 본관 묶음(본관·아래 연못)을 옮긴 만큼 [x, z, 높이]
+export const FOUNTAIN = pick([0, 2], IL.plaza.slice(0, 2));
 // 구역 (plaza.md 8장, 11/28 사용자 확정 '마주 보는 골목'): 북쪽 가운데 🏆 명예의 전당(본관 앞, 혼자) · 서쪽 🛍️ 상점 골목
 // (서쪽 줄 뽑기방·빵집 ↔ 동쪽 줄 옷장, 골목 남쪽 끝 김제빵 탁구대) · 남쪽 🏓 경기 구역 · 동쪽 ☕ 쉼터(시계탑·푸드트럭) · 분수에서 각 구역으로 돌길
 const E = Math.PI / 2, W = -Math.PI / 2; // 앞(문)이 동쪽 · 서쪽
 export const SHOP_SPOTS = [
-  { id: 'shop', name: '🛒 상점', x: -18.5, z: -6.5, yaw: E }, // 뽑기방 (골목 서쪽 줄)
-  { id: 'closet', name: '👕 꾸미기', x: -7.6, z: -5.8, yaw: W }, // 옷장 (골목 동쪽 줄, 뽑기방과 마주 봄)
-  { id: 'rank', name: '🏆 랭킹', x: 0, z: -7.5, yaw: 0 }, // 명예의 전당 (본관 앞 가운데, 분수를 봄)
+  { id: 'shop', name: '🛒 상점', ...pick({ x: -18.5, z: -6.5, yaw: E }, put('gacha')) }, // 뽑기방 (골목 서쪽 줄)
+  { id: 'closet', name: '👕 꾸미기', ...pick({ x: -7.6, z: -5.8, yaw: W }, put('closet')) }, // 옷장 (골목 동쪽 줄, 뽑기방과 마주 봄)
+  { id: 'rank', name: '🏆 랭킹', ...pick({ x: 0, z: -7.5, yaw: 0 }, put('fame')) }, // 명예의 전당 (본관 앞 가운데, 분수를 봄)
 ];
 export const SPOTS = {
-  clock: { x: 13.5, z: -6.5, yaw: -0.5 },
-  board: { x: 5, z: 9.6, yaw: -0.35 },
-  bakery: { x: -18.5, z: 0.6, yaw: E }, // 골목 서쪽 줄 (뽑기방 남쪽)
-  photo: { x: 5, z: 24, yaw: -0.5 }, // 경기 구역 사이 빈 곳 (불꽃 원 밖)
-  truck: { x: 18.6, z: 4.2, yaw: W }, // 동쪽 쉼터 (시계탑 아래)
-  vending: { x: 20.6, z: 27, yaw: -Math.PI / 2 },
+  clock: pick({ x: 13.5, z: -6.5, yaw: -0.5 }, put('clock')),
+  board: pick({ x: 5, z: 9.6, yaw: -0.35 }, put('board')),
+  bakery: pick({ x: -18.5, z: 0.6, yaw: E }, put('bakery')), // 골목 서쪽 줄 (뽑기방 남쪽)
+  photo: pick({ x: 5, z: 24, yaw: -0.5 }, put('photo')), // 경기 구역 사이 빈 곳 (불꽃 원 밖)
+  truck: pick({ x: 18.6, z: 4.2, yaw: W }, put('truck')), // 동쪽 쉼터 (시계탑 아래)
+  vending: pick({ x: 20.6, z: 27, yaw: -Math.PI / 2 }, put('vending')),
   deck: { x: 11, z: 35.65, yaw: 0 }, // 절벽 끝까지 (낚시 12장: 광장 끝 z 32.3 ~ 절벽 39)
-  fishBoard: { x: -2.6, z: 35.4, yaw: Math.PI }, // 낚시 게시판: 서쪽 계단으로 가는 길 바로 서쪽 잔디, 광장 쪽(북쪽)을 봄 (12/1 사용자: 90도 돌려 광장을 보게 — 길을 안 막게 서쪽으로 조금) (11/26 사용자: 전망대·계단 옆, 광장 게시판과 같은 모양)
+  fishBoard: pick({ x: -2.6, z: 35.4, yaw: Math.PI }, put('fishBoard')), // 낚시 게시판: 서쪽 계단으로 가는 길 바로 서쪽 잔디, 광장 쪽(북쪽)을 봄 (12/1 사용자: 90도 돌려 광장을 보게 — 길을 안 막게 서쪽으로 조금) (11/26 사용자: 전망대·계단 옆, 광장 게시판과 같은 모양)
 };
 // 탁구대: 사람 대결 1·2·3번 + 김제빵 (사용자 확정 11/28: 분수 남쪽 경기 구역. 3번은 불꽃 원이 낚시터 서쪽 계단 길(x 0.5~3.7)에 안 닿게 왼쪽으로.
 // 김제빵 탁구대는 빵집과 같이 상점 골목 남쪽 끝)
-export const TABLE_SPOTS = [[-14, 15], [14, 15], [-7, 28.5]];
-export const KIM_SPOT = [-13.2, 7.2];
+export const TABLE_SPOTS = pick([[-14, 15], [14, 15], [-7, 28.5]], IL.tables);
+export const KIM_SPOT = pick([-13.2, 7.2], IL.kim);
 // 🧱 빈 곳 네모 화강석 화분 4개 (xmas.md 8-4 ⑤, 12/12 사용자 확정 A — 걷기 막기: arena-plaza.js blocks, 불꽃 원 밖)
-export const PLANTERS = [[-4, 13], [4, 13], [-3.5, 22.5], [8.5, 21]];
-export const SPAWN = [0, 10.5];
+export const PLANTERS = pick([[-4, 13], [4, 13], [-3.5, 22.5], [8.5, 21]], []);
+export const SPAWN = pick([0, 10.5], IL.spawn.slice(0, 2));
 // 🚗 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장 — 사용자 확정 11/29 ③ 2층 주차 빌딩): 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞).
 // 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
-export const PARKING = { x: -28.6, z: 25, yaw: Math.PI / 2, w: 16, d: 11.5, gate: [-21.1, 23.3] };
+export const PARKING = { ...pick({ x: -28.6, z: 25, gate: [-21.1, 23.3] }, { x: IL.put.parking[0], z: IL.put.parking[1], gate: [IL.put.parking[0] + 7.5, IL.put.parking[1] - 1.7] }), yaw: Math.PI / 2, w: 16, d: 11.5 };
 // 네모 잔디밭 [x0, z0, x1, z1] · 분수에서 뻗는 길(색 다른 돌, 보기만 — 걷기는 그대로) [x0, z0, x1, z1]
 // 🏛️ 역사관 (docs/dev/museum.md, 12/26 사용자 확정 자리: 시계탑 뒤 쉼터). 문 = 남쪽(+z) · 차고 = 서쪽 · 바깥 계단 = 동쪽. 안쪽 좌표: 문턱 [0.35, 2.8] · yard = 둘레 땅
-export const MUSEUM = { x: 20.45, z: -5.5, yaw: 0, door: [0.35, 2.8], front: [0.35, 4.75], yard: [-3.95, 5.8, -4.2, 4.6] };
+export const MUSEUM = { ...pick({ x: 20.45, z: -5.5, yaw: 0 }, put('museum')), door: [0.35, 2.8], front: [0.35, 4.75], yard: [-3.95, 5.8, -4.2, 4.6] };
 export const inMuseumYard = (x, z) => x > MUSEUM.x + MUSEUM.yard[0] && x < MUSEUM.x + MUSEUM.yard[1] && z > MUSEUM.z + MUSEUM.yard[2] && z < MUSEUM.z + MUSEUM.yard[3];
 export const LAWNS = [[-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
 export const PATHS = [
@@ -51,23 +58,28 @@ export const TRAIL = [
   [-27.2, 35.2], [-34.4, 33.2], [-36.6, 24], [-36.2, 14], [-35.4, 4], [-34.6, -5],
 ];
 // ⚽ 서쪽 축구장 (12/25: 둘레길·랜턴이 선 안으로 안 들어오게 줄여서 안쪽으로 — 길 가운데에서 1.8m 넘게 떨어짐). line = 풀밭 끝 → 흰 선
-export const PITCH = { x0: -32.2, x1: -23.9, z0: -10.9, z1: 5.7, line: 0.25 };
+export const PITCH = { ...pick({ x0: -32.2, x1: -23.9, z0: -10.9, z1: 5.7 }, { x0: IL.pitch[0] - 4.15, x1: IL.pitch[0] + 4.15, z0: IL.pitch[1] - 8.3, z1: IL.pitch[1] + 8.3 }), line: 0.25 };
 export const GOAL = { w: 3, h: 1.7, d: 0.9 }; // 골대 (남·북 선 가운데, 그물은 선 바깥쪽)
 export const PITCH_TREES = [[-28.2, 12.6], [-32.2, 12.4], [-36.9, -13.8]]; // 축구장 안에 있던 나무 3그루의 새 자리 (벤치 뒤 2 · 북서쪽 잔디 1)
 // 🌿 본관 아래 연못 정원 (campusUnder.js, 12/25 사용자 확정). x·z = 나무다리 가운데(남북으로 놓임), dx = 연못이 다리에서 옆으로 비킨 만큼
-export const POND = { x: -18.2, z: -23.6, dx: -0.35, L: 6.6, w: 1.7, h: 0.62 };
-export const POND_BENCHES = [{ x: -25.1, z: -24.2, yaw: -Math.PI / 2 }, { x: -11.1, z: -23.2, yaw: Math.PI / 2 }]; // 둘 다 연못을 봄
+export const POND0 = { x: -18.2, z: -23.6, dx: -0.35, L: 6.6, w: 1.7, h: 0.62 }; // 본관 묶음 안 자리 (campusUnder.js가 짓는 자리)
+export const POND = { ...POND0, x: POND0.x + HALL[0], z: POND0.z + HALL[1] };
+export const POND_BENCHES0 = [{ x: -25.1, z: -24.2, yaw: -Math.PI / 2 }, { x: -11.1, z: -23.2, yaw: Math.PI / 2 }];
+export const POND_BENCHES = POND_BENCHES0.map((b) => ({ ...b, x: b.x + HALL[0], z: b.z + HALL[1] })); // 둘 다 연못을 봄
 export const POND_MOUTHS = [[-19.0, -16.5], [-23.8, -16.5], [-12.1, -16.7]]; // 둘레길에서 정원으로 들어가는 길목 (연말 랜턴이 안 막게)
 export const POND_BLOCKS = [[-5.25, -3.7, -2.1, 2.1], [-3.7, -POND.w / 2, -3.3, 3.3], [POND.w / 2, 3.7, -3.3, 3.3], [3.7, 5.45, -2.1, 2.1]].map(([a, b, c, d]) => [POND.x + a, POND.x + b, POND.z + c, POND.z + d]); // 걷기 막기 (다리 폭만 비움)
-export const pondBridgeY = (z) => 0.065 + POND.h * Math.sin(Math.PI * Math.min(1, Math.max(0, (z - POND.z) / POND.L + 0.5))); // 다리 나무판 윗면
+export const pondBridgeY0 = (z) => 0.065 + POND0.h * Math.sin(Math.PI * Math.min(1, Math.max(0, (z - POND0.z) / POND0.L + 0.5)));
+export const pondBridgeY = (z) => HALL[2] + pondBridgeY0(z - HALL[1]); // 다리 나무판 윗면
 export const onPondBridge = (x, z) => Math.abs(x - POND.x) < POND.w / 2 && Math.abs(z - POND.z) < POND.L / 2;
 export const TRAIL_W = 2.2; // 길 폭 (어디나 같음 — 12/13 주차 빌딩 뒤도 넓힘)
 // 둘레길 벤치 3개 (yaw = 벤치 그룹 돌림, 앉으면 −z 쪽을 봄): 축구장 옆(축구장을 봄) · 동쪽 숲길(바다를 봄) · 남동쪽 바다 언덕(바다를 봄)
-export const TRAIL_BENCHES = [
+export const TRAIL_BENCHES = pick([
   { x: -30.8, z: 8.4, yaw: 0 },
   { x: 30, z: 9, yaw: -Math.PI / 2 },
   { x: 21.2, z: 37, yaw: Math.PI },
-];
+], IL.benches.slice(4));
+// 광장 가장자리 벤치 4개 (앉으면 −z 쪽을 봄)
+export const EDGE_BENCHES = pick([-1, 1].flatMap((sx) => [9, 20].map((z) => ({ x: sx * 21.6, z, yaw: (sx * Math.PI) / 2 }))), IL.benches.slice(0, 4));
 
 // 그룹 안(로컬) 점 → 광장 점. three.js rotation.y = yaw 와 같은 돌림
 export function toWorld(o, lx, lz) {
@@ -79,26 +91,29 @@ export function toWorld(o, lx, lz) {
 //   앞 판 34 × 7.5m(절벽에 붙음) + 양 끝에서 바다 쪽으로 뻗은 팔 2개(11m) — 팔 사이는 작은 항구(배), 팔 끝에 등대.
 //   앞 판 서쪽 계단 아래 🍣 횟집·📈 시세 칠판, 동쪽 계단 아래 🐾 고양이 쉼터.
 // 선착장 판·서는 곳은 서버(36_fish_pier_u.sql)·rules.js와 맞춰 둔 자리 — 옮기면 SQL도 같이.
-export const SEA_Y = -6;
+export const SEA_Y = pick(-6, ISLE_SEA);
+export const SEA_CALM = pick(1, 0.28); // 광장 물결 높이 배수 (새 섬은 물가가 가까워 낮게)
 // 🏝️ 서쪽 섬 (docs/dev/plaza.md 14장 — 12/15 사용자 확정: 땅 W-3 '작은 섬 + 나무 다리 2개' · 배치 L-3 '부동산이 가운데 + 앞마당')
 // 지금 서쪽 해안(CLIFF.x0)에서 폭 약 6m 바다 건너 모서리 둥근 네모 섬. 높이 0(광장과 같음). 🏠 내 집 건물 3채 자리(home.md 묶음 ③).
 // 걷기: arena-plaza.js PLAZA.minX = 섬 서쪽 끝 + 바다는 blocks(네모) · 둥근 모서리는 돌린 네모로 깎음
-export const ISLAND = { x0: -61, x1: -45, z0: -12, z1: 28, r: 5 };
+export const ISLAND = pick({ x0: -61, x1: -45, z0: -12, z1: 28, r: 5 }, { x0: IL.west, x1: -40, z0: -12, z1: 28, r: 5 }); // 새 섬에서는 x0(마을 다리가 붙는 서쪽 끝)만 씀
 // 나무 다리 2개: 섬 동쪽 끝(x1) ~ 서쪽 해안(CLIFF.x0), 폭 w(난간 포함)
 export const ISLAND_BRIDGES = [{ z: -2, w: 3.2 }, { z: 20.5, w: 3.2 }];
 // 건물 2채 (그룹 +z = 앞(문·진열창), yaw π/2 = 앞이 동쪽(광장 쪽)) — 모양은 src/games/home/plazaBuildings.js
-export const ISLAND_BUILDINGS = {
+export const ISLAND_BUILDINGS = ISLE ? { realestate: put('realestate'), furniture: put('furniture') } : {
   realestate: { x: -57.2, z: 9.6, yaw: Math.PI / 2 }, // 🏢 부동산: 섬 가운데, 앞마당 너머 광장을 봄(지붕 금 열쇠)
   furniture: { x: -56.4, z: 20.4, yaw: Math.PI / 2 }, // 🛋️ 가구점: 남쪽 다리 옆
 };
 // 🚗 강화 전시대 (carup.md 4-1, 12/25: 차고를 없앤 자리) — 가운데 둥근 자리(내 차·강화) + 뒤(서쪽)에 상위 3대. 차는 모두 동쪽(광장)을 봄
-export const ISLAND_SHOW = {
+const SHOW0 = {
   x: -54.6, z: -5, r: 2.05, h: 0.2, // 가운데 자리 (h = 윗면 높이)
   rear: [{ x: -58.35, z: -5, h: 0.3 }, { x: -58.35, z: -2.15, h: 0.2 }, { x: -58.35, z: -7.85, h: 0.2 }], // 1위(가운데) · 2위 · 3위
   pad: [3.1, 2.3], // 뒤 자리 크기 (앞뒤 x · 옆 z)
   floor: [-60, -52.35, -9.15, -0.75], // 바닥 네모 x0 x1 z0 z1
   front: [-51.4, -4.3], // 눌렀을 때 걸어가 서는 곳
 };
+const SD = pick([0, 0], [IL.put.carshow[0] + 56.175, IL.put.carshow[1] + 4.95]); // 통째로 옮긴 만큼 (바닥 가운데 기준, 차는 그대로 동쪽을 봄)
+export const ISLAND_SHOW = { ...SHOW0, x: SHOW0.x + SD[0], z: SHOW0.z + SD[1], rear: SHOW0.rear.map((r) => ({ ...r, x: r.x + SD[0], z: r.z + SD[1] })), floor: SHOW0.floor.map((v, i) => v + SD[i < 2 ? 0 : 1]), front: [SHOW0.front[0] + SD[0], SHOW0.front[1] + SD[1]] };
 export const ISLAND_YARD = [-52.6, 9.6, 3.4]; // 부동산 앞 둥근 마당 (x, z, 반지름)
 export function onIsland(x, z, m = 0) {
   const I = ISLAND, r = I.r;
@@ -151,8 +166,9 @@ export function heightAt(x, z) {
   if (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1) return DECK.h;
   const S = stairAt(x, z);
   if (S) return stairY(z, S);
-  if (z > CLIFF.face - 0.01) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
+  if (z > CLIFF.face - 0.01 && (!ISLE || (x > -34 && x < 32))) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
   if (onPondBridge(x, z)) return pondBridgeY(z); // 🌿 연못 정원 나무다리
+  if (ISLE) return groundY(x, z); // 🏗️ 새 섬: 언덕·모래사장·아치 다리
   if (x < CLIFF.x0 && (onIsland(x, z) || onIslandBridge(x, z))) return 0; // 🏝️ 서쪽 섬·나무 다리 (광장과 같은 높이)
   if (x < CLIFF.x0 || x > CLIFF.x1) return SEA_Y; // 서·동쪽 해안 바깥 바다
   return 0;

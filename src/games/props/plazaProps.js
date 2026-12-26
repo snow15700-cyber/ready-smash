@@ -8,7 +8,7 @@ import { uiScale } from '../../util.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
-import { PIER, SPOTS, POND_BENCHES, TRAIL_BENCHES, toWorld } from '../../campusLayout.js';
+import { EDGE_BENCHES, HALL, PIER, SPOTS, POND_BENCHES, TRAIL_BENCHES, toWorld } from '../../campusLayout.js';
 import { VEND_OUT } from '../../campusProps.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
@@ -33,11 +33,10 @@ for (const sx of [-1, 1]) {
   SEATS.push({ x, z, y: 0.505, yaw: yawTo(x, z, TABLE[0], TABLE[1]), stand: toWorld(T, -0.5 + sx * 1.5, 2.6), group: 'truck' });
 }
 // 🪑 광장 가장자리 벤치 4개 (campusBuild.js: x ±21.6, z 9·20, 돌림 ±π/2 → 앉으면 광장 쪽을 봄). 벤치마다 2자리. 걸어가는 곳은 광장 안쪽
-for (const sx of [-1, 1]) for (const bz of [9, 20]) {
-  const B = { x: sx * 21.6, z: bz, yaw: sx * Math.PI / 2 }; // 앉으면 광장 쪽을 봄
+for (const [n, B] of EDGE_BENCHES.entries()) {
   for (const lx of [-0.42, 0.42]) {
     const [x, z] = toWorld(B, lx, 0.05);
-    SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: [sx * 20.7, z], group: `b${sx}${bz}` });
+    SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.9), group: `b${n}` });
   }
 }
 // 🌊 전망대 데크 벤치 2개 (campusProps.js deck: 데크 안쪽 x ±5.2, z 0.4, 돌림 π → 바다를 봄). 데크 바닥 0.25m
@@ -68,7 +67,7 @@ for (const [n, B] of TRAIL_BENCHES.entries()) {
 // 🌿 본관 아래 연못 정원 벤치 2개 (campusLayout.js POND_BENCHES) — 맨 끝에 붙임(번호 보존)
 for (const [n, B] of POND_BENCHES.entries()) for (const lx of [-0.42, 0.42]) {
   const [x, z] = toWorld(B, lx, 0.05);
-  SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.95), group: `pd${n}` });
+  SEATS.push({ x, z, y: HALL[2] + BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.95), group: `pd${n}` });
 }
 
 // ── 내 상태 · 다른 사람 모습 ──

@@ -1,6 +1,7 @@
 // 🏛️ 광장 역사관 (docs/dev/museum.md): 건물을 누르거나 문 앞에서 E → 문이 열리고 걸어 들어감(village/doorCut.js) → 빛 → 안(museumView.js, 처음 갈 때 불러옴)
 //  · 안에 있는 동안 광장 3D는 쉼(main.js: body.cover-on, 09시와 같음). 남에게는 광장 칸 'mz' 하나만
 import * as THREE from 'three';
+import { ISLE } from '../island/flag.js';
 import { MUSEUM, SPOTS, toWorld } from '../../campusLayout.js';
 import { PLAZA } from '../../arena-plaza.js';
 import { myEquip } from '../../account.js';
@@ -11,7 +12,7 @@ import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import './museum.css';
 
-const DOOR = toWorld(MUSEUM, ...MUSEUM.door), FRONT = toWorld(MUSEUM, ...MUSEUM.front), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const DOOR = toWorld(MUSEUM, ...MUSEUM.door), PIN = toWorld(MUSEUM, MUSEUM.door[0] + 1.25, MUSEUM.door[1] + 0.3), FRONT = toWorld(MUSEUM, ...MUSEUM.front), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let libs = null, lib = null, view = null, cut = null, me = null, blob = null, scene3 = null, pin = null, near = false, light = null, no = 0; // no = 몇 번째 들어가기인가 (끊기면 +1)
 const load = () => (libs ||= Promise.all([import('./museumView.js'), import('../village/doorCut.js')]).then(([a, b]) => (lib = { ...a, ...b })).catch((e) => { libs = null; throw e; }));
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
@@ -28,12 +29,12 @@ const spot = () => ({ kind: 'muse', scene: plazaApi.view.root, x: DOOR[0], y: 0,
 function play(phase) { // phase 'go' = 들어감 · 'arrive' = 나옴
   const V = plazaApi.view, cam = world.camera, p = plazaApi.pos(), F = V.figs.get(plazaApi.myId?.()); actor();
   const door = (play.door ||= lib.createDoorCut({ ren: world.renderer, camera: cam }));
-  cut = { door, st: { x: p[0], z: p[1], yaw: phase === 'go' ? F?.yaw ?? 0 : Math.PI }, phase, pos: cam.position.clone(), look: V.camLook(), last: performance.now() };
+  cut = { door, st: { x: p[0], z: p[1], yaw: phase === 'go' ? F?.yaw ?? 0 : MUSEUM.yaw + Math.PI }, phase, pos: cam.position.clone(), look: V.camLook(), last: performance.now() };
   me.group.visible = blob.visible = true; document.body.classList.add('trip-on'); if (phase === 'go') V.setCamOff(true); plazaApi.sendInfo?.(); plazaApi.refresh?.();
   return door[phase](spot(), { light: (ms) => glow(true, ms) });
 }
 function stop(turned) { // 연출 치우기
-  if (!cut) return; cut.door.end(); cut = null; me.group.visible = blob.visible = false; const V = plazaApi.view, F = V.figs.get(plazaApi.myId?.()); if (turned && F) F.yaw = Math.PI; // 나온 뒤엔 바깥을 봄
+  if (!cut) return; cut.door.end(); cut = null; me.group.visible = blob.visible = false; const V = plazaApi.view, F = V.figs.get(plazaApi.myId?.()); if (turned && F) F.yaw = MUSEUM.yaw + Math.PI; // 나온 뒤엔 바깥을 봄
   V.setCamOff(false); document.body.classList.remove('trip-on'); plazaApi.refresh?.();
 }
 async function enter() {
@@ -47,7 +48,7 @@ async function inside(my) {
   await view.ready(); if (my !== no) return; view.start(); glow(false, 420);
 }
 async function outside() { // 문을 지나 광장으로
-  const my = ++no; close(); const V = plazaApi.view, F = V.figs.get(plazaApi.myId?.()); if (F) F.yaw = 0.5; V.resetCam(true); // 나온 뒤 화면: 트럭을 비켜 오른쪽 뒤에서 역사관을 봄
+  const my = ++no; close(); const V = plazaApi.view, F = V.figs.get(plazaApi.myId?.()); if (F) F.yaw = MUSEUM.yaw + 0.5; V.resetCam(true); // 나온 뒤 화면: 트럭을 비켜 오른쪽 뒤에서 역사관을 봄
   try { const q = play('arrive'); await wait(60); if (my !== no) return; glow(false, 380); await q; } catch (e) { console.warn('[역사관] 나오기', e); }
   if (my === no) { stop(true); glow(false); plazaApi.sendInfo?.(); }
 }
@@ -55,7 +56,8 @@ function close() { if (!view) return; view.dispose(); view = null; document.body
 function shut() { no++; stop(); close(); glow(false, 200); } // 바로 닫기 (빠른 매치 · 화면 바뀜)
 
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-function clearTruck(cam) { // 문 앞 왼쪽 푸드트럭 속으로 카메라가 지나가지 않게: 낮아질수록 트럭 오른쪽으로 비켜 감 (보는 곳은 그대로)
+function clearTruck(cam) { if (ISLE) return; // 새 섬에선 트럭이 멀리 있음
+  // 문 앞 왼쪽 푸드트럭 속으로 카메라가 지나가지 않게: 낮아질수록 트럭 오른쪽으로 비켜 감 (보는 곳은 그대로)
   const c = cam.position, k = ease((4.3 - c.y) / 0.9) * ease((c.z - 0.3) / 0.7), x = SPOTS.truck.x + 1.75; if (!k || c.x >= x) return;
   cam.getWorldDirection(v); const far = Math.max(1, (c.z - me.group.position.z) / Math.max(0.2, -v.z)); v.multiplyScalar(far).add(c); c.x += (x - c.x) * k; cam.lookAt(v);
 }
@@ -68,7 +70,7 @@ function frame(_, p) {
   }
   if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin mz-gate', innerHTML: `${IS_MOBILE ? '' : '<kbd>E</kbd>'}<span>역사관 들어가기</span>` }); pin.onclick = enter; document.body.append(pin); }
   near = d < 1.7 && free(); pin.classList.toggle('on', near); if (!near) return;
-  const s = Math.max(0.62, Math.min(1.4, innerWidth / 1600, innerHeight / 900)); pin.style.setProperty('--s', s.toFixed(3)); v.set(DOOR[0] + 1.25, 1.5, DOOR[1] + 0.3); V.root.localToWorld(v).project(world.camera);
+  const s = Math.max(0.62, Math.min(1.4, innerWidth / 1600, innerHeight / 900)); pin.style.setProperty('--s', s.toFixed(3)); v.set(PIN[0], 1.5, PIN[1]); V.root.localToWorld(v).project(world.camera);
   const x = v.z < 1 ? (v.x * 0.5 + 0.5) * innerWidth : innerWidth / 2, y = v.z < 1 ? (0.5 - v.y * 0.5) * innerHeight : innerHeight * 0.6; pin.style.transform = `translate(${Math.max(16, Math.min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${Math.max(120 * s, Math.min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
 }
 const v = new THREE.Vector3(), offPin = () => { near = false; pin?.classList.remove('on'); };

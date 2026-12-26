@@ -23,7 +23,7 @@ import { tellNews } from './news.js';
 import { DENT_DROP, ENHANCE_TABLE, PROTECT_MIN_LV } from './rules.js';
 
 const S = ISLAND_SHOW, IDS = CARUP_CARS.map((c) => c.id), YAW = Math.PI, ORDER = 40; // ORDER = 암전 판 그리는 순서 (이보다 뒤에 그린 것만 환함)
-const NEAR_X = -20, RANGE = [0, 18, 18, 30, 999]; // 이보다 서쪽에 오면 차를 세움 · 등급마다 암전이 닿는 거리(m) — 1~4강 없음 · 은 섬 · 금 다리 · 백금 광장 전체 (사용자 확정)
+const NEAR_X = S.x + 34.6, RANGE = [0, 18, 18, 30, 999]; // 이보다 서쪽에 오면 차를 세움 · 등급마다 암전이 닿는 거리(m) — 1~4강 없음 · 은 섬 · 금 다리 · 백금 광장 전체 (사용자 확정)
 const TOP_EVERY = 5 * 60e3;
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const V = () => new THREE.Vector3();

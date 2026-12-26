@@ -19,7 +19,7 @@ import { leaveCam } from './tripCam.js';
 import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, onNextDraw, snapCar } from './crossing.js';
 
 const K = PARK_K, G = ISLAND_SHOW, Z = FAR_ROAD.z, GATE_X = ISLAND.x0 + 0.4;
-const IN_X = G.x, IN_Z = G.z, DOOR_X = G.x + G.r, TURN_X = -52.8; // 전시대 가운데 차 자리 · 앞 끝(여기까지 바닥이 조금 높음) · 돌아 나가는 자리
+const IN_X = G.x, IN_Z = G.z, DOOR_X = G.x + G.r, TURN_X = G.x + 1.8, WX = ISLAND.x0; // 전시대 가운데 차 자리 · 앞 끝(여기까지 바닥이 조금 높음) · 돌아 나가는 자리
 const OUT_PATH = [[IN_X - 0.1, IN_Z - 1.2], [DOOR_X + 0.1, IN_Z - 1.1], [DOOR_X + 1.3, IN_Z - 0.5], [DOOR_X + 2.9, IN_Z + 2.3]]; // 내려서 걷는 길: 차 옆 → 전시대 앞 → 비켜난 곳
 // 돌아온 뒤 서는 곳 = 걸어 나온 끝 (광장 쪽을 봄). s = 차에서 앉았던 자리 (0 운전석, 1~ 친구 → 서로 안 겹치게 옆으로)
 const ASIDE = [[0, 0], [1.3, 0.5], [0.1, 1.4], [1.5, 1.9], [0.4, 2.8]], NEXT = 0.35; // NEXT = 앞사람 다음에 내리는 틈(초)
@@ -27,8 +27,8 @@ export const homeSpot = (s = 0) => { const a = ASIDE[s] || ASIDE[4]; return { p:
 const STEP = G.h - 0.05; // 전시대가 땅보다 높은 만큼
 const HOP = 0.38, WALK = 4.2; // 내리는 시간 · 걷는 빠르기
 const GO_IN = { v: 6, min: 0.4, max: 0.95, hop: 0.3 }; // 🚶 타러 들어가기: 걷는 빠르기 · 걷는 시간(가까워도 이만큼 ~ 멀어도 여기까지) · 올라타는 시간
-const FAST = { out: 11, in: 11 }, FAR_X = { out: -100, in: -73 }, MIST_X = -57; // MIST_X = 여기부터 안개가 짙어짐(유턴한 뒤에만 — 전시대 출발 자리도 이 서쪽이라, 안 거르면 타자마자 안개·차 뒤 카메라가 켜짐 12/24) · 빠르기 m/초 · 떠날 때 달리는 끝(그 전에 막이 덮음) · 돌아올 때 나타나는 곳
-const EYE = [-46.6, 3.1, -0.9]; // 전시대 앞을 보는 자리 (길 건너)
+const FAST = { out: 11, in: 11 }, FAR_X = { out: WX - 39, in: WX - 12 }, MIST_X = WX + 4; // MIST_X = 여기부터 안개가 짙어짐(유턴한 뒤에만 — 전시대 출발 자리도 이 서쪽이라, 안 거르면 타자마자 안개·차 뒤 카메라가 켜짐 12/24) · 빠르기 m/초 · 떠날 때 달리는 끝(그 전에 막이 덮음) · 돌아올 때 나타나는 곳
+const EYE = [G.x + 8, 3.1, G.z + 4.1]; // 전시대 앞을 보는 자리 (길 건너)
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 let me = null; const extras = []; // 나 · 👥 같이 탄 친구들 (광장 캐릭터는 숨김, 한 번 만들어 계속 씀)
@@ -41,7 +41,7 @@ export function plazaTrip({ way, id, lk = 0, look, seat: mySeat = 0, pals = [], 
   const groups = [car.g, ...cast.map((q) => q.c.group)], show = (on) => { for (const g of groups) g.visible = on; };
   const haze = createHaze(world.scene, SHAPE.plaza, [-1, 0, -GATE_X], () => groups); let mist = out ? 0 : 1;
   // 뒷바퀴 자리 길: 전시대 ↔ 앞으로 나와 반 바퀴 ↔ 다리
-  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (out ? 1 : -1) * SHAPE.plaza[0] * ss((-59 - x) / 7)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
+  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (out ? 1 : -1) * SHAPE.plaza[0] * ss((WX + 2 - x) / 7)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
   const pts = out ? [[IN_X - wb / 2, IN_Z], [TURN_X - 1, IN_Z], ...bend([TURN_X, IN_Z], [1, 0], [TURN_X, Z], [-1, 0], 3.6), ...deck]
     : [...deck.reverse(), ...bend([TURN_X, Z], [1, 0], [TURN_X, IN_Z], [-1, 0], 3.6), [IN_X + wb / 2, IN_Z]];
   const run = makeRun(pts, { max: FAST[way], v0: out ? 0 : 10, vEnd: out ? FAST.out : 0, side: 9, acc: 8, dec: 9 });
@@ -62,8 +62,8 @@ export function plazaTrip({ way, id, lk = 0, look, seat: mySeat = 0, pals = [], 
   function shoot(dt, first, who = null) { // 카메라: 떠날 땐 보던 그대로 → 유턴하면서 차 뒤(tripCam.js) · 돌아올 땐 차 뒤 → 길 건너
     const f = fwd(p.yaw), D = 6.4, c = car.g.position; let e = 1;
     if (out) { e = lead.tick(dt, c, y, clamp((run.s - S0) / (S1 - S0), 0, 1), t); aim.copy(lead.aim); } else {
-      const w = 1 - ss((p.x + 60) / 5 + (f[0] < 0.6 && p.x > -58 ? 1 : 0));
-      v3.set(EYE[0] + (c.x - f[0] * D - EYE[0]) * w, EYE[1] + (y + 2.7 - EYE[1]) * w, EYE[2] + (c.z - f[1] * D - 1.5 * ss((c.x - f[0] * D + 53) / 4) - EYE[2]) * w + 3 * Math.sin(w * Math.PI));
+      const w = 1 - ss((p.x - WX - 1) / 5 + (f[0] < 0.6 && p.x > WX + 3 ? 1 : 0));
+      v3.set(EYE[0] + (c.x - f[0] * D - EYE[0]) * w, EYE[1] + (y + 2.7 - EYE[1]) * w, EYE[2] + (c.z - f[1] * D - 1.5 * ss((c.x - f[0] * D - G.x - 1.6) / 4) - EYE[2]) * w + 3 * Math.sin(w * Math.PI));
       const k = first ? 1 : 1 - Math.exp(-dt * 3.6); eye.lerp(v3, k); aim.lerp(who ? v3.set(who.x, who.y + 0.9, who.z) : v3.set(c.x + f[0] * 2.2 * w, y + 0.9 + 0.3 * w, c.z + f[1] * 2.2 * w), first ? 1 : 1 - Math.exp(-dt * (who ? 5 : 9)));
       cam.position.copy(eye); cam.lookAt(aim);
     }
@@ -116,7 +116,7 @@ export function plazaTrip({ way, id, lk = 0, look, seat: mySeat = 0, pals = [], 
     lean += (clamp((v * v * Math.tan(turn)) / wb, -8, 8) * 0.009 - lean) * (1 - Math.exp(-dt * 6));
     const up = out ? p.x < TURN_X + 3 && p.z > IN_Z + 1.5 : p.x < GATE_X + 4; // 🚧 차단기
     gate = clamp(gate + (up ? dt / 0.75 : -dt / 0.8), 0, 1); farGate.set(gate);
-    car.night(farGate.night.value); car.brake(!out && p.x > -58 && v < 5); eng?.set(Math.min(1, v / 12), roll && out ? 0.5 : 0);
+    car.night(farGate.night.value); car.brake(!out && p.x > WX + 3 && v < 5); eng?.set(Math.min(1, v / 12), roll && out ? 0.5 : 0);
     pose(); for (const q of cast) if (q.in) stepIn(q, dt); shoot(dt, !eye.lengthSq()); mist = clamp(mist + (out ? (run.s > S1 && p.x < MIST_X ? dt / MIST_IN : 0) : going ? -dt / MIST_OUT : 0), 0, 1); haze.set(mist, farGate.night.value); crossCam(cam, car.g, camPull(mist));
     if ((out && run.left < 0.05) || (out && mist >= 1)) end(out ? 'gone' : 'home');
   }

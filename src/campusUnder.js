@@ -3,7 +3,7 @@
 // 가볍게: 전부 안 움직임(광장 합치기에 묶임), 나무·덤불·꽃·벤치 = 무료 모델 자리(InstancedMesh), 진짜 빛 없음(밤 = userData.glow)
 import * as THREE from 'three';
 import { pathMat } from './campusFloor.js';
-import { POND, POND_BENCHES, pondBridgeY } from './campusLayout.js';
+import { POND0 as POND, POND_BENCHES0 as POND_BENCHES, pondBridgeY0 as pondBridgeY } from './campusLayout.js';
 import { seeded } from './util.js';
 
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });

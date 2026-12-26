@@ -5,18 +5,18 @@ import { addBox, canvasTex, std } from '../../arena-kit.js';
 import { buildRodItem, hasRod } from './rods.js';
 import { buildBobItem, hasBob } from './bobs.js';
 
-import { SEA_Y } from '../../campusLayout.js'; // 광장 바다 높이 (낚시 12장: −6)
+import { SEA_CALM, SEA_Y } from '../../campusLayout.js'; // 광장 바다 높이 (낚시 12장: −6)
 // 선착장 자리(PIER)는 campusLayout.js, 던지기 계산(STAND·landingPoint 등)은 rules.js에서 바로 불러 쓰기
 
 // 바다 물결 높이 (src/campusFx.js의 셰이더와 같은 식 — 찌·그림자가 물결을 따라 오르내리게)
 const WAVES = [[0.3, 1.0, 26, 0.55, 1.1], [-0.6, 0.8, 15, 0.32, 1.5], [0.9, 0.4, 11, 0.18, 2.1]].map(([dx, dy, L, A, s]) => {
   const n = Math.hypot(dx, dy); return { dx: dx / n, dy: dy / n, k: (Math.PI * 2) / L, A, s };
 });
-export function seaHeight(x, z, t) {
+export function seaHeight(x, z, t, calm = SEA_CALM) {
   const px = x, py = -z; // 바다 판은 눕혀져 있어서 판의 y = −z
   let h = 0;
   for (const w of WAVES) h += w.A * Math.sin(w.k * (w.dx * px + w.dy * py) + t * w.s);
-  return SEA_Y + h;
+  return SEA_Y + h * calm;
 }
 
 // 선착장·계단은 이제 광장 장면(buildCampus → src/campusPier.js)에 들어 있음 — 시안에서 따로 안 더함

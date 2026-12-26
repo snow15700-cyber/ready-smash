@@ -2,7 +2,7 @@
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10번). 광장 상태(pz)·3D(view)는 plaza.js가 매 프레임 넘겨 준다.
 import { account } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
-import { heightAt, toWorld } from '../campusLayout.js';
+import { FOUNTAIN, heightAt, toWorld } from '../campusLayout.js';
 import { dressTabNow } from './dress.js';
 import { toStage } from './mobileStage.js';
 import { myId } from './room.js';
@@ -23,7 +23,7 @@ export const WIN_CAM = {
   // 꾸미기: 내 캐릭터가 지금 카메라 쪽으로 돌아서고, 카메라는 비스듬히 앞에서 (얼굴을 고르면 정면 가까이 — 사용자 확정)
   // 로그인 화면: 광장 남쪽 높은 곳에서 가게·탁구대를 내려다보며 천천히 좌우로 (창은 왼쪽 → 광장은 화면 오른쪽).
   // 로그인하면 여기서 내 캐릭터 등 뒤로 날아 내려간다
-  login: { r: 17, y: 7.5, cz: -1, sway: 0.32, speed: 0.07, base: 0.18, shift: 3.2 },
+  login: { r: 17, y: 7.5, cx: FOUNTAIN[0], cz: FOUNTAIN[1] - 3, sway: 0.32, speed: 0.07, base: 0.18, shift: 3.2 },
   dress: { r: 2.7, y: 1.45, lookY: 0.85, side: 0.75, angle: 0.6 },
   face: { r: 1.85, y: 1.32, lookY: 0.98, side: 0.5, angle: 0 },
   // 😀 감정표현 고르기: 앞에서 몸 전체(손 동작) · 전설은 더 멀리(점프·깃발·폭죽까지)
@@ -67,7 +67,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, g
     const sx = Math.sin(a), cz = Math.cos(a);
     // 보는 점을 카메라 왼쪽으로 옮기면 광장이 화면 오른쪽에 보인다 (카메라 오른쪽 = (-cz, sx)... 휴대폰·로그인 입장 전경은 가운데)
     const sh = innerWidth < 760 || authedIntro ? 0 : L.shift;
-    const lx = -cz * sh, lz = L.cz + sx * sh;
+    const lx = L.cx - cz * sh, lz = L.cz + sx * sh;
     view.setFocus({ pos: [lx + sx * L.r, L.y, lz + cz * L.r], look: [lx, 1.2, lz], dur: 1.15 }, win.fresh);
   } else if (scr === 'dress' && dressTabNow() === 'gacha') view.setFocus(winCam('gacha'));
   else if (scr === 'dress') {

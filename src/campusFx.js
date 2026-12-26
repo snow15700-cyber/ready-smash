@@ -4,6 +4,8 @@
 //  · 가로등 밤 불빛: 진짜 조명(무거움) 대신 바닥에 빛 웅덩이 그림 + 전구 둘레 빛 번짐 (가벼움)
 import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
+import { ISLE } from './games/island/flag.js';
+import { shoreAt } from './games/island/ground.js';
 import { ARMS, BF_DOCK, CLIFF, ISLAND, LH_BASES, PIER } from './campusLayout.js';
 
 // ── 바다 2단계 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 기본으로 켬 · ?sea2=0 이면 예전 바다)
@@ -43,7 +45,7 @@ function rippleTex() {
   return t;
 }
 // ③ 기슭 거리 텍스처(256×256): 픽셀마다 네모 9개 거리를 매번 계산하는 대신 초기화 때 한 번 구워 텍스처 1회 읽기로 대체
-const SHORE_X0 = -76, SHORE_Z0 = -44, SHORE_SPAN = 128; // 모든 기슭 네모(-61..34, -31..64) + 15m 여유 포함
+const SHORE_X0 = ISLE ? -72 : -76, SHORE_Z0 = ISLE ? -72 : -44, SHORE_SPAN = ISLE ? 144 : 128; // 모든 기슭 네모(-61..34, -31..64) + 15m 여유 포함
 const SHORE_MIN = -2, SHORE_RANGE = 16; // 인코딩 범위: -2m ~ +14m (정밀도 약 6cm, LinearFilter 보간)
 function shoreMapTex(rects) {
   const N = 256, data = new Uint8Array(N * N * 4);
@@ -51,8 +53,8 @@ function shoreMapTex(rects) {
     const pz = SHORE_Z0 + ((iy + 0.5) / N) * SHORE_SPAN;
     for (let ix = 0; ix < N; ix++) {
       const px = SHORE_X0 + ((ix + 0.5) / N) * SHORE_SPAN;
-      let d = 1e4;
-      for (let i = 0; i < rects.length; i++) {
+      let d = ISLE ? -shoreAt(px, pz).d : 1e4; // 🏗️ 새 섬은 둥근 물가까지 거리
+      for (let i = ISLE ? 1 : 0; i < rects.length; i++) {
         const r = rects[i];
         const cx = (r.x + r.z) * 0.5, cz = (r.y + r.w) * 0.5;
         const hx = (r.z - r.x) * 0.5, hz = (r.w - r.y) * 0.5;
@@ -115,10 +117,11 @@ const SEA2_FRAG = `
   }`;
 
 // ── 바다: 촘촘한 판을 물결 모양으로 (여러 방향 물결 3개를 더함) + 물마루는 하얗게
-export function makeSea(y = -12) {
+// calm = 물결 높이 배수 (🏗️ 새 섬은 물가가 가까워 낮게)
+export function makeSea(y = -12, { calm = 1 } = {}) {
   const uTime = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.22, metalness: 0.15 });
-  if (SEA2) mat.customProgramCacheKey = () => 'sea2';
+  if (SEA2) mat.customProgramCacheKey = () => 'sea2' + calm;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     const waves = `
@@ -134,12 +137,12 @@ export function makeSea(y = -12) {
                + wave(p, normalize(vec2(-0.6, 0.8)), 15.0, 0.32, 1.5)
                + wave(p, normalize(vec2(0.9, 0.4)), 11.0, 0.18, 2.1); // (파장 5m 물결은 칸이 굵어 뺌)
         float fade = 1.0 - smoothstep(180.0, 320.0, length(p)); // 아주 먼 곳은 판판하게
-        return h * fade;
+        return h * fade * ${calm.toFixed(3)};
       }`;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + waves)
       .replace('#include <beginnormal_vertex>', `vec3 sh0 = seaH(position.xy);\nvec3 objectNormal = normalize(vec3(-sh0.y, -sh0.z, 1.0));`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += sh0.x;\nvCrest = sh0.x;`); // include를 남겨 둠 (경기장 거품 셰이더가 덧붙일 수 있게)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += sh0.x;\nvCrest = sh0.x / ${calm.toFixed(3)};`); // include를 남겨 둠 (경기장 거품 셰이더가 덧붙일 수 있게)
     if (SEA2) {
       SEA_U.uRipple.value ||= rippleTex();
       SEA_U.uShoreMap ||= { value: shoreMapTex(SEA_U.uShore.value) };
