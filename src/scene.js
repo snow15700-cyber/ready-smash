@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
 import { makeBall, ballFx } from './balls.js';
+import { addBallEdge, isEdge } from './ballEdge.js';
 import { playCrack, playPeep, playRoar, playSmashCut, playSmashFinish, playSmashAlert } from './audio.js';
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
@@ -16,7 +17,7 @@ import { bakeArena } from './arena-bake.js';
 import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
-import { dressTable, roomLook, tableU } from './look/build.js';
+import { dimTable, dressTable, roomLook, tableDim, tableU } from './look/build.js';
 import { room as gymRoom } from './look/rooms/gym/parts.js';
 import gymLight from './look/rooms/gym/light.webp';
 import { warmPlaza } from './plazaWarm.js';
@@ -166,6 +167,7 @@ const CAM = { y: 1.5, back: 1.2, x: 0.3, lookY: 0.86, lookZ: 1.0, fov: 60, follo
 
 // 몰입 연출: 최대일 때 체육관 밝기를 이만큼 줄인다 (0.9 = 원래의 10%)
 const FOCUS_DARK = 0.9;
+const TABLE_DARK = 0.65; // 탁구대도 랠리에 맞춰 어둡게, 배경보다는 조금 덜 (12/27 사용자 확정)
 const FOCUS_BG = new THREE.Color('#120f14');
 
 // 주소에 ?bg=commute 처럼 붙이면 그 배경으로 (시안 보기용)
@@ -324,7 +326,7 @@ export function createWorld(canvas) {
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;
     if (table) table.visible = !on;
-    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); tableU.uDim.value = 1; }
+    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); tableU.uDim.value = tableDim.value = 1; }
     if (on || arena) applyEnv(on ? plaza : arena);
   }
   // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
@@ -436,6 +438,7 @@ export function createWorld(canvas) {
     table = makeTable(id); table.userData.look = table.name; table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
     if (table.userData.plain) dressTable(table);
+    dimTable(table);
     tableInLook();
     scene.add(table);
   }
@@ -470,10 +473,10 @@ export function createWorld(canvas) {
     ballId = id;
     if (ballModel) {
       ball.remove(ballModel);
-      ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) { mt.map?.dispose?.(); mt.emissiveMap?.dispose?.(); mt.dispose?.(); } });
+      ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) { if (isEdge(mt)) continue; mt.map?.dispose?.(); mt.emissiveMap?.dispose?.(); mt.dispose?.(); } });
     }
     ballModel = makeBall(id);
-    ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) mt.toneMapped = false; }); // 공은 색감 보정에서 빼서 늘 하얗고 또렷하게
+    ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) mt.toneMapped = false; }); addBallEdge(ballModel, id); // 공은 색감 보정에서 빼서 늘 하얗고 또렷하게
     ball.add(ballModel);
   }
   setBallSkin(null);
@@ -605,6 +608,11 @@ export function createWorld(canvas) {
   const ringTarget = new THREE.Mesh(new THREE.RingGeometry(0.062, 0.072, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false }));
   const ringMove = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.074, 40), new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: 0.95, depthTest: false }));
   ringTarget.renderOrder = ringMove.renderOrder = 10;
+  // 두 원 뒤에 짙은 띠 (밝은 모래·눈에서도 보이게, 12/27)
+  for (const [o, a, b] of [[ringTarget, 0.056, 0.078], [ringMove, 0.053, 0.081]]) {
+    const e = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: '#140c1c', transparent: true, opacity: 0.62, depthTest: false }));
+    e.renderOrder = 9; o.add(e);
+  }
   ring.add(ringTarget, ringMove);
   ring.visible = false;
   scene.add(ring);
@@ -726,7 +734,9 @@ export function createWorld(canvas) {
     smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
-    setFocus(k) {
+    // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
+    setFocus(k, rally = k) {
+      tableDim.value = Math.pow(1 - TABLE_DARK * rally, 2.2);
       if (Math.abs(k - focusK) < 0.003) return;
       focusK = k;
       const f = Math.pow(1 - FOCUS_DARK * k, 2.2); // 눈으로 보는 밝기 기준으로 줄이기

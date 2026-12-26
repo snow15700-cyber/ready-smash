@@ -240,3 +240,22 @@ if (uOn > 0.5) {
     }
   });
 }
+
+// 랠리가 길어지면 탁구대도 어둡게 (12/27, scene.js setFocus): 판·선·네트·소품·빛나는 그림까지 마지막 색에 한 번에 곱함 → 어떤 탁구대든 똑같이. 1 = 원래대로
+export const tableDim = { value: 1 };
+const dimmed = new WeakSet();
+export function dimTable(table) {
+  table.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      if (dimmed.has(m)) continue; dimmed.add(m);
+      const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = key !== THREE.Material.prototype.customProgramCacheKey ? key.bind(m) : () => prev.toString();
+      m.onBeforeCompile = function (s, r) {
+        prev.call(this, s, r);
+        s.uniforms.uTDim = tableDim;
+        const f = 'uniform float uTDim;\n' + s.fragmentShader, at = '#include <opaque_fragment>', mul = 'gl_FragColor.rgb *= uTDim;';
+        s.fragmentShader = f.includes(at) ? f.replace(at, `${at}\n${mul}`) : f.replace(/}\s*$/, `${mul}\n}`);
+      };
+      m.customProgramCacheKey = () => 'tdim' + own(); m.needsUpdate = true;
+    }
+  });
+}

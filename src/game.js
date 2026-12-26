@@ -336,7 +336,7 @@ export class Game {
     const target = Math.max(0, Math.min(1, (r - FOCUS.from) / (FOCUS.to - FOCUS.from)));
     const rate = target > this.focus ? FOCUS.up : FOCUS.down;
     this.focus += Math.sign(target - this.focus) * Math.min(Math.abs(target - this.focus), rate * dt);
-    this.w.setFocus(Math.max(this.focus, this.smashDark || 0));
+    this.w.setFocus(Math.max(this.focus, this.smashDark || 0), this.focus);
     A.setEcho(this.focus);
   }
 
