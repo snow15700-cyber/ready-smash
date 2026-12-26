@@ -1738,7 +1738,8 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)
   const model = mode === 'model'; villBack = null;
   mode = 'own';
-  const mod = car && !stay ? await import('../village/plazaDrive.js').catch(() => null) : null;
+  const isle = car && !stay && addon('iride')?.canBack?.() ? addon('iride') : null; isle?.setComing(true); // 🌉 새 광장 섬: 다리를 건너와 그대로 직접 운전 (island/plazaRide.js comeBack)
+  const mod = car && !stay && !isle ? await import('../village/plazaDrive.js').catch(() => null) : null;
   if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 전시대 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   keyStep(3);
   plazaApi.sendInfo?.();
@@ -1746,12 +1747,20 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   const since = performance.now(); let why = '', came = null;
   if (mod) { const f = plazaApi.view.figs.get(plazaApi.myId()); if (f) f.yaw = mod.homeSpot(seat).yaw; document.body.classList.add('trip-on'); came = new Promise((end) => { trip = mod.plazaTrip({ way: 'in', id: carId, lk: ride ? ride.lk || 0 : myLook(carId), look: myEquip(), seat, pals, onEnd: end }); hidePals(pals); trip.hold(); }); // 🚗 다리 위에 세워 두고
     trip.frame(); await warmScenes(world.renderer, [{ scene: world.scene, cam: world.camera, view: true }], () => cutAt <= since).catch((e) => console.warn('[광장] 그림 준비', e)); } // 🎁 다리에서 보이는 광장을 조금씩 올림 (한 번에 올리면 안개가 끊김)
+  if (isle) {
+    document.body.classList.add('trip-on');
+    try {
+      let end; came = new Promise((r) => { end = r; }); trip = await isle.comeBack(ride, end); trip.after(world.camera);
+      await warmScenes(world.renderer, [{ scene: world.scene, cam: world.camera, view: true }], () => cutAt <= since).catch((e) => console.warn('[광장] 그림 준비', e));
+    } catch (e) { console.error(e); came = null; isle.setComing(false); isle.stow(); endTrip(); }
+  }
   document.body.classList.remove('home-on');
   for (const q = performance.now(); !world.isWarm && performance.now() - q < 6000;) await new Promise((r) => requestAnimationFrame(r)); // 집에서 시작한 날: 광장이 처음 그려질 때까지
   await plazaSettled(); // 광장 3D가 다시 부드럽게 돌 때까지 막 뒤에서 기다림
   keyStep(4); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
   keyStep(5);
   await wait(Math.max(80, KEY_MIN - (performance.now() - t0)));
+  if (isle && trip && !(await trip.ready())) { endTrip(); came = null; if (cutAt > since) why = 'cut'; else if (ride) hud.toast('친구 차를 못 만나서 전시대 앞에 내렸어요', 2400); }
   if (trip) await crossArrive(cover, await trip.snap());
   if (cutAt > since) trip?.cut(); else trip?.go(); // 눈이 걷히면서 바로 달림
   await keyOpen(); // '찰칵' → 열쇠 구멍 모양으로 광장이 열림
@@ -1760,7 +1769,7 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   moving = false;
   if (why === 'cut') return;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
-  else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 전시대 앞', 1800);
+  else if (!quiet && !isle) hud.toast('🏓 광장으로 나왔어요 · 섬 전시대 앞', 1800);
 }
 
 // 광장 왼쪽 아래 버튼: 집이 있으면 '🏠 내 집' · 손님·집 없는 사람은 '🏘️ 마을 가기' (12/22 사용자)

@@ -66,7 +66,7 @@ export function createRideOthers(o) {
     },
     cars: () => [...D.keys()].map((id) => { const R = fleet.of(id), q = R?.solid(); return q && !(R.b.cap != null) ? { id, q, push: R.push } : null; }).filter(Boolean), // 💥 직접 모는 차끼리만 부딪힘 (알아서 도는 차는 통과, 마을과 같음)
     at: (id) => { const h = fleet.of(id)?.host(); return h && { x: h.x, y: h.y, z: h.z }; }, // 그 사람 차 자리
-    gate: () => [...D.keys()].some((id) => { const R = fleet.of(id); if (!R?.b || R.b.cap != null) return false; const h = R.host(), f = fwd(h.yaw); return toGate(h.x + f[0] * 1.3, h.z + f[1] * 1.3, h.yaw) && (!h.busy || h.x < -54); }), // 🚧 다리로 가는 차가 있나
+    gate: () => [...D.keys()].some((id) => { const R = fleet.of(id); if (!R?.b || R.b.cap != null) return false; const h = R.host(), f = fwd(h.yaw); if (h.x < GATE[0] + 2.5 && h.x > -90) return true; /* 다리 위(가거나 돌아오거나) */ return toGate(h.x + f[0] * 1.3, h.z + f[1] * 1.3, h.yaw) && (!h.busy || h.x < -54); }), // 🚧 다리로 가는 차가 있나
     /* 보기용 차가 피할 것: 달리는 차(move) · 세워 둔 차 */
     blocks() {
       const L = [], add = (R, move) => { if (!R?.b) return; const h = R.host(), f = fwd(h.yaw), s = h.v < 0 ? -1 : 1; if (h.alpha > 0.3) L.push({ x: h.x, z: h.z, half: h.half, nose: Math.max(R.car.front, R.car.back) * K, v: Math.abs(h.v), dx: f[0] * s, dz: f[1] * s, move }); };

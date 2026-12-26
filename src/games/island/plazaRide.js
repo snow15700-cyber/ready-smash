@@ -15,8 +15,8 @@ import { myLook, readyLook } from '../carup/carLook.js';
 import { snowFight } from '../../xmas/snowball.js';
 import { createCarSender, goodId, goodSeat, packStand } from '../village/carLink.js';
 import { packHit } from '../village/carBump.js';
-import { ISLE_WAY } from './rideWay.js';
-import { farGate } from '../village/farVillage.js';
+import { GATE, ISLE_WAY } from './rideWay.js';
+import { farBridgeAt, farGate } from '../village/farVillage.js';
 
 let lib = null, drv = null, busy = false, bar = null, pin = null, near = false, helpT = 0, barKey = '', obsN = 0;
 const keys = new Set(), v = new THREE.Vector3();
@@ -48,12 +48,32 @@ function needOthers() { // 남이 달리거나 친구 차에 타면 그때 불�
   }).catch((e) => { othersP = null; console.error('[섬 드라이브]', e); });
 }
 /* 🌉 다리로 몰고 가면 겨울 마을로 (rideCross.js 안개 + home/plazaHome.js 막·마을). 운전자가 다리에 들어서면 탄 친구에게 'go' { n: 마을 번호 } → 저마다 자기 화면에서 같이 */
-let cross = null, bar3 = 0; // bar3 = 차단기 0~1
+let cross = null, bar3 = 0, coming = false; // bar3 = 차단기 0~1 · coming = 마을에서 차로 돌아오는 중(아직 막 뒤)
 const fpNow = () => (cross?.pull > 0.15 ? 0 : plazaApi.view.fpK), hideMe = () => !!cross && plazaApi.view.fpK > 0.5 && cross.pull < 0.55, // hideMe = 1인칭에서 카메라가 뒤로 빠지는 동안 내 뒤통수가 가리지 않게
   home = () => addon('home'), canCross = () => !cross && !!home()?.crossOk?.();
 const crossFx = () => import('./rideCross.js');
 function makeCross(M, groups, end) { // 끝나면(마을로 넘어감·빠른 매치 등으로 끊김) 차는 전시대로
   cross = M.createCross({ groups, end, done: () => { cross = null; leaveCar(); } }); plazaApi.view.setRide({ after: (cam) => cross?.after(cam) }); return cross;
+}
+/* 🌉 마을에서 차로 돌아옴 (home/plazaHome.js leave): 막 뒤에서 차를 다리에 세워 두고 → 안개가 걷히며 달려 들어와 → 그대로 직접 운전. ride = 👥 친구 차 { driver, seat } */
+const setComing = (v) => { if (ISLE) coming = !!v; };
+async function comeBack(ride, end) {
+  const M = await readyCross(); if (!M || !traffic()) throw new Error('다리');
+  const done = (why) => { cross = null; coming = false; if (why !== 'home') { leaveCar(); ended(); } else { helpT = performance.now() + 9000; told(); draw(null); } }, V = plazaApi.view;
+  pals?.clear(); others?.clear(); again(); askT = 0;
+  if (ride) {
+    needOthers(); await othersP; if (!pals) throw new Error('친구 차'); pals.come(ride.driver, ride.seat); const t0 = performance.now(), x = GATE[0] - 14, y = farBridgeAt(x)[1], eye = new THREE.Vector3(x, y + 1.2, GATE[1]);
+    cross = M.createCross({ back: true, groups: () => pals.bodies(ride.driver), end, done, settled: () => true, ready: () => waitPal(ride.driver, t0) });
+    V.setRide({ x, z: GATE[1], y, yaw: -Math.PI / 2, speed: 0, eye, roll: 0, step: palStep, after: (cam) => cross?.after(cam) });
+  } else {
+    await Promise.all([load(), readyLook()]); await makeDrv(); drv.home(); drv.comeIn();
+    cross = M.createCross({ back: true, groups: () => [drv.body, drv.me, ...(pals?.bodies(plazaApi.myId?.()) || [])], end, done, settled: () => drv?.mode !== 'cross', onGo: () => { coming = false; drv.goIn(); told(); } });
+    V.setRide({ after: (cam) => cross?.after(cam) });
+  }
+  document.body.classList.add('isle-ride'); offPin(); return cross;
+}
+async function waitPal(id, t0) { // 막 뒤에서 친구 차가 나타날 때까지 → 앉았나
+  while (cross && !cross.over) { if (pals.here) return true; if (!pals.on || performance.now() - t0 > (plazaApi.people?.().get(id)?.dv ? 20000 : 10000)) return false; await new Promise((r) => setTimeout(r, 60)); } return false;
 }
 let crossM = null; const readyCross = () => crossFx().then((M) => (crossM = M)).catch(() => null);
 function startCross() { // drive.js: 내 차가 다리 앞길에 들어섬
@@ -73,7 +93,7 @@ const palRide = () => { const m = pals.mine; return m && m.eye && { x: pals.st.x
 function palStep() { const n = performance.now(), dt = Math.min(0.1, (n - was) / 1000); moved = 1; others.tick(dt, plazaApi.people()); pals.tick(dt); const r = riding() && palRide(); if (r) plazaApi.view.setRide(r); }
 function onSeat(on, p, yaw) {
   const V = plazaApi.view, cam = world.camera, from = [cam.position.clone(), V.camLook(), cam.fov];
-  if (on) { document.body.classList.add('isle-ride'); offPin(); told(); return; }
+  if (on) { coming = false; document.body.classList.add('isle-ride'); offPin(); told(); return; }
   V.setRide(null); document.body.classList.remove('isle-ride'); palU = null; draw(null); if (pulledOut) { told(); return; }
   plazaApi.jump(p); const f = V.figs.get(plazaApi.myId?.()); if (f) f.yaw = yaw; told(); V.blendFrom(...from, 0.8);
 }
@@ -90,7 +110,7 @@ function struck(p, h, at, vol) { // 남의 차에 누가 치임 (닿았는지는
 }
 function link(now, dt) { // 매 프레임: 알리기 · 남의 차 굴리기
   const P = plazaApi.people?.(); if (!P) return; const slept = !awake(); wakeT = now;
-  if (slept) { pals?.clear(); others?.clear(); again(); }
+  if (slept) { if (!coming) { pals?.clear(); others?.clear(); } again(); }
   if (now > tellT) {
     tellT = now + GAP; const ids = new Set([...P.keys()].filter((id) => id !== plazaApi.myId?.())); let fresh = false; for (const id of ids) if (!crowd.has(id)) fresh = true; crowd = ids; if (fresh) again(); // 새로 온 사람이 있으면 지금 모습을 한 번 더
     if (slept) ask(); else if (now > askT) { const lost = [...P.values()].filter((p) => p.dv === 1 && !p.hid && ids.has(p.id) && !others?.has(p.id)).map((p) => p.id); if (lost.length) ask(lost); else askT = now + 1000; }
@@ -101,7 +121,7 @@ function link(now, dt) { // 매 프레임: 알리기 · 남의 차 굴리기
       }
     }
   }
-  if (!others) { for (const p of P.values()) if (p.dv && p.dv !== 1 && !p.hid && p.id !== plazaApi.myId?.()) needOthers(); return; }
+  if (!others) { for (const p of P.values()) if (p.dv?.c && !p.hid && p.id !== plazaApi.myId?.()) needOthers(); return; }
   if (moved) moved = 0; else { others.tick(dt, P); pals.tick(dt); }
 }
 
@@ -111,13 +131,16 @@ function people(me = false) {
   for (const [id, f] of V.figs) { if (!f.disp || (id === my ? !me : !f.c.group.visible || P?.get(id)?.seat)) continue; L.push({ id, x: f.disp[0], z: f.disp[1] }); }
   return L;
 }
+async function makeDrv() { // 내 차 (고른 차나 강화 모습이 바뀌면 새로)
+  const id = (account.loggedIn && account.home?.car) || 'roadster', lk = myLook(id);
+  if (drv && (drv.id !== id || drv.lk !== lk)) { drv.dispose(); drv = null; }
+  const { createIsleDrive } = await load(); drv ||= createIsleDrive({ traffic: traffic(), keys, look: myEquip, carId: id, lk, people, onUI: draw, onOut: out, tell, fp: fpNow, hideMe, canCross: () => !!crossM && canCross(), onCross: startCross, others: () => others?.blocks().filter((c) => c.move) || [], otherCars: () => others?.cars() || [], onHit: (id, h) => { const { k, ...m } = packHit(id, h); tell({ ...m, a: 'ch' }); } });
+}
 async function go() { // 전시대에서 출발 · 길가에 세운 차 다시 타기
   if (!ISLE || !free() || !traffic()) return; initAudio(); busy = true;
   try {
-    const [{ createIsleDrive }] = await Promise.all([load(), readyLook(), readyCross()]); busy = false; if (!free()) return;
-    const id = (account.loggedIn && account.home?.car) || 'roadster', lk = myLook(id);
-    if (drv && (drv.id !== id || drv.lk !== lk)) { drv.dispose(); drv = null; }
-    drv ||= createIsleDrive({ traffic: traffic(), keys, look: myEquip, carId: id, lk, people, onUI: draw, onOut: out, tell, fp: fpNow, hideMe, canCross: () => !!crossM && canCross(), onCross: startCross, others: () => others?.blocks().filter((c) => c.move) || [], otherCars: () => others?.cars() || [], onHit: (id, h) => { const { k, ...m } = packHit(id, h); tell({ ...m, a: 'ch' }); } });
+    await Promise.all([load(), readyLook(), readyCross()]); busy = false; if (!free()) return;
+    await makeDrv();
     home()?.crossReady?.(); keys.clear(); drv.start(); helpT = performance.now() + 14000; document.body.classList.add('isle-ride'); offPin(); told(); draw(null);
   } catch (e) { busy = false; console.error('[섬 드라이브]', e); stow(); hud.toast('차를 꺼내지 못했어요. 다시 눌러 주세요', 2400); }
 }
@@ -181,11 +204,11 @@ if (ISLE) {
   addEventListener('blur', () => { keys.clear(); drv?.boost(false); });
   registerAddon({
     id: 'iride',
-    key: 'dv', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 섬을 운전하는 중 · { c: 운전자 id, s: 자리 } = 친구 차에 탐
-    state: () => (drv?.on ? 1 : pals?.state || null), clean: (x) => (x && typeof x === 'object' ? (goodId(x.c) && goodSeat(x.s) ? { c: x.c, s: x.s } : null) : x ? 1 : null), away: (p) => !!p.dv || !!others?.has(p.id) || !!pals?.has(p.id), msgKind: 'iv', onMsg, whoRow: (p) => (p.dv === 1 ? { where: '차로 섬을 도는 중' } : p.dv ? { where: `${plazaApi.people?.().get(p.dv.c)?.nick || (p.dv.c === plazaApi.myId?.() ? '내' : '친구')}${p.dv.c === plazaApi.myId?.() ? '' : '님'} 차에 타고 있어요` } : null),
+    key: 'dv', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 섬을 운전하는 중 · { c: 운전자 id, s: 자리 } = 친구 차에 탐 · 2 = 마을에서 차로 돌아오는 중
+    state: () => (coming ? 2 : drv?.on ? 1 : pals?.state || null), clean: (x) => (x === 2 ? 2 : x && typeof x === 'object' ? (goodId(x.c) && goodSeat(x.s) ? { c: x.c, s: x.s } : null) : x ? 1 : null), away: (p) => !!p.dv || !!others?.has(p.id) || !!pals?.has(p.id), msgKind: 'iv', onMsg, whoRow: (p) => (p.dv === 1 ? { where: '차로 섬을 도는 중' } : p.dv === 2 ? { where: '차로 돌아오는 중' } : p.dv ? { where: `${plazaApi.people?.().get(p.dv.c)?.nick || (p.dv.c === plazaApi.myId?.() ? '내' : '친구')}${p.dv.c === plazaApi.myId?.() ? '' : '님'} 차에 타고 있어요` } : null),
     noEmote: (p) => (p ? !!p.dv : inCar() ? '차에서 내린 뒤에 할 수 있어요' : null),
     takesOver: inCar, noWalk: inCar, yieldTo: leaveCar, frame, hidden: () => { offPin(); leaveCar(); },
-    go, stow, prep: () => load().catch(() => {}), // 전시대 창(plazaCarup.js)이 부름
+    go, stow, canBack: () => ISLE && !!traffic(), setComing, comeBack, prep: () => load().catch(() => {}), // 전시대 창(plazaCarup.js)이 부름
   });
 }
 export const rideDebug = { go, stow, get drv() { return drv; }, get traffic() { return traffic(); }, get others() { return others; }, get pals() { return pals; }, get cross() { return cross; }, getIn, keys };

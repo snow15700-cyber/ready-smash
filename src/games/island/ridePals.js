@@ -33,7 +33,8 @@ export function createPals(o) {
   function dress(id, p) { const f = F.get(id), look = JSON.stringify(p.look || {}); if (f.look !== look) { f.look = look; applyLook(f.c, p.look || {}); f.c.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); R.reseat(id); } const tag = JSON.stringify([p.nick, p.title, !!p.guest]); if (f.tag !== tag) { f.tag = tag; f.c.setTag(p.nick, false, p.title || '', !!p.guest); } }
   return {
     get on() { return R.on; }, get mine() { return R.mine; }, get driver() { return R.driver; }, near: () => R.near(), full: (id) => R.full(id), off: () => R.off(), quit: () => R.quit(), has: (id) => F.has(id), hint: () => R.hint(), get guests() { return R.guests(); },
-    get state() { const L = R.on && R.debug.link.get(my()); return L ? { c: L.c, s: L.s } : null; },
+    get state() { const L = R.on && R.debug.link.get(my()); return L && !L.come ? { c: L.c, s: L.s } : null; }, get here() { return R.here; },
+    come(id, s) { applyLook(me, o.look()); me.setTag?.(null); me.group.visible = false; R.come(id, s); }, // 🌉 마을에서 친구 차로 같이 돌아옴: 자리를 잡아 두고 차를 기다림
     // 🌉 운전자가 다리로 감 → 나도 내리지 않고 같이 → { driver, seat, nick } | null · bodies(운전자) = 그 차와 탄 사람들
     bye() { const b = R.bye(); return b && { driver: b.driver, seat: b.seat, nick: P().get(b.driver)?.nick || '친구' }; },
     bodies: (id) => { const q = R.bodies(id); if (id === my()) return q; const c = o.others.fleet.of(id); return c ? [c.car.g, ...(c.driver ? [c.driver.group] : []), ...q] : []; },
@@ -42,7 +43,7 @@ export function createPals(o) {
     /* 차들을 다 놓은 뒤 매 프레임 */
     tick(dt) {
       const ppl = P(), now = performance.now() / 1000;
-      for (const [id, p] of ppl) { if (id === my()) continue; const d = !p.hid && p.dv && p.dv !== 1 ? p.dv : null, k = d ? d.c + '|' + d.s : ''; if ((known.get(id) || '') === k) continue; known.set(id, k); if (d) { if (!F.has(id)) meet(id, p); R.onMsg(id, { c: d.c, s: d.s }); } else { R.onMsg(id, { c: 0 }); free(id); } }
+      for (const [id, p] of ppl) { if (id === my()) continue; const d = !p.hid && p.dv?.c ? p.dv : null, k = d ? d.c + '|' + d.s : ''; if ((known.get(id) || '') === k) continue; known.set(id, k); if (d) { if (!F.has(id)) meet(id, p); R.onMsg(id, { c: d.c, s: d.s }); } else { R.onMsg(id, { c: 0 }); free(id); } }
       for (const id of [...known.keys()]) if (!ppl.has(id)) { known.delete(id); R.gone(id); free(id); }
       R.tick(dt); if (R.on) { me.group.visible = o.fp() < 0.72 && !o.hideMe(); me.tickOutfit?.(now, dt); } // 1인칭이면 내 몸·손은 숨김 (마을과 같음)
       for (const [id, f] of F) { const p = ppl.get(id); if (!p) continue; dress(id, p); if (!R.riding(id)) { if (f.sat) f.c.group.visible = false; continue; } f.sat = true; f.c.hands?.sway(now, 0, 0); f.c.tickOutfit?.(now, dt); }

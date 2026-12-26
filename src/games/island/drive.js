@@ -34,7 +34,7 @@ export function createIsleDrive(o) {
   me.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   const car = rideCar(o.carId, o.lk, world.renderer), wb = car.axle * 2 * K, half = car.half * K; car.g.visible = false; view.root.add(car.g);
   const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, j: 0, jet: false, brakeOn: false };
-  let mode = 'home', run = null, T = null, held = OFF, cap = 99, wantOff = false, boostKey = false, flew = false, goLap = false, airT = -1e9, bumpT = 0, hornT = 0, eng = null, last = 0, uiKey = '', dead = false; // mode: home 전시대 · out 전시대에서 나가는 중 · drive · tour 알아서 · cross 마을 다리를 건너는 중 · road 길가에 세움
+  let inbound = false, waiting = false; /* 🌉 마을에서 돌아오는 중 · 안개 속에서 아직 안 달림 */ let mode = 'home', run = null, T = null, held = OFF, cap = 99, wantOff = false, boostKey = false, flew = false, goLap = false, airT = -1e9, bumpT = 0, hornT = 0, eng = null, last = 0, uiKey = '', dead = false; // mode: home 전시대 · out 전시대에서 나가는 중 · drive · tour 알아서 · cross 마을 다리를 건너는 중 · road 길가에 세움
   const on = () => mode === 'out' || mode === 'drive' || mode === 'tour' || mode === 'cross', fixed = () => mode === 'out' || mode === 'cross'; // fixed = 정해진 길 (손으로 못 바꿈)
   const center = () => { const f = fwd(D.yaw); return [D.x + (f[0] * wb) / 2, D.z + (f[1] * wb) / 2]; };
   const night = () => farGate.night.value;
@@ -57,7 +57,17 @@ export function createIsleDrive(o) {
     const X = G.x + 1.8, n = nearRoad(X, G.z + 9, 'ring'), r = nearRoad(n.x - 9, n.z, 'town'), Q = pointAt('ring', r.s, LANE), h = pointAt('ring', r.s + 7, LANE), e = pointAt('ring', r.s + 13, LANE), Z = pointAt('town', CROSS, -LANE).z;
     run = makeRun([[D.x, D.z], [X - 1, G.z], ...bend([X, G.z], [1, 0], [X, n.z - LANE], [-1, 0], 3.6), ...bend([Q.x + 6, Z], [-1, 0], [h.x, h.z], [h.dx, h.dz], 3.2), [e.x, e.z]], { max: 7, v0: 0, vEnd: 6, side: 7, acc: 4.5 });
   }
-  function unseat() { boost(false); D.j = 0; flew = false; car.land(); S.off(0); me.group.visible = false; eng?.stop(); eng = null; wantOff = false; T = null; run = null; car.brake(false); D.v = D.turn = 0; view.setRide(null); }
+  /* 🌉 마을에서 돌아옴: 다리 위 안개 속에 앉아 있다가(comeIn) → 달려 들어와(goIn) 다리 앞길에서부터 직접 운전 */
+  function comeIn() {
+    if (dead || on()) return; if (islandGarage.car) islandGarage.car.visible = false; const x = GATE[0] - 14;
+    Object.assign(D, { x, z: farBridgeAt(x)[2] - SHAPE.plaza[0], yaw: -Math.PI / 2, v: 0, turn: 0, stop: 0, j: 0 }); mode = 'cross'; inbound = waiting = true; run = T = null; held = OFF; wantOff = goLap = false; last = 0;
+    applyLook(me, o.look()); S.on(car); me.group.visible = car.g.visible = true; P.snap(); pose(0, 0); sit(); view.setRide(ride());
+  }
+  function goIn() {
+    if (!waiting) return; waiting = false; eng ||= createEngine(); const deck = []; for (let x = D.x; x < GATE[0]; x += 2) deck.push([x, farBridgeAt(x)[2] - SHAPE.plaza[0]]);
+    run = makeRun([...deck, [GATE[0] + 0.4, farBridgeAt(GATE[0])[2] - SHAPE.plaza[0]], [GATE[0] + 2.6, farBridgeAt(GATE[0])[2] - SHAPE.plaza[0]]], { max: 9, v0: 8, vEnd: 6, side: 9, acc: 6 }); D.v = 8;
+  }
+  function unseat() { inbound = waiting = false; boost(false); D.j = 0; flew = false; car.land(); S.off(0); me.group.visible = false; eng?.stop(); eng = null; wantOff = false; T = null; run = null; car.brake(false); D.v = D.turn = 0; view.setRide(null); }
   function off() { if (!on() || fixed()) return; mode = 'drive'; T = null; wantOff = true; } // 멈춘 뒤 내림
   function getOut() { // 찻길 바깥(가까운 길가) 쪽으로 내림 · 걸어 다닐 수 있는 자리만
     const c = center(), f = fwd(D.yaw), N = PLAZA.nav; let p = null, best = -1e9;
@@ -82,7 +92,7 @@ export function createIsleDrive(o) {
   function room() { const c = center(), f = fwd(D.yaw); let g = 99, v = 0; for (const q of [...o.traffic.solid(), ...o.others()]) { const dx = q.x - c[0], dz = q.z - c[1], a = dx * f[0] + dz * f[1], s = Math.abs(dx * -f[1] + dz * f[0]); if (a > 0 && a < 16 && s < 1.25 && a - 3 < g) { g = a - 3; v = Math.max(0, q.v * (q.dx * f[0] + q.dz * f[1])); } } return g < 99 ? Math.sqrt(Math.max(0, g - 1.8) * 4) + v * (g > 2.4 ? 1 : 0.8) : 99; }
   function stepOnce(dt) {
     D.jet = boostKey && canJet(car.lk);
-    if (mode === 'cross') { if (run && followStep(D, run, dt, wb)) run = null; return 0.5; }
+    if (mode === 'cross') { if (run && followStep(D, run, dt, wb)) { run = null; if (inbound) { inbound = false; mode = 'drive'; } } return waiting ? 0 : 0.5; }
     if (mode === 'out') { const v0 = D.v; if (followStep(D, run, dt, wb)) { mode = 'drive'; run = null; if (goLap) lap(); } return D.v > v0 ? 0.6 : 0; }
     if (mode === 'tour') {
       cap = room(); D.jet = false; held = tourKeys(T, D, wb, cap);
@@ -114,18 +124,18 @@ export function createIsleDrive(o) {
   function rest(dt) { if (on() || mode !== 'road') return; fx.tick(dt); car.night(night(), true); ui(); } // 세워 둔 동안
   const near = () => { if (mode !== 'road') return false; const c = center(), p = plazaApi.pos(); return Math.hypot(c[0] - p[0], c[1] - p[1]) < 2.8; };
   function ui() {
-    const u = on() ? { drive: true, kmh: Math.round(Math.abs(D.v) * 3.6), out: fixed(), gate: mode === 'cross' || (atGate() && o.canCross()), tour: mode === 'tour', stop: wantOff, boost: car.canBoost ? (boostKey ? 2 : 1) : 0, jump: car.canJump } : null, k = JSON.stringify(u);
+    const u = on() ? { drive: true, kmh: Math.round(Math.abs(D.v) * 3.6), out: fixed(), gate: (mode === 'cross' && !inbound) || (atGate() && o.canCross()), tour: mode === 'tour', stop: wantOff, boost: car.canBoost ? (boostKey ? 2 : 1) : 0, jump: car.canJump } : null, k = JSON.stringify(u);
     if (k !== uiKey) { uiKey = k; o.onUI(u); }
   }
   const atGate = () => { if (mode !== 'drive') return mode === 'cross'; const f = fwd(D.yaw); return toGate(D.x + f[0] * wb, D.z + f[1] * wb, D.yaw); };
   const wasOff = () => { if (on()) unseat(); mode = 'home'; car.g.visible = false; if (islandGarage.car) islandGarage.car.visible = true; ui(); };
   return {
-    start, off, horn, boost, jump, lap, rest, near, id: car.id, lk: car.lk,
-    get on() { return on(); }, get mode() { return mode; },
+    start, comeIn, goIn, off, horn, boost, jump, lap, rest, near, id: car.id, lk: car.lk,
+    get on() { return on(); }, get mode() { return mode; }, get waiting() { return waiting; },
     get spot() { const c = center(); return { x: c[0], y: P.y, z: c[1] }; }, // 세워 둔 차 (타기 안내 자리)
     // 남에게 알릴 지금 모습 (village/carLink.js createCarSender) · 길가에 세워 둔 차
-    wire: () => (on() ? { at: last || performance.now(), x: D.x, z: D.z, yaw: D.yaw, v: D.v, turn: D.turn, stop: D.stop, id: car.id, lk: car.lk, boost: boostKey && mode === 'drive', j: D.j, jet: D.jet, wb, half, k: mode === 'drive' ? held : OFF, run: fixed() ? run : null, cap: mode === 'tour' ? cap : null } : null),
-    host: () => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw: D.yaw, pitch: P.pitch, lean: P.lean, v: D.v, alpha: 1, half, show: true, fp: null }; }, // 👥 내가 태운 친구가 앉을 때 (ridePals.js)
+    wire: () => (on() && !waiting ? { at: last || performance.now(), x: D.x, z: D.z, yaw: D.yaw, v: D.v, turn: D.turn, stop: D.stop, id: car.id, lk: car.lk, boost: boostKey && mode === 'drive', j: D.j, jet: D.jet, wb, half, k: mode === 'drive' ? held : OFF, run: fixed() ? run : null, cap: mode === 'tour' ? cap : null } : null),
+    host: () => { if (!on() || waiting) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw: D.yaw, pitch: P.pitch, lean: P.lean, v: D.v, alpha: 1, half, show: true, fp: null }; }, // 👥 내가 태운 친구가 앉을 때 (ridePals.js)
     atGate, body: car.g, me: me.group, // 🚧 다리로 들어가려는가 · 안개를 덜 먹을 것들
     get parked() { return mode === 'road' ? { x: D.x, z: D.z, yaw: D.yaw, id: car.id, lk: car.lk } : null; },
     get block() { if (mode === 'home') return null; const c = center(), f = fwd(D.yaw), s = D.v < 0 ? -1 : 1; return { x: c[0], z: c[1], half, nose: Math.max(car.front, car.back) * K, v: Math.abs(D.v), dx: f[0] * s, dz: f[1] * s }; }, // 보기용 차가 피할 것
