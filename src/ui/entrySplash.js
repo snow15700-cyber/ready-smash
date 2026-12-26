@@ -7,7 +7,7 @@
 import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
 import { kstMinutes, phaseAt } from '../plazaSky.js';
-import { SEASON_XMAS } from '../xmas/flag.js';
+import { SEASON_WINTER, SEASON_XMAS } from '../xmas/flag.js';
 import SPOT from '../../scripts/entry-spots.json';
 import { createShow, GO, N } from './entryShow.js';
 import { drawTitleBg } from './entryDraw.js';
@@ -19,7 +19,7 @@ const Q = new URLSearchParams(location.search);
 const SEEN_KEY = 'smash-intro-seen';
 const PHASES = ['morning', 'noon', 'afternoon', 'sunset', 'evening', 'night'];
 const MSG = {
-  plaza: SEASON_XMAS ? ['탁구대를 펴는 중', '빵 굽는 중', '트리에 불 켜는 중', '모닥불 피우는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '빵 굽는 중', '트로피 닦는 중', '분수 트는 중', '거의 다 왔어요'],
+  plaza: SEASON_XMAS ? ['탁구대를 펴는 중', '빵 굽는 중', '트리에 불 켜는 중', '모닥불 피우는 중', '거의 다 왔어요'] : SEASON_WINTER ? ['탁구대를 펴는 중', '빵 굽는 중', '분수 트는 중', '모닥불 피우는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '빵 굽는 중', '트로피 닦는 중', '분수 트는 중', '거의 다 왔어요'],
   home: ['마당 쓰는 중', '문 앞 눈 치우는 중', '방 데우는 중', '불 켜는 중', '거의 다 왔어요'],
 };
 const TALL = SEASON_XMAS ? ['탁구대를 펴는 중', '트로피 닦는 중', '트리에 불 켜는 중', '시계 맞추는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '트로피 닦는 중', '시계 맞추는 중', '분수 트는 중', '거의 다 왔어요']; // 📱 세로 그림에 보이는 것
@@ -57,9 +57,9 @@ function sceneOf() {
     if (!h || (h.scene.asp < 1) !== tall) { o.v = 2; return o; }
     S.homeMsgs = h.msgs; return { ...o, pics: h.pics, scene: h.scene };
   }
-  const q = Q.get('sky'), s = (SEASON_XMAS ? 'x' : 'n') + (tall ? 'p' : '');
+  const q = Q.get('sky'), s = (SEASON_XMAS ? 'x' : SEASON_WINTER ? 'w' : 'n') + (tall ? 'p' : '');
   if (tall) S.plazaMsgs = S.msgs = TALL;
-  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[(tall ? 'plazaP' : 'plaza') + (SEASON_XMAS ? '' : 'N')] };
+  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[(tall ? 'plazaP' : 'plaza') + (SEASON_XMAS ? '' : SEASON_WINTER && !tall ? 'W' : 'N')] };
 }
 const say = (m) => {
   if (m.v) { S.v = m.v; $('entry-splash')?.classList.toggle('v2', m.v === 2); S.msgs = S.at === 'home' ? (m.v === 1 ? S.homeMsgs : MSG.home) : m.v === 1 ? S.plazaMsgs : MSG.plaza; if (!S.showReady) text(S.msgs[Math.max(0, S.mi || 0)]); }

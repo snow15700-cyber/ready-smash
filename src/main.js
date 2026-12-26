@@ -9,10 +9,10 @@ import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HAND
 import { watchIcons } from './emojiIcons.js';
 import { PERF_ON, pevent, pnow, plap, hold as perfHold } from './perfProbe.js';
 import { createPerfPanel } from './ui/perfPanel.js';
-import { SEASON_XMAS } from './xmas/flag.js';
+import { SEASON_WINTER } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const q = new URLSearchParams(location.search); const u = parseFloat(q.get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); if (q.get('cta') === 'tactile') document.documentElement.classList.add('cta-tactile'); } // 🔍 ?ui=1 예전 크기 · ?cta=tactile 입체 눌림감 비교
-if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
+if (SEASON_WINTER) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
 import './ui/mobileWin.js'; // 📱 휴대폰 창: 올라온 키보드만큼 비켜 주기 (quiet-mobile.md 5장)
 import { dressHooks } from './ui/dress.js';

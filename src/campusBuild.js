@@ -15,7 +15,7 @@ import { buildUnder } from './campusUnder.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
-import { SEASON_XMAS } from './xmas/flag.js';
+import { SEASON_WINTER, SEASON_XMAS } from './xmas/flag.js';
 import { stackHouse, yard } from './games/museum/stackHouse.js';
 import { buildXmasLights } from './xmas/plazaDecor.js';
 import { buildXmasTree } from './xmas/tree.js';
@@ -220,7 +220,7 @@ export function buildCampus({ game = false } = {}) {
     me.position.set(SPAWN[0], 0, SPAWN[1]); root.add(me);
   }
 
-  if (SEASON_XMAS) {
+  if (SEASON_WINTER) { // ❄️ 겨울 장식 — 크리스마스만 끄면 트리·글자·선물 상자만 빠짐
     root.add(buildXmasLights()); // 🎄 야간 줄전구 (docs/dev/xmas.md 1단계)
     root.add(buildXmasCozy(anim)); // 🔥 모닥불 쉼터 & 벤치 2개 (docs/dev/xmas.md 3단계)
     root.add(buildTrailDeco(anim)); // 🕯️ 둘레길 따뜻한 눈길 (docs/dev/xmas.md 8-4 ③)

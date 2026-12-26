@@ -12,7 +12,7 @@
 //   내가 맞으면 화면 가장자리가 하얗게 번쩍. 던진 나: 던질 때 화면 살짝 튐 · 맞히면 그 사람 위에 ✕ + '퍽'(세기만큼 낮고 크게, 넘어뜨리면 '쿵') · 연속으로 맞히면 'N연속!'
 // - 12/24 🏘️ 마을에서도 같은 눈싸움(village.md 28장): 그릴 곳·사람들·보내는 길을 '무대' S 하나로 묶음. 평소 = 광장, 마을에 나가 있는 동안 = village/snowFight.js가 넘긴 무대 (한 번에 한 곳만)
 import * as THREE from 'three';
-import { SEASON_XMAS } from './flag.js';
+import { SEASON_WINTER } from './flag.js';
 import { PLAZA } from '../arena-plaza.js';
 import { playUI } from '../audio.js';
 import { dotTex } from '../arena-kit.js';
@@ -74,7 +74,7 @@ const C3_S = 10; // '스트라이크아웃' = 빗나감 없이 이 시간(초) �
 const achQ = { hit: 0, got: 0, down: 0, c3: false, t: 0, busy: false };
 let hitTimes = []; // 빗나가면 비움
 function achNote(kind, now, p = 0) {
-  if (!account.loggedIn || !SEASON_XMAS) return;
+  if (!account.loggedIn || !SEASON_WINTER) return;
   if (kind === 'miss') { hitTimes = []; return; }
   if (kind === 'got') { achQ.got++; return; }
   achQ.hit++;
@@ -920,7 +920,7 @@ function frame() {
       const hitSomeone = hitCount > 0;
       if (b.sender === S.myId()) {
         achNote(hitSomeone ? 'hit' : 'miss', now, b.p); // 업적: 한 번 던져 여러 명 맞혀도 1번
-        if (hitCount > 0 && SEASON_XMAS) {
+        if (hitCount > 0 && SEASON_WINTER) {
           import('../ui/missions.js').then((m) => {
             m.reportMissionEvent('xm_snow5');
             if (hitCount >= 2) m.reportMissionEvent('xm_snow2');
@@ -1050,7 +1050,7 @@ export const snowFight = {
   get mode() { return mode; }, get charging() { return !!charge; }, throwAt, balls, holds,
 };
 
-if (SEASON_XMAS) {
+if (SEASON_WINTER) {
   registerAddon({
     id: 'xmas_snowball',
     order: 53, // 낚싯대 들고 다니기(fishing, 0)가 탁구채를 다시 보여도 그 뒤에 숨김
@@ -1065,7 +1065,7 @@ if (SEASON_XMAS) {
   });
 }
 
-export const xmasSnowDebug = SEASON_XMAS ? {
+export const xmasSnowDebug = SEASON_WINTER ? {
   get mode() { return mode; },
   setMode,
   throwAt,

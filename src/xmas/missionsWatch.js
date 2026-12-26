@@ -8,7 +8,7 @@ import { hud } from '../ui/hud.js';
 import { reportMissionEvent } from '../ui/missions.js';
 import { registerAddon } from '../ui/plazaAddons.js';
 import { CAMPFIRE } from './cozy.js';
-import { SEASON_XMAS } from './flag.js';
+import { SEASON_WINTER } from './flag.js';
 
 const TRAIL_KEY = 'smash-xm-trail';
 const CHECK_GAP = 0.4; // 초
@@ -37,7 +37,7 @@ function saveTrail(day, set) {
 
 // 광장이 부르는 모양: frame(now 초, 내 자리 [x, z], 걷는 중) — plazaAddons.js
 function frame(now, p) {
-  if (!SEASON_XMAS || !p) return;
+  if (!SEASON_WINTER || !p) return;
   const dt = lastNow ? Math.min(1, Math.max(0, now - lastNow)) : 0; // 다른 화면 갔다 오면 큰 간격은 1초로 자름
   lastNow = now;
   acc += dt;
@@ -88,7 +88,7 @@ function frame(now, p) {
   }
 }
 
-if (SEASON_XMAS) {
+if (SEASON_WINTER) {
   registerAddon({
     id: 'xmas-missions',
     frame,

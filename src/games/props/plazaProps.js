@@ -16,7 +16,7 @@ import { world } from '../../ui/state.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { FOOD_FX, foodSummary } from './rules.js';
 import { EAT, FOOD, HOLD, TRUCK_MENU, foodIconURL, holdFood, makeFood, sitPose } from './models.js';
-import { SEASON_XMAS } from '../../xmas/flag.js';
+import { SEASON_WINTER, SEASON_XMAS } from '../../xmas/flag.js';
 import { CAMPFIRE_SEATS } from '../../xmas/cozy.js';
 
 const HOLD_STYLE = 'A', SIT_STYLE = 'A'; // 사용자 확정 (props.html 6번 · 9번)
@@ -56,7 +56,7 @@ for (const bx of [-16.6, -12.6]) {
   }
 }
 // 🔥 연말 모닥불 쉼터 벤치 2개 (docs/dev/xmas.md 3단계 — 끝에 붙여 기존 좌석 번호 보존)
-if (SEASON_XMAS) SEATS.push(...CAMPFIRE_SEATS);
+if (SEASON_WINTER) SEATS.push(...CAMPFIRE_SEATS);
 // 🚶 둘레길 벤치 3개 (campusLayout.js TRAIL_BENCHES, xmas.md 8단계 — 영구). 맨 끝에 붙임(번호 보존). 걸어가는 곳 = 벤치 앞
 for (const [n, B] of TRAIL_BENCHES.entries()) {
   for (const lx of [-0.42, 0.42]) {
@@ -211,7 +211,7 @@ function openTruck() {
   const coins = account.player?.coins ?? 0, cur = myFood();
   const note = !account.loggedIn ? '🔒 로그인하면 사 먹고 코인 효과를 받을 수 있어요'
     : cur ? `지금 ${emoOf(cur.id)} ${foodSummary(cur.id)} 중 · 새로 사면 바뀌어요 (효과는 하나만)` : '효과는 한 번에 하나 · 경기·혼자 하기·낚시 판매 코인에 붙어요';
-  el.innerHTML = `<button class="x">×</button><h3>${SEASON_XMAS ? '🎄 연말 간식 트럭' : '🚚 간식 트럭'}</h3><div class="cards">${TRUCK_MENU.map((id) => `<button class="card" data-id="${id}"${account.loggedIn && coins < FOOD_FX[id].price ? ' disabled' : ''}><img src="${icons[id]}" alt=""><b>${FOOD[id].name}</b><em>${FOOD[id].fx}</em><span class="coin">${FOOD_FX[id].price}</span></button>`).join('')}</div>
+  el.innerHTML = `<button class="x">×</button><h3>${SEASON_XMAS ? '🎄 연말 간식 트럭' : SEASON_WINTER ? '겨울 간식 트럭' : '🚚 간식 트럭'}</h3><div class="cards">${TRUCK_MENU.map((id) => `<button class="card" data-id="${id}"${account.loggedIn && coins < FOOD_FX[id].price ? ' disabled' : ''}><img src="${icons[id]}" alt=""><b>${FOOD[id].name}</b><em>${FOOD[id].fx}</em><span class="coin">${FOOD_FX[id].price}</span></button>`).join('')}</div>
     <div class="sm">${note}</div>`;
   el.querySelector('.x').onclick = closePop;
   el.querySelectorAll('.card').forEach((b) => (b.onclick = () => buyTruck(b.dataset.id)));

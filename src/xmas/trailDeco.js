@@ -1,4 +1,4 @@
-// 🎄 둘레길 연말 장식 — 1안 '🕯️ 따뜻한 눈길' (docs/dev/xmas.md 8-4 ③, 12/12 사용자 확정). SEASON_XMAS일 때만 campusBuild.js가 붙임
+// 🎄 둘레길 연말 장식 — 1안 '🕯️ 따뜻한 눈길' (docs/dev/xmas.md 8-4 ③, 12/12 사용자 확정). ❄️ 겨울 스위치(SEASON_WINTER)일 때 campusBuild.js가 붙임. 오너먼트·선물 상자는 🎄 크리스마스(SEASON_XMAS)일 때만
 // 길 자리는 src/campusTrail.js trailPoints()를 따라감 (길은 영구, 이 장식만 스위치로 켜고 끔)
 // - 눈 덮인 잔디 띠(지붕 아래는 뺌) · 양옆 촛불 랜턴(2.5m마다) · 랜턴 발밑 둥근 빛 · 오너먼트 단 작은 눈 소나무 · 눈 둔덕
 // - 곳곳 4곳: 눈사람 + 선물 상자 더미
@@ -9,6 +9,7 @@ import { canvasTex, seeded } from '../arena-kit.js';
 import { CLIFF, ISLAND_BRIDGES, PITCH, PITCH_TREES, POND_MOUTHS, TRAIL_BENCHES } from '../campusLayout.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
+import { SEASON_XMAS } from './flag.js';
 import { photoClear } from './photoSpots.js';
 
 const KEEP = [1, 1, 0.75, 0.5, 0.34]; // lite.step 0~4 → 보여 줄 몫
@@ -180,6 +181,7 @@ export function buildTrailDeco(anim) {
   const moundMesh = inst(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xf4f8fb), spread(mounds));
   const pool = inst(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), poolMat, L.map((l) => ({ ...l, y: 0.045 })));
   pool.renderOrder = 2; pool.visible = false;
+  ornMesh.visible = SEASON_XMAS; // 겨울만 켜져 있으면 눈 덮인 소나무만
   inst0.add(...lanternParts, pool, ...pineParts, ornMesh, moundMesh);
 
   // 빛 번짐 점 (Points 하나, 밤에만)
@@ -206,7 +208,7 @@ export function buildTrailDeco(anim) {
       const o = [gx + p.dx * 1.6, gz + p.dz * 1.6];
       if (placed || blocked(sx, sz, 0.7) || blocked(o[0], o[1], 0.9)) continue;
       const sm = snowman(M); sm.position.set(sx, 0, sz); sm.lookAt(p.x, 0, p.z); root.add(sm);
-      const gp = giftPile(M, rnd); gp.position.set(o[0], 0, o[1]); root.add(gp);
+      if (SEASON_XMAS) { const gp = giftPile(M, rnd); gp.position.set(o[0], 0, o[1]); root.add(gp); }
       placed = true;
     }
   }

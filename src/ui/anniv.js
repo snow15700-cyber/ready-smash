@@ -48,7 +48,7 @@ function goTree() {
 }
 function goSnow() {
   const b = $('btn-xmas-snow');
-  if (!b) { say('눈싸움은 크리스마스 동안 광장 아래 ❄️ 버튼으로 켜요'); return; }
+  if (!b) { say('눈싸움은 겨울 동안 광장 아래 ❄️ 버튼으로 켜요'); return; }
   if (!b.classList.contains('on')) b.click();
   say('바닥이나 친구를 꾹 눌러 눈덩이를 금빛까지 키운 뒤 놓아요');
 }

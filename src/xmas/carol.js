@@ -1,13 +1,12 @@
 // 🎵 광장 음악(mp3 7곡 = 캐럴 4 + 새해 3, 시계로 모두 같은 곳) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
 // - 곡 = public/carol/carol1~4.mp3 + newyear1~3.mp3 (64kbps 모노, 합쳐서 6.2MB, 듣는 곡만 그때그때 받음 · 한 번 받으면 브라우저에 저장)
 //   '지금 시각 ÷ 7곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
-// - 소리 크기: 트리 옆 25% → 광장 가장자리·선착장·산책로 12% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
+// - 소리 크기: 광장 어디서나 같은 배경음악 16% (12/26 사용자 요청 — 예전엔 트리 옆이 컸음. 기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
 // - 끔(바로): 🎣 낚시하기 중(body.fishing-on)·🐋 대어잡이 배에 탐(bf-aboard)·09시/대어잡이 덮개(cover-on — 이때 광장 프레임이 안 돌아서 body 클래스를 지켜봄)
 //   · 🏘️ 내 집·겨울 마을(home-on — 여기도 광장 프레임이 안 돎)·마을 탁구 쉼터 관전(tt-watch)
 //   · 탁구 경기(배경 '눈 오는 밤'일 때만 켬)
 // - 정각 종소리는 Web Audio 합성 그대로 (시계탑 clockBakery.js)
-import { SEASON_XMAS } from './flag.js';
-import { FOUNTAIN } from '../campusLayout.js';
+import { SEASON_WINTER, SEASON_XMAS } from './flag.js';
 import { watchIcons } from '../emojiIcons.js';
 import { registerAddon } from '../ui/plazaAddons.js';
 import { onVolume, volume } from '../volume.js';
@@ -26,10 +25,8 @@ const TRACKS = [
   { src: '/carol/carol4.mp3', d: 114.938776 }, // sub_clair - Christmas
 ];
 const TOTAL = TRACKS.reduce((a, t) => a + t.d, 0);
-const TREE_X = FOUNTAIN[0], TREE_Z = FOUNTAIN[1];
-const NEAR = 6, EDGE = 34; // m: NEAR 안 = 25%, EDGE 밖(선착장·산책로 포함) = 12%, 그 사이는 조금씩
-const VOL_NEAR = 0.25, VOL_EDGE = 0.12;
-const VOL_MATCH = 0.12; // 탁구 경기 '눈 오는 밤' 배경 (가장자리와 같게)
+const VOL_BGM = 0.16; // 광장·선착장·산책로·섬 모두 같은 크기
+const VOL_MATCH = 0.12; // 탁구 경기 '눈 오는 밤' 배경 (광장보다 작게)
 const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on', 'home-on', 'tt-watch']; // body에 이 중 하나라도 있으면 바로 끔
 const blocked = () => BLOCK.some((c) => document.body.classList.contains(c));
 const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤 → 다시 켤 때 시계로 다시 맞춤
@@ -43,7 +40,7 @@ try { if (localStorage.getItem(KEY) === '0') enabled = false; } catch { /* 무�
 let want = 0; // 지금 나야 할 크기 (0~1, 소리 버튼 곱하기 전)
 let curGain = -1; // 마지막으로 넣은 음량
 let offSince = 0; // 꺼진(want 0) 때부터 (performance.now 초)
-let audible = false; // 지금 캐럴이 들리는 자리인지 (버튼 반짝임)
+let audible = false; // 지금 음악이 들리는 자리인지 (버튼 반짝임)
 let pillBtn = null;
 const subs = new Set();
 
@@ -75,7 +72,7 @@ function ensureEl() {
   ctx.createMediaElementSource(el).connect(musicGain);
   musicGain.connect(ctx.destination);
   el.addEventListener('ended', () => { if (!paused) syncPlay(); }); // 다음 곡 (시계가 이미 다음 곡 첫머리)
-  el.addEventListener('error', () => console.warn('[캐럴] 곡을 불러오지 못했어요', el?.src));
+  el.addEventListener('error', () => console.warn('[광장 음악] 곡을 불러오지 못했어요', el?.src));
   return el;
 }
 
@@ -209,8 +206,8 @@ function paintUI() {
   if (pillBtn) {
     pillBtn.classList.toggle('off', !enabled);
     pillBtn.classList.toggle('near', enabled && audible);
-    pillBtn.title = enabled ? '광장 캐럴 켜짐 (눌러서 끄기)' : '광장 캐럴 꺼짐 (눌러서 켜기)';
-    pillBtn.innerHTML = `<span data-emoji>${enabled ? '🎵' : '🔇'}</span><span class="t"> 캐럴</span>`;
+    pillBtn.title = enabled ? '광장 배경음악 켜짐 (눌러서 끄기)' : '광장 배경음악 꺼짐 (눌러서 켜기)';
+    pillBtn.innerHTML = `<span data-emoji>${enabled ? '🎵' : '🔇'}</span><span class="t"> 음악</span>`;
   }
   for (const fn of subs) fn(enabled);
 }
@@ -248,16 +245,9 @@ function mountButton() {
   paintUI();
 }
 
-// 광장에서 내 자리 → 크기 (트리 옆 25% → 가장자리 12%, 그 밖 선착장·항구·산책로도 12%)
-export function plazaLevel(x, z) {
-  const d = Math.hypot(x - TREE_X, z - TREE_Z);
-  const k = Math.min(1, Math.max(0, (d - NEAR) / (EDGE - NEAR)));
-  return VOL_NEAR + (VOL_EDGE - VOL_NEAR) * k;
-}
-
-function frame(_now, p) {
+function frame() {
   if (!pillBtn) mountButton();
-  want = plazaLevel(p[0], p[1]);
+  want = VOL_BGM;
   apply();
 }
 
@@ -267,7 +257,7 @@ function hidden() {
   apply();
 }
 
-if (SEASON_XMAS) {
+if (SEASON_WINTER) {
   // 브라우저 규칙: 소리는 사용자가 한 번 누른 뒤부터 → 누를 때 (멈춰 있으면) 시작
   const unlock = () => {
     ensureCtx();
@@ -285,7 +275,7 @@ if (SEASON_XMAS) {
   });
 }
 
-export const xmasCarolDebug = SEASON_XMAS ? {
+export const xmasCarolDebug = SEASON_WINTER ? {
   get on() { return enabled; },
   get want() { return want; },
   get gain() { return curGain; },
@@ -294,7 +284,6 @@ export const xmasCarolDebug = SEASON_XMAS ? {
   get paused() { return paused; },
   get blocked() { return blocked(); },
   clockPos,
-  level: plazaLevel,
   toggle: toggleCarol,
   setOn: setCarolOn,
   chime: playCarolChime,

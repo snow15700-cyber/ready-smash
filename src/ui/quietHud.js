@@ -165,7 +165,7 @@ const PAGES = {
       list.push(item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼'));
     }
     list.push(item('sound', '소리', vol));
-    if (!village && $('pz-xmas-carol')) list.push(item('carol', '캐럴', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
+    if (!village && $('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
     list.push(item('pov', '시점', pov));
     if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
     if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));

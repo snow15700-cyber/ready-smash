@@ -3,7 +3,7 @@
 > 연말(🎄 `xmas.md` 3단계 ①)에서 시작한 광장 눈싸움을 따로 모은 문서. **지금 모습만** 적는다(바뀌면 그 자리를 고쳐 쓰기).
 > ❓ = 사용자가 정할 것(만들기 전에 물어보기). 큰 기능은 단계로 나누고 **단계마다 멈추고 사용자 테스트**.
 > 🏘️ 마을 눈싸움(기차 끊기)은 `village.md` 28장 — 같은 `snowball.js`를 '무대' S만 바꿔 씀(광장 `PLAZA_S`). 여기를 고치면 마을도 같이 바뀜.
-> 코드 `src/xmas/snowball.js`(숫자는 위쪽 ⭐ 한 곳) · 광장 쪽 연결 `src/plazaView.js`(`setGrab`·`setZoom`·`canInput`) · `SEASON_XMAS`일 때만 켜짐(`?xmas=1`로 시험).
+> 코드 `src/xmas/snowball.js`(숫자는 위쪽 ⭐ 한 곳) · 광장 쪽 연결 `src/plazaView.js`(`setGrab`·`setZoom`·`canInput`) · ❄️ 겨울 스위치 `SEASON_WINTER`일 때만 켜짐(`?winter=1`로 시험).
 
 ## 1. 지금 모습 (12/13 test, 사용자 테스트 전 — 자세한 건 `xmas.md` 3단계 ①-2)
 - 광장 아래 `❄️ 눈싸움` 버튼으로 모드 켬 → 바닥·사람을 눌러 던짐. 쿨타임 1.5초. 메시지 `{ k: 'snow', from, to, t, p }` **던질 때 1번**(p = 모은 정도 0~1, 받는 쪽이 0~1로 자르고 거리 검사).

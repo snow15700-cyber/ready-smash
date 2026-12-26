@@ -1,4 +1,4 @@
-// 📸 둘레길 사진 명소 2곳 (docs/dev/xmas.md 8-4 ④) — SEASON_XMAS일 때만 (campusBuild.js)
+// 📸 둘레길 사진 명소 2곳 (docs/dev/xmas.md 8-4 ④) — ① 터널·난간 줄전구 = ❄️ 겨울, ② 글자 = 🎄 크리스마스 (campusBuild.js)
 //   ① 본관 밑 ✨ 줄전구 터널: 둘레길이 지붕 아래를 지나는 구간. 기둥(짙은 초록) 사이로 전구 — 빛이 길을 따라 물결처럼 반짝
 //      ✅ 12/12 사용자 확정: B 빛 커튼(양옆에 늘어뜨린 줄 + 머리 위 가로줄) — A 별빛 그물 지붕은 안 씀
 //   ② 동쪽 바다 언덕 ❄️ 'Merry Christmas' 빛 글자 + 절벽 난간 줄전구: 둘레길에서 바다 쪽을 보고 찍으면 글자 뒤가 바다
@@ -9,6 +9,7 @@ import { canvasTex } from '../arena-kit.js';
 import { FONT } from '../campusShops.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
+import { SEASON_XMAS } from './flag.js';
 
 const ROOF = [{ x0: -36, x1: 8, z0: -30, z1: -17 }, { x0: 0, x1: 40, z0: -25, z1: -14.5 }];
 const underRoof = (x, z) => ROOF.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
@@ -166,26 +167,28 @@ export function buildPhotoSpots(anim) {
   // 전선 (LineSegments 하나)
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(W, 3));
   root.add(noShadow(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x22262e }))));
-  // 글자판 + 글자 테두리 전구 (글꼴이 늦게 오면 다시 그리고 전구 자리도 다시)
-  const sg = sign(root, B, H);
-  const MAXS = 900;
-  const signBulbs = bulbs(new Array(MAXS).fill({ p: [0, -50, 0], c: '#fff3d6' }), 0.045);
-  const signHalo = twinkle(new Array(MAXS).fill({ p: [0, -50, 0], c: '#fff3d6', ph: 0 }), 0.32);
-  const fill = () => {
-    const { bl, hl } = sg.place(), n = Math.min(MAXS, bl.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
-    const pa = signHalo.geometry.attributes.position, ca = signHalo.geometry.attributes.color, ph = signHalo.geometry.attributes.phase;
-    for (let i = 0; i < n; i++) {
-      m4.makeTranslation(...bl[i].p); signBulbs.setMatrixAt(i, m4); signBulbs.setColorAt(i, col.set(bl[i].c));
-      pa.setXYZ(i, ...hl[i].p); ca.setXYZ(i, col.r, col.g, col.b); ph.setX(i, hl[i].ph);
-    }
-    signBulbs.count = n; signBulbs.instanceMatrix.needsUpdate = true; if (signBulbs.instanceColor) signBulbs.instanceColor.needsUpdate = true;
-    pa.needsUpdate = ca.needsUpdate = ph.needsUpdate = true; signHalo.userData.n = n; signHalo.geometry.setDrawRange(0, n);
-  };
-  fill();
-  document.fonts?.load(FONT(300)).then(fill).catch(() => {});
-  const lights = bulbs(B), halo = twinkle(H, 0.42);
-  root.add(lights, halo, signBulbs, signHalo);
-  const HAL = [halo, signHalo];
+  const lights = bulbs(B), halo = twinkle(H, 0.42), HAL = [halo];
+  root.add(lights, halo);
+  if (SEASON_XMAS) { // 🎄 'Merry Christmas' 글자는 크리스마스에만
+    // 글자판 + 글자 테두리 전구 (글꼴이 늦게 오면 다시 그리고 전구 자리도 다시)
+    const sg = sign(root, B, H);
+    const MAXS = 900;
+    const signBulbs = bulbs(new Array(MAXS).fill({ p: [0, -50, 0], c: '#fff3d6' }), 0.045);
+    const signHalo = twinkle(new Array(MAXS).fill({ p: [0, -50, 0], c: '#fff3d6', ph: 0 }), 0.32);
+    const fill = () => {
+      const { bl, hl } = sg.place(), n = Math.min(MAXS, bl.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
+      const pa = signHalo.geometry.attributes.position, ca = signHalo.geometry.attributes.color, ph = signHalo.geometry.attributes.phase;
+      for (let i = 0; i < n; i++) {
+        m4.makeTranslation(...bl[i].p); signBulbs.setMatrixAt(i, m4); signBulbs.setColorAt(i, col.set(bl[i].c));
+        pa.setXYZ(i, ...hl[i].p); ca.setXYZ(i, col.r, col.g, col.b); ph.setX(i, hl[i].ph);
+      }
+      signBulbs.count = n; signBulbs.instanceMatrix.needsUpdate = true; if (signBulbs.instanceColor) signBulbs.instanceColor.needsUpdate = true;
+      pa.needsUpdate = ca.needsUpdate = ph.needsUpdate = true; signHalo.userData.n = n; signHalo.geometry.setDrawRange(0, n);
+    };
+    fill();
+    document.fonts?.load(FONT(300)).then(fill).catch(() => {});
+    root.add(signBulbs, signHalo); HAL.push(signHalo);
+  }
   root.userData.nightFx = (night) => { for (const h of HAL) { h.material.uniforms.uNight.value = night; h.visible = night > 0.04; } };
   anim.push((t) => {
     const k = KEEP[lite.step] ?? 0.34;

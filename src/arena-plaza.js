@@ -14,7 +14,7 @@ import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, 
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { SHOP_D } from './campusShops.js';
-import { SEASON_XMAS } from './xmas/flag.js';
+import { SEASON_WINTER, SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
 import { HOME_OPEN } from './games/home/rules.js';
@@ -155,7 +155,7 @@ export const PLAZA = {
     { x: SPOTS.deck.x - 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 }, { x: SPOTS.deck.x + 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 },
     flat(SPOTS.deck.x - 6.15, SPOTS.deck.x - 4.25, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75), flat(SPOTS.deck.x + 4.25, SPOTS.deck.x + 6.15, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75),
     flat(SPOTS.deck.x - 0.85, SPOTS.deck.x + 0.85, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.15, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.45),
-    ...(SEASON_XMAS ? CAMPFIRE_BLOCKS : []),
+    ...(SEASON_WINTER ? CAMPFIRE_BLOCKS : []),
     ...ISLAND_BLOCKS,
   ],
   camTrees: [[-16.4, 36.8, 2.2, 5.6], [-14.2, 37.6, 1.7, 4.6], [-11.8, 36.5, 2, 5]], // ⚓ 항구에 서면 카메라 자리와 겹치는 절벽 끝 나무 [x, z, 반지름, 높이] (campusBuild.js addCluster) → 카메라를 더 위로

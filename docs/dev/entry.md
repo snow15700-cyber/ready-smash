@@ -15,7 +15,7 @@
 - **공통**: 로딩 막대 없음. 공이 튀는 5곳 = 준비 5단계이고, 준비가 덜 됐으면 그 자리에서 톡톡 튀며 기다림. 다 되면 '아무 곳이나 눌러 들어가기'.
 - **새로고침** = 마지막 한 번만 튀고 저절로 들어감. **로그인 전** = 저절로 로그인 화면으로.
 - 집 화면에는 오른쪽 아래 **[광장에서 시작하기]**.
-- **휴대폰**도 같은 화면. 세워 들면 세로로 찍은 그림(`xp-*`·`np-*`), 눕히면 PC 그림(`quiet-mobile.md` 12장). **`?hud=old`** 는 예전 파란 화면(제목 + 막대 + 단추, 산타만 뺌).
+- **휴대폰**도 같은 화면. 세워 들면 세로로 찍은 그림(`xp-*`·`wp-*`·`np-*`), 눕히면 PC 그림(`quiet-mobile.md` 12장). **`?hud=old`** 는 예전 파란 화면(제목 + 막대 + 단추, 산타만 뺌).
 
 ## 3. 시작하는 곳 (`src/ui/startPlace.js`)
 - 이 브라우저의 `smash-start` = `{ nick, day, home 집이 있나, vil 마을에 있나 }`. 로그인 전에는 이 기록으로 어느 화면을 띄울지 짐작하고, 로그인 뒤 시작할 차례일 때만 서버에 집을 물어 확정. 처음 쓰는 기기는 광장 화면으로 떴다가 집이 있으면 집 화면으로 바뀜.
@@ -30,7 +30,7 @@
 | `src/ui/entryShow.js` · `entryWorker.js` | 1안(WebGL)·2안(2D) 그림. 일꾼이 그려서 준비 중에도 안 끊김, 못 쓰면 본 화면이 그림 |
 | `src/ui/entryPics.js` · `src/games/home/entryShot.js` | 내 집 사진 찍기·보관(Cache Storage `smash-entry` + `smash-entry-home`). 내 집에 들어간 뒤·꾸미기를 저장한 뒤 새로 찍음 |
 | `src/ui/entryDraw.js` | `?hud=old` 파란 화면 그림 |
-| `public/entry/*.webp` | 광장 그림(`x-` 연말 · `n-` 평소)과 깨어나는 순서표(`x-map`·`n-map`) |
+| `public/entry/*.webp` | 광장 그림(`x-` 크리스마스 · `w-` 겨울만 · `n-` 평소)과 깨어나는 순서표(`x-map`·`w-map`·`n-map`) |
 - **광장 모양을 크게 바꾸면 그림 다시 찍기**: `npm run dev -- --port 5199` 뒤 `node scripts/entry-pics.cjs plaza x`, `… plaza n`(뒤에 시간대를 적으면 그것만). 찍는 동안 코드를 고치면 페이지가 새로고침돼 실패함. 카메라·공 자리 = `scripts/entry-spots.json`.
 - ⚠️ `*.png`는 저장소에서 빠짐(`.gitignore`) → 그림은 꼭 WebP.
 - 시험 주소: `?entry=1|2` · `?intro=1`(처음 접속) `|short`(새로고침) `|0`(건너뛰기) · `?start=home|plaza` · `?sky=…` · `?introworker=0`.

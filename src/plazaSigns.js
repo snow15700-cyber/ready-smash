@@ -1,16 +1,16 @@
 // 🪧 광장 떠 있는 인포 판 (탁구대 위 · 김제빵 · 🐋 대어잡이 배 위) + 🚗 09시 옥상 간판 색 — 한곳에서 (12/13 사용자 요청: 겨울 테마 색)
 //  · 테두리 색(accent)은 상태 그대로(빈 = 초록 · 모이는 중 = 노랑 · 경기 중 = 빨강) — 바탕·글자·장식만 테마가 바꿈
 //  · 테마: old = 예전 네이비 · a = ❄️ 눈꽃(흰 바탕 + 눈 덮인 윗면) · b = 🧊 얼음 밤(짙은 파랑 + 서리) · c = 🎄 크리스마스(초록 + 금 + 호랑가시)
-//  · 크리스마스(SEASON_XMAS) 동안만 겨울 테마, 끝나면 저절로 old. 시험·비교 ?signs=old|a|b|c
+//  · 겨울(SEASON_WINTER) 동안만 겨울 테마, 끝나면 저절로 old. 시험·비교 ?signs=old|a|b|c
 import * as THREE from 'three';
-import { SEASON_XMAS } from './xmas/flag.js';
+import { SEASON_WINTER } from './xmas/flag.js';
 import { drawQuietSign } from './plazaSignsQuiet.js';
 import { QUIET } from './quietTag.js';
 
 const WINTER = 'a'; // ❄️ 눈꽃 — 12/13 사용자 확정
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const pick = Q.get('signs');
-export const SIGN_THEME = ['old', 'a', 'b', 'c'].includes(pick) ? pick : SEASON_XMAS ? WINTER : 'old';
+export const SIGN_THEME = ['old', 'a', 'b', 'c'].includes(pick) ? pick : SEASON_WINTER ? WINTER : 'old';
 
 export const quietSigns = () => !pick && QUIET(); // 🌙 조용한 모양이면 plazaSignsQuiet.js가 그림. 아래 테마는 ?hud=old와 ?signs= 비교용
 

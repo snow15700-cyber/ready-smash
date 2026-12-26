@@ -1,11 +1,12 @@
 // 🔗 겨울 마을에서 멀리 보이는 광장 그림 찍기 (docs/dev/village.md 25장 3단계) — 광장·서쪽 섬 모양을 크게 바꾸면 다시 실행
-// 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/plaza-far-pic.cjs  → public/plaza-village/plaza-day.webp · plaza-night.webp (배경은 투명)
+// 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/plaza-far-pic.cjs  → public/plaza-village/plaza-day.webp · plaza-night.webp (배경은 투명, 🎄 트리 있음)
+//   SEASON=w node scripts/plaza-far-pic.cjs → plaza-w-day.webp · plaza-w-night.webp (❄️ 크리스마스를 끈 겨울 = 분수)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT || path.join(__dirname, '../public/plaza-village/'), SNOW = process.env.SNOW ?? '0.75';
+const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT || path.join(__dirname, '../public/plaza-village/'), SNOW = process.env.SNOW ?? '0.75', WIN = process.env.SEASON === 'w';
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('오류', e.message));
-  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?farvill=0');
+  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?farvill=0&winter=1&xmas=' + (WIN ? 0 : 1));
   const pics = await p.evaluate(async (SNOW) => {
     const THREE = await import('/node_modules/.vite/deps/three.js'), { buildPlaza } = await import('/src/arena-plaza.js'), { addGroundAO } = await import('/src/plazaLook.js'), { WXU } = await import('/src/plazaWeather2.js');
     const W = 1536, H = 512, scene = new THREE.Scene(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(2); R.setSize(W, H, false); R.setClearColor(0, 0); R.shadowMap.enabled = true;
@@ -26,6 +27,6 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT 
     }
     return out;
   }, +SNOW);
-  for (const [k, u] of Object.entries(pics)) { const f = OUT + k + '.webp'; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); console.log(f, Math.round(fs.statSync(f).size / 1024) + 'KB'); }
+  for (const [k, u] of Object.entries(pics)) { const f = OUT + (WIN ? k.replace('plaza-', 'plaza-w-') : k) + '.webp'; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); console.log(f, Math.round(fs.statSync(f).size / 1024) + 'KB'); }
   await b.close();
 })().catch((e) => { console.log(e.message); process.exit(1); });

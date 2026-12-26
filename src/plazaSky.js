@@ -15,7 +15,7 @@ import { SEA2, SEA_U } from './campusFx.js';
 import { FAR_ON } from './games/village/farVillage.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 import { createNeonSky, NEON_SKY } from './plazaNeon.js';
-import { SEASON_XMAS } from './xmas/flag.js';
+import { SEASON_WINTER } from './xmas/flag.js';
 import { createXmasSnow } from './xmas/plazaDecor.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
@@ -187,8 +187,8 @@ async function fetchWeather() {
   weather.at = Date.now();
   weather.busy = false;
 }
-// 🎄 크리스마스 기간엔 비 대신 눈 (12/13 사용자 요청) — 맑음·흐림이어도 연말 눈(xmasSnow)이 계속 내림
-const xmasWx = (w) => (SEASON_XMAS && w === 'rain' ? 'snow' : w);
+// ❄️ 겨울 스위치가 켜진 동안 비 대신 눈 (12/13 사용자 요청) — 맑음·흐림이어도 연말 눈(xmasSnow)이 계속 내림
+const xmasWx = (w) => (SEASON_WINTER && w === 'rain' ? 'snow' : w);
 const currentWx = () => (WX[Q.get('wx')] ? xmasWx(Q.get('wx')) : xmasWx(weather.wx));
 // 📰 시세 소식용(fishing.md 13-1 ④): 진짜로 받은 대구 날씨(또는 ?wx= 시험), 아직 못 받았으면 null — 맑음으로 잘못 알리지 않게
 export const liveWx = () => (WX[Q.get('wx')] ? xmasWx(Q.get('wx')) : weather.ok ? xmasWx(weather.wx) : null);
@@ -310,7 +310,7 @@ export function createPlazaSky(world) {
   // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
   const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
   root.add(WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj);
-  const xmasSnow = SEASON_XMAS ? createXmasSnow() : null;
+  const xmasSnow = SEASON_WINTER ? createXmasSnow() : null;
   if (xmasSnow) root.add(xmasSnow.root);
   const dust = DUST_ON ? createPlazaDust(plaza) : null;
   if (dust) root.add(dust.root);

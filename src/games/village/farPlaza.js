@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { ROAD, BRIDGE, bridgeY } from './map.js';
 import { farPicture } from './farPic.js';
+import { SEASON_XMAS } from '../../xmas/flag.js';
 
 const END = 334, K = 1.35, W = 114 * K, TOP = bridgeY(END); // 다리 끝 z · 그림 크기 배수(멀어도 알아보게) · 그림 폭 m · 섬 땅 높이
 const half = (z) => 1 - 0.42 * Math.max(0, Math.min(1, (z - 140) / (END - 140))); // 섬 쪽 다리 폭으로 조금씩 좁아짐
 
 export function farPlaza(night) { // 그림: 섬 다리 입구(광장 z 2.4)가 다리 끝(x 0)에 오게
-  const o = farPicture('plaza-day', 'plaza-night', { w: W, h: W / 3, night, haze: '0.3', shore: null, ends: 0, dim: 0 });
+  const o = farPicture(...(SEASON_XMAS ? ['plaza-day', 'plaza-night'] : ['plaza-w-day', 'plaza-w-night']), { w: W, h: W / 3, night, haze: '0.3', shore: null, ends: 0, dim: 0 });
   o.name = 'farPlaza'; o.rotation.y = Math.PI; o.position.set(-(14 - 2.4) * K, TOP + 8.5 * K, END); return o;
 }
 

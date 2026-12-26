@@ -3,7 +3,7 @@
 // 음식 모형: 원점 = 손에 쥐는 곳, +y 위, 크기는 실제 크기(m) — 캐릭터 머리 반지름 0.16, 탁구채 판 반지름 0.078
 import * as THREE from 'three';
 import { canvasTex } from '../../util.js';
-import { SEASON_XMAS } from '../../xmas/flag.js';
+import { SEASON_WINTER } from '../../xmas/flag.js';
 import { XMAS_FOOD, drawXmasFood } from '../../xmas/cozy.js';
 
 const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
@@ -34,7 +34,7 @@ export const FOODS = [
   { id: 'can', name: '캔 음료', emo: '🥫', col: '#2a8f5b', from: '🥤 자판기', price: 3, fx: '5분 · 셋 모두 +15%' },
   { id: 'bread', name: '김제빵 빵', emo: '🥖', col: '#b9783a', from: '🥖 빵집', price: 0, fx: '무료 · 효과 없음' },
 ];
-if (SEASON_XMAS) {
+if (SEASON_WINTER) {
   for (const f of FOODS) if (XMAS_FOOD[f.id]) Object.assign(f, XMAS_FOOD[f.id]);
 }
 export const FOOD = Object.fromEntries(FOODS.map((f) => [f.id, f]));
@@ -167,7 +167,7 @@ export function makeFood(id, seed = 0) {
 
 // ── 2D 그림 (메뉴판·창 그림). cx, cy = 가운데, s = 칸 크기(px)
 export function drawFood(x, id, cx, cy, s) {
-  if (SEASON_XMAS && drawXmasFood(x, id, cx, cy, s)) return;
+  if (SEASON_WINTER && drawXmasFood(x, id, cx, cy, s)) return;
   x.save(); x.translate(cx, cy); x.scale(s / 100, s / 100); x.lineJoin = x.lineCap = 'round';
   const line = (w = 4) => { x.strokeStyle = '#3a2a22'; x.lineWidth = w; };
   if (id === 'coffee') {
