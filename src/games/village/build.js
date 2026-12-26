@@ -10,6 +10,7 @@ import { buildSpots, sledPath, snowman } from './spots.js';
 import { buildShops, shopSigns, shopKey } from './shops.js';
 import { halos } from './sky.js';
 import { farBridge, farPlaza } from './farPlaza.js';
+import { ISLE } from '../island/flag.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -158,7 +159,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
   const farLamps = []; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
-  P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
+  P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, back = ISLE && Math.abs(a - 180) < 25 ? 60 : 0, [x, z] = pol(r + back, a), /* back = 새 광장 섬 그림이 넓어서 그 뒤 산만 더 뒤로 (안 그러면 섬 끝을 가림) */ h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
 
   const at = [0]; for (const g of P.k.get('glow')) at.push(at.at(-1) + g.attributes.position.count); let glowGeo = null;

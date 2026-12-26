@@ -2,9 +2,11 @@
 // 쓰는 법: npx vite --port 5199 를 켜 둔 채
 //   node scripts/entry-pics.cjs plaza [x|w|n] [시간대…]  → public/entry/ (게임이 쓰는 것. x = 🎄 크리스마스 · w = ❄️ 겨울만 · n = 평소 · 시간대를 안 적으면 6개 모두)  광장 모양을 바꾸면 다시 찍기
 //   node scripts/entry-pics.cjs plaza [xp|wp|np] [시간대…] → 📱 휴대폰을 세워 든 화면용 (900×1600, 카메라 따로 = plazaP·plazaPN)
+//   앞에 ISLE=1 을 붙이면 🏗️ 새 광장 섬 → public/entry/isle/ (카메라 = isle·isleN·isleP·islePN)
 //   node scripts/entry-pics.cjs evening | noon | home  → public/mock/entry/ (시안 페이지용)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirname, '../public/mock/entry/'), WHAT = process.argv[2] || 'evening';
+const ISLE = process.env.ISLE === '1';
 const SPOT = require('./entry-spots.json'); // 카메라·공이 닿는 곳 (시안 페이지 src/entryMock.js와 같이 씀)
 const save = (n, u) => { fs.writeFileSync(OUT + n, Buffer.from(u.split(',')[1], 'base64')); console.log(n, Math.round(fs.statSync(OUT + n).size / 1024) + 'KB'); };
 // 화면 점마다 3D 자리를 재서 → R = 깨어나는 순서(0~1) · G = 하늘(1)
@@ -54,15 +56,15 @@ async function plaza(b) {
 
 // 게임이 쓰는 광장 그림: 시간대마다 한 장 + 순서 그림 한 장
 async function real(b, sea, list) {
-  const tall = sea.endsWith('p'), [W, H] = tall ? [900, 1600] : [1600, 900], OUT2 = path.join(__dirname, '../public/entry/'); fs.mkdirSync(OUT2, { recursive: true });
+  const tall = sea.endsWith('p'), [W, H] = tall ? [900, 1600] : [1600, 900], OUT2 = process.env.OUT || path.join(__dirname, ISLE ? '../public/entry/isle/' : '../public/entry/'); fs.mkdirSync(OUT2, { recursive: true });
   for (const [i, sky] of list.entries()) {
     const p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', (e) => console.log('오류', e.message));
     await p.addInitScript(() => { localStorage.setItem('smash-howto-seen', '1'); });
-    await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${sky}&xmas=${sea[0] === 'x' ? 1 : 0}&winter=${sea[0] === 'n' ? 0 : 1}`);
+    await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${sky}&xmas=${sea[0] === 'x' ? 1 : 0}&winter=${sea[0] === 'n' ? 0 : 1}&isle=${ISLE ? 1 : 0}`);
     await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
     await p.evaluate(() => window.__smash.world.plaza.ready); await p.waitForTimeout(6000);
     await p.evaluate(() => { window.__smashPause = true; }); await p.waitForTimeout(700);
-    const S = SPOT[{ x: 'plaza', n: 'plazaN', w: 'plazaW', xp: 'plazaP', np: 'plazaPN', wp: 'plazaPN' }[sea]];
+    const S = SPOT[(ISLE ? { x: 'isle', n: 'isleN', w: 'isleN', xp: 'isleP', np: 'islePN', wp: 'islePN' } : { x: 'plaza', n: 'plazaN', w: 'plazaW', xp: 'plazaP', np: 'plazaPN', wp: 'plazaPN' })[sea]];
     const r = await p.evaluate(async ([S, mapSrc, map, W, H]) => {
       const THREE = await import('/node_modules/.vite/deps/three.js'), w = __smash.world, k = w.camera, cv = w.renderer.domElement;
       w.scene.traverse((o) => { if (o.isSprite && o.material.map?.image?.width > o.material.map?.image?.height * 1.3) o.visible = false; });

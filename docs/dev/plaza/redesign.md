@@ -37,6 +37,9 @@
     - 사람 치임은 운전자 화면이 정함 → 모두의 화면에서 넘어졌다 일어남(보기만, 3초에 한 번).
     - 보기용 차는 저마다 다른 곳에 있어서: 남의 차가 8m 안에 오면 그 차만 스르륵 사라졌다 나타남 · 둘 이상이 달리면 모두 사라짐.
   - 점검 `node src/games/island/checkRide.mjs`(찻길 안인지·한 바퀴·비켜 가기). `driveStep.js`를 고치면 마을 것(`village/checkDrive.mjs`)도 같이.
+- 🖼️ **그림**(새 섬용은 옛것과 따로 둠, 스위치를 따라 저절로 골라 씀 · 섬 모양을 바꾸면 다시 찍기, `npx vite --port 5199`를 켠 채):
+  - 마을에서 보이는 먼 광장 `public/plaza-village/isle-*`: `ISLE=1 node scripts/plaza-far-pic.cjs` + `ISLE=1 SEASON=w node scripts/plaza-far-pic.cjs`. 폭 132m(숫자 짝 = `village/farPlaza.js PIC`). 물 밑 절벽은 가장 낮은 줄까지 색을 내려 채움(안 그러면 떠 보임), 그 뒤 산은 60m 더 뒤로(`village/build.js back`).
+  - 접속 화면 `public/entry/isle/`: `ISLE=1 node scripts/entry-pics.cjs plaza x`(`xp·w·wp·n·np`도). 카메라·공 자리 = `entry-spots.json`의 `isle·isleN·isleP·islePN`. 1번 탁구대 뒤에서 트리·시계탑·가게 넷·안쪽 바다·본관을 봄. 공 순서 = 탁구대 → 빵집 → 뽑기방 → 트리(분수) → 내 자리, 세로는 빵집 대신 시계탑.
 - 낚시 자리는 서버 숫자와 묶임(`154_fish_harbor.sql` = `src/games/fishing/rules.js`) → 가로 자리가 그대로라 SQL은 안 바꿈.
 
 ## 3. 파일 (`src/games/island/`)
@@ -57,8 +60,8 @@
 1. **사용자 테스트**(`?isle=1`): 걷기 · 가게 · 탁구대 · 낚시 · 배 · 마을 가기 · 사진.
 2. ✅ 광장에 숨어 있는 것들 새 자리 → `npc.md` 4장(사용자 테스트 전). ✅ 겨울 불빛 장식도 옮김(12/26 사용자 '줄전구 장식 옮기기', 테스트 전).
 3. 섬 드라이브: ✅ 1단계 혼자 운전(사용자 테스트 전) · ✅ 2단계 남에게 보이기(사용자 테스트 전) · ✅ 3단계 친구 태우기(사용자 테스트 전) · ✅ 4단계 다리로 몰고 가면 겨울 마을로 · 돌아올 때도 직접 운전(사용자 테스트 전) = 섬 드라이브 계획 끝.
-4. 먼 그림(`plaza-far-pic.cjs`)·접속 화면 그림(`entry-pics.cjs`) 다시 찍기 · 노트북에서 렉 재기 · 휴대폰.
-5. **켜기**: `ISLE_DEFAULT = true` + 옛 광장 코드 정리(`campusBuild.js`·`campusIsland.js`·`campusTrail.js`…) + `updates.js` 소식.
+4. ✅ 먼 그림·접속 화면 그림 새로 찍음(12/26, 구도는 사용자 확인 전) · 노트북에서 렉 재기 · 휴대폰.
+5. **켜기**: `ISLE_DEFAULT = true` + 옛 광장 코드 정리(`campusBuild.js`·`campusIsland.js`·`campusTrail.js`…) + `updates.js` 소식 + 옛 그림 지우기(`public/entry/*.webp`·`public/plaza-village/plaza-*.webp`, 새것 = 아래 '그림').
 6. 켠 뒤 `graphics.md` 광장 그늘·재질.
 - 확인한 것(헤드리스): 길 280개 모두 도착(한 번에 평균 2ms) · 부동산·가구점·랭킹·탁구대·모닥불 의자·대어잡이 배·전시대·역사관·게시판 누르기 · 차로 마을 가기/오기 · 스위치를 끄면 옛 숫자 그대로. 시작 자리 그리기 285번·삼각형 34만(옛 광장 318번·36만).
 - 아직 안 본 것: 실제 PC 버벅임 · 두 사람 이상 · 휴대폰 · 낚시를 끝까지 · 배 출항 장면 · 비 오는 날.
