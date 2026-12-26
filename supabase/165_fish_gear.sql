@@ -28,7 +28,7 @@ insert into public.pingpong_gear_unlock(item_id, kind, need, ach_id) values
   ('rod_broom', 'ach', 1, 'junk_all'),
   ('rod_skewer', 'ach', 1, 'perf500'),
   ('rod_bamboo', 'ach', 1, 'fish10'),
-  ('rod_guitar', 'combo', 15, null),
+  ('rod_guitar', 'combo', 25, null),
   ('rod_eq', 'ach', 1, 'cm_neon_lap'),
   ('rod_galaxy', 'fish', 800, null),
   ('rod_coral', 'ach', 1, 'fish_all'),

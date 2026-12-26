@@ -2374,7 +2374,9 @@ async function sqlCheck() {
     const b1 = buy('bob_carrot');
     must(b1.status === 'ok' && buy('bob_carrot').status === 'owned' && gear().fish === 30, '165: 해금했는데 못 사요: ' + JSON.stringify(b1).slice(0, 200));
     cast('fish', 'mackerel', 'common'); must(fin(500).gear.combo === 15, '165: 일반 물고기 연속이 15에서 안 잘려요');
-    cast('fish', 'mackerel', 'common'); must(fin(3).gear.combo === 15, '165: 낮은 기록이 최고 기록을 덮어요');
+    cast('fish', 'mackerel', 'common'); must(fin(3).gear.combo === 15 && buy('rod_guitar').status === 'locked', '165: 낮은 기록이 최고 기록을 덮거나, 15연속인데 일렉기타가 열려요');
+    cast('fish', 'seabream', 'rare'); must(fin(24).gear.combo === 24 && buy('rod_guitar').status === 'locked', '165: 24연속인데 일렉기타가 열려요');
+    cast('fish', 'seabream', 'rare'); must(fin(25).gear.combo === 25, '165: 희귀 물고기 25연속이 안 적혀요');
     const b2 = buy('rod_guitar', 'pieces');
     must(b2.status === 'ok' && b2.player.pieces === 4500, '165: 일렉기타 조각 값이 500이 아니에요: ' + JSON.stringify(b2).slice(0, 200));
     must(json(`public.pingpong_equip(${t}, 'rod', 'rod_guitar')`).status === 'ok' && json(`public.pingpong_equip(${t}, 'bob', 'bob_carrot')`).status === 'ok', '165: 산 낚시 아이템을 못 장착해요');
