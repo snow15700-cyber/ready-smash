@@ -20,6 +20,7 @@
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
+| 📮 건의·버그 제보(게임 메뉴 창·관리자 탭) | `docs/dev/feedback.md` |
 | 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` · 🎰 뽑기 화면(가챠샵, 연습 `/gacha-mock.html`) `gacha-shop.md` |
 | 탁구공 / 탁구대 / 배경(경기장) | `balls.md` / `tables.md` / `arenas.md` |
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
@@ -30,7 +31,7 @@
 | 🎼 심해 합주(가제, 셋이 드럼·베이스·멜로디로 노래 한 곡 완성하는 리듬게임, 12/23 기획 — 대어잡이와 따로 추천 · 1단계 노래 시안 `/song-mock.html` A 오케스트라 록·B 네온 신스 test, 사용자가 들어 보기 전) | `docs/dev/bigfish-song.md` |
 | 고양이 친구 | `docs/dev/cats.md` |
 | 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
-| 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 시안 `/museum-mock.html`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
+| 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 광장 시계탑 뒤, 코드 `src/games/museum/`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
 | 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **본 서비스에도 열림**(12/24, 닫는 스위치 = `src/games/home/rules.js`의 `HOME_SWITCH`) | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |

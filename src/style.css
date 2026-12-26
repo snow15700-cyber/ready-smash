@@ -30,5 +30,6 @@
 @import './styles/quietMobileFish.css'; /* 📱 휴대폰 낚시 (quiet-mobile.md 8장) */
 @import './styles/quietMobilePhoto.css'; /* 📱 휴대폰 사진·앨범·네컷·뽑기 기계 (quiet-mobile.md 10장) */
 @import './styles/quietMobileHome.css'; /* 📱 휴대폰 집 안·꾸미기·부동산·가구점·겨울 마을 (quiet-mobile.md 11장) */
+@import './styles/feedback.css'; /* 📮 건의·버그 제보 창 */
 @import './styles/quietMobileEtc.css'; /* 📱 휴대폰 접속 화면·선물·소원·도장판·트럭·단골 (quiet-mobile.md 12장) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

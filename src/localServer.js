@@ -2376,6 +2376,14 @@ function localServerCore(fn, a) {
     else if (reps.some((r) => r.target === key(tn))) out = { status: 'already' };
     else if (reps.length >= 10) out = { status: 'too_many' };
     else { db.reports.push({ from: p.id, target: key(tn), nick: tn, kind: a.p_kind, text: String(a.p_text || '').trim(), day, at: now }); out = { status: 'ok' }; }
+  } else if (fn === 'pingpong_feedback') { // 166 📮 건의·버그 제보 (supabase/166과 같은 규칙: 로그인만, 2~500자, 같은 글 하루 1번, 하루 10개)
+    const p = me(), tx = String(a.p_text || '').trim(), day = koreaDay(now);
+    const mine = (db.feedbacks ||= []).filter((r) => r.from === p?.id && r.day === day);
+    if (!p) out = { status: 'no_session' };
+    else if (!['bug', 'idea', 'etc'].includes(a.p_kind) || tx.length < 2 || tx.length > 500) out = { status: 'bad' };
+    else if (mine.some((r) => r.text === tx)) out = { status: 'already' };
+    else if (mine.length >= 10) out = { status: 'too_many' };
+    else { db.feedbacks.push({ from: p.id, kind: a.p_kind, text: tx, info: a.p_info || null, day, at: now }); out = { status: 'ok' }; }
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };

@@ -241,3 +241,9 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-it-pic .sw.paddle { background: var(--c); }
 .adm-itbl tr.off .sw { filter: grayscale(.8) opacity(.6); }
 .adm-g-common { opacity: .8; } .adm-g-rare { color: #8fb8ff; font-weight: 700; } .adm-g-legend { color: #ffd166; font-weight: 700; } .adm-g-myth { color: #ff4d5e; font-weight: 800; }
+
+/* ── 📮 건의·버그 (SQL 166) ── */
+.adm-fb-text { white-space: pre-wrap; min-width: 16em; max-width: 30em; overflow-wrap: anywhere; }
+.adm-fb-info { white-space: normal; min-width: 12em; max-width: 22em; font-size: 13px; }
+.adm-fb-more summary { cursor: pointer; opacity: .8; }
+.adm-fb-more :is(code, pre) { display: block; margin: 4px 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; opacity: .8; }

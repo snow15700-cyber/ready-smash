@@ -16,7 +16,7 @@ function roadBand(f, spans) { // 벽에 두른 도로
     const n = Math.max(1, Math.round(w / 0.6)); for (let i = 0; i < n; i++) box(f, 0.3, 0.095, 0.03, M(YEL), a + ((i + 0.5) * w) / n, 1.36, 0.045);
   }
 }
-const bricks = (f, list) => { for (const [x, y] of list) { box(f, 0.27, 0.13, 0.05, M(0x555b70), x, y, 0.02, 0.02); box(f, 0.27, 0.13, 0.05, M(0x4b5166), x + 0.17, y - 0.17, 0.02, 0.02); } };
+const bricks = (f, list) => { for (const [x, y] of list) { box(f, 0.27, 0.13, 0.05, M(0x555b70), x, y, 0.02); box(f, 0.27, 0.13, 0.05, M(0x4b5166), x + 0.17, y - 0.17, 0.02); } };
 
 function garage(g) { // 1층: 앞뒤가 진짜로 뚫린 차고 + 벽
   const w = M(NAVY), Y = 0.12, T = 2.62, c = Y + T / 2, gz = -0.35, gw = 1.22; // 차고 문 가운데 z · 반 폭
@@ -76,7 +76,7 @@ function pongFloor(g) { // 2층
   const bl = M(BLUE, { roughness: 0.55 }); box(g, b * 2, yT - y, b * 2, bl, 0, (y + yT) / 2, 0, 0.03);
   for (const [k, xs] of [[0, [-1.15, 0.45]], [1, [-1.2, 1.2]], [2, [-1.2, 0, 1.2]], [3, [-1.45, 1.05]]]) { // 탁구공 창 (밤에 켜짐)
     const f = group(g, 0, y + 0.9, 0, (k * Math.PI) / 2);
-    for (const x of xs) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.05, 10, 32), M(0xd8dadd)); r.position.set(x, 0, b + 0.02); r.castShadow = true; f.add(r); const s = sphere(f, 0.35, lit(0xfff1d6, 0.12, 1.0), x, 0, b, 24); s.scale.z = 0.5; }
+    for (const x of xs) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.05, 6, 20), M(0xd8dadd)); r.position.set(x, 0, b + 0.02); r.castShadow = true; f.add(r); const s = sphere(f, 0.35, lit(0xfff1d6, 0.12, 1.0), x, 0, b, 16); s.scale.z = 0.5; }
     if (k === 3) { box(f, 0.86, 1.5, 0.08, M(0xe6e8ea), -0.2, -0.15, b + 0.01, 0.02); box(f, 0.68, 1.38, 0.08, M(0x7a4d33), -0.2, -0.19, b + 0.04, 0.02); sphere(f, 0.045, M(0xd9b46a, { metalness: 0.4 }), 0.05, -0.2, b + 0.11, 10); lampBox(f, 0.42, 0.3, b + 0.14, 0.62); }
   }
   for (const [x, z, c] of [[-2.55, 1.2, 0xff9a3d], [-2.6, 1.75, 0xffffff], [-1.2, 2.55, 0xff9a3d], [-0.5, 2.62, 0xffffff]]) sphere(g, 0.13, M(c, { roughness: 0.5 }), x, y + 0.13, z, 16);
@@ -92,7 +92,7 @@ function pongFloor(g) { // 2층
 function lampBox(p, x, y, z, s = 1) { const g = group(p, x, y, z); g.scale.setScalar(s); const d = M(0x474c60); cyl(g, 0.13, 0.09, 0.3, lit(0xffdc94, 0.55, 1.8), 0, 0, 0, 6); cyl(g, 0.02, 0.2, 0.14, d, 0, 0.22, 0, 6); cyl(g, 0.1, 0.07, 0.05, d, 0, -0.17, 0, 6); for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; rod(g, [Math.sin(a) * 0.09, -0.15, Math.cos(a) * 0.09], [Math.sin(a) * 0.13, 0.15, Math.cos(a) * 0.13], 0.012, d, 5); } sphere(g, 0.03, d, 0, 0.31, 0, 8); return g; }
 export function streetLamp(p, x, z) { const g = group(p, x, 0, z), d = M(0x474c60); box(g, 0.3, 0.12, 0.3, d, 0, 0.06, 0, 0.03); cyl(g, 0.07, 0.11, 0.4, d, 0, 0.3, 0, 10); cyl(g, 0.045, 0.055, 1.9, d, 0, 1.35, 0, 10); sphere(g, 0.075, d, 0, 1.72, 0, 10); lampBox(g, 0, 2.52, 0, 1.45); return g; }
 function bulbs(g, pts, sag = 0.14) { // 늘어진 줄전구
-  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], P = []; for (let k = 0; k <= 6; k++) { const t = k / 6; P.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); } tube(g, P, 0.012, M(0x3a2f2c), 10); for (const k of [1, 3, 5]) sphere(g, 0.048, lit(0xffe2a0, 0.6, 2.0), P[k][0], P[k][1] - 0.05, P[k][2], 8); }
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], P = []; for (let k = 0; k <= 6; k++) { const t = k / 6; P.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); } tube(g, P, 0.012, M(0x3a2f2c), 5); for (const k of [1, 3, 5]) sphere(g, 0.048, lit(0xffe2a0, 0.6, 2.0), P[k][0], P[k][1] - 0.05, P[k][2], 5); }
 }
 
 function cabin(g, anim) { // 3층: 통나무집 (용마루 = x 방향, 박공 = 차고 쪽)
@@ -108,7 +108,7 @@ function cabin(g, anim) { // 3층: 통나무집 (용마루 = x 방향, 박공 = 
     box(v, 2.75, 0.13, 0.1, dk, 0, 0.03, 0.05, 0.02); box(v, 0.12, 0.9, 0.09, dk, 0, 0.45, 0.06, 0.02); for (const q of [-1, 1]) bar(v, [q * 0.06, 0.12, 0.06], [q * 0.48, 0.5, 0.06], 0.09, 0.09, dk); }
   for (const s of [-1, 1]) { const t = Math.atan(slope), L = Math.hypot(Z + eave, (Z + eave) * slope), b = box(f, X * 2 + 0.9, 0.09, L, M(LOGD), 0, Hh + rise - ((Z + eave) * slope) / 2 + 0.03, s * (Z + eave) / 2); b.rotation.x = s * t; for (const q of [-1, 1]) { const e = box(f, 0.09, 0.17, L + 0.02, M(0x7d5030), q * (X + 0.45), Hh + rise - ((Z + eave) * slope) / 2 + 0.02, s * (Z + eave) / 2, 0.02); e.rotation.x = s * t; } }
   // 두툼한 눈 지붕 (한 덩어리, 가장자리가 물결치며 흘러내림)
-  const sx = X + 0.56, sz = Z + eave + 0.1, snow = new THREE.Mesh(mold(new THREE.BoxGeometry(2, 2, 2, 44, 6, 44), (v) => {
+  const sx = X + 0.56, sz = Z + eave + 0.1, snow = new THREE.Mesh(mold(new THREE.BoxGeometry(2, 2, 2, 26, 3, 26), (v) => {
     const ax = Math.abs(v.x), az = Math.abs(v.z), wob = 0.05 * Math.sin(v.x * 9) + 0.04 * Math.sin(v.x * 17 + 1), rd = (1 - Math.min(1, Math.max(ax, az)) ** 7) ** 0.42, z = v.z * (sz + (az > 0.8 ? wob : 0)), x = v.x * (sx + (ax > 0.8 ? 0.035 * Math.sin(v.z * 8) : 0));
     const base = Hh + rise + 0.05 - (Math.sqrt(z * z + 0.02) - 0.14) * slope, th = 0.13 + (0.17 + 0.03 * Math.sin(v.x * 5 + v.z * 3)) * rd, droop = az > 0.86 ? (az - 0.86) * (0.7 + 6 * wob) : 0;
     v.set(x * (v.y > 0 ? 1 - 0.02 * (1 - rd) : 0.985), base + (v.y > 0 ? th * v.y : v.y * 0.02 - droop * 0.9) - droop * 0.4, z);
@@ -119,9 +119,9 @@ function cabin(g, anim) { // 3층: 통나무집 (용마루 = x 방향, 박공 = 
   window_(group(f, -X - 0.06, 0, 0, -Math.PI / 2), 0, 0.74); const fr = group(f, 0, 0, Z + 0.06); window_(fr, -0.78, 0.74); window_(group(f, 0, 0, -Z - 0.06, Math.PI), 0, 0.74);
   box(fr, 0.8, 1.2, 0.12, M(LOGD), 0.85, 0.6, 0.06, 0.02); for (let i = 0; i < 4; i++) box(fr, 0.145, 1.08, 0.05, i % 2 ? M(0x9a6238) : M(0x8d5830), 0.62 + i * 0.153, 0.56, 0.12, 0.01); sphere(fr, 0.04, M(0xd9b46a, { metalness: 0.4 }), 1.08, 0.56, 0.17, 10);
   bulbs(f, [[-X - 0.05, Hh + 0.1, Z + 0.3], [-0.6, Hh + 0.1, Z + 0.3], [0.6, Hh + 0.1, Z + 0.3], [X, Hh + 0.1, Z + 0.3]]); bulbs(f, [[-X - 0.24, Hh + 0.06, Z + 0.1], [-X - 0.24, Hh + 0.98, 0], [-X - 0.24, Hh + 0.06, -Z - 0.1]], 0.1);
-  for (const [x, z, s] of [[-1.75, 1.35, 0.5], [-1.0, 1.55, 0.62], [0.2, 1.55, 0.45], [1.75, 1.3, 0.42], [-1.85, 0.4, 0.4], [-1.85, -0.8, 0.5], [1.85, -0.4, 0.5]]) { const m = sphere(f, s, M(SNOW, { roughness: 0.9 }), x, 0, z, 18); m.scale.set(1, 0.24, 0.62); } // 바닥 눈
+  for (const [x, z, s] of [[-1.75, 1.35, 0.5], [-1.0, 1.55, 0.62], [0.2, 1.55, 0.45], [1.75, 1.3, 0.42], [-1.85, 0.4, 0.4], [-1.85, -0.8, 0.5], [1.85, -0.4, 0.5]]) { const m = sphere(f, s, M(SNOW, { roughness: 0.9 }), x, 0, z, 11); m.scale.set(1, 0.24, 0.62); } // 바닥 눈
   const ch = group(f, 0.95, Hh + 0.35, 0.5), rd = [M(0xb8553c), M(0xa94a35), M(0xc4634a)]; box(ch, 0.5, 1.3, 0.5, M(0xd9a48c), 0, 0.65, 0); // 벽돌 굴뚝
-  for (let j = 0; j < 9; j++) for (let k = 0; k < 4; k++) { const q = group(ch, 0, 0.07 + j * 0.145, 0, (k * Math.PI) / 2), o = j % 2 ? 0.07 : -0.07; box(q, 0.27, 0.12, 0.05, rd[(j + k) % 3], -0.14 + o * 0.5, 0, 0.255, 0.012); box(q, 0.22, 0.12, 0.05, rd[(j * 2 + k) % 3], 0.155 + o * 0.5, 0, 0.255, 0.012); }
+  for (let j = 0; j < 9; j++) for (let k = 0; k < 4; k++) { const q = group(ch, 0, 0.07 + j * 0.145, 0, (k * Math.PI) / 2), o = j % 2 ? 0.07 : -0.07; box(q, 0.27, 0.12, 0.05, rd[(j + k) % 3], -0.14 + o * 0.5, 0, 0.255); box(q, 0.22, 0.12, 0.05, rd[(j * 2 + k) % 3], 0.155 + o * 0.5, 0, 0.255); }
   box(ch, 0.72, 0.15, 0.72, M(0xb7b3b0), 0, 1.38, 0, 0.03); const puffs = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, transparent: true })); m.userData.noBake = true; ch.add(m); return m; });
   anim.push((t) => puffs.forEach((m, i) => { const k = (t * 0.16 + i / 3) % 1; m.position.set(0.25 * k + 0.06 * Math.sin(t + i), 1.5 + k * 1.1, 0.05 * i); m.scale.setScalar(0.45 + k * 0.95); m.material.opacity = 0.9 * Math.min(1, (1 - k) * 2.2); }));
 }
@@ -140,14 +140,14 @@ function stairs(g) {
   for (const [x, y, z] of [[4.6, 2.5, 3.5], [4.15, 4.95, 2.02]]) lampBox(g, x, y, z, 0.7);
 }
 
-export function stackHouse({ car = true } = {}) {
+export function stackHouse({ car = true, bake = true } = {}) {
   const g = new THREE.Group(), anim = []; garage(g); pongFloor(g); cabin(g, anim); stairs(g);
   if (car) { const c = retroCar(); c.scale.setScalar(0.78); c.rotation.y = Math.PI / 2; c.position.set(-2.95, 0.1, -0.35); g.add(c); }
-  bakeWithMoving(g, new Set()); // 같은 재질끼리 합치기 (연기는 비치는 재질이라 그대로 움직임)
+  if (bake) bakeWithMoving(g, new Set()); // 같은 재질끼리 합치기 (연기는 비치는 재질이라 그대로 움직임) · 광장은 자기가 통째로 합침(arena-bake.js)
   return { group: g, tick: (t) => anim.forEach((f) => f(t)) };
 }
 // 건물 둘레 땅: 잔디 · 차고 앞 길 · 문 앞 막돌 길 · 덤불 · 가로등
-export function yard() {
+export function yard({ bake = true } = {}) {
   const g = new THREE.Group(), R = seeded(909), loop = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2; loop.push([0.95 + c * k * 4.75, 0.2 + s * k * 4.35]); }
   slab(g, loop, 0.045, M(0x7dba57, { roughness: 0.95 }), 0);
   slab(g, [[-3.9, -1.6], [-2.5, -1.6], [-2.5, 0.9], [-3.9, 0.95], [-5.3, 1.05], [-5.3, -1.75]], 0.03, M(0x6f6c73, { roughness: 0.95 }), 0.04);
@@ -156,5 +156,5 @@ export function yard() {
   bush(g, -2.55, 2.95 + 0.35, 1.05); bush(g, -3.3, 2.2, 1.15); bush(g, -3.3, -2.5, 1.1); bush(g, -3.4, -3.3, 0.95); bush(g, 2.35, 3.95, 0.9); bush(g, 4.6, -1.2, 1.1);
   streetLamp(g, -3.7, -2.0).position.set(-4.35, 0, -2.45);
   for (let i = 0; i < 16; i++) { const a = R() * 6.28, x = 0.9 + Math.cos(a) * 4.4, z = 0.2 + Math.sin(a) * 4.05; if (x < -2.5 && z > -2 && z < 1.4) continue; for (const k of [-1, 0, 1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.26, 4), M(0x67a758)); b.position.set(x + k * 0.05, 0.14, z); b.rotation.z = -k * 0.35; g.add(b); } }
-  bakeWithMoving(g, new Set()); return g;
+  if (bake) bakeWithMoving(g, new Set()); return g;
 }

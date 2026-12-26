@@ -30,7 +30,10 @@ export const SPAWN = [0, 10.5];
 // 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
 export const PARKING = { x: -28.6, z: 25, yaw: Math.PI / 2, w: 16, d: 11.5, gate: [-21.1, 23.3] };
 // 네모 잔디밭 [x0, z0, x1, z1] · 분수에서 뻗는 길(색 다른 돌, 보기만 — 걷기는 그대로) [x0, z0, x1, z1]
-export const LAWNS = [[17, -9, 21, 1], [-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
+// 🏛️ 역사관 (docs/dev/museum.md, 12/26 사용자 확정 자리: 시계탑 뒤 쉼터). 문 = 남쪽(+z) · 차고 = 서쪽 · 바깥 계단 = 동쪽. 안쪽 좌표: 문턱 [0.35, 2.8] · yard = 둘레 땅
+export const MUSEUM = { x: 20.45, z: -5.5, yaw: 0, door: [0.35, 2.8], front: [0.35, 4.75], yard: [-3.95, 5.8, -4.2, 4.6] };
+export const inMuseumYard = (x, z) => x > MUSEUM.x + MUSEUM.yard[0] && x < MUSEUM.x + MUSEUM.yard[1] && z > MUSEUM.z + MUSEUM.yard[2] && z < MUSEUM.z + MUSEUM.yard[3];
+export const LAWNS = [[-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
 export const PATHS = [
   [-1.4, -5.2, 1.4, -0.6], // 북: 명예의 전당
   [-11, 0.6, -2.6, 3.4], [-15.4, -10, -11, 5], // 서: 상점 골목

@@ -7,7 +7,7 @@
 // 노트북 규칙: 같은 모양은 InstancedMesh 하나 · 연석은 상자 몇 개(합쳐짐) · 작은 것은 그림자 안 드리움
 import * as THREE from 'three';
 import { canvasTex } from './arena-kit.js';
-import { KIM_SPOT, LAWNS, PLANTERS, TABLE_SPOTS } from './campusLayout.js';
+import { KIM_SPOT, LAWNS, MUSEUM, PLANTERS, TABLE_SPOTS } from './campusLayout.js';
 
 const INNER_Q = new URLSearchParams(location.search).get('inner'); // 비교용: ?inner=b 면 버린 B안
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -55,7 +55,7 @@ function curbs(root) {
   runX(Z0, X0, X1);
   runX(Z1, X0, 0.3); runX(Z1, 3.9, 4); runX(Z1, 18, X1); // 남: 낚시 계단 길(0.5~3.7)·데크(4~18) 비움
   runZ(X0, Z0, 21.6); runZ(X0, 25, Z1); // 서: 주차장 입구(정산소 앞) 비움
-  runZ(X1, Z0, Z1);
+  runZ(X1, Z0, MUSEUM.z + MUSEUM.yard[2]); runZ(X1, MUSEUM.z + MUSEUM.yard[3], Z1); // 동: 🏛️ 역사관 마당 비움
   for (const [x0, z0, x1, z1] of LAWNS) { runX(z0, x0, x1); runX(z1, x0, x1); runZ(x0, z0, z1); runZ(x1, z0, z1); }
   const geo = new THREE.BoxGeometry(1, H, 1).translate(0, H / 2, 0);
   const m = new THREE.InstancedMesh(geo, lam(0xc9c6bf), segs.length), o = new THREE.Object3D();

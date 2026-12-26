@@ -1,0 +1,23 @@
+/* 🏛️ 역사관 안 화면 (docs/dev/museum.md 5장) — 모양 기준 design.md 0장: 상자 없이 글자만, 가운데는 비움. --s = 화면 크기 배수 */
+#museum-cover { --c: #efe0c2; --ink: 0 0 2px #181226, 0 1px 3px #181226, 0 0 12px #181226cc; position: fixed; inset: 0; z-index: 200; background: #2a2438; color: var(--c); font-family: 'Pretendard Variable', Pretendard, sans-serif; user-select: none; -webkit-user-select: none; }
+#museum-cover canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#museum-cover .mz-top { position: absolute; left: calc(40px * var(--s) + env(safe-area-inset-left, 0px)); top: calc(32px * var(--s) + env(safe-area-inset-top, 0px)); pointer-events: none; text-shadow: var(--ink); }
+#museum-cover .mz-top small { display: block; font-size: max(13px, calc(18px * var(--s))); color: #eadfca; }
+#museum-cover .mz-top b { display: block; margin-top: 4px; font: 700 max(20px, calc(32px * var(--s)))/1.35 'Gowun Batang', serif; }
+#museum-cover .mz-out { all: unset; position: absolute; right: calc(40px * var(--s) + env(safe-area-inset-right, 0px)); top: calc(30px * var(--s) + env(safe-area-inset-top, 0px)); min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: max(15px, calc(21px * var(--s))); color: #fff3d8; text-shadow: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+#museum-cover .mz-out:focus-visible, #museum-cover .mz-pin:focus-visible { outline: 2px solid var(--c); outline-offset: 4px; }
+#museum-cover .mz-pin { position: absolute; }
+#museum-cover .mz-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(70px * var(--s)) 24px calc(44px * var(--s) + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; background: linear-gradient(transparent, #181226d9 55%); opacity: 0; transition: opacity .15s; text-shadow: var(--ink); word-break: keep-all; }
+#museum-cover .mz-cap b { font: 700 max(21px, calc(34px * var(--s)))/1.4 'Gowun Batang', serif; }
+#museum-cover .mz-cap p { margin: 6px 0 12px; font-size: max(15px, calc(21px * var(--s))); line-height: 1.5; color: #fff3d8; }
+#museum-cover .mz-cap small { font-size: max(13px, calc(17px * var(--s))); color: #c9bda9; }
+#museum-cover .mz-help { position: absolute; left: 0; right: 0; bottom: calc(48px * var(--s) + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 0 24px; text-align: center; pointer-events: none; font-weight: 500; font-size: max(15px, calc(21px * var(--s))); text-shadow: var(--ink); transition: opacity .3s; }
+#museum-cover .mz-help.off, #museum-cover.look .mz-help, #museum-cover.leaving :is(.mz-top, .mz-out, .mz-help) { opacity: 0; }
+#museum-cover.look .mz-cap { opacity: 1; } #museum-cover.look .mz-top { opacity: 0; } #museum-cover.look .mz-out, #museum-cover.leaving .mz-out { pointer-events: none; opacity: 0; }
+.mz-light { position: fixed; inset: 0; z-index: 259; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(circle at 50% 46%, #fde6b6 0, #fbdca2 45%, #f3c986 100%); }
+.mz-light.on { opacity: 1; }
+/* 옛 버전 덮개 (oldGame.js) */
+.og { position: fixed; inset: 0; z-index: 261; display: flex; flex-direction: column; background: #16121f; font-family: 'Pretendard Variable', Pretendard, sans-serif; }
+.og header { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 20px; color: #efe0c2; background: #1e182d; } .og header b { font: 700 20px/1.3 'Gowun Batang', serif; white-space: nowrap; }
+.og header span { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; color: #c9bda9; word-break: keep-all; } .og header button { all: unset; flex: none; box-sizing: border-box; min-height: 40px; padding: 0 18px; display: flex; align-items: center; border-radius: 5px; background: #efe0c2; color: #3a2c3f; font-weight: 700; font-size: 15px; cursor: pointer; }
+.og header button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } .og iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #000; }

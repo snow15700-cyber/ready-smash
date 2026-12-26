@@ -10,7 +10,7 @@ import { makeDoor, swing } from './doorLeaf.js';
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const turn = (a, b, k) => { const d = b - a; return a + Math.atan2(Math.sin(d), Math.cos(d)) * k; };
 // 시간표(초, 문 앞에 닿은 뒤부터) · 빛 = 화면을 덮는 데 걸리는 시간 · 다 덮이는 때 = LIGHT + LIT
-const OPEN = 0.45, WALK0 = 0.24, WALK = 0.58, LIGHT = 0.5, LIT = 0.3, ARRIVE = { in: 0.5, out: 0.65, hin: 0.5, hout: 0.8 };
+const OPEN = 0.45, WALK0 = 0.24, WALK = 0.58, LIGHT = 0.5, LIT = 0.3, ARRIVE = { in: 0.5, out: 0.65, hin: 0.5, hout: 0.8, muse: 0.8 };
 const STAIR = { light: 0.34, climb: 0.85, come: 0.6, follow: 0.85 }; // 🪜 계단: 빛을 켤 때 · 오르는 시간(빛에 덮이고도 조금 더) · 도착 · 카메라가 따라가는 만큼
 const FRONT = 1.45, RUN = 5.5; // 문 앞에 서는 거리(m) · 거기까지 걷는 빠르기
 
