@@ -10,12 +10,13 @@ import { initAudio } from '../../audio.js';
 import { islandGarage } from '../../campusIsland.js';
 import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, esc, world } from '../../ui/state.js';
-import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { myLook, readyLook } from '../carup/carLook.js';
 import { snowFight } from '../../xmas/snowball.js';
 import { createCarSender, goodId, goodSeat, packStand } from '../village/carLink.js';
 import { packHit } from '../village/carBump.js';
 import { ISLE_WAY } from './rideWay.js';
+import { farGate } from '../village/farVillage.js';
 
 let lib = null, drv = null, busy = false, bar = null, pin = null, near = false, helpT = 0, barKey = '', obsN = 0;
 const keys = new Set(), v = new THREE.Vector3();
@@ -33,6 +34,7 @@ const tell = (m) => { if (crowd.size) { const q = { ...m, k: 'iv' }; if (LAG) se
 const sender = createCarSender((m) => tell({ ...m, a: 'cr' }), ISLE_WAY), again = () => { sender.reset(); stillKey = ''; };
 const awake = () => performance.now() - wakeT < 1500; // 광장이 보이는 중
 function onMsg(m, p) {
+  if (m.a === 'go') { if (riding() && pals.driver === p.id && !cross && Number.isInteger(m.n) && m.n >= 1 && m.n <= 9) crossWith(p.id, m.n); return; } // 🌉 내가 탄 차가 다리로 감
   if (m.a === 'q') { if (performance.now() - resentT > 1500 && (!Array.isArray(m.to) || m.to.includes(plazaApi.myId?.()))) { resentT = performance.now(); again(); } return; }
   if (!awake() || !traffic()) return; if (others) { others.onMsg(m, p); return; }
   if (m.a !== 'cr' && m.a !== 'cs') return; inbox.push([m, p, performance.now()]); if (inbox.length > 40) inbox.shift();
@@ -41,10 +43,30 @@ function onMsg(m, p) {
 function needOthers() { // 남이 달리거나 친구 차에 타면 그때 불러옴
   othersP ||= Promise.all([import('./rideOthers.js'), import('./ridePals.js'), readyLook()]).then(([L, R]) => {
     others = L.createRideOthers({ root: plazaApi.view.root, me: spot, onChange: () => plazaApi.refresh?.(), onHit: struck });
-    pals = R.createPals({ api: plazaApi, look: myEquip, others, host: () => drv?.host() || null, tell: () => told(), say: (t) => hud.toast(t, 2000), onUI: (u) => { palU = u; draw(null); }, onSeat });
+    pals = R.createPals({ api: plazaApi, look: myEquip, others, host: () => drv?.host() || null, tell: () => told(), fp: fpNow, hideMe, say: (t) => hud.toast(t, 2000), onUI: (u) => { palU = u; draw(null); }, onSeat });
     for (const [q, w, t] of inbox) if (performance.now() - t < 1200) others.onMsg(q, w); inbox = []; ask();
   }).catch((e) => { othersP = null; console.error('[섬 드라이브]', e); });
 }
+/* 🌉 다리로 몰고 가면 겨울 마을로 (rideCross.js 안개 + home/plazaHome.js 막·마을). 운전자가 다리에 들어서면 탄 친구에게 'go' { n: 마을 번호 } → 저마다 자기 화면에서 같이 */
+let cross = null, bar3 = 0; // bar3 = 차단기 0~1
+const fpNow = () => (cross?.pull > 0.15 ? 0 : plazaApi.view.fpK), hideMe = () => !!cross && plazaApi.view.fpK > 0.5 && cross.pull < 0.55, // hideMe = 1인칭에서 카메라가 뒤로 빠지는 동안 내 뒤통수가 가리지 않게
+  home = () => addon('home'), canCross = () => !cross && !!home()?.crossOk?.();
+const crossFx = () => import('./rideCross.js');
+function makeCross(M, groups, end) { // 끝나면(마을로 넘어감·빠른 매치 등으로 끊김) 차는 전시대로
+  cross = M.createCross({ groups, end, done: () => { cross = null; leaveCar(); } }); plazaApi.view.setRide({ after: (cam) => cross?.after(cam) }); return cross;
+}
+let crossM = null; const readyCross = () => crossFx().then((M) => (crossM = M)).catch(() => null);
+function startCross() { // drive.js: 내 차가 다리 앞길에 들어섬
+  const my = plazaApi.myId?.(), n = home().crossTown(); if (pals?.guests.length) tell({ a: 'go', n });
+  home().crossDrive((end) => makeCross(crossM, () => (drv ? [drv.body, drv.me, ...(pals?.bodies(my) || [])] : []), end), n);
+}
+function crossWith(id, n) { const b = pals.bye(); if (!b) return; if (!canCross() || !crossM) { pals.quit(); return; } home().crossDrive((end) => makeCross(crossM, () => pals.bodies(id), end), n, b); }
+function gateFrame(dt) { // 🚧 다리로 가는 차가 다가오면 차단기를 올림 (전시대 창에서 떠나는 장면은 그쪽이 정함)
+  if (!cross && document.body.classList.contains('trip-on')) { bar3 = 0; return; }
+  const mine = drv?.on && drv.atGate(), up = !!cross || (mine && canCross()) || (!!others?.size && others.gate()); if (mine && !crossM) readyCross();
+  const q = Math.min(1, Math.max(0, bar3 + (up ? dt / 0.5 : -dt / 0.8))); if (q !== bar3) farGate.set((bar3 = q));
+}
+
 /* 👥 친구 차에 앉음·내림 */
 let palU = null, moved = 0, pulledOut = false, palCar = null; // palU = 안내줄 · moved = 이번 장면에 이미 굴렸나(친구 차에 탄 동안은 카메라보다 먼저) · palCar = 옆에 멈춘 친구 차의 운전자
 const palRide = () => { const m = pals.mine; return m && m.eye && { x: pals.st.x, z: pals.st.z, y: m.y, yaw: m.yaw, speed: Math.min(1.3, Math.max(0, m.v) / 12), eye: m.eye, roll: m.roll, step: palStep }; };
@@ -57,7 +79,7 @@ function onSeat(on, p, yaw) {
 }
 function getIn(id) { // 옆에 멈춘 친구 차에 탐
   if (!free() || !pals) return; if (pals.full(id)) { hud.toast('자리가 꽉 찼어요', 1800); return; } initAudio();
-  const V = plazaApi.view, cam = world.camera, from = [cam.position.clone(), V.camLook(), cam.fov]; if (!pals.sit(id)) return;
+  const V = plazaApi.view, cam = world.camera, from = [cam.position.clone(), V.camLook(), cam.fov]; readyCross(); home()?.crossReady?.(); if (!pals.sit(id)) return;
   pals.tick(0); const r = palRide(); if (r) { V.setRide(r); V.blendFrom(...from, 0.9); }
 }
 const spot = () => { const c = drv?.on ? drv.spot : riding() ? pals.st : null, p = c ? [c.x, c.z] : plazaApi.pos?.(); return p || [0, 0]; };
@@ -92,18 +114,18 @@ function people(me = false) {
 async function go() { // 전시대에서 출발 · 길가에 세운 차 다시 타기
   if (!ISLE || !free() || !traffic()) return; initAudio(); busy = true;
   try {
-    const [{ createIsleDrive }] = await Promise.all([load(), readyLook()]); busy = false; if (!free()) return;
+    const [{ createIsleDrive }] = await Promise.all([load(), readyLook(), readyCross()]); busy = false; if (!free()) return;
     const id = (account.loggedIn && account.home?.car) || 'roadster', lk = myLook(id);
     if (drv && (drv.id !== id || drv.lk !== lk)) { drv.dispose(); drv = null; }
-    drv ||= createIsleDrive({ traffic: traffic(), keys, look: myEquip, carId: id, lk, people, onUI: draw, onOut: out, tell, others: () => others?.blocks().filter((c) => c.move) || [], otherCars: () => others?.cars() || [], onHit: (id, h) => { const { k, ...m } = packHit(id, h); tell({ ...m, a: 'ch' }); } });
-    keys.clear(); drv.start(); helpT = performance.now() + 14000; document.body.classList.add('isle-ride'); offPin(); told(); draw(null);
+    drv ||= createIsleDrive({ traffic: traffic(), keys, look: myEquip, carId: id, lk, people, onUI: draw, onOut: out, tell, fp: fpNow, hideMe, canCross: () => !!crossM && canCross(), onCross: startCross, others: () => others?.blocks().filter((c) => c.move) || [], otherCars: () => others?.cars() || [], onHit: (id, h) => { const { k, ...m } = packHit(id, h); tell({ ...m, a: 'ch' }); } });
+    home()?.crossReady?.(); keys.clear(); drv.start(); helpT = performance.now() + 14000; document.body.classList.add('isle-ride'); offPin(); told(); draw(null);
   } catch (e) { busy = false; console.error('[섬 드라이브]', e); stow(); hud.toast('차를 꺼내지 못했어요. 다시 눌러 주세요', 2400); }
 }
 const told = () => { plazaApi.sendInfo?.(); plazaApi.refresh?.(); };
 function out(p, yaw) { // 내림: 그 자리에 서서 걸어 다님
   ended(); plazaApi.jump(p); const f = plazaApi.view.figs.get(plazaApi.myId?.()); if (f) f.yaw = yaw; told();
 }
-function leaveCar() { if (riding()) { pulledOut = true; pals.quit(); pulledOut = false; } if (drv?.on) stow(); } // 다른 화면·다른 자리로 불려 감
+function leaveCar() { cross?.dispose(); if (riding()) { pulledOut = true; pals.quit(); pulledOut = false; } if (drv?.on) stow(); } // 다른 화면·다른 자리로 불려 감
 function ended() { document.body.classList.remove('isle-ride'); keys.clear(); }
 function stow() { if (!drv || drv.mode === 'home') return; const was = drv.on; drv.home(); ended(); offPin(); if (was) told(); } // 차를 전시대로
 
@@ -117,12 +139,12 @@ function draw(u) {
   bar.classList.toggle('on', inCar());
   if (palU && !drv?.on) { barKey = ''; bar.classList.remove('help'); bar.innerHTML = `<div><span class="ib-pal">${esc(palU.pal)}님 차</span><button type="button" data-c="off">${IS_MOBILE ? '' : '<kbd>F</kbd>'}${palU.want ? '멈추면 내려요' : '내리기'}</button></div>`; return; }
   if (!u) { barKey = ''; return; }
-  const kb = (t) => (IS_MOBILE ? '' : `<kbd>${t}</kbd>`), key = `${u.out}|${u.tour}|${u.stop}|${!!u.boost}|${u.jump}`;
+  const kb = (t) => (IS_MOBILE ? '' : `<kbd>${t}</kbd>`), key = `${u.out}|${u.tour}|${u.stop}|${u.gate}|${!!u.boost}|${u.jump}`;
   if (key !== barKey) {
-    barKey = key; bar.innerHTML = `<p class="ib-help">${IS_MOBILE ? '[알아서 한 바퀴]를 누르면 섬을 돌아요' : `W 앞으로 · S 멈춤과 뒤로 · A D 핸들 · ${u.jump ? 'B' : 'Space'} 빵빵${crowd.size ? ' · 세우면 친구가 탈 수 있어요' : ''}`}</p><div><span class="ib-kmh"><b></b> km/h</span>${u.out ? '' : `<button type="button" data-c="lap">${kb('H')}${u.tour ? '직접 운전' : '알아서 한 바퀴'}</button><button type="button" data-c="off">${kb('F')}${u.stop ? '멈추면 내려요' : '내리기'}</button>${u.boost ? `<button type="button" data-c="boost">${kb('Shift')}부스터</button>` : ''}${u.jump ? `<button type="button" data-c="jump">${kb('Space')}점프</button>` : ''}`}</div>`;
+    barKey = key; bar.innerHTML = `<p class="ib-help">${u.gate ? '이대로 다리를 건너면 겨울 마을이에요' : IS_MOBILE ? '[알아서 한 바퀴]를 누르면 섬을 돌아요' : `W 앞으로 · S 멈춤과 뒤로 · A D 핸들 · ${u.jump ? 'B' : 'Space'} 빵빵${crowd.size ? ' · 세우면 친구가 탈 수 있어요' : ''}`}</p><div><span class="ib-kmh"><b></b> km/h</span>${u.out ? '' : `<button type="button" data-c="lap">${kb('H')}${u.tour ? '직접 운전' : '알아서 한 바퀴'}</button><button type="button" data-c="off">${kb('F')}${u.stop ? '멈추면 내려요' : '내리기'}</button>${u.boost ? `<button type="button" data-c="boost">${kb('Shift')}부스터</button>` : ''}${u.jump ? `<button type="button" data-c="jump">${kb('Space')}점프</button>` : ''}`}</div>`;
   }
   bar.querySelector('b').textContent = u.kmh; bar.querySelector('[data-c="boost"]')?.classList.toggle('on', u.boost === 2);
-  bar.classList.toggle('help', performance.now() < helpT);
+  bar.classList.toggle('help', u.gate || performance.now() < helpT);
 }
 
 const offPin = () => { near = false; pin?.classList.remove('on'); };
@@ -141,7 +163,7 @@ function frame() {
   if (obsN++ % 6 === 0) T.men = people(!inCar()).map((p) => ({ x: p.x, z: p.z, half: 0.28, nose: 0.28, man: true })); // 보기용 차가 앞에서 서 줄 사람들 (0.1초마다)
   link(n, dt); const b = drv?.block, L = others?.blocks() || []; T.obs = b ? [...T.men, ...L, b] : L.length ? [...T.men, ...L] : T.men; T.duo = (others?.size || 0) + (drv?.on ? 1 : 0) > 1;
   if (drv && drv.mode !== 'home') { if (islandGarage.car?.visible && !document.body.classList.contains('trip-on')) islandGarage.car.visible = false; drv.rest(dt); }
-  pinFrame();
+  gateFrame(dt); pinFrame();
 }
 
 if (ISLE) {
@@ -166,4 +188,4 @@ if (ISLE) {
     go, stow, prep: () => load().catch(() => {}), // 전시대 창(plazaCarup.js)이 부름
   });
 }
-export const rideDebug = { go, stow, get drv() { return drv; }, get traffic() { return traffic(); }, get others() { return others; }, get pals() { return pals; }, getIn, keys };
+export const rideDebug = { go, stow, get drv() { return drv; }, get traffic() { return traffic(); }, get others() { return others; }, get pals() { return pals; }, get cross() { return cross; }, getIn, keys };

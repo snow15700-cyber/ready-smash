@@ -1560,19 +1560,30 @@ const plazaNight = () => farGate.night.value;
 const endTrip = (blend) => { trip?.dispose(blend); trip = null; document.body.classList.remove('trip-on'); if (inTrip.size) { inTrip.clear(); plazaApi.refresh?.(); } };
 const hidePals = (pals) => { for (const p of pals) inTrip.add(p.id); if (pals.length) plazaApi.refresh?.(); };
 const stormGone = () => { stormOff(cover); cover.classList.remove('on', 'to-plaza'); };
-async function driveOut(id, since, seat = 0, lk = 0, pals = []) { // lk = 그 차의 강화 모습 · seat = 내 자리 (0 = 내가 운전) · pals = 같이 탄 사람 [{ id, s, look }]
+async function driveOut(id, since, seat = 0, lk = 0, pals = [], make = null) { // make(end) = 🌉 섬을 몰다가 그대로 다리로 (island/rideCross.js, 장면 대신)
+  // lk = 그 차의 강화 모습 · seat = 내 자리 (0 = 내가 운전) · pals = 같이 탄 사람 [{ id, s, look }]
   const cut = () => cutAt > since;
   moving = true; prefetchHome(); if (!cover) build();
   if (plazaApi.seat?.()) plazaApi.unseat?.();
   try {
-    const { plazaTrip } = await import('../village/plazaDrive.js');
+    const plazaTrip = make ? null : (await import('../village/plazaDrive.js')).plazaTrip;
     if (cut()) { moving = false; return false; }
-    const why = await new Promise((end) => { trip = plazaTrip({ way: 'out', id, lk, look: myEquip(), seat, pals, onEnd: end }); hidePals(pals); document.body.classList.add('trip-on'); trip.go(); });
+    const why = await new Promise((end) => { trip = make ? make(end) : plazaTrip({ way: 'out', id, lk, look: myEquip(), seat, pals, onEnd: end }); hidePals(pals); document.body.classList.add('trip-on'); trip.go(); });
     if (why !== 'cut') { cover.classList.add('to-plaza'); crossCover(cover, why === 'gone' ? await trip.snap() : null, trip.night, 1, true); stormShut(cover, ''); fogText('겨울 마을로 가는 중…'); await wait(STORM_IN); }
     if (why === 'cut' || cut()) { stormGone(); endTrip(); moving = false; return false; }
   } catch (e) { console.error(e); endTrip(); stormGone(); } // 장면을 못 만들면 안개 없이 바로
   cover.classList.remove('to-plaza');
   return true;
+}
+// 🌉 새 광장 섬(island/plazaRide.js): 몰던 차 그대로 다리로 → 안개 → 마을. ride = 👥 친구 차에 탄 채로 { driver, seat, nick }
+const crossOk = () => HOME_OPEN && FAR_ON && !inHome && !moving && !trip && !document.hidden && !plazaApi.busy?.() && !plazaApi.seat?.();
+const myPlan = () => (account.loggedIn && account.home?.house && HOUSE_PLANS.find((p) => p.id === account.home.house)) || null;
+const crossReady = () => { prefetchHome(); if (account.loggedIn && !account.home) loadHome().catch(() => {}); };
+const crossTown = () => (myPlan() ? (account.home.lot ? pickSpot(account.home.lot, claims()).n : 1) : busyVillage()); // 운전자가 갈 마을 번호
+async function crossDrive(make, n, ride = null) {
+  const since = performance.now(), plan = !ride ? myPlan() : account.home?.lot && pickIn(n, account.home.lot, claims()) ? myPlan() : null;
+  if (!(await driveOut(myRide(), since, ride?.seat || 0, 0, [], make))) return;
+  await go(plan || HOUSE_PLANS[0], plan ? 'own' : 'walk', { car: true, since, n, ride });
 }
 // 마을이 둘 이상이면 지금 집에 있는 사람이 가장 많은 마을로 (같으면 앞 번호)
 const busyVillage = () => { const n = {}; for (const c of claims().values()) n[c.n] = (n[c.n] || 0) + 1; return +(Object.keys(n).sort((a, b) => n[b] - n[a] || a - b)[0] || 1); };
@@ -1826,6 +1837,7 @@ registerAddon({
   away: (p) => (plazaApi.watching?.() ? p.wt !== plazaApi.watching() : !!p.hm || inTrip.has(p.id)), // 👀 쉼터 경기장 안에선 같이 보는 사람만 // 광장에서 그 사람 캐릭터를 안 그림
   whoRow: (p) => (p.wt ? { where: '👀 마을 탁구 쉼터에서 관전 중' } : p.hm === 1 ? homeRow(p)
     : p.vo ? { where: VO[p.vo] } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
+  crossOk, crossReady, crossTown, crossDrive: (...a) => crossDrive(...a).catch((e) => console.error(e)),
   visit, toVillage, prepare: prepareEntry, arrive: arriveEntry, drop: dropEntry, startIfDue, // 🚪 접속 (ui/entrySplash.js, main.js)
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => openShowChoice(() => enter(true))) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 전시대 누르기 = [차 강화하기]·[겨울 마을 출발] 고르는 창 (12/25 사용자, carup.md) → 출발 = 고른 차를 타고 마을로 (26장)
   takesOver: () => !!trip, noWalk: () => !!trip || shelter.joining,
