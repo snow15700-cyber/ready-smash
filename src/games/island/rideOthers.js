@@ -6,6 +6,7 @@ import { PLAZA } from '../../arena-plaza.js';
 import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { world } from '../../ui/state.js';
+import { plazaApi } from '../../ui/plazaAddons.js';
 import { playCarHorn, playCarJump } from '../../audio.js';
 import { farGate } from '../village/farVillage.js';
 import { cleanCar, cleanStand } from '../village/carLink.js';
@@ -20,6 +21,8 @@ const TAG = 32, WAIT = 1800; // 이름표가 보이는 거리 m · 내렸다는�
 // 차가 딛는 높이: 전시대 위 · 찻길 · 땅 (내 차도 같이 씀)
 export const floor = (x, z) => (PLAZA.heightAt?.(x, z) || 0) - 0.04 + (x > G.x - 3 && Math.abs(z - G.z) < 1.1 ? (G.h - 0.04) * ss((G.x + G.r + 0.4 - x) / 0.5) : 0);
 export const LINK_WAY = { ...ISLE_WAY, floor };
+let me = null; // 차에 앉히는 내 캐릭터 (한 번 만들어 계속 씀 — 운전석 drive.js·친구 차 ridePals.js, 광장 캐릭터는 숨김)
+export function myBody() { if (!me) { me = makeCharacter('#e0333c'); me.setTag?.(null); me.group.visible = false; plazaApi.view.root.add(me.group); } return me; }
 
 /* o = { root(광장 그룹), me() → [x, z] 듣는 자리, onChange() 운전하는 사람이 바뀜, onHit(운전자, { id, yaw, p }, 소리 크기) } */
 export function createRideOthers(o) {
@@ -31,15 +34,16 @@ export function createRideOthers(o) {
     const look = JSON.stringify(p.look || {}); if (e.look !== look) { e.look = look; applyLook(e.c, p.look || {}); e.c.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); fleet.of(p.id)?.reseat(); }
     const tag = e.near ? JSON.stringify([p.nick, p.title, !!p.guest]) : ''; if (e.tag !== tag) { e.tag = tag; e.c.setTag(tag ? p.nick : null, false, p.title || '', !!p.guest); }
   }
-  function free(id) { const e = D.get(id); if (!e) return; D.delete(id); e.c.setTag(null); e.c.setOpacity(1, 1); e.c.group.visible = false; e.c.group.scale.setScalar(1); pool.push(e.c); o.onChange(); }
+  const giveBody = (c) => { c.setTag(null); c.setOpacity(1, 1); c.body.visible = true; c.group.visible = false; c.group.scale.setScalar(1); pool.push(c); }, takeBody = () => { const c = pool.pop() || makeCharacter('#e0333c'); if (!c.group.parent) o.root.add(c.group); c.group.visible = false; return c; }; // 남의 캐릭터를 돌려 씀 (운전자·탄 친구)
+  function free(id) { const e = D.get(id); if (!e) return; D.delete(id); giveBody(e.c); o.onChange(); }
   function drive(p, b, age) {
     let e = D.get(p.id); const fresh = !e;
-    if (fresh) { const c = pool.pop() || makeCharacter('#e0333c'); if (!c.group.parent) o.root.add(c.group); c.group.visible = false; e = { c, look: '', tag: '', near: false, off: 0 }; D.set(p.id, e); dress(e, p); }
+    if (fresh) { const c = takeBody(); e = { c, look: '', tag: '', near: false, off: 0 }; D.set(p.id, e); dress(e, p); }
     e.off = 0; fleet.drive(p.id, e.c, b, age, false); if (fresh) o.onChange();
   }
   const leave = (id) => { fleet.off(id); free(id); };
   return {
-    has: (id) => D.has(id), get size() { return D.size; }, fleet,
+    has: (id) => D.has(id), get size() { return D.size; }, ids: () => [...D.keys()], fleet, takeBody, giveBody,
     onMsg(m, p) {
       const id = p.id, now = performance.now();
       if (m.a === 'cr') { const b = cleanCar(m, LINK_WAY), age = b && clockOf(id)(m.t, now); if (b && age != null) drive(p, b, age); }
@@ -53,7 +57,7 @@ export function createRideOthers(o) {
       const now = performance.now(), t = now / 1000, m = o.me(), k = farGate.night.value;
       for (const [id, e] of [...D]) {
         const p = people.get(id); if (!p || p.hid) { fleet.drop(id); free(id); continue; }
-        if (p.dv) { e.seen = true; e.off = 0; } else if (e.seen && now - (e.off ||= now) > WAIT) { leave(id); continue; }
+        if (p.dv === 1) { e.seen = true; e.off = 0; } else if (e.seen && now - (e.off ||= now) > WAIT) { leave(id); continue; }
         const R = fleet.of(id); if (!R) { free(id); continue; }
         const [x, z] = R.tick(dt, t, now), d = Math.hypot(x - m[0], z - m[1]); e.near = d < TAG; dress(e, p); e.c.hands?.sway(t, 0, 0); e.c.group.visible = R.sit(dt) && d < 90; e.c.tickOutfit?.(t, dt);
       }
@@ -61,6 +65,7 @@ export function createRideOthers(o) {
       fleet.tick(dt, t, { x: m[0], z: m[1] }, k > 0.75 ? 'night' : k > 0.3 ? 'dusk' : 'day');
     },
     cars: () => [...D.keys()].map((id) => { const R = fleet.of(id), q = R?.solid(); return q && !(R.b.cap != null) ? { id, q, push: R.push } : null; }).filter(Boolean), // 💥 직접 모는 차끼리만 부딪힘 (알아서 도는 차는 통과, 마을과 같음)
+    at: (id) => { const h = fleet.of(id)?.host(); return h && { x: h.x, y: h.y, z: h.z }; }, // 그 사람 차 자리
     /* 보기용 차가 피할 것: 달리는 차(move) · 세워 둔 차 */
     blocks() {
       const L = [], add = (R, move) => { if (!R?.b) return; const h = R.host(), f = fwd(h.yaw), s = h.v < 0 ? -1 : 1; if (h.alpha > 0.3) L.push({ x: h.x, z: h.z, half: h.half, nose: Math.max(R.car.front, R.car.back) * K, v: Math.abs(h.v), dx: f[0] * s, dz: f[1] * s, move }); };

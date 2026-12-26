@@ -4,6 +4,7 @@
 #isle-bar > div { display: flex; align-items: center; gap: calc(34px * var(--s)); }
 #isle-bar .ib-kmh { display: flex; align-items: baseline; justify-content: flex-end; gap: calc(7px * var(--s)); min-width: calc(132px * var(--s)); font: 400 calc(18px * var(--s))/1 var(--font-ui); }
 #isle-bar .ib-kmh b { min-width: calc(62px * var(--s)); text-align: right; font: 600 calc(42px * var(--s))/1 var(--font-ui); font-variant-numeric: tabular-nums; color: #fff3d8; }
+#isle-bar .ib-pal { font: 600 calc(20px * var(--s))/1 var(--font-ui); color: #fff3d8; }
 #isle-bar button { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; display: flex; align-items: center; gap: calc(11px * var(--s)); height: calc(44px * var(--s)); padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; font: 600 calc(21px * var(--s))/1 var(--font-ui); color: #fff3d8; text-shadow: var(--ink); }
 #isle-bar button:hover { color: #fff; } #isle-bar button:hover kbd { background: #fff3d8; } #isle-bar button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 5px; }
 #isle-bar button.on { color: #ffd48a; } #isle-bar button.on kbd { background: #ffd48a; }

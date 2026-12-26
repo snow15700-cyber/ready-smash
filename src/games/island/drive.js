@@ -7,7 +7,6 @@ import { islandGarage } from '../../campusIsland.js';
 import { PLAZA } from '../../arena-plaza.js';
 import { plazaApi } from '../../ui/plazaAddons.js';
 import { world } from '../../ui/state.js';
-import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { snowFight } from '../../xmas/snowball.js';
 import { createEngine, playBoost, playCarBump, playCarHorn, playCarJump, playCarMorph, playUI } from '../../audio.js';
@@ -17,7 +16,7 @@ import { createSeat } from '../village/carSeat.js';
 import { createPose } from '../village/carPose.js';
 import { createCarFx } from '../village/carFx.js';
 import { canJet, followStep } from '../village/carLink.js';
-import { floor } from './rideOthers.js';
+import { floor, myBody } from './rideOthers.js';
 import { tourKeys } from './rideWay.js';
 import { createBumper } from '../village/carBump.js';
 import { CAR, TOP, driveStep } from '../village/driveStep.js';
@@ -28,11 +27,10 @@ import { HALF, NOSE } from './traffic.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const OFF = { gas: false, brk: false, side: 0, off: false };
 
-let me = null; // 운전석에 앉히는 내 캐릭터 (한 번 만들어 계속 씀, 광장 캐릭터는 숨김)
 /* o = { traffic(cars.js), keys(누른 키 'f'·'b'·'l'·'r'), look(), carId, lk, people() → [{ id, x, z }], onUI(u), onOut([x, z], yaw)(내림), others()·otherCars()(남의 차: 앞차 간격용·부딪힘용), onHit(id, h)(사람을 침), tell(m)(빵빵·점프 알리기) } */
 export function createIsleDrive(o) {
-  me ||= makeCharacter('#e0333c'); const view = plazaApi.view, S = createSeat(me), P = createPose(floor), fx = createCarFx(view.root);
-  me.setTag?.(null); me.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); me.group.visible = false; view.root.add(me.group);
+  const me = myBody(), view = plazaApi.view, S = createSeat(me), P = createPose(floor), fx = createCarFx(view.root);
+  me.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   const car = rideCar(o.carId, o.lk, world.renderer), wb = car.axle * 2 * K, half = car.half * K; car.g.visible = false; view.root.add(car.g);
   const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, j: 0, jet: false, brakeOn: false };
   let mode = 'home', run = null, T = null, held = OFF, cap = 99, wantOff = false, boostKey = false, flew = false, goLap = false, airT = -1e9, bumpT = 0, hornT = 0, eng = null, last = 0, uiKey = '', dead = false; // mode: home 전시대 · out 전시대에서 나가는 중 · drive · tour 알아서 · road 길가에 세움
@@ -117,10 +115,11 @@ export function createIsleDrive(o) {
     get spot() { const c = center(); return { x: c[0], y: P.y, z: c[1] }; }, // 세워 둔 차 (타기 안내 자리)
     // 남에게 알릴 지금 모습 (village/carLink.js createCarSender) · 길가에 세워 둔 차
     wire: () => (on() ? { at: last || performance.now(), x: D.x, z: D.z, yaw: D.yaw, v: D.v, turn: D.turn, stop: D.stop, id: car.id, lk: car.lk, boost: boostKey && mode === 'drive', j: D.j, jet: D.jet, wb, half, k: mode === 'drive' ? held : OFF, run: mode === 'out' ? run : null, cap: mode === 'tour' ? cap : null } : null),
+    host: () => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw: D.yaw, pitch: P.pitch, lean: P.lean, v: D.v, alpha: 1, half, show: true, fp: null }; }, // 👥 내가 태운 친구가 앉을 때 (ridePals.js)
     get parked() { return mode === 'road' ? { x: D.x, z: D.z, yaw: D.yaw, id: car.id, lk: car.lk } : null; },
     get block() { if (mode === 'home') return null; const c = center(), f = fwd(D.yaw), s = D.v < 0 ? -1 : 1; return { x: c[0], z: c[1], half, nose: Math.max(car.front, car.back) * K, v: Math.abs(D.v), dx: f[0] * s, dz: f[1] * s }; }, // 보기용 차가 피할 것
     home: wasOff, // 차를 전시대로 (다른 화면으로 가거나 차를 바꿀 때)
-    dispose() { if (dead) return; wasOff(); dead = true; eng?.stop(); fx.dispose(); S.dispose(); me.group.removeFromParent(); car.dispose(); },
+    dispose() { if (dead) return; wasOff(); dead = true; eng?.stop(); fx.dispose(); S.dispose(); me.group.visible = false; car.dispose(); },
     debug: { D, P, car, wb, center, set: (x, z, yaw, v = 0) => { Object.assign(D, { x, z, yaw, v, turn: 0 }); mode = 'drive'; run = null; T = null; P.snap(); } },
   };
 }
