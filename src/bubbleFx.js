@@ -16,7 +16,7 @@ const VERT_HEAD = `
 uniform float uR, uMode, uKind; uniform mat4 uRootM;
 attribute vec4 piv;
 varying vec3 vWp; varying float vBig;
-float bkE(float t) { float c = 1.9; return 1.0 + (c + 1.0) * pow(t - 1.0, 3.0) + c * pow(t - 1.0, 2.0); }`;
+float bkE(float t) { float c = 1.9, u = t - 1.0; return 1.0 + (c + 1.0) * u * u * u + c * u * u; }`; // pow는 밑이 음수면 그래픽 카드마다 값이 달라서(부호가 사라져 4배로 커짐) 직접 곱함
 const VERT_BODY = `
   vBig = uKind > 1.5 ? 0.0 : piv.w; // 2 = 따로 움직이는 물건(물결은 자바스크립트가), 투명 구멍만
   if (uKind < 1.5 && piv.w < 0.5 && uMode > -0.5) {
