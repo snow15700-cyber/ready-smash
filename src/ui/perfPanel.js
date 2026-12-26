@@ -90,13 +90,16 @@ export function createPerfPanel(world) {
     run.m++; run.js += r.js - r.rd; run.rd += r.rd; run.calls += inf.calls; run.callsMax = Math.max(run.callsMax, inf.calls); run.shc += r.sh; run.tri += inf.triangles;
     for (const [k, v] of r.laps) if (k[0] !== '_') run.lap[k] = (run.lap[k] || 0) + v;
   }
-  function endRun() {
-    const r = run; run = null;
-    if (!r || r.t < RUN_MIN * 1000 || !r.m) return;
+  function sumRun(r) { // 한 판(치는 중이면 지금까지) → 평균. 너무 짧으면 null
+    if (!r || r.t < RUN_MIN * 1000 || !r.m) return null;
     const m = r.m, q = (p) => { let left = r.n * p; for (const k of Object.keys(r.h).map(Number).sort((a, b) => b - a)) { left -= r.h[k]; if (left <= 0) return k; } return 0; };
-    runs.push({ at: r.at, mode: r.mode, arena: r.arena, step: r.step, step2: lite.step, high: r.high, px: r.px, sh: r.sh, size: r.size, sec: r.t / 1000, fps: r.n / (r.t / 1000), p1: q(0.01), p5: q(0.05), js: r.js / m, rd: r.rd / m, gpu: r.gpuN ? r.gpu / r.gpuN : null,
-      calls: r.calls / m, callsMax: r.callsMax, shc: r.shc / m, tri: r.tri / m, spk: r.spk, why: r.why, skip: r.skip, lap: Object.entries(r.lap).map(([k, v]) => [k, v / m]).sort((a, b) => b[1] - a[1]).slice(0, 3) });
-    runs = runs.slice(-6);
+    return { at: r.at, mode: r.mode, arena: r.arena, step: r.step, step2: lite.step, high: r.high, px: r.px, sh: r.sh, size: r.size, sec: r.t / 1000, fps: r.n / (r.t / 1000), p1: q(0.01), p5: q(0.05), js: r.js / m, rd: r.rd / m, gpu: r.gpuN ? r.gpu / r.gpuN : null,
+      calls: r.calls / m, callsMax: r.callsMax, shc: r.shc / m, tri: r.tri / m, spk: r.spk, why: r.why, skip: r.skip, lap: Object.entries(r.lap).map(([k, v]) => [k, v / m]).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+  }
+  function endRun() {
+    const s = sumRun(run); run = null;
+    if (!s) return;
+    runs = [...runs, s].slice(-6);
     try { localStorage.setItem(RUN_KEY, JSON.stringify(runs)); } catch {}
     drawRuns();
   }
@@ -384,7 +387,8 @@ export function createPerfPanel(world) {
       `화면 ${innerWidth}×${innerHeight} · 화면 배율 ${devicePixelRatio} · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 분위기 ${'ABCD'[look.level0] || '?'} · 그래픽카드 ${gpuName || '알 수 없음'}`,
       `지금: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
       `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ') || '-'}`];
-    if (runs.length) lines.push('', `🏓 경기 기록 ${runs.length}판`, ...runs.map(runLine));
+    const cur = sumRun(run), all = cur ? [...runs, cur] : runs; // 경기 중에 복사해도 지금 판이 들어가게
+    if (all.length) lines.push('', `🏓 경기 기록 ${all.length}판${cur ? ' (마지막은 치는 중)' : ''}`, ...all.map(runLine));
     if (results) {
       lines.push('', `📊 껐다 켜기 결과 [${results.where === 'match' ? '경기' : '광장'}] (${results.at}) — 켜 둔 그대로 ${results.base.fps.toFixed(0)}fps / ${results.base.ms.toFixed(1)}ms / 카드 ${f1(results.base.gpu)}ms`);
       for (const r of results.rows.slice().sort((a, b) => b.gain - a.gain)) lines.push(`  ${r.label}: ${r.fps.toFixed(0)}fps (프레임 ${r.gain >= 0 ? '−' : '+'}${Math.abs(r.gain).toFixed(1)}ms${r.gpuGain != null ? `, 카드 −${r.gpuGain.toFixed(1)}ms` : ''})`);
