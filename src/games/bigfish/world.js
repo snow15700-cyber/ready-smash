@@ -8,6 +8,7 @@ import { bakeChar } from '../../charBake.js';
 import { makeBeatEnv } from './beatEnv.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
+import { makeRodFx } from '../fishing/rodFx.js';
 import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
 import { makeBigFish, makeMountRack, mountFishPose } from './models.js';
 import { laneFov, laneRects } from './layout.js';
@@ -107,7 +108,8 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     const line = makeLine(); scene.add(line.line);
     const bob = makeBobber(gear[i]?.bob); scene.add(bob);
     const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
-    return { i, x, ch, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
+    const zap = makeRodFx(scene, gear[i]?.rod, cam); // ✨ 전설 낚싯대 효과 (fishing/items.md 10장) — 세 칸 화면 모두에서 보임
+    return { i, x, ch, zap, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
   });
 
   // ── 초대어: 물 위 그림자(물고기 모양 그림) + 솟구칠 때 쓰는 진짜 모형
@@ -340,13 +342,14 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
       L.dip += ((L.tug > 0.15 ? 1 : 0) - L.dip) * Math.min(1, dt * 14);
       const by = waterY(L.x, BOB_Z, t) - L.dip * 0.8;
       L.bob.position.set(L.x + Math.sin(t * 17) * L.tug * 0.1, by, BOB_Z);
-      const g01 = L.kick > (L.kick0 || 0) + 0.3; L.kick0 = L.kick; if (g01) { L.rod.hit(L.kick > 1); L.bob.userData.hit?.(L.kick > 1); } // 맞춘 순간 (kick이 새로 튐)
+      const g01 = L.kick > (L.kick0 || 0) + 0.3; L.kick0 = L.kick; if (g01) { L.rod.hit(L.kick > 1); L.bob.userData.hit?.(L.kick > 1); L.zap?.hit(L.bob.position, L.kick > 1); } // 맞춘 순간 (kick이 새로 튐)
       L.rod.tick(t, dt, { heat: hy * 3, pulse: st.pulse || 0 }); L.bob.userData.tick?.(t, dt, L.dip * 0.8); L.bob.userData.alert?.(L.tug > 0.15 || L.kick > 0.15);
       L.bob.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(t * 5);
       L.ch.group.updateMatrixWorld(true);
       L.rod.tip.getWorldPosition(tipW);
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
+      if (L.zap) { if (cine) L.zap.hide(); else L.zap.tick(t, dt, { from: tipW, to: lineTo, sag: (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5 }); }
       if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 📣 응원 받아 끌어올리기: 금빛 낚싯줄
       // 줄어들기
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
@@ -677,7 +680,8 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     goldLines(dur = 2.0) { goldLineT = Math.max(goldLineT, dur); beatEnv.celebrate(1.0, 0xffd23a); },
     stagger() { staggerT = 1.0; for (const x of LANE_X) splash.ring(x, waterY(x, BOB_Z, t), BOB_Z, 1.8); beatEnv.celebrate(0.95, 0x5ee4ff); },
     teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); beatEnv.celebrate(1.2, 0xffd23a); },
-    wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
+    zap(i) { lanes[i].zap?.hook(lanes[i].bob.position); }, // 한 방 Perfect: 전설 낚싯대의 큰 효과
+    wobble(i) { const L = lanes[i]; L.rod.miss(); L.zap?.miss(); L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     // last = 마지막 한 방: 🎬 2단계 풀스크린 슬로우모션 솟구침 → 길이 len(m, TUNE.splatLen)으로 커져 배 한가운데에 철퍼덕
     jump(i, last = false, len = 6, vis = 1) {
       const now = performance.now() / 1000;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildCampus } from '../../campusBuild.js';
 import { account, autoLogin, fishDex, fishDexImport, syncServerClock, srvNow } from '../../account.js';
 import { useServerDex } from './dex.js';
-import { setSoundOn } from './sound.js';
+import { audioCtx, setSoundOn } from './sound.js';
 import { openSyncCal } from './syncCal.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { isSea, planCast } from './castPlan.js';
@@ -13,6 +13,8 @@ import { STAND } from './rules.js';
 import { HOLD_MS, TUNE, createFishing, dexOpen, initSound, openDex } from './session.js';
 import { makeCat } from '../cats/models.js';
 import { BEAT } from './beat.js';
+import { GENRES, stageRhythm } from './data.js';
+import { makePhrase, makeSong, playBeat, playFinish, playMelody } from './rhythm.js';
 
 const params = new URLSearchParams(location.search);
 if (params.get('fish')) TUNE.fish = params.get('fish');
@@ -155,4 +157,39 @@ panel.addEventListener('click', (e) => {
 sync();
 document.getElementById('dexBtn').addEventListener('click', () => { if ((S.mode === 'ready' || S.mode === 'result') && !dexOpen()) openDex(); });
 document.getElementById('dexBtn').addEventListener('pointerdown', (e) => e.stopPropagation());
-setInterval(() => document.getElementById('move').classList.toggle('hide', S.mode !== 'ready'), 200);
+// ── 🎼 전설 낚싯대 소리·효과 시안 (items.md 10장): 자리 바꾸기 · 원래 소리와 비교 · 치지 않고 들어 보기
+if (F.inst) {
+  const bar = document.getElementById('rodbar'), SPOT = [['ballad', '발라드 자리'], ['jazz', '재즈 자리'], ['rock', '록 자리']];
+  let demo = null; // 미리 듣기: 8마디 — 2마디마다 달아오름이 한 겹씩, 멜로디는 저절로
+  const stopDemo = () => { if (demo) { clearInterval(demo.id); demo = null; ui(); } };
+  const playDemo = () => {
+    if (demo) return stopDemo();
+    if (F.busy()) return;
+    initSound(); F.inst.warm();
+    const song = makeSong(stageRhythm(1)), spb = 60 / song.bpm, ac = audioCtx(), t0 = ac.currentTime + 0.5; song.inst = TUNE.rodSnd ? F.inst : null;
+    const notes = [0, 16].flatMap((o) => makePhrase(song).map((n) => ({ ...n, b: n.b + o })));
+    let b = 0;
+    demo = { id: setInterval(() => {
+      if (F.busy() || !TUNE.sound) return stopDemo();
+      while (b < 32 && t0 + b * spb < ac.currentTime + 0.4) {
+        playBeat(song, b, t0 + b * spb, spb, Math.min(3, Math.floor(b / 8)));
+        for (const n of notes) if (Math.floor(n.b) === b) playMelody(song, n.b, n.b % 1 === 0, Math.random, n.len * spb, t0 + n.b * spb - ac.currentTime);
+        b++;
+      }
+      if (b >= 32 && ac.currentTime > t0 + 32 * spb) { playFinish(song); stopDemo(); }
+    }, 80) };
+    ui();
+  };
+  const goSpot = (g) => { if (F.busy()) return; stopDemo(); if (S.mode === 'result') F.toReady(); F.standAt(...STAND_AT[g]); TUNE.genre = g; ui(); sync(); };
+  const mk = (txt, cls, fn) => Object.assign(document.createElement('button'), { type: 'button', textContent: txt, className: cls, onclick: () => { fn(); ui(); } });
+  const grp = (...k) => { const s = document.createElement('span'); s.append(...k); return s; };
+  const pair = (name, k) => grp(name, mk('기타', TUNE[k] ? 'on' : '', () => { stopDemo(); TUNE[k] = 1; }), mk('원래', TUNE[k] ? '' : 'on', () => { stopDemo(); TUNE[k] = 0; }));
+  const ready = () => { stopDemo(); if (S.mode === 'result') F.toReady(); };
+  function ui() {
+    bar.replaceChildren(grp(...SPOT.map(([g, n]) => mk(n, TUNE.genre === g ? 'on' : '', () => goSpot(g)))), pair('소리', 'rodSnd'), pair('효과', 'rodFx'),
+      grp(mk(demo ? '그만 듣기' : '들어 보기', 'main', playDemo), mk('바로 리듬', 'go', () => { ready(); F.dbg.fightAt(1); }), mk('바로 잡기', 'go', () => { ready(); initSound(); F.dbg.catchNow(); })));
+  }
+  bar.hidden = false; document.body.classList.add('rodtest'); bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+  if (!GENRES[TUNE.genre] && !st) goSpot('rock'); else ui();
+}
+setInterval(() => { document.getElementById('move').classList.toggle('hide', S.mode !== 'ready'); document.getElementById('rodbar').classList.toggle('hide', F.busy()); }, 200); // 줄다리기 중엔 위쪽 거리 게이지를 안 가리게
