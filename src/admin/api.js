@@ -50,6 +50,9 @@ export const api = {
   deletePlayer: (id, nick, reason) => call('pingpong_admin_delete', { p_token: tok(), p_id: id, p_confirm_nick: nick, p_reason: reason }),
   reports: (openOnly, limit) => call('pingpong_admin_reports', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   reportDone: (id, reason) => call('pingpong_admin_report_done', { p_token: tok(), p_id: id, p_reason: reason }),
+  // 📮 건의·버그 제보 (SQL 166)
+  feedbacks: (openOnly, limit) => call('pingpong_admin_feedbacks', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
+  feedbackDone: (id, reason) => call('pingpong_admin_feedback_done', { p_token: tok(), p_id: id, p_reason: reason }),
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
   // 📢 공지 (SQL 96) — notice()는 게임과 같은 함수(토큰 없음). adminNotice: 글 빈 값 = 지우기, 시간 0 = 지울 때까지
   notice: () => call('pingpong_notice', {}),

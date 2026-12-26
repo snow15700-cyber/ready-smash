@@ -7,6 +7,7 @@ import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
+import { refreshFeedbackCount, renderFeedbacks } from './feedbacks.js';
 import { renderWishes } from './wishes.js';
 import { renderDisputes } from './disputes.js';
 import { renderStats } from './stats.js';
@@ -134,8 +135,8 @@ function boardHtml(s, n) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #wishes · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #feedbacks · #wishes · #disputes · #stats 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -183,8 +184,10 @@ async function showBoard() {
   if (!session.get()?.token) return showLogin();
   readTab();
   const box = frame();
+  if (tab !== 'reports') refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
+  if (tab !== 'feedbacks') refreshFeedbackCount(); // 📮 옆 안 본 제보 수
   if (tab === 'reports') return renderReports(box, ctx);
-  refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
+  if (tab === 'feedbacks') return renderFeedbacks(box, ctx);
   if (tab === 'people') return renderPeople(box, ctx);
   if (tab === 'items') return renderItems(box, ctx);
   if (tab === 'wishes') return renderWishes(box, ctx);
@@ -340,7 +343,7 @@ const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
   player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN', player_rename: '✏️ 닉네임 바꾸기',
-  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
+  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', feedback_done: '📮 제보 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
   wish_edit: '🎄 소원 고치기', wish_hide: '🎄 소원 숨기기·되살리기', wish_delete: '🎄 소원 지우기',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
@@ -356,6 +359,7 @@ function logVal(action, v) {
   if (action === 'notice') { const nv = noticeLogVal(v); if (nv != null) return nv; }
   if (/^wish_/.test(action) && 'wish' in v) return `${'hidden' in v ? (v.hidden ? '숨김 ' : '보임 ') : ''}${v.text != null ? `"${esc(v.text)}"` : ''}` || '—';
   if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
+  if (action === 'feedback_done' && 'feedback' in v) return `#${esc(v.feedback)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
   if (pv != null) return pv || '<span class="adm-dim">—</span>';
   return `<code>${esc(JSON.stringify(v))}</code>`;
@@ -407,9 +411,9 @@ function undoPlan(row) {
   return playerUndoPlan(row); // 사람 줄(코인·정지·풀기). 로그인·임시 PIN·지우기·신고 처리 등은 null = 버튼 없음
 }
 
-// 사람 줄(player_* · report_done)이면 대상 닉네임 — 살아 있는 계정이면 누르면 그 사람 자세히
+// 사람 줄(player_* · report_done · feedback_done)이면 대상 닉네임 — 살아 있는 계정이면 누르면 그 사람 자세히
 function personLink(r) {
-  if (!/^player_|^report_done$/.test(r.action) || !r.target) return '';
+  if (!/^player_|^(report|feedback)_done$/.test(r.action) || !r.target) return '';
   const id = r.after?.id || r.before?.id;
   return r.action !== 'player_delete' && id ? ` <a class="adm-link" href="#people/${encodeURIComponent(id)}">${esc(r.target)}</a>` : ` <b>${esc(r.target)}</b>`;
 }
