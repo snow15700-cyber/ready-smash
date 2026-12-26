@@ -109,10 +109,10 @@
 ## 🎄 연말 오픈·종료 때 실행할 줄 (파일 맨 아래 `--`로 막아 둔 줄)
 - **오픈 날만**(연말 4~5단계가 main에 합쳐진 뒤): `81` 맨 아래 `update public.pingpong_items set on_sale = true where pool = 'xmas';` — 크리스마스 뽑기 + 낚시 한정 물고기·잡동사니 + 반려동물 루돌프가 한꺼번에 열림. 먼저 켜면 main 화면이 모르는 물고기·아이템이 나옴. 종료 때는 같은 줄을 `false`로.
 - **🎁 매일 선물 상자**(84): `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';` — 시험할 때 켜도 되지만 **끝나면 `'false'`로 끄고 `delete from public.pingpong_xmas_checkin;`로 출석 기록 지우기**(오픈 전에 꼭). 오픈 날 다시 켜기.
-- **🛑 크리스마스 끝내기**(종료일이 정해지면, 순서대로):
+- **🛑 크리스마스 끝내기**(✅ 마지막 날 = **2026-12-31** 사용자 확정, 순서대로 · 1·2번은 관리자 화면에서도 됨):
   1. 미리(아무 때나): `90` 맨 아래 줄로 끝나는 날 넣기 — `update public.pingpong_xmas_config set value = '2026-12-31' where key = 'xmas_end';`(마지막 날, 다음 날 0시부터 소원·공감·선물 상자가 저절로 막힘, 소원 보기는 됨)
   2. 끝난 날: `81` 줄을 `false`로(뽑기·한정 물고기·루돌프 닫기) + `advent_on`을 `'false'`로
-  3. 화면 `src/xmas/flag.js`의 `SEASON_XMAS_DEFAULT = false` 배포(❄️ 겨울 `SEASON_WINTER_DEFAULT`는 그대로 두기, 1월 말에 따로) → 4. 업데이트 카드로 안내
+  3. 화면은 1/1 0시에 저절로 꺼짐(`flag.js` `XMAS_END` — 12/31 전에 main에 올라가 있어야 함. ❄️ 겨울 `SEASON_WINTER_DEFAULT`는 그대로 두기, 1월 말에 따로) → 4. 업데이트 카드로 안내
   - ⚠️ **끝낼 때 `delete from public.pingpong_xmas_checkin` 하지 않기**(그건 오픈 전 초기화용. 지우면 받은 기록이 사라짐). '원클릭 되돌리기'는 없음.
 - 🎁 보상 배정: **100번 SQL이 넣음**(5번째 산타 흰 수염 · 10번째 산타 선물 뿌리기 · 첫 소원 눈 오는 밤, 이미 가졌으면 코인). 바꾸려면 관리자 화면 '🎄 크리스마스 설정' 또는 `pingpong_xmas_config`의 `wish_reward_item_id`·`advent_reward_5`·`advent_reward_10`.
 

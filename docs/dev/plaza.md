@@ -33,6 +33,10 @@
 `src/arena-plaza.js`(광장 자리·걷기 막기 `PLAZA`) · `src/plazaView.js`(3D 뷰·걷기·카메라·클릭) · `src/ui/plaza.js`(채널·채팅·자리·화면 흐름) · `src/campusLayout.js`(모든 자리) · `src/campusBuild.js buildCampus`(실제 광장 3D 빌드) · `src/plazaSky.js`·`plazaLook.js`(하늘·분위기) · `src/ui/plazaBubble.js`(관전 거품) · `ui/plazaCall.js`(구해요·초대·사람 목록·김제빵 부르기) · `ui/plazaWinCam.js`(창 카메라) · `ui/plazaGacha.js`(뽑기 연출) · `src/games/props/`(물건). 디버그 `window.__smash.plaza`.
 
 ## 12. 남은 일
+- **🏗️ 광장·서쪽 섬 재디자인**(12/27 사용자 요청: 다음 큰 작업, 새 대화에서 **시안부터**. 아직 시작 전):
+  - 방향은 `graphics.md` 1장 '빛과 재질까지'(사용자 확정)와 맞춤. 정할 것: 겉모습만 바꿀지(건물 자리·길 그대로, Claude 추천) 자리까지 바꿀지.
+  - 크리스마스는 12/31까지 그대로(트리 = 소원 여는 곳) → 새 광장은 숨겨 두고 만들어 1/1부터 켜는 것이 추천. 먼저 켜려면 트리·모닥불·줄전구 자리도 새 땅에 맞춰야 함.
+  - 다 되면 먼 그림(`plaza-far-pic.cjs`)·접속 화면 그림(`entry-pics.cjs`)·걷기 막는 칸 같이 맞추기.
 - **⛰️ 북서쪽 다듬기**(12/25 사용자 요청, 단계마다 멈추고 테스트):
   - ① 땅 채우기 ✅ test(사용자 테스트 전) — 서쪽·동쪽 절벽(바위 + 돌 축대 + 울타리)을 북쪽 끝까지 잇고 본관 뒤 북쪽 면도 채움(`campusPier.js`, 북쪽 절반 = `northShore` 덩어리) · 북서쪽 돌기둥 둘레 돌바닥.
   - ② 축구장·길 ✅ test(사용자 테스트 전) — 축구장(`campusPitch.js`, 자리 = `campusLayout.js PITCH·GOAL`)을 9×20 → 8.3×16.6m로 줄여 둘레길·랜턴이 선 밖에 · 골대 2개(걷기 막음)·골문 앞 선 · 안에 있던 나무 3그루는 `PITCH_TREES`(벤치 뒤 2·북서쪽 1) · 둘레길 이음매 틈 · 섬 다리는 양 끝 돌 턱에서 돌길이 끝남.
