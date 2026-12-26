@@ -1,6 +1,6 @@
 /* 📸 사진 찍기 (docs/dev/xmas.md 7단계, src/ui/photoCam.js) — '탁구 색 + 유리'
    찍는 동안 광장 버튼·채팅·알림을 다 숨기고(3D 캔버스·뷰파인더·알림 글만) 뷰파인더만 보인다 */
-body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):not(#toast):not(#home-cover) { visibility: hidden !important; }
+body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):not(#toast):not(#home-cover):not(html.quiet-m #lightbox) { visibility: hidden !important; }
 body.photo-on > #home-cover > :not(.hm-cv):not(.hm-fade):not(.hm-knocks) { visibility: hidden !important; } /* 🏠 내 집·겨울 마을: 3D만 남김 (문 두드림 카드는 10초 안에 답해야 해서 그대로) */
 body.photo-on .hm-knocks { top: calc(max(40px, 6vmin) + 48px); }
 .photo-cam { position: fixed; inset: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); /* 노치 피하기 (HANDOVER E-12) */ z-index: 40; pointer-events: none; }
