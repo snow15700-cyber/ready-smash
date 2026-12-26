@@ -55,6 +55,7 @@
 | 🎂 오픈 한 달 기념 도장판(12/16~12/25) | `docs/dev/anniversary.md` |
 | 🎄 연말(크리스마스) 업데이트(`src/xmas/flag.js`, 끝내는 순서는 `sql-to-run.md`) | `docs/dev/xmas.md` |
 | 🚀 공개 출시 준비(보안·법무·운영 점검·할 일 ID표, 공개 범위는 아직 미정) | `docs/public-launch/HANDOVER.md`(세부 = 같은 폴더 감사 3종) |
+| 🖥️ 사용자 PC에서 게임 켜기(`게임 켜기.bat`, 로컬 확인·렉 재기) | `docs/dev/local.md` |
 | **진행 상황**(무엇이 test/main에 있고 무엇이 테스트 전인지, 주제별 칸) | `docs/dev/status.md` |
 | **실행할 서버 SQL 목록**(맨 위 = 아직 실행 안 한 것 · 다음 번호) | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
