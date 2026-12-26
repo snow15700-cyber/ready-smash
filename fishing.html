@@ -40,6 +40,16 @@
     #move { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; }
     #move button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 25, 50, .45); backdrop-filter: blur(8px); color: #fff; font-size: 18px; }
     #move.hide { display: none; }
+    /* 🎼 전설 낚싯대 소리·효과 시안 막대 (조용한 모양, design.md 0장) */
+    #rodbar { position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; max-width: min(860px, calc(100vw - 24px)); padding: 9px 14px; border-radius: 6px; background: #1e182df5; color: #eadfca; font-size: 13px; z-index: 3; }
+    #rodbar[hidden], #rodbar.hide { display: none; }
+    #rodbar > span { display: flex; align-items: center; gap: 4px; }
+    #rodbar button { font: 600 13px 'Pretendard Variable', system-ui, sans-serif; color: #efe0c2; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 7px; cursor: pointer; }
+    #rodbar button.on { color: #ffd48a; border-color: #ffd48a; }
+    #rodbar button.go { border: 1px solid rgba(239, 224, 194, .35); border-radius: 5px; padding: 6px 10px; }
+    #rodbar button.main { background: #efe0c2; color: #3a2c3f; border-radius: 5px; border: 0; padding: 7px 12px; }
+    body.rodtest .tag { display: none; }
+    @media (max-width: 900px) { #rodbar { top: 58px; font-size: 12px; } #rodbar button { font-size: 12px; padding: 6px 5px; } }
   </style>
 </head>
 <body>
@@ -86,6 +96,7 @@
     <div class="row"><div>소리 (꺼도 손맛이 나는지 보기)</div>
       <button data-k="sound" data-v="true">켬</button><button data-k="sound" data-v="false">끔</button></div>
   </div>
+  <div id="rodbar" hidden></div>
   <div id="move"><button data-d="-1">◀</button><button data-d="1">▶</button></div>
   <script type="module" src="/src/games/fishing/page.js"></script>
 </body>

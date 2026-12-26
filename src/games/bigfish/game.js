@@ -12,7 +12,8 @@
 import { TUNE, at } from './tune.js';
 import { cheerEval, cpuCheerHit, earnBonus, groupBonus, makeTutorial, mashResult, ringBonus, rouletteStop, scheduler } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
-import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
+import { makeSong, playBeat, playMelody as melodyOf, rootAt } from '../fishing/rhythm.js';
+import { rodInst } from '../fishing/rodSound.js';
 import { rng } from '../../util.js';
 import { EMOTE_LIST } from '../../items.js';
 import { BIG_FISH } from './models.js';
@@ -34,12 +35,16 @@ export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 1
 // 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
 export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'relay', 'relayLen', 'heave', 'heaveLead', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut', 'multi2', 'multi3', 'lastAll'];
 
-export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
+export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'], gear = [] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
   const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me], net: null, toG: (l) => l, toL: (g) => g };
   // 🌐 자리 상태 (배 위 자리 0·1·2마다, 사용자 확정 12/7): h 사람 · e 빈칸(탭 숨김 — 놓침) · b 사장님(나감·튕김)
   //  seat0 = 출항 때 · hist = 바뀐 기록 { k: 막 번호(연습 2a · 진짜 2a+1), b: 박, g: 자리, st } · cur = 지금 · pend = 다시 타기(그 막 k가 시작되면 h)
   G.cur = [0, 1, 2].map((g) => (g === me ? 'h' : 'b')); G.seat0 = G.cur.slice(); G.hist = []; G.pend = [];
+  // 🎼 전설 낚싯대 소리 (fishing/items.md 10장): 반주는 셋이 같이, 칸마다 자기 멜로디·낚시 소리만 자기 낚싯대 악기로 — 남의 칸 것도 모두에게 들림
+  const insts = [0, 1, 2].map((i) => rodInst(gear[i]?.rod));
+  const playMelody = (lane, song, ...a) => { song.inst = insts[lane]; melodyOf(song, ...a); song.inst = null; }; // 반주(playBeat)에는 악기를 안 줌
+  const laneSfx = (lane, k, ...a) => { const f = insts[lane]?.sfx[k]; if (f) f(...a, rootAt(G.R.song, Math.max(0, Math.floor(rtNow() / G.R.sch.spb)))); else if (k !== 'hook') snd[k](...a); };
   const host = () => !G.net || G.net.host();
   const send = (m) => G.net?.send(m);
   const shared = (t) => (G.net ? G.net.shared(t) : t); // 내 시계 → 함께 쓰는 시계
@@ -51,7 +56,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
 
   // ── 한 판 시작 (from = 몇 막부터 — 시안 테스트용 막 고르기, 보통 0)
   function start(seed = (Math.random() * 1e9) >>> 0, from = 0, t = nowS()) {
-    initSound(); initVoice(); loadHorn();
+    initSound(); initVoice(); loadHorn(); for (const x of insts) x?.warm();
     clock = t;
     G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 }, award: makeAward() };
     G.result = null; G.photo = null;
@@ -332,8 +337,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (const e of R.evs) {
       if (mineH(e) || e.kind === 'spike' || e.kind === 'counter' || e.kind === 'heave') continue;
       const cpu = !human(e), start = cpu ? (e.cpu ?? 'Perfect') : e.res || 'Good';
-      if (Math.floor(e.beat) === b && start !== 'Miss') playMelody(R.song, b, start === 'Perfect', Math.random, e.len, dt + (e.beat - b) * R.sch.spb); // 🥁 반 박 원은 반 박 늦게
-      if (e.kind === 'reel' && e.end === b && start !== 'Miss') { const t = cpu ? (e.cpuTail ?? 'Perfect') : e.tail || 'Good'; if (t !== 'Miss' && t !== 'skip') playMelody(R.song, b, t === 'Perfect', Math.random, 0, dt); }
+      if (Math.floor(e.beat) === b && start !== 'Miss') playMelody(e.lane, R.song, b, start === 'Perfect', Math.random, e.len, dt + (e.beat - b) * R.sch.spb); // 🥁 반 박 원은 반 박 늦게
+      if (e.kind === 'reel' && e.end === b && start !== 'Miss') { const t = cpu ? (e.cpuTail ?? 'Perfect') : e.tail || 'Good'; if (t !== 'Miss' && t !== 'skip') playMelody(e.lane, R.song, b, t === 'Perfect', Math.random, 0, dt); }
     }
   }
 
@@ -427,13 +432,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (e.lane === me) R.stats[res[0]]++;
     if (res === 'Miss') {
       markCrisis(R, e.lane, e.end, human(e));
-      world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+      world.wobble(e.lane); laneSfx(e.lane, 'noteMiss'); snd.splash(0.6);
       say(e.lane, d < 0 ? '너무 일찍 뗐다!' : '휘청!', { color: '#c9d3e0', size: 28, tag: `reel${e.lane}` });
       R.laneFx[e.lane].flash = 0.6; R.laneFx[e.lane].col = '120,150,190';
       return;
     }
     world.hold(e.lane, res === 'Perfect');
-    if (mine) playMelody(R.song, e.end, res === 'Perfect'); // 남의 칸 멜로디는 박에 맞춰 미리 (playAt)
+    if (mine) playMelody(e.lane, R.song, e.end, res === 'Perfect'); // 남의 칸 멜로디는 박에 맞춰 미리 (playAt)
     say(e.lane, res === 'Perfect' ? '탁! 감았다!' : '감았다', { color: res === 'Perfect' ? '#d9c2ff' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `reel${e.lane}` });
   }
 
@@ -461,14 +466,14 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (res === 'Miss') {
         e.tail = 'skip';
         markCrisis(R, e.lane, e.beat, isH);
-        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.8);
+        world.wobble(e.lane); laneSfx(e.lane, 'noteMiss'); snd.splash(0.8);
         say(e.lane, '줄이 쭉 풀렸다…', { color: '#c9d3e0', size: 26 });
         fx.flash = 0.6; fx.col = '120,150,190';
         return;
       }
       if (mine) R.hold = e;
       world.strain(e.lane, true); reelOut(e.tEnd - e.t);
-      if (mine) playMelody(R.song, e.beat, res === 'Perfect', Math.random, e.len);
+      if (mine) playMelody(e.lane, R.song, e.beat, res === 'Perfect', Math.random, e.len);
       say(e.lane, '꾹~ 버텨!', { color: '#d9c2ff', size: 30, life: Math.min(0.9, e.tEnd - e.t), tag: `reel${e.lane}` });
       fx.flash = 0.5; fx.col = '217,194,255';
       return;
@@ -487,12 +492,12 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       earn('relay', res, e.beat, e.rn);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
-        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+        world.wobble(e.lane); laneSfx(e.lane, 'noteMiss'); snd.splash(0.6);
         say(e.lane, '휘청!', { color: '#c9d3e0', size: 28, tag: `pull${e.lane}` });
         fx.flash = 0.6; fx.col = '120,150,190';
       } else {
         world.hold(e.lane, res === 'Perfect');
-        if (mine) playMelody(R.song, e.beat, res === 'Perfect');
+        if (mine) playMelody(e.lane, R.song, e.beat, res === 'Perfect');
         fx.flash = 0.55; fx.col = '56,217,255';
         say(e.lane, res === 'Perfect' ? '따! 패스!' : '패스!', { color: res === 'Perfect' ? '#7ce8ff' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       }
@@ -505,7 +510,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       earn('heave', res, e.beat);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
-        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+        world.wobble(e.lane); laneSfx(e.lane, 'noteMiss'); snd.splash(0.6);
         say(e.lane, '아깝다!', { color: '#c9d3e0', size: 28, tag: `pull${e.lane}` });
         fx.flash = 0.5; fx.col = '120,150,190';
       } else {
@@ -522,17 +527,18 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       earn('pull', res, e.beat);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
-        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+        world.wobble(e.lane); laneSfx(e.lane, 'noteMiss'); snd.splash(0.6);
         say(e.lane, '휘청!', { color: '#c9d3e0', size: 30, tag: `pull${e.lane}` }); // 🥁 묶음 원마다 글자가 겹치지 않게 같은 칸은 새 글자로
         fx.flash = 0.6; fx.col = '120,150,190';
         return;
       }
       world.hold(e.lane, res === 'Perfect');
-      if (mine) playMelody(R.song, e.beat, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨 (남의 칸은 박에 맞춰 미리 — playAt)
+      if (mine) playMelody(e.lane, R.song, e.beat, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨 (남의 칸은 박에 맞춰 미리 — playAt)
       say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       return;
     }
     // 한 방 (+ 📣 응원 성공 반영 — 온라인에선 주자(발신자)의 boost를 그대로 따라 모든 PC 크기(cm) 일치)
+    if (res === 'Perfect') { laneSfx(e.lane, 'hook', res); world.zap(e.lane); }
     const boost = !mine && isH ? (extra.boost || 0) : Math.max(e.boost || 0, extra.boost || 0);
     e.boost = boost;
     R.stats.chances++;
@@ -696,7 +702,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     groupDone(R, 'heave', grp);
     coopSay(R, 'heave', !miss);
     if (miss) return;
-    heaveClear(); playMelody(R.song, grp[0].beat, true); world.goldLines(2.4); R.flash = Math.max(R.flash, 0.55);
+    heaveClear(); playMelody(grp[0].lane, R.song, grp[0].beat, true); world.goldLines(2.4); R.flash = Math.max(R.flash, 0.55);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.85); f.col = '255,215,70'; }
     say(-1, '💪 다 같이 영차!!', { size: 46, color: '#ffd23a', y: 0.24, life: 1.3, rise: 8, tag: 'coop' });
   }
@@ -708,7 +714,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     world.swarmEnd(!miss);
     R.stats.counters = (R.stats.counters || 0) + 1;
     if (!miss) {
-      counterBlock(); playMelody(R.song, grp[0].beat, true);
+      counterBlock(); playMelody(grp[0].lane, R.song, grp[0].beat, true);
       say(-1, '🛡️ 다 막았다!', { size: 40, color: '#ffd23a', y: 0.24, life: 1.1, rise: 6, tag: 'counter' });
       return;
     }

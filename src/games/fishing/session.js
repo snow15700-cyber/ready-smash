@@ -22,7 +22,9 @@ import { makeModel } from './models.js';
 import { ITEM, makePaddle, paddleImage } from '../../items.js';
 import { breakAt } from '../../breaks.js';
 import { audioCtx, audioLag, clockOff, initSound, quietSound, snd, tickSound } from './sound.js';
-import { makePhrase, makeSong, playBeat, playFinish, playMelody, playRelease } from './rhythm.js';
+import { makePhrase, makeSong as newSong, playBeat, playFinish, playMelody, playRelease, rootAt } from './rhythm.js';
+import { rodInst } from './rodSound.js';
+import { makeRodFx } from './rodFx.js';
 import { hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
 import { makeWhaleCatch } from './pingWhale.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
@@ -59,6 +61,13 @@ export function createFishing(opt) {
   const line = makeLine(); scene.add(line.line);
   const bobber = makeBobber(opt.gear?.bob); scene.add(bobber);
   const whaleFx = opt.gear?.rod === 'rod_whale' ? makeWhaleCatch(scene) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
+
+  // 🎼 전설 낚싯대의 소리·효과 (items.md 10장): 노래는 자리 그대로, 화음·멜로디·낚시 소리만 낚싯대 악기로. 없으면 원래 소리
+  const inst = rodInst(opt.gear?.rod), rodFx = makeRodFx(scene, opt.gear?.rod, camera);
+  const instOn = () => (inst && TUNE.rodSnd ? inst : null), gfx = () => (TUNE.rodFx ? rodFx : null);
+  const makeSong = (...a) => Object.assign(newSong(...a), { inst: instOn() });
+  const root = () => (S.R?.song ? rootAt(S.R.song, Math.floor((nowS() - S.R.base - S.R.t0) / S.R.spb)) : S.B ? rootAt(S.B.song, Math.floor((nowS() - S.B.base) / S.B.spb)) : 45); // 지금 화음의 근음
+  const sfx = (k, ...a) => { const f = instOn()?.sfx[k]; if (f) f(...a, root()); else snd[k](...a); };
 
   // ── 상태
   const S = {
@@ -168,7 +177,7 @@ export function createFishing(opt) {
     if (S.mode === 'result') toReady();
     S.charge = { t0: nowS(), key, full: false }; S.power = 0; S.hint = null;
     if (!key) S.aim = aimScreen(px, py);
-    startBeatClock(); snd.charge(0);
+    inst?.warm(); startBeatClock(); sfx('charge', 0);
     return true;
   }
   function chargeTo(px, py) { if (S.charge && !S.charge.key) S.aim = aimScreen(px, py); }
@@ -187,7 +196,7 @@ export function createFishing(opt) {
     const C = S.charge; if (!C || !S.B) return;
     const beats = (nowS() - C.t0) / S.B.spb;
     S.power = clamp(beats / (TUNE.chargeBeats || 4), 0, 1);
-    if (S.power >= 1 && !C.full) { C.full = true; snd.chargeFull(); buzz(30); say('최대!', { sx: 0.5, sy: 0.44, size: 36, color: '#ff6a3a', life: 0.7, shake: 3 }); }
+    if (S.power >= 1 && !C.full) { C.full = true; sfx('chargeFull'); buzz(30); say('최대!', { sx: 0.5, sy: 0.44, size: 36, color: '#ff6a3a', life: 0.7, shake: 3 }); }
   }
   // 톡 누른 바다 (x, z) 쪽으로 돌아서기 (던지지는 않음)
   function turnTo(x, z) { S.aim = aimFor(S.standX, S.standZ, x, z).aim; S.turn = turnOf(S.aim); }
@@ -212,7 +221,7 @@ export function createFishing(opt) {
       B.lastBeat = beat; B.pulse = 1;
       BEAT.n = beat + 90000; BEAT.pulse = 1; BEAT.accent = beat % 4 === 0; BEAT.side = -BEAT.side;
       S.rodKick = Math.max(S.rodKick, S.charge ? 0.25 : 0.12);
-      if (S.charge && beat > 0 && !S.charge.full) snd.charge(Math.min(1, beat / (TUNE.chargeBeats || 4))); // 기 모으는 동안 박마다 한 음씩 올라감
+      if (S.charge && beat > 0 && !S.charge.full) sfx('charge', Math.min(1, beat / (TUNE.chargeBeats || 4))); // 기 모으는 동안 박마다 한 음씩 올라감
     }
     B.pulse = Math.max(0, B.pulse - rdt / (B.spb * 0.5));
     BEAT.on = true; BEAT.spb = B.spb; BEAT.phase = (rt / B.spb) % 1;
@@ -235,7 +244,7 @@ export function createFishing(opt) {
     setMode('cast');
     emit({ k: 'cast', to: [p.x, p.z] });
     S.rodPitch = 0.35; S.rodPitchV = -9;
-    snd.swing(); if (power > 0.6) S.shake = 4 + power * 4;
+    sfx('swing'); gfx()?.cast(S.cast.dur); if (power > 0.6) S.shake = 4 + power * 4;
     say(['살짝', '휙!', '휘익—!'][tier], { sx: 0.5, sy: 0.62, size: 28 + tier * 6, life: 0.6 });
   }
   function setMode(m) { S.mode = m; S.t = 0; }
@@ -312,7 +321,7 @@ export function createFishing(opt) {
     S.grade = g;
     S.size = S.srvSize || rollSize();
     S.hitstop = 0.06; S.shake = 12; S.flash = g === 'Perfect' ? 0.7 : 0.4; S.rodKick = 1; S.alertT = -1;
-    snd.hook(g); buzz(60);
+    sfx('hook', g); gfx()?.hook(S.bob); buzz(60);
     const col = g === 'Perfect' ? '#ffb02e' : '#7fe3a0';
     judge(g === 'Perfect' ? 'PERFECT!' : 'GOOD', col, `${rt.toFixed(2)}초`);
     say('탁!', { at: bobAbove(1), size: 52, color: col, life: 0.6, shake: 5 });
@@ -476,14 +485,14 @@ export function createFishing(opt) {
     if (res === 'Miss') {
       // 놓침: 릴이 '지이익' 거꾸로 · 줄이 늘어짐 · 화면이 살짝 기울었다 돌아옴
       R.dist = Math.min(100, R.dist + R.m); R.misses++; R.pcombo = 0; heatMiss(R);
-      snd.noteMiss(); S.shake = Math.max(S.shake, 5); S.rodKick = -0.7;
+      sfx('noteMiss'); rod.miss(); gfx()?.miss(); S.shake = Math.max(S.shake, 5); S.rodKick = -0.7;
       R.reel = -1; R.slack = 1; R.tilt = R.side;
       say('지이익…', { at: bobAbove(0.8), size: 28, color: '#c9d3e0', life: 0.7, shake: 2 });
       buzz(30);
       return;
     }
     const p = res === 'Perfect';
-    rod.hit(p); bobber.userData.hit?.(p);
+    rod.hit(p); bobber.userData.hit?.(p); gfx()?.hit(S.bob, p, R.pcombo);
     R.hits++; if (p) R.perfects++; heatAdd(R, p); BEAT.hit = 1; // 박자 친구들(13-3): 재즈 물개가 몸을 흔듦
     R.pcombo = p ? R.pcombo + 1 : 0; if (p && R.pcombo >= 2) n.combo = R.pcombo; // Perfect 연속: '×3' 글자
     if (n.tailOf) playRelease(R.song, n.beat, p); // 긴 노트 끝
@@ -529,7 +538,7 @@ export function createFishing(opt) {
     const T = { monster: { slow: 0.7, stamp: 1.9, end: 3.6, drops: 90, pow: 2.6, shake: 26 }, huge: { slow: 0.45, stamp: 1.4, end: 2.7, drops: 60, pow: 2, shake: 18 }, big: { slow: 0.3, stamp: 1.1, end: 2.1, drops: 40, pow: 1.6, shake: 10 } }[tier?.id] || { slow: 0.2, stamp: 1.0, end: 1.9, drops: 30, pow: 1.3, shake: 0 };
     S.land = { from: new THREE.Vector3(S.bob.x, y, S.bob.z), stamped: false, sc, tier, T, pull: clamp((sc - 2) * 0.55, 0, 1.8) };
     M.position.copy(S.land.from); // 다시 쓰는 모형이라 지난번 자리에 한 프레임 보이지 않게
-    rod.caught(); whaleFx?.start(clamp(1.9 + sc * 0.6, 2.4, 4.6));
+    rod.caught(); gfx()?.land(S.land.from); whaleFx?.start(clamp(1.9 + sc * 0.6, 2.4, 4.6));
     S.slow = T.slow; S.hop = null; S.shake = Math.max(S.shake, T.shake);
     fx.burst(S.bob.x, y, S.bob.z, T.drops, T.pow); snd.splash(1.2 + (T.pow - 1.3)); buzz(tier ? [60, 40, 160, 40, 220] : [30, 40, 80]);
     say(tier?.id === 'monster' ? '콰아아아앙!!!' : tier?.id === 'huge' ? '촤아아악!!' : '촤아악!', { at: bobAbove(1.2 + sc * 0.4), size: 40 + (sc - 1) * 14, life: 0.9, shake: tier ? 6 : 0 });
@@ -550,7 +559,7 @@ export function createFishing(opt) {
       const c = S.fish;
       S.stamp = { t: 0, tier: L.tier, txt: c.kind === 'fish' ? `${c.name} ${S.size.cm}cm${L.tier ? ' ' + L.tier.icon : ''}` : c.name };
       if (L.tier && L.tier.id !== 'big') { S.cutin = { t: 0, txt: `${L.tier.icon} ${L.tier.label}${L.tier.id === 'monster' ? '!!!' : '!!'}`, sub: `${S.size.cm}cm`, color: L.tier.color, dur: L.tier.id === 'monster' ? 1.6 : 1.2, dy: 0.28, dim: 0.12 }; /* 글자는 아래쪽(물고기를 안 가리게) */ S.flash = 1; buzz([80, 40, 200]); }
-      if (c.kind !== 'junk') snd.win(c.grade === 'legend' || c.kind === 'paddle');
+      if (c.kind !== 'junk') sfx('win', c.grade === 'legend' || c.kind === 'paddle');
     }
     if (S.t > L.T.end) finishCatch();
   }
@@ -613,7 +622,7 @@ export function createFishing(opt) {
     far: ['도망갔어요…', '원이 기본 원에 닿을 때 눌러요'],
   };
   function fail(kind) {
-    snd.miss();
+    sfx('miss');
     if (S.castId) { fishFinish(S.castId, false, false); S.castId = null; }
     // 등급은 숨김. 단, 희귀·전설 단계까지 가서 도망가면 아쉬움 한 줄 (사용자 확정 11/25)
     const regret = kind === 'far' && S.stage >= 1 ? `…방금 그건 ${GRADE[S.fish.grade].label}급이었다` : '';
@@ -632,7 +641,7 @@ export function createFishing(opt) {
   // ── 매 프레임
   const emo = { c: me, emo: null, held: true }; // 내 감정표현 (held = 낚싯대를 쥐고 있음)
   let rodDown = 0; // 0 쥠 ~ 1 발 옆에 세워 둠
-  const tipW = new THREE.Vector3();
+  const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3();
   function update(dt, rdt) {
     S.t += dt; S.now = performance.now() / 1000; // 바다 물결 시각(광장·시안 모두 performance.now 기준)
     if (S.mode === 'ready' && S.walk && opt.canWalk && !S.charge) S.standX = walkStand(S.standX, S.standZ, S.walk * 2.4 * dt);
@@ -694,7 +703,7 @@ export function createFishing(opt) {
     S.bend += (wantBend - S.bend) * Math.min(1, rdt * 10);
     S.rodKick *= 1 - Math.min(1, rdt * 7);
     rod.pose(S.rodPitch + S.rodKick * 0.25, clamp(S.bend + S.rodKick * 0.35, -0.3, 1.2), S.R ? S.R.side * 0.3 : 0, 0);
-    rod.tick(S.now, rdt, S.R && S.mode === 'fight' ? { heat: S.R.heatV || 0, pulse: BEAT.pulse } : undefined); bobber.userData.tick?.(S.now, rdt, S.mode === 'cast' ? 0 : S.dip * 0.95); // 아이템 효과 (기본은 없음)
+    rod.tick(S.now, rdt, S.R && S.mode === 'fight' ? { heat: S.R.heatV || 0, pulse: BEAT.pulse } : { charge: TUNE.rodFx ? S.chargeV : 0 }); bobber.userData.tick?.(S.now, rdt, S.mode === 'cast' ? 0 : S.dip * 0.95); // 아이템 효과 (기본은 없음)
     if (whaleFx?.on) whaleFx.tick(S.now, rdt, S.mode === 'land' ? clamp(S.t / S.land.T.stamp, 0, 1) : 1, S.model.position, seaHeight(S.bob.x, S.bob.z, S.now), dir(), camera.position.y - 0.4 + 0.12 * Math.hypot(S.model.position.x - camera.position.x, S.model.position.z - camera.position.z));
     if (S.mode === 'fight' && S.R) rod.reelHandle.rotation.x -= rdt * (6 + S.R.reel * 30); // 맞추면 빨리 감기 · 놓치면 거꾸로 '지이익'
     // 맞출 때 물고기가 물 위로 살짝 튐
@@ -721,14 +730,16 @@ export function createFishing(opt) {
 
     // 줄 (찌 막대 위쪽 끝에 묶임)
     const showLine = S.mode !== 'ready' && !(S.mode === 'result' && !S.bobLanded);
-    line.line.visible = showLine;
+    line.line.visible = showLine; let sag = 0;
     if (showLine) {
       const to = S.mode === 'land' ? S.model.position : S.bob.clone().add(new THREE.Vector3(0, 0.8, 0));
       const tight = S.mode === 'fight' ? 0.85 : S.mode === 'land' ? 0.8 : (S.ev?.kind === 'real' && S.ev.fired) ? 0.6 : 0;
       const slack = S.mode === 'fight' && S.R ? S.R.slack * 1.2 : 0; // 놓치면 줄이 늘어짐
-      line.set(tipW, to, (1 - tight) * Math.min(1.4, tipW.distanceTo(to) * 0.12) + slack, S.mode === 'fight' ? S.rodKick * 0.04 : 0, S.now);
+      sag = (1 - tight) * Math.min(1.4, tipW.distanceTo(to) * 0.12) + slack; lineTo.copy(to);
+      line.set(tipW, to, sag, S.mode === 'fight' ? S.rodKick * 0.04 : 0, S.now);
     }
 
+    rodFx?.tick(S.now, rdt, { from: tipW, to: showLine ? lineTo : tipW, sag, fish: S.model?.position, yaw: dir(), landing: S.mode === 'land' });
     fx.update(dt);
     S.camK += ((S.mode === 'fight' ? S.stage : 0) - S.camK) * Math.min(1, rdt * (S.mode === 'fight' ? 4 : 2.5)); // 단계 카메라(확대·기울기): 잡으면 천천히 돌아옴
     S.shake = Math.max(0, S.shake - rdt * 30);
@@ -843,10 +854,10 @@ export function createFishing(opt) {
       bubbleFx.update([], S.now, 0, seaHeight);
       quietSound(); // 파도 소리 끄기
       BEAT.on = false; beatFx.hide();
-      line.line.visible = false; bobber.visible = false;
+      line.line.visible = false; bobber.visible = false; rodFx?.hide();
       S.follow = null; S.charge = null; S.chargeV = 0; S.power = 0; S.hint = null;
     }
     me.group.visible = on;
   }
-  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, emote, canEmote, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera };
+  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, emote, canEmote, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera, inst };
 }

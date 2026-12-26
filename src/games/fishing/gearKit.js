@@ -175,8 +175,9 @@ export function buildRod(build) {
     posed(bend) { api.pose?.(bend); },
     hit(perfect) { kick = perfect ? 1 : 0.65; api.hit?.(perfect); },
     caught() { api.caught?.(); },
-    // s = { heat 0~3, pulse 0~1 } (없으면 0)
-    tick(t, dt, s = {}) { u.t.value = t; kick = Math.max(0, kick - dt * 2.6); u.ch.value[1] = kick; api.tick?.(t, dt, { heat: 0, pulse: 0, ...s, kick }); for (const o of fx) o.userData.tick?.(t, dt); },
+    miss() { kick = 0; api.miss?.(); },
+    // s = { heat 0~3, pulse 0~1, charge 0~1(기 모으기) } (없으면 0)
+    tick(t, dt, s = {}) { u.t.value = t; kick = Math.max(0, kick - dt * 2.6); u.ch.value[1] = kick; api.tick?.(t, dt, { heat: 0, pulse: 0, charge: 0, ...s, kick }); for (const o of fx) o.userData.tick?.(t, dt); },
   };
 }
 // ── 뼈 없는 한 덩어리 (찌·작은 고래 등)

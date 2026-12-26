@@ -15,7 +15,7 @@ const GRADE = { rare: ['고급', 'rare', '#6ea0ff'], legend: ['전설', 'legend'
 const DESC = {
   '': '지금 게임에 있는 기본 모양이에요. 비교용입니다.',
   rod_scallion: '당기면 잎이 휘청휘청 흔들려요.', rod_selfie: '물고기를 잡는 순간 휴대폰이 번쩍, 찰칵!', rod_broom: '당기면 솔이 부스스 벌어져요.', rod_skewer: '박자를 맞추면 탁구채가 아래부터 하나씩 빙글 돌아요.', rod_bamboo: '박자를 맞추면 잎이 팔랑팔랑 떨어져요.',
-  rod_guitar: '박자를 맞추면 줄이 빛나고 음표가 튀어나와요.', rod_eq: '불빛 8칸이 박자마다 솟고, 연속으로 맞출수록 높이 머물러요.', rod_galaxy: '대 속에 별이 흐르고, 박자를 맞추면 별똥별이 끝까지 달려가요.', rod_coral: '물방울이 떠다니고, 박자를 맞추면 소용돌이쳐 올라가요.',
+  rod_guitar: '박자를 맞추면 줄이 빛나고 음표가 튀어나와요. 진짜 낚시로 해 보면 멜로디와 낚시 소리가 일렉기타로 바뀌고, 줄에 전기가 흘러요.', rod_eq: '불빛 8칸이 박자마다 솟고, 연속으로 맞출수록 높이 머물러요.', rod_galaxy: '대 속에 별이 흐르고, 박자를 맞추면 별똥별이 끝까지 달려가요.', rod_coral: '물방울이 떠다니고, 박자를 맞추면 소용돌이쳐 올라가요.',
   rod_whale: '작은 고래가 낚싯대를 돌며 헤엄치고, 잡는 순간 큰 고래가 물고기를 받쳐 올려요. [잡기]를 눌러 보세요.',
   bob_carrot: '물에 꽂힌 당근.', bob_duck: '물 위의 고무 오리.', bob_shrimp: '비스듬히 뜬 새우튀김.', bob_pong: '주황 탁구공.', bob_lolli: '소용돌이 막대사탕.',
   bob_octo: "막대를 껴안고 자다가, 날아갈 때와 '!' 진짜 입질 뒤에만 눈을 번쩍 떠요.", bob_light: '등불이 물에 비치고, 박자를 맞추면 환해져요.', bob_mirror: '물 위에 색 점이 퍼지고, 박자를 맞추면 빨리 돌아요.',
@@ -150,7 +150,7 @@ function ui() {
   $('act').replaceChildren(...(rodT ? [['pull', A.want > 0.3 ? '힘 빼기' : '당기기'], ['hit', '박자 맞추기'], ['land', '잡기!']] : [['tok', '톡'], ['wig', '꿈틀'], ['real', "진짜 '!'"], ['hit', '박자 맞추기']]).map(([k, n]) => btn(n, false, ACT[k])));
   const link = `rod=${st.rod}&bob=${st.bob}`, g = GRADE[cur.grade], I = $('info');
   I.innerHTML = all ? `<h1>${rodT ? '낚싯대' : '찌'} 시안</h1><p style="margin:0">아래에서 하나를 고르면 크게 볼 수 있어요. 점 색 = 등급 (파랑 고급 · 노랑 전설${rodT ? ' · 빨강 신화' : ''})</p>`
-    : `<h1>${cur.name}<small class="${g[1]}">${g[0]}</small></h1><p style="margin:0">${DESC[cur.id]}</p><div class="links"><a class="b" target="_blank" href="fishing.html?${link}">진짜 낚시로 해 보기</a><a class="b" target="_blank" href="bigfish.html?${link}">대어잡이로 해 보기</a></div>`;
+    : `<h1>${cur.name}<small class="${g[1]}">${g[0]}</small></h1><p style="margin:0">${DESC[cur.id]}</p><div class="links"><a class="b" target="_blank" href="fishing.html?${link}">진짜 낚시로 해 보기</a><a class="b" target="_blank" href="bigfish.html?${link}">대어잡이로 해 보기</a>${st.rod === 'rod_guitar' ? '<a class="b" target="_blank" href="bigfish.html?rod=rod_guitar,rod_guitar,">대어잡이 — 옆 사람도 기타</a>' : ''}</div>`;
 }
 for (const b of document.querySelectorAll('#top button')) b.onclick = () => { st.tab = b.dataset.tab; ui(); };
 let ptr = null;
