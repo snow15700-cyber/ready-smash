@@ -345,7 +345,7 @@ export function createPlazaView(world, handlers) {
     const blob = blobShadow();
     c.group.add(blob);
     root.add(c.group);
-    return { c, bub, blob, w: null, disp: null, yaw: 0, face: null, phase: Math.random() * 6, key: '', me, near: true, bubT: -9 };
+    return { c, bub, blob, w: null, disp: null, yaw: (me && PLAZA.spawnYaw) || 0, face: null, phase: Math.random() * 6, key: '', me, near: true, bubT: -9 };
   }
   // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
   // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
