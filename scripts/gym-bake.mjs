@@ -1,17 +1,17 @@
 // 🏫 체육관 그늘 굽기: 등에서 나온 빛이 벽·바닥에 3번까지 튕기는 것을 미리 계산해 그림 한 장으로 (docs/dev/graphics.md 3번)
-//   node scripts/gym-bake.mjs [base|props|all] [빛줄기 배수=1]   → public/gym/base.webp · props.webp (python3 + Pillow로 webp 저장)
-//   src/games/gymlook/parts.js의 모양·색을 바꾸면 다시 돌린다. 게임을 켤 때는 계산하지 않음.
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+//   node scripts/gym-bake.mjs [빛줄기 배수=0.8]   → src/gym/light.webp (약 3분, python3 + Pillow로 webp 저장)
+//   src/gym/parts.js의 모양·색을 바꾸면 다시 돌린다. 게임을 켤 때는 계산하지 않음.
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, statSync, rmSync } from 'node:fs';
+import { writeFileSync, statSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { gymParts, tableParts, pack, hex } from '../src/games/gymlook/parts.js';
+import { gymParts, tableParts, pack, hex } from '../src/gym/parts.js';
 
 export const RANGE = 2.5; // 그림에 담는 가장 밝은 값 (build.js의 LM_RANGE와 같게)
 
-function setup(props) {
-  const parts = gymParts(props), n0 = parts.length, atlas = pack(parts), all = [...parts, ...tableParts()];
+function setup() {
+  const parts = gymParts(), n0 = parts.length, atlas = pack(parts), all = [...parts, ...tableParts()];
   // 삼각형 + 묶음 나무(BVH)
   const tri = [];
   all.forEach((p, id) => {
@@ -96,7 +96,7 @@ function frame(p, u, v) {
 }
 
 if (!isMainThread) {
-  const G = setup(workerData.props), S = G.atlas.S;
+  const G = setup(), S = G.atlas.S;
   parentPort.on('message', ({ rows, prev, nd: nd0, ni: ni0, pass }) => {
     const res = [];
     for (const [id, j] of rows) {
@@ -141,10 +141,9 @@ if (!isMainThread) {
     parentPort.postMessage(res);
   });
 } else {
-  const which = process.argv[2] || 'all', Q = Number(process.argv[3]) || 1, dir = fileURLToPath(new URL('../public/gym/', import.meta.url)); mkdirSync(dir, { recursive: true });
-  for (const [name, props] of [['base', false], ['props', true]]) {
-    if (which !== 'all' && which !== name) continue;
-    const t0 = Date.now(), G = setup(props), { at, S, ppm } = G.atlas, ws = Array.from({ length: cpus().length }, () => new Worker(fileURLToPath(import.meta.url), { workerData: { props } }));
+  const Q = Number(process.argv[2]) || 0.8, dir = fileURLToPath(new URL('../src/gym/', import.meta.url)), name = 'light';
+  {
+    const t0 = Date.now(), G = setup(), { at, S, ppm } = G.atlas, ws = Array.from({ length: cpus().length }, () => new Worker(fileURLToPath(import.meta.url)));
     console.log(name, '조각', G.n0, '삼각형', G.ID.length, '등', G.lamps.length, '1m =', ppm.toFixed(1), '픽셀');
     const run = (pass, nd, ni, prev) => new Promise((ok) => {
       const jobs = []; at.forEach((r, id) => { for (let j = 0; j < r.h; j++) jobs.push([id, j]); });

@@ -1,5 +1,5 @@
 # 🏫 재질 결 그림 (회색 3장을 위에서부터 이어 붙임): 나뭇결 · 벨벳 천 · 흙벽 (모두 회색 0.5가 '그대로'). 이음매 없이 이어짐
-#   python3 scripts/gym-grain.py → public/gym/grain.webp   (직접 계산한 그림이라 출처 표시 필요 없음)
+#   python3 scripts/gym-grain.py → src/gym/grain.webp   (직접 계산한 그림이라 출처 표시 필요 없음)
 import numpy as np
 from PIL import Image
 S = 512
@@ -32,4 +32,4 @@ cloth = norm(hair * 0.7 + noise(5, 3) * 0.45 + noise(14, 7) * 0.4, 0.17)
 # 흙벽: 흙손 자국 + 잔 알갱이
 tro = sum(noise(f, f, noise(5, 5) * 0.06, noise(5, 5) * 0.06) * a for f, a in [(5, 1), (11, 0.8), (23, 0.6), (47, 0.35)])
 wall = norm(tro + noise(200, 200) * 0.35, 0.17)
-Image.fromarray((np.concatenate([wood, cloth, wall], 0) * 255).astype('uint8')).save('public/gym/grain.webp', quality=80, method=6)
+Image.fromarray((np.concatenate([wood, cloth, wall], 0) * 255).astype('uint8')).save('src/gym/grain.webp', quality=80, method=6)

@@ -15,7 +15,8 @@ import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
-import { installGrade, clearGrade } from './plazaGrade.js';
+import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
+import { dressTable, gymLook, gymShared } from './gym/build.js';
 import { warmPlaza } from './plazaWarm.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
@@ -247,7 +248,7 @@ export function createWorld(canvas) {
     if (id !== 'gym' && !arenaMod) { loadArenas(); return; }
     const next = id === 'gym' ? null : arenaMod.buildArena(id);
     if (id !== 'gym' && !next) { if (arenaId) { wantArena = arenaId; return; } id = 'gym'; wantArena = id; }
-    const a = next || gymArena();
+    const a = next || gymArena(renderer);
     // 새 배경의 그림 준비(셰이더 컴파일)를 화면을 멈추지 않고 먼저 끝낸 뒤 바꿔 끼운다
     if (arenaId && renderer.compileAsync) {
       const job = (pending = { id, a });
@@ -262,6 +263,7 @@ export function createWorld(canvas) {
     if (arena) { scene.remove(arena.root); disposeArena(arena.root); }
     arena = next;
     arenaId = id;
+    tableInGym();
     arena.root.visible = !plazaOn;
     scene.add(arena.root);
     crowd.setRows(arena.crowd); // 관중 줄 위치 (배경 물건과 안 겹치게, 없으면 기본)
@@ -290,7 +292,7 @@ export function createWorld(canvas) {
     Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: a.light.shadow ? (a === plaza ? 100 : 60) : 20 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); // 광장에서는 plazaSky가 그림자 칸을 카메라 앞으로 옮김
-    sun.shadow.radius = 1; // 광장 분위기(plazaSky)가 그림자를 더 흐리게 했으면 되돌림
+    sun.shadow.radius = (a !== plaza && e.light.radius) || 1; // 광장 분위기(plazaSky)가 그림자를 더 흐리게 했으면 되돌림
     bg0 = scene.background.clone();
   }
   // 광장 로비 (docs/dev/plaza.md): 배경 아이템과 상관없는 고정 배경. 처음 켤 때 한 번 짓고 합쳐서(bakeArena) 계속 둔다.
@@ -320,7 +322,7 @@ export function createWorld(canvas) {
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;
     if (table) table.visible = !on;
-    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); }
+    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); if (gymU) gymU.uDim.value = 1; }
     if (on || arena) applyEnv(on ? plaza : arena);
   }
   // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
@@ -419,6 +421,7 @@ export function createWorld(canvas) {
     };
     return Promise.all([run(), tex]).then(() => true);
   }
+  const gymU = GYM_OLD ? null : gymShared(renderer); // 체육관 그늘·결·반사 그림 (탁구대 광택과 같이 씀)
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
   function setTable(id) {
@@ -431,7 +434,15 @@ export function createWorld(canvas) {
     }
     table = makeTable(id); table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
+    if (table.userData.plain && gymU) dressTable(table, gymU);
+    tableInGym();
     scene.add(table);
+  }
+  // 체육관에서는 탁구대 그늘이 바닥에 구워져 있어 탁구대는 그림자를 안 그림 (움직이는 선수·공만 — 그림자 아끼기). 다른 배경은 그대로
+  function tableInGym() {
+    const on = !!arena?.gym;
+    if (gymU) gymU.uOn.value = on ? 1 : 0;
+    table?.traverse((o) => { if (!o.isMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = !on && o.userData.cast0; });
   }
   setTable(null);
 
@@ -461,12 +472,13 @@ export function createWorld(canvas) {
       ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) { mt.map?.dispose?.(); mt.emissiveMap?.dispose?.(); mt.dispose?.(); } });
     }
     ballModel = makeBall(id);
+    ballModel.traverse((o) => { for (const mt of [].concat(o.material || [])) mt.toneMapped = false; }); // 공은 색감 보정에서 빼서 늘 하얗고 또렷하게
     ball.add(ballModel);
   }
   setBallSkin(null);
   const trail = [];
   for (let i = 0; i < 7; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.024 - i * 0.002, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28 - i * 0.035, depthWrite: false }));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.024 - i * 0.002, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28 - i * 0.035, depthWrite: false, toneMapped: false }));
     scene.add(m);
     trail.push(m);
   }
@@ -923,8 +935,9 @@ export function createWorld(canvas) {
       const stg = smashCut.stage;
       if (stg) { world.postOn = false; renderStage(stg); }
       else if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
-      else { renderer.render(scene, camera); clearGrade(); }
+      else { if (!plaza?.root.visible) world.gradeArena(); renderer.render(scene, camera); clearGrade(); } // 물결 중(광장도 보임)에는 plazaBubble.js가 두 색감을 섞음
     },
+    gradeArena() { if (arena?.grade && arena.root.visible) setGrade(renderer, arena.grade); }, // 이번 그리기에 배경 색감 켜기 (색감이 있는 배경 = 체육관만)
     setArena,
     warmArena,
     warmObjects,
@@ -958,16 +971,27 @@ export function createWorld(canvas) {
 
 const canvasTex = (w, h, draw) => baseCanvasTex(w, h, draw, 8);
 
-// 기본 배경: 체육관·강당 (배경 하나처럼 { root, sky, fog, far, light })
-function gymArena() {
+// 기본 배경: 체육관·강당 (배경 하나처럼 { root, sky, fog, far, light, grade }). 모양·그늘 = src/gym/, docs/dev/graphics.md 5-2장
+// ?gym=old = 예전 체육관 (비교용)
+const GYM_OLD = new URLSearchParams(location.search).get('gym') === 'old';
+function gymArena(renderer) {
+  if (GYM_OLD) return { root: buildGym(), sky: '#efe3cc', fog: [18, 40], far: 80, light: { hemi: ['#fff7ea', '#b98f62', 1.6], sun: ['#fff1dc', 1.6, [-3, 8, 4]] } };
+  const { root, u } = gymLook(renderer, bannerTex());
   return {
-    root: buildGym(),
-    sky: '#efe3cc',
-    fog: [18, 40],
-    far: 80,
-    light: { hemi: ['#fff7ea', '#b98f62', 1.6], sun: ['#fff1dc', 1.6, [-3, 8, 4]] },
+    root, gym: true, sky: '#efe3cc', fog: [24, 90], far: 80,
+    walls: { x0: -8, x1: 8, z0: -8, z1: 8 }, // 걸을 수 있는 범위 (한 덩어리라 재지 않고 적어 둠, 옛 체육관과 같음)
+    light: { hemi: ['#fff6e8', '#c08a5c', 2.0], sun: ['#ffedd0', 1.9, [-1.6, 9, 1.8]], radius: 5 }, // 선수·공에 닿는 빛: 위에서 따뜻하게, 아래에서 마루 빛
+    grade: { amt: 0.72, exposure: 1.02, vig: 0.22, shade: '#eef0fb', high: '#fff9ee' }, // 색감: 밝은 곳 따뜻하게 · 그늘 살짝 차갑게
+    setFocus(k) { u.uDim.value = Math.pow(1 - FOCUS_DARK * k, 2.2); },
   };
 }
+
+// 무대 위 현수막
+const bannerTex = () => canvasTex(1024, 160, (g, w, h) => {
+  g.fillStyle = '#fff8e6'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2b4f8a'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('준비하시고, 스매시!', w / 2, h / 2 + 4);
+});
 
 function buildGym() {
   const scene = new THREE.Group(); // 아래 코드는 이 묶음에 붙인다
@@ -1020,12 +1044,7 @@ function buildGym() {
   const curtA = mat('#c2343c'), curtB = mat('#a82830');
   for (let i = 0; i < 24; i++) addBox(0.52, 5.6, 0.25, -6 + i * 0.52 + 0.26, 3.9, -D / 2 + 0.4 + (i % 2) * 0.12, i % 2 ? curtA : curtB);
   addBox(12.6, 0.8, 0.5, 0, 6.9, -D / 2 + 0.5, mat('#9a2028'));
-  const banner = canvasTex(1024, 160, (g, w, h) => {
-    g.fillStyle = '#fff8e6'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2b4f8a'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('준비하시고, 스매시!', w / 2, h / 2 + 4);
-  });
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), new THREE.MeshBasicMaterial({ map: banner }));
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), new THREE.MeshBasicMaterial({ map: bannerTex() }));
   ban.position.set(0, 8, -D / 2 + 0.2);
   scene.add(ban);
   return scene;

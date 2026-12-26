@@ -77,3 +77,12 @@ export function setGrade(renderer, { amt, exposure, vig, shade, high }) {
 }
 // 그린 뒤 끔 (광장이 안 보이는 프레임은 예전과 똑같이)
 export function clearGrade() { GU.a.x = 0; }
+// 물결 때 광장 색감 ↔ 경기 배경 색감을 k(0~1)만큼 섞기. from = keepGrade()로 기억한 광장 값, to = 배경의 grade
+export const keepGrade = () => ({ a: { ...GU.a }, s: { ...GU.s }, h: { ...GU.h } });
+export function mixGrade(renderer, from, to, k) {
+  setGrade(renderer, to);
+  if (!from) { GU.a.x *= k; return; }
+  const on = from.a.x > 0.01; // 광장 색감이 꺼져 있었으면(느린 PC) 진하기만 올림
+  GU.a.x = from.a.x + (GU.a.x - from.a.x) * k;
+  if (on) for (const [g, f, ks] of [[GU.a, from.a, 'yz'], [GU.s, from.s, 'xyz'], [GU.h, from.h, 'xyz']]) for (const c of ks) g[c] = f[c] + (g[c] - f[c]) * k;
+}

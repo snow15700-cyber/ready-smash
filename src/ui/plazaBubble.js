@@ -10,6 +10,7 @@ import { myEquip, myTitle } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
+import { clearGrade, keepGrade, mixGrade } from '../plazaGrade.js';
 import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
 import { look as plazaLookLevel, lite, pxRatio } from '../plazaLook.js';
 import { createWaveSnap } from '../waveSnap.js';
@@ -58,7 +59,8 @@ function snapStart(enter, pose) {
   snapOn = liteWave();
   if (!snapOn) return;
   if (enter) snap.capture(others(), world.plaza.root);
-  else snap.capture([world.plaza.root, view?.root, front, sparks, edge, ...(pose ? world.team.flat().map((c) => c.group) : [])], world.arena?.root, pose);
+  else world.gradeArena(), snap.capture([world.plaza.root, view?.root, front, sparks, edge, ...(pose ? world.team.flat().map((c) => c.group) : [])], world.arena?.root, pose);
+  clearGrade();
   pmark('가벼운 물결 사진 찍음');
 }
 function lowPx(on) {
@@ -426,12 +428,13 @@ function mixEnv(e, plazaEnv) {
   hemi.intensity = plazaEnv.hi + (a.light.hemi[2] - plazaEnv.hi) * k;
   sun.color.copy(plazaEnv.sc).lerp(C2.set(a.light.sun[0]), k);
   sun.intensity = plazaEnv.si + (a.light.sun[1] - plazaEnv.si) * k;
+  if (a.grade) mixGrade(world.renderer, plazaEnv.grade, a.grade, k); // 색감이 있는 배경(체육관)은 광장 색감에서 이어서 (scene.js render가 그린 뒤 끔)
   if (world.camera.far < 300) { world.camera.far = 300; world.camera.updateProjectionMatrix(); }
 }
 // 광장 하늘·빛 기억 (광장일 때 매 프레임)
 export function rememberPlazaEnv() {
   const s = world.scene;
-  return { bg: s.background.clone(), fog: [s.fog?.near ?? 35, s.fog?.far ?? 85], hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity };
+  return { bg: s.background.clone(), fog: [s.fog?.near ?? 35, s.fog?.far ?? 85], hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, grade: keepGrade() };
 }
 
 // 물결 한 장면: q = 0~1, enter = 광장 → 경기장(아니면 반대), fire = 불꽃 띠·불티
