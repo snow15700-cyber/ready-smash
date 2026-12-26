@@ -5,6 +5,7 @@ import { rand, spline, makeLand } from './shape.js';
 
 export { rand, spline, makeLand };
 
+const tint = (T, x, z, c, c2) => c.set(T.grass).lerp(c2.set(T.grass2), 0.5 + 0.25 * Math.sin(x * 0.23 + z * 0.11) + 0.25 * Math.sin(z * 0.31 - x * 0.09)); // 땅 색 (자리마다 조금씩)
 /* 땅 그물: 1.25m 칸, 물가 칸은 둘레선에 딱 맞춤 */
 export function terrain(land, T) {
   const { C, near, heightAt } = land, st = 1.25, xs = C.map((c) => c[0]), zs = C.map((c) => c[1]);
@@ -13,8 +14,8 @@ export function terrain(land, T) {
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     let x = x0 + i * st, z = z0 + j * st, q = near(x, z); if (Math.abs(q.d) < st * 0.56) { x = q.x; z = q.z; q = { ...q, d: 0 }; }
     const y = heightAt(x, z, q); pos.push(x, y, z); info.push(q);
-    const sand = Math.max(0, 1 - q.w) * S((-0.7 - y) / 0.9), nz2 = 0.5 + 0.25 * Math.sin(x * 0.23 + z * 0.11) + 0.25 * Math.sin(z * 0.31 - x * 0.09);
-    c.set(T.grass).lerp(c2.set(T.grass2), nz2); if (sand) c.lerp(c2.set(y < SEA + 0.35 ? T.sandWet : T.sand), Math.min(1, sand)); col.push(c.r, c.g, c.b);
+    const sand = Math.max(0, 1 - q.w) * S((-0.7 - y) / 0.9);
+    tint(T, x, z, c, c2); if (sand) c.lerp(c2.set(y < SEA + 0.35 ? T.sandWet : T.sand), Math.min(1, sand)); col.push(c.r, c.g, c.b);
   }
   const ok = (a) => info[a].d >= -0.01 || info[a].w < 0.5;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; for (const t of (i + j) % 2 ? [[a, d, b], [b, d, e]] : [[a, d, e], [a, e, b]]) if (t.every(ok) && t.some((k) => info[k].d > -6)) idx.push(...t); }
@@ -33,6 +34,9 @@ export function cliffs(land, T) {
   });
   for (let i = 0; i < n; i++) { const A = ring[i], B = ring[(i + 1) % n]; for (let q = 0; q < 3; q++) for (const t of [[A.L[q], A.L[q + 1], B.L[q]], [B.L[q], A.L[q + 1], B.L[q + 1]]]) { // 바깥을 보게
     c.set(A.quay ? (q === 0 ? T.quay : T.quay2) : q === 0 && T.lip ? T.lip : T.rock).lerp(c2.set(A.quay ? T.quay2 : T.rock2), A.quay ? r() * 0.4 : q === 0 && T.lip ? 0 : r()); const [a, b, d] = t, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], fx = uy * vz - uz * vy, fz = ux * vy - uy * vx; if (fx * A.nx + fz * A.nz < 0) tri(pos, col, a, d, b, c); else tri(pos, col, a, b, d, c); } }
+  // 땅 그물(네모 칸)이 둥근 물가까지 다 못 덮는 세모 틈을 막는 띠: 땅보다 5cm 아래, 안쪽으로 1.8m (12/26 사용자 '빈 공간으로 물이 보임')
+  const lip = ring.map((q) => [0, 0.6, 1.2, 1.8].map((o) => { const x = q.p[0] - q.nx * o, z = q.p[1] - q.nz * o; return [x, (o ? heightAt(x, z) : q.top) - 0.05, z]; }));
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (Math.min(C[i][2], C[j][2]) < 0.4) continue; for (let k = 0; k < 3; k++) for (const t of [[lip[i][k], lip[j][k], lip[i][k + 1]], [lip[j][k], lip[j][k + 1], lip[i][k + 1]]]) { tint(T, t[0][0], t[0][2], c, c2); const [a, b, d] = t, up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]); if (up < 0) tri(pos, col, a, d, b, c); else tri(pos, col, a, b, d, c); } }
   return { geo: geo(pos, col), ring };
 }
 

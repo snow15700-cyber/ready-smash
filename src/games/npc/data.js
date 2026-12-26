@@ -1,4 +1,5 @@
 // 🧭 숨은 단골들 — 누가 · 어디에(place = 찾은 뒤에만 보여 줌) · 무엇을 · 무슨 말 · 보상 (docs/dev/npc.md 3·4·6장, 12/25 사용자 확정). 화면 없음 → 게임·시안·나중에 로컬 가짜 서버가 같이 씀
+import { ISLE } from '../island/flag.js';
 // quests[i] = [수첩에 적는 부탁, 목표 숫자, 세는 말, 부탁하는 말, 다 했을 때 말]
 export const REWARDS = [ // ①~⑤
   { coins: 200 }, { coins: 500, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1600, free: 7, item: 'title' }, { coins: 2800, free: 15, item: 'body' }, // 12/25 사용자 확정
@@ -33,7 +34,7 @@ export const NPCS = [
     ],
   },
   {
-    id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: '서쪽 섬 북쪽 끝 절벽 아래 갯바위', hidden: true,
+    id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: ISLE ? '섬 북서쪽 끝 절벽 아래 갯바위' : '서쪽 섬 북쪽 끝 절벽 아래 갯바위', hidden: true,
     look: { hat: 'npc_angler', outfit: 'npc_angler', face: 'happy', beard: true }, items: { head: '미끼 벙거지', body: '낚시 조끼와 가슴 장화' }, title: '물때를 아는 사람',
     idle: '쉿. 물고기가 듣고 있어.',
     hello: ['허, 여길 다 찾아오고. 발소리가 작은 걸 보니 낚시할 줄 아는구먼.', '잔치? 빈손으론 못 가지. 자네가 좀 거들어.'],
