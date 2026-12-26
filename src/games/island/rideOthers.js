@@ -8,18 +8,18 @@ import { applyLook } from '../../items.js';
 import { world } from '../../ui/state.js';
 import { plazaApi } from '../../ui/plazaAddons.js';
 import { playCarHorn, playCarJump } from '../../audio.js';
-import { farGate } from '../village/farVillage.js';
+import { farBridgeAt, farGate } from '../village/farVillage.js';
 import { cleanCar, cleanStand } from '../village/carLink.js';
 import { createClock } from '../village/skateLink.js';
 import { createFleet, hornVol } from '../village/otherCars.js';
 import { HIT, cleanHit } from '../village/carBump.js';
 import { PARK_K as K } from '../village/carMesh.js';
-import { ISLE_WAY } from './rideWay.js';
+import { GATE, ISLE_WAY, toGate } from './rideWay.js';
 
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, fwd = (yaw) => [-Math.sin(yaw), -Math.cos(yaw)];
 const TAG = 32, WAIT = 1800; // 이름표가 보이는 거리 m · 내렸다는데 차 소식이 없으면 이만큼(ms) 뒤에 치움
-// 차가 딛는 높이: 전시대 위 · 찻길 · 땅 (내 차도 같이 씀)
-export const floor = (x, z) => (PLAZA.heightAt?.(x, z) || 0) - 0.04 + (x > G.x - 3 && Math.abs(z - G.z) < 1.1 ? (G.h - 0.04) * ss((G.x + G.r + 0.4 - x) / 0.5) : 0);
+// 차가 딛는 높이: 마을 다리 · 전시대 위 · 찻길 · 땅 (내 차도 같이 씀)
+export const floor = (x, z) => x < GATE[0] ? farBridgeAt(x)[1] : (PLAZA.heightAt?.(x, z) || 0) - 0.04 + (x > G.x - 3 && Math.abs(z - G.z) < 1.1 ? (G.h - 0.04) * ss((G.x + G.r + 0.4 - x) / 0.5) : 0);
 export const LINK_WAY = { ...ISLE_WAY, floor };
 let me = null; // 차에 앉히는 내 캐릭터 (한 번 만들어 계속 씀 — 운전석 drive.js·친구 차 ridePals.js, 광장 캐릭터는 숨김)
 export function myBody() { if (!me) { me = makeCharacter('#e0333c'); me.setTag?.(null); me.group.visible = false; plazaApi.view.root.add(me.group); } return me; }
@@ -66,6 +66,7 @@ export function createRideOthers(o) {
     },
     cars: () => [...D.keys()].map((id) => { const R = fleet.of(id), q = R?.solid(); return q && !(R.b.cap != null) ? { id, q, push: R.push } : null; }).filter(Boolean), // 💥 직접 모는 차끼리만 부딪힘 (알아서 도는 차는 통과, 마을과 같음)
     at: (id) => { const h = fleet.of(id)?.host(); return h && { x: h.x, y: h.y, z: h.z }; }, // 그 사람 차 자리
+    gate: () => [...D.keys()].some((id) => { const R = fleet.of(id); if (!R?.b || R.b.cap != null) return false; const h = R.host(), f = fwd(h.yaw); if (h.x < GATE[0] + 2.5 && h.x > -90) return true; /* 다리 위(가거나 돌아오거나) */ return toGate(h.x + f[0] * 1.3, h.z + f[1] * 1.3, h.yaw) && (!h.busy || h.x < -54); }), // 🚧 다리로 가는 차가 있나
     /* 보기용 차가 피할 것: 달리는 차(move) · 세워 둔 차 */
     blocks() {
       const L = [], add = (R, move) => { if (!R?.b) return; const h = R.host(), f = fwd(h.yaw), s = h.v < 0 ? -1 : 1; if (h.alpha > 0.3) L.push({ x: h.x, z: h.z, half: h.half, nose: Math.max(R.car.front, R.car.back) * K, v: Math.abs(h.v), dx: f[0] * s, dz: f[1] * s, move }); };

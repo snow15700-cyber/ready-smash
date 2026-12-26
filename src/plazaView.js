@@ -773,7 +773,7 @@ export function createPlazaView(world, handlers) {
     setFilter(fn) { filter = fn; },
     // 관중석에 앉아 있는 동안은 카메라를 경기 쪽(관전 시점)이 정한다
     setCamOff(on) { camOff = on; },
-    // 🚗 카메라가 내 캐릭터 대신 차를 따라감 (games/island/drive.js, 새 광장 섬). r = { x, z, y, yaw, speed(0~1.3), eye(1인칭 눈 자리), roll, step() } — step = 매 프레임 카메라보다 먼저 불러 줌(여기서 setRide로 자리를 고침) · null = 끝
+    // 🚗 카메라가 내 캐릭터 대신 차를 따라감 (games/island/drive.js, 새 광장 섬). r = { x, z, y, yaw, speed(0~1.3), eye(1인칭 눈 자리), roll, step() } — step = 매 프레임 카메라보다 먼저 불러 줌(여기서 setRide로 자리를 고침) · after(카메라) = 카메라를 놓은 바로 뒤 · null = 끝
     setRide(r, dist = 7.2, pitch = 0.3) {
       if (r && !ride) { ride = { save: [cam.dist, cam.pitch] }; cam.yaw = r.yaw; if (cam.fp) cam.pitch = 0; else { cam.dist = dist; cam.pitch = pitch; } cam.shownPitch = cam.pitch; }
       else if (!r && ride && !cam.fp) { [cam.dist, cam.pitch] = ride.save; cam.shownPitch = cam.pitch; }
@@ -1018,6 +1018,7 @@ export function createPlazaView(world, handlers) {
         world.camera.fov = blend.fov + (world.camera.fov - blend.fov) * e;
         world.camera.updateProjectionMatrix();
       }
+      ride?.after?.(world.camera); // 🌉 다리에서 안개 속으로: 카메라를 차 뒤 고정 자리로 (games/island/rideCross.js)
     },
   };
 }

@@ -27,6 +27,7 @@ function createOtherCar(scene, id, lk, ren, fx, way) {
   const want = () => { // 보여야 하는 정도 0~1
     if (R.dying) return 0;
     if (!R.mine && !way && cz > DECK[0] && (cz > DECK[1] - 3 || b.run?.opt.vEnd > 0)) return Math.min(1, Math.max(0, (DECK[1] - cz) / (DECK[1] - DECK[0] - 2)));
+    if (R.mine && way) return 1;
     return 1 - ss((((way?.nearRoad || nearRoad)(cx, cz)?.d ?? 99) - YARD[0]) / (YARD[1] - YARD[0]));
   };
   let dark = 0; const R = {
