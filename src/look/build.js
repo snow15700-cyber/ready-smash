@@ -60,11 +60,12 @@ function geoOf(parts, atlas, pick) {
 }
 
 const VERT_PARS = `attribute vec2 aLm; attribute vec2 aDet; attribute vec3 aCol; attribute float aKind;
-varying vec2 vLm; varying vec2 vDet; varying vec3 vCol; varying float vKind, vShell; varying vec3 vGp; varying vec3 vGn;
+varying vec2 vLm; varying vec2 vDet; varying vec3 vCol; varying float vKind, vShell; varying vec3 vGp; varying vec3 vGn; varying vec3 vLp, vLc;
 #include <common>`;
 const VERT = `#include <project_vertex>
 vLm = aLm; vDet = aDet; vCol = aCol; vShell = step(9.5, aKind); vKind = aKind - 10.0 * vShell; // 10을 더한 것 = 방 자체(벽·천장)
- vGp = (modelMatrix * vec4(position, 1.0)).xyz; vGn = mat3(modelMatrix) * normal;`;
+ vGp = (modelMatrix * vec4(position, 1.0)).xyz; vGn = mat3(modelMatrix) * normal;
+ vLp = position; vLc = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz); // 경기장 기준 자리·카메라 (돌려 놓은 바깥 경기장의 바닥 무늬용)`;
 // 가짜 반사: 미리 찍은 방 안 그림을 '방 상자'에 맞춰 비춤. 비친 물건이 멀수록 흐리게
 const ENV_GLSL = `
 uniform samplerCube uEnv; uniform float uGloss; uniform vec3 uBox;
@@ -83,8 +84,8 @@ const VIEW = `vec3 viewOut(vec3 c, vec3 p) {
   vec3 sky = mix(vec3(1.0, 0.97, 0.90), vec3(0.62, 0.83, 1.0), smoothstep(1.5, 3.0, p.y)), green = mix(vec3(0.30, 0.46, 0.17), vec3(0.62, 0.74, 0.36), smoothstep(0.9, 2.2, p.y + 0.25 * sin(q.x * 5.0)));
   return c * mix(sky, green, a * 0.85);
 }`;
-const FRAG_PARS = `varying vec2 vLm; varying vec2 vDet; varying vec3 vCol; varying float vKind, vShell; varying vec3 vGp; varying vec3 vGn;
-uniform sampler2D uLm, uGrain; uniform float uTex, uShade, uFloorF0;
+const FRAG_PARS = `varying vec2 vLm; varying vec2 vDet; varying vec3 vCol; varying float vKind, vShell; varying vec3 vGp; varying vec3 vGn; varying vec3 vLp, vLc;
+uniform sampler2D uLm, uGrain; uniform float uTex, uShade, uFloorF0, uTime;
 ${ENV_GLSL}
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 ${VIEW}
@@ -158,7 +159,7 @@ function base(renderer, room, lightUrl) {
   if (made.has(room.id)) { const m = made.get(room.id); if (renderer && room.reflect !== false && m.tex && !m.env && !m.job) m.job = captureEnv(renderer, m); return m; }
   const parts = room.parts(), atlas = pack(parts);
   const u = { uLm: { value: dot(...(room.flat || [100, 96, 90])) }, uGrain: G.grain, uEnv: { value: null }, uGloss: { value: 0 }, uTex: { value: 0 }, uShade: { value: 0.42 },
-    uBox: { value: new THREE.Vector3(room.W / 2 - 0.15, room.H, room.D / 2 - (room.boxInset ?? 0.15)) }, uFloorF0: { value: room.floorGloss ?? 0.07 } };
+    uBox: { value: new THREE.Vector3(room.W / 2 - 0.15, room.H, room.D / 2 - (room.boxInset ?? 0.15)) }, uFloorF0: { value: room.floorGloss ?? 0.07 }, uTime: { value: 0 } }; // uTime = 배경의 tick이 넣어 줌 (빗방울 동그라미처럼 움직이는 바닥만)
   const m = { u, floor: FLOORS[room.floor || 'plank'], floorGeo: geoOf(parts, atlas, (p) => p.floor), restGeo: geoOf(parts, atlas, (p) => !p.floor), tex: false, env: false };
   made.set(room.id, m);
   Promise.all([load(lightUrl), needGrain()]).then(([l, g]) => {

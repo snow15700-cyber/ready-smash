@@ -21,8 +21,50 @@ export const tiles = ({ size, a, b, grout = [0.42, 0.33, 0.24], bump = 0.02 }) =
   alb = mix(${v(a)}, ${v(b)}, mod(id.x + id.y, 2.0)); alb *= (0.84 + 0.30 * r1) * mix(vec3(1.0), vec3(1.06, 0.95, 0.86), r3) * (0.78 + 0.26 * gr + 0.18 * big);
   vec2 px = fwidth(q) * T, e = min(f, 1.0 - f) * T; vec2 g2 = smoothstep(vec2(0.004), vec2(0.008) + px, e); float fade = 0.008 / (0.008 + max(px.x, px.y) * 0.6), gap = 1.0 - (1.0 - g2.x * g2.y) * fade;
   alb = mix(${v(grout)}, alb, gap); tilt = (r2 - 0.5) * ${n(bump)} + (big - 0.5) * ${n(bump * 2)}; spec.x = gap;`;
+// 비 오는 거리 (출근길): 인도 돌판 + 아스팔트 도로(y가 낮은 쪽) + 차선·횡단보도 + 물웅덩이. 자리는 vLp(경기장 기준)
+// 반사 = 양쪽 빌딩 벽과 흐린 하늘을 식으로 비춤 (그림을 안 찍음) → 구운 밝기로 나눠 alb에 섞어 넣음. 가볍게 3단계↑는 옅은 하늘빛만
+const street = ({ x0, x1, wallL, wallR, zebra }) => `
+  vec2 p = vLp.xz; vec3 E = vLc - vLp; float d = length(E); E /= d; bool road = vLp.y < -0.05;
+  float n1 = 0.5, n2 = 0.5, g2 = 0.5, far = 1.0 / (1.0 + d * 0.12);
+  if (uTex > 0.5) { n1 = texture2D(uGrain, p * 0.052 + 0.13, 3.5).b; n2 = texture2D(uGrain, p * 0.19, 2.5).b; gr = texture2D(uGrain, p * 0.9).b; g2 = texture2D(uGrain, p * 3.7).g; }
+  float wet = n1 * 0.62 + n2 * 0.38, pud = uTex > 0.5 ? smoothstep(road ? 0.535 : 0.572, road ? 0.60 : 0.600, wet + (gr - 0.5) * 0.012) : 0.0, rough = 1.0; vec2 px = fwidth(p); vec3 base;
+  if (road) {
+    base = vec3(0.036, 0.039, 0.045) * (0.62 + 0.5 * n1 + 0.5 * gr) * (0.62 + 0.76 * g2);
+    float lx = (p.x - ${n(x0)}) / 3.2, k = floor(lx + 0.5), off = abs(lx - k) * 3.2, wear = 0.72 + 0.5 * (gr - 0.2), soft = 0.02 + px.x;
+    float dash = (abs(k - 1.0) < 0.1 || abs(k - 3.0) < 0.1) ? (1.0 - smoothstep(0.075, 0.075 + soft, off)) * (1.0 - smoothstep(1.5, 1.52 + px.y, abs(mod(p.y, 9.0) - 1.5))) : 0.0;
+    float yel = abs(k - 2.0) < 0.1 ? (1.0 - smoothstep(0.055, 0.055 + soft, abs(off - 0.13))) : 0.0;
+    float edge = 1.0 - smoothstep(0.05, 0.05 + soft, min(abs(p.x - ${n(x0 + 0.55)}), abs(p.x - ${n(x1 - 0.55)})));
+    float az = abs(abs(p.y) - ${n(zebra)}), zb = (1.0 - smoothstep(1.6, 1.62 + px.y, az)); float bar = 1.0 - smoothstep(0.45, 0.45 + soft, abs(mod(p.x - ${n(x0 + 0.9)} + 0.8, 1.6) - 0.8));
+    if (zb > 0.0 && az < 2.4) { dash = 0.0; yel *= 1.0 - zb; edge *= 1.0 - zb; }
+    base = mix(base, vec3(0.62, 0.64, 0.66) * wear, max(max(dash, edge * 0.8), zb * bar) * 0.92); base = mix(base, vec3(0.70, 0.42, 0.06) * wear, yel * 0.95);
+  } else {
+    vec2 T = vec2(0.6, 0.6), q = p / T, id = floor(q), f = fract(q); float r1 = h21(id + 0.5), r2 = h21(id + 21.5), r3 = h21(id + 47.5);
+    base = mix(vec3(0.092, 0.097, 0.093), vec3(0.176, 0.179, 0.171), r1) * mix(mix(vec3(1.0), vec3(1.12, 1.0, 0.88), r3), vec3(0.95, 1.0, 0.97), step(0.72, r2));
+    base *= (0.68 + 0.36 * gr + 0.28 * n2) * (0.70 + 0.60 * mix(0.5, g2, clamp(far * 2.0, 0.0, 1.0)));
+    vec2 e = min(f, 1.0 - f) * T, g3 = smoothstep(vec2(0.003), vec2(0.010) + px, e); float fade = 0.010 / (0.010 + max(px.x, px.y) * 0.7), gap = 1.0 - (1.0 - g3.x * g3.y) * fade;
+    base *= mix(0.34, 1.0, gap); rough = mix(0.6, 1.0, gap); tilt = (r2 - 0.5) * 0.030 * far;
+  }
+  base *= mix(1.0, 0.72, pud); // 물이 고인 곳은 더 짙게
+  vec2 rip = vec2(0.0);
+  if (uTex > 0.5 && d < 16.0) for (int i = 0; i < 2; i++) { // 빗방울 동그라미
+    float s = i == 0 ? 0.42 : 0.61; vec2 q = p / s + float(i) * 7.3, id = floor(q); float ph = h21(id + 3.0), t = fract(uTime * 0.9 + ph), a = floor(uTime * 0.9 + ph);
+    vec2 c = (vec2(h21(id + a), h21(id + a + 9.0)) - 0.5) * 0.45, o = (fract(q) - 0.5 - c) * s; float l = length(o) + 1e-4, w = l - t * 0.13;
+    rip += o / l * sin(w * 150.0) * exp(-w * w * 5200.0) * (1.0 - t) * (1.0 - smoothstep(9.0, 16.0, d));
+  }
+  float cs = clamp(E.y, 0.0, 1.0), fr = 0.035 + 0.05 * pud + 0.915 * pow(1.0 - cs, 5.0), F; vec3 e;
+  if (uTex > 0.5) {
+    float bump = mix(0.16, 0.012, pud) * far; vec3 N1 = normalize(vec3(tilt * (1.0 - pud) + (gr - 0.5) * bump + rip.x * (0.05 + 0.22 * pud), 1.0, (g2 - 0.5) * bump + rip.y * (0.05 + 0.22 * pud)));
+    vec3 r = reflect(-E, N1); r.y = max(r.y, 0.004); float sd = r.x > 0.0 ? 1.0 : 0.0, t = (mix(${n(wallL)}, ${n(wallR)}, sd) - p.x) / (abs(r.x) < 1e-3 ? 1e-3 * (sd * 2.0 - 1.0) : r.x);
+    float hy = r.y * t, hz = p.y + r.z * t, H = 20.0 + 34.0 * h21(vec2(floor(hz / 12.0), sd + 4.0)), sf = 1.0 + t * mix(0.16, 0.02, pud);
+    float b = (1.0 - smoothstep(H - sf, H + sf, hy)) * (1.0 - smoothstep(20.0, 120.0, t)); vec2 wc = vec2(hz, hy) / 3.0, wf = abs(fract(wc) - 0.5); float lit = step(0.90, h21(floor(wc) + sd * 31.0)) * (1.0 - smoothstep(0.12, 0.46, max(wf.x, wf.y))) * step(hy, H);
+    e = mix(mix(vec3(0.34, 0.385, 0.42), vec3(0.50, 0.55, 0.59), r.y), vec3(0.110, 0.122, 0.136) + lit * vec3(0.75, 0.40, 0.14) * mix(0.25, 1.0, pud), b);
+    F = fr * mix(0.62 * rough, 1.0, pud) * (road ? 0.92 : 1.0); spec.x = pud;
+  } else { e = vec3(0.38, 0.43, 0.47); F = fr * 0.45; }
+  float oc = clamp(dot(lm, vec3(0.333)) * 1.25, 0.0, 1.0);
+  alb = base * (1.0 - F) + e * F * oc / max(lm * shade, vec3(0.03));`;
 export const FLOORS = {
   plank: planks({ W: 0.23, L: 2.6, a: [0.47, 0.215, 0.080], b: [0.72, 0.385, 0.165] }), // 체육관 마루
   classroom: planks({ W: 0.17, L: 1.7, a: [0.42, 0.185, 0.068], b: [0.68, 0.345, 0.140] }), // 교실 마루
   bakery: tiles({ size: 0.5, a: [0.60, 0.285, 0.145], b: [0.84, 0.68, 0.46] }), // 빵집 타일
+  commute: street({ x0: 4.6, x1: 17.4, wallL: -12.6, wallR: 24, zebra: 36.2 }), // 출근길 젖은 거리
 };
