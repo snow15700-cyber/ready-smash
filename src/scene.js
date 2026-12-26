@@ -322,7 +322,7 @@ export function createWorld(canvas) {
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;
     if (table) table.visible = !on;
-    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); if (gymU) gymU.uDim.value = 1; }
+    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); gymU.uDim.value = 1; }
     if (on || arena) applyEnv(on ? plaza : arena);
   }
   // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
@@ -421,7 +421,7 @@ export function createWorld(canvas) {
     };
     return Promise.all([run(), tex]).then(() => true);
   }
-  const gymU = GYM_OLD ? null : gymShared(renderer); // 체육관 그늘·결·반사 그림 (탁구대 광택과 같이 씀)
+  const gymU = gymShared(renderer); // 체육관 그늘·결·반사 그림 (탁구대 광택과 같이 씀)
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
   function setTable(id) {
@@ -434,14 +434,14 @@ export function createWorld(canvas) {
     }
     table = makeTable(id); table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
-    if (table.userData.plain && gymU) dressTable(table, gymU);
+    if (table.userData.plain) dressTable(table, gymU);
     tableInGym();
     scene.add(table);
   }
   // 체육관에서는 탁구대 그늘이 바닥에 구워져 있어 탁구대는 그림자를 안 그림 (움직이는 선수·공만 — 그림자 아끼기). 다른 배경은 그대로
   function tableInGym() {
     const on = !!arena?.gym;
-    if (gymU) gymU.uOn.value = on ? 1 : 0;
+    gymU.uOn.value = on ? 1 : 0;
     table?.traverse((o) => { if (!o.isMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = !on && o.userData.cast0; });
   }
   setTable(null);
@@ -972,10 +972,7 @@ export function createWorld(canvas) {
 const canvasTex = (w, h, draw) => baseCanvasTex(w, h, draw, 8);
 
 // 기본 배경: 체육관·강당 (배경 하나처럼 { root, sky, fog, far, light, grade }). 모양·그늘 = src/gym/, docs/dev/graphics.md 5-2장
-// ?gym=old = 예전 체육관 (비교용)
-const GYM_OLD = new URLSearchParams(location.search).get('gym') === 'old';
 function gymArena(renderer) {
-  if (GYM_OLD) return { root: buildGym(), sky: '#efe3cc', fog: [18, 40], far: 80, light: { hemi: ['#fff7ea', '#b98f62', 1.6], sun: ['#fff1dc', 1.6, [-3, 8, 4]] } };
   const { root, u } = gymLook(renderer, bannerTex());
   return {
     root, gym: true, sky: '#efe3cc', fog: [24, 90], far: 80,
@@ -992,63 +989,6 @@ const bannerTex = () => canvasTex(1024, 160, (g, w, h) => {
   g.fillStyle = '#2b4f8a'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('준비하시고, 스매시!', w / 2, h / 2 + 4);
 });
-
-function buildGym() {
-  const scene = new THREE.Group(); // 아래 코드는 이 묶음에 붙인다
-  const W = 22, D = 30, H = 9;
-  // 나무 바닥 + 코트 라인
-  const floorTex = canvasTex(1024, 1400, (g, w, h) => {
-    g.fillStyle = '#d9a86c';
-    g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 32) {
-      g.fillStyle = (x / 32) % 2 ? '#d29f62' : '#ddb077';
-      g.fillRect(x, 0, 32, h);
-      g.fillStyle = 'rgba(120,70,30,0.18)';
-      g.fillRect(x, 0, 2, h);
-      for (let y = ((x * 7) % 300); y < h; y += 300) g.fillRect(x, y, 32, 2);
-    }
-  });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: floorTex }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  const wallMat = mat('#f3ead8');
-  const woodMat = mat('#b97a45');
-  const addBox = (w, h, d, x, y, z, m) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    b.position.set(x, y, z);
-    scene.add(b);
-    return b;
-  };
-  // 벽
-  addBox(W, H, 0.3, 0, H / 2, -D / 2, wallMat);
-  addBox(W, H, 0.3, 0, H / 2, D / 2, wallMat);
-  addBox(0.3, H, D, -W / 2, H / 2, 0, wallMat);
-  addBox(0.3, H, D, W / 2, H / 2, 0, wallMat);
-  // 아래쪽 나무 벽판
-  addBox(0.32, 1.3, D, -W / 2 + 0.02, 0.65, 0, woodMat);
-  addBox(0.32, 1.3, D, W / 2 - 0.02, 0.65, 0, woodMat);
-  addBox(W, 1.3, 0.32, 0, 0.65, D / 2 - 0.02, woodMat);
-  // 천장
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mat('#e6dccb'));
-  ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = H;
-  scene.add(ceil);
-  // 천장 조명
-  const lightMat = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
-  for (let x = -6; x <= 6; x += 6) for (let z = -10; z <= 10; z += 5) addBox(1.6, 0.08, 0.5, x, H - 0.05, z, lightMat);
-  // 강당 무대 (먼 쪽)
-  addBox(12, 1.1, 3.2, 0, 0.55, -D / 2 + 1.7, mat('#a8693b'));
-  addBox(12.4, 0.12, 3.4, 0, 1.12, -D / 2 + 1.7, mat('#8a5530'));
-  const curtA = mat('#c2343c'), curtB = mat('#a82830');
-  for (let i = 0; i < 24; i++) addBox(0.52, 5.6, 0.25, -6 + i * 0.52 + 0.26, 3.9, -D / 2 + 0.4 + (i % 2) * 0.12, i % 2 ? curtA : curtB);
-  addBox(12.6, 0.8, 0.5, 0, 6.9, -D / 2 + 0.5, mat('#9a2028'));
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), new THREE.MeshBasicMaterial({ map: bannerTex() }));
-  ban.position.set(0, 8, -D / 2 + 0.2);
-  scene.add(ban);
-  return scene;
-}
 
 // 단순한 흰색 캐릭터 (앞쪽 = -z): 몸통 + 머리 + 떠 있는 탁구채
 export function makeCharacter(paddleColor) {
