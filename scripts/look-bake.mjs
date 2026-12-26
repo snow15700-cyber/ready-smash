@@ -170,6 +170,8 @@ if (!isMainThread) {
     parentPort.postMessage(res);
   });
 } else {
+  const PY = ['python3', 'python', 'py'].filter((c) => spawnSync(c, ['-c', 'import PIL'], { stdio: 'ignore' }).status === 0); // 윈도우는 이름이 python·py
+  if (!PY.length) { console.log('python과 Pillow가 필요해요: python 설치 뒤  python -m pip install pillow'); process.exit(1); } // 몇 분 굽고 나서 멈추지 않게 먼저 확인
   const Q = Number(process.argv[3]) || 0.8, dir = fileURLToPath(new URL(`../src/look/rooms/${NAME}/`, import.meta.url)), name = 'light';
   {
     const t0 = Date.now(), G = setup(), { at, S, ppm } = G.atlas, ws = Array.from({ length: cpus().length }, () => new Worker(fileURLToPath(import.meta.url), { workerData: NAME }));
@@ -223,8 +225,8 @@ if (!isMainThread) {
       for (let k = 0; k < 3; k++) buf[b + k] = Math.min(255, Math.round(255 * Math.sqrt(d[a + k] / s / RANGE)));
     }
     const raw = dir + name + '.raw'; writeFileSync(raw, buf);
-    const py = spawnSync('python3', ['-c', `from PIL import Image\nImage.frombytes('RGB',(${S},${S}),open(${JSON.stringify(raw)},'rb').read()).save(${JSON.stringify(dir + name + '.webp')},quality=96,method=6)`], { stdio: 'inherit' });
-    rmSync(raw); if (py.status) process.exit(1);
+    const code = `from PIL import Image\nImage.frombytes('RGB',(${S},${S}),open(${JSON.stringify(raw)},'rb').read()).save(${JSON.stringify(dir + name + '.webp')},quality=96,method=6)`, py = PY.find((c) => spawnSync(c, ['-c', code], { stdio: 'inherit' }).status === 0);
+    rmSync(raw); if (!py) { console.log('그림 저장 실패: python + Pillow를 확인해 주세요'); process.exit(1); }
     console.log(NAME, '끝', ((Date.now() - t0) / 1000).toFixed(0) + '초', (statSync(dir + name + '.webp').size / 1024).toFixed(0) + 'KB');
   }
 }
