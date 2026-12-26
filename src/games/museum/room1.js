@@ -1,6 +1,7 @@
 // 🏛️ 역사관 1번 방 '09시의 시작' (11/3~11/10) — 목표 그림 ref/museum/5-room1.jpg (docs/dev/museum.md 5장)
 // 방 12 × 8m, 앞(+z)과 천장은 열어 둠. 왼쪽 아치 = 입구 · 오른쪽 밝은 문 = 다음 방
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, slab, board, seeded } from './kit.js';
 import { CREAM, WOOD, X, Z0, Z1, HT, UI, TITLE, glowM, paper, wainscot, cornice, spot, leftWall, rightWall, frontWall, deskPC, fence, picLamp, nameSign, beams, warm, finish, PC, PC_BLOCK } from './shell.js';
 import { makeCar } from '../../arena-cars.js';
@@ -15,7 +16,7 @@ export const ROOM1 = {
     { id: 'rain', act: '가까이 보기', at: [-3.55, -3.0], r: 0.95, pin: [-3.55, 1.35, -3.9], cam: [[-3.55, 1.85, -1.05], [-3.55, 1.5, -4.2]], hit: [-4.8, -2.3, 0.9, 2.8, -4.1, -3.8], t: '출근길', d: '비 오는 도심을 달리는 첫 번째 코스예요. 셋 중에 가장 쉬워요.' },
     { id: 'sunset', act: '가까이 보기', at: [0, -3.2], r: 0.95, pin: [0, 1.35, -3.9], cam: [[0, 1.85, -1.05], [0, 1.5, -4.2]], hit: [-1.25, 1.25, 0.9, 2.8, -4.1, -3.8], t: '퇴근길', d: '노을 진 도시를 달리는 두 번째 코스예요.' },
     { id: 'picnic', act: '가까이 보기', at: [3.55, -3.35], r: 0.8, pin: [3.55, 1.35, -3.9], cam: [[3.55, 1.85, -1.05], [3.55, 1.5, -4.2]], hit: [2.3, 4.8, 0.9, 2.8, -4.1, -3.8], t: '소풍길', d: '강과 산을 따라가는 세 번째 코스예요. 셋 중에 가장 어려워요.' },
-    { id: 'size', act: '가까이 보기', at: [4.9, 0.45], r: 0.8, pin: [5.9, 1.6, 0.35], cam: [[3.7, 2.0, 0.35], [6, 1.75, 0.35]], hit: [5.8, 6, 1.3, 2.8, -0.2, 0.9], t: '첫날의 크기', d: '파일 하나로 시작해서, 8일 동안 39번 새로 올렸어요.' },
+    { id: 'size', act: '가까이 보기', at: [4.25, 0.45], r: 0.6, pin: [5.9, 1.6, 0.35], cam: [[3.7, 2.0, 0.35], [6, 1.75, 0.35]], hit: [5.8, 6, 1.3, 2.8, -0.2, 0.9], t: '첫날의 크기', d: '파일 하나로 시작해서, 8일 동안 34번 고쳐 올렸어요.' },
     { id: 'car', act: '가까이 보기', at: [0, 3.55], r: 1.3, pin: [0, 1.5, 1.6], cam: [[0.4, 2.0, 5.3], [0, 0.95, 0.35]], hit: [-1.3, 1.3, 0.3, 1.6, -0.9, 1.6], t: '그때 그 차', d: '첫날의 09시에서 달리던 차예요.' },
     { id: 'next', act: '두 번째 방으로', at: [5.2, 2.05], r: 0.95, pin: [5.9, 2.35, 2.05], hit: [5.8, 6.2, 0, 2.6, 1.3, 2.8] },
     { id: 'out', act: '광장으로 나가기', at: [-5.2, 2.05], r: 0.95, pin: [-5.9, 2.35, 2.05], hit: [-6.2, -5.8, 0, 2.6, 1.3, 2.8] },
@@ -64,7 +65,7 @@ export function buildRoom1({ front = false } = {}) {
   picLamp(L, 1.45, 3.14);
   // 오른쪽 벽: 밝은 문 + 책상
   const Q = rightWall(g, wl);
-  const nb = group(Q, 0.35, 2.05, 0.04); box(nb, 1.0, 1.36, 0.07, M(WOOD), 0, 0, 0, 0.02); paper(nb, 0.88, 1.24, 0, 0, 0.04, [['첫날의 크기', 46, '#a0652c'], ['파일 1개', 92, '#3a2c3f', UI, 700], ['모두 1,835줄', 50], ['', 16], ['8일 동안', 46, '#a0652c'], ['39번 올림', 92, '#3a2c3f', UI, 700]], { px: 512, y0: 14 });
+  const nb = group(Q, 0.35, 2.05, 0.04); box(nb, 1.0, 1.36, 0.07, M(WOOD), 0, 0, 0, 0.02); paper(nb, 0.88, 1.24, 0, 0, 0.04, [['첫날의 크기', 46, '#a0652c'], ['파일 1개', 92, '#3a2c3f', UI, 700], ['모두 1,835줄', 50], ['', 16], ['8일 동안', 46, '#a0652c'], ['34번 올림', 92, '#3a2c3f', UI, 700]], { px: 512, y0: 14 });
   const desk = deskPC(g, '/museum/until09-v1/play.jpg');
   const F = front ? frontWall(g, wl) : null;
   // 바닥 도로: 입구 → 첫 차 → 다음 방 (살짝 굽음) + 날짜 판
@@ -80,5 +81,5 @@ export function buildRoom1({ front = false } = {}) {
   if (!front) nameSign(g, ROOM1.title); // 걸어 다닐 때는 화면 왼쪽 위에 방 이름이 있어 뺌
   // 등 (이 방만의 따뜻한 빛)
   beams(g, cx, 1.9); warm(g, [[4.9, 1.75, -2.4, 3], [5.4, 1.4, 2.05, 5], [-5.3, 2.7, -1.45, 3]]);
-  return finish(g, { B, L, Q, F, desk, moved: [spin], tick }); // 도는 받침·누르는 책상은 자기 안에서만 합침
+  papers(g, 1); return finish(g, { B, L, Q, F, desk, moved: [spin], tick }); // 도는 받침·누르는 책상은 자기 안에서만 합침
 }

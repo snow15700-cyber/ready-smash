@@ -1,5 +1,6 @@
 // 🏛️ 역사관 6번 방 '오늘' — 목표 그림 ref/museum/10-room6.jpg. 숫자 3칸과 남기는 말은 여는 날 직전에 채움(아래 NUMBERS · LETTER)
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, slab, board, canvasTex, seeded } from './kit.js';
 import { applyLook } from '../../items.js';
 import { makeCharacter } from '../../scene.js';
@@ -72,5 +73,5 @@ export function buildRoom6({ front = false } = {}) {
   const men = PEOPLE.map(([x, z, look], i) => { const c = makeCharacter('#e0333c'); c.setTag?.(null); applyLook(c, look); c.group.traverse((m) => { const a = m.geometry?.parameters; if (a?.widthSegments === 48) m.geometry = new THREE.SphereGeometry(a.radius, 16, 16, a.phiStart, a.phiLength, a.thetaStart, a.thetaLength); }); const q = group(g, x, 0.01, z); q.rotation.y = Math.atan2(x, z - CZ); q.add(c.group); tick.push((t) => { const k = (t * 0.55 + i * 0.37) % 1.6; q.position.y = 0.01 + (k < 0.34 ? Math.abs(Math.sin((k / 0.34) * Math.PI * 2)) * 0.13 : 0); q.rotation.z = Math.sin(t * 1.7 + i) * 0.045; }); return q; });
   if (!front) nameSign(g, ROOM6.title);
   beams(g, [-3.75, 0, 3.75], 1.9, 9); warm(g, [[5.2, 1.7, 2.05, 5, 5, 0xfff2cf], [0, 3.0, 1.4, 4, 5.5, 0xfff0d0], [-3.9, 2.5, -1.1, 3.2, 3.6, 0xfff0d0]]);
-  return finish(g, { B, L, Q, F, moved: men, tick });
+  papers(g, 6); return finish(g, { B, L, Q, F, moved: men, tick });
 }

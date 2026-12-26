@@ -1,5 +1,6 @@
 // 🏛️ 역사관 2번 방 '탁구의 시작' (11/16~11/24) — 목표 그림 ref/museum/6-room2.jpg
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, slab, board, canvasTex, seeded } from './kit.js';
 import { applyLook } from '../../items.js';
 import { AI_LOOK } from '../../match.js';
@@ -57,5 +58,5 @@ export function buildRoom2({ front = false } = {}) {
   const S = [[-1.25, 2.72], [-2.45, 1.95], [-2.55, -0.55], [-1.35, -1.55], [1.35, -1.55], [2.55, -0.55], [2.45, 1.95], [1.25, 2.72], [0, -1.95]]; fence(g, S, [[0, 1], [2, 3], [3, 8], [8, 4], [4, 5], [6, 7]]);
   if (!front) nameSign(g, ROOM2.title);
   beams(g, CX, 1.6, 16, -0.3); warm(g, [[4.9, 1.75, -2.4, 3], [5.4, 1.4, 2.05, 5], [-5.3, 2.7, -1.35, 3]]);
-  return finish(g, { B, L, Q, F, desk, moved: [ball], tick });
+  papers(g, 2); return finish(g, { B, L, Q, F, desk, moved: [ball], tick });
 }

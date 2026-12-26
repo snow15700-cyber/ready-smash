@@ -1,5 +1,6 @@
 // 🏛️ 역사관 3번 방 '광장이 열리다' (11/25~12/3) — 목표 그림 ref/museum/7-room3.jpg
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, slab, board, seeded, bar } from './kit.js';
 import { makeCar } from '../../arena-cars.js';
 import { makeTable } from '../../tables.js';
@@ -72,5 +73,5 @@ export function buildRoom3({ front = false } = {}) {
   const bk = group(pr, 0.42, 0.45, 0.06); cyl(bk, 0.17, 0.13, 0.27, M(0x9aa1a8, { metalness: 0.4, roughness: 0.4 }), 0, 0.135, 0, 18); cyl(bk, 0.155, 0.155, 0.02, M(0x5aa7c4), 0, 0.25, 0, 18); const fs = M(0x7fb4cc); const fb = sphere(bk, 0.09, fs, 0.02, 0.33, 0, 12); fb.scale.set(0.6, 1.5, 0.45); const ft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 4), fs); ft.scale.z = 0.3; ft.position.set(0.02, 0.5, 0); ft.rotation.z = Math.PI; bk.add(ft);
   if (!front) nameSign(g, ROOM3.title);
   beams(g, CX, 1.7, 16, -0.3); warm(g, [[4.9, 1.75, -2.4, 3], [5.4, 1.4, 2.05, 5], [0, 2.6, 1.2, 3]]);
-  return finish(g, { B, L, Q, F, desk, tick });
+  papers(g, 3); return finish(g, { B, L, Q, F, desk, tick });
 }

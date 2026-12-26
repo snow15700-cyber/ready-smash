@@ -1,5 +1,6 @@
 // 🏛️ 역사관 5번 방 '버려진 것들의 창고' — 목표 그림 ref/museum/9-room5.jpg. 이야기는 각 주제 문서의 '안 하기로 한 것'에서
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, bar, board, seeded } from './kit.js';
 import { buildCat } from '../../arena-pets.js';
 import { X, Z0, Z1, HT, CX, UI, TITLE, WOOD, glowM, spot, planks, flatBack, leftWall, rightWall, frontWall, nameSign, beams, warm, finish, LOOK, DOOR_IN, DOOR_NEXT } from './shell.js';
@@ -78,5 +79,5 @@ export function buildRoom5({ front = false } = {}) {
   { const c = group(g, 4.7, 0, -0.75, -0.55), f = M(0x6b6456), k = M(0x2b2b30), m = M(0x8d9298, { metalness: 0.45 }); box(c, 0.6, 0.13, 0.56, f, 0, 0.62, 0, 0.06); const b = box(c, 0.54, 0.68, 0.12, f, 0, 1.08, -0.3, 0.06); b.rotation.x = -0.14; box(c, 0.08, 0.36, 0.05, k, 0, 0.78, -0.33); cyl(c, 0.04, 0.04, 0.32, m, 0, 0.42, 0, 12); for (const s of [-1, 1]) { tube(c, [[s * 0.3, 0.6, 0.02], [s * 0.38, 0.7, 0.02], [s * 0.38, 0.84, 0]], 0.025, k, 8); box(c, 0.08, 0.05, 0.34, k, s * 0.38, 0.86, 0, 0.02); } for (const [x, z] of [[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.3], [0.36, -0.3]]) { bar(c, [0, 0.27, 0], [x * 0.9, 0.2, z * 0.9], 0.05, 0.045, k); const w = group(c, x, 0.16, z); w.rotation.z = Math.PI / 2; cyl(w, 0.16, 0.16, 0.13, k, 0, 0, 0, 20); cyl(w, 0.095, 0.095, 0.136, m, 0, 0, 0, 14); for (let i = 0; i < 5; i++) { const t = i * 1.257; cyl(w, 0.017, 0.017, 0.142, k, Math.cos(t) * 0.055, 0, Math.sin(t) * 0.055, 6); } } }
   if (!front) nameSign(g, ROOM5.title);
   beams(g, [CX[0], CX[2]], 1.9, 13); const sp = new THREE.SpotLight(0xffe6b4, 26, 7, 0.42, 0.8, 1.5); sp.position.set(0.4, 5.2, 2.0); sp.target.position.set(0.1, 0.4, 0.75); g.add(sp, sp.target); warm(g, [[5.4, 1.4, 2.05, 5], [-4.9, 2.6, -1.5, 2.6]]);
-  return finish(g, { B, L, Q, F, moved: [loaf], tick });
+  papers(g, 5); return finish(g, { B, L, Q, F, moved: [loaf], tick });
 }
