@@ -60,6 +60,7 @@ html.quiet-m:not(#q) {
   /* ── 옷 세트: 무대 오른쪽에 세 칸, 고르면 무대 아래에 할 일 ── */
   .gx .outfit-sets { display: block; padding: 0; background: none; border: 0; box-shadow: none; }
   .gx .os-row { position: fixed; z-index: 2; right: max(12px, var(--sa-r)); top: calc(var(--sa-t) + 54px); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  @media (orientation: portrait) and (max-height: 680px) { .gx .os-row { right: auto; left: 14px; display: grid; grid-template-columns: repeat(3, 44px); justify-items: start; } .gx .os-label { grid-column: 1 / -1; } } /* 낮은 폰: 옷 세트 3번이 판 뒤로 숨어서 이름 아래 가로로 */
   .gx .os-label { flex: none; color: var(--qh-c); font: 400 var(--t3)/1.2 var(--font-ui); text-shadow: var(--qh-sh); }
   .gx .os-card, .gx .os-card.on, .gx .os-card.empty { width: 44px; height: 44px; border: 0; border-radius: 4px; background: #1e182dbf; box-shadow: none; color: var(--qh-c); font: 500 16px/1 var(--font-ui); } .gx .os-card.on { box-shadow: inset 0 0 0 2px var(--qh-gold); }
   .gx .os-card.empty .os-ic { display: none; } .gx .os-card .os-n { right: 5px; bottom: 4px; color: var(--qw-dim); font: 500 11px/1 var(--font-ui); } .gx .os-card.empty .os-n { position: static; font-size: 15px; }

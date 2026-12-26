@@ -12,6 +12,7 @@ const readT = (t) => 1.9 + t.length * 0.1; // 글 길이에 맞춰 떠 있는 �
 
 // 말풍선: 두 줄까지, 화면 크기와 상관없이 읽히는 글자 (긴 말은 crowd.js 것에 안 들어감)
 export function talkBubble() {
+  const phone = document.documentElement.classList.contains('quiet-m');
   const c = document.createElement('canvas'), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false, fog: false })), v = new THREE.Vector3(), Q = QUIET(), F = Q ? `600 40px ${UI}` : "400 44px Jua, 'Pretendard Variable', sans-serif"; let said = ''; s.renderOrder = 23; s.visible = false; let W = 1, H = 1, k = 0;
   return {
@@ -27,6 +28,7 @@ export function talkBubble() {
     fit(cam, dt) {
       if (!s.visible) return; k += (1 - k) * (1 - Math.exp(-dt * 14)); const vh = innerHeight, vw = innerWidth, px = min(max(15, min(23, vh * 0.026)) / 44, (vw * 0.9) / W), q = 2 * Math.tan((cam.fov * PI) / 360) * (px / vh) / (cam.zoom || 1) * (0.6 + 0.4 * k); s.scale.set(W * q, H * q, 1); s.material.opacity = k;
       s.getWorldPosition(v).project(cam); const half = (W * px) / vw, lim = 0.98 - half; s.center.set(v.z < 1 && abs(v.x) > lim ? 0.5 + min(0.42, max(-0.42, (v.x - Math.sign(v.x) * lim) / (2 * half))) : 0.5, 0);
+      if (phone && v.z < 1) s.center.y = min(0.9, max(0, 1 - ((1 - v.y) * vh / 2 - (vh > vw ? 54 : 6)) / (H * px))); // 📱 눕히면 화면이 낮아 위가 잘림 → 모자란 만큼 내림
     },
     // 말하는 이가 화면 밖이면 그쪽 화면 가장자리에 붙임 (at = 머리 위 세상 자리)
     pin(cam, at) { v.copy(at).project(cam); const back = v.z > 1, x = back ? -v.x : v.x, y = back ? -0.2 : v.y, out = back || abs(x) > 0.86 || y > 0.7 || y < -0.55; if (out) s.position.set(back ? (x < 0 ? -0.84 : 0.84) : min(0.84, max(-0.84, x)), min(0.45, max(-0.3, y)), 0.5).unproject(cam); else s.position.copy(at); return out; },

@@ -26,3 +26,15 @@ html.quiet-m:not(#q) #fbk {
   .fbk-acts { margin-top: 12px; }
   .fbk-acts button { flex: 1; font-size: var(--tx); }
 }
+html.quiet-m.kb-on:not(#q) #fbk { /* 키보드가 올라오면 그 위로, 글 칸과 [보내기]가 같이 보이게 */
+  box-sizing: border-box; padding-bottom: var(--kb);
+  .howto { max-height: calc(100% - var(--sa-t) - 8px); padding-bottom: 10px; }
+  .tu-tabs { margin-bottom: 8px; } .fbk-text { min-height: 0; height: 84px; } .fbk-n { margin: 2px 0; } .fbk-info small { display: none; } .fbk-info { align-items: center; } .fbk-info input { margin: 0; } .fbk-acts { margin-top: 0; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) { /* 눕힘: [보내기]까지 한눈에 */
+  html.quiet-m:not(#q) #fbk {
+    .tu-tabs { margin-bottom: 8px; }
+    .fbk-text { min-height: 0; height: 60px; padding: 6px 12px; line-height: 1.5; }
+    .fbk-n { margin: 1px 0 -6px; } .fbk-info { align-items: center; } .fbk-info input { margin: 0; } .fbk-acts { margin-top: 0; }
+  }
+}
