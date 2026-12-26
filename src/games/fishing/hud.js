@@ -311,7 +311,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     g.save(); g.globalAlpha = a;
     g.fillStyle = `rgba(0,0,0,${C.dim ?? 0.35})`; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2);
-    for (let i = 0; i < 70; i++) {
+    if (!C.thin) for (let i = 0; i < 70; i++) { // thin = 🐋 큰 고래가 보이게 집중선 없이 글자만
       const ang = (i / 70) * Math.PI * 2 + Math.sin(i * 7.3) * 0.05;
       const r0 = m * (0.28 + ((i * 37) % 10) / 40), r1 = Math.hypot(W, H);
       g.fillStyle = i % 3 ? 'rgba(255,255,255,.85)' : C.color;

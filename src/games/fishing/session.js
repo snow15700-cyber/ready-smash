@@ -64,7 +64,7 @@ export function createFishing(opt) {
     rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
     const had = new Set(scene.children);
     bobber = makeBobber(bid); bobber.visible = false; scene.add(bobber);
-    whaleFx = rid === 'rod_whale' ? makeWhaleCatch(scene) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
+    whaleFx = rid === 'rod_whale' ? makeWhaleCatch(scene, camera) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
     // 🎼 전설 낚싯대의 소리·효과 (items.md 10장): 노래는 자리 그대로, 화음·멜로디·낚시 소리만 낚싯대 악기로. 없으면 원래 소리
     inst = rodInst(rid); rodFx = makeRodFx(scene, rid, camera);
     extra = scene.children.filter((o) => !had.has(o)); // 다음에 바꿀 때 치울 것 (찌 · 효과)
@@ -545,7 +545,11 @@ export function createFishing(opt) {
     const T = { monster: { slow: 0.7, stamp: 1.9, end: 3.6, drops: 90, pow: 2.6, shake: 26 }, huge: { slow: 0.45, stamp: 1.4, end: 2.7, drops: 60, pow: 2, shake: 18 }, big: { slow: 0.3, stamp: 1.1, end: 2.1, drops: 40, pow: 1.6, shake: 10 } }[tier?.id] || { slow: 0.2, stamp: 1.0, end: 1.9, drops: 30, pow: 1.3, shake: 0 };
     S.land = { from: new THREE.Vector3(S.bob.x, y, S.bob.z), stamped: false, sc, tier, T, pull: clamp((sc - 2) * 0.55, 0, 1.8) };
     M.position.copy(S.land.from); // 다시 쓰는 모형이라 지난번 자리에 한 프레임 보이지 않게
-    rod.caught(); gfx()?.land(S.land.from); whaleFx?.start(clamp(1.9 + sc * 0.6, 2.4, 4.6));
+    rod.caught(); gfx()?.land(S.land.from);
+    if (whaleFx) { // 🐋 고래가 물고기를 태우고 솟음: 글자는 아래쪽·덜 어둡게 (고래를 안 가리게)
+      whaleFx.start({ at: S.land.from, dur: T.stamp + T.slow * 0.7, fish: M, scale: sc });
+      if (S.cutin) Object.assign(S.cutin, { dy: 0.26, dim: 0.08, thin: true });
+    }
     S.slow = T.slow; S.hop = null; S.shake = Math.max(S.shake, T.shake);
     fx.burst(S.bob.x, y, S.bob.z, T.drops, T.pow); snd.splash(1.2 + (T.pow - 1.3)); buzz(tier ? [60, 40, 160, 40, 220] : [30, 40, 80]);
     say(tier?.id === 'monster' ? '콰아아아앙!!!' : tier?.id === 'huge' ? '촤아아악!!' : '촤아악!', { at: bobAbove(1.2 + sc * 0.4), size: 40 + (sc - 1) * 14, life: 0.9, shake: tier ? 6 : 0 });
@@ -555,7 +559,7 @@ export function createFishing(opt) {
     const k = clamp(S.t / L.T.stamp, 0, 1), e = 1 - (1 - k) ** 3;
     const [tx, tz] = at(0.3, 1.6 + Math.max(0, L.sc - 1) * 0.6); // 큰 놈은 조금 멀리(화면에 다 들어오게)
     const to = new THREE.Vector3(tx, DECK + 1.9 + Math.max(0, L.sc - 1) * 0.25, tz);
-    M.position.lerpVectors(L.from, to, e); M.position.y += Math.sin(k * Math.PI) * (2.2 + L.sc * 0.6);
+    L.to = to; M.position.lerpVectors(L.from, to, e); M.position.y += Math.sin(k * Math.PI) * (2.2 + L.sc * 0.6);
     if (k >= 1 && L.tier) M.position.y += Math.sin(S.t * 9) * 0.04 * L.sc; // 큰 놈은 들고 있어도 퍼덕
     M.rotation.set(Math.sin(S.t * 25) * 0.25 * (1 - k), M.userData.faceZ || S.fish.kind !== 'fish' ? Math.PI + 0.3 : Math.PI / 2 + 0.5, Math.sin(S.t * 18) * 0.4 * (1 - k));
     turnToSea(M);
@@ -565,7 +569,7 @@ export function createFishing(opt) {
       snd.stamp(); S.shake = Math.max(8, L.T.shake);
       const c = S.fish;
       S.stamp = { t: 0, tier: L.tier, txt: c.kind === 'fish' ? `${c.name} ${S.size.cm}cm${L.tier ? ' ' + L.tier.icon : ''}` : c.name };
-      if (L.tier && L.tier.id !== 'big') { S.cutin = { t: 0, txt: `${L.tier.icon} ${L.tier.label}${L.tier.id === 'monster' ? '!!!' : '!!'}`, sub: `${S.size.cm}cm`, color: L.tier.color, dur: L.tier.id === 'monster' ? 1.6 : 1.2, dy: 0.28, dim: 0.12 }; /* 글자는 아래쪽(물고기를 안 가리게) */ S.flash = 1; buzz([80, 40, 200]); }
+      if (L.tier && L.tier.id !== 'big') { S.cutin = { t: 0, thin: !!whaleFx, txt: `${L.tier.icon} ${L.tier.label}${L.tier.id === 'monster' ? '!!!' : '!!'}`, sub: `${S.size.cm}cm`, color: L.tier.color, dur: L.tier.id === 'monster' ? 1.6 : 1.2, dy: 0.28, dim: 0.12 }; /* 글자는 아래쪽(물고기를 안 가리게) */ S.flash = 1; buzz([80, 40, 200]); }
       if (c.kind !== 'junk') sfx('win', c.grade === 'legend' || c.kind === 'paddle');
     }
     if (S.t > L.T.end) finishCatch();
@@ -712,7 +716,7 @@ export function createFishing(opt) {
     S.rodKick *= 1 - Math.min(1, rdt * 7);
     rod.pose(S.rodPitch + S.rodKick * 0.25, clamp(S.bend + S.rodKick * 0.35, -0.3, 1.2), S.R ? S.R.side * 0.3 : 0, 0);
     rod.tick(S.now, rdt, S.R && S.mode === 'fight' ? { heat: S.R.heatV || 0, pulse: BEAT.pulse } : { charge: TUNE.rodFx ? S.chargeV : 0 }); bobber.userData.tick?.(S.now, rdt, S.mode === 'cast' ? 0 : S.dip * 0.95); // 아이템 효과 (기본은 없음)
-    if (whaleFx?.on) whaleFx.tick(S.now, rdt, S.mode === 'land' ? clamp(S.t / S.land.T.stamp, 0, 1) : 1, S.model.position, seaHeight(S.bob.x, S.bob.z, S.now), dir(), camera.position.y - 0.4 + 0.12 * Math.hypot(S.model.position.x - camera.position.x, S.model.position.z - camera.position.z));
+    if (whaleFx?.on && whaleFx.tick(S.now, rdt, seaHeight(S.bob.x, S.bob.z, S.now), S.mode === 'land' && !S.land.stamped ? S.land.to : null)) { snd.splash(1.1); S.shake = Math.max(S.shake, 9); } // 🐋 풍덩
     if (S.mode === 'fight' && S.R) rod.reelHandle.rotation.x -= rdt * (6 + S.R.reel * 30); // 맞추면 빨리 감기 · 놓치면 거꾸로 '지이익'
     // 맞출 때 물고기가 물 위로 살짝 튐
     if (S.hop && S.model) {
@@ -774,7 +778,7 @@ export function createFishing(opt) {
     // 단계 카메라 (11/26 사용자 확정): 희귀 단계 = 확대 + 오른쪽으로 약간 기울기, 전설 단계 = 더 확대 + 반대로 더 기울기. 확대할 때 찌 쪽을 봄
     const cs = [0, 0.6, 1, 1.5][TUNE.cam ?? 2], k = S.camK * cs;
     const [lx, lz] = at(0.4, S.mode === 'land' ? 7 + pull : 11 - Math.max(0, C.pitch) * 7, h), toBob = Math.min(1, k) * 0.35;
-    S.camLook.set(lx + (S.bob.x - lx) * toBob, SEA_Y + 0.4 + pull * 1.3 + Math.max(0, -C.pitch) * 14, lz + (S.bob.z - lz) * toBob); // 광장 카메라와 이어 붙일 때도 씀
+    S.camLook.set(lx + (S.bob.x - lx) * toBob, SEA_Y + 0.4 + pull * 1.3 + (whaleFx?.on ? whaleFx.look * 1.7 : 0) + Math.max(0, -C.pitch) * 14, lz + (S.bob.z - lz) * toBob); // 광장 카메라와 이어 붙일 때도 씀
     camera.lookAt(S.camLook);
     const roll = S.camK <= 1 ? 0.052 * S.camK : 0.052 - 0.157 * (S.camK - 1); // 0° → 3° → −6°
     // 맞추면 순간 확대(bump) · 놓치면 살짝 기울기(tilt) · 박자마다 살짝 다가가는 '두근'(11/28 멀미 때문에 약 40% 줄임)(마디 첫 박은 더 세게, 단계가 오를수록 조금 더)

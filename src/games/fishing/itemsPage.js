@@ -46,7 +46,7 @@ const floats = BOBS.map((b, i) => { const o = makeBobber(b.id); o.position.set((
 const hold = new THREE.Group(); scene.add(hold);
 const me = makeCharacter('#e0333c'); hidePaddle(me); me.setFace(makeFace('dots')); me.group.rotation.y = Math.PI; hold.add(me.group);
 const line = makeLine(); hold.add(line.line);
-const whale = makeWhaleCatch(scene), fish = makeModel('seabream'); fish.visible = false; scene.add(fish);
+const whale = makeWhaleCatch(scene, cam), fish = makeModel('seabream'); fish.visible = false; scene.add(fish);
 let rod = null, bob = null;
 function dress() {
   const kill = (g) => { g.parent?.remove(g); g.traverse((o) => { o.geometry?.dispose?.(); if (o.material && !o.isSprite) o.material.dispose(); }); };
@@ -61,7 +61,7 @@ const bobs = () => (st.view === 'all' ? floats.map((f) => f.o) : [bob]);
 const ACT = {
   pull: () => { A.want = A.want > 0.3 ? 0.08 : 0.7; ui(); },
   hit: () => { A.kick = 1; A.pv += 7; A.combo++; A.heat = Math.min(3, A.heat + 0.5); A.last = 1.6; for (const r of targets()) r.hit(true); for (const b of bobs()) b.userData.hit?.(true); if (st.view !== 'all') splash.burst(0, WY, BZ(), 12, 0.8); },
-  land: () => { if (catching()) return; if (st.view === 'all') { rack.forEach((r) => r.o.caught()); return; } A.catchT = 0; A.want = 0.7; rod.caught(); splash.burst(0, WY, BZ(), 40, 1.5); if (st.rod === 'rod_whale') whale.start(3); },
+  land: () => { if (catching()) return; if (st.view === 'all') { rack.forEach((r) => r.o.caught()); return; } A.catchT = 0; A.want = 0.7; rod.caught(); splash.burst(0, WY, BZ(), 40, 1.5); if (st.rod === 'rod_whale') whale.start({ at: new THREE.Vector3(0, WY, BZ()), dur: 1.14, fish, scale: 1.5 }); },
   tok: () => { A.dv += 3.2; for (const b of bobs()) splash.ring(b.position.x, WY, b.position.z, 0.6); },
   wig: () => { A.twitch = [0, 0.3, 0.6].map((d) => T + d); },
   real: () => { A.real = 1.6; for (const b of bobs()) splash.burst(b.position.x, WY, b.position.z, 8, 0.5); },
@@ -93,7 +93,7 @@ function step(dt) {
   if (catching()) { // 물고기가 솟아 앞으로 (session.js tickLand와 비슷한 길이)
     A.catchT += dt; const k = cl(A.catchT / 1.1, 0, 1), e = 1 - (1 - k) ** 3;
     fish.visible = true; fish.scale.setScalar(1.5); fish.position.set(-0.3 * e, WY + (1.9 - WY) * e + Math.sin(k * Math.PI) * 1.6, BZ() + (2.0 - BZ()) * e); fish.rotation.set(Math.sin(A.catchT * 25) * 0.25 * (1 - k), st.view === 'front' ? -0.4 : Math.PI / 2 + 0.5, 0);
-    whale.tick(T, dt, k, fish.position, WY, st.view === 'front' ? 0.5 : Math.PI + 0.4);
+    if (whale.on && whale.tick(T, dt, WY, k < 1 ? new THREE.Vector3(-0.3, 1.9, 2) : null)) splash.burst(0, WY, BZ(), 40, 1.5);
     if (A.catchT > 2.6) { A.catchT = -1; fish.visible = false; A.want = 0.08; whale.stop(); }
   }
   splash.update(dt);
