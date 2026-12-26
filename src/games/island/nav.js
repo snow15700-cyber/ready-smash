@@ -57,7 +57,12 @@ export function makeNav(getObs) {
       for (const [dx, dz, w] of DIR) { const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= NX || z >= NZ) continue; const n = z * NX + x; if (G[n] || seen[n] === run + 1 || (dx && dz && (G[j * NX + x] || G[z * NX + i]))) continue; const c = cost[k] + w; if (seen[n] === run && cost[n] <= c) continue; seen[n] = run; cost[n] = c; from[n] = k; push(n, c + h(n)); } }
     return null;
   };
-  const clear = (a, b) => reach(a, b) > 0.9999;
+  // 둘레 칸까지 모두 빈 칸이면 자세히 안 봄 (먼 길에서 가장 오래 걸리던 일)
+  let open = null; const wide = () => { if (open) return open; const G = map(); open = new Uint8Array(NX * NZ); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; open[k] = G[k] || G[k - 1] || G[k + 1] || G[k - NX] || G[k + NX] || G[k - NX - 1] || G[k - NX + 1] || G[k + NX - 1] || G[k + NX + 1] ? 0 : 1; } return open; };
+  const clear = (a, b) => {
+    const O = wide(), dx = b[0] - a[0], dz = b[1] - a[1], n = Math.max(1, Math.ceil(hyp(dx, dz) / 0.12)); if (solid(a[0], a[1])) return reach(a, b) > 0.9999;
+    for (let i = 1; i <= n; i++) { const x = a[0] + (dx * i) / n, z = a[1] + (dz * i) / n; if (!O[cell([x, z])] && solid(x, z)) return false; } return true;
+  };
   /* 걸어갈 길: 지나갈 점들 [..., 도착점] */
   const plan = (a, b) => {
     const ok = reachable(), bad = solid(b[0], b[1]) || !ok[cell(b)] && !ok[free(b)], end = bad ? at(free(b, ok)) : [b[0], b[1]];
@@ -68,5 +73,7 @@ export function makeNav(getObs) {
     while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 1), step = 32, k = i; while (step >= 1) { const t = Math.min(P.length - 1, j + step); if (t > j && clear(P[i], P[t])) { j = t; } else step >>= 1; if (++k > i + 200) break; } if (hyp(P[j][0] - P[i][0], P[j][1] - P[i][1]) > 0.02 || j === P.length - 1) out.push(P[j]); i = j; }
     return out;
   };
-  return { solid, clip, plan, heightAt, add(list) { extra = list; boxes = null; grid = null; land = null; }, warm() { reachable(); } };
+  return { solid, clip, plan, heightAt, add(list) { extra = list; boxes = null; grid = null; land = null; open = null; }, warm() { // 준비 화면 동안: 지도 만들기 + 먼 길 몇 번 찾아 보기 (처음 몇 번이 느려서 누를 때 툭 끊겼음, 12/26 사용자 노트북 37ms)
+    if (land) return; reachable(); const Q = [[-45, -40], [40, 25], [-45, 30], [50, -40], [-10, 28], [20, -40]]; for (let k = 0; k < 2; k++) for (let i = 0; i < Q.length; i++) plan(Q[i], Q[(i + 1) % Q.length]);
+  } };
 }
