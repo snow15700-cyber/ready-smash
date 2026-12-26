@@ -330,11 +330,11 @@ export function buildArena(id, opt = {}) {
   const f = ARENAS[id];
   if (!f) return null;
   const tb = performance.now();
-  const a = f();
+  const a = f(opt);
   const buildMs = Math.round(performance.now() - tb);
   if (opt.keepOut) clearArea(a.root, opt.keepOut);
   a.root.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = true; });
-  a.walls = measureWalls(a.root); // 경기장 거품 안 걸을 수 있는 범위 (합치기 전에)
+  a.walls ||= measureWalls(a.root); // 경기장 거품 안 걸을 수 있는 범위 (합치기 전에)
   // 움직이지 않는 것을 재질별로 합쳐 가볍게 (주소에 ?nobake=1이면 비교용으로 끔)
   if (!/[?&]nobake=1/.test(location.search)) {
     const t0 = performance.now();
