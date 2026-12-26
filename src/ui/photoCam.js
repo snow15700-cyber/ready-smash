@@ -77,7 +77,7 @@ watchCount((n) => { q('.pc-n').textContent = n ? String(n) : ''; });
 
 // 찍는 곳: { ok() 지금 찍어도 되나, no 안 될 때 안내, canvas(), start(), mode('self'|'back'), zoom(배율), hook(fn|null), end(), emote(동작) }
 const plazaAt = {
-  ok: () => !game && curScreen === 'lobby' && !fishDebug.on, // 광장에서 아무것도 안 하고 있을 때만 (경기·낚시·창이 열려 있으면 안 됨)
+  ok: () => !game && curScreen === 'lobby' && !fishDebug.on && !plazaApi.view?.riding, // 광장에서 아무것도 안 하고 있을 때만 (경기·낚시·창이 열려 있으면 안 됨)
   canvas: () => world.renderer.domElement,
   start() { ph.wasFp = !!plazaApi.view?.isFirstPerson(); },
   mode(m) {

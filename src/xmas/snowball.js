@@ -408,7 +408,7 @@ function setMode(on) {
 }
 
 // ⌨️ 광장에서도 Q = 눈싸움 (마을과 같은 키, 12/25)
-const NO_Q = '.fishing-on, .home-on, .cover-on, .bf-on, .bf-aboard, .photo-on, .trip-on, .pz-seated, .pz-bubble, .scope-on, .tt-watch, .tt-back, .intro';
+const NO_Q = '.fishing-on, .isle-ride, .home-on, .cover-on, .bf-on, .bf-aboard, .photo-on, .trip-on, .pz-seated, .pz-bubble, .scope-on, .tt-watch, .tt-back, .intro';
 addEventListener('keydown', (e) => {
   if (e.code !== 'KeyQ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !btnEl || document.body.matches(NO_Q)) return;
   const lobby = document.getElementById('lobby');

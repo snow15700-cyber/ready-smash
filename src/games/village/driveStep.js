@@ -15,9 +15,12 @@ export const TOP = CAR.max * CAR.boost; // 어떤 차든 이보다 빠를 수 �
 // 🔥 부스터 데우기: s.jet(켬) → s.j 0~1 (오래 누를수록 큼) → 지금 최고 빠르기 배수. 받는 쪽(carLink.js)도 같은 계산
 export function heatUp(s, dt, go = true) { s.j = Math.min(1, Math.max(0, (s.j || 0) + (s.jet && go ? dt / CAR.jetUp : -dt / CAR.jetDown))); return 1 + (CAR.boost - 1) * s.j; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 달리는 찻길: 마을이 기본 · 새 광장 섬 = island/roads.js. lines = 길 이름 → 점들 · half = 길 폭의 절반 · loop = 끝이 없는 고리인가
+export const VILLAGE = { nearRoad, lines: ROADS, half: () => 3, loop: () => false };
 
 /* → 연석을 받은 세기(m/초, 0 = 안 받음) — 소리·흔들림용 */
-export function driveStep(s, { gas, brk, side, off }, dt, wb, half) {
+export function driveStep(s, { gas, brk, side, off }, dt, wb, half, way = VILLAGE) {
+  const nearRoad = way.nearRoad;
   const max = CAR.max * heatUp(s, dt, !brk && !off);
   if (gas) s.v += (s.v < 0 ? CAR.brake : CAR.acc * (1.15 - (0.85 * s.v) / max)) * dt;
   else if (brk && s.v > 0) { s.v = Math.max(0, s.v - CAR.brake * dt); s.stop = 0; }
@@ -35,7 +38,7 @@ export function driveStep(s, { gas, brk, side, off }, dt, wb, half) {
   const F = [s.x + f[0] * wb, s.z + f[1] * wb], B = [s.x, s.z], go = Math.sign(s.v); let hit = false, into = 0; // into = 연석 쪽으로 파고드는 정도 (0 나란히 ~ 1 정면)
   for (const q of [F, B]) {
     const n = nearRoad(...q); if (!n) continue;
-    const n2 = nearRoad(q[0], q[1], n.id), L = 3 - half - 0.05 + clamp((7 - (n2?.d ?? 99)) / 3, 0, 1); if (n.d <= L) continue;
+    const n2 = nearRoad(q[0], q[1], n.id), L = way.half(n.id) - half - 0.05 + clamp((7 - (n2?.d ?? 99)) / 3, 0, 1); if (n.d <= L) continue;
     hit = true; into = Math.max(into, (go * (f[0] * (q[0] - n.x) + f[1] * (q[1] - n.z))) / n.d);
     const m = (n.d - L) / n.d; q[0] += (n.x - q[0]) * m; q[1] += (n.z - q[1]) * m;
   }
@@ -45,7 +48,7 @@ export function driveStep(s, { gas, brk, side, off }, dt, wb, half) {
   const was = Math.abs(s.v); into = Math.min(1, into); s.v *= Math.exp(-dt * (CAR.rub + CAR.curb * (1 - Math.sqrt(1 - into * into))));
   if (into < 0.7) s.turn *= Math.exp(-dt * 5 * into); // 비스듬히 닿으면 핸들이 살짝 풀려 연석을 따라감
   if (gas && s.v >= 0 && s.v < 2) { // 연석을 받고도 W를 누르면 차머리를 돌려 빠져나옴: 가까운 길 방향으로 · 정면이면 누른 핸들 쪽 · 길 끝(다리 차단기)이면 되돌아 나옴
-    const n = nearRoad(...F), l = ROADS[n.id], end = [l[0], l.at(-1)].some((q) => Math.hypot(q[0] - n.x, q[1] - n.z) < 0.6) && !((nearRoad(n.x, n.z, n.id)?.d ?? 99) < 3);
+    const n = nearRoad(...F), l = way.lines[n.id], end = !way.loop(n.id) && [l[0], l.at(-1)].some((q) => Math.hypot(q[0] - n.x, q[1] - n.z) < 0.6) && !((nearRoad(n.x, n.z, n.id)?.d ?? 99) < 3);
     let e;
     if (end) { const a = Math.hypot(l[0][0] - n.x, l[0][1] - n.z) < 0.6 ? l[1] : l.at(-2); e = adiff(yawOf(a[0] - n.x, a[1] - n.z), s.yaw); if (side && Math.abs(e) > 1 && Math.sign(e) !== side) e = side * (Math.PI * 2 - Math.abs(e)); }
     else { e = adiff(yawOf(n.B[0] - n.A[0], n.B[1] - n.A[1]), s.yaw); if (Math.abs(e) > Math.PI / 2) e -= Math.sign(e) * Math.PI; if (side && Math.abs(e) > 1.2 && Math.sign(e) !== side) e += side * Math.PI; }

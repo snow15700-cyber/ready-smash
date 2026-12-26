@@ -44,7 +44,7 @@ export const winFresh = (v) => { win.fresh = v; };
 // busy = 콘텐츠(낚시 등)가 화면을 맡는 중 · hideMe = 내 광장 캐릭터 숨김(보통 busy와 같음, 낚시하다 걸어서 자리 옮기는 동안만 보임) · gacha = 뽑기 기계 연출 카메라(없으면 null)
 // photo = 📸 셀카 카메라 자리(ui/photoCam.js photoFocus, 없으면 null) · cut = 콘텐츠가 잠깐 맡은 카메라(콘센트 camera(), 없으면 null)
 export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, gacha, photo, cut }) {
-  view.setInput(curScreen === 'lobby' && !busy && !cut);
+  view.setInput(curScreen === 'lobby' && (!busy || view.riding) && !cut); // 운전 중엔 화면 돌리기만 됨
   const scr = curScreen === 'dress' || curScreen === 'rank' ? curScreen : '';
   if (scr !== win.scr) {
     if (scr === 'dress') {

@@ -627,7 +627,7 @@ export function createPlazaView(world, handlers) {
     cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
     const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
     cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
-    cam.manual = true;
+    cam.manual = true; turnT = performance.now();
   }
   const up = (e) => {
     const p = ptrs.get(e.pointerId);
@@ -639,6 +639,7 @@ export function createPlazaView(world, handlers) {
   };
   // 누른 것 하기 (낚시 화면이 자기 누름을 광장에 넘길 때도 씀 — view.tap)
   const act = (h) => {
+    if (ride) return; // 🚗 운전 중엔 누르기로 걷지 않음
     if (h?.extra) h.extra.click();
     else if (h?.shop) handlers.onShop?.(h.shop);
     else if (h?.spot) handlers.onSpot?.(h.spot, h.at);
@@ -663,12 +664,12 @@ export function createPlazaView(world, handlers) {
   }, { passive: false });
 
   const bakeQ = new Set(); // 아직 조각을 안 합친 사람 (update에서 한 프레임에 한 명씩)
-  const tmpV = new THREE.Vector3();
+  const tmpV = new THREE.Vector3(), rollQ = new THREE.Quaternion();
   const viewFr = new THREE.Frustum(), projM = new THREE.Matrix4(), viewS = new THREE.Sphere(); // 화면 밖 사람 거르기 (update)
   // 경기장 거품: 탁구대 t가 세상 원점(경기 좌표)에 오도록 광장을 돌려 놓는다 (광장 배경·사람·카메라 모두)
   const frame = { on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), t: -1 };
   const toWorld = (v) => (frame.on ? v.applyMatrix4(frame.m) : v);
-  let filter = null, camOff = false, plazaBits = true, camClamp = null, inputOn = true, meHidden = false;
+  let filter = null, camOff = false, plazaBits = true, camClamp = null, inputOn = true, meHidden = false, ride = null, turnT = -9e9, rideFov = 0; // ride = 🚗 카메라가 나 대신 따라가는 차 (setRide) · turnT = 손으로 화면을 돌린 때
   // 창(랭킹·꾸미기)을 여는 동안 카메라가 날아갈 곳 (plaza.md 19장): want = { pos, look } (광장 좌표) | null.
   // p: 0 = 3인칭 카메라, 1 = 그 자리 (FOCUS_DUR초 동안 부드럽게). 날아가는 중 목표가 바뀌면(얼굴 보기 등) cur가 따라감
   // 다른 카메라(낚시 등)에서 3인칭 카메라로 돌아올 때: 그 자리에서 부드럽게 이어 감 (blendFrom)
@@ -772,6 +773,13 @@ export function createPlazaView(world, handlers) {
     setFilter(fn) { filter = fn; },
     // 관중석에 앉아 있는 동안은 카메라를 경기 쪽(관전 시점)이 정한다
     setCamOff(on) { camOff = on; },
+    // 🚗 카메라가 내 캐릭터 대신 차를 따라감 (games/island/drive.js, 새 광장 섬). r = { x, z, y, yaw, speed(0~1.3), eye(1인칭 눈 자리), roll, step() } — step = 매 프레임 카메라보다 먼저 불러 줌(여기서 setRide로 자리를 고침) · null = 끝
+    setRide(r, dist = 7.2, pitch = 0.3) {
+      if (r && !ride) { ride = { save: [cam.dist, cam.pitch] }; cam.yaw = r.yaw; if (cam.fp) cam.pitch = 0; else { cam.dist = dist; cam.pitch = pitch; } cam.shownPitch = cam.pitch; }
+      else if (!r && ride && !cam.fp) { [cam.dist, cam.pitch] = ride.save; cam.shownPitch = cam.pitch; }
+      if (r) Object.assign(ride, r); else ride = null;
+    },
+    get riding() { return !!ride; }, get fpK() { return cam.fpK; },
     // 카메라가 벽 밖으로 안 나가게: fn(나[x,z], 카메라[x,z]) → 0~1 (카메라를 나 쪽으로 당기는 비율, 광장 좌표). null이면 그대로
     setCamClamp(fn) { camClamp = fn; },
     // 🪧 콘텐츠가 만든 떠 있는 판도 탁구대 판처럼 (가까우면 흐리게·거품 안에서 숨김). off() = true면 숨김
@@ -911,7 +919,10 @@ export function createPlazaView(world, handlers) {
         me.fpFade = false;
         me.c.setOpacity(1, 1);
       }
-      if (!cam.init) { cam.yaw = me.yaw; }
+      ride?.step?.(); // 차를 먼저 옮기고 카메라를 놓음 (한 장면씩 밀리면 1인칭이 떨림)
+      const at = ride ? [ride.x, ride.z] : me.disp; // 카메라가 따라가는 자리 (보통 나, 운전 중엔 차)
+      if (ride) { if (!ptrs.size && performance.now() - turnT > 900) { const d = Math.atan2(Math.sin(ride.yaw - cam.yaw), Math.cos(ride.yaw - cam.yaw)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * ride.speed))); } } // 차 뒤로 (끌어서 돌리면 잠깐 그대로, 마을과 같음)
+      else if (!cam.init) { cam.yaw = me.yaw; }
       else if (!cam.manual && !focus.want && focus.p <= 0 && !cam.fp) {
         if (meMoving || me.face != null) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로
           let d = me.yaw - cam.yaw;
@@ -920,27 +931,27 @@ export function createPlazaView(world, handlers) {
         }
       }
       // 1인칭에서 가만히 서 있을 때는 내 캐릭터도 시선 방향을 따라감 (3인칭 복귀 시 자연스럽게)
-      if (cam.fp && !meMoving && !me.prop?.sitK && me.face == null) {
+      if (!ride && cam.fp && !meMoving && !me.prop?.sitK && me.face == null) {
         let d = cam.yaw - me.yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         me.yaw += d * (1 - Math.exp(-dt * 10));
         me.c.group.rotation.y = me.yaw;
       }
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); // 카메라가 보는 방향
-      const floorY = PLAZA.heightAt?.(me.disp[0], me.disp[1]) || 0;
+      const floorY = ride ? ride.y : PLAZA.heightAt?.(at[0], at[1]) || 0;
       const lookY = CAM.lookY + floorY;
-      const tpLook = tmpV.set(me.disp[0] + fx * 1.2, lookY, me.disp[1] + fz * 1.2);
+      const tpLook = tmpV.set(at[0] + fx * (ride ? 0.6 : 1.2), lookY, at[1] + fz * (ride ? 0.6 : 1.2));
       // 낚시 판·계단처럼 광장보다 낮은 곳: 나 → 카메라 사이를 절벽·데크(난간)가 실제로 가릴 때만 그만큼 위로 들어 올림 (fishing.md 12장)
       const tpDist = cam.fp && me.emo ? Math.min(cam.savedDist || 5.2, 5.4) : cam.dist;
       let pitch = cam.fpK > 0.5 ? cam.pitch : Math.max(CAM.minPitch, cam.pitch);
       // 새 광장 섬: 물가 내리막·언덕이 많아 땅에 실제로 파묻힐 때만 (난간 높이만큼 미리 들지 않음) — 선착장·항구 위는 옛 방식
-      const deck = !PLAZA.nav || me.disp[1] > CLIFF.face, gap = deck ? 1.7 : 0.4;
+      const deck = !PLAZA.nav || at[1] > CLIFF.face, gap = deck ? 1.7 : 0.4;
       if ((floorY < -0.5 || !deck) && cam.fpK < 0.8) {
         const H = PLAZA.heightAt || (() => 0);
         const blocked = (p) => { // 높은 땅(내 바닥 +0.5m 위) 윗면 +1.7m(데크 난간·풀숲) 아래를 지나면 가림
           const c = Math.cos(p) * tpDist, sy = Math.sin(p) * tpDist;
           for (let i = 2; i <= 16; i++) {
-            const f = i / 16, x = me.disp[0] - fx * c * f, z = me.disp[1] - fz * c * f, g = H(x, z);
+            const f = i / 16, x = at[0] - fx * c * f, z = at[1] - fz * c * f, g = H(x, z);
             if (g > floorY + 0.5 && lookY + sy * f < g + gap) return true;
             if ((PLAZA.camTrees || []).some((t) => Math.hypot(x - t[0], z - t[1]) < t[2] && lookY + sy * f < t[3])) return true; // 절벽 끝 나무 (⚓ 항구 뒤)
           }
@@ -950,35 +961,35 @@ export function createPlazaView(world, handlers) {
       }
       cam.shownPitch = pitch; // 오른쪽 끌기는 화면에 보이는 각도에서 출발 (안 움직이는 구간 없게)
       const h = Math.cos(pitch) * tpDist;
-      let px = me.disp[0] - fx * h, pz = me.disp[1] - fz * h;
+      let px = at[0] - fx * h, pz = at[1] - fz * h;
       let py = lookY + Math.sin(pitch) * tpDist;
-      if (camClamp) { const k = camClamp(me.disp, [px, pz]); px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k); }
+      if (camClamp) { const k = camClamp(at, [px, pz]); px = at[0] + (px - at[0]) * k; pz = at[1] + (pz - at[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k); }
       // 카메라가 건물(가게·본관 기둥·유리 막대·빵집 등) 안으로 들어가지 않게: 들어가면 내 쪽으로 당긴다
       if (cam.fpK < 0.95) {
         let k = 1;
         const inCam = (x, y, z) => camObs.some((o) => (y >= (o.y0 ?? -1) && y <= (o.y1 ?? 9)) && insideOb(o, [x, z], 0.4));
-        if (!camObs.some((o) => insideOb(o, me.disp, 0.4) && (o.y0 ?? -1) < 1.5)) {
-          if (PLAZA.nav) for (let i = 1; i <= 24; i++) { const f = i / 24; if (inCam(me.disp[0] + (px - me.disp[0]) * f, lookY + (py - lookY) * f, me.disp[1] + (pz - me.disp[1]) * f)) { k = Math.max(0.2, (i - 1) / 24); break; } } // 새 광장 섬: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김 (가게가 길 바로 옆)
-          for (let i = 0; i < 14 && inCam(me.disp[0] + (px - me.disp[0]) * k, lookY + (py - lookY) * k, me.disp[1] + (pz - me.disp[1]) * k); i++) k *= 0.82;
+        if (!camObs.some((o) => insideOb(o, at, 0.4) && (o.y0 ?? -1) < 1.5)) {
+          if (PLAZA.nav) for (let i = 1; i <= 24; i++) { const f = i / 24; if (inCam(at[0] + (px - at[0]) * f, lookY + (py - lookY) * f, at[1] + (pz - at[1]) * f)) { k = Math.max(0.2, (i - 1) / 24); break; } } // 새 광장 섬: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김 (가게가 길 바로 옆)
+          for (let i = 0; i < 14 && inCam(at[0] + (px - at[0]) * k, lookY + (py - lookY) * k, at[1] + (pz - at[1]) * k); i++) k *= 0.82;
         }
-        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(PLAZA.nav ? 0.12 : 0.8, k);
+        px = at[0] + (px - at[0]) * k; pz = at[1] + (pz - at[1]) * k; py = lookY + (py - lookY) * Math.max(PLAZA.nav ? 0.12 : 0.8, k);
       }
       // 1인칭 눈 위치 & 시선 (벤치에 앉았으면 앉은 눈높이, 걸을 때는 아주 약한 걷기 리듬)
       const sitK = me.prop?.sitK || 0;
       const sitEyeY = me.prop?.seatY != null ? me.prop.seatY + 1.02 : floorY + CAM.fpEyeY;
       const bobY = meMoving ? Math.abs(Math.sin(me.phase)) * 0.035 * fpE : 0;
-      const eyeY = (floorY + CAM.fpEyeY) * (1 - sitK) + sitEyeY * sitK + bobY;
+      const eyeY = ride ? ride.eye.y : (floorY + CAM.fpEyeY) * (1 - sitK) + sitEyeY * sitK + bobY, ex = ride ? ride.eye.x : at[0], ez = ride ? ride.eye.z : at[1];
       const fpPitch = clampN(cam.pitch, CAM.fpMinPitch, CAM.fpMaxPitch);
       const cp = Math.cos(fpPitch), sp = Math.sin(fpPitch);
-      const fpLx = me.disp[0] + fx * cp * 8, fpLy = eyeY - sp * 8, fpLz = me.disp[1] + fz * cp * 8;
+      const fpLx = ex + fx * cp * 8, fpLy = eyeY - sp * 8, fpLz = ez + fz * cp * 8;
       // 3인칭 ↔ 1인칭 부드럽게 섞기
-      px += (me.disp[0] - px) * fpE;
+      px += (ex - px) * fpE;
       py += (eyeY - py) * fpE;
-      pz += (me.disp[1] - pz) * fpE;
+      pz += (ez - pz) * fpE;
       const lx = tpLook.x + (fpLx - tpLook.x) * fpE;
       const ly = tpLook.y + (fpLy - tpLook.y) * fpE;
       const lz = tpLook.z + (fpLz - tpLook.z) * fpE;
-      const rate = cam.fpK > 0.8 ? 24 : 9;
+      const rate = cam.fpK > 0.8 ? (ride ? 1e6 : 24) : ride ? 10 : 9;
       const k = cam.init ? 1 - Math.exp(-dt * rate) : 1;
       cam.pos.lerp(tmpV.set(px, py, pz), cam.init ? k : 1);
       if (!cam.init) cam.pos.set(px, py, pz);
@@ -995,9 +1006,11 @@ export function createPlazaView(world, handlers) {
       // 세로로 긴 화면(휴대폰)은 가게 3개가 다 들어오게, 1인칭은 바닥·풍경이 시원하게 보이도록 화각을 살짝 넓힌다
       const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / world.camera.aspect) * 180) / Math.PI));
       let fov = baseFov + (Math.max(baseFov, CAM.fpFov) - baseFov) * fpE * (1 - fk);
+      rideFov = ride ? rideFov + (ride.speed * 0.8 - rideFov) * (1 - Math.exp(-dt * 4)) : 0; fov += rideFov * 12; // 🚗 빠를수록 넓게
       if (zoomK > 1.001) fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / zoomK) * 180) / Math.PI; // 📸 망원 줌
       if (Math.abs(world.camera.fov - fov) > 0.01) { world.camera.fov = fov; world.camera.updateProjectionMatrix(); }
       world.camera.lookAt(lastLook.copy(toWorld(tmpV.copy(cam.look).lerp(focus.cur.look, fk))));
+      if (ride?.roll && fpE > 0.5) world.camera.quaternion.premultiply(rollQ.setFromAxisAngle(tmpV.set(Math.sin(ride.yaw), 0, Math.cos(ride.yaw)), ride.roll)); // 🛹 1인칭: 차와 같이 한 바퀴
       if (blend.t < 1) {
         blend.t = Math.min(1, blend.t + dt / blend.dur);
         const e = easeInOut(blend.t);

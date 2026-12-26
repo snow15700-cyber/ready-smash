@@ -26,6 +26,11 @@
 - **카메라**: 섬에서는 땅에 실제로 파묻힐 때만 들어 올림(선착장·항구 위는 옛 방식 = 난간 높이만큼 미리 듦). **물가 돌벽 틈**: 땅 그물이 네모 칸이라 둥근 물가에 세모 틈이 생김 → `land.js cliffs`의 안쪽 띠가 막음.
 - **겨울 불빛 `lights.js`**(1월 말까지, `SEASON_WINTER`): 모양은 옛 광장 코드 그대로(`plazaDecor`·`photoSpots`·`trailDeco`가 자리를 넘겨받음). 줄전구 = 트리 광장 둘레 8각(가로등 4 + 가는 기둥 4) + 안쪽 바다 둘레 가로등 사이(어귀는 비움) · 터널 = 본관 앞 돌계단 위 → 연못 정원 가는 새 길(`layouts.js` `tunnel`, 길은 계절이 끝나도 남음) · 랜턴 = 사람 길 양옆 3.5m마다. 'Merry Christmas' 글자는 안 옮김.
 - **카메라와 건물**: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김(`plazaView.js`, 새 섬만).
+- 🚗 **섬 드라이브**(12/26 1단계, `drive.js`·`plazaRide.js`): 전시대 창 [섬 드라이브] → 차가 저절로 외곽 찻길까지 나감 → 직접 운전. 느낌은 겨울 마을과 같은 코드(`driveStep.js`에 길 정보 `WAY`만 바꿔 넘김) — W·S·A·D, F 타고 내리기, Space 빵빵(10강부터 점프, 빵빵은 B), Shift 부스터, **H 알아서 한 바퀴**(약 50초, `roads.js createTour`). 찻길 밖으로는 안 나감. 내리면 그 자리에 세워 두고 F로 다시 탐, 전시대 창을 열면 차가 되돌아옴.
+  - 카메라는 `plazaView.js setRide(차 자리)`로 나 대신 차를 따라감(1인칭도 됨). 운전 중엔 바닥을 눌러도 안 걸음, 눈싸움·사진·감정표현 못 함. 빠른 매치 등이 부르면 차는 전시대로.
+  - **보기용 차 `traffic.js`**: 앞에 사람·차가 있으면 섬, 2초쯤 안 비키면 천천히 비켜 감(맞은편 차가 오면 기다림). 내 화면에서만 굴러감(소식 0건).
+  - 사람을 치면 넘어졌다 일어나는데 **아직 내 화면에서만** 보임. 남에게는 상태 칸 `dv`(운전 중 = 캐릭터 숨김, 사람 목록 '차로 섬을 도는 중')만.
+  - 점검 `node src/games/island/checkRide.mjs`(찻길 안인지·한 바퀴·비켜 가기). `driveStep.js`를 고치면 마을 것(`village/checkDrive.mjs`)도 같이.
 - 낚시 자리는 서버 숫자와 묶임(`154_fish_harbor.sql` = `src/games/fishing/rules.js`) → 가로 자리가 그대로라 SQL은 안 바꿈.
 
 ## 3. 파일 (`src/games/island/`)
@@ -38,13 +43,14 @@
 | `land.js`·`things.js`·`cars.js`·`build.js` | 땅·절벽 / 돌계단·다리·난간 / 찻길 도는 차 / 다 모으기·나무·가로등 |
 | `real.js`·`snowMap.js` | 지금 게임의 진짜 건물을 불러와 세움 / 지붕 눈 |
 | `lights.js` | 겨울 줄전구·빛 터널·랜턴 |
+| `roads.js`·`traffic.js`·`drive.js`·`plazaRide.js` | 찻길 지도·알아서 한 바퀴 / 보기용 차 규칙 / 내 차 운전 / 광장에 붙이기(안내줄 모양 `styles/quietDrive.css`) |
 | `campus.js` | 실제 광장으로 짓기(`arena-plaza.js`가 `buildCampus` 대신 부름) |
 | `mockPage.js` | 시안 페이지. 주소 `?v=all·top·plaza·sea·west·drive·walk&time=day·dusk·night&season=winter·green&label=1` |
 
 ## 4. 남은 일 (단계마다 멈추고 사용자 테스트, 단계 하나 = 새 대화)
 1. **사용자 테스트**(`?isle=1`): 걷기 · 가게 · 탁구대 · 낚시 · 배 · 마을 가기 · 사진.
 2. ✅ 광장에 숨어 있는 것들 새 자리 → `npc.md` 4장(사용자 테스트 전). ✅ 겨울 불빛 장식도 옮김(12/26 사용자 '줄전구 장식 옮기기', 테스트 전).
-3. 외곽 찻길에서 **차 직접 몰기**(`village/plazaDrive.js` 이어 쓰기, 사람과 부딪힘·횡단보도).
+3. 섬 드라이브: ✅ 1단계 혼자 운전(사용자 테스트 전) → **2단계 남에게 보이기**(`village/carLink.js`·`otherCars.js`를 섬 길로, 사람 부딪힘 알리기 `ch`) · 친구 태우기 · 다리로 몰고 가면 겨울 마을로.
 4. 먼 그림(`plaza-far-pic.cjs`)·접속 화면 그림(`entry-pics.cjs`) 다시 찍기 · 노트북에서 렉 재기 · 휴대폰.
 5. **켜기**: `ISLE_DEFAULT = true` + 옛 광장 코드 정리(`campusBuild.js`·`campusIsland.js`·`campusTrail.js`…) + `updates.js` 소식.
 6. 켠 뒤 `graphics.md` 광장 그늘·재질.

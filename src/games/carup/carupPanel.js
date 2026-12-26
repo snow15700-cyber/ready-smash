@@ -10,7 +10,7 @@ const TIER_NAME = (lv) => (lv >= 11 ? '백금' : lv >= 8 ? '금' : lv >= 5 ? '�
 const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
 const fit = (el) => { const f = () => el.style.setProperty('--cu-s', Math.max(0.68, Math.min(1.25, innerWidth / 1600, innerHeight / 900)).toFixed(3)); f(); addEventListener('resize', f); };
 
-// ── 고르는 창: 내 차 고르기(타고 다닐 차 = 전시대에 서는 차) + [차 강화하기] / [겨울 마을 출발]
+// ── 고르는 창: 내 차 고르기(타고 다닐 차 = 전시대에 서는 차) + [차 강화하기] / [섬 드라이브](새 광장 섬만, on.ride) / [겨울 마을 출발]
 //  on = { up, go, x, car(차) } · render({ guest, car(지금 내 차), cars: [{ id, lv, dented, own }]|null, fail })
 let choice = null;
 export const choiceOpen = () => !!choice;
@@ -31,6 +31,7 @@ export function openChoice(on) {
       ${s.cars ? `<div class="cu-cars" role="radiogroup" aria-label="내 차">${s.cars.map((c) => `<button type="button" role="radio" data-car="${c.id}" aria-checked="${c.id === s.car}" class="${c.id === s.car ? 'on' : ''}${c.own ? '' : ' lock'}${c.dented ? ' dent' : ''}"><span>${SHORT_NAME[c.id]}</span><b>${!c.own ? '잠김' : c.lv ? `${c.lv}강` : '강화 없음'}</b></button>`).join('')}</div>
       <p class="cu-dim">${mine && !mine.lv ? '눈썰매는 타고 다닐 수만 있고 강화는 안 돼요.' : '잠긴 차는 09시 차고 뽑기에서 얻어요.'}</p>` : `<p class="cu-dim">${s.fail ? '내 차를 불러오지 못했어요. 창을 닫고 다시 눌러 주세요.' : '내 차를 불러오는 중…'}</p>`}`}
       <button type="button" class="${s.guest ? 'cu-rim' : 'cu-main'}" data-do="up"${s.guest ? ' disabled' : ''}>차 강화하기</button>
+      ${on.ride ? '<button type="button" class="cu-rim" data-do="ride">섬 드라이브</button>' : ''}
       <button type="button" class="${s.guest ? 'cu-main' : 'cu-rim'}" data-do="go">겨울 마을 출발</button>
       <button type="button" class="cu-text" data-do="x">닫기</button>`;
     if (at) el.querySelector(`[data-car="${at}"]`)?.focus({ preventScroll: true }); else if (first) el.querySelector('.cu-main')?.focus({ preventScroll: true });

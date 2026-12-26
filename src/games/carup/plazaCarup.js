@@ -11,6 +11,7 @@ import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js'
 import { gotAch } from '../../ui/titles.js';
 import { world } from '../../ui/state.js';
 import { HOME_CARS } from '../home/homeCars.js';
+import { ISLE } from '../island/flag.js';
 import { PARK_K } from '../village/carMesh.js';
 import { farGate } from '../village/farVillage.js';
 import { closeChoice, createPanel, openChoice, SHORT_NAME } from './carupPanel.js';
@@ -113,9 +114,10 @@ const drawChoice = () => { if (open === 'choice') paint?.({ guest: !account.logg
 export function openShowChoice(go) { // 전시대를 누름 (plazaHome.js spots.garage) → 카메라가 전시대 앞으로 + 고르는 창
   const view = plazaApi.view; if (open || plazaApi.busy?.() || plazaApi.seat?.()) return;
   if (!P) build();
+  const isle = ISLE ? addon('iride') : null; isle?.stow(); isle?.prep(); // 섬 어딘가에 세워 둔 차는 전시대로
   initAudio(); playUI('click'); open = 'choice'; failed = false; document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
   const cam = world.camera; P.shot = { t: 0, pos: cam.position.clone(), look: view.camLook(), fov: cam.fov }; view.setCamOff(true);
-  paint = openChoice({ up: openUp, car: pickCar, x: () => { playUI('click'); shut(); }, go: () => { playUI('click'); shut(); setTimeout(() => { if (!open && !plazaApi.busy?.()) go(); }, 700); } }); // 카메라가 내게 돌아온 뒤 출발 (떠나는 장면이 그 자리에서 이어짐)
+  paint = openChoice({ up: openUp, car: pickCar, x: () => { playUI('click'); shut(); }, go: () => { playUI('click'); shut(); setTimeout(() => { if (!open && !plazaApi.busy?.()) go(); }, 700); }, ride: isle && (() => { playUI('click'); shut(); setTimeout(() => { if (!open) isle.go(); }, 500); }) }); // 카메라가 내게 돌아온 뒤 출발 (떠나는 장면이 그 자리에서 이어짐)
   drawChoice(); if (!account.loggedIn) return;
   loadMe(); Promise.all([account.home ? 0 : loadHome(), account.cmSave ? 0 : commuteMe()]).then(() => { if (!account.home || !account.cmSave) failed = true; }).catch(() => { failed = true; }).finally(drawChoice);
 }
