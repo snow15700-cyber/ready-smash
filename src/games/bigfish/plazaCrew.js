@@ -481,7 +481,7 @@ function drawPanel(list) {
       + `</div>`;
   };
   const tip = amCap
-    ? (n < 2 ? '2명 이상 모이면 출항! 친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요' : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
+    ? (n < 2 ? '2명 이상 모이면 출항! ' + (IS_MOBILE && quiet() ? '친구를 불러 보세요' : '친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요') : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
     : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
   const acts = amCap
     ? `<button type="button" class="bf-btn go${n >= 2 ? ' glow' : ''}" data-k="go" ${n < 2 ? 'disabled' : ''}>${n >= 2 ? '⛵ 지금 출항!' : '⛵ 출항 (1명 더)'}</button>`
@@ -497,7 +497,7 @@ function drawPanel(list) {
     + `<div class="bf-tip">${tip}${account.loggedIn ? '' : '<div><span class="bf-guest">손님은 업적을 못 받아요</span></div>'}</div>`
     + `<div class="bf-acts">${acts}</div>`
     + `</div><div class="bf-perf"></div>`;
-  p.innerHTML = document.documentElement.classList.contains('quiet-hud') ? html.replace(/\p{Extended_Pictographic}\uFE0F? ?/gu, '') : html; // 🌙 조용한 창은 그림 글자 없이
+  p.innerHTML = quiet() ? html.replace(/\p{Extended_Pictographic}\uFE0F? ?/gu, '') : html; // 🌙 조용한 창은 그림 글자 없이
 }
 
 // ── ⛵ 출항: 선장 → 광장 소식 (방 코드 + 선원 id) → 선원마다 launch
@@ -635,7 +635,7 @@ function launch(code, host, n) {
   block(true, 'wait');
 }
 // 🔍 광장 주소의 ?ui= (화면 크기 비교)를 대어잡이 화면에도 넘김
-const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); if (!quiet()) q.set('hud', 'old'); return q; }; // 🌙 조용한 모양도 광장과 똑같이 (휴대폰·?hud=old = 예전 모양)
+const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); if (!quiet()) q.set('hud', 'old'); return q; }; // 🌙 조용한 모양도 광장과 똑같이 (?hud=old = 예전 모양)
 function launchRejoin(v) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);

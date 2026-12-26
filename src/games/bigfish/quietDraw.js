@@ -56,6 +56,19 @@ export function hintBand(g, txt, px, W, dots) {
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = Q.ink; g.fillText(t, -tw / 2 + rw, 1);
 }
 
+// 📱 폭을 넘는 글은 그만큼만 작게 (긴 막 제목·외침)
+export const fitPx = (g, t, font, px, w) => { g.font = font(px); const tw = g.measureText(plain(t)).width; return tw > w ? Math.floor(px * w / tw * 10) / 10 : px; };
+// 📱 설명 띠: 화면 폭 가득, 길면 두 줄로 (글자를 줄이지 않음)
+export function hintBandM(g, txt, px, W, dots) {
+  const t = plain(txt).replace(/\s+([.,!?])/g, '$1'); let ring = null; for (const [e, c] of dots) if (txt.startsWith(e)) ring = c;
+  g.font = PRE(600, px); const rw = ring ? px * 1.35 : 0, max = W - 32 - rw, ws = t.split(' '), wd = (a) => g.measureText(a).width; let lines = [t];
+  if (wd(t) > max) { let best = null; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(wd(a), wd(b)) - (/[—→!)·]$/.test(a) ? px * 2 : 0); if (!best || m < best.m) best = { m, l: [a, b] }; } if (best) lines = best.l; }
+  const lh = px * 1.45, h = lh * lines.length + px * 0.9, bw = Math.min(W, Math.max(...lines.map(wd)) + rw + px * 7), k = Math.min(1, max / Math.max(...lines.map(wd)));
+  const lg = g.createLinearGradient(-bw / 2, 0, bw / 2, 0); for (const [p, a] of [[0, 0], [0.12, 0.84], [0.88, 0.84], [1, 0]]) lg.addColorStop(p, `rgba(30,24,45,${a})`);
+  g.fillStyle = lg; g.fillRect(-bw / 2, -h / 2, bw, h); g.scale(k, k); g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => { const y = (i - (lines.length - 1) / 2) * lh, tw = wd(l), r = i ? 0 : rw; if (r) { g.lineWidth = px * 0.16; g.strokeStyle = ring; g.beginPath(); g.arc(-(tw + r) / 2 + px * 0.45, y, px * 0.38, 0, 7); g.stroke(); } g.fillStyle = Q.ink; g.fillText(l, r / 2, y + 1); });
+}
+
 export function fishMark(g, x, y, s, col) { // 물고기 그림자 하나 (오른쪽 = 수면으로 감)
   g.save(); g.translate(x, y); g.scale(-s, s); g.fillStyle = col; g.strokeStyle = 'rgba(30,20,40,.85)'; g.lineWidth = 3; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(-13, 0); g.bezierCurveTo(-7, -9, 4, -8, 8, -1.5); g.lineTo(15, -7); g.lineTo(13, 0); g.lineTo(15, 7); g.lineTo(8, 1.5); g.bezierCurveTo(4, 8, -7, 9, -13, 0); g.closePath(); g.stroke(); g.fill(); g.restore();
