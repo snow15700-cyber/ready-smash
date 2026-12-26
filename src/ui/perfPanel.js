@@ -176,7 +176,7 @@ export function createPerfPanel(world) {
   watch('long-animation-frame', (e) => {
     const top = e.scripts.filter((x) => !/FrameRequest/.test(x.invoker)).sort((a, b) => b.duration - a.duration)[0];
     if (!top || top.duration < 15) return;
-    for (const s of spikes) if (over(s, e)) s.task = { name: `${top.invoker} ${top.sourceFunctionName || ''}`.trim().slice(0, 90), ms: top.duration };
+    for (const s of spikes) if (over(s, e)) s.task = { name: `${top.invoker} ${top.sourceFunctionName || ''} ${(top.sourceURL || '').split(/[?#]/)[0].split('/').slice(-2).join('/')}`.replace(/\s+/g, ' ').trim().slice(0, 120), ms: top.duration };
   });
   const stall = createStall();
   const stallOf = (s) => stall(s.t - s.ms, s.t);

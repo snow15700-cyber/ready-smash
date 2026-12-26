@@ -11,7 +11,7 @@ import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
 import { clearGrade, keepGrade, mixGrade } from '../plazaGrade.js';
-import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
+import { WAVE_DUR, applyWave, armWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
 import { look as plazaLookLevel, lite, pxRatio } from '../plazaLook.js';
 import { createWaveSnap } from '../waveSnap.js';
 import { pnow, plap, pmark } from '../perfProbe.js';
@@ -332,8 +332,8 @@ function onMsg(m) {
 
 // ───── 물결 (광장 ↔ 경기장) ─────
 let pw = null, aw = null, awRoot = null;
-function prep(plaza = true) {
-  if (plaza && !liteWave()) pw = prepWave(world.plaza.root); // 가벼운 물결은 광장 재질을 안 바꿈 (광장은 사진으로)
+function prep(plaza = true, arm = true) {
+  if (plaza && !liteWave()) { pw = prepWave(world.plaza.root, [], true); if (arm) armWave(pw, true); } // 가벼운 물결은 광장 재질을 안 바꿈 (광장은 사진으로)
   if (awRoot !== world.arena.root) { awRoot = world.arena.root; aw = prepWave(awRoot); }
 }
 // 경기 시작 전 미리 준비 (12/2): 물결은 처음 한 번 광장·배경 재질을 물결용으로 바꾸는데(prepWave), 그 새 재질의 그림 준비(셰이더)가
@@ -341,6 +341,9 @@ function prep(plaza = true) {
 // 12/13 (optimization.md 9번): 광장이 보이는 채로 광장 재질을 바꾸면 다음 프레임에 셰이더 45개를 그 자리에서 만들어 0.8초 멈췄다 →
 // 세 단계로 나눔 (부를 때마다 한 단계, 여러 프레임에 걸쳐): ① 바꿀 재질의 복사본으로 셰이더를 뒤에서 만들기(compileAsync, 끝날 때까지 기다림)
 // ② 진짜 재질 바꾸기(이미 만든 셰이더를 다시 씀) ③ 경기 배경 그림 올리기·셰이더 주문(scene.js warmArena). 덜 끝났는데 경기가 시작되면 예전처럼 그때 준비
+// 광장 물결 셰이더는 경기가 가까울 때만 켬 (12/26): 늘 켜 두면 광장이 그래픽 카드에 무거움. plaza.js가 매 프레임 부름, on = 김제빵 6m 안·대기실·준비물 가방
+const ARM_N = 10;
+export function waveArm(on) { if (pw && !liteWave()) armWave(pw, on || mw.on || bub.phase !== 'off', ARM_N); }
 let warmedRoot = null, plazaShaders = 'no', prepRoot = null, arenaWarm = null, restWarm = null, snapWarm = false;
 export function warmWave() {
   if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
@@ -366,13 +369,14 @@ export function warmWave() {
     return;
   }
   if (prepRoot !== world.arena.root) { // ②
-    prep();
+    prep(true, false);
     resetWave();
     prepRoot = world.arena.root;
     pmark('경기 준비② 물결 재질 바꿈');
     plap('경기 배경 미리 준비 ② 물결 재질 바꾸기', t);
     return;
   }
+  if (pw && !liteWave() && !armWave(pw, true, ARM_N)) return; // ②-1 물결 셰이더를 몇 개씩 켬 (③④가 켜진 상태로 준비하게)
   if (arenaWarm !== world.arena.root) { // ③
     if (world.warmArena()) { arenaWarm = world.arena.root; pmark('경기 준비③ 배경 셰이더 주문'); }
     plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
