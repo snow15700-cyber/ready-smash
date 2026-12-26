@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeded } from '../../arena-kit.js';
 import { SK } from './skin.js';
+import { LOOK2, ROOF } from './shops2.js';
 
 const { sin, cos, PI, hypot, max, min, round, floor } = Math;
 
@@ -36,8 +37,18 @@ function puff(x, y, z, r, h, seed, seg = 9, tent = false) {
 }
 // 2층 가게(campusShops.js shell)의 숫자: 받침 .3 + 1층 2.65 + 띠 .36 + 2층 1.8, 지붕 난간 윗면 = 5.55
 const SHELL = () => [ring(2.83, 2.23, 5.54, { inn: 0.17, out: 0.19, h: 0.2, drop: 0.2, seed: 1 }), ring(2.86, 2.26, 3.3, { inn: 0.08, out: 0.09, h: 0.07, drop: 0.05, seed: 4 })];
+/* 뾰족 지붕을 덮은 두툼한 눈 이불 (shops2.js ROOF 숫자). 아래 끝은 물결치고 처마 기와가 조금 드러남 */
+function quilt([ye, yr, ox, oz], X0, Z0, show = 0.42) {
+  const X = X0 + ox + 0.1, Z = Z0 + oz, sl = (yr - ye) / Z, NX = 40, NZ = 36, pos = [], idx = [];
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const u = (i / NX) * 2 - 1, v = (j / NZ) * 2 - 1, a = v < 0 ? 1.7 : 0.4, zs = Z - show * (0.55 + 0.45 * wob(u * X * 1.5 + a, 2 + a)) + 0.02, e = max(Math.abs(u), Math.abs(v)), rd = max(0, 1 - e ** 9) ** 0.45, x = u * X, z = v * zs;
+    const y = yr + 0.1 - (Math.sqrt(z * z + 0.05) - 0.2) * sl + (0.24 + 0.05 * sin(x * 2.3 + z * 1.7) + 0.03 * sin(x * 5.1 - z * 3)) * rd - (e > 0.985 ? 0.1 : 0); pos.push(x, y, z);
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const p = j * (NX + 1) + i, q = p + NX + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 const SNOW = {
-  gacha: SHELL, closet: SHELL, fame: SHELL, bakery: SHELL,
+  gacha: () => (LOOK2 ? [quilt(ROOF[LOOK2], 2.8, 2.2), ring(2.86, 2.26, 3.3, { inn: 0.08, out: 0.09, h: 0.07, drop: 0.05, seed: 4 })] : SHELL()), closet: SHELL, fame: SHELL, bakery: SHELL,
   realestate: () => [line(-2.7, 2.7, 2.84, 2.1, 1, { inn: 0.42, out: 0.2, h: 0.16, drop: 0.2, seed: 2 }), line(-2.7, 2.7, 2.84, -2.1, -1, { inn: 0.42, out: 0.2, h: 0.16, drop: 0.2, seed: 3 }), line(-2.68, 2.68, 4.93, 0, 1, { inn: 0.3, out: 0.3, h: 0.17, drop: 0.16, seed: 5 })],
   furniture: () => [line(-3.7, 3.7, 3.08, 2.56, 1, { inn: 0.42, out: 0.2, h: 0.16, drop: 0.2, seed: 6 }), line(-3.7, 3.7, 3.08, -2.56, -1, { inn: 0.42, out: 0.2, h: 0.16, drop: 0.2, seed: 7 }), line(-3.75, 3.75, 4.8, 0, 1, { inn: 0.3, out: 0.3, h: 0.17, drop: 0.16, seed: 8 })],
 };

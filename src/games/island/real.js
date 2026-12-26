@@ -23,6 +23,7 @@ import { ISLE_SNOW } from './snowMap.js';
 import { SEA } from './layouts.js';
 import { SKIN } from './skin.js';
 import { shopRooms } from './shopDeco.js';
+import { LOOK2, gacha2 } from './shops2.js';
 
 // 바닥 반 크기 [x, z] (나무·가로등·걷기가 피하는 자리) · tall = 이름표 높이 · shop = 앞을 나무로 안 가림
 export const REAL = {
@@ -32,7 +33,7 @@ export const REAL = {
 };
 const at0 = (o, x, y, z) => { const g = new THREE.Group(); o.position.set(-x, -y, -z); g.add(o); return g; }; // 제 자리를 스스로 잡는 모형을 가운데로
 const MAKE = {
-  gacha: gachaShop, closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), board: () => board(), fishBoard: () => board(FISH_NOTES), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
+  gacha: (r) => (LOOK2 ? gacha2(r) : gachaShop(r)), closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), board: () => board(), fishBoard: () => board(FISH_NOTES), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
   museum: (r, anim) => { const h = stackHouse({ bake: false }); h.group.add(yard({ bake: false })); anim.push(h.tick); return h.group; },
   parking: () => { const g = buildParkingLot(); g.position.set(0, 0, 0); g.rotation.y = 0; return g; },
   carshow: () => { const t = new THREE.Group(), F = ISLAND_SHOW.floor; buildShowPads(t); const g = at0(t, (F[0] + F[1]) / 2, 0, (F[2] + F[3]) / 2), q = new THREE.Group(); g.rotation.y = -Math.PI / 2; q.add(g); return q; }, // 앞 = +x → +z로
