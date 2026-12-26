@@ -22,8 +22,9 @@ void main(){ float n = 4., f = 1.; // 가장 가까운 곳 것 (두 웅덩이가
 
 // 공이 닿을 4곳 + 내 자리: 화면 안에 보이고 서로 떨어진 것부터
 export function pickSpots({ items, cats, me, camera, inside }) {
+  const tall = camera.aspect < 1, sx = tall ? 0.7 : 0.86, sy = tall ? -0.5 : -0.72; // 📱 세로: 길쭉한 폰은 양옆이 잘리고, 아래는 제목이 덮음
   const v = new THREE.Vector3(), scr = (x, y, z) => { v.set(x, y, z).project(camera); return [v.x, v.y]; };
-  const see = ([a, b]) => Math.abs(a) < 0.86 && b > -0.72 && b < 0.86, far = (p, L, d) => L.every((q) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 0.6) > d);
+  const see = ([a, b]) => Math.abs(a) < sx && b > sy && b < 0.86, far = (p, L, d) => L.every((q) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 0.6) > d);
   const S = [], used = [scr(...me)], said = new Set();
   const add = (at, msg, gap) => { const p = scr(...at); if (S.length >= 4 || said.has(msg) || !see(p) || !far(p, used, gap)) return; used.push(p); said.add(msg); S.push({ at, msg }); };
   const cat = cats[0]; if (cat) add([cat.x, 0.45, cat.z], '고양이 깨우는 중', 0.16);
