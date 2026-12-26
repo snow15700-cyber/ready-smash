@@ -10,7 +10,7 @@ import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
 import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
-import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { SHOP_D } from './campusShops.js';
@@ -148,6 +148,7 @@ export const PLAZA = {
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),
     flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2 + 0.55), // 횟집 + 앞 차양 기둥
     flat(BOARD.x - BOARD.w / 2, BOARD.x + BOARD.w / 2, BOARD.z - 0.25, BOARD.z + 0.25),
+    flat(GEAR_RACK.x - GEAR_RACK.w / 2, GEAR_RACK.x + GEAR_RACK.w / 2, PIER.z0, GEAR_RACK.z + 0.5), // 🎣 낚싯대 진열대
     flat(CAT_NOOK.x1 - 2.2, CAT_NOOK.x1, PIER.z0, PIER.z0 + 1.3), { x: CAT_NOOK.x0 + 0.45, z: CAT_NOOK.z0 + 3.3, r: 0.35 }, // 고양이 쉼터 상자 더미·간판 (방석·바구니는 밟고 지나감)
     flat(STAIRS[0].x1, STAIRS[0].x1 + 0.2, DECK.z1, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x0 - 0.2, STAIRS[1].x0, DECK.z1, STAIRS[1].z1 - 0.3),
     { x: SPOTS.deck.x - 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 }, { x: SPOTS.deck.x + 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 },
@@ -183,6 +184,7 @@ export const PLAZA = {
       : { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
     ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
+    { id: 'gearStand', x: GEAR_RACK.x, z: GEAR_RACK.z, y: PIER.y, yaw: 0, box: [-GEAR_RACK.w / 2 - 0.05, GEAR_RACK.w / 2 + 0.05, -0.6, 0.55, 2.7], door: GEAR_RACK.door }, // 🎣 낚싯대 진열대 → 옷장 [낚시] (ui/fishing.js)
     { id: 'bfboat', x: BF_BOAT.x, z: BF_BOAT.z, y: SEA_Y, yaw: BF_BOAT.yaw, box: [-5.7, 5.7, -1.8, 1.8, 7] }, // 🐋 대어잡이 배 → 부두로 걸어가 배에 타기 (src/games/bigfish/plazaCrew.js)
     { id: 'furniture', ...HB.furniture, box: [-3.45, 3.45, -2.4, 2.9, 4.9] }, // 🛋️ 서쪽 섬 가구점 → 가구점 창 (src/games/home/plazaFurn.js, home.md 3단계)
     { id: 'garage', x: ISLAND_SHOW.x, z: ISLAND_SHOW.z, yaw: 0, box: [-2.1, 2.1, -2.1, 2.1, 4.7], round: [2.1, 4.7] }, // 🚗 서쪽 섬 강화 전시대(위 안내 상자까지) → 강화·겨울 마을 고르는 창 (src/games/home/plazaHome.js · carup/plazaCarup.js)

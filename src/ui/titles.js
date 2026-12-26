@@ -2,9 +2,10 @@ import { ic } from '../icons.js';
 import { account, checkAch, myTitle, setTitle } from '../account.js';
 import { ACH, ACHS, ACH_CATS, ACH_GROUPS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
-import { GEAR, gearOfAch, GEAR_SLOT } from '../games/fishing/gear.js';
+import { GEAR, gearOfAch, gearState, GEAR_SLOT } from '../games/fishing/gear.js';
 import { GRADES } from '../items.js';
 import { SHOP_MSG, renderDress, setMsg } from './dress.js';
+import { myGear } from './gearText.js';
 import { renderMe } from './login.js';
 import { $, esc, myNemesis, pillHtml, tpill } from './state.js';
 
@@ -67,7 +68,7 @@ function showAchPop() {
 // 🎣 이 업적으로 해금되는 낚시 아이템의 작은 그림 (fishing/items.md 4장). 마우스를 대면(휴대폰은 누르면) 상세 정보 카드
 const GEAR_PICS = import.meta.glob('../thumbs/gear/*.webp', { eager: true, query: '?no-inline', import: 'default' });
 const gearPic = (id) => GEAR_PICS[`../thumbs/gear/${id}.webp`] || '';
-const gearOpen = (g) => !!g.unlock.ach && !g.unlock.need && !!account.ach?.got?.has(g.unlock.ach); // need가 있으면 업적만으로는 해금 아님
+const gearOpen = (g) => gearState(g, myGear() || { ach: [...(account.ach?.got?.keys?.() || [])] }).open; // 마릿수·귀항 수는 서버가 준 진행(gearProg)으로
 const gearBtns = (achId) => gearOfAch(achId).map((g) => `<button type="button" class="a-gear g-${g.grade}${gearOpen(g) ? ' open' : ''}" data-gear="${g.id}" aria-label="해금 아이템: ${esc(g.name)} ${GEAR_SLOT[g.slot]}"><img src="${gearPic(g.id)}" alt="" /></button>`).join('');
 let gearTip = null, gearOn = null, gearTop = 0;
 function hideGear() { gearOn = null; gearTip?.classList.remove('show'); }
@@ -79,7 +80,7 @@ function showGear(btn) {
   const open = gearOpen(g), G = GRADES[g.grade];
   gearTip.innerHTML = `<div class="gt-in g-${g.grade}"><img src="${gearPic(g.id)}" alt="" /><div class="gt-name">${esc(g.name)}</div><div class="gt-kind"><b>${G.name}</b> ${GEAR_SLOT[g.slot]}</div>`
     + `<p>${esc(g.desc)}</p><dl><dt>해금</dt><dd>${open ? '해금됨' : esc(g.unlock.need || ACH[g.unlock.ach].cond)}</dd><dt>값</dt><dd>${G.buy.toLocaleString()}코인</dd></dl>`
-    + '<small>해금하면 살 수 있어요. 상점에는 곧 나와요.</small></div>';
+    + `<small>${account.shop?.owned.has(g.id) ? '가지고 있어요.' : open ? '옷장의 [낚시]에서 살 수 있어요.' : '해금하면 옷장의 [낚시]에서 살 수 있어요.'}</small></div>`;
   // 자리: 창 옆 빈 곳(왼쪽 → 오른쪽), 없으면(휴대폰) 그림 위나 아래
   const b = btn.getBoundingClientRect(), p = (btn.closest('.dress-panel') || btn).getBoundingClientRect(), w = gearTip.offsetWidth, h = gearTip.offsetHeight, m = 10;
   let x, y = b.top + b.height / 2 - h / 2;

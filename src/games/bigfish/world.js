@@ -9,12 +9,12 @@ import { makeBeatEnv } from './beatEnv.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { makeRodFx } from '../fishing/rodFx.js';
-import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
+import { dropGeo, makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
 import { makeBigFish, makeMountRack, mountFishPose } from './models.js';
 import { laneFov, laneRects } from './layout.js';
 import { makeBuoy, makeDock } from './scenery.js';
 import { BOSSES, dressBoss } from './boss.js';
-import { applyLook } from '../../items.js';
+import { applyLook, gearOf } from '../../items.js';
 import { SEA_Y } from '../../campusLayout.js';
 import { canvasTex } from '../../util.js';
 import { TUNE } from './tune.js';
@@ -102,15 +102,27 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     if (i === me) ch.setFace(makeFace('dots'));
     else dressBoss(ch, boss || 'a'); // 🍣 횟집 사장님(CPU) — A·B·C (boss.js), 판마다 dressBosses가 다시 입힘
     holder.add(ch.group);
-    const rod = makeRod(gear[i]?.rod); // 낚싯대·찌 아이템 (fishing/items.md) — 혼자 낚시와 같은 모형
-    rod.place(0); ch.group.add(rod.root);
-    rod.grip(ch.hands);
     const line = makeLine(); scene.add(line.line);
-    const bob = makeBobber(gear[i]?.bob); scene.add(bob);
     const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
-    const zap = makeRodFx(scene, gear[i]?.rod, cam); // ✨ 전설 낚싯대 효과 (fishing/items.md 10장) — 세 칸 화면 모두에서 보임
-    return { i, x, ch, zap, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
+    const L = { i, x, ch, zap: null, squash: 0, rod: null, line, bob: null, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
+    gearUp(L, gear[i]);
+    return L;
   });
+  // 🎣 칸 L의 낚싯대·찌·효과를 만들거나 바꿈 (fishing/items.md — 혼자 낚시와 같은 모형, 효과는 세 칸 화면 모두에서 보임)
+  function gearUp(L, g) {
+    const rid = g?.rod || null, bid = g?.bob || null, key = `${rid}|${bid}`;
+    if (L.gearKey === key) return;
+    const old = L.rod, hold = !old || old.root.visible, bobOn = !L.bob || L.bob.visible;
+    if (old) { old.ungrip(L.ch.hands); L.ch.group.remove(old.root); dropGeo(old.root); for (const o of L.gearObj) { scene.remove(o); dropGeo(o); } }
+    L.gearKey = key;
+    L.rod = makeRod(rid); L.rod.place(0); L.ch.group.add(L.rod.root); L.rod.root.visible = hold;
+    if (hold) L.rod.grip(L.ch.hands);
+    const had = new Set(scene.children);
+    L.bob = makeBobber(bid); L.bob.visible = bobOn; scene.add(L.bob);
+    L.zap = makeRodFx(scene, rid, L.cam);
+    L.gearObj = scene.children.filter((o) => !had.has(o));
+    if (old) api.onGear?.(L.i, rid); // 🎼 낚싯대 소리도 (game.js)
+  }
 
   // ── 초대어: 물 위 그림자(물고기 모양 그림) + 솟구칠 때 쓰는 진짜 모형
   const shTex = canvasTex(256, 128, (c) => {
@@ -711,6 +723,8 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     dressLanes(seed, humans, toG = (l) => l, looks = []) {
       const pick = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]][(seed >>> 0) % 6];
       lanes.filter((L) => !humans.includes(L.i)).sort((x, y) => toG(x.i) - toG(y.i)).forEach((L, j) => { const id = boss || BOSSES[pick[j] ?? 3 - pick[0] - pick[1]].id; /* 사람이 다 빠지면(탭 숨김 등) 세 칸 다 사장님 */ if (L.dressed !== 'boss:' + id) { dressBoss(L.ch, id); L.ch.userData = {}; L.dressed = 'boss:' + id; } }); // userData 비움 = 다시 사람이 되면 꾸미기를 새로 입힘
+      // 🎣 낚싯대·찌: 사람 = 그 사람 것(없으면 기본) · 사장님 = 기본. 시안 주소(?rod=·?bob=)로 고른 칸은 그대로
+      for (const L of lanes) if (!gear[L.i]?.rod && !gear[L.i]?.bob) gearUp(L, humans.includes(L.i) ? gearOf(looks[L.i]) : null);
       for (const L of lanes) {
         if (!humans.includes(L.i)) continue;
         if (L.dressed !== 'human') { L.dressed = 'human'; L.ch.userData = {}; for (const h of [L.ch.hands.paddle, L.ch.hands.off]) h.material.color.set('#f6f5f1'); }

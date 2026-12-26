@@ -16,6 +16,7 @@ import { setOf, setAmount, setLabel } from './sets.js';
 import { SET_CATS, SET_ICONS, lookOf } from './outfitSets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
+import { GEAR, gearState } from './games/fishing/gear.js'; // 165
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
@@ -180,6 +181,11 @@ function soldRows(db) {
   for (const k of keys.slice(0, 9)) for (const [f, by] of Object.entries(db.fishSold[k])) out.push({ p: k, f, n: Object.values(by).reduce((x, y) => x + y, 0), k: Object.keys(by).length });
   return out;
 }
+// 165 🎣 낚시 아이템 해금 진행 (서버 pingpong__gear_prog와 같게)
+const gearProg = (p, db) => ({
+  fish: Object.entries(p.fishDex || {}).reduce((s, [id, e]) => s + (FR.CATCH[id]?.kind === 'fish' ? e.n : 0), 0), combo: p.achN?.fish_combo || 0,
+  home3: Object.values(db.bfVoy || {}).filter((v) => v.got?.[p.id]?.[3]?.home).length, ach: GEAR.map((g) => g.unlock).filter((u) => u.ach && !u.home3 && p.ach?.[u.ach]).map((u) => u.ach),
+});
 function localFish(fn, a, p, db, now) {
   if (fn === 'pingpong_fish_cast') {
     // 86: 던지기 쿨다운 5초 (서버와 같게)
@@ -201,6 +207,13 @@ function localFish(fn, a, p, db, now) {
     p.fishCastAt = now; // 86: 쿨다운 5초
     const { at, ...cast } = p.fishCast;
     return { status: 'ok', cast };
+  }
+  if (fn === 'pingpong_fish_finish_c') { // 165: _ws + Perfect 최고 연속 기록 (등급에서 나올 수 있는 음표 수로 자름)
+    const c = p.fishCast, r = localFish('pingpong_fish_finish_ws', a, p, db, now);
+    if (r.status !== 'ok' || !r.caught) return r;
+    const n = c.kind === 'fish' ? Math.min(Math.max(0, a.p_combo | 0), { common: 15, rare: 45 }[c.grade] || 75) : 0;
+    if (n > (p.achN.fish_combo || 0)) p.achN.fish_combo = n;
+    return { ...r, gear: gearProg(p, db) };
   }
   if (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_finish_ws') {
     const ws = fn === 'pingpong_fish_finish_ws'; // 153: 꽉 찬 가방 저절로 팔기 = 도매가
@@ -858,7 +871,7 @@ function localServerCore(fn, a) {
   const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, gear: gearProg(p, db), off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
   // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
   db.saleOff ||= [];
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
@@ -1004,7 +1017,7 @@ function localServerCore(fn, a) {
     const p = me();
     if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
-    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_finish_ws' || fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one' || fn === 'pingpong_fish_wholesale') && r.status === 'ok') r.player = pj(p);
+    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_finish_ws' || fn === 'pingpong_fish_finish_c' || fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one' || fn === 'pingpong_fish_wholesale') && r.status === 'ok') r.player = pj(p);
     save();
     return r;
   }
@@ -1831,7 +1844,7 @@ function localServerCore(fn, a) {
         const r = Math.random();
         // 126: 신화 2% (일반에서) · 천장은 '전설 이상'(그때도 신화 2%) · 판매 중인 신화가 없으면 천장이면 전설, 아니면 일반
         // 131: 신화를 이미 가진 사람은 0.5% (줄어든 만큼 일반으로, 10연 도중에 나와도 다음부터)
-        const M = p.owned.some((id) => ITEM[id]?.grade === 'myth') ? 0.005 : GRADES.myth.rate, L = GRADES.legend.rate;
+        const M = p.owned.some((id) => ITEM[id]?.grade === 'myth' && ITEM[id].pool !== 'fish') ? 0.005 : GRADES.myth.rate, L = GRADES.legend.rate;
         let g = r < M ? 'myth' : pity + 1 >= pityMax ? 'legend' : r < M + L ? 'legend' : r < M + L + GRADES.rare.rate ? 'rare' : 'common';
         if (g === 'myth' && !onSale(a.p_pool, 'myth').length) g = pity + 1 >= pityMax ? 'legend' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
@@ -1857,6 +1870,7 @@ function localServerCore(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
     else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
+    else if (it.gear && !gearState(it.gear, gearProg(p, db)).open) out = { status: 'locked' }; // 165 🎣
     else {
       const field = a.p_pay, cost = a.p_pay === 'coins' ? GRADES[it.grade].buy : GRADES[it.grade].pieces;
       if ((p[field] || 0) < cost) out = { status: a.p_pay === 'coins' ? 'no_coins' : 'no_pieces' };

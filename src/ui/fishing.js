@@ -11,7 +11,7 @@ import { applyLook } from '../items.js';
 import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, GENRE_LABEL, landingPoint, standGenre, castHeading } from '../games/fishing/rules.js';
 import { isSea, planCast } from '../games/fishing/castPlan.js';
 import { initSound, quietSound } from '../games/fishing/sound.js';
-import { hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from '../games/fishing/world.js';
+import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from '../games/fishing/world.js';
 import { BF_DOCK, BOARD, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
@@ -24,8 +24,9 @@ import { logNews } from './plazaLog.js';
 import { easeInOut, orbitBlend } from '../plazaView.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
+import { openDress } from './dress.js';
 import { renderMe } from './login.js';
-import { $, IS_MOBILE, myNick, world } from './state.js';
+import { $, IS_MOBILE, myNick, world, preview } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
 import { plazaPlace } from './placeNames.js';
 import { QUIET, QUIET_M } from './quietHud.js';
@@ -207,6 +208,7 @@ function prepare() { // 낚시 캐릭터·찌 등 만들기(한 번) + 지금 �
   if (k === lookKey) return;
   lookKey = k;
   applyLook(F.me, myEquip());
+  F.setGear(F.me.gear); // 🎣 옷장에서 장착한 낚싯대·찌
   F.me.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   hidePaddle(F.me);
 }
@@ -481,18 +483,20 @@ addEventListener('resize', () => { if (on) resize(); });
 const others = new Map(); // id → { rod, bob, line, b, at, down, lift(ui/fishLift.js), from(마지막 찌 자리) }
 const tipW = new THREE.Vector3(), toV = new THREE.Vector3();
 const rodZone = (x, z) => !!stairAt(x, z) || onSpot(x, z);
+const gearView = () => (curScreen === 'dress' && preview?.gear) || null; // 🎣 옷장 [낚시]에서 고르는 중 — 어디 서 있든 내 캐릭터가 낚싯대를 들어 보임 (내 화면에서만)
 const CARRY_PITCH = -0.32; // 들고 걸을 때: 거의 세워서 조금 앞으로
 function otherOf(id, f) {
   let o = others.get(id);
-  if (o && o.fig !== f) { dropOther(id); o = null; }
+  const gk = `${f.c.gear?.rod || ''}|${f.c.gear?.bob || ''}`; // 🎣 그 사람이 장착한 낚싯대·찌 (items.js applyLook)
+  if (o && (o.fig !== f || o.gk !== gk)) { dropOther(id); o = null; }
   if (!o) {
-    const rod = makeRod();
+    const rod = makeRod(f.c.gear?.rod);
     rod.place(0);
     f.c.group.add(rod.root);
     rod.grip(f.c.hands); // 양손으로 쥐기 (hands.md 4단계)
-    const bob = makeBobber(); bob.visible = false; plazaApi.view.root.add(bob);
+    const bob = makeBobber(f.c.gear?.bob); bob.visible = false; plazaApi.view.root.add(bob);
     const line = makeLine(); line.line.visible = false; plazaApi.view.root.add(line.line);
-    o = { fig: f, rod, bob, line, b: null, at: 0, pitch: CARRY_PITCH, down: false, dk: 0, turn: 0, lift: null, from: null };
+    o = { fig: f, gk, rod, bob, line, b: null, at: 0, pitch: CARRY_PITCH, down: false, dk: 0, turn: 0, lift: null, from: null };
     others.set(id, o);
   }
   return o;
@@ -503,13 +507,14 @@ function dropOther(id) {
   o.rod.ungrip(o.fig.c.hands);
   o.fig.c.group.remove(o.rod.root);
   plazaApi.view.root.remove(o.bob, o.line.line);
+  dropGeo(o.rod.root); dropGeo(o.bob); dropGeo(o.line.line);
   showPaddle(o.fig.c);
   others.delete(id);
 }
 function othersFrame(now, dt) {
   const people = plazaApi.people(), figs = plazaApi.view.figs;
   const photo = addon('photo'); // 📱 사진 찍는 중(폰을 든 사람)은 낚싯대 안 듦 (ui/photoPhone.js)
-  const wants = (f, id) => f && f.c.group.visible && f.disp && rodZone(f.disp[0], f.disp[1]) && !photo?.holds?.(id);
+  const wants = (f, id) => f && f.c.group.visible && f.disp && (rodZone(f.disp[0], f.disp[1]) || (f.me && gearView())) && !photo?.holds?.(id);
   for (const id of [...others.keys()]) if (!wants(figs.get(id), id)) dropOther(id);
   for (const [id, f] of figs) {
     if (!wants(f, id)) continue;
@@ -524,14 +529,20 @@ function othersFrame(now, dt) {
     if (o.turn) f.c.group.rotation.y += o.turn; // 광장이 매 프레임 바다 쪽으로 다시 놓은 뒤에 더함
     o.rod.place(o.dk, o.turn);
     const fi = f.me ? null : people.get(id)?.fi;
-    const b = fi?.b ?? null;
+    const b = fi?.b ?? null, show = f.me && gearView();
+    o.rod.tick(now, dt, {}); o.bob.userData.tick?.(now, dt, 0); o.bob.userData.alert?.(!!b && now - o.at < 0.7);
     if (String(b) !== String(o.b)) { o.b = b; o.at = now; if (b) { o.from = b; if (f.emo) plazaApi.view.emote(id, null); } } // 던지면 감정표현은 끝
     const landed = b && now - o.at > 0.7; // 던지고 날아가는 동안은 찌를 안 보임
     const want = down ? -0.5 : fi ? (b ? -1.05 : -0.95) : CARRY_PITCH; // 낚시 중이면 바다 쪽으로 눕힘, 아니면 들고 다님
     o.pitch += (want - o.pitch) * Math.min(1, dt * 6);
     o.rod.pose(o.pitch, b ? 0.12 : 0.05, 0, 0);
-    o.bob.visible = !!landed;
+    o.bob.visible = !!landed || show === 'bob';
     o.line.line.visible = !!landed;
+    if (show === 'bob') { // 옷장: 찌는 캐릭터 옆에 크게 띄워 천천히 돌려 보임
+      f.c.group.updateMatrixWorld(true);
+      o.bob.position.copy(f.c.group.localToWorld(toV.set(-0.85, 0.5 + Math.sin(now * 1.8) * 0.04, -0.1)));
+      o.bob.rotation.set(0, now * 0.8, Math.sin(now * 1.8) * 0.05); o.bob.scale.setScalar(1.35);
+    }
     if (landed) {
       o.bob.position.set(b[0], seaHeight(b[0], b[1], now), b[1]);
       o.bob.rotation.set(Math.sin(now * 1.3 + b[0]) * 0.08, 0, Math.cos(now * 1.1) * 0.08);
@@ -663,6 +674,7 @@ registerAddon({
   onMsg: onCatchMsg,
   spots: {
     fishBoard: (sp, at) => { const n = plazaApi.boardNote(at); plazaApi.walkNear(sp.front(plazaApi.boardX[n]), () => openBoard(n)); },
+    gearStand: (sp) => plazaApi.walkNear(sp.door, () => openDress('closet', 'rod')), // 🎣 낚싯대 진열대 → 옷장 [낚시] (items.md 5장)
     market: (sp) => plazaApi.walkNear(sp.door, openMarket), // 🍣 횟집·📈 칠판 (14장 1b): 문 앞으로 걸어가서 횟집 창
   },
   ground: (pt) => { const t = seaTap(pt); if (t) goSea(t); else if (goal) { goal = null; hideRing(); } return !!t; }, // 🌊 바다 톡 (땅을 누르면 가던 것은 취소)

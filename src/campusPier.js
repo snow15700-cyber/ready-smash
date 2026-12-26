@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, ISLAND_BRIDGES, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, GEAR_RACK, ISLAND_BRIDGES, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -16,6 +16,7 @@ import { nowMs } from './breaks.js';
 import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
+import { makeRod } from './games/fishing/world.js';
 import { makeHarborBoat } from './harborBoat.js';
 import { addLampGlow } from './campusFx.js';
 
@@ -622,6 +623,29 @@ export function buildPierArea(anim = null) {
     boss.hands.setShown(false); // 탁구채 손이 없으니 반대 손도 숨김
     boss.group.position.set(M.x - 0.15, top + 0.18, z1 - 1.4); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.1);
     g.add(boss.group);
+  }
+
+  // ── 🎣 낚싯대 진열대 (서쪽 계단 옆, 절벽 밑): 나무 틀에 세워 둔 낚싯대 네 개 + 간판. 누르면 옷장 [낚시] (items.md 5장)
+  {
+    const R = GEAR_RACK, sg = new THREE.Group(); sg.name = 'gearRack'; sg.position.set(R.x, top, R.z); g.add(sg);
+    addBox(sg, R.w, 0.16, 0.8, woodDark, 0, 0.08, 0).castShadow = true;
+    for (const s of [-1, 1]) addBox(sg, 0.12, 2.35, 0.12, woodDark, s * (R.w / 2 - 0.08), 1.2, -0.26).castShadow = true;
+    addBox(sg, R.w, 1.5, 0.05, wood, 0, 0.95, -0.3).castShadow = true; // 뒤판
+    addBox(sg, R.w - 0.1, 0.09, 0.2, woodDark, 0, 1.32, -0.18); // 기대는 가로대
+    addBox(sg, R.w + 0.24, 0.09, 0.6, woodDark, 0, 2.4, -0.2).castShadow = true; // 윗 지붕
+    const tex = canvasTex(512, 120, (c) => {
+      c.fillStyle = '#19325a'; c.fillRect(0, 0, 512, 120); c.strokeStyle = '#e7c985'; c.lineWidth = 7; c.strokeRect(9, 9, 494, 102);
+      c.fillStyle = '#fff9ea'; c.font = FONT(64); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('낚싯대 · 찌', 256, 64);
+    });
+    const face = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.8 }); face.userData.glow = [0.12, 0.65];
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.41), face); sign.position.set(0, 2.07, -0.16); sg.add(sign);
+    addBox(sg, 1.87, 0.5, 0.06, woodDark, 0, 2.07, -0.2);
+    ['rod_scallion', 'rod_guitar', 'rod_galaxy', 'rod_bamboo'].forEach((id, i) => {
+      const rod = makeRod(id); rod.root.scale.set(0.85, 0.58, 0.85); // 멀리서도 보이게 통통하게
+      rod.root.position.set(-0.78 + i * 0.52, 0.4, 0.12); rod.root.rotation.set(-0.2, 0, 0); // 살짝 뒤로 기대어 세움
+      rod.root.traverse((o) => { o.userData.noBake = true; if (o.isSkinnedMesh) o.frustumCulled = true; }); // 안 보일 땐 안 그림
+      sg.add(rod.root);
+    });
   }
 
   // ── 📈 시세 칠판 (횟집 오른쪽 앞, 남쪽을 봄) — 진짜 시세(market.js)를 쉬는 시간마다 다시 그림

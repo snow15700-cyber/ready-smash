@@ -11,6 +11,7 @@ import { NPCS, OPEN } from './games/npc/data.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { smashImage, smashArtImage } from './smashLook.js';
+import { GEAR } from './games/fishing/gear.js'; // 🎣 낚싯대·찌 (이름·등급·해금)
 export { smashImage, smashArtImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
@@ -33,7 +34,7 @@ export const GRADES = {
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
 // 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때
-export const inPool = (it, pool) => it.pool === pool || (it.grade === 'myth' && !!POOLS[pool]);
+export const inPool = (it, pool) => it.pool === pool || (it.grade === 'myth' && it.pool !== 'fish' && !!POOLS[pool]); // 🎣 낚시 신화(핑퐁 고래)는 뽑기에 없음 (165)
 export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
@@ -57,6 +58,8 @@ export const CATS = {
   table: { name: '탁구대', pool: 'arena', ready: true },
   bg: { name: '배경', pool: 'arena', ready: true },
   ball: { name: '탁구공', pool: 'arena', ready: true },
+  rod: { name: '낚싯대', pool: 'fish', ready: true }, // 🎣 뽑기 X — 해금한 뒤 코인·조각으로 삼 (fishing/items.md 5장, SQL 165)
+  bob: { name: '찌', pool: 'fish', ready: true },
   emote: { name: '감정표현', pool: 'char', ready: true }, // 😀 하나가 아니라 4칸을 고름 (equip.emote = [id|null ×4], emotes.md 2단계)
 };
 
@@ -80,7 +83,7 @@ export const EMOTE_LIST = [
 ].map(([key, no, name, emo, grade, pool]) => ({ key, no, name, emo, grade, ...(pool ? { pool } : {}) }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
-export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue', smash: 'smash_basic' };
+export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue', smash: 'smash_basic', rod: 'rod_basic', bob: 'bob_basic' };
 
 // model: 모양이 다른 탁구채(paddles.js의 PADDLE_MODELS). 없으면 기본 탁구채에 color만 바꾼다
 const paddle = (id, name, grade, color, extra = {}) => ({ id, cat: 'paddle', name, grade, color, ...extra });
@@ -185,6 +188,10 @@ export const ITEMS = [
   { id: 'smash_neon', cat: 'smash', name: '네온 러시', grade: 'myth', fx: 'neon' },
   { id: 'smash_meteor', cat: 'smash', name: '별의 심판', grade: 'myth', fx: 'meteor' },
   { id: 'smash_triangle', cat: 'smash', name: '결계 : 삼위일체', grade: 'myth', fx: 'triangle' },
+  // 🎣 낚시 아이템 (모양 = games/fishing/rods.js·bobs.js, 목록 그림 = thumbs/gear)
+  { id: 'rod_basic', cat: 'rod', name: '기본 낚싯대', grade: 'default' },
+  { id: 'bob_basic', cat: 'bob', name: '기본 찌', grade: 'default' },
+  ...GEAR.map((g) => ({ id: g.id, cat: g.slot, name: g.name, grade: g.grade, gear: g })),
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
 for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
@@ -206,8 +213,12 @@ export function emoteSlots(equip) {
   });
 }
 
+// 🎣 이 사람의 낚싯대·찌 id (남이 보낸 것도 목록에 있는 것만, 기본이면 null → makeRod·makeBobber가 기본 모양)
+export const gearOf = (equip) => { const f = (c) => { const it = equipped(equip, c); return it.gear ? it.id : null; }; return { rod: f('rod'), bob: f('bob') }; };
+
 // 캐릭터에 꾸미기 적용 (scene.js의 makeCharacter). 매 프레임 불려도 바뀐 게 없으면 아무것도 안 한다
 export function applyLook(char, equip) {
+  char.gear = gearOf(equip); // 🎣 낚싯대·찌는 여기서 안 만들고 id만 (선착장 낚싯대 ui/fishing.js · '강태공' emotes.js가 씀)
   const b = equipped(equip, 'body');
   if (char.userData?.body !== b.id) {
     char.userData = { ...char.userData, body: b.id };
@@ -432,7 +443,8 @@ export function tableImage(it, px = 128) {
 // 미리 찍어 둔 목록 그림 (npm run thumbs → src/thumbs/<id>.webp). 있으면 바로 쓰고, 없으면 그 자리에서 3D로 찍는다
 // (예전엔 카테고리를 처음 누를 때 수십 개를 한꺼번에 찍느라 화면이 1초쯤 멈췄다)
 const THUMB_FILES = import.meta.glob('./thumbs/*.webp', { eager: true, query: '?no-inline', import: 'default' });
-const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`];
+const GEAR_FILES = import.meta.glob('./thumbs/gear/*.webp', { eager: true, query: '?no-inline', import: 'default' });
+const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`] || GEAR_FILES[`./thumbs/gear/${id}.webp`];
 
 export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;

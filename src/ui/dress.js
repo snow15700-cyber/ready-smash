@@ -2,11 +2,11 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
-import { closeWindow, show } from './screen.js';
+import { closeWindow, curScreen, show } from './screen.js';
 import { $, QUIET_M, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
@@ -15,6 +15,8 @@ import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
 import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
 import { countUp, enableWheelX, flipList } from '../util.js';
+import { gearState } from '../games/fishing/gear.js';
+import { gearHow, gearNow, myGear } from './gearText.js';
 
 // 뽑기 화면 = 가챠샵 3D (src/gachaShop.js). 꾸미기를 열 때 파일을 불러 두고, 뽑기 탭을 열면 장면을 미리 만들어 둠
 // 3D를 못 만들거나 도중에 꺼졌으면 예전 2D 화면(src/gachaShow.js)이 대신함. ?gacha=old = 예전 화면과 비교
@@ -55,6 +57,7 @@ export const SHOP_MSG = {
   shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', // 🚨 관리자가 상점 닫음 (SQL 96)
   owned: '이미 가지고 있어요',
   not_owned: '가지고 있지 않은 아이템이에요',
+  locked: '아직 살 수 없어요. 조건을 채우면 열려요', // 🎣 165
   bad: '저장하지 못했어요. 다시 해 보세요',
   no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
 };
@@ -112,7 +115,9 @@ function select(id) {
   const front = id ? ITEM[id].cat === 'face' || ITEM[id].cat === 'acc' : dressTab === 'closet' && (closetCat === 'face' || closetCat === 'acc');
   // 배경·탁구대·탁구공 칩이면 장착한 것을 눌러도 그 경기장 랠리를 계속 보여 준다 (plaza.js arenaPreview)
   const arena = id ? ARENA_CATS.includes(ITEM[id].cat) : dressTab === 'closet' && ARENA_CATS.includes(closetCat);
-  setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front, arena });
+  // 🎣 낚싯대·찌: 내 캐릭터가 낚싯대를 들어 보임 (ui/fishing.js gearView)
+  const gc = id ? ITEM[id].cat : dressTab === 'closet' ? closetCat : '', gear = GROUPS.fish.cats.includes(gc) ? gc : null;
+  setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front, arena, gear, ...(gear ? { cam: gear } : {}) });
 }
 
 export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 말하기 → '옷장에서 고르기'는 'emote')
@@ -137,7 +142,15 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
     setMsg(r.status === 'ok' ? '' : SHOP_MSG[r.status] || SHOP_MSG.error);
     renderDress();
   }
+  else freshGear();
   if (unseen && dressTab === 'gacha') showUnseen(unseen);
+}
+// 🎣 [낚시]를 열 때: 그사이 낚은 마릿수·대어잡이 귀항을 조용히 다시 받음 (해금 진행)
+async function freshGear() {
+  if (closetGroup !== 'fish' || dressTab !== 'closet' || !account.shop || shopBusy) return;
+  const was = JSON.stringify(account.shop.gear);
+  await loadShop();
+  if (curScreen === 'dress' && JSON.stringify(account.shop?.gear) !== was) renderDress();
 }
 
 let lastWallet = null;
@@ -181,8 +194,10 @@ export function renderDress() {
 const GROUPS = {
   char: { name: '캐릭터', icon: '👤', cats: ['head', 'face', 'acc', 'body', 'emote'] },
   pong: { name: '탁구', icon: '🏓', cats: ['bg', 'paddle', 'ball', 'table', 'smash'] },
+  fish: { name: '낚시', icon: '🎣', cats: ['rod', 'bob'] }, // 해금 → 구매 (fishing/items.md 5장)
 };
-const groupOf = (cat) => (GROUPS.char.cats.includes(cat) ? 'char' : 'pong');
+const groupOf = (cat) => Object.keys(GROUPS).find((g) => GROUPS[g].cats.includes(cat)) || 'pong';
+const gearLocked = (it) => !!it.gear && !owns(it.id) && !gearState(it.gear, myGear()).open;
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
 const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
@@ -215,7 +230,7 @@ function withXmasTop(list, card) {
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 let lastGridKey = '';
 const cardRevHtml = (it, have, isOn) => {
-  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
+  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : gearLocked(it) ? gearNow(it.gear, myGear()) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
   return `<span class="card-rev">${esc(txt)}</span>`;
 };
 const skelCardsHtml = (n = 8) => Array.from({ length: n }, () => '<li class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></li>').join('');
@@ -230,15 +245,16 @@ function renderGrid() {
   const anim = gridKey !== lastGridKey;
   lastGridKey = gridKey;
   const on = equipped(myEquip(), closetCat)?.id;
-  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
+  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (gearLocked(a) - gearLocked(b)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
   let idx = 0;
   const grid = $('item-grid');
   const write = () => {
     grid.innerHTML = list.length ? withXmasTop(list, (it) => {
       const have = owns(it.id), isOn = it.id === on;
-      const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+      const open = !!it.gear && !have && !gearLocked(it); // 🎣 해금은 됐고 아직 안 산 것: 자물쇠 없이 또렷하게
+      const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have || open ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
-      const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+      const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have || open ? '' : `<span class="corner">${ic('lock')}</span>`;
       return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
     }) : '<li class="empty-msg">곧 열려요!</li>';
   };
@@ -412,9 +428,9 @@ function renderSpot() {
   $('spot-pic').innerHTML = swatch(it).replace('class="sw', 'class="sw big');
   $('spot-grade').textContent = gradeName(it.grade);
   $('spot-name').textContent = it.name;
-  const status = isOn ? '장착 중' : have ? '가지고 있어요' : '입어 보는 중';
+  const status = isOn ? '장착 중' : have ? '가지고 있어요' : it.gear || it.id === DEFAULTS.rod || it.id === DEFAULTS.bob ? '들어 보는 중' : '입어 보는 중';
   const smashNote = it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '';
-  $('spot-desc').innerHTML = (QUIET_M ? '' : status) + (QUIET_M ? smashNote.replace(' · ', '') : smashNote) + fxTagsHtml(it) + setInfo(it); // 📱 '장착 중·입어 보는 중'은 단추로 알 수 있어 뺌
+  $('spot-desc').innerHTML = (QUIET_M ? '' : status) + (QUIET_M ? smashNote.replace(' · ', '') : smashNote) + (it.gear ? gearInfo(it, have) : '') + fxTagsHtml(it) + setInfo(it); // 📱 '장착 중·입어 보는 중'은 단추로 알 수 있어 뺌
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
@@ -425,11 +441,19 @@ function renderSpot() {
   $('spot-acts').innerHTML = acts;
 }
 
+// 🎣 낚싯대·찌: 하는 일 + (아직 안 샀으면) 살 수 있는 조건과 지금 진행
+function gearInfo(it, have) {
+  const g = it.gear, p = myGear(), s = gearState(g, p);
+  const cond = have ? '' : `<span class="gear-cond${s.open ? ' open' : ''}"><b>${s.open ? '살 수 있어요' : '이렇게 하면 살 수 있어요'}</b>${esc(gearHow(g))}${s.open ? '' : `<i>${esc(p ? gearNow(g, p, true) : '아직 준비 중이에요')}</i>${s.need > 1 ? `<u style="--p:${s.have / s.need}"></u>` : ''}`}</span>`;
+  return `<span class="gear-desc">${esc(g.desc)}</span>${cond}`;
+}
+
 // 사기 단추 2개(코인 · 조각). 한 번 더 눌러야 삼('정말 살까요?')
 function buyButtons(it) {
   if (it.grade === 'default') return '';
   if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
   if (it.npc) return '<span class="pill ach">숨은 단골의 부탁을 들어주면 받아요</span>'; // 🧭 npc.md 6장
+  if (gearLocked(it)) return ''; // 🎣 조건은 설명 칸에 (gearInfo)
   if (SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
   const p = account.player || {};
   const g = GRADES[it.grade];
@@ -750,6 +774,7 @@ $('cat-chips').addEventListener('click', (e) => {
     select(null);
     setMsg('');
     renderDress();
+    freshGear();
     return;
   }
   const b = e.target.closest('button[data-cat]');
@@ -776,7 +801,7 @@ $('item-grid').addEventListener('click', (e) => {
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
-  setMsg(owns(it.id) ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : it.npc ? '🔒 아직 없어요. 숨은 단골의 부탁을 들어주면 받아요' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
+  setMsg(owns(it.id) || it.gear ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : it.npc ? '🔒 아직 없어요. 숨은 단골의 부탁을 들어주면 받아요' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
   renderDress();
 });
 // 닫힌 뽑기의 '지금 들어 있는 것' 목록: 누르면 왼쪽 '크게 보기'에 (배경이면 미리 보기)

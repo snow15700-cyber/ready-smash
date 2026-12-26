@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 96: 📢 공지 한 줄 + 🚨 상점 닫기 스위치 + ⚖️ 다툼 경기 목록 (HANDOVER A-06, 사용자 결정 12/11 'A')
--- ⚠️ 현행 아님(P-06): pingpong__shop_closed → 120번 / pingpong_buy → 126번 / pingpong_gacha → 131번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong__shop_closed → 120번 / pingpong_gacha·pingpong_buy → 165번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 94 뒤에.
 --
 -- 무엇:

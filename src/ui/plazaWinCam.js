@@ -28,6 +28,8 @@ export const WIN_CAM = {
   face: { r: 1.85, y: 1.32, lookY: 0.98, side: 0.5, angle: 0 },
   // 😀 감정표현 고르기: 앞에서 몸 전체(손 동작) · 전설은 더 멀리(점프·깃발·폭죽까지)
   emote: { r: 3.1, y: 1.45, lookY: 0.9, side: 0.75, angle: 0.2 },
+  rod: { r: 5.6, y: 1.9, lookY: 1.55, side: 1.15, angle: 0.3 }, // 🎣 낚싯대 끝(3m쯤)까지 보이게
+  bob: { r: 3.1, y: 1.3, lookY: 0.95, side: 0.75, angle: 0.3 }, // 찌는 캐릭터 옆에 크게 띄움 (ui/fishing.js)
   emoteFar: { r: 5.2, y: 2.1, lookY: 1.25, side: 1.3, angle: 0.2 },
 };
 // 📱 휴대폰: 창 위(눕히면 왼쪽) 자리에 건물 한가운데가 오게 볼 점

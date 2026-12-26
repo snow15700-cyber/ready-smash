@@ -13,3 +13,11 @@
 #gear-tip dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; padding: 10px 0; border: solid #efe0c226; border-width: 1px 0; } #gear-tip dt { color: #c9bda9; } #gear-tip dd { margin: 0; font-variant-numeric: tabular-nums; }
 #gear-tip small { display: block; margin-top: 9px; color: #c9bda9; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { #gear-tip { transition: none; } }
+
+/* 🎣 옷장 [낚시]: 하는 일 + 살 수 있는 조건·진행 (src/ui/dress.js gearInfo) */
+.spot-desc .gear-desc, .spot-desc .gear-cond { display: block; margin-top: 4px; }
+.spot-desc .gear-cond b { display: block; font-weight: 600; }
+.spot-desc .gear-cond i { display: block; font-style: normal; font-variant-numeric: tabular-nums; }
+.spot-desc .gear-cond u { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: linear-gradient(var(--qh-gold, #ffd48a) 0 0) 0 / calc(var(--p) * 100%) 100% no-repeat, #efe0c22e; }
+.gx .spot-desc .gear-cond { color: var(--qh-c2, #eadfca); }
+.gx .spot-desc .gear-cond :is(b, i) { color: var(--qw-dim, #c9bda9); } .gx .spot-desc .gear-cond i, .gx .spot-desc .gear-cond.open b { color: var(--qh-gold, #ffd48a); }

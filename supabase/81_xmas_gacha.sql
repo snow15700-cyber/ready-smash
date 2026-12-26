@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 81: 🎄 연말 4단계(1조각) 크리스마스 전용 뽑기 통 + 악세사리(acc) 첫 3종
--- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong__shop_json → 98번 / pingpong_gacha → 131번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong__shop_json·pingpong_gacha → 165번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 안전합니다.
 --
 -- 확정 규칙 (docs/dev/xmas.md 4-2):
@@ -11,7 +11,7 @@
 -- 1. pingpong_items.pool 제약에 'xmas' 허용
 alter table public.pingpong_items drop constraint if exists pingpong_items_pool_check;
 alter table public.pingpong_items
-  add constraint pingpong_items_pool_check check (pool in ('char', 'arena', 'xmas'));
+  add constraint pingpong_items_pool_check check (pool in ('char', 'arena', 'xmas', 'fish')); -- fish = 165 🎣 (다시 실행해도 안 막히게)
 
 -- 2. 크리스마스 통 천장 카운터 추가
 alter table public.pingpong_players

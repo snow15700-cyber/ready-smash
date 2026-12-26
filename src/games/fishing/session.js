@@ -24,8 +24,9 @@ import { breakAt } from '../../breaks.js';
 import { audioCtx, audioLag, clockOff, initSound, quietSound, snd, tickSound } from './sound.js';
 import { makePhrase, makeSong as newSong, playBeat, playFinish, playMelody, playRelease, rootAt } from './rhythm.js';
 import { rodInst } from './rodSound.js';
+import { GEAR_SLOT } from './gear.js';
 import { makeRodFx } from './rodFx.js';
-import { hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
+import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
 import { makeWhaleCatch } from './pingWhale.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
@@ -53,17 +54,22 @@ export function createFishing(opt) {
   me.handle.visible = false; me.blade.visible = false;
   me.group.rotation.y = Math.PI; // 바다(+z)를 봄
   scene.add(me.group);
-  const rod = makeRod(opt.gear?.rod);
-  rod.place(0);
-  me.group.add(rod.root);
-  rod.root.traverse((o) => { if (o.isMesh) o.userData.keepOp = true; }); // 캐릭터가 반투명해도 낚싯대는 또렷하게
-  rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
   const line = makeLine(); scene.add(line.line);
-  const bobber = makeBobber(opt.gear?.bob); scene.add(bobber);
-  const whaleFx = opt.gear?.rod === 'rod_whale' ? makeWhaleCatch(scene) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
-
-  // 🎼 전설 낚싯대의 소리·효과 (items.md 10장): 노래는 자리 그대로, 화음·멜로디·낚시 소리만 낚싯대 악기로. 없으면 원래 소리
-  const inst = rodInst(opt.gear?.rod), rodFx = makeRodFx(scene, opt.gear?.rod, camera);
+  let rod = null, bobber = null, whaleFx = null, inst = null, rodFx = null, extra = [], gearKey = null; // 장착한 낚싯대·찌에 따라 바뀌는 것
+  function setGear({ rod: rid = null, bob: bid = null } = {}) { // 옷장에서 바꾸면 다시 만듦 (ui/fishing.js prepare)
+    const key = `${rid || ''}|${bid || ''}`; if (key === gearKey) return; gearKey = key;
+    if (rod) { rod.ungrip(me.hands); me.group.remove(rod.root); dropGeo(rod.root); for (const o of extra) { scene.remove(o); dropGeo(o); } }
+    rod = makeRod(rid); rod.place(0); me.group.add(rod.root);
+    rod.root.traverse((o) => { if (o.isMesh) o.userData.keepOp = true; }); // 캐릭터가 반투명해도 낚싯대는 또렷하게
+    rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
+    const had = new Set(scene.children);
+    bobber = makeBobber(bid); bobber.visible = false; scene.add(bobber);
+    whaleFx = rid === 'rod_whale' ? makeWhaleCatch(scene) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
+    // 🎼 전설 낚싯대의 소리·효과 (items.md 10장): 노래는 자리 그대로, 화음·멜로디·낚시 소리만 낚싯대 악기로. 없으면 원래 소리
+    inst = rodInst(rid); rodFx = makeRodFx(scene, rid, camera);
+    extra = scene.children.filter((o) => !had.has(o)); // 다음에 바꿀 때 치울 것 (찌 · 효과)
+  }
+  setGear(opt.gear);
   const instOn = () => (inst && TUNE.rodSnd ? inst : null), gfx = () => (TUNE.rodFx ? rodFx : null);
   const makeSong = (...a) => Object.assign(newSong(...a), { inst: instOn() });
   const root = () => (S.R?.song ? rootAt(S.R.song, Math.floor((nowS() - S.R.base - S.R.t0) / S.R.spb)) : S.B ? rootAt(S.B.song, Math.floor((nowS() - S.B.base) / S.B.spb)) : 45); // 지금 화음의 근음
@@ -350,7 +356,7 @@ export function createFishing(opt) {
     const dist = stage === 0 ? 60 : 50, secs = S.fish?.kind === 'junk' ? 3 : f.secs; // 잡동사니는 짧게 (3초쯤)
     S.R = {
       song, spb, base: nowS(), t0: lead + intro * spb, intro, // 첫 노트 구절의 첫 박 (그 전 intro박은 음악만 — 들어가는 마디)
-      queue: [], phrases: 0, notes: [], dist, g: 1, m: (100 - dist) / f.missOut, lastBeat: -99, sched: -intro, pulse: 0, pulseAmp: 1, side: 1, pcombo: prev ? prev.pcombo : 0, // Perfect 연속은 한 마리 동안 이어짐 ('무겁다!'로 단계가 올라가도 — 일렉기타 해금 15연속, items.md 4장)
+      queue: [], phrases: 0, notes: [], dist, g: 1, m: (100 - dist) / f.missOut, lastBeat: -99, sched: -intro, pulse: 0, pulseAmp: 1, side: 1, pcombo: prev ? prev.pcombo : 0, pbest: prev ? prev.pbest : 0, // Perfect 연속은 한 마리 동안 이어짐 ('무겁다!'로 단계가 올라가도 — 일렉기타 해금 15연속, items.md 4장)
       heat: prev ? prev.heat : 0, heatV: prev ? prev.heatV : 0, heatL: prev ? prev.heatL : 0, // 음악 달아오름(16장 C): 계속 맞춘 정도 — 단계가 올라가도 이어짐
       hits: prev ? prev.hits : 0, perfects: prev ? prev.perfects : 0, misses: prev ? prev.misses : 0,
       fin: null, aOff: 0, bump: 0, tilt: 0, reel: 0, slack: 0, burst: null, shown: prev ? prev.shown : undefined,
@@ -494,7 +500,7 @@ export function createFishing(opt) {
     const p = res === 'Perfect';
     rod.hit(p); bobber.userData.hit?.(p); gfx()?.hit(S.bob, p, R.pcombo);
     R.hits++; if (p) R.perfects++; heatAdd(R, p); BEAT.hit = 1; // 박자 친구들(13-3): 재즈 물개가 몸을 흔듦
-    R.pcombo = p ? R.pcombo + 1 : 0; if (p && R.pcombo >= 2) n.combo = R.pcombo; // Perfect 연속: '×3' 글자
+    R.pcombo = p ? R.pcombo + 1 : 0; R.pbest = Math.max(R.pbest || 0, R.pcombo); if (p && R.pcombo >= 2) n.combo = R.pcombo; // Perfect 연속: '×3' 글자
     if (n.tailOf) playRelease(R.song, n.beat, p); // 긴 노트 끝
     else playMelody(R.song, n.beat, p, Math.random, n.len ? n.tEnd - n.t : 0); // 내가 누른 소리가 멜로디가 됨 (긴 노트는 음이 이어짐)
     if (n.len) R.hold = n;
@@ -574,7 +580,7 @@ export function createFishing(opt) {
     else r = recordCatch(c, S.size.cm);
     if (S.castId) { // 서버에 알림 → 코인·업적이 오면 결과 카드에 더함
       const id = S.castId; S.castId = null;
-      fishFinish(id, true, S.grade === 'Perfect', q).then((x) => {
+      fishFinish(id, true, S.grade === 'Perfect', q, R.pbest).then((x) => {
         // 화면 도감: 서버가 받아 준 것만 더함 · 받았는지 모르면 서버 도감을 다시 받아 옴 (결과 카드를 닫았어도)
         if (x.status === 'ok' && x.caught && c.kind !== 'paddle') applyServerCatch(c.id, x.best);
         else if (x.status === 'unsure') refreshDex();
@@ -585,6 +591,7 @@ export function createFishing(opt) {
         if (x.bagged || x.sold) emit({ k: 'bag' });
         if (x.swap) S.result.swap = { ...x.swap, state: 'ask' }; // 61 🎒 물어보기 (hud.js drawSwap)
         if (x.pieces) S.result.c = { ...c, dup: true };
+        (x.opened || []).forEach((g, i) => setTimeout(() => say(`새 ${GEAR_SLOT[g.slot]} 「${g.name}」 살 수 있어요`, { sx: 0.5, sy: 0.16, size: 25, color: '#efe0c2', life: 3, rise: 10 }), 600 + ((x.new || []).length + i) * 900)); // 🎣 해금 (items.md 5장)
         (x.new || []).forEach((n, i) => setTimeout(() => say(`🏅 업적 「${ACH[n.id]?.name || n.id}」 +${n.coins}`, { sx: 0.5, sy: 0.16, size: 26, color: '#ffe27a', life: 2.4, rise: 10 }), 600 + i * 900));
       });
     }
@@ -859,5 +866,5 @@ export function createFishing(opt) {
     }
     me.group.visible = on;
   }
-  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, emote, canEmote, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera, inst };
+  return { S, me, dbg, setGear, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, emote, canEmote, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera, get inst() { return inst; } };
 }
