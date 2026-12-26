@@ -343,7 +343,12 @@ function prep(plaza = true, arm = true) {
 // ② 진짜 재질 바꾸기(이미 만든 셰이더를 다시 씀) ③ 경기 배경 그림 올리기·셰이더 주문(scene.js warmArena). 덜 끝났는데 경기가 시작되면 예전처럼 그때 준비
 // 광장 물결 셰이더는 경기가 가까울 때만 켬 (12/26): 늘 켜 두면 광장이 그래픽 카드에 무거움. plaza.js가 매 프레임 부름, on = 김제빵 6m 안·대기실·준비물 가방
 const ARM_N = 10;
-export function waveArm(on) { if (pw && !liteWave()) armWave(pw, on || mw.on || bub.phase !== 'off', ARM_N); }
+let armSaid = false; // 렉 기록에 켜짐·꺼짐을 한 번씩
+export function waveArm(on) {
+  if (!pw || liteWave()) return;
+  on ||= mw.on || bub.phase !== 'off';
+  if (armWave(pw, on, ARM_N) && armSaid !== on) { armSaid = on; pmark(on ? '물결 셰이더 켜짐' : '물결 셰이더 꺼짐'); }
+}
 let warmedRoot = null, plazaShaders = 'no', prepRoot = null, arenaWarm = null, restWarm = null, snapWarm = false;
 export function warmWave() {
   if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
