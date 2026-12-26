@@ -107,3 +107,36 @@ html.quiet-m:not(#q) {
   }
 }
 @media (min-width: 700px) and (min-height: 700px) { html.quiet-m:not(#q) #dex .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* 🐋 광장 쪽 대어잡이 (quiet-mobile.md 9장): 선원 판 · 출항 준비 글 · 영화 자막 · 다시 타기. 게임 안 화면은 quietMobileBig.css */
+html.quiet-m:not(#q) {
+  #bf-panel { zoom: 1; box-sizing: border-box; bottom: 0; width: 100%; max-width: 560px; padding: 14px max(18px, var(--sa-r)) calc(14px + var(--sa-b)) max(18px, var(--sa-l)); border: 0; border-radius: 6px 6px 0 0; background: var(--qw); backdrop-filter: none; box-shadow: none; color: var(--qh-c); text-align: left; word-break: keep-all; }
+  #bf-panel :is(.bf-perf, .bf-eyebrow, .bf-title .ic, .bf-title [data-emoji]) { display: none; } #bf-panel .bf-body { padding: 0; } #bf-panel .bf-head { align-items: baseline; margin-bottom: 10px; }
+  #bf-panel .bf-title { font: 700 20px/1.35 var(--qw-serif); color: var(--qh-c); letter-spacing: 0; text-shadow: none; }
+  #bf-panel :is(.bf-stat, .bf-stat.ready, .bf-stat.full) { padding: 0; border: 0; background: none; color: var(--qh-gold); font: 500 var(--t2)/1.4 var(--font-ui); }
+  #bf-panel .bf-cards { gap: 10px; } #bf-panel :is(.bf-card, .bf-card.cap, .bf-card.crew, .bf-card.empty) { border: 0; border-radius: 4px; box-shadow: none; background: #120e2066; }
+  #bf-panel :is(.bf-role, .bf-card.cap .bf-role, .bf-card.crew .bf-role, .bf-card.empty .bf-role) { padding: 4px; background: none; color: var(--qh-c2); font-size: 12.5px; font-weight: 500; letter-spacing: 0; } #bf-panel .bf-card.cap .bf-role { color: var(--qh-gold); }
+  #bf-panel .bf-stage { height: 72px; } #bf-panel .bf-stage img { width: 76px; height: 76px; } #bf-panel .bf-me { padding: 1px 6px; border-radius: 3px; background: var(--qh-gold); box-shadow: none; color: var(--qw-ink); font-size: 12px; font-weight: 600; } #bf-panel .bf-boss-tag { border: 0; border-radius: 3px; background: var(--qw-pop); font-size: 12px; font-weight: 500; }
+  #bf-panel .bf-name, #bf-panel .bf-card.empty .bf-name { padding: 5px 4px; background: none; color: var(--qh-c); font-size: 13px; font-weight: 500; text-align: center; } #bf-panel .bf-card.empty .bf-name { color: var(--qw-dim); }
+  #bf-panel .bf-tip { margin-top: 10px; color: var(--qh-c2); font-size: var(--t2); line-height: 1.5; } #bf-panel .bf-guest { margin: 0; padding: 0; background: none; color: var(--qw-dim); font-size: 12.5px; }
+  #bf-panel .bf-acts { flex-wrap: nowrap; gap: 10px; margin-top: 12px; }
+  #bf-panel .bf-btn, #bf-panel .bf-btn.off { flex: 1; min-height: var(--hit); padding: 0 10px; border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 var(--tx)/1.3 var(--font-ui); animation: none; }
+  #bf-panel .bf-btn.go { flex: 2; background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; } #bf-panel .bf-btn.go:disabled { opacity: .5; }
+  #bf-panel .bf-wait { flex: 2; padding: 0; border: 0; border-radius: 0; background: none; color: var(--qh-gold); font: 500 var(--tx)/1.4 var(--font-ui); }
+  &:is(:has(body.bf-aboard #bf-panel:not([style*="none"])), :has(#bf-rejoin)) #qhm :is(.qh-act, .qh-todo, .qh-get) { visibility: hidden; }
+
+  #bf-block > span { top: auto !important; bottom: calc(var(--sa-b) + var(--row) + 24px); box-sizing: border-box; width: calc(100% - 32px); padding: 0 !important; border: 0 !important; background: none !important; color: var(--qh-c) !important; font: 500 var(--tx)/1.5 var(--font-ui) !important; text-align: center; white-space: normal !important; text-shadow: var(--qh-sh); }
+  #bf-credit small { display: block; margin-bottom: 2px; font: 400 var(--tx)/1.4 var(--font-ui); color: var(--qh-c2); } #bf-credit b { font: 700 25px/1.35 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); word-break: keep-all; } #bf-credit b.big { font-size: 33px; }
+  #bf-rejoin { zoom: 1; align-items: flex-end !important; padding: 0 !important; background: #120e2073 !important; backdrop-filter: none !important; }
+  #bf-rejoin .rj { box-sizing: border-box; width: 100%; max-width: 560px; padding: 20px max(18px, var(--sa-r)) calc(16px + var(--sa-b)) max(18px, var(--sa-l)); border-radius: 6px 6px 0 0; background: var(--qw); color: var(--qh-c); font-family: var(--font-ui); word-break: keep-all; animation: qmUp .18s ease-out; }
+  #bf-rejoin h3 { margin: 0 0 6px; font: 700 22px/1.35 var(--qw-serif); } #bf-rejoin p { margin: 0 0 14px; font-size: var(--tx); line-height: 1.55; color: var(--qh-c2); } #bf-rejoin p b { font-weight: 600; color: #fff3d8; } #bf-rejoin small { font-size: var(--t2); color: var(--qw-dim); }
+  #bf-rejoin button { display: block; width: 100%; min-height: var(--hit); margin: 8px 0 0; padding: 0; border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 var(--tx)/1.4 var(--font-ui); } #bf-rejoin button.go { background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) {
+  html.quiet-m:not(#q) {
+    #bf-panel { left: auto; right: 0; top: 0; transform: none; width: calc(min(320px, 52%) + var(--sa-r)); padding: calc(10px + var(--sa-t)) calc(16px + var(--sa-r)) calc(10px + var(--sa-b)) 16px; border-radius: 0; overflow-y: auto; } #bf-panel .bf-title { font-size: 17px; }
+    #bf-panel .bf-stage { height: 60px; } #bf-panel .bf-stage img { width: 64px; height: 64px; } #bf-panel :is(.bf-role, .bf-name, .bf-card.empty .bf-name, .bf-guest, .bf-me, .bf-boss-tag) { font-size: 11.5px; }
+    #bf-credit b { font-size: 21px; } #bf-credit b.big { font-size: 28px; }
+    #bf-rejoin { align-items: stretch !important; justify-content: flex-end !important; } #bf-rejoin .rj { width: min(400px, 62%); border-radius: 0; animation-name: qmSide; } #bf-rejoin h3 { font-size: 18px; }
+  }
+}

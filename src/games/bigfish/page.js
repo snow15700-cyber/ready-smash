@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, at, readUrl, setTune, toUrl } from './tune.js';
 import { REWARDS, SCHED_KEYS, createGame, depthLabel } from './game.js';
 import { makeWorld } from './world.js';
-import { drawHud } from './hud.js';
+import { SA, drawHud } from './hud.js';
 import { initSound, setSoundOn } from '../fishing/sound.js';
 import { TUNE as FISH_TUNE } from '../fishing/data.js';
 import { openSyncCal } from '../fishing/syncCal.js';
@@ -18,7 +18,7 @@ import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, bfPose, my
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from './fish.js';
-import { quiet } from '../fishing/ring.js';
+import { quiet, quietM } from '../fishing/ring.js';
 import { plain, qS } from './quietDraw.js';
 
 const params = new URLSearchParams(location.search);
@@ -55,8 +55,16 @@ const myLookNow = () => { if (!account.loggedIn) return null; const e = myEquip(
 const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player?.nemesis) : '');
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
+// 📱 노치·홈 막대 (quiet-mobile.md 9장): 광장 덮개(iframe) 안에선 env()가 0이라 바깥 창에서 잼 → 캔버스 SA + css --sa-*
+function readSafe() {
+  let doc = document; try { if (window.parent !== window) doc = window.parent.document; } catch { /* 다른 주소면 여기서 */ }
+  const e = doc.createElement('div'); e.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; doc.body.append(e);
+  const c = doc.defaultView.getComputedStyle(e); for (const [k, n] of [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']]) { SA[k] = parseFloat(c['padding' + n]) || 0; document.documentElement.style.setProperty('--sa-' + k, SA[k] + 'px'); }
+  e.remove();
+}
 function resize() {
-  const w = innerWidth, h = innerHeight, d = dprNow(), hd = Math.max(Math.min(1, devicePixelRatio || 1), d); // 글자 HUD는 1 아래로 안 내림
+  const w = innerWidth, h = innerHeight, d = dprNow(), hd = quietM() ? Math.min(d < 1.25 ? 1.5 : 2, devicePixelRatio || 1) : Math.max(Math.min(1, devicePixelRatio || 1), d); // 글자 HUD는 1 아래로 안 내림 · 📱 작은 글자가 번지지 않게 1.5~2
+  if (quietM()) readSafe();
   renderer.setPixelRatio(d);
   renderer.setSize(w, h, false);
   document.documentElement.style.setProperty('--qh-s', qS(w, h).toFixed(3));
@@ -80,6 +88,7 @@ const tierTxt = (t) => (t ? ' ' + (quiet() ? t.label : t.icon) : ''); // 🏆 �
 if (quiet()) {
   tidy($('start'), $('fame'), $('lobby'), $('rejoin'), $('vote'), $('result'));
   $('lbCopy').textContent = '복사'; $('startMsg').innerHTML = $('startMsg').innerHTML.replace('(주황 테두리)', '(가운데)');
+  if (quietM()) { $('gear').textContent = '숫자'; $('startMsg').innerHTML = "<b>내 칸</b>에 원이 오면, 줄어드는 원이 닿을 때 화면을 눌러요.<br><b>'!'</b>가 뜨면 넷을 세고 <b>다섯째 박에 한 방</b>. Perfect만 돼요.<br>2막부터 보라 띠는 꾹 눌렀다가 점선 끝에서 떼요.<br>3막 반격은 세 칸 모두 막아야 해요.<br>막마다 10초쯤 연습을 먼저 하고, 잡으면 돌아갈지 더 깊이 갈지 골라요."; } // 📱 짧게
   document.fonts?.load("700 40px 'Gowun Batang'", '출항제막연습잔잔한바다의거인황혼표류자최종전설이깨어난').catch(() => {}); // 캔버스 제목 글꼴 미리
 }
 let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;

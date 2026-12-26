@@ -286,7 +286,10 @@ function onWho(e) {
 $('pz-who').addEventListener('click', onWho);
 if (QUIET_M) {
   $('pz-pop').addEventListener('click', (e) => { if (e.target.closest('[data-go],[data-ad],[data-hide],[data-rep]')) { $('pz-pop').classList.add('hidden'); onWho(e); } });
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#pz-pop')) { $('pz-pop').classList.add('hidden'); rep = null; } if (!e.target.closest?.('#pz-who, #pz-count, .qh-place')) toggleWho(false); }, true); // 판 바깥을 누르면 닫기
+  const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.matches?.('.qh-dim') && document.querySelector('#pz-who:not(.hidden), #pz-pop:not(.hidden)')) { document.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', eat, true), 500); } // 닫는 손가락이 판 밑의 단추(곳 이름)를 또 눌러 다시 열리지 않게
+    if (!e.target.closest?.('#pz-pop')) { $('pz-pop').classList.add('hidden'); rep = null; } if (!e.target.closest?.('#pz-who, #pz-count, .qh-place')) toggleWho(false); }, true); // 판 바깥을 누르면 닫기
 }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#pz-who, #pz-count')) $('pz-who').classList.add('hidden'); });
 let invTimer = 0;
