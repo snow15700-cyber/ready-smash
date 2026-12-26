@@ -6,7 +6,7 @@ import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
 import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
 import { hud } from './hud.js';
-import { openLightbox } from './lightbox.js';
+import { closeLightbox, lightboxOpen, openLightbox } from './lightbox.js';
 import { QUIET_M } from './state.js';
 
 export const ALBUM_MAX = 30;
@@ -234,7 +234,8 @@ q('.pa-del').addEventListener('click', async () => {
 addEventListener('keydown', (e) => {
   if (!al.open || e.code !== 'Escape') return;
   e.stopImmediatePropagation(); // 사진 찍기 화면(photoCam)의 Esc까지 가지 않게 (이 파일이 먼저 불려서 먼저 등록됨)
-  if (!viewEl.classList.contains('hidden')) renderGrid();
+  if (lightboxOpen()) closeLightbox(); // 크게 보기만 닫기
+  else if (!viewEl.classList.contains('hidden')) renderGrid();
   else if (al.pick) { al.pick = null; syncPick(); }
   else closeAlbum();
 }, true);

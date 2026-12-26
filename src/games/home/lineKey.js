@@ -1,4 +1,4 @@
-// 🌙 집 ↔ 광장 화면 '조용한 모양' (docs/dev/design.md 4-9장) — PC만. 휴대폰·?hud=old는 예전 금 열쇠(plazaHome.js key…)
+// 🌙 집 ↔ 광장 화면 '조용한 모양' (docs/dev/design.md 4-9장). ?hud=old는 예전 금 열쇠(plazaHome.js key…)
 //  plazaHome.js의 keyShut·keyStep·keyOpen·keyClose가 부름. 그림 = 일꾼(lineDoorWorker.js), 일꾼을 못 쓰면 여기서 직접
 import { playDoor, playUI } from '../../audio.js';
 import { createLineDoor } from './lineDoor.js';

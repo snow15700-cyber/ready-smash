@@ -12,7 +12,7 @@ html.quiet-m { --m: 1; --row: 80px; --edge: 18px; --t1: 25px; --t2: 14px; --t3: 
 #qhm .qh-defs { position: absolute; }
 #qhm .qh-shade { position: absolute; inset: 0; background: linear-gradient(#17142aa8, #17142a00 calc(var(--sa-t) + 110px * var(--m)), #17142a00 calc(100% - var(--sa-b) - 130px * var(--m)), #17142ab8); }
 #qhm button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; font-family: inherit; text-shadow: var(--qh-sh); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-#qhm button[hidden] { display: none; }
+#qhm button[hidden], #qhm .qh-act button[hidden] { display: none; }
 #qhm button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; border-radius: 4px; }
 #qhm i { font-style: normal; color: var(--qh-gold); }
 
@@ -96,7 +96,7 @@ html.quiet-m:not(#q) {
   #lobby .pz-chat:not(.fish-chat) > :is(.pz-chat-row, .pz-say) { display: none; }
   .home-cover.outside :is(.hm-top, .hm-row, .hm-exit, .hm-out) { display: none; }
   .home-cover:is(.door-cut, .editing, .npc-talk) > #qhm, body.trip-on #qhm { visibility: hidden; }
-  .home-cover:not(.outside) > #qhm { display: none; }
+  .home-cover:is(.key-shut, .storm-shut) > #qhm { visibility: hidden; }
   #lobby.plaza-on { background: none; }
 
   /* ── 채팅·감정표현 판 ── */
@@ -145,7 +145,6 @@ html.quiet-m:not(#q) {
   /* ── 아래 줄과 겹치던 것들: 줄 위로 ── */
   &.qh-on #lobby .pz-table { bottom: calc((var(--row) + 10px) / var(--ui-scale)); }
   &.qh-on .home-cover.outside .hm-tt .pz-table { bottom: calc(var(--row) + var(--sa-b) + 10px); }
-  &.qh-on .home-cover.outside .hm-ppl { left: calc(var(--sa-l) + 12px); top: calc(var(--sa-t) + 76px * max(var(--m), .8)); max-height: calc(100% - var(--sa-t) - var(--sa-b) - var(--row) - 90px); }
   .home-cover.outside .hm-help { zoom: 1; left: 50%; top: auto; bottom: calc(var(--row) + var(--sa-b) + 12px); width: max-content; max-width: min(84vw, 460px); padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; font: 400 var(--t2)/1.45 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); text-align: center; white-space: normal; text-wrap: balance; word-break: keep-all; transition: opacity .8s; }
   .home-cover.outside .hm-help .ic { display: none; } .home-cover.outside .hm-help.qh-old { opacity: 0; }
 
