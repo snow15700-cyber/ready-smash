@@ -62,9 +62,49 @@ const street = ({ x0, x1, wallL, wallR, zebra }) => `
   } else { e = vec3(0.38, 0.43, 0.47); F = fr * 0.45; }
   float oc = clamp(dot(lm, vec3(0.333)) * 1.25, 0.0, 1.0);
   alb = base * (1.0 - F) + e * F * oc / max(lm * shade, vec3(0.03));`;
+// 해변 물가선 x = f(z). 바다(src/arena-beach.js)와 모래가 같은 식을 씀
+export const BEACH_SHORE = (z) => `(-7.35 + 0.42 * sin(${z} * 0.23 + 0.6) + 0.17 * sin(${z} * 0.63 + 2.0))`;
+// 모래밭 (해변): 바람 물결·발자국·젖은 모래. 해 = 해 쪽 [x, z] ÷ 높이 · shore(z) = 물가선 GLSL · trails = 발자국 줄 [시작 x, z, 방향(라디안), 길이]
+// 젖은 곳만 하늘이 비침 (spec.x를 마른 곳에서 음수로 → 반사 0)
+export const sand = ({ sun, shore, trails, a, b }) => `
+  vec2 p = vGp.xz, g = vec2(0.0), L = vec2(${sun.map(n).join(', ')}); float hg = 0.0, h0 = 0.5, dist = length(cameraPosition - vGp), fine = 0.5, big = 0.5;
+  if (uTex > 0.5) {
+    for (int i = 0; i < 3; i++) { // 울퉁불퉁한 높낮이와 기울기 (큰 것 → 작은 것)
+      float k = i == 0 ? 0.62 : i == 1 ? 1.45 : 3.3, am = i == 0 ? 0.24 : i == 1 ? 0.105 : 0.036 * clamp(1.6 - dist * 0.06, 0.0, 1.0);
+      mat2 R = i == 1 ? mat2(0.8, 0.6, -0.6, 0.8) : mat2(0.96, -0.28, 0.28, 0.96); vec2 q = R * p * k + float(i) * 13.7, c = floor(q), w = q - c, s = w * w * (3.0 - 2.0 * w), ds = 6.0 * w * (1.0 - w);
+      float A = h21(c), B = h21(c + vec2(1.0, 0.0)), C = h21(c + vec2(0.0, 1.0)), D = h21(c + 1.0), k2 = A - B - C + D;
+      float nv = A + (B - A) * s.x + (C - A) * s.y + k2 * s.x * s.y; vec2 ng = ds * vec2(B - A + k2 * s.y, C - A + k2 * s.x);
+      if (i > 0) { float t = 2.0 * nv - 1.0, e = sqrt(t * t + 0.012); ng *= -2.0 * t / e; nv = 1.0 - e; } else h0 = nv; // 작은 것은 등성이가 뾰족하게
+      hg += am * nv; g += am * k * ng * R;
+    }
+    float rp = dot(p, vec2(9.0, -13.0)) + h0 * 9.0 + hg * 5.0, rf = clamp(1.3 - fwidth(rp) * 0.7, 0.0, 1.0) * smoothstep(0.30, 0.75, h0); // 바람 물결
+    g += vec2(0.55, -0.83) * (cos(rp) + 0.35 * cos(rp * 2.0)) * 0.20 * rf;
+    fine = texture2D(uGrain, p * 1.9).b; big = texture2D(uGrain, p * 0.31 + 0.3).b;
+    if (dist < 18.0) { // 발자국: 해 쪽으로 조금 옮겨 한 번 더 봐서 파인 그늘을 만듦
+      float dt = 0.0, d2 = 0.0; vec2 off = normalize(L) * 0.035;
+      for (int i = 0; i < ${trails.length}; i++) {
+        vec4 T = ${trails.map((t, i) => (i < trails.length - 1 ? `i == ${i} ? ` : '') + `vec4(${t.map(n).join(', ')})`).join(' : ')};
+        vec2 dr = vec2(cos(T.z), sin(T.z));
+        for (int j = 0; j < 2; j++) {
+          vec2 q = p - T.xy + (j == 0 ? vec2(0.0) : off); float s = dot(q, dr), l = dot(q, vec2(-dr.y, dr.x)) - 0.14 * sin(s * 1.1), id = floor(s / 0.42), sd = mod(id, 2.0) * 2.0 - 1.0;
+          if (s < 0.0 || s > T.w) continue;
+          vec2 e = vec2(s - (id + 0.5) * 0.42, l - sd * 0.12); e.y *= e.x > 0.0 ? 1.0 : 1.35; float f = 1.0 - smoothstep(0.55, 1.15, length(e / vec2(0.135, 0.058)));
+          if (j == 0) dt = max(dt, f); else d2 = max(d2, f);
+        }
+      }
+      hg -= dt * 0.03; shade *= 1.0 + clamp((d2 - dt) * 0.55, -0.42, 0.16); alb = vec3(1.0 - dt * 0.10);
+    } else alb = vec3(1.0);
+  } else alb = vec3(1.0);
+  float lit0 = smoothstep(0.45, 0.95, dot(lm, vec3(0.333))), rel = clamp(1.0 - dot(g, L) * 1.15 * lit0, 0.55, 1.20);
+  gr = fine; alb *= mix(${v(a)}, ${v(b)}, clamp(0.15 + hg * 1.7 + (big - 0.5) * 0.35, 0.0, 1.0)) * (0.93 + 0.14 * fine) * rel;
+  alb *= 1.0 + (h21(floor(p * 130.0)) - 0.5) * 0.22 * clamp(1.0 - dist * 0.12, 0.0, 1.0) * uTex; // 가까운 모래알
+  float out2 = p.x - (${shore('p.y')}), wetK = 1.0 - smoothstep(1.0, 2.3, out2 + (big - 0.5) * 1.2);
+  alb *= mix(vec3(1.0), vec3(0.56, 0.52, 0.49), wetK); tilt = -g.x * 0.25; spec.x = mix(-0.5385, 1.0, wetK * wetK);`;
 export const FLOORS = {
   plank: planks({ W: 0.23, L: 2.6, a: [0.47, 0.215, 0.080], b: [0.72, 0.385, 0.165] }), // 체육관 마루
   classroom: planks({ W: 0.17, L: 1.7, a: [0.42, 0.185, 0.068], b: [0.68, 0.345, 0.140] }), // 교실 마루
   bakery: tiles({ size: 0.5, a: [0.60, 0.285, 0.145], b: [0.84, 0.68, 0.46] }), // 빵집 타일
   commute: street({ x0: 4.6, x1: 17.4, wallL: -12.6, wallR: 24, zebra: 36.2 }), // 출근길 젖은 거리
+  beach: sand({ sun: [-0.5, 0.3], shore: BEACH_SHORE, trails: [[1.7, 4.6, -2.75, 6.5], [4.4, 1.6, -1.95, 6.5], [-1.0, 8.6, -1.2, 5.0], [3.3, 7.6, 2.5, 5.0]], a: [0.66, 0.440, 0.205], b: [0.82, 0.590, 0.315] }), // 해변 모래
+  evening: planks({ W: 0.21, L: 2.2, a: [0.50, 0.215, 0.075], b: [0.76, 0.395, 0.140] }), // 퇴근길 마루 (노을에 물든 주황 나무)
 };

@@ -155,12 +155,13 @@ export const tableU = { uGrain: G.grain, uEnv: { value: null }, uBox: { value: n
 
 // 그림·모양은 방마다 한 번만 만들어 계속 씀 (다른 배경에 갔다 와도 다시 안 받음)
 const made = new Map();
-function base(renderer, room, lightUrl) {
+function base(renderer, room, lightUrl, sky) {
   if (made.has(room.id)) { const m = made.get(room.id); if (renderer && room.reflect !== false && m.tex && !m.env && !m.job) m.job = captureEnv(renderer, m); return m; }
   const parts = room.parts(), atlas = pack(parts);
   const u = { uLm: { value: dot(...(room.flat || [100, 96, 90])) }, uGrain: G.grain, uEnv: { value: null }, uGloss: { value: 0 }, uTex: { value: 0 }, uShade: { value: 0.42 },
     uBox: { value: new THREE.Vector3(room.W / 2 - 0.15, room.H, room.D / 2 - (room.boxInset ?? 0.15)) }, uFloorF0: { value: room.floorGloss ?? 0.07 }, uTime: { value: 0 } }; // uTime = 배경의 tick이 넣어 줌 (빗방울 동그라미처럼 움직이는 바닥만)
-  const m = { u, floor: FLOORS[room.floor || 'plank'], floorGeo: geoOf(parts, atlas, (p) => p.floor), restGeo: geoOf(parts, atlas, (p) => !p.floor), tex: false, env: false };
+  const m = { u, floor: FLOORS[room.floor || 'plank'], floorGeo: geoOf(parts, atlas, (p) => p.floor), restGeo: geoOf(parts, atlas, (p) => !p.floor && !p.env), tex: false, env: false, sky };
+  if (parts.some((p) => p.env)) m.envGeo = geoOf(parts, atlas, (p) => p.env); // env: true = 반사용 그림에만 찍히는 조각 (통유리 창의 빛 — 창밖은 진짜 물건이라 화면엔 안 그림)
   made.set(room.id, m);
   Promise.all([load(lightUrl), needGrain()]).then(([l, g]) => {
     l.flipY = false; l.generateMipmaps = false; l.minFilter = THREE.LinearFilter;
@@ -177,6 +178,8 @@ async function captureEnv(renderer, m) {
   const cam = new THREE.CubeCamera(0.1, 60, rt), sc = new THREE.Scene(), mats = [bakedMat(u, m.floor, false), bakedMat(u, '')];
   cam.position.set(0, 1.6, 0);
   sc.add(new THREE.Mesh(floorGeo, mats[0]), new THREE.Mesh(restGeo, mats[1]));
+  if (m.sky) sc.add(m.sky); // 바깥 경기장: 하늘도 비치게
+  if (m.envGeo) sc.add(new THREE.Mesh(m.envGeo, mats[1]));
   const keep = renderer.getRenderTarget();
   renderer.setRenderTarget(rt);
   const job = renderer.compileAsync(sc, cam.children[0]);
@@ -191,8 +194,9 @@ async function captureEnv(renderer, m) {
 }
 
 // 방 하나 짓기. 배경 파일은 root에 간판·움직이는 것 등을 더 넣고, 돌려주는 배경에 look: true를 적음 (scene.js)
-export function roomLook(renderer, room, lightUrl) {
-  const m = base(renderer, room, lightUrl), { u } = m, root = new THREE.Group();
+// sky(안 적어도 됨) = 바깥 경기장에서 같이 비칠 하늘 물건 (반지름 60m 안, 반사 그림을 찍을 때만 씀)
+export function roomLook(renderer, room, lightUrl, sky = null) {
+  const m = base(renderer, room, lightUrl, sky), { u } = m, root = new THREE.Group();
   const floor = new THREE.Mesh(m.floorGeo, bakedMat(u, m.floor)), rest = new THREE.Mesh(m.restGeo, bakedMat(u, ''));
   floor.receiveShadow = true;
   floor.userData.noBake = rest.userData.noBake = true; // 이미 한 덩어리 — arena-bake.js가 건드리지 않게

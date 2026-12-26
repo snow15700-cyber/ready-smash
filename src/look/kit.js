@@ -5,7 +5,7 @@
 export const K = { wall: 0, wood: 1, cloth: 2, paint: 3, lamp: 4, view: 5, brick: 6, wicker: 7 };
 const { sin, cos, PI, hypot, abs, max, min } = Math;
 
-// 조각 하나: { kind, color, nu, nv, P, su, sv(실제 크기 m), dens(그늘 그림 촘촘함), grp, glow?(빛 세기), view?(눈에 보이는 밝기), emit?(옆으로도 비춤), pane?(햇빛이 지나감), holes?, ghost?(빛을 안 막음), floor?, flip? }
+// 조각 하나: { kind, color, nu, nv, P, su, sv(실제 크기 m), dens(그늘 그림 촘촘함), grp, glow?(빛 세기), view?(눈에 보이는 밝기), emit?(옆으로도 비춤), pane?(햇빛이 지나감), holes?, ghost?(빛을 안 막음), env?(굽기·반사에만 쓰고 화면엔 안 그림), floor?, flip? }
 // grp = 같이 움직이는 물건 번호 (경기 시작 물결 때 물건마다 '뿅' 솟음, 0 = 방 자체라 원으로 잘림)
 export function createKit() {
   const out = [], frames = [];
