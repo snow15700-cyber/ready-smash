@@ -32,7 +32,7 @@ import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소�
 import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
 import { guessStart, homeDue, noteStart } from './ui/startPlace.js';
 import { account, loadHome, autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
-import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
+import { audioOn, initAudio, prepAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { prepBusy, prepLook } from './matchPrep.js';
 import { createLobbyDemo } from './lobbyDemo.js';
@@ -65,7 +65,7 @@ import { quietDebug } from './ui/quietHud.js'; // 🌙 조용한 HUD: 광장·�
 import './ui/glow.js'; // ✨ 하루 첫 입장·광장 사람 늘면 은은하게 깜빡 (design.md 7장)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { realtyDebug } from './games/home/plazaRealty.js'; // 🏢 서쪽 섬 부동산 → 집 사기 창 (docs/dev/home.md 7단계)
-import { carupDebug } from './games/carup/plazaCarup.js'; // 🚗 섬 강화 전시대·강화 창 (docs/dev/carup.md 4-1)
+import { carupDebug, carupPrep } from './games/carup/plazaCarup.js'; // 🚗 섬 강화 전시대·강화 창 (docs/dev/carup.md 4-1)
 import './games/home/garageSign.js'; // 🪧 섬 전시대 위 안내 상자 (docs/dev/village.md 26-9)
 import { museumDebug } from './games/museum/plazaMuseum.js'; // 🏛️ 역사관 들어가기 (docs/dev/museum.md)
 import { npcDebug } from './games/npc/plazaNpc.js'; // 🧭 숨은 단골들 (docs/dev/npc.md)
@@ -93,7 +93,7 @@ dressHooks.smashDemo = (look, cut) => lobbyDemo.smash(look, cut);
 dressHooks.smashBusy = () => lobbyDemo.cutting; // 🔴 뽑기 신화 컷신이 끝났는지 // cut = { label } → 🎬 전설 컷신 // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
-const unlockAudio = () => { initAudio(); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
+const unlockAudio = () => { initAudio(); if (!audioOn()) return; removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); }; // 켜진 것을 본 뒤에 그만 (휴대폰은 첫 누름에 안 켜질 수 있음)
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 if (IS_TEST) {
@@ -194,6 +194,7 @@ function prepPlaza() {
   plazaPrep = { stop() { plazaPrep.off = true; } };
   (world.plaza.ready || Promise.resolve()).finally(() => {
     entrySplash.setPlazaReady();
+    if (entrySplash.active && !plazaPrep.off) carupPrep(); // 🚗 섬 전시대도 같이 (걷다가 처음 지으면 0.2초 멈칫)
     if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
   });
 }
@@ -303,6 +304,7 @@ function loop() {
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
+      prepAudio(); // 로딩 그림은 일꾼이 따로 그려서 여기서 멈춰도 안 보임
       entrySplash.placed.then((at) => (at === 'home' && !entryOther ? prepHome() : prepPlaza()));
     }
     entrySplash.start();

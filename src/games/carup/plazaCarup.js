@@ -87,6 +87,7 @@ function setIdle(holder, slot, id, lv, dented) {
 const midSlot = { key: '', car: null };
 function idleFrame(now) { // 한 프레임에 한 대씩만 새로 지음
   if (account.loggedIn && !mine() && now - (P.since ||= now) < 4) return; // 내 단계를 읽는 동안은 기다림
+  settled = true;
   const id = open === 'up' ? sel : homeCar(), c = carOf(id);
   if (setIdle(P.mid, midSlot, id, c?.lv || 1, !!c?.dented)) return;
   for (let i = 0; i < 3; i++) {
@@ -235,10 +236,17 @@ function camFrame(dt, playing) {
 }
 
 let last = 0;
+// 로딩 창 뒤에서 미리: 전시대 + 세워 둘 차를 지어 숨겨 둠 → 광장 통째 준비(plazaWarm.js)가 셰이더·모양까지 올림. 처음 섬 가까이 갈 때 보임 (전과 같음)
+let seen = false, settled = false;
+export function carupPrep() {
+  if (P || !plazaApi.view) return;
+  try { build(); P.root.visible = false; setIdle(P.mid, midSlot, homeCar(), carOf(homeCar())?.lv || 1, false); } catch (e) { console.warn('[강화 전시대 미리 준비]', e); }
+}
 function frame(_, me) {
   if (!plazaApi.view) return;
   const near = me[0] < NEAR_X, ms = performance.now(), dt = Math.min(0.05, Math.max(0.001, (ms - (last || ms)) / 1000)); last = ms;
   if (!P) { if (!near) return; build(); }
+  if (!seen) { if (!near && !open && !cur && !shows.length) return; seen = true; }
   const trip = !!addon('home')?.takesOver?.();
   if (near && !trip) {
     if (ms - topAt > TOP_EVERY && !shows.length) loadTop();
@@ -246,7 +254,7 @@ function frame(_, me) {
     if (!cur) idleFrame(ms / 1000);
   }
   const f = shows.length || cur ? showFrame(ms, dt, me) : null;
-  P.root.visible = !trip; if (midSlot.car) midSlot.car.g.visible = !cur;
+  P.root.visible = !trip; if (midSlot.car) midSlot.car.g.visible = !cur && settled;
   if (midSlot.car) midSlot.car.g.rotation.y += ((open ? YAW - 0.34 : YAW) - midSlot.car.g.rotation.y) * (midSlot.car.turned ? 1 - Math.exp(-dt * 5) : 1), midSlot.car.turned = true; // 창을 열면 연출과 같은 각도로 살짝 돌아섬
   nightFrame(); if (open) camFrame(dt, !!(f && cur?.mine));
 }

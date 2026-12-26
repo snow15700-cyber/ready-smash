@@ -1,5 +1,6 @@
 // Web Audio API로 탁구 소리를 실시간 합성 (녹음 파일 없이)
 import { onVolume } from './volume.js';
+import { pmark } from './perfProbe.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
@@ -16,57 +17,72 @@ let quiet = 1; // 위치가 있는 소리(타구·바운드)의 전체 크기. �
 // 로비 배경처럼 작게 들려야 할 때 0~1 (경기 중에는 1)
 export function setQuiet(k) { quiet = k; }
 
-export function initAudio() {
-  if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
-    return;
-  }
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  master = ctx.createGain();
+// 소리 틀(장치·울림·메아리·잡음)을 미리 만들어 둠: 로딩 창 뒤에서(main.js) — 첫 누름에 한꺼번에 만들면 노트북에서 0.5초 멈췄음 (12/26, optimization.md 9장)
+//  소리를 켜는 건 여전히 첫 누름(브라우저 규칙). 그 전엔 ctx가 비어 있어 모든 소리 함수가 조용히 지나감(누르기 전 소리가 밀렸다 한꺼번에 나지 않게)
+let ready = null;
+export function prepAudio() {
+  if (ctx || ready) return;
+  const t0 = performance.now();
+  const ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  master = ac.createGain();
   master.gain.value = 0;
-  onVolume((k) => master.gain.setTargetAtTime(0.9 * k, ctx.currentTime, 0.03)); // 🔊·🔉·🔇 단추 (volume.js)
-  const comp = ctx.createDynamicsCompressor();
+  onVolume((k) => master.gain.setTargetAtTime(0.9 * k, ac.currentTime, 0.03)); // 🔊·🔉·🔇 단추 (volume.js)
+  const comp = ac.createDynamicsCompressor();
   comp.threshold.value = -10;
   comp.ratio.value = 3;
   comp.attack.value = 0.002;
   comp.release.value = 0.1;
-  master.connect(comp).connect(ctx.destination);
+  master.connect(comp).connect(ac.destination);
 
-  dryBus = ctx.createGain();
+  dryBus = ac.createGain();
   dryBus.connect(master);
 
   // 체육관 잔향
-  const conv = ctx.createConvolver();
-  conv.buffer = makeIR(1.5, 0.018);
-  revSend = ctx.createGain();
+  const conv = ac.createConvolver();
+  conv.buffer = makeIR(ac, 1.5, 0.018);
+  revSend = ac.createGain();
   revSend.gain.value = 0.22;
   revSend.connect(conv).connect(master);
 
   // 몰입 에코: 짧은 메아리가 몇 번 되풀이 (setEcho로 양 조절, 처음엔 0)
-  echoIn = ctx.createGain();
+  echoIn = ac.createGain();
   echoIn.gain.value = 0;
-  const dl = ctx.createDelay(1);
+  const dl = ac.createDelay(1);
   dl.delayTime.value = 0.17;
-  echoFb = ctx.createGain();
+  echoFb = ac.createGain();
   echoFb.gain.value = 0.3;
-  const elp = ctx.createBiquadFilter();
+  const elp = ac.createBiquadFilter();
   elp.type = 'lowpass';
   elp.frequency.value = 2600;
   echoIn.connect(dl).connect(elp).connect(echoFb).connect(dl);
   elp.connect(conv);
   elp.connect(master);
 
-  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  ready = ac;
+  pmark(`소리 틀 준비 ${(performance.now() - t0).toFixed(0)}ms`);
+}
+export const audioOn = () => ctx?.state === 'running';
+export function initAudio() {
+  if (ctx) {
+    if (ctx.state === 'suspended') ctx.resume();
+    return;
+  }
+  const t0 = performance.now(), early = !!ready;
+  prepAudio();
+  ctx = ready;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   loadMeows();
+  pmark(`소리 켜기 ${(performance.now() - t0).toFixed(0)}ms${early ? '' : ' (미리 준비 못 함)'}`);
 }
 
-function makeIR(seconds, predelay) {
-  const rate = ctx.sampleRate;
+function makeIR(ac, seconds, predelay) {
+  const rate = ac.sampleRate;
   const len = Math.floor(rate * seconds);
   const pre = Math.floor(rate * predelay);
-  const buf = ctx.createBuffer(2, len, rate);
+  const buf = ac.createBuffer(2, len, rate);
   for (let c = 0; c < 2; c++) {
     const ch = buf.getChannelData(c);
     let lp = 0;

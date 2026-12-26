@@ -11,7 +11,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
 import { ISLAND } from './campusLayout.js';
 import { PIER } from './campusLayout.js';
-import { PERF_ON, hold } from './perfProbe.js';
+import { PERF_ON, hold, pmark } from './perfProbe.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
@@ -55,7 +55,7 @@ function applyLite(world) {
 // ───── 느리면 저절로 가볍게 (12/15) ─────
 // 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서, 세 번 연달아(6초) 44fps 아래면 한 단계 내리고 이 브라우저에 기억.
 // 자동 회복은 하지 않음 (가만히 있을 때 잘못 올라가는 것 방지) — 되돌리거나 저사양으로 고정하려면 ⚙️ 설정의 고사양/저사양 모드 사용
-const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
+const G = { t0: 0, n: 0, dts: [], last: 0, on0: 0, slow: 0 };
 const SLOW_FPS = 44;
 export function setLiteStep(step, world) {
   lite.step = Math.min(4, Math.max(0, Math.round(step)));
@@ -78,13 +78,16 @@ export function liteGuard(now, world) {
   if (LITE_FORCED || lite.step >= 4) return;
   if (hold.on) { G.last = 0; return; } // 🔎 렉 찾기 판이 재는 중 — 끼어들지 않음 (끝나면 처음부터 다시 잼)
   if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시
+  const dt = now - G.last;
   G.last = now;
   if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고
-  if (!G.t0) { G.t0 = now; G.n = 0; return; }
-  G.n++;
+  if (!G.t0) { G.t0 = now; G.n = 0; G.dts = []; return; }
+  G.n++; G.dts.push(dt);
   if (now - G.t0 < 2) return;
-  const fps = G.n / (now - G.t0);
-  G.t0 = now; G.n = 0;
+  // 늘 느린지만 봄: 가장 오래 걸린 몇 장(5%, 적어도 2장)은 빼고 평균 — 무언가 준비하느라 툭 끊긴 것을 '느린 PC'로 잘못 보지 않게 (12/26)
+  const d = G.dts.sort((a, b) => a - b).slice(0, Math.max(1, G.n - Math.max(2, Math.ceil(G.n * 0.05))));
+  const fps = d.length / d.reduce((a, b) => a + b, 0);
+  G.t0 = now; G.n = 0; G.dts = [];
   G.slow = fps < SLOW_FPS ? G.slow + 1 : 0;
   if (G.slow < 3) return;
   G.slow = 0; G.t0 = 0; G.on0 = now; // 내린 뒤 3초 쉬고 다시 잼
@@ -96,6 +99,7 @@ export function liteGuard(now, world) {
   applyLite(world);
   try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
   window.dispatchEvent(new Event('smash-lite-change'));
+  pmark(`화질을 ${lite.step}단계로 낮춤 (${fps.toFixed(0)}fps)`);
   console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
 }
 
