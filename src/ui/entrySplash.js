@@ -2,7 +2,7 @@
 // - 그림 두 가지(1안 '공이 깨우는 곳' · 2안 '공 하나, 선 하나')를 접속할 때마다 아무거나, 각각 광장용·집용 (✅ 12/25 사용자)
 // - 공이 닿는 5곳 = 준비 5단계 (실제로 끝난 만큼). 처음 접속 = 다 되면 눌러서 들어감 · 새로고침 = 마지막 한 번만 튀고 저절로 · 로그인 안 됨 = 저절로 로그인 화면
 // - 그림은 일꾼(entryWorker.js → entryShow.js)이 따로 그림 → 본 화면이 광장을 짓느라 멈춰도 안 끊김. 못 쓰는 브라우저는 여기서 직접
-// - 휴대폰(과 ?hud=old)은 아직 예전 파란 화면 (휴대폰 모양은 나중에 한꺼번에, design.md 0장)
+// - 휴대폰: 세워 들면 세로로 찍은 그림(xp-·np-), 눕히면 PC 그림. ?hud=old는 예전 파란 화면
 // - 시험: ?intro=0(건너뛰기) | 1(처음 접속) | short(새로고침) · ?entry=1|2(그림 고르기) · ?start=home|plaza · ?sky=evening 등 · ?introworker=0
 import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
@@ -13,6 +13,7 @@ import { createShow, GO, N } from './entryShow.js';
 import { drawTitleBg } from './entryDraw.js';
 import { homePic } from './entryPics.js';
 import { QUIET } from './quietHud.js';
+import { QUIET_M } from './state.js';
 
 const Q = new URLSearchParams(location.search);
 const SEEN_KEY = 'smash-intro-seen';
@@ -21,9 +22,10 @@ const MSG = {
   plaza: SEASON_XMAS ? ['탁구대를 펴는 중', '빵 굽는 중', '트리에 불 켜는 중', '모닥불 피우는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '빵 굽는 중', '트로피 닦는 중', '분수 트는 중', '거의 다 왔어요'],
   home: ['마당 쓰는 중', '문 앞 눈 치우는 중', '방 데우는 중', '불 켜는 중', '거의 다 왔어요'],
 };
+const TALL = SEASON_XMAS ? ['탁구대를 펴는 중', '트로피 닦는 중', '트리에 불 켜는 중', '시계 맞추는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '트로피 닦는 중', '시계 맞추는 중', '분수 트는 중', '거의 다 왔어요']; // 📱 세로 그림에 보이는 것
 const READY = '아무 곳이나 눌러 들어가기';
 const WARM_FRAMES = 4; // 가림막 뒤에서 미리 그려 둘 3D 프레임 수 (첫 프레임 '툭' 방지)
-const OLD_MIN = 0.85; // 휴대폰 화면 최소 길이(초)
+const OLD_MIN = 0.85; // 예전 파란 화면 최소 길이(초)
 const MAX_WAIT = 12, HOME_MAX = 40; // 아주 느려도 이만큼 기다리면(초): 광장은 그냥 들어감 · 집은 광장으로 바꿈
 const WORKER_WAIT = 700; // 일꾼이 첫 장면을 그릴 때까지 광장 짓기를 미루는 상한(ms)
 
@@ -38,7 +40,7 @@ const mode = (() => {
 })();
 
 const S = {
-  mode, old: !QUIET, at: 'plaza', v: 1, active: false, fading: false, started: false, entered: false, canClick: false,
+  mode, old: !QUIET && !QUIET_M, at: 'plaza', v: 1, active: false, fading: false, started: false, entered: false, canClick: false,
   authDone: false, authResult: '', plazaReady: false, prep: 0, prepDone: false, homeK: 0, warmFrames: 0,
   waited: 0, last: 0, n: 0, shown: 0, showReady: false, boot: false, worker: null, show: null, x: null, msgs: MSG.plaza, t0: 0, raf: 0,
   onEnter: null, onOther: null,
@@ -47,24 +49,25 @@ let placeOk; const placed = new Promise((r) => { placeOk = r; });
 
 // 이번 그림의 재료: 어디·어느 안·사진 주소·카메라와 공 자리
 function sceneOf() {
-  const pick = +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null };
-  S.msgs = MSG[S.at];
+  const pick = +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null, m: QUIET_M }, tall = QUIET_M && innerHeight > innerWidth;
+  S.plazaMsgs = MSG.plaza; S.msgs = MSG[S.at];
   if (pick !== 1) return o;
   if (home) { // 내 집 사진 (지난번 집에 있을 때 찍어 둔 것, entryPics.js). 없으면 2안
     const h = homePic(lastNick());
-    if (!h) { o.v = 2; return o; }
+    if (!h || (h.scene.asp < 1) !== tall) { o.v = 2; return o; }
     S.homeMsgs = h.msgs; return { ...o, pics: h.pics, scene: h.scene };
   }
-  const q = Q.get('sky'), s = SEASON_XMAS ? 'x' : 'n';
-  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[SEASON_XMAS ? 'plaza' : 'plazaN'] };
+  const q = Q.get('sky'), s = (SEASON_XMAS ? 'x' : 'n') + (tall ? 'p' : '');
+  if (tall) S.plazaMsgs = S.msgs = TALL;
+  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[(tall ? 'plazaP' : 'plaza') + (SEASON_XMAS ? '' : 'N')] };
 }
 const say = (m) => {
-  if (m.v) { S.v = m.v; $('entry-splash')?.classList.toggle('v2', m.v === 2); S.msgs = S.at === 'home' && m.v === 1 ? S.homeMsgs : MSG[S.at]; if (!S.showReady) text(S.msgs[Math.max(0, S.mi || 0)]); }
+  if (m.v) { S.v = m.v; $('entry-splash')?.classList.toggle('v2', m.v === 2); S.msgs = S.at === 'home' ? (m.v === 1 ? S.homeMsgs : MSG.home) : m.v === 1 ? S.plazaMsgs : MSG.plaza; if (!S.showReady) text(S.msgs[Math.max(0, S.mi || 0)]); }
   if (m.msg != null) { S.mi = Math.min(N - 1, m.msg); if (!S.showReady) text(S.msgs[S.mi]); }
   if (m.ready) S.showReady = true;
 };
 const text = (t, go = false) => { const p = $('entry-msg'); if (p) { p.textContent = t; p.classList.toggle('go', go); } };
-const box = () => [Math.max(1, innerWidth), Math.max(1, innerHeight), Math.min(2, devicePixelRatio || 1)];
+const box = () => [Math.max(1, innerWidth), Math.max(1, innerHeight), Math.min(QUIET_M ? 1.75 : 2, devicePixelRatio || 1)];
 
 function resize() {
   if (!S.active) return;
@@ -122,7 +125,7 @@ function arrive() {
   S.canClick = true; text(READY, true); $('entry-splash').classList.add('can-enter');
 }
 
-// ───────── 휴대폰: 예전 파란 화면 (제목 + 막대) ─────────
+// ───────── ?hud=old: 예전 파란 화면 (제목 + 막대) ─────────
 function buildOld() {
   $('entry-splash').querySelector('.entry-ui').innerHTML = `<div class="entry-logo">준비하시고,<span>스매시!</span></div><div class="entry-foot">
     <div class="entry-bar-wrap"><div class="entry-bar"><div id="entry-bar-fill"></div></div><p id="entry-msg" class="entry-status"></p></div>

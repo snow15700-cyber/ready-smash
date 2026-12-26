@@ -61,7 +61,7 @@
 #entry-other:hover { color: #ffd48a; }
 #entry-other:focus-visible { outline: 2px solid #ffd48a; outline-offset: 6px; }
 
-/* 휴대폰: 아직 예전 파란 화면 (휴대폰 모양은 나중에 한꺼번에, design.md 0장) */
+/* ?hud=old: 예전 파란 화면 */
 .entry-splash.old { display: flex; align-items: center; justify-content: center; transition: opacity .45s ease, transform .45s ease; }
 .old .entry-shade, .old #entry-gl { display: none; }
 .entry-splash.old.out { opacity: 0; transform: scale(1.03); pointer-events: none; }

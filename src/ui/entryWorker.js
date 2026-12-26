@@ -19,7 +19,7 @@ function size([w, h, dpr]) {
 }
 self.onmessage = ({ data }) => {
   if (data.cv) {
-    if (data.old) old = { cv: data.cv, x: data.cv.getContext('2d'), w: 1, h: 1 }; // 휴대폰: 예전 파란 화면
+    if (data.old) old = { cv: data.cv, x: data.cv.getContext('2d'), w: 1, h: 1 }; // ?hud=old: 예전 파란 화면
     else show = createShow(data.gl, data.cv, data.o, (m) => self.postMessage(m));
     size(data.size); show?.start(); requestAnimationFrame(frame); return;
   }

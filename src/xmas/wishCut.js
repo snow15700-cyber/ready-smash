@@ -24,7 +24,7 @@ function ensureBars() {
   bars = document.createElement('div');
   bars.id = 'xw-cut';
   bars.className = 'hidden';
-  bars.innerHTML = '<div class="xw-cut-bar top"></div><div class="xw-cut-bar bot"></div><div class="xw-cut-skip">클릭하면 건너뛰기 ▶▶</div>';
+  bars.innerHTML = `<div class="xw-cut-bar top"></div><div class="xw-cut-bar bot"></div><div class="xw-cut-skip">${document.documentElement.classList.contains('quiet-m') ? '화면을 누르면 건너뛰기' : '클릭하면 건너뛰기 ▶▶'}</div>`;
   document.body.appendChild(bars);
   return bars;
 }

@@ -1,8 +1,7 @@
-// 🏠 접속 화면 1안(집)용 사진 한 장 (docs/dev/entry.md 3장): 집에 막 들어왔을 때 보이는 그대로 16:9로 + '공이 닿은 곳부터 깨어나는 순서' 그림
+// 🏠 접속 화면 1안(집)용 사진 한 장 (docs/dev/entry.md 3장): 집에 막 들어왔을 때 보이는 그대로 16:9로(휴대폰을 세워 들었으면 9:16) + '공이 닿은 곳부터 깨어나는 순서' 그림
 //  순서 그림: 점마다 3D 자리를 재서 R = 순서(0~1, 5곳) · G = 1이면 집 밖(마지막에 천천히) · B = 그 곳에서 먼 정도(0~1, 촘촘하게)
 import * as THREE from 'three';
 
-const W = 1600, H = 900;
 // 공이 닿을 만한 가구와 그때 글 · y = 닿는 높이
 const HIT = {
   lamp: [1.5, '전등 켜는 중'], ballLamp: [1.9, '전등 켜는 중'], tank: [1, '물고기 깨우는 중'], tankBig: [1, '물고기 깨우는 중'], fireplace: [1.3, '벽난로 피우는 중'],
@@ -43,8 +42,9 @@ export function pickSpots({ items, cats, me, camera, inside }) {
 // 한 곳이 밝히는 넓이: 가장 가까운 다른 곳까지의 절반 (웅덩이끼리 겹치면 만나는 곳에 금이 보임 — 0.75는 옅은 가장자리만 닿게)
 const reach = (s, all) => Math.min(1.9, Math.max(1, 0.75 * Math.min(...all.filter((q) => q !== s).map((q) => Math.hypot(s.at[0] - q.at[0], (s.at[1] - q.at[1]) * 0.7, s.at[2] - q.at[2])))));
 
-// 지금 camera(16:9로 맞춰 둠)로 ren에 그린 것을 찍음. draw() = 평소처럼 한 장 그리기
-export function takeShot({ ren, scene, camera, draw, spots, me }) {
+// 지금 camera(16:9 또는 9:16으로 맞춰 둠)로 ren에 그린 것을 찍음. draw() = 평소처럼 한 장 그리기
+export function takeShot({ ren, scene, camera, draw, spots, me, tall = false }) {
+  const [W, H] = tall ? [900, 1600] : [1600, 900];
   const copy = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(ren.domElement, 0, 0, W, H); return c; };
   const pr = ren.getPixelRatio(), size = ren.getSize(new THREE.Vector2()), P = [...spots.map((s) => new THREE.Vector4(...s.at, reach(s, spots))), new THREE.Vector4(...me, 9)];
   ren.setPixelRatio(1); ren.setSize(W, H, false);
@@ -56,6 +56,6 @@ export function takeShot({ ren, scene, camera, draw, spots, me }) {
     scene.background = null; scene.overrideMaterial = mat; ren.setClearColor('#ffff00', 1); // 빈 곳(집 밖) = R 1 · G 1
     let map; try { ren.render(scene, camera); map = copy(); } finally { scene.overrideMaterial = over; scene.background = bg; ren.setClearColor(cc, ca); for (const o of off) o.visible = true; mat.dispose(); }
     const p = camera.position, l = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(5).add(p), r3 = (a) => a.map((q) => +q.toFixed(3));
-    return { pic, map, msgs: [...spots.map((s) => s.msg), '거의 다 왔어요'], scene: { cam: { p: r3(p.toArray()), l: r3(l.toArray()), fov: camera.fov }, spots: [...spots.map((s) => ({ at: r3(s.at) })), { at: r3(me) }], focus: r3(me) } };
+    return { pic, map, msgs: [...spots.map((s) => s.msg), '거의 다 왔어요'], scene: { cam: { p: r3(p.toArray()), l: r3(l.toArray()), fov: camera.fov }, spots: [...spots.map((s) => ({ at: r3(s.at) })), { at: r3(me) }], focus: r3(me), asp: W / H } };
   } finally { ren.setPixelRatio(pr); ren.setSize(size.x, size.y, false); }
 }

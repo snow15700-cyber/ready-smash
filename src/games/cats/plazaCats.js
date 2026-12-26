@@ -11,7 +11,7 @@ import { heightAt, onPier } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 const fishSpot = () => addon('fishing')?.spot?.() || null; // 낚시 중인 내 자리
 import { hud } from '../../ui/hud.js';
-import { esc, world } from '../../ui/state.js';
+import { QUIET_M, esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { playMeow } from '../../audio.js';
@@ -110,8 +110,10 @@ function placePop() {
   const r = world.renderer.domElement.getBoundingClientRect();
   pop.el.style.display = '';
   const zk = pop.el.currentCSSZoom || 1; // 🔍 창이 80%로 줄어 있으면(styles/uiScale.css) 자리 숫자도 그만큼 나눔
-  pop.el.style.left = `${(r.left + ((v3.x + 1) / 2) * r.width) / zk}px`;
-  pop.el.style.top = `${(r.top + ((1 - v3.y) / 2) * r.height) / zk}px`;
+  let x = r.left + ((v3.x + 1) / 2) * r.width, y = r.top + ((1 - v3.y) / 2) * r.height;
+  if (QUIET_M) { const w = pop.el.offsetWidth / 2 + 12, h = pop.el.offsetHeight + 12; x = Math.max(w, Math.min(innerWidth - w, x)); y = Math.max(h, Math.min(innerHeight - 12, y)); } // 📱 큰 창이라 화면 안으로
+  pop.el.style.left = `${x / zk}px`;
+  pop.el.style.top = `${y / zk}px`;
 }
 const minsLeft = (c) => Math.max(1, Math.ceil(((account.cats?.[c.id]?.readyAt || 0) - Date.now()) / 60000));
 function renderPop() {

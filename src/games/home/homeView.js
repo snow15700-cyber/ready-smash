@@ -959,10 +959,10 @@ export function createHomeView(canvas, o) {
     try {
       put(m0, yaw + Math.PI); g.visible = true; mark.visible = false; if (st.op !== 1) me.setOpacity(1, 1);
       camera.position.set(m0[0] - fx * hd, HOME_CAM.lookY + Math.sin(HOME_CAM.pitch) * HOME_CAM.dist, m0[2] - fz * hd); camera.lookAt(m0[0] + fx * 0.6, HOME_CAM.lookY, m0[2] + fz * 0.6);
-      camera.fov = 55; camera.aspect = 16 / 9; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const tall = document.documentElement.classList.contains('quiet-m') && innerHeight > innerWidth; camera.fov = tall ? 74 : 55; camera.aspect = tall ? 9 / 16 : 16 / 9; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       if (veiled) { coverK = 1; garage.visible = false; } tickRoof(0); fadeWalls([camera.position.x, camera.position.z], [m0[0], m0[2]], true, 1);
       const spots = pickSpots({ items: deco.items, cats: cats.ids().map((id) => cats.pos(id)).filter(Boolean), me: m0, camera, inside: (x, z) => homeRules.ok(x, z) });
-      return takeShot({ ren, scene, camera, draw: () => drawScene(now, 0), spots, me: m0 });
+      return takeShot({ ren, scene, camera, draw: () => drawScene(now, 0), spots, me: m0, tall });
     } finally {
       put(was.p.toArray(), was.yaw); g.visible = was.vis; mark.visible = was.mark; if (st.op !== 1) me.setOpacity(st.op ?? 1, 1);
       camera.position.copy(was.cp); camera.quaternion.copy(was.cq); camera.fov = was.fov; camera.aspect = was.asp; camera.updateProjectionMatrix(); camera.updateMatrixWorld();

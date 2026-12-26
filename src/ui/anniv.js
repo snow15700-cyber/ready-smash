@@ -18,7 +18,7 @@ import { addon, plazaApi } from './plazaAddons.js';
 import { QM_ON, qmFor, qmGo } from './quickMatch.js';
 import { $, esc } from './state.js';
 import { iconize } from '../emojiIcons.js';
-import { QUIET_PC as QUIET } from '../quietTag.js';
+import { QUIET } from '../quietTag.js';
 
 // ── 칸 글자 (순서 = rules.js ANNIV_STAMPS) ──
 // go: 바로 가기 종류 — qm(빠른 매치 종류들) · fn(그 장소로) · gotxt = 버튼 글자

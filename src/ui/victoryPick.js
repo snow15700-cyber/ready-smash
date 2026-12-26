@@ -4,6 +4,7 @@
 import { PICK, myPick } from '../victory.js';
 import { ITEM, swatch } from '../items.js';
 import { playUI } from '../audio.js';
+import { QUIET } from '../quietTag.js';
 
 let el = null, shown = '', cur = null;
 
@@ -34,7 +35,7 @@ export function syncVictoryPick(game) {
   const key = p.keys.join(',');
   if (shown !== key) {
     shown = key;
-    el.innerHTML = `<p>${document.documentElement.classList.contains('quiet-hud') ? '' : '🏆 '}승리 포즈를 골라요 <i></i></p><div>${p.keys.map((k, i) => {
+    el.innerHTML = `<p>${QUIET() ? '' : '🏆 '}승리 포즈를 골라요 <i></i></p><div>${p.keys.map((k, i) => {
       const it = ITEM['emote_' + k];
       return `<button type="button" class="g-${it.grade}" data-k="${k}">${swatch(it)}<span>${esc(it.name)}</span><kbd>${i + 1}</kbd></button>`;
     }).join('')}</div>`;

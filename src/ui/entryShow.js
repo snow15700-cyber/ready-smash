@@ -33,7 +33,7 @@ void main() {
   gl_FragColor = vec4(s / 12. * k, k);
 }`;
 
-/* glc·cv = 그림판 두 장(뒤 = 1안 그림, 앞 = 공·선) · o = { v 1|2, at 'plaza'|'home', short, calm, pics { pic, map } 주소, scene { cam, spots, focus } } · say(말) = { msg } | { ready } | { v } */
+/* glc·cv = 그림판 두 장(뒤 = 1안 그림, 앞 = 공·선) · o = { v 1|2, at 'plaza'|'home', short, calm, pics { pic, map } 주소, scene { cam, spots, focus, asp(그림 가로÷세로, 없으면 16:9) }, m 휴대폰 } · say(말) = { msg } | { ready } | { v } */
 export function createShow(glc, cv, o, say) {
   const x = cv.getContext('2d');
   let W = 1, H = 1, S = 1, D = 1, gl = null, UN = null, v = o.v, at = o.at, T = null, n = 0, picAt = 0, goT = -1, last = 0, first = 0;
@@ -80,10 +80,10 @@ export function createShow(glc, cv, o, say) {
   }
 
   // ───────── 화면 크기 · 3D 점 → 화면 점 ─────────
-  const fit = () => (W / H > 16 / 9 ? [1, (16 / 9) / (W / H)] : [(W / H) / (16 / 9), 1]);
+  const asp = () => o.scene?.asp || 16 / 9, fit = () => (W / H > asp() ? [1, asp() / (W / H)] : [(W / H) / asp(), 1]);
   function proj(q) { // → [그림 안 x, y (아래가 0), 가까운 만큼 크기]
     const c = o.scene.cam, f = nrm(c.l.map((k, i) => k - c.p[i])), r = nrm(cross(f, [0, 1, 0])), u = cross(r, f), d = q.map((k, i) => k - c.p[i]), z = dot(d, f), t = Math.tan(c.fov * Math.PI / 360);
-    return [0.5 + dot(d, r) / z / t / (16 / 9) / 2, 0.5 + dot(d, u) / z / t / 2, 1 / z / t / 2];
+    return [0.5 + dot(d, r) / z / t / asp() / 2, 0.5 + dot(d, u) / z / t / 2, 1 / z / t / 2];
   }
   const toScr = ([u, w, k], zoom, foc) => { const F = fit(), a = (u - foc[0]) * zoom + foc[0], b = (w - foc[1]) * zoom + foc[1]; return [((a - 0.5) / F[0] + 0.5) * W, (1 - ((b - 0.5) / F[1] + 0.5)) * H, k * zoom / F[1] * H]; };
 
@@ -169,7 +169,7 @@ export function createShow(glc, cv, o, say) {
   }
 
   const me = {
-    size(w, h, dpr) { W = w; H = h; D = dpr; S = clamp(Math.min(W / 1600, H / 900), 0.5, 1.25); for (const c of [glc, cv]) { c.width = Math.round(W * D); c.height = Math.round(H * D); } gl?.viewport(0, 0, glc.width, glc.height); },
+    size(w, h, dpr) { W = w; H = h; D = dpr; S = o.m ? clamp(Math.min(W / 560, H / (W > H ? 480 : 760)), 0.55, 1) : clamp(Math.min(W / 1600, H / 900), 0.5, 1.25); for (const c of [glc, cv]) { c.width = Math.round(W * D); c.height = Math.round(H * D); } gl?.viewport(0, 0, glc.width, glc.height); },
     start(p = {}) { // 처음 · 곳이 바뀜(집 ↔ 광장)이면 새로
       Object.assign(o, p); v = o.v; at = o.at; n = p.n ?? n; T = null; gl = null; picAt++; say({ v });
       if (v === 1 && o.pics) loadPics(); else { v = 2; begin(); }

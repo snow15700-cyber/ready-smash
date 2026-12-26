@@ -8,7 +8,7 @@ import { initAudio, playUI } from '../audio.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { hud } from './hud.js';
 import { renderMe } from './login.js';
-import { $, esc, pillHtml } from './state.js';
+import { $, QUIET_M, esc, pillHtml } from './state.js';
 
 const POLL_MS = 60e3;
 export const goal = { data: null, at: 0 };
@@ -49,7 +49,7 @@ function showGift() {
   if (!t || !account.loggedIn || !calm()) { if (!claiming && el && !t) el.classList.add('hidden'); return; }
   if (!el.classList.contains('hidden')) return;
   const title = ACH[t.title]?.title || '';
-  el.innerHTML = `<div class="gg-card"><div class="gg-head">🎉 다 같이 목표 달성!</div>`
+  el.innerHTML = `<div class="gg-card"><div class="gg-head">${QUIET_M ? '' : '🎉 '}다 같이 목표 달성!</div>`
     + `<p class="gg-sub">함께해 줘서 고마워요. 모두의 힘으로 채웠어요!</p>`
     + `<div class="gg-gift"><span class="gg-box">🎁</span><b>무료 뽑기 <em>${t.pulls}회</em></b></div>`
     + `<div class="gg-title">칭호 ${pillHtml(t.title, title)}</div>`
