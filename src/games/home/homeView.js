@@ -970,6 +970,15 @@ export function createHomeView(canvas, o) {
     }
   }
   let held = false; // 🎁 start(true) ~ warm() 끝: 그리기를 쉼
+  // 📱 휴대폰 꾸미기: 판이 가린 만큼(오른쪽 r · 아래 b, px) 그림을 옆·위로 밀어 보임 (plazaHome.js)
+  const ins = { r: 0, b: 0, R: 0, B: 0, k: '' };
+  function inset() {
+    if (!ins.k && !ins.R && !ins.B) return;
+    for (const [n, w] of [['r', ins.R], ['b', ins.B]]) ins[n] = Math.abs(w - ins[n]) < 1 ? w : ins[n] + (w - ins[n]) * 0.2;
+    const w = canvas.clientWidth, h = canvas.clientHeight, k = ins.r || ins.b ? [w, h, ins.r.toFixed(1), ins.b.toFixed(1)].join() : '';
+    if (k === ins.k) return; ins.k = k;
+    if (k) camera.setViewOffset(w, h, ins.r / 2, ins.b / 2, w, h); else camera.clearViewOffset();
+  }
   function fit() {
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
     if (w && h && (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -977,7 +986,7 @@ export function createHomeView(canvas, o) {
   function frame(t) {
     raf = requestAnimationFrame(frame);
     if (held || document.body.classList.contains('photo-cover')) { last = 0; return; } // 📁 사진 앨범이 덮은 동안도 쉼 · 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
-    fit();
+    fit(); inset();
     const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
     sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;
     if (car && out) { // 🚗 운전: 느린 PC에서도 같은 빠르기로 (sk.dt)
@@ -1132,6 +1141,7 @@ export function createHomeView(canvas, o) {
     o.onDrawn?.();
   }
   return {
+    inset(r, b, now = false) { ins.R = r; ins.B = b; if (now) { ins.r = r; ins.b = b; inset(); } },
     start(hold = false) { if (on) return; on = true; held = hold; last = 0; if (hold) fit(); raf = requestAnimationFrame(frame); },
     // 🔑 들어가기 화면(plazaHome.js): 마을·바깥 배경을 다 지었나 → 그림 준비(셰이더)·첫 화면 몇 장까지 (막 뒤에서)
     loaded: () => Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 9000))]),

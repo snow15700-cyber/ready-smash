@@ -1,4 +1,4 @@
-/* 🌙 오갈 때 덮는 화면과 짧은 연출의 글자 (docs/dev/design.md 4-9장, 12/25 사용자 시안 A) — PC만
+/* 🌙 오갈 때 덮는 화면과 짧은 연출의 글자 (docs/dev/design.md 4-9장, 12/25 사용자 시안 A) — PC. 휴대폰 값은 quietMobileHome.css
    집 ↔ 광장 = 선으로 그려지는 집·탁구대(그림 = games/home/lineDoor.js). 나머지는 연출은 그대로, 글자만 상자 없이 */
 .hk-cv { display: none; }
 html.quiet-hud:not(#q) {

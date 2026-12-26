@@ -13,6 +13,7 @@ import { plazaPlace } from './placeNames.js';
 import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { stepsNow, stepsAct } from './firstSteps.js';
+import { noIcon } from './nearPin.js';
 import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
 
 const NEW = new URLSearchParams(location.search).get('hud') !== 'old';
@@ -24,7 +25,7 @@ const ACTS = [['chat', '채팅', '1'], ['emote', '감정표현', '0'], ['snow', 
 const COIN = '<svg class="qh-coin" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="url(#qh-ball)"/><path d="M5 13c8 4 18 4 26 0" fill="none" stroke="#8a4a1c" stroke-opacity=".5" stroke-width="1.6"/></svg>';
 const BARS = '<svg width="60" height="34" viewBox="0 0 60 34" aria-hidden="true"><path d="M15 5h30v3H15zM15 15.5h30v3H15zM15 26h30v3H15z"/><circle cx="7" cy="17" r="2.5"/><circle cx="53" cy="17" r="2.5"/><circle cx="11" cy="11" r="1.3"/><circle cx="11" cy="23" r="1.3"/><circle cx="49" cy="11" r="1.3"/><circle cx="49" cy="23" r="1.3"/></svg>';
 
-let el = null, village = false, page = '', namesT = 0, seenKey = '';
+let el = null, village = false, inside = false, /* 📱 inside = 집 안 (village도 참: 단추가 집 화면 것) */ page = '', namesT = 0, seenKey = '';
 const q = (s) => el.querySelector(s);
 const cover = () => $('home-cover');
 const shown = (b) => !!b && !b.classList.contains('hidden');
@@ -44,7 +45,8 @@ function build() {
     <button type="button" class="qh-todo" hidden></button>
     <div class="qh-me"><div class="qh-wal"><button type="button" class="qh-coins"></button><dl class="qh-more"></dl></div></div>
     <button type="button" class="qh-get"></button>
-    <div class="qh-act">${ACTS.map(([k, t]) => `<button type="button" data-k="${k}">${qIcon(k, 36)}<em>${t}</em></button>`).join('')}<button type="button" class="qh-bars" aria-expanded="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 14h46v5H7zM7 27.5h46v5H7zM7 41h46v5H7z"/></svg><em>메뉴</em></button></div>
+    <div class="qh-leave" hidden><button type="button" data-m="house"></button><button type="button" data-m="plaza"></button></div>
+    <div class="qh-act">${[...ACTS, ['deco', '꾸미기']].map(([k, t]) => `<button type="button" data-k="${k}">${qIcon(k, 36)}<em>${t}</em></button>`).join('')}<button type="button" class="qh-bars" aria-expanded="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 14h46v5H7zM7 27.5h46v5H7zM7 41h46v5H7z"/></svg><em>메뉴</em></button></div>
     <div class="qh-dim"></div>
     <div class="qh-menu" role="dialog" aria-label="메뉴"><b class="qh-t">메뉴</b><button type="button" class="qh-x" aria-label="닫기">${X}</button><div class="qh-list"></div><div class="qh-set"></div></div>` : `${defs}
     <div class="qh-shade"></div>
@@ -70,7 +72,7 @@ function build() {
     else if (b.dataset.fs) { openPage(''); stepsAct(b.dataset.fs); }
     else if (b.matches('.qh-x')) { playUI('click'); openPage(''); }
     else if (b.matches('.qh-todo')) { playUI('click'); openPage('todo'); }
-    else if (b.matches('.qh-place')) { openPage(''); press(village ? cover().querySelector('.hm-count') : $('pz-count')); }
+    else if (b.matches('.qh-place')) { openPage(''); if (!inside) press(village ? cover().querySelector('.hm-count') : $('pz-count')); else if (hosting()) MENU.guests(); }
     else if (b.matches('.qh-bars')) { playUI('click'); openPage(page ? '' : 'main'); }
     else if (b.matches('.qh-coins')) { if (!account.loggedIn) press($('btn-logout')); else if (QUIET_M) tapMore(); }
     else if (b.matches('.qh-get')) { const g = gifts(); if (g.length === 1) MENU[g[0][0]](); else { playUI('click'); openPage('main'); } }
@@ -105,6 +107,7 @@ function act(k) {
   if (k === 'chat') press(village ? cover().querySelector('.hm-say') : $('btn-say'));
   else if (k === 'emote') { playUI('click'); plazaApi.chat?.open(0); }
   else if (k === 'snow') press(village ? cover().querySelector('.hm-fight') : $('btn-xmas-snow'));
+  else if (k === 'deco') press(cover().querySelector('.hm-edit'));
   else if (k === 'photo') press(village ? cover().querySelector('.hm-photo') : $('btn-photo'));
 }
 
@@ -118,6 +121,7 @@ function gifts() {
   return out;
 }
 
+const hosting = () => cover().classList.contains('hosting');
 const go = (id) => () => { openPage(''); press(typeof id === 'string' ? $(id) : id()); };
 const keep = (f) => () => { f(); setTimeout(paintPage, 60); }; // 메뉴를 연 채로 값만 바뀜
 const hm = (c) => () => cover().querySelector(c);
@@ -146,8 +150,8 @@ const PAGES = {
     const list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
     if (!account.loggedIn && !village) list.push(item('login', '로그인', '', 'gold'));
     if (village) {
-      list.push(item('plaza', '광장으로'));
-      if (canOut) list.push(item('house', c.classList.contains('in-store') ? '마을로' : '집으로'));
+      list.push(item('plaza', inside ? leaveTxt('.hm-exit') : '광장으로'));
+      if (canOut) list.push(item('house', inside || c.classList.contains('in-store') ? '마을로' : '집으로'));
       if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
       if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
       if (hasBook()) list.push(item('regulars', '단골 수첩'));
@@ -239,7 +243,10 @@ function paintMore() {
 // 📍 곳 이름 (design.md 4-4): 화면에 들어오면(낚시·집에서 돌아와도) 바로 서 있는 구역, 걸어서 옮기면 새 구역에 1.5초 이어서 있어야 바뀜 (경계를 오가도 안 깜빡이게)
 const PLACE_STAY = 1500;
 let placeNow = '', placeNext = '', placeNextT = 0;
+const leaveTxt = (s) => noIcon(cover().querySelector(s).textContent).replace(' 나가기', '');
+const homeName = () => noIcon(cover().querySelector('.hm-name').textContent).split(' · '); // 📱 '집 이름 · 크기'
 function placeName(store) {
+  if (inside) { placeNow = ''; return homeName()[0]; }
   if (store) { placeNow = ''; return '가구점'; }
   const whole = village ? '겨울 마을' : '탁구 광장';
   const p = village ? null : plazaApi.view?.figs?.get(plazaApi.myId?.())?.disp || plazaApi.pos?.();
@@ -258,16 +265,20 @@ function paint() {
   const full = !village && /꽉/.test(src.textContent);
   const pb = q('.qh-place b');
   if (pb.dataset.h !== name) { set(pb, name); pb.classList.remove('new'); void pb.offsetWidth; pb.classList.add('new'); }
-  set(q('.qh-place span'), full ? '사람이 꽉 찼어요' : `${time ? `${time}, ` : ''}${count(src)}명`);
+  if (inside) set(q('.qh-place span'), hosting() ? `손님 ${/\d+/.exec(c.querySelector('.hm-guests').textContent)?.[0] || 0}명` : esc(homeName()[1] || ''));
+  else set(q('.qh-place span'), full ? '사람이 꽉 찼어요' : `${time ? `${time}, ` : ''}${count(src)}명`);
   const g = gifts();
   set(q('.qh-get'), g.length ? `받을 것 <i>${g.length}</i>` : '');
   q('.qh-get').hidden = !g.length;
   q('.qh-bars').classList.toggle('new', shown($('upd-dot')) && !village);
   const snow = village ? c.querySelector('.hm-fight') : $('btn-xmas-snow'), sb = q('[data-k="snow"]');
   const ride = village && !!c.querySelector('.hm-car.drive, .hm-ride.on');
-  sb.hidden = !snow || ride || (village && c.classList.contains('in-store'));
+  sb.hidden = inside || !snow || ride || (village && c.classList.contains('in-store'));
   sb.classList.toggle('on', !!snow?.classList.contains('on'));
   if (QUIET_M) {
+    const L = q('.qh-leave'), out = inside && c.classList.contains('can-out'); L.hidden = !inside; q('[data-k="deco"]').hidden = !inside || !hosting(); // 🏠 집 안: 오른쪽 위 = 나가는 곳, 아래 줄 = 눈싸움 대신 꾸미기
+    if (inside) { const [a, b] = L.children; a.hidden = !out; set(a, leaveTxt('.hm-out')); set(b, leaveTxt('.hm-exit')); }
+    q('[data-k="chat"]').hidden = q('[data-k="emote"]').hidden = inside && c.classList.contains('model'); // 모델 하우스엔 채팅이 없음
     const s = village ? null : stepsNow(), t = q('.qh-todo'); set(t, s ? `처음 할 일: ${esc(s.next)} <i>${s.n}/${s.list.length}</i>` : ''); t.hidden = !s;
     q('[data-k="chat"]').classList.toggle('new', !!document.querySelector('#pz-qbar .hear')); // 나한테 온 말에 대답할 수 있는 8초
   }
@@ -283,11 +294,13 @@ function tick() {
   const c = cover(), lobby = $('lobby');
   const vil = body.classList.contains('home-on') && !!c?.classList.contains('outside') && !c.classList.contains('key-shut');
   const plaza = !body.classList.contains('home-on') && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden');
-  const on = (vil || plaza) && !body.classList.contains('fishing-on') && !body.classList.contains('cover-on');
-  if (on && vil !== village) { // 광장 ↔ 마을: 판을 옮김
-    openPage(''); village = vil;
-    if (vil) c.querySelector('.hm-cv').after(el); else lobby.prepend(el);
-    el.classList.toggle('vil', vil);
+  const inn = QUIET_M && !vil && body.classList.contains('home-on') && !!c?.classList.contains('on') && !c.classList.contains('outside') && !/ (key-shut|storm-shut|to-plaza|tt-go) /.test(` ${c.className} `); // 📱 집 안
+  const on = (vil || inn || plaza) && !body.classList.contains('fishing-on') && !body.classList.contains('cover-on');
+  if (on && inn !== inside) { openPage(''); inside = inn; el.classList.toggle('in', inn); }
+  if (on && (vil || inn) !== village) { // 광장 ↔ 마을·집: 판을 옮김
+    openPage(''); village = vil || inn;
+    if (village) c.querySelector('.hm-cv').after(el); else lobby.prepend(el);
+    el.classList.toggle('vil', village);
   }
   root.classList.toggle('qh-on', on);
   root.classList.toggle('qh-home', body.classList.contains('home-on') && !!c?.classList.contains('on') && !vil && !c.classList.contains('outside')); // 🏠 집 안: 모집 중 줄도 글자만
@@ -295,12 +308,12 @@ function tick() {
   root.classList.toggle('qh-cover', !on && body.classList.contains('cover-on')); // 🚗 09시 화면 위: 빠른 매치를 오른쪽 아래 글자로 (quietEtc.css)
   if (!on && root.classList.contains('qc-open') && !root.classList.contains('qh-fish')) plazaApi.chat?.close();
   if (!on) { seenKey = ''; if (page) openPage(''); return; }
-  const key = vil ? 'v' : 'p';
+  const key = inn ? 'h' : vil ? 'v' : 'p';
   if (key !== seenKey) { seenKey = key; placeNow = ''; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
   el.classList.toggle('names', performance.now() < namesT);
   paint();
   if (page && page !== 'set') paintPage();
-  if (vil) help(c.querySelector('.hm-help'));
+  if (vil || inn) help(c.querySelector('.hm-help'));
 }
 // 마을 조작 안내: 글이 바뀔 때마다 12초만 (광장 안내와 같은 뜻)
 let helpTxt = '', helpAt = 0;

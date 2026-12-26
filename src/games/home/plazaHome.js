@@ -33,7 +33,7 @@ import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js'
 import { ISLAND_SHOW } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { createNearPin, noIcon } from '../../ui/nearPin.js';
-import { QUIET_PC as QUIET } from '../../quietTag.js';
+import { QUIET } from '../../quietTag.js';
 import { createLineKey, lineStep, lineTitle } from './lineKey.js'; // 🌙 조용한 모양: 열쇠 대신 선으로 그린 집·탁구대
 import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN, HOME_CLOSED_MSG, TANK_CAP, PHOTO_CAP } from './rules.js';
@@ -194,7 +194,7 @@ const KEY_BACK = ['집 정리', '문 잠그기', '광장 깨우기', '자리 옮
 const KEY_HOP = ['집 정리', '문 잠그기']; // 마을에서 다른 집으로 바로 옮겨 갈 때 (선 그림은 새 집을 지으면서부터 그려짐)
 const KEY_MIN = 800, KEY_TURN = 520, KEY_OPEN = 720, KEY_CLOSE = 480;
 const keyHole = () => cover.querySelector('.hk-hole');
-let keySteps = KEY_STEPS, line = null; // line = 🌙 선 그림 (PC, lineKey.js). 있으면 열쇠 그림 대신
+let keySteps = KEY_STEPS, line = null; // line = 🌙 선 그림 (lineKey.js, ?hud=old는 없음). 있으면 열쇠 그림 대신
 const keyText = (t) => { cover.querySelector('.hk-title').textContent = line ? lineTitle(t) : t; };
 const stepText = (i, end = '') => (i < 0 ? '' : i < keySteps.length ? (line ? lineStep(keySteps[i]) : keySteps[i] + '…') : end);
 const fogText = (t, s) => stormText(cover, t == null ? null : line ? lineTitle(t) : t, s == null ? null : noIcon(s));
@@ -293,7 +293,7 @@ function build() {
       <div class="hmd-car"><div class="hmd-row"><b>내 차</b><div class="hmd-sws hmd-cars"></div></div><p class="hmd-cnote">09시에서 가진 차만 세울 수 있어요 · 🔒 잠긴 차는 09시 차고 뽑기에서</p></div>
       <div class="hmd-win"><div class="hmd-row"><b>창밖</b><div class="hmd-sws hmd-wins"></div></div>
         <div class="hmd-row"><b>구도</b><div class="hmd-turn"><button type="button" class="hmd-btn" data-d="-1">◀</button><span class="hmd-deg">0°</span><button type="button" class="hmd-btn" data-d="1">▶</button></div></div>
-        <p class="hmd-cnote">🪟 집 <b>안에서</b> 창을 보면 고른 풍경이 보여요(밖은 그대로 마을) · 1인칭(휠로 가까이)이 잘 보여요 · 🔒 잠긴 배경은 상점 🏓 탁구 뽑기에서</p></div>
+        <p class="hmd-cnote">🪟 집 <b>안에서</b> 창을 보면 고른 풍경이 보여요(밖은 그대로 마을) · 1인칭(${QUIET_M ? '메뉴의 시점' : '휠로 가까이'})이 잘 보여요 · 🔒 잠긴 배경은 상점 🏓 탁구 뽑기에서</p></div>
       <div class="hmd-surf"><div class="hmd-rooms"></div>
         <div class="hmd-row"><b>벽지</b><div class="hmd-sws" data-k="w"></div></div>
         <div class="hmd-row"><b>바닥</b><div class="hmd-sws" data-k="f"></div></div></div>
@@ -342,6 +342,7 @@ function build() {
     </div>`;
   document.body.appendChild(cover);
   if (QUIET()) line = createLineKey(cover.querySelector('.hm-key'));
+  if (QUIET_M) new ResizeObserver(([e]) => { const d = e.target, W = d.offsetWidth, side = W < innerWidth * 0.7; view?.inset?.(side ? W : 0, side ? 0 : d.offsetHeight); }).observe(cover.querySelector('.hm-deco')); // 📱 꾸미기 판에 안 가린 자리 한가운데에 집이 오게
   watchIcons(cover); pinNear = createNearPin(cover, (k) => view?.nearAt(k));
   cover.querySelector('.hm-exit').addEventListener('click', () => { playUI('click'); exitHere(); });
   cover.querySelector('.hm-out').addEventListener('click', () => { playUI('click'); if (view?.inStore()) swapDoor('store-out'); else if (view?.isOut()) swapDoor('in'); else if (!view?.toDoor()) swapDoor('out'); }); // 안 = 문까지 걸어가서 나감 · 밖 = 어디서든 바로 집으로
@@ -754,7 +755,9 @@ addEventListener('keydown', (e) => {
 const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
   const t = TOUCH();
-  cover.querySelector('.hm-help').textContent = editing && tab === 'surf'
+  cover.querySelector('.hm-help').textContent = editing && QUIET_M
+    ? { surf: '방을 고르고 벽지나 바닥을 눌러 보세요', win: '풍경을 누르면 창밖이 바뀌어요', car: '차를 누르면 집 앞 차고에 세워져요' }[tab] || (view?.deco.state().held ? '놓을 곳을 눌러 주세요' : '가구를 골라 주세요. 놓인 가구를 누르면 다시 들어요')
+    : editing && tab === 'surf'
     ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 · 잠긴 것은 가구점에서 살 수 있어요'
     : editing && tab === 'win'
     ? '🌅 풍경을 누르면 창밖이 바로 바뀌어요 · ◀ ▶ 로 구도 돌리기 · 집 안에서 창을 보면 보여요 · ✅ 완료로 저장'
@@ -1086,7 +1089,7 @@ function cancelEdit() {
   if (decoDirty()) { decoCur = normDeco(decoSaved); view.setDeco(decoSaved); } // 🎨 들어올 때 모습으로
   if (dirty) hud.toast('↩️ 바꾼 것을 되돌렸어요', 1600);
 }
-function endEdit(revert) { view.lookGarage(false); cover.querySelector('.hm-deco').classList.remove('car', 'win'); view.deco.stop(revert); }
+function endEdit(revert) { view.inset?.(0, 0, true); view.lookGarage(false); cover.querySelector('.hm-deco').classList.remove('car', 'win'); view.deco.stop(revert); }
 const setPov = (fp) => { const b = cover?.querySelector('.hm-pov'); if (b) b.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; };
 
 // ── 🚪 친구 놀러 오기 (5단계 5-1): 집 채널 · 같이 걷기 · 감정표현 · 주인이 나가면 손님은 광장으로
@@ -1218,7 +1221,7 @@ function renderPpl() {
   const here = people.filter((p) => admit.has(p.id));
   const plaza = [...(plazaApi.people?.().values() || [])].filter((p) => !admit.has(p.id) && !p.hid).sort((a, b) => a.nick.localeCompare(b.nick, 'ko')).slice(0, 40);
   const where = (p) => (p.hm === 1 ? '자기 집' : p.hm === 2 ? '모델 하우스' : p.hm === 3 ? '친구 집' : '');
-  el.innerHTML = `<div class="hpp-door"><b>🚪 문</b>${[1, 2, 3].map((d) => `<button type="button" data-door="${d}" class="${d === door ? 'on' : ''}">${DOOR[d].ic} ${DOOR[d].name}</button>`).join('')}</div>
+  el.innerHTML = `${QUIET_M ? '<button type="button" class="mw-x" aria-label="닫기"></button><b class="hpp-t">우리 집 손님</b>' : ''}<div class="hpp-door"><b>🚪 문</b>${[1, 2, 3].map((d) => `<button type="button" data-door="${d}" class="${d === door ? 'on' : ''}">${DOOR[d].ic} ${DOOR[d].name}</button>`).join('')}</div>
     <p class="hpp-note">${DOOR_NOTE[door]}</p>
     <div class="hpp-sec">🏠 우리 집 손님 (${here.length + 1}/${HOME_MAX}명)</div>
     ${here.map((p) => `<div class="hpp-row"><span>${esc(p.nick)}${p.guest ? ' <small>손님</small>' : ''}</span><button type="button" data-kick="${esc(p.id)}">👋 내보내기</button></div>`).join('') || '<p class="hpp-empty">아직 아무도 없어요</p>'}
@@ -1230,7 +1233,8 @@ function onPplClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   playUI('click');
-  if (b.dataset.door) setDoor(+b.dataset.door);
+  if (b.matches('.mw-x')) cover.classList.remove('ppl-on');
+  else if (b.dataset.door) setDoor(+b.dataset.door);
   else if (b.dataset.kick) kick(b.dataset.kick);
   else if (b.dataset.inv) sendInv(b.dataset.inv);
 }
