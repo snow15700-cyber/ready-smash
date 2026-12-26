@@ -11,7 +11,7 @@ import { COOL, cx, fx as SPOT, room } from './look/rooms/snow/parts.js';
 import lightUrl from './look/rooms/snow/light.webp';
 
 // 색
-const P = { sky: [[0, '#5a4a8a'], [0.08, '#3a3f7a'], [0.3, '#1d2652'], [0.7, '#111a3c'], [1, '#0a1030']], fog: '#2a2f60', hemi: ['#b4c4f0', '#4a4a80', 1.6] };
+const P = { sky: [[0, '#5a4a8a'], [0.08, '#3a3f7a'], [0.3, '#1d2652'], [0.7, '#111a3c'], [1, '#0a1030']], fog: '#2a2f60', hemi: ['#b4c4f0', '#5a5684', 2.1] };
 
 const flat = (c, o = {}) => std(c, { flatShading: true, ...o });
 
@@ -481,7 +481,7 @@ export function buildSnow({ renderer } = {}) {
     sky: P.fog,
     fog: [36, 200],
     far: 340,
-    light: { hemi: P.hemi, sun: ['#d4e0ff', 1.25, [-5, 9, -3]], radius: 4 }, // 선수·공에 닿는 빛
+    light: { hemi: P.hemi, sun: ['#e2e9ff', 1.6, [-5, 9, -3]], radius: 4 }, // 선수·공에 닿는 빛
     grade: { amt: 0.7, exposure: 1.05, vig: 0.22, shade: '#e6ecff', high: '#fff4e2' },
     // 스매시 득점 연출 신호 (scene.js arenaFx ← game.js): 'charge' {k} · 'launch' · 'score' {side, z, smash, big}
     fx: (type, info) => show.fx(type, info),
