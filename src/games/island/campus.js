@@ -8,6 +8,7 @@ import { PLAZA } from '../../arena-plaza.js';
 import { SEASON_WINTER, SEASON_XMAS } from '../../xmas/flag.js';
 import { buildXmasTree } from '../../xmas/tree.js';
 import { buildIsland } from './build.js';
+import { buildIsleLights } from './lights.js';
 import { bakeSnow } from './real.js';
 
 export function buildIsleCampus() {
@@ -19,6 +20,7 @@ export function buildIsleCampus() {
   const sea = makeSea(SEA_Y, { calm: SEA_CALM }); sea.group.name = 'sea'; root.add(sea.group); anim.push(sea.update); // 물가가 가까워 물결을 낮게
   const dolphins = makeDolphins(SEA_Y); dolphins.group.name = 'dolphins'; root.add(dolphins.group); anim.push(dolphins.update);
   if (FAR_ON) { const far = buildFarVillage(); root.add(far, buildFarBridge()); if (far.userData.tick) anim.push(far.userData.tick); } // 바다 건너 겨울 마을 + 돌다리
+  if (SEASON_WINTER) { const lt = buildIsleLights(w, anim); root.add(lt.root); w.solids.push(...lt.solids); } // 💡 줄전구 · 빛 터널 · 길가 랜턴
   // 찻길 차 · 굴뚝 연기
   w.cars.group.userData.dyn = true; let was = null; anim.push((t) => { w.cars.tick(Math.min(0.1, Math.max(0, t - (was ?? t)))); was = t; });
   const px = () => Math.min(devicePixelRatio, 2) * (innerHeight / 700); anim.push((t) => w.smoke.tick(t, px())); w.smoke.userData.dyn = true;

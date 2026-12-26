@@ -1,6 +1,7 @@
 // 광장 로비 3D 쪽 (docs/dev/plaza.md 1장·8장): 사람 캐릭터, 걷기, 3인칭 카메라, 바닥·가게 클릭.
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
+import { CLIFF } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
 import { makeSign, drawSign } from './plazaSigns.js';
@@ -932,13 +933,15 @@ export function createPlazaView(world, handlers) {
       // 낚시 판·계단처럼 광장보다 낮은 곳: 나 → 카메라 사이를 절벽·데크(난간)가 실제로 가릴 때만 그만큼 위로 들어 올림 (fishing.md 12장)
       const tpDist = cam.fp && me.emo ? Math.min(cam.savedDist || 5.2, 5.4) : cam.dist;
       let pitch = cam.fpK > 0.5 ? cam.pitch : Math.max(CAM.minPitch, cam.pitch);
-      if (floorY < -0.5 && cam.fpK < 0.8) {
+      // 새 광장 섬: 물가 내리막·언덕이 많아 땅에 실제로 파묻힐 때만 (난간 높이만큼 미리 들지 않음) — 선착장·항구 위는 옛 방식
+      const deck = !PLAZA.nav || me.disp[1] > CLIFF.face, gap = deck ? 1.7 : 0.4;
+      if ((floorY < -0.5 || !deck) && cam.fpK < 0.8) {
         const H = PLAZA.heightAt || (() => 0);
         const blocked = (p) => { // 높은 땅(내 바닥 +0.5m 위) 윗면 +1.7m(데크 난간·풀숲) 아래를 지나면 가림
           const c = Math.cos(p) * tpDist, sy = Math.sin(p) * tpDist;
           for (let i = 2; i <= 16; i++) {
             const f = i / 16, x = me.disp[0] - fx * c * f, z = me.disp[1] - fz * c * f, g = H(x, z);
-            if (g > floorY + 0.5 && lookY + sy * f < g + 1.7) return true;
+            if (g > floorY + 0.5 && lookY + sy * f < g + gap) return true;
             if ((PLAZA.camTrees || []).some((t) => Math.hypot(x - t[0], z - t[1]) < t[2] && lookY + sy * f < t[3])) return true; // 절벽 끝 나무 (⚓ 항구 뒤)
           }
           return false;
@@ -955,9 +958,10 @@ export function createPlazaView(world, handlers) {
         let k = 1;
         const inCam = (x, y, z) => camObs.some((o) => (y >= (o.y0 ?? -1) && y <= (o.y1 ?? 9)) && insideOb(o, [x, z], 0.4));
         if (!camObs.some((o) => insideOb(o, me.disp, 0.4) && (o.y0 ?? -1) < 1.5)) {
+          if (PLAZA.nav) for (let i = 1; i <= 24; i++) { const f = i / 24; if (inCam(me.disp[0] + (px - me.disp[0]) * f, lookY + (py - lookY) * f, me.disp[1] + (pz - me.disp[1]) * f)) { k = Math.max(0.2, (i - 1) / 24); break; } } // 새 광장 섬: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김 (가게가 길 바로 옆)
           for (let i = 0; i < 14 && inCam(me.disp[0] + (px - me.disp[0]) * k, lookY + (py - lookY) * k, me.disp[1] + (pz - me.disp[1]) * k); i++) k *= 0.82;
         }
-        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k);
+        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(PLAZA.nav ? 0.12 : 0.8, k);
       }
       // 1인칭 눈 위치 & 시선 (벤치에 앉았으면 앉은 눈높이, 걸을 때는 아주 약한 걷기 리듬)
       const sitK = me.prop?.sitK || 0;

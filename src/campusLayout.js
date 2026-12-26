@@ -78,6 +78,7 @@ export const TRAIL_BENCHES = pick([
   { x: 30, z: 9, yaw: -Math.PI / 2 },
   { x: 21.2, z: 37, yaw: Math.PI },
 ], IL.benches.slice(4));
+export const EAST_BENCH = pick([30, 9], [IL.benches.at(-1).x, IL.benches.at(-1).z]); // 바다를 보는 동쪽 끝 의자 (npc/starData.js가 씀)
 // 광장 가장자리 벤치 4개 (앉으면 −z 쪽을 봄)
 export const EDGE_BENCHES = pick([-1, 1].flatMap((sx) => [9, 20].map((z) => ({ x: sx * 21.6, z, yaw: (sx * Math.PI) / 2 }))), IL.benches.slice(0, 4));
 

@@ -42,7 +42,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
   // 길과 바닥
   const ring = { w: RING_W, road: true, closed: true, pts: L.ring }, ways = [...L.paths, ring].map((p) => ({ w: p.w, road: p.road, q: spline(p.pts, !!p.closed, 0) })); ways.at(-1).q.push(ways.at(-1).q[0]);
   const pads = [[...L.plaza, true], ...L.tables.map(([x, z]) => [x, z, TABLE_R]), [...L.kim, 5.6], [...L.fire, 3.6]].map(([x, z, R, band]) => ({ x, z, R, band }));
-  const paths = [paving(land, [ring, ...L.paths, ...pads], T), ...marks(land, ways, L)];
+  const paths = [paving(land, [ring, ...L.paths, L.tunnel, ...pads], T), ...marks(land, ways, L)];
   mesh(mergeGeometries(paths), pathMat, false);
   // 건물·소품 = 지금 게임 모형 그대로 (real.js). 여기는 자리(피하기)와 이름표만
   pathMat.userData.noSnow = true; const real = buildReal(L, land, winter, game); root.add(real.root); const solids = [];
@@ -87,6 +87,11 @@ export function buildIsland(scene, season = 'winter', game = null) {
     if (out ? r() > (back ? 0.4 : 0.1) : w < (back ? -0.3 : 0.25) || r() > 0.8) continue; if (!clearSee(x, z, 1.2) || frontOf(x, z) || !far(x, z, 2.5)) continue;
     spots.push([x, z]); const k = r(); add(k < (winter ? 0.84 : back ? 0.6 : 0.3) ? 'pine' : k < 0.93 ? 'a' : 'b', x, z, 0.72 + r() * (back ? 0.65 : 0.42)); solids.push({ x, z, r: k < (winter ? 0.84 : back ? 0.6 : 0.3) ? 0.6 : 0.36 }); n++; }
   for (let i = 0, n = 0; i < 5000 && n < 110; i++) { const x = -54 + r() * 108, z = -56 + r() * 94, q = land.near(x, z); if (q.d < 1.4 || land.Y(x, z) < -0.4 || !clearSee(x, z, 0.35) || !far(x, z, 1.3)) continue; if (nearPath(x, z) > 2.2 && r() > 0.25) continue; spots.push([x, z]); const s = 0.7 + r() * 0.5; add('bush', x, z, s); solids.push({ x, z, r: s * 0.55 }); n++; }
+  // 자리가 정해진 나무: 난수를 안 쓰고 세움(다른 나무 자리가 안 바뀌게), 겹치는 나무·덤불은 치움
+  for (const [x, z, k, s] of L.keep) { const R = k === 'pine' ? 1.8 : 3; for (const q of ['pine', 'a', 'b', 'bush']) sets[q] = sets[q].filter((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) > R); for (let i = solids.length; i--;) if (Math.hypot(solids[i].x - x, solids[i].z - z) <= R) solids.splice(i, 1); }
+  { const q = spline(L.tunnel.pts, false, 0), near = (x, z) => q.some((a) => Math.hypot(a[0] - x, a[1] - z) < L.tunnel.w / 2 + 1.3); for (const k of ['pine', 'a', 'b', 'bush']) sets[k] = sets[k].filter((m) => !near(m.elements[12], m.elements[14])); for (let i = solids.length; i--;) if (near(solids[i].x, solids[i].z)) solids.splice(i, 1); }
+  for (const [x, z, k, s] of L.keep) { sets[k].push(M.compose(V.set(x, land.Y(x, z) - 0.08, z), Q.setFromAxisAngle(UP, 0.4), Sc.set(s, s, s)).clone()); solids.push({ x, z, r: k === 'pine' ? 0.6 : 0.36 }); }
+  { const [x, y, z, s] = L.ledge; sets.rock.push(M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, 0.7), Sc.set(s, s, s)).clone()); }
   if (!winter) for (let i = 0, n = 0; i < 6000 && n < 260; i++) { const x = -54 + r() * 108, z = -56 + r() * 94; if (land.near(x, z).d < 1.2 || land.Y(x, z) < -0.3 || !clearSee(x, z, 0.2)) continue; if (nearPath(x, z) > 1.6 && r() > 0.3) continue; add('flower', x, z, 0.9 + r() * 0.5); n++; }
   land.C.forEach((c, i) => { if (c[2] > 1.35) return; if (r() > (c[2] > 0.6 ? 0.5 : 0.22)) return; const l = Math.hypot(c[0] - L.c[0], c[1] - L.c[1]), out = 1.2 + r() * 2.6, x = c[0] + ((c[0] - L.c[0]) / l) * out, z = c[1] + ((c[1] - L.c[1]) / l) * out; if (onWood(x, z, 1.5) || onBfDock(x, z, 1.5) || (Math.abs(z - 2.4) < 4 && x < -45)) return; if (land.near(x, z).d > 0) return; add('rock', x, z, 0.45 + r() * 1, SEA + 0.05); void i; });
   const inst = (k, g, cast = true) => { if (!sets[k].length) return; const q = new THREE.InstancedMesh(g, mat, sets[k].length); sets[k].forEach((m, i) => q.setMatrixAt(i, m)); q.castShadow = cast; q.receiveShadow = false; q.computeBoundingSphere(); root.add(q); };
@@ -106,7 +111,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
   const farPic = winter && !game ? buildFarVillage() : null; if (farPic) { farPic.position.y += 3; root.add(farPic); } // 바다 건너 겨울 마을 (지금 게임 그림)
   let tri = 0, n = 0; root.traverse((q) => { if (q.isMesh) { tri += ((q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count) / 3) * (q.count ?? 1); n++; } });
   if (game) { for (const [x, , z] of lamps) solids.push({ x, z, r: 0.16 }); for (const b of L.benches) solids.push({ x: b.x, z: b.z, yaw: b.yaw, x0: -0.95, x1: 0.95, z0: -0.2, z1: 0.36 }); }
-  return { solids, L, root, real, cars, farPic, ring: ways.at(-1).q, land, labels, water, walkY, blocked, smoke, glow: glowMat, pool, halo, farNight: { value: 0 }, tri: Math.round(tri), meshes: n, lamps: lamps.length, dispose() { scene.remove(root); root.traverse((q) => { q.geometry?.dispose(); }); } };
+  return { ways, lampsAt: lamps, hit, solids, L, root, real, cars, farPic, ring: ways.at(-1).q, land, labels, water, walkY, blocked, smoke, glow: glowMat, pool, halo, farNight: { value: 0 }, tri: Math.round(tri), meshes: n, lamps: lamps.length, dispose() { scene.remove(root); root.traverse((q) => { q.geometry?.dispose(); }); } };
 }
 function segD(x, z, A, B) { const dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t); }
 function bench(P, x, y, z, ry, snow) { P.frame(x, y, z, ry); P.box('things', 1.9, 0.1, 0.55, K.wood3, 0, 0.48, 0); P.box('things', 1.9, 0.46, 0.09, K.wood3, 0, 0.86, -0.28); for (const s of [-0.75, 0.75]) P.box('things', 0.1, 0.48, 0.5, K.iron, s, 0.24, 0); if (snow) P.box('things', 1.86, 0.09, 0.16, K.snow, 0, 1.13, -0.28); }
