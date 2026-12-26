@@ -3,7 +3,7 @@
     "deploymentEnabled": {
       "**": false,
       "main": true,
-      "test": false
+      "test": true
     }
   },
   "headers": [
