@@ -83,7 +83,7 @@ export function createPerfPanel(world) {
   const usable = (t) => (t.at || 'p').includes(where === 'match' ? 'm' : 'p');
   function newRun(game) {
     return { at: Date.now(), mode: game?.spectator ? '관전' : game?.mode === 'ai' ? '김제빵' : world.team[0][1].group.visible ? '2대2' : '사람 대결', arena: world.arenaId, step: lite.step, high: HIGH, px: world.renderer.getPixelRatio(), sh: shadowSize(), size: [innerWidth, innerHeight, devicePixelRatio],
-      n: 0, t: 0, h: {}, js: 0, rd: 0, m: 0, gpu: 0, gpuN: 0, calls: 0, callsMax: 0, shc: 0, tri: 0, spk: 0, why: {}, lap: {}, skip: 0 };
+      n: 0, t: 0, h: {}, js: 0, rd: 0, m: 0, gpu: 0, gpuN: 0, calls: 0, callsMax: 0, shc: 0, tri: 0, spk: 0, spkL: [], lap: {}, skip: 0 };
   }
   function runFrame(r) { // 그 프레임에서 센 것
     const inf = info.render;
@@ -94,7 +94,7 @@ export function createPerfPanel(world) {
     if (!r || r.t < RUN_MIN * 1000 || !r.m) return null;
     const m = r.m, q = (p) => { let left = r.n * p; for (const k of Object.keys(r.h).map(Number).sort((a, b) => b - a)) { left -= r.h[k]; if (left <= 0) return k; } return 0; };
     return { at: r.at, mode: r.mode, arena: r.arena, step: r.step, step2: lite.step, high: r.high, px: r.px, sh: r.sh, size: r.size, sec: r.t / 1000, fps: r.n / (r.t / 1000), p1: q(0.01), p5: q(0.05), js: r.js / m, rd: r.rd / m, gpu: r.gpuN ? r.gpu / r.gpuN : null,
-      calls: r.calls / m, callsMax: r.callsMax, shc: r.shc / m, tri: r.tri / m, spk: r.spk, why: r.why, skip: r.skip, lap: Object.entries(r.lap).map(([k, v]) => [k, v / m]).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+      calls: r.calls / m, callsMax: r.callsMax, shc: r.shc / m, tri: r.tri / m, spk: r.spk, why: whyOf(r.spkL), skip: r.skip, lap: Object.entries(r.lap).map(([k, v]) => [k, v / m]).sort((a, b) => b[1] - a[1]).slice(0, 3) };
   }
   function endRun() {
     const s = sumRun(run); run = null;
@@ -147,7 +147,19 @@ export function createPerfPanel(world) {
   const shown = { fps: 0, worst: 0, js: 0, rd: 0, gpu: null, laps: [] };
   const spikes = []; // 최근 끊김
   const longTasks = [];
-  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { longTasks.push({ s: e.startTime, d: e.duration }); if (longTasks.length > 60) longTasks.shift(); } }).observe({ type: 'longtask', buffered: false }); } catch {}
+  // 브라우저가 알려 주는 긴 일은 끊김을 적은 '뒤에' 도착함 → 겹치는 끊김에 나중에라도 채움 (12/26: 늘 0으로 나오던 것)
+  const over = (s, e) => e.startTime < s.t && e.startTime + e.duration > s.t - s.ms;
+  const watch = (type, f) => { try { new PerformanceObserver((l) => l.getEntries().forEach(f)).observe({ type, buffered: false }); } catch { /* 없는 브라우저 */ } };
+  watch('longtask', (e) => {
+    longTasks.push({ s: e.startTime, d: e.duration }); if (longTasks.length > 60) longTasks.shift();
+    for (const s of spikes) if (!s.outside && e.startTime > s.rec.t0 + s.rec.js - 1 && e.startTime < s.t) s.outside = e.duration;
+  });
+  // 매 프레임 그리기 밖에서 돈 우리 코드(누르기·타이머·통신 받기)의 이름과 시간 (크롬·엣지만)
+  watch('long-animation-frame', (e) => {
+    const top = e.scripts.filter((x) => !/FrameRequest/.test(x.invoker)).sort((a, b) => b.duration - a.duration)[0];
+    if (!top || top.duration < 15) return;
+    for (const s of spikes) if (over(s, e)) s.task = { name: `${top.invoker} ${top.sourceFunctionName || ''}`.trim().slice(0, 90), ms: top.duration };
+  });
   const pend = []; // 그래픽카드 시간 재기 (EXT_disjoint_timer_query_webgl2 — 없는 브라우저도 있음)
   let q = null;
   // 자동 재기
@@ -283,15 +295,17 @@ export function createPerfPanel(world) {
     const near = marks.filter((m) => m.t > nowMs - dt - 1500 && m.t <= nowMs).map((m) => m.name);
     spikes.push({ near, at: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`, t: nowMs, ms: dt, js, rd: rec.rd, rec, laps, ev: rec.ev.slice(), outside });
     const s = spikes[spikes.length - 1]; s.where = rec.where;
-    if (rec.run) { rec.run.spk++; const w = causeOf(s).replace(/ \(.*/, ''); rec.run.why[w] = (rec.run.why[w] || 0) + 1; }
+    if (rec.run) { rec.run.spk++; rec.run.spkL.push(s); }
     if (spikes.length > 30) spikes.shift();
   }
+  function whyOf(list) { const o = {}; for (const s of list) { const w = causeOf(s).replace(/ \(.*|: .*/, ''); o[w] = (o[w] || 0) + 1; } return o; }
   function causeOf(s) {
     const gpu = s.rec.gpu;
     if (s.near?.some((n) => /창으로|탭 /.test(n))) return '창·탭을 바꿈 (게임 탓 아님)';
     if (s.ev.some((e) => e.startsWith('새 셰이더'))) return '새 그림 준비(셰이더 만들기)';
     if (gpu != null && gpu > s.ms * 0.5) return '그래픽카드' + (s.ev.includes('그림자 다시 그림') ? ' (그림자 다시 그린 프레임)' : '');
     if (s.rd > s.ms * 0.5) return '그리기 명령' + (s.ev.some((e) => e.startsWith('새 그림')) ? ' (새 그림 올리기)' : '');
+    if (s.task && s.task.ms > s.ms * 0.4) return `누르기·타이머 등 따로 돈 계산: ${s.task.name} ${s.task.ms.toFixed(0)}ms`;
     if (s.js > s.ms * 0.4) return '계산: ' + (s.laps[0]?.[0] || '기타');
     if (s.outside > s.ms * 0.4) return '브라우저 쪽 긴 작업(화면 내보내기·그래픽 기다림·통신·메모리 정리 등)' + (s.ev.includes('그림자 다시 그림') ? ' · 그림자 다시 그린 프레임' : '');
     return '알 수 없음(그래픽카드 기다림·메모리 정리·다른 프로그램 등)' + (s.ev.includes('그림자 다시 그림') ? ' · 그림자 다시 그린 프레임' : '');

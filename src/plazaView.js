@@ -102,7 +102,20 @@ export function clipWalk(from, to) {
 
 // 걸어갈 길 (꺾어 가기): 곧장 가는 길이 건물·탁구대에 막히면 모서리를 한두 번 돌아서 간다.
 // 돌려주는 것 = 지나갈 점들 [..., 도착점]. 걷기 정보는 한 구간씩 보낸다(꺾을 때마다 한 번 — 매 프레임 전송 없음)
-const clear = (a, b) => { const c = clipWalk(a, b); return Math.hypot(c[0] - b[0], c[1] - b[1]) < 1e-3; };
+// clear = clipWalk으로 끝까지 가지나 (답은 같고, 막힌 것을 하나 찾으면 바로 그만둠 — 길 찾기 한 번에 수만 번 불림)
+function clear(a, b, obs = obstacles()) {
+  const P = PLAZA, tx = clampN(b[0], P.minX, P.maxX), tz = clampN(b[1], P.minZ, P.maxZ), to = [tx, tz];
+  const dx = tx - a[0], dz = tz - a[1], len = Math.hypot(dx, dz), east = a[0] > -37 && tx > -37;
+  let best = 1;
+  for (const o of obs) {
+    if (east && o.west) continue;
+    const t = hitT(o, a, to, 0.35);
+    if (t == null || t <= 0) continue;
+    best = Math.min(best, Math.max(0, t - 0.02));
+    if (tx === b[0] && tz === b[1] && (1 - best) * len > 2e-3) return false;
+  }
+  return Math.hypot(a[0] + dx * best - b[0], a[1] + dz * best - b[1]) < 1e-3;
+}
 const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const inside = (p) => obstacles().some((o) => insideOb(o, p, 0.36));
 // 돌아갈 모서리: 네모는 네 귀퉁이, 동그라미는 둘레 10곳 (조금 떨어져서)
@@ -144,24 +157,29 @@ export function planWalk(from, to) {
     const D = (G.doors || [G.door]).reduce((m, d) => (via(d) < via(m) ? d : m));
     if (dist2(from, D) > 0.01 && dist2(end, D) > 0.01) return [...planWalk(from, D), ...planWalk(D, end)];
   }
-  if (clear(from, end)) return [end];
+  const obs = obstacles();
+  if (clear(from, end, obs)) return [end];
   const pad = 0.62; // 모서리에서 조금 떨어져서 (clipWalk 여유 0.35보다 넉넉히)
   const corners = [];
   const west = Math.min(from[0], end[0]) < -37; // 🏝️ 섬 쪽 막기(o.west)의 모서리는 섬 쪽으로 갈 때만 (광장 안 길 찾기가 느려지지 않게)
   const north = Math.min(from[1], end[1]) < -15; // 🌿 본관 아래 연못도 같은 식 (그쪽으로 갈 때만)
-  for (const o of obstacles()) if ((west || !o.west) && (north || !o.north)) for (const [x, z] of cornersOf(o, pad)) {
+  for (const o of obs) if ((west || !o.west) && (north || !o.north)) for (const [x, z] of cornersOf(o, pad)) {
     if (x >= P.minX && x <= P.maxX && z >= P.minZ && z <= P.maxZ && !inside([x, z])) corners.push([x, z]);
   }
+  // 모서리가 200개가 넘어서 순서가 중요 (12/26: 눌러서 걸을 때마다 0.1초 멈칫하던 것):
+  //   도착점이 보이는 모서리는 한 번만 재고, 지금 길보다 먼 짝은 재지 않음. 고르는 길은 모두 재던 때와 같음
   let best = null, bd = Infinity;
-  for (const c of corners) {
-    if (!clear(from, c)) continue;
-    if (clear(c, end)) { const d = dist2(from, c) + dist2(c, end); if (d < bd) { bd = d; best = [c, end]; } continue; }
-    for (const c2 of corners) {
-      if (c2 === c || !clear(c, c2) || !clear(c2, end)) continue;
-      const d = dist2(from, c) + dist2(c, c2) + dist2(c2, end);
-      if (d < bd) { bd = d; best = [c, c2, end]; }
+  const toEnd = corners.map((c) => dist2(c, end)), sees = corners.map((c) => clear(c, end, obs));
+  corners.forEach((c, i) => {
+    const d1 = dist2(from, c);
+    if (d1 >= bd || !clear(from, c, obs)) return;
+    if (sees[i]) { const d = d1 + toEnd[i]; if (d < bd) { bd = d; best = [c, end]; } return; }
+    for (let k = 0; k < corners.length; k++) {
+      if (k === i || !sees[k]) continue;
+      const d = d1 + dist2(c, corners[k]) + toEnd[k];
+      if (d < bd && clear(c, corners[k], obs)) { bd = d; best = [c, corners[k], end]; }
     }
-  }
+  });
   return best || [clipWalk(from, end)]; // 못 찾으면(도착점이 건물 안 등) 막히는 곳 앞까지
 }
 
