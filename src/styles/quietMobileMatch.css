@@ -1,0 +1,57 @@
+/* 📱 휴대폰 경기(김제빵)·관전 (docs/dev/quiet-mobile.md 7장) — html.quiet-m일 때만. 크기·색 변수는 quietMobile.css
+   PC 경기 화면(quietMatch.css)과 같은 글꼴·색, 자리만 다름: 랠리는 공을 보는 눈길 바로 위(가운데), 눕히면 오른쪽 위. 사람 대결은 휴대폰에서 막혀 있어 점수판·VS·결과 띠는 여기 없음 */
+html.quiet-m:not(#q) {
+  #hud { color: var(--qh-c); }
+  #hud > :is(#stats, #hint, #exit, #hud-snd) { zoom: 1; }
+  #hud::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--sa-t)) calc(-1 * var(--sa-r)) calc(-1 * var(--sa-b)) calc(-1 * var(--sa-l)); pointer-events: none;
+    background: linear-gradient(#17142abf, #17142a80 10%, #17142a00 24%, #17142a00 80%, #17142a99); }
+
+  /* ── 위: 왼쪽 나가기 · 가운데 랠리 · 오른쪽 소리 ── */
+  #exit, #hud-snd { top: 6px; height: 48px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; opacity: 1; color: var(--qh-c); font: 500 calc(var(--tx) + 1px)/48px var(--font-ui); text-shadow: var(--qh-sh); }
+  #exit { left: 0; gap: 5px; padding: 0 16px 0 calc(var(--edge) - 4px); } #hud-snd { left: auto; right: 0; width: calc(var(--edge) * 2 + 22px); justify-content: center; }
+  :is(#exit, #hud-snd) .ic { width: 22px; height: 22px; filter: drop-shadow(0 1px 2px #120e20cc); }
+  :is(#exit, #hud-snd):active { transform: none; color: var(--qh-gold); }
+  #stats { top: 10px; left: 0; right: 0; align-items: center; gap: 2px; pointer-events: none; }
+  .st-rally, .st-rally:is(.hot, .lv1, .lv2, .lv3) { --r: #f7efdf; flex-direction: column; align-items: center; gap: 0; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; animation: none; color: var(--qh-c); }
+  .st-rally span { font: 400 var(--t2)/1.3 var(--font-ui); opacity: 1; gap: 3px; text-shadow: var(--qh-sh); } .st-rally span .ic { color: var(--r); }
+  .st-rally b { font: 600 60px/1.02 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--r); text-shadow: 0 2px 0 #1b1220cc, 0 0 14px #120e2099; }
+  .st-rally.hot { --r: #ffd48a; }
+  .st-sub { flex-flow: row wrap; justify-content: center; gap: 2px 14px; max-width: min(300px, 80vw); } .st-sub span, .st-sub span.coin { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c2); font: 400 var(--t2)/1.45 var(--font-ui); font-variant-numeric: tabular-nums; text-shadow: var(--qh-sh); }
+  .st-sub span.coin { color: var(--qh-gold); } .st-sub span.coin .coin-dot { background: #ee8a35; } .st-sub span:not(.coin) .ic { display: none; }
+
+  /* ── 안내 글·판정 (등급 색은 PC와 같음) ── */
+  #hint { bottom: calc(26px * var(--m)); width: max-content; max-width: 88vw; box-sizing: border-box; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; color: var(--qh-c); font: 600 calc(var(--tx) + 2px)/1.4 var(--font-ui); text-shadow: var(--qh-sh); text-align: center; white-space: normal; text-wrap: balance; word-break: keep-all; }
+  #judge { top: 27.5%; filter: none; background: none; -webkit-text-fill-color: currentColor; color: var(--j); font-family: var(--font-ui); font-size: 46px; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 3px 0 #1b1220e6, 0 0 18px #120e2080; --j: #f7efdf; }
+  #judge.perfect { --j: #a9e08f; font-size: 52px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
+  body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 128px); }
+
+  /* ── 관전: 위 = 두 사람과 점수(이름을 누르면 응원), 아래 줄 위 = 앉아서 보기·응원 ── */
+  #lobby #pz-bub { position: fixed; z-index: 1; inset: 0; bottom: 0; width: auto; max-width: none; margin: 0; padding: 0; transform: none; display: block; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; pointer-events: none; zoom: calc(1 / var(--ui-scale)); color: var(--qh-c); font: 400 var(--tx)/1.35 var(--font-ui); text-align: center; } #lobby #pz-bub.hidden { display: none; }
+  body.pz-bubble #qhm :is(.qh-place, .qh-todo, .qh-me, .qh-get) { visibility: hidden; }
+  body.pz-bubble #qhm .qh-act [data-k="snow"] { display: none; } /* 경기장 안에선 눈싸움이 안 됨 */
+  #lobby #pz-bub button { all: unset; box-sizing: border-box; min-width: 0; min-height: 48px; cursor: pointer; pointer-events: auto; color: inherit; text-shadow: var(--qh-sh); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #lobby #pz-bub button:focus-visible { outline: 2px solid #fff3d8; outline-offset: -2px; border-radius: 4px; }
+  .wb-top { position: absolute; left: calc(var(--sa-l) + 8px); right: calc(var(--sa-r) + 8px); top: calc(var(--sa-t) + 8px); max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; column-gap: calc(12px * var(--m)); }
+  #lobby #pz-bub .wb-n { overflow: hidden; padding: calc(7px * var(--m)) 4px 0; } .wb-n b { display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 3px; border-bottom: 3px solid var(--tc); font: 600 var(--tx)/1.3 var(--font-ui); vertical-align: top; } .wb-n small { display: block; margin-top: 3px; font: 400 var(--t3)/1.3 var(--font-ui); color: var(--qh-c2); }
+  .wb-n.t0 { --tc: var(--tt-red-hi, #ff6b62); } .wb-n.t1 { --tc: #6f9be0; } #lobby #pz-bub .wb-n.on, .wb-n.on small { color: var(--qh-gold); }
+  .wb-sc { font: 600 calc(42px * max(var(--m), .75))/1.1 var(--font-ui); font-variant-numeric: tabular-nums; color: #f7efdf; text-shadow: 0 2px 0 #1b1220cc, 0 0 14px #120e2099; white-space: nowrap; } .wb-sc i { font-style: normal; font-weight: 400; padding: 0 .14em; }
+  .wb-info { grid-column: 1 / -1; margin: calc(3px * var(--m)) 0 0; font-size: var(--t2); color: var(--qh-c2); text-shadow: var(--qh-sh); }
+  .wb-over { grid-column: 1 / -1; margin: calc(8px * var(--m)) 0 0; font: 700 calc(26px * max(var(--m), .8))/1.3 var(--qw-serif); color: var(--qh-gold); text-shadow: var(--qh-sh); }
+  .wb-row { position: absolute; left: calc(var(--sa-l) + 8px); right: calc(var(--sa-r) + 8px); bottom: calc(var(--sa-b) + var(--row) + 2px); max-width: 460px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+  #lobby #pz-bub .wb-row button { flex: 0 1 48px; font-size: 25px; line-height: 48px; text-align: center; } #lobby #pz-bub .wb-row button:disabled { opacity: .4; } #lobby #pz-bub .wb-row button:active { transform: scale(.9); }
+  #lobby #pz-bub .wb-row button.wb-t { flex: none; padding: 0 10px; font: 600 var(--tx)/48px var(--font-ui); white-space: nowrap; }
+  body.tt-watch .wb-row { bottom: calc(var(--sa-b) + 10px); flex-wrap: wrap; } /* 쉼터: 광장 아래 줄이 없음 → 위 = 앉기·마을로·채팅, 아래 = 응원 */
+  body.tt-watch #lobby #pz-bub { background: linear-gradient(#17142abf, #17142a80 10%, #17142a00 24%, #17142a00 74%, #17142ab3); }
+  #lobby #pz-bub .wb-row.vt button { flex: 1 0 18%; } #lobby #pz-bub .wb-row.vt button.wb-t { flex: 1 0 30%; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) {
+  html.quiet-m:not(#q) {
+    #stats { left: auto; right: calc(var(--edge) * 2 + 30px); top: 6px; align-items: flex-end; } .st-rally, .st-rally:is(.hot, .lv1, .lv2, .lv3) { flex-direction: row; align-items: baseline; gap: 8px; } .st-rally b { font-size: 38px; } .st-sub { justify-content: flex-end; max-width: 210px; }
+    #judge { font-size: 38px; top: 26%; } #judge.perfect { font-size: 42px; }
+    body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 12px); max-width: 44vw; }
+    .wb-row { left: auto; right: calc(var(--sa-r) + 6px); bottom: calc(var(--sa-b) + 4px); width: calc((100% - var(--sa-l) - var(--sa-r)) * .56); margin: 0; } #lobby #pz-bub .wb-row button { font-size: 21px; }
+    body.pz-bubble:not(.tt-watch) #qhm .qh-act { right: auto; width: calc((100% - var(--sa-l) - var(--sa-r)) * .4); } /* 왼쪽 = 늘 있는 것, 오른쪽 = 응원 */
+    body.tt-watch .wb-row { left: calc(var(--sa-l) + 8px); right: calc(var(--sa-r) + 8px); width: auto; max-width: 620px; margin: 0 auto; flex-wrap: nowrap; }
+    #lobby #pz-bub .wb-row.vt button { flex: 0 1 48px; min-width: 44px; } #lobby #pz-bub .wb-row.vt button.wb-t { flex: none; }
+  }
+}
