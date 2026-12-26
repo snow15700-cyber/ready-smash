@@ -3,6 +3,7 @@
 // 광장(ui/fishing.js 🎵 버튼)과 시안(fishing.html ⚙️) 모두 이 창을 씀. 이 기기에만 저장(sound.js setLag).
 import { watchIcons } from '../../emojiIcons.js';
 import { TUNE } from './data.js';
+import { quiet } from './ring.js';
 import { autoLag, clickAt, initSound, setLag } from './sound.js';
 
 const SPB = 0.6; // 100bpm
@@ -66,7 +67,7 @@ function draw() {
     // 원: 바깥 고리가 줄어들어 가운데 원에 닿는 순간 = 소리 나는 순간 (낚시 리듬 노트와 같은 느낌)
     const cv = root.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width, c = W / 2;
     g.clearRect(0, 0, W, W);
-    const q = document.documentElement.classList.contains('quiet-hud'), Y = q ? '239,224,194' : '255,211,107';
+    const q = quiet(), Y = q ? '239,224,194' : '255,211,107';
     const ph = (((now - t0) / SPB) % 1 + 1) % 1, r0 = 46;
     g.lineWidth = q ? 5 : 8; g.strokeStyle = q ? '#efe0c2' : 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(c, c, r0, 0, Math.PI * 2); g.stroke();
     const flash = Math.max(0, 1 - ph / 0.18);

@@ -293,7 +293,7 @@ function tick() {
   root.classList.toggle('qh-home', body.classList.contains('home-on') && !!c?.classList.contains('on') && !vil && !c.classList.contains('outside')); // 🏠 집 안: 모집 중 줄도 글자만
   root.classList.toggle('qh-fish', !on && plaza && body.classList.contains('fishing-on')); // 🎣 낚시 중: 빠른 매치 판도 글자만 (quietFish.css)
   root.classList.toggle('qh-cover', !on && body.classList.contains('cover-on')); // 🚗 09시 화면 위: 빠른 매치를 오른쪽 아래 글자로 (quietEtc.css)
-  if (!on && root.classList.contains('qc-open')) plazaApi.chat?.close();
+  if (!on && root.classList.contains('qc-open') && !root.classList.contains('qh-fish')) plazaApi.chat?.close();
   if (!on) { seenKey = ''; if (page) openPage(''); return; }
   const key = vil ? 'v' : 'p';
   if (key !== seenKey) { seenKey = key; placeNow = ''; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌

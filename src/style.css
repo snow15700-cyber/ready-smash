@@ -26,4 +26,5 @@
 @import './styles/quietMobileWin.css'; /* 📱 휴대폰 창·로그인 (quiet-mobile.md 5장) */
 @import './styles/quietMobileDress.css'; /* 📱 휴대폰 꾸미기·랭킹 (quiet-mobile.md 6장) */
 @import './styles/quietMobileMatch.css'; /* 📱 휴대폰 경기·관전 (quiet-mobile.md 7장) */
+@import './styles/quietMobileFish.css'; /* 📱 휴대폰 낚시 (quiet-mobile.md 8장) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

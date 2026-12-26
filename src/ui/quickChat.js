@@ -44,7 +44,7 @@ export function initQuickChat(deps) {
   list.classList.add('pz-qlist');
   // 📱 휴대폰 조용한 화면(광장·마을): 아래에서 올라오는 판 = 제목 + 분류 탭 + 목록 (모양 styles/quietMobile.css). 저절로 안 닫히고, 말하면 닫힘
   const root = document.documentElement.classList, top = document.createElement('div');
-  const sheet = () => root.contains('quiet-m') && root.contains('qh-on') && !inMatch();
+  const sheet = () => root.contains('quiet-m') && (root.contains('qh-on') || root.contains('qh-fish')) && !inMatch();
   top.className = 'qc-top';
   top.innerHTML = `<b></b><button type="button" class="qc-x" aria-label="닫기">${X}</button>`;
   if (root.contains('quiet-m')) list.before(top);
