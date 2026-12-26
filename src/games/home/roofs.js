@@ -75,6 +75,7 @@ function surfM(kind, color, cell = kind === 'tile' ? 1.1 : kind === 'ceil' ? 0.9
 /* 박공지붕 한 덩이: 방 네모(x0..x1, z0..z1, 벽 안쪽 기준) 위, 용마루 = along('x' | 'z') 방향
    o: { rise, style: 'tile'|'metal'|'wood'|'rafters', color, ends: [앞/뒤 박공벽 모양 'wall'|'timber'|'glass'|null, …], wall: 박공벽 색, skylight: [[u, v], …] (지붕판 위 자리, u = 용마루 따라 −0.5~0.5 · v = 0 용마루 ~ 1 처마 · 판 s=±1) } */
 function gable(p, x0, z0, x1, z1, o) {
+  if (LS) o = { ...o, style: 'tile', color: LS.roof };
   const g = new THREE.Group();
   const alongX = o.along === 'x';
   const len = (alongX ? x1 - x0 : z1 - z0) + WALL_T * 2; // 바깥면까지
@@ -103,14 +104,14 @@ function gable(p, x0, z0, x1, z1, o) {
       const sl = slab([[cx - W / 2, L / 2], [cx + W / 2, L / 2], [cx + W / 2, -L / 2], [cx - W / 2, -L / 2]], holes, surfM(style, col), surfM('ceil', 0xe2b98a), edgeM);
       sl.rotation.x = -Math.PI / 2; pan.add(sl);
       // 처마 끝 물받이 같은 테두리
-      if (!cut.includes(s)) rbox(pan, W + 0.02, TH * 1.6, 0.1, toon(style === 'metal' ? 0x2c2f36 : 0xb85d38), cx, 0, L / 2 - 0.05, 0.03);
+      if (!cut.includes(s)) rbox(pan, W + 0.02, TH * 1.6, 0.1, toon(style === 'metal' ? 0x2c2f36 : LS?.edge ?? 0xb85d38), cx, 0, L / 2 - 0.05, 0.03);
     }
     // 서까래 (안에서 올려다보면 보이는 나무 보 · rafters 모양은 이것만 = 빛이 들어오는 뼈대 지붕)
     const n = Math.max(3, Math.round(len / 0.9));
     for (let i = 0; i <= n; i++) rbox(pan, 0.1, 0.13, L, beamM, -len / 2 + (len * i) / n, -TH / 2 - 0.065, 0, 0.02);
     if (style === 'rafters') rbox(pan, W, 0.14, 0.14, beamM, cx, 0, L / 2 - 0.07, 0.02); // 처마 도리
   }
-  rbox(g, W + 0.06, 0.2, 0.22, style === 'rafters' ? beamM : toon(style === 'metal' ? 0x2c2f36 : 0xa94f30), cx0, top + 0.06, 0, 0.05); // 용마루
+  rbox(g, W + 0.06, 0.2, 0.22, style === 'rafters' ? beamM : toon(style === 'metal' ? 0x2c2f36 : LS?.roof2 ?? 0xa94f30), cx0, top + 0.06, 0, 0.05); // 용마루
   rbox(g, len, 0.16, 0.18, beamM, 0, top - 0.2, 0, 0.03); // 안쪽 용마루 보
   // 박공벽 (지붕과 벽 사이 세모)
   ends.forEach((kind, i) => { // ends[0] = 로컬 +x 끝 (along 'x' → 오른쪽 · 'z' → 뒤) · ends[1] = 반대
@@ -137,6 +138,7 @@ function gable(p, x0, z0, x1, z1, o) {
 
 // 모임지붕 (네모 원룸 1-B: 네 면이 꼭짓점 하나로) — 위 = 기와, 안 = 나무 천장
 function hip(p, x0, z0, x1, z1, o) {
+  if (LS) o = { ...o, color: LS.roof };
   const hx = (x1 - x0) / 2 + WALL_T + OV, hz = (z1 - z0) / 2 + WALL_T + OV, rise = o.rise ?? 1.7;
   const drop = OV * (rise / (hx - OV)); // 처마가 벽 위보다 조금 아래
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y0 = WALL_H - drop + 0.1, apex = WALL_H + rise + 0.1; // +0.1 = 벽 윗면과 겹쳐 하얀 줄이 비치지 않게
@@ -155,7 +157,7 @@ function hip(p, x0, z0, x1, z1, o) {
     const face = slab([[-a, 0], [a, 0], [0, h]], holes, topM, ceilM, edgeM);
     face.matrixAutoUpdate = false; face.matrix.makeBasis(ex, ey, ez).setPosition(O.clone().addScaledVector(ez, -TH / 2 + 0.01)); g.add(face);
     // 모서리 마루
-    const e = rbox(g, 0.14, 0.14, Math.hypot(hx, hz, rise), toon(0xa94f30), 0, 0, 0, 0.03);
+    const e = rbox(g, 0.14, 0.14, Math.hypot(hx, hz, rise), toon(LS?.roof2 ?? 0xa94f30), 0, 0, 0, 0.03);
     e.position.set(cx + ax / 2, (y0 + apex) / 2 + 0.05, cz + az / 2); e.lookAt(cx, apex + 0.05, cz);
   }
   return { g, top: apex, y0, rise, hx, hz, cx, cz };
@@ -233,9 +235,10 @@ const ROOFS = {
   },
 };
 
-export function buildRoof(planId) {
-  const g = new THREE.Group(); g.name = 'roof';
+let LS = null; // 산장 색 (짓는 동안만)
+export function buildRoof(planId, lodge = null) { // lodge = 🏔️ lodgeSkin.js: 지붕 색만 (집 안 1인칭용 — 밖에서 보는 지붕은 lodge.roof())
+  LS = lodge?.S || null; const g = new THREE.Group(); g.name = 'roof';
   (ROOFS[planId] || ROOFS['1-B'])(g);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
+  LS = null; g.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
   return g;
 }

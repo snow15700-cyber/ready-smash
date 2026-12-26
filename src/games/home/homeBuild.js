@@ -269,6 +269,7 @@ export function outside(p, x0, z0, x1, z1, kind = 'grass', seed = 3) {
 /* ── 집 한 채 짓기: 방(바닥) · 벽 · 통창 · 보 · 지붕을 차례로 부르는 작은 도구
    rooms: 이름·넓이 표 (시안 라벨에 씀) */
 /* deco (🏠 ④ 벽지·바닥, 방마다): [{ w: 벽지 id, f: 바닥 id }, …] — 순서 = kit.zones (이름 있는 방 차례, 이름 빈 네모는 앞 방에 붙음 = 3-A ㄱ자 거실)
+   lodge (🏔️ lodgeSkin.js lodgeOf) = 바깥벽에 산장 겉옷 + 현관문 색
    kit.restyle(deco) = 다시 짓지 않고 벽 면 재질·바닥만 바꿈 (꾸미기 미리보기) */
 export function houseKit(opt = {}) {
   const root = new THREE.Group();
@@ -340,10 +341,12 @@ export function houseKit(opt = {}) {
     //  · 두 방 사이 벽(양쪽이 방)은 그대로 가운데 · 모서리는 작은 기둥으로 메움
     wall(a, b, o = {}) {
       const h = o.h ?? WALL_H, sh = shiftOf(a, b), sa = [a[0] + sh.off[0], a[1] + sh.off[1]], sb = [b[0] + sh.off[0], b[1] + sh.off[1]];
-      const [zP, zM] = sides(a, b);
+      const [zP, zM] = sides(a, b), lodge = sh.s && h > 1 ? opt.lodge : null;
+      if (lodge && o.holes) o = { ...o, holes: o.holes.map((q) => (q.panel === undefined ? q : { ...q, panel: lodge.door })) };
       const mesh = wall(root, sa, sb, { ...o, split: zP >= 0 || zM >= 0 });
       paintFaces(mesh, zP, zM);
       if (sh.s) corners(mesh, sa, sb, h, toon(o.paint ?? COL.cream), o.cornerEnds); // cornerEnds = 나눠 지은 벽의 가운데 이음엔 기둥 없이 (겹치면 깜빡임)
+      if (lodge) { const L = Math.hypot(sb[0] - sa[0], sb[1] - sa[1]), t = WALL_T / 2 / L, dx = sb[0] - sa[0], dz = sb[1] - sa[1], E = o.cornerEnds || [true, true]; lodge.coat(mesh, L, h, o, sh.s, [E[0] && !inRoom(sa[0] - dx * t, sa[1] - dz * t), E[1] && !inRoom(sb[0] + dx * t, sb[1] + dz * t)]); }
       walls.push({ a, b, sa, sb, off: sh.off, h, holes: o.holes || [], mesh });
       if (!o.noBase && h > 1) {
         if (sh.s) baseboard(root, sa, sb, -sh.s); // 방 쪽에만
@@ -354,7 +357,7 @@ export function houseKit(opt = {}) {
     low(a, b, o = {}) { // 잘라 낸 앞벽 — 안쪽 면이 여러 방에 걸치면(투룸·쓰리룸 앞벽) 방 경계에서 나눠 지음 (방마다 벽지)
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.25)), cuts = [0];
       let prev = sides(a, b, 0.5 / n).join();
-      for (let i = 1; i < n; i++) { const k = sides(a, b, (i + 0.5) / n).join(); if (k !== prev) { cuts.push(i / n); prev = k; } }
+      if (!opt.frontWins) for (let i = 1; i < n; i++) { const k = sides(a, b, (i + 0.5) / n).join(); if (k !== prev) { cuts.push(i / n); prev = k; } }
       cuts.push(1);
       const sh = shiftOf(a, b);
       for (let c = 0; c < cuts.length - 1; c++) {

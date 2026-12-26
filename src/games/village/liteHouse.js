@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { COL, WALL_H, WALL_T } from '../home/homeBuild.js';
 import { HOUSE_PLANS } from '../home/plans.js';
 import { quilt, hipQuilt, bankSnow } from './capSnow.js';
-import { peakWall, styleOf, dressWall, dressGable, dressGarage, tiles } from './facade.js';
+import { peakWall, styleOf, dressWall, dressGarage, tiles } from './facade.js';
 
 const T = WALL_T, OV = 0.35, TH = 0.1, BASE = 0.2; // BASE = 집 받침이 눈 위로 올라온 높이
 const SNOW = 0xffffff, SNOW2 = 0xeaf0fa, ICE = 0xd3ecf8, TIM = 0x8a5a3a, STEEL = 0x2c2f36, MINT0 = 0xa8d5c2, TERRA0 = [0xd9785a, 0xe08a68, 0xc96c50];
@@ -124,10 +124,10 @@ function snowSheet(x0, x1, L, r, flat) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
-function skylightAt(P, k, x, z) { P.box(k, 0.66, 0.16, 0.82, 0x5d6470, x, 0.12, z); const g = quads([[x, -z, 0.5, 0.66, 0xffe3a0, 0xffb765, 0.24]]).rotateX(-Math.PI / 2); P.put('glow', g, null); }
+function skylightAt(P, k, x, z) { P.box(k, 0.66, 0.16, 0.82, 0x5d6470, x, 0.12, z); const g = quads([[x, -z, 0.5, 0.66, ...(P.st && !P.st.snow ? [0xd8ecf6, 0xb4d3e6] : [0xffe3a0, 0xffb765]), 0.24]]).rotateX(-Math.PI / 2); P.put('glow', g, null); }
 
 function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
-  const S = P.st; if (S) o = { ...o, style: '', color: S.roof2, wall: S.wall || o.wall, ends: S.look === 'b' ? o.ends.map((e) => (e === 'wall' ? 'timber' : e)) : o.ends };
+  const S = P.st; if (S) o = { ...o, style: '', color: S.roof2, wall: S.wall, ends: o.ends.map((e) => (e === 'wall' ? 'timber' : e)) };
   const alongX = o.along === 'x', len = (alongX ? x1 - x0 : z1 - z0) + T * 2, half = (alongX ? z1 - z0 : x1 - x0) / 2 + T, rise = o.rise, ang = Math.atan2(rise, half), top = WALL_H + rise;
   const cut = o.cut || [], inner = o.inner || [], ov = [0, 1].map((i) => (inner.includes(i) ? 0 : OV)), W = len + ov[0] + ov[1], cx0 = (ov[0] - ov[1]) / 2, metal = o.style === 'metal';
   const g = mul(at, M4((x0 + x1) / 2, 0, (z0 + z1) / 2, alongX ? 0 : Math.PI / 2)), edge = S ? S.edge : metal ? STEEL : o.style === 'wood' ? 0xb07a4c : 0xb85d38;
@@ -137,7 +137,7 @@ function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
     P.box(k, W, TH, L, o.color, cx, 0, 0);
     if (metal) for (let i = 0; i <= Math.round(W / 0.5); i++) P.box(k, 0.04, 0.05, L, STEEL, cx - W / 2 + (W * i) / Math.round(W / 0.5), TH / 2 + 0.02, 0); // 함석 골
     else P.box(k, W, 0.03, 0.05, edge, cx, TH / 2 + 0.01, L / 2 - 0.22); // 기와 한 줄
-    if (S) { P.at.multiply(M4(0, TH / 2, 0)); if (!cut.includes(s)) tiles(P, k, cx, W, L, S.roof, S.roof2); P.at.multiply(M4(0, -TH / 2, 0)); [0, 1].forEach((i) => { if (ov[i]) P.box(k, 0.1, 0.26, L + 0.04, edge, cx + (i ? -1 : 1) * s * (W / 2 + 0.02), 0, 0); }); }
+    if (S) { P.at.multiply(M4(0, TH / 2, 0)); if (!S.snow || !cut.includes(s)) tiles(P, k, cx, W, L, S.roof, S.roof2, S.snow ? 2 : Math.ceil(L / 0.34), S.snow ? null : (x, z) => (o.skylight || []).some((q) => (q[2] ?? 1) === s && Math.abs(x - cx - q[0] * W) < 0.45 && Math.abs(z - (q[1] - 0.5) * L) < 0.6)); P.at.multiply(M4(0, -TH / 2, 0)); [0, 1].forEach((i) => { if (ov[i]) P.box(k, 0.1, 0.26, L + 0.04, edge, cx + (i ? -1 : 1) * s * (W / 2 + 0.02), 0, 0); }); }
     if (!cut.includes(s)) P.box(k, W + 0.04, 0.17, 0.1, edge, cx, 0, L / 2 - 0.04);
     if (snow) { P.at.multiply(M4(0, TH / 2, 0)); P.put(k, P.soft ? quilt(cx - W / 2 + 0.02, cx + W / 2 - 0.02, -L / 2 - 0.02, L / 2, { flat: cut.includes(s), bare: S ? 0.4 : 0.28 }) : snowSheet(cx - W / 2 + 0.05, cx + W / 2 - 0.05, L, r, cut.includes(s)), SNOW); P.at.multiply(M4(0, -TH / 2, 0)); }
     for (const [u, v] of (o.skylight || []).filter((q) => (q[2] ?? 1) === s)) skylightAt(P, k, cx + u * W, (v - 0.5) * L);
@@ -152,7 +152,6 @@ function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
     const dir = i ? -1 : 1, hl = cut.includes(1) ? half - T - 0.005 : half, hr = cut.includes(-1) ? half - T - 0.005 : half, yAt = (d) => Math.max(0, rise * (1 - d / half) - 0.04);
     P.at.copy(mul(g, M4(dir * (len / 2 - T / 2), WALL_H, 0, Math.PI / 2))); // 세모: −x = 판 1 쪽
     P.put(k, tri2([[-hl, -0.02], [hr, -0.02], [hr, yAt(hr)], [0, rise - 0.04], [-hl, yAt(hl)]], T + 0.04), o.wall ?? COL.cream);
-    if (S && kind === 'wall' && !inner.includes(i)) dressGable(P, k, S, half, rise, dir * (T / 2 + 0.03), dir);
     if (kind === 'wall' || inner.includes(i)) return; const z = dir * (T / 2 + 0.03), c = S?.post || (kind === 'glass' ? 0x4a5363 : TIM);
     if (kind === 'glass') { const xl = -hl + 0.25, xr = hr - 0.25, m = curtain(P, xl, xr, (x) => 0.1 + (rise - 0.3) * Math.max(0, x < 0 ? 1 - x / xl : 1 - x / xr), () => 0.1, r, { gap: 0 }); if (dir < 0) m.rotateY(Math.PI); P.put('glow', m, null, 0, 0, z + dir * 0.016); }
     const bar = (ax, ay, bx, by, w = 0.11) => P.box(k, Math.hypot(bx - ax, by - ay), w, 0.05, c, (ax + bx) / 2, (ay + by) / 2, z + dir * 0.045, 0, 0, Math.atan2(by - ay, bx - ax));
@@ -165,7 +164,7 @@ function hip(P, k, at, r, snow, x0, z0, x1, z1, o) { // 모임지붕 (1-B)
   const hx = (x1 - x0) / 2 + T + OV, rise = o.rise, y0 = WALL_H - (OV * rise) / (hx - OV) + 0.1, ap = WALL_H + rise + 0.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   for (let i = 0; i < 4; i++) {
     const ang = Math.atan2(ap - y0, hx), L = hx / Math.cos(ang); P.at.copy(mul(at, mul(M4(cx, ap, cz, (i * Math.PI) / 2), M4(0, (-Math.sin(ang) * L) / 2, (Math.cos(ang) * L) / 2, 0, ang))));
-    P.put(k, tri2([[-hx, -L / 2], [hx, -L / 2], [0, L / 2]], TH).rotateX(-Math.PI / 2), o.color, 0, 0, 0); P.box(k, hx * 2 + 0.04, 0.17, 0.1, edge, 0, 0, L / 2 - 0.04); if (S) { P.at.multiply(M4(0, TH / 2, 0)); tiles(P, k, 0, hx * 2 - 0.1, L, S.roof, S.roof2, 1); P.at.multiply(M4(0, -TH / 2, 0)); } P.box(k, hx * 2 - 0.4, 0.03, 0.05, edge, 0, TH / 2 + 0.01, L / 2 - 0.22);
+    P.put(k, tri2([[-hx, -L / 2], [hx, -L / 2], [0, L / 2]], TH).rotateX(-Math.PI / 2), o.color, 0, 0, 0); P.box(k, hx * 2 + 0.04, 0.17, 0.1, edge, 0, 0, L / 2 - 0.04); if (S) { P.at.multiply(M4(0, TH / 2, 0)); if (S.snow) tiles(P, k, 0, hx * 2 - 0.1, L, S.roof, S.roof2, 1); else tiles(P, k, 0, hx * 2 - 0.1, L, S.roof, S.roof2, Math.ceil(L / 0.34), (x, z) => Math.abs(x) > (hx * (z + L / 2 - 0.2)) / L || (o.sky === i && Math.abs(x - 0.15) < 0.45 && Math.abs(z + 0.1 * L) < 0.6)); P.at.multiply(M4(0, -TH / 2, 0)); } P.box(k, hx * 2 - 0.4, 0.03, 0.05, edge, 0, TH / 2 + 0.01, L / 2 - 0.22);
     if (snow && P.soft) P.put(k, hipQuilt(hx, L), SNOW, 0, TH / 2, 0); else if (snow) { // 물결 눈 (세모)
       const n = 7, pos = [], pt = []; for (let j = 0; j <= n; j++) { const t = j / n, z = L / 2 - 0.36 - 0.12 * Math.sin(i + j * 1.8) * (j && j < n ? 1 : 0), w = (hx * (z + L / 2)) / L; pt.push([-w + 2 * w * t, z]); }
       const A = [0, 0.2, -L / 2 - 0.03]; for (let j = 0; j < n; j++) { const [a, za] = pt[j], [b, zb] = pt[j + 1], c = [a * 0.95, 0.2, za - 0.1], d = [b * 0.95, 0.2, zb - 0.1], e = [a, 0.05, za], f = [b, 0.05, zb]; pos.push(...A, ...c, ...d, ...c, ...e, ...f, ...c, ...f, ...d); }
@@ -199,8 +198,8 @@ const ROOF = { // 숫자 = roofs.js
 
 /* 차고 (셔터 닫힘 — 저녁이라 · open = 내 집: 셔터를 올리고 안을 비움, 차는 homeWinter.js가 세움). 틀: 가운데 = 0,0, 셔터 = +z */
 function arch(rx, ry, th, a0, a1, d, n) { const s = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; s.push([Math.cos(a) * rx, Math.sin(a) * ry]); } for (let i = n; i >= 0; i--) { const a = a0 + ((a1 - a0) * i) / n; s.push([Math.cos(a) * (rx - th), Math.sin(a) * (ry - th)]); } return tri2(s, d); }
-function garage(P, k, at, snow, open = false) {
-  P.at.copy(at); const W = 3.4, D = 4.4, H = 2, B = 0.16, y = B + H - 0.05, rx = W / 2 + 0.32, S = P.st, gab = S && S.look !== 'a', cream = gab ? (S.gw = S.wall) : 0xf7ecd4, blue = !S ? 0x4a72b0 : gab ? S.trim : S.shut, L = D + 0.5, MINT = gab ? (S.look === 'b' ? S.stone : S.wall) : MINT0, TERRA = S ? [S.roof, S.roof2, S.roof] : TERRA0;
+export function garage(P, k, at, snow, open = false) {
+  P.at.copy(at); const W = 3.4, D = 4.4, H = 2, B = 0.16, y = B + H - 0.05, rx = W / 2 + 0.32, S = P.st, cream = S ? S.wall : 0xf7ecd4, blue = S ? S.trim : 0x4a72b0, L = D + 0.5, MINT = S ? S.stone : MINT0, TERRA = TERRA0;
   P.box(k, W + 0.3, B, D + 0.3, COL.slab, 0, B / 2, 0); if (open) {
     const zf = D / 2, zb = -D / 2; // 벽 3장 + 셔터 양옆 기둥 + 위 띠 · 안쪽 바닥·뒷벽 불빛
     for (const s of [-1, 1]) { P.box(k, 0.16, H, D + 0.16, cream, s * W / 2, B + H / 2, 0); P.box(k, 0.03, 0.75, D + 0.2, MINT, s * (W / 2 + 0.095), B + 0.375, 0); P.box(k, 0.45, H, 0.16, cream, s * (W / 2 - 0.225), B + H / 2, zf); P.box(k, 0.45, 0.75, 0.03, MINT, s * (W / 2 - 0.2), B + 0.375, zf + 0.09); }
@@ -208,7 +207,7 @@ function garage(P, k, at, snow, open = false) {
     P.box('glow', W - 0.4, 1.7, 0.03, 0xe8b878, 0, B + 1, zb + 0.11);
   } else { P.box(k, W + 0.16, H, D + 0.16, cream, 0, B + H / 2, 0); P.box(k, W + 0.22, 0.75, D + 0.2, MINT, 0, B + 0.375, 0); }
   P.put(k, tri2(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [(Math.cos(a) * W) / 2, Math.sin(a) * 0.76]; }), D + 0.1), cream, 0, B + H - 0.02, 0);
-  if (gab) dressGarage(P, k, S, W, H, D, B); else {
+  if (S) dressGarage(P, k, S, W, H, D, B); else {
   for (let i = 0; i < 5; i++) P.put(k, arch(rx, 0.88, 0.13, 0, Math.PI, L / 5, 10), TERRA[i % 3], 0, y, -L / 2 + ((i + 0.5) * L) / 5);
   for (let i = 1; i < 5; i++) P.put(k, arch(rx + 0.05, 0.93, 0.12, 0, Math.PI, 0.08, 10), MINT, 0, y, -L / 2 + (i * L) / 5);
   if (snow) P.put(k, arch(rx + 0.06, 1.06, 0.2, 0.62, Math.PI - 0.62, L - 0.12, 8), SNOW, 0, y, 0); }
@@ -217,19 +216,24 @@ function garage(P, k, at, snow, open = false) {
   P.box('glow', 0.2, 0.16, 0.1, 0xffe2a0, 0, B + 2.62, z + 0.02);
 }
 
+/* 눈 없는 지붕만 (부동산 창, home/lodgeSkin.js). 틀 = 집 설계도 */
+export function liteRoof(P, k, id) {
+  const r = () => 0.5, at = new THREE.Matrix4(); P.cloth = CLOTH[0]; P.st = { ...styleOf(id), snow: false };
+  ROOF[id]((...a) => gable(P, k, at, r, false, ...a), (...a) => { const q = hip(P, k, at, r, false, ...a); chimney(P, k, at, 1.2, -1.0, q.top - (q.rise * 1.2) / (q.hz - 0.35) - TH * 0.4, q.top - 0.35, false, false); }, (g, u, d, pipe) => onGable(P, k, g, u, d, pipe, false));
+}
 /* 집 한 채를 P(모양 모음)에 쌓음. at = 길 쪽 틀을 놓는 자리(원점 = 집 설계도 원점, 길 = +z) → { smoke: 굴뚝 끝 | null } */
 export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = true, openGarage = false } = {}) {
   let sd = seed * 7919 + 104729; const r = () => { sd = (sd * 16807 + 11) % 2147483647; return (sd & 0xfffffff) / 0x10000000; };
   P.cloth = CLOTH[(seed * 5 + (seed >> 2)) % CLOTH.length];
-  P.st = styleOf(P.look, id); const S = P.st, plan = readPlan(id), up = mul(at, M4(0, BASE, 0)), h = mul(up, M4(0, 0, 0, -plan.yaw));
+  P.st = P.look ? { ...styleOf(id), snow } : null; const S = P.st, plan = readPlan(id), up = mul(at, M4(0, BASE, 0)), h = mul(up, M4(0, 0, 0, -plan.yaw));
   P.at.copy(h); for (const q of plan.rooms) P.box(k, q.x1 - q.x0 + 0.44, 0.6, q.z1 - q.z0 + 0.44, COL.slab, (q.x0 + q.x1) / 2, -0.302, (q.z0 + q.z1) / 2);
   for (const w of plan.walls) {
     const e0 = w.ends[0] ? T / 2 : 0, e1 = w.ends[1] ? T / 2 : 0, L = w.L + e0 + e1; P.at.copy(mul(h, M4(w.x, 0, w.z, w.ry)));
-    const paint = (S && S.wall) || w.paint; P.box(k, L, w.h, T, paint, (e1 - e0) / 2, w.h / 2, 0); if (w.peak) P.put(k, tri2([[-w.L / 2 - T, -0.01], [w.L / 2 + T, -0.01], [0, w.peak - w.h]], T), paint, 0, w.h, 0); if (S && w.peak) { P.at.multiply(M4(0, w.h, 0)); peakWall(P, k, S, w.L / 2 + T, w.peak - w.h, T / 2); P.at.multiply(M4(0, -w.h, 0)); }
+    const paint = S ? S.wall : w.paint; P.box(k, L, w.h, T, paint, (e1 - e0) / 2, w.h / 2, 0); if (w.peak) P.put(k, tri2([[-w.L / 2 - T, -0.01], [w.L / 2 + T, -0.01], [0, w.peak - w.h]], T), paint, 0, w.h, 0); if (S && w.peak) { P.at.multiply(M4(0, w.h, 0)); peakWall(P, k, S, w.L / 2 + T, w.peak - w.h, T / 2); P.at.multiply(M4(0, -w.h, 0)); }
     P.at.multiply(M4(0, 0, T / 2)); const holes = w.holes.map((q) => ({ ...q, u: (q.u - w.L / 2) * (w.s < 0 ? -1 : 1), flip: w.s < 0 }));
-    const frame = S ? S.trim : w.frame; if (S) { if (S.door) for (const q of holes) if (q.panel) q.panel = S.door; dressWall(P, k, S, { x0: -w.L / 2 - e0, x1: w.L / 2 + e1, h: w.h, holes, ends: w.ends }); }
+    const frame = S ? S.trim : w.frame; if (S) { for (const q of holes) if (q.panel) q.panel = S.door; dressWall(P, k, S, { x0: -w.L / 2 - e0, x1: w.L / 2 + e1, h: w.h, holes, ends: w.ends }); }
     for (const q of holes) if (q.k === 'win') windowAt(P, k, q, frame, r, snow); else if (q.k === 'round') roundAt(P, k, q, frame, r); else doorAt(P, k, q, r);
-    if (id === '1-A' && (!S || S.look === 'a')) { const ln = []; for (let x = -w.L / 2 + 0.25; x < w.L / 2; x += 0.25) if (!holes.some((q) => Math.abs(x - q.u) < (q.r || q.w / 2) + 0.18)) ln.push([x, w.h / 2, 0.02, w.h, 0xa9bdb0, 0xa9bdb0, 0.004]); P.put(k, quads(ln), null); } // 세로 판자
+    if (id === '1-A' && !S) { const ln = []; for (let x = -w.L / 2 + 0.25; x < w.L / 2; x += 0.25) if (!holes.some((q) => Math.abs(x - q.u) < (q.r || q.w / 2) + 0.18)) ln.push([x, w.h / 2, 0.02, w.h, 0xa9bdb0, 0xa9bdb0, 0.004]); P.put(k, quads(ln), null); } // 세로 판자
     if (snow) { // 벽 밑에 쌓인 눈 (문 앞은 비움)
       // 바깥 모서리에선 0.5m 더 뻗어 옆 벽 눈과 겹침 · 양 끝은 낮아지며 끝남
       let x = -L / 2 - (w.ends[0] ? 0.5 : 0); const xe = L / 2 + (w.ends[1] ? 0.5 : 0), cut = holes.filter((q) => q.k === 'door' && q.panel).map((q) => [q.u - q.w / 2 - 0.3, q.u + q.w / 2 + 0.3]);

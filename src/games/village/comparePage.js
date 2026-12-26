@@ -7,15 +7,18 @@ import { HOUSE_PLANS } from '../home/plans.js';
 import { buildRoof } from '../home/roofs.js';
 import { addHomeGarage } from '../home/homeGarage.js';
 import { Pile } from './build.js';
+import { LOOK } from './facade.js';
+import { lodgeOf } from '../home/lodgeSkin.js';
 import { liteHouse } from './liteHouse.js';
 
 const tris = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.visible) n += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * (m.count ?? 1); }); return Math.round(n); };
 function real(id) {
-  const kit = houseKit({ closed: true, frontWins: true }), g = new THREE.Group(); HOUSE_PLANS.find((p) => p.id === id).build(kit); addHomeGarage(kit, 'roadster'); kit.root.add(buildRoof(id));
+  const lodge = lodgeOf(id);
+  const kit = houseKit({ closed: true, frontWins: true, lodge }), g = new THREE.Group(); HOUSE_PLANS.find((p) => p.id === id).build(kit); addHomeGarage(kit, 'roadster', 0, null, lodge); kit.root.add(lodge ? lodge.roof() : buildRoof(id));
   kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); for (const q of kit.grids) q.visible = false; g.add(kit.root); kit.root.rotation.y = -(kit.roadYaw || 0); g.position.y = 0.2; return g;
 }
 function lite(id, snow) {
-  const P = new Pile(), g = new THREE.Group(); liteHouse(P, 'm', id, new THREE.Matrix4(), { snow, seed: 3 });
+  const P = new Pile(snow && LOOK, LOOK), g = new THREE.Group(); liteHouse(P, 'm', id, new THREE.Matrix4(), { snow, seed: 3 });
   for (const [k, gs] of P.k) { const m = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); m.castShadow = m.receiveShadow = k !== 'glow'; g.add(m); } return g;
 }
 export function run({ scene, cam, orbit, ren, sun, snow, nav }) {

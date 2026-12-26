@@ -30,7 +30,7 @@ function gable(P, x, y, z, w, d, h, tile, tile2, wallC, { ov = 0.45, snow: snow0
     const snow = s > 0 ? front : snow0; // 앞 지붕은 눈을 덜 덮을 수 있음 (열쇠 자리)
     const at = (u, up) => [y + h - Math.sin(a) * u + Math.cos(a) * up, z + s * (Math.cos(a) * u + Math.sin(a) * up)];
     const rows = 6; for (let i = 0; i < rows; i++) { const [yy, zz] = at(((i + 0.5) * L) / rows, 0.07 + (i % 2) * 0.012); P.box(K, W, 0.13, L / rows + 0.05, i % 2 ? tile2 : tile, x, yy, zz, 0, s * (a + 0.03)); }
-    if (P.look) { const S = roofStyle(P.look, tile, tile2, wallC), keep = P.at.clone(), [yy, zz] = at(L / 2, 0.13); P.at.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a, s > 0 ? 0 : PI, 0, 'YXZ')).setPosition(x, yy, zz)); tiles(P, K, 0, W, L, tile, tile2, 2); for (const e of [-1, 1]) P.box(K, 0.12, 0.34, L + 0.06, S.edge, e * (W / 2 + 0.02), -0.06, 0); P.box(K, W + 0.1, 0.2, 0.1, S.edge, 0, -0.12, L / 2 - 0.02); P.at.copy(keep); }
+    if (P.look) { const S = roofStyle(tile, tile2, wallC), keep = P.at.clone(), [yy, zz] = at(L / 2, 0.13); P.at.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a, s > 0 ? 0 : PI, 0, 'YXZ')).setPosition(x, yy, zz)); tiles(P, K, 0, W, L, tile, tile2, 2); for (const e of [-1, 1]) P.box(K, 0.12, 0.34, L + 0.06, S.edge, e * (W / 2 + 0.02), -0.06, 0); P.box(K, W + 0.1, 0.2, 0.1, S.edge, 0, -0.12, L / 2 - 0.02); P.at.copy(keep); }
     if (P.soft) { const big = snow > 0.2, l = big ? L * snow : 0.62, [yy, zz] = at(l / 2, 0.13); P.put(K, quilt(-W / 2 - 0.04, W / 2 + 0.04, -l / 2, l / 2, big ? { h: 0.3, step: 0.5, bare: 0.3 } : { h: 0.13, step: 0.4, bare: 0.14 }), C.snow, x, yy, zz, s > 0 ? 0 : PI, a); continue; }
     { const [yy, zz] = at((L * snow) / 2, 0.21); P.box(K, W + 0.06, 0.2, L * snow, C.snow, x, yy, zz, 0, s * a); }
     for (let i = 0, n = Math.round(W / 1.1); i < n; i++) { const w1 = W / n, l1 = 0.3 + ((i * 37) % 7) * 0.09, [yy, zz] = at(L * snow + l1 / 2 - 0.05, 0.18); P.box(K, w1 * 0.86, 0.15, l1, C.snow, x - W / 2 + (i + 0.5) * w1, yy, zz, 0, s * a); } // 눈 끝이 들쭉날쭉
@@ -55,7 +55,7 @@ function bay(P, x, w, base, panel, frame, kind) {
   P.box(K, w + 0.1, 0.16, BAY + 0.06, frame, x, y1 + 0.06, BAY / 2);
   for (const s of [-1, 1]) { P.box(K, 0.12, y1 - y0, 0.12, frame, x + s * (w / 2 - 0.06), (y0 + y1) / 2, BAY - 0.06); P.box(K, 0.08, y1 - y0, 0.08, frame, x + s * (w / 2 - 0.04), (y0 + y1) / 2, 0.06); }
   for (let i = 1, n = Math.round(w / 1.5); i < n; i++) P.box(K, 0.06, y1 - y0, 0.06, frame, x - w / 2 + (w * i) / n, (y0 + y1) / 2, BAY - 0.05);
-  if (P.look) bayBase(P, K, x, w, y0, BAY + 0.006, base);
+  if (P.look) bayBase(P, K, x, w, y0, BAY + 0.006);
   P.spill(x, 0, BAY + 1.1, w + 2.4, 0.9); return y0 + 0.1;
 }
 // 줄무늬 차양 + 앞 끝 물결 + 위에 얹힌 눈
@@ -92,9 +92,9 @@ function furnShop(P, s, puffs) {
     lc(P, 0.34, 0.34, 0.06, 0xc98f5c, x + 1.6, y + 0.42, 0.55, 12); lc(P, 0.05, 0.12, 0.4, 0xa8713f, x + 1.6, y + 0.2, 0.55, 6); lc(P, 0.07, 0.05, 0.12, 0xffffff, x + 1.6, y + 0.51, 0.55, 6);
     const b = R[0] + R[1] / 2 - 0.55; lb(P, 0.8, 1.5, 0.3, 0xa8713f, b, y + 0.75, 0.22); for (let i = 0; i < 3; i++) { lb(P, 0.68, 0.38, 0.04, 0x6e4526, b, y + 0.32 + i * 0.47, 0.37); for (let j = 0; j < 4; j++) lb(P, 0.1, 0.24 + ((i + j) % 3) * 0.04, 0.06, [0xd8483f, 0x4f86c6, 0xf2c14e, 0x5aa07c][(i + j) % 4], b - 0.23 + j * 0.15, y + 0.26 + i * 0.47, 0.4); } }
   // 유리 문 두 짝 + 발판
-  P.box(K, 2.0, 2.5, 0.12, C.wood2, dx, 1.35, 0.04); for (const q of [-1, 1]) { P.box(K, 0.84, 2.26, 0.08, C.mint, dx + q * 0.44, 1.25, 0.1); if (P.look) room(P, 'furniture', dx + q * 0.44, 0.145, 1.34, 0.58, 1.8); else P.box('glow', 0.58, 1.8, 0.05, C.warm2, dx + q * 0.44, 1.34, 0.13); P.box(K, 0.05, 0.42, 0.09, C.gold, dx + q * 0.1, 1.2, 0.19); }
+  P.box(K, 2.0, 2.5, 0.12, C.wood2, dx, 1.35, 0.04); for (const q of [-1, 1]) { P.box(K, 0.84, 2.26, 0.08, C.mint, dx + q * 0.44, 1.25, 0.1); if (P.soft) room(P, 'furniture', dx + q * 0.44, 0.145, 1.34, 0.58, 1.8); else P.box('glow', 0.58, 1.8, 0.05, C.warm2, dx + q * 0.44, 1.34, 0.13); P.box(K, 0.05, 0.42, 0.09, C.gold, dx + q * 0.1, 1.2, 0.19); }
   P.box(K, 2.4, 0.12, 0.9, C.stone, dx, 0.12, 0.45); P.box(K, 1.5, 0.05, 0.62, C.red, dx, 0.2, 0.5);
-  if (P.look && P.look !== 'a') { for (const q of [L, R]) awning(P, q[0], q[1] + 0.1, 3.22, C.sky, C.white); shopHood(P, K, 'furn', C, dx); } else awning(P, 0, W - 0.3, 3.22, C.sky, C.white);
+  if (P.look) { for (const q of [L, R]) awning(P, q[0], q[1] + 0.1, 3.22, C.sky, C.white); shopHood(P, K, 'furn', C, dx); } else awning(P, 0, W - 0.3, 3.22, C.sky, C.white);
   for (const q of [-1.1, 1.1]) wallLamp(P, dx + q, 2.25, 0.12); P.spill(dx, 0, 1.4, 6, 0.8);
   // 간판 판 (글자·그림은 signs) — 아래층 처마 위에 세움
   P.box(K, 4.5, 1.05, 0.14, C.wood, X2 - 0.6, H + 1.1, 0.12); P.box(K, 4.7, 0.16, 0.36, C.snow, X2 - 0.6, H + 1.69, 0.12); for (const q of [-1.9, 1.9]) P.box(K, 0.12, 0.5, 0.12, C.wood, X2 - 0.6 + q, H + 0.5, 0.06);
@@ -117,9 +117,9 @@ export function realShop(P, s, puffs) {
   const x0 = -W / 2 + 0.22, bw = dx - 0.9 - x0, bx = x0 + bw / 2, y = bay(P, bx, bw, C.base ?? 0xb9c9dc, 0xffdfae, C.frame ?? 0xf3ead6, 'realestate');
   [[0x7fbfa8, 0xd9785a], [0xf3d9a0, 0x4f86c6], [0xf0a898, 0x6f7f96]].forEach(([wc, rc], i) => { const x = bx + (i - 1) * (bw / 3 - 0.02), q = 0.86 + (i === 1 ? 0.2 : 0); lb(P, 0.86, 0.12, 0.6, 0xffffff, x, y + 0.08, 0.5); lb(P, 0.62 * q, 0.5 * q, 0.44, wc, x, y + 0.14 + 0.25 * q, 0.5); lit(P, tri(0.82 * q, 0.42 * q, 0.56), rc, x, y + 0.14 + 0.5 * q, 0.5); lb(P, 0.14, 0.28 * q, 0.03, 0x6e4526, x - 0.1, y + 0.14 + 0.14 * q, 0.735); lb(P, 0.13, 0.13, 0.03, 0xfff6cf, x + 0.14, y + 0.14 + 0.28 * q, 0.735); });
   // 문
-  P.box(K, 1.3, 2.36, 0.12, C.wood2, dx, 1.28, 0.04); P.box(K, 1.04, 2.16, 0.08, C.blue, dx, 1.2, 0.1); if (P.look) room(P, 'realestate', dx, 0.145, 1.68, 0.62, 0.72); else P.box('glow', 0.62, 0.72, 0.05, C.warm2, dx, 1.68, 0.13); P.box(K, 0.05, 0.72, 0.06, C.white, dx, 1.68, 0.16); P.box(K, 0.1, 0.1, 0.12, C.gold, dx - 0.38, 1.15, 0.17);
+  P.box(K, 1.3, 2.36, 0.12, C.wood2, dx, 1.28, 0.04); P.box(K, 1.04, 2.16, 0.08, C.blue, dx, 1.2, 0.1); if (P.soft) room(P, 'realestate', dx, 0.145, 1.68, 0.62, 0.72); else P.box('glow', 0.62, 0.72, 0.05, C.warm2, dx, 1.68, 0.13); P.box(K, 0.05, 0.72, 0.06, C.white, dx, 1.68, 0.16); P.box(K, 0.1, 0.1, 0.12, C.gold, dx - 0.38, 1.15, 0.17);
   P.box(K, 1.5, 0.12, 0.8, C.stone, dx, 0.12, 0.4); P.box(K, 0.95, 0.05, 0.5, C.red, dx, 0.2, 0.45);
-  if (P.look && P.look !== 'a') { awning(P, bx, bw + 0.1, 2.98, 0x5f8fd0, C.white, 0.05, 1.45, 0.4); shopHood(P, K, 'real', C, dx); } else awning(P, 0, W - 0.2, 2.98, 0x5f8fd0, C.white, 0.05, 1.45, 0.4); wallLamp(P, dx + 0.72, 2.1, 0.12); P.spill(dx, 0, 1.2, 5, 0.8);
+  if (P.look) { awning(P, bx, bw + 0.1, 2.98, 0x5f8fd0, C.white, 0.05, 1.45, 0.4); shopHood(P, K, 'real', C, dx); } else awning(P, 0, W - 0.2, 2.98, 0x5f8fd0, C.white, 0.05, 1.45, 0.4); wallLamp(P, dx + 0.72, 2.1, 0.12); P.spill(dx, 0, 1.2, 5, 0.8);
   // 간판 판 — 처마 위 왼쪽 (열쇠 자루를 안 가리게)
   P.box(K, 2.6, 0.7, 0.12, C.wood, SX, H + 0.42, 0.78); P.box(K, 2.76, 0.13, 0.3, C.snow, SX, H + 0.83, 0.78);
   // 집 그림 알림판
@@ -130,9 +130,11 @@ export function realShop(P, s, puffs) {
   edge(P, -W / 2, W / 2, -DP, -0.4);
 }
 
+// 가게 한 채 (P.at = 놓을 자리). 열쇠 장면(home/keyCut.js)도 씀
+export function oneShop(P, id, puffs) { const s = SHOPS[id]; if (P.look) C = { ...C0, ...SHOP_C }; (id === 'furn' ? furnShop : realShop)(P, s, puffs); if (P.look) dressShop(P, K, id, s, C, room); C = C0; }
 export function* buildShops(P, boxes, puffs) {
-  for (const [id, build] of [['furn', furnShop], ['real', realShop]]) {
-    const s = SHOPS[id], y = groundY(s.x, s.z); P.frame(s.x, y, s.z, s.rot); if (P.look) C = { ...C0, ...SHOP_C[P.look], ...(P.look === 'c' && id === 'real' ? { cream: 0xd8ac62, cream2: 0xd8ac62 } : {}) }; build(P, s, puffs); if (P.look) dressShop(P, K, id, s, C, room); C = C0;
+  for (const id of ['furn', 'real']) {
+    const s = SHOPS[id], y = groundY(s.x, s.z); P.frame(s.x, y, s.z, s.rot); oneShop(P, id, puffs);
     P.box(K, 2.2, P.soft ? 0.25 : 0.05, s.path, 0xcfd3da, s.door[0], P.soft ? -0.07 : 0.03, BAY + 0.2 + s.path / 2); // 보도에서 문까지 눈 치운 길
     const at = { x: s.x, z: s.z, rot: s.rot, shop: id, h: s.h };
     boxes.push({ ...at, x0: -s.w / 2 - 0.15, x1: s.w / 2 + 0.15, z0: -s.d - 0.15, z1: 0.1 });

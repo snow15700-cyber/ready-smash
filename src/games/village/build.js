@@ -27,7 +27,7 @@ const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xf
 
 /* 모양 모으기: 구역(key)마다 한 덩어리. at = 놓는 틀(Matrix4) */
 export class Pile {
-  constructor(soft = false, look = '') { this.soft = soft; this.look = look; /* 5단계 시안 facade.js */ this.rooms = []; /* soft = 도톰한 눈·들여다보이는 가게 (마을만 켬, 섬·열쇠 장면은 그대로) */ this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
+  constructor(soft = false, look = false) { this.soft = soft; this.look = look; /* 산장 겉모습 facade.js */ this.rooms = []; /* soft = 도톰한 눈·들여다보이는 가게 (마을만 켬, 섬·열쇠 장면은 그대로) */ this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   put(key, g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
     this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z).premultiply(this.at); g.applyMatrix4(this.m);
