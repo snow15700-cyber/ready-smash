@@ -3,13 +3,10 @@
 // 돌려줌 = 기본 낚싯대(world.js makeRod)와 같은 것 + hit(맞춤) · caught(잡음) · tick(매 프레임)
 import * as THREE from 'three';
 import { SPR, at, ball, box, buildRod, disc, glowSprite, helix, lathe, mix, motes, taper, torus, tube, waterMat } from './gearKit.js';
+import { GEAR } from './gear.js';
 import { makeWhale, ribbonGeo } from './pingWhale.js';
 
-export const ROD_LIST = [
-  ['rod_scallion', '대파', 'rare'], ['rod_selfie', '셀카봉', 'rare'], ['rod_broom', '마당 빗자루', 'rare'], ['rod_skewer', '탁구채 꼬치', 'rare'], ['rod_bamboo', '대나무', 'rare'],
-  ['rod_guitar', '일렉기타', 'legend'], ['rod_eq', '이퀄라이저', 'legend'], ['rod_galaxy', '은하수', 'legend'], ['rod_coral', '용왕의 산호', 'legend'],
-  ['rod_whale', '핑퐁 고래', 'myth'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+export const ROD_LIST = GEAR.filter((g) => g.slot === 'rod'); // 이름·등급·해금은 gear.js
 
 const B = 0.28; // 손잡이 아래로 나온 길이
 const STEEL = 0xbcc3ce, DARK = 0x2b2e36, GOLD = 0xf2b63c;
@@ -154,8 +151,8 @@ const BUILD = {
     reel(k, 0.04, { spool: 0xffeeb0, glow: 0.35 }); guides(k, (y) => 0.02, { ys: [1.36, 1.7, 2.05, 2.48], line: 0xfff0b8, fromR: 0.04 });
     k.aura = 0xffd86a;
     const nt = k.put(motes(7, { tex: SPR.note, size: 0.13, born: (o) => { o.life = 0; o.k = 0; }, move: (o, dt, t) => { if (o.life <= 0) { o.k = 0; return true; } o.life -= dt * 1.1; o.y += dt * 0.5; o.x += (o.vx + Math.sin(t * 6 + o.i) * 0.2) * dt; o.k = Math.min(1, o.life * 2); return true; } }), 0.4);
-    let nx = 0;
-    return { hit: (p) => { for (let i = 0; i < (p ? 3 : 1); i++) Object.assign(nt.userData.list[nx++ % 7], { x: (Math.random() - 0.5) * 0.2, y: 0.1 + Math.random() * 0.5, z: 0.1, vx: (Math.random() - 0.5) * 0.7, life: 1, c: [[1, 0.8, 0.3], [1, 0.45, 0.4], [1, 1, 0.8]][(Math.random() * 3) | 0] }); }, tick: (t, dt, s) => { k.glow(0.16 + s.kick * 0.6 + Math.sin(t * 2) * 0.04); } };
+    let nx = 0, off = 0;
+    return { hit: (p) => { for (let i = 0; i < (p ? 3 : 1); i++) Object.assign(nt.userData.list[nx++ % 7], { x: (Math.random() - 0.5) * 0.2, y: 0.1 + Math.random() * 0.5, z: 0.1, vx: (Math.random() - 0.5) * 0.7, life: 1, c: [[1, 0.8, 0.3], [1, 0.45, 0.4], [1, 1, 0.8]][(Math.random() * 3) | 0] }); }, miss: () => { off = 0.55; }, tick: (t, dt, s) => { off = Math.max(0, off - dt); const dim = off > 0 ? 0 : 1; k.ch[1] = Math.max(k.ch[1], s.charge * (0.75 + 0.25 * Math.sin(t * 40))) * dim; k.glow((0.16 + s.kick * 0.6 + s.charge * 0.75 + s.heat * 0.07 + Math.sin(t * 2) * 0.04) * dim); } }; // 기 모으면 줄이 점점 빛나고, 놓치면 잠깐 꺼짐
   },
   // 🎚️ 이퀄라이저: 불빛 8칸
   rod_eq(k) {

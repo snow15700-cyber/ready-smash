@@ -4,6 +4,7 @@
 // 전설(스매시 빼고)·신화 스매시(AI 배경 그림)는 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
 // npm run thumbs -- --big : 큰 그림만 (목록 그림은 그대로)
 // 🛋️ 가구점 목록 그림(가구·묶음·벽지·바닥, 240×180)도 src/thumbs/furn/<id>.webp 로 (furnShop.js — 처음 열 때 64장을 찍느라 창이 늦게 뜨던 것) · npm run thumbs -- --furn : 가구만
+// 🎣 낚시 아이템(낚싯대·찌, 256px)은 src/thumbs/gear/<id>.webp 로 (fishing/gearThumb.js) · npm run thumbs -- --gear : 낚시 아이템만
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -13,6 +14,7 @@ const PORT = 5199;
 const OUT = path.join(__dirname, '..', 'src', 'thumbs');
 const bigOnly = process.argv.includes('--big');
 const furnOnly = process.argv.includes('--furn');
+const gearOnly = process.argv.includes('--gear');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')); // 아이템 id를 주면 그것만
 
 (async () => {
@@ -23,7 +25,7 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith('--')); // 아이
     const page = await browser.newPage();
     await page.goto(`http://localhost:${PORT}/outfits.html`); // 가벼운 페이지 (게임 화면은 안 띄움)
     await page.evaluate(() => document.fonts.load('20px Jua')); // 탁구대 그림 속 글씨
-    const shots = furnOnly ? [] : await page.evaluate(async ({ only, bigOnly }) => {
+    const shots = furnOnly || gearOnly ? [] : await page.evaluate(async ({ only, bigOnly }) => {
       const I = await import('/src/items.js');
       const E = await import('/src/emoteThumb.js'); // 😀 감정표현 포즈 그림
       const make = { paddle: I.paddleImage, body: I.outfitImage, head: I.headImage, face: I.faceImage, acc: I.accImage, ball: I.ballImage, table: I.tableImage, emote: E.emoteImage, smash: I.smashImage };
@@ -58,13 +60,21 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith('--')); // 아이
       }
       return out;
     }, { only, bigOnly });
-    if (!bigOnly && !only.length) { // 🛋️ 가구점
+    if (gearOnly || (!bigOnly && !furnOnly && !only.length)) { // 🎣 낚시 아이템
+      const gear = await page.evaluate(async (only) => {
+        const L = (await import('/src/games/fishing/gearThumb.js')).gearShots(256, only);
+        return Promise.all(L.map(([id, url]) => new Promise((res) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); res([id, c.toDataURL('image/webp', 0.9)]); }; img.src = url; })));
+      }, only);
+      for (const [id, url] of gear) shots.push(['gear/' + id, url]);
+    }
+    if (!bigOnly && !gearOnly && !only.length) { // 🛋️ 가구점
       const furn = await page.evaluate(async () => (await import('/src/games/home/furnStage.js')).furnThumbShots());
       for (const [id, url] of furn) shots.push(['furn/' + id, url]);
     }
     await browser.close();
     fs.mkdirSync(path.join(OUT, 'big'), { recursive: true });
     fs.mkdirSync(path.join(OUT, 'furn'), { recursive: true });
+    fs.mkdirSync(path.join(OUT, 'gear'), { recursive: true });
     let n = 0;
     for (const [id, url] of shots) {
       if (!url.startsWith('data:image/webp')) { console.log('실패:', id); continue; }

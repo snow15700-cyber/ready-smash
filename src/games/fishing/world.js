@@ -59,7 +59,7 @@ export function makeRod(id) {
   addBox(handle, 0.03, 0.025, 0.025, std(0xff8a3d), 0.02, 0.1, 0);
   segs[0].add(reel);
   const tip = new THREE.Object3D(); tip.position.y = L / N; segs[N - 1].add(tip);
-  return rodApi({ root, tip, segs, reelHandle: handle, dx: 0, butt: 0, posed() {}, hit() {}, caught() {}, tick() {} });
+  return rodApi({ root, tip, segs, reelHandle: handle, dx: 0, butt: 0, posed() {}, hit() {}, caught() {}, miss() {}, tick() {} });
 }
 function rodApi(R) {
   const { root, tip, segs, reelHandle: handle } = R, N = segs.length;
@@ -83,7 +83,7 @@ function rodApi(R) {
     root.position.set(x * c - z * s, 0.92 - (0.88 - R.butt) * k, x * s + z * c); // butt = 손잡이 아래로 나온 만큼 띄워 세움
     root.rotation.y = -turn;
   };
-  return { root, tip, reelHandle: handle, dx: R.dx, pose, place, grip: gripHands, ungrip: ungripHands, hit: R.hit, caught: R.caught, tick: R.tick }; // hit·caught·tick = 아이템 효과 (기본은 아무것도 안 함)
+  return { root, tip, reelHandle: handle, dx: R.dx, pose, place, grip: gripHands, ungrip: ungripHands, hit: R.hit, caught: R.caught, miss: R.miss, tick: R.tick }; // hit·caught·miss·tick = 아이템 효과 (기본은 아무것도 안 함)
 }
 
 // ── 낚싯줄: 대 끝 → 찌, 처짐(slack)과 떨림(vib)
