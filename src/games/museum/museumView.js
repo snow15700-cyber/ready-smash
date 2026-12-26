@@ -51,7 +51,8 @@ export function createMuseum(o) {
   const blur = () => down.clear();
   const ndc = (e) => { const r = canvas.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
   const pick = (e) => { ray.setFromCamera(ndc(e), cam); const h = ray.intersectObjects(hits, false)[0]; if (h) return { s: h.object.userData.spot }; const t = -ray.ray.origin.y / ray.ray.direction.y; if (!(t > 0)) return null; v.copy(ray.ray.origin).addScaledVector(ray.ray.direction, t); return Math.abs(v.x) < ROOM1.half[0] + 0.3 && Math.abs(v.z) < ROOM1.half[1] + 0.3 ? { p: [v.x, v.z] } : null; };
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, drag: ptrs.size > 0 }); });
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, drag: ptrs.size > 0 || e.button !== 0 }); });
+  el.addEventListener('contextmenu', (e) => e.preventDefault()); // 오른쪽 단추 = 화면 돌리기만 (광장과 같게, 브라우저 메뉴 안 뜸)
   canvas.addEventListener('pointermove', (e) => {
     const p = ptrs.get(e.pointerId); if (!p) { if (!touch) canvas.style.cursor = focus || pick(e)?.s ? 'pointer' : ''; return; }
     if (ptrs.size === 2) { const q = [...ptrs.values()].find((k) => k !== p), a = Math.hypot(p.x - q.x, p.y - q.y), b = Math.hypot(e.clientX - q.x, e.clientY - q.y); C.dist = clamp((C.dist * a) / Math.max(20, b), 2.6, 9.5); p.drag = q.drag = true; }
