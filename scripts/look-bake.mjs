@@ -1,6 +1,7 @@
 // 🎨 경기장 그늘 굽기: 등·창문·해에서 나온 빛이 벽·바닥에 3번까지 튕기는 것을 미리 계산해 그림 한 장으로 (docs/dev/graphics.md 5-3장)
 //   node scripts/look-bake.mjs <방> [빛줄기 배수=0.8]   예: node scripts/look-bake.mjs classroom (약 3분) · 미리보기는 0.1 (1분 아래)
 //   → src/look/rooms/<방>/light.webp (python3 + Pillow로 webp 저장)
+//   room.unseen() = 화면엔 안 그리고 그늘만 지게 하는 조각 (움직이는 동물 자리 등)
 //   parts.js의 모양·색·순서를 바꾸면 다시 돌린다. 게임을 켤 때는 계산하지 않음.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
@@ -17,7 +18,7 @@ const { room } = await import(`../src/look/rooms/${NAME}/parts.js`);
 const sunDir = room.sun && (() => { const l = Math.hypot(...room.sun.dir); return room.sun.dir.map((v) => v / l); })();
 
 function setup() {
-  const parts = room.parts(), n0 = parts.length, atlas = pack(parts), all = [...parts, ...(room.table === false ? [] : tableParts())];
+  const parts = room.parts(), n0 = parts.length, atlas = pack(parts), all = [...parts, ...(room.table === false ? [] : tableParts()), ...(room.unseen?.() || [])];
   // 삼각형 + 묶음 나무(BVH)
   const tri = [];
   all.forEach((p, id) => {
