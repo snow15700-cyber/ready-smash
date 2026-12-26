@@ -43,12 +43,18 @@ export class Pile {
 /* 🛣️ 길: 옆 모습(가로 위치·높이·색)을 길 따라 밀어 만듦. 다른 길 찻길과 겹치는 보도·둔덕은 뺌 */
 const h0 = ROAD.half, w0 = h0 + 0.18, w1 = h0 + ROAD.walk, b1 = w1 + ROAD.bank;
 const HALF = [[0, 0.03, C.asphalt], [h0 - 0.55, 0.03, C.slush], [h0, 0.03, C.curb], [h0, ROAD.curb, C.curb], [w0, ROAD.curb, C.walk], [w1, ROAD.curb, C.bank], [w1 + 0.2, 0.36, C.bank], [b1, -0.35, null]];
+const JOIN = { t1: ['e1', 'w1'], e1: ['t1'], w1: ['t1'], t2: ['e2', 'w2'], e2: ['t2'], w2: ['t2'] };
+// 볼록한 조각에서 마지막 값이 0보다 큰 쪽만 잘라 냄 (다른 값은 고르게 이어짐)
+const cutNear = (T) => { const o = []; for (let i = 0; i < T.length; i++) { const a = T[i], b = T[(i + 1) % T.length], x = a.at(-1), y = b.at(-1); if (x <= 0) o.push(a); if ((x <= 0) !== (y <= 0)) { const t = x / (x - y); o.push(a.map((n, k) => n + (b[k] - n) * t)); } } return o; };
 function sweep(P, key, id, pts, cuts) {
   const pos = [], col = [], rd = [], c = new THREE.Color(), n = pts.length, len = [0]; for (let q = 1; q < n; q++) len.push(len[q - 1] + Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]));
   const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });
   if (id === 'ring') nor[0] = nor[n - 1] = [0, 1].map((k) => nor[1][k]);
+  // 끝과 끝이 이어지는 길(t1–e1·w1, t2–e2·w2): 이음매에서 옆 방향을 똑같이 (안 그러면 가느다란 틈으로 눈이 하얀 가시처럼 보임)
+  for (const q of JOIN[id] ? (id[0] === 't' ? [0, n - 1] : [0]) : []) { const [x, z] = pts[q], l = Math.hypot(x, z), k = nor[q][0] * x + nor[q][1] * z < 0 ? -l : l; nor[q] = [x / k, z / k]; }
+  const others = Object.keys(ROADS).filter((k) => k !== id && !JOIN[id]?.includes(k));
   const low = ['ring', 't1', 't2'].includes(id) ? 0 : 0.03; // 갈라지는 길은 둥근 길보다 살짝 낮게 (만나는 곳에서 같은 높이로 겹치면 깜빡임)
-  const at = (i, o, y) => [pts[i][0] + nor[i][0] * o, pts[i][2] + y - (y === 0.03 ? low : 0), pts[i][1] + nor[i][1] * o];
+  const at = (i, o, y) => [pts[i][0] + nor[i][0] * o, pts[i][2] + y - (y === 0.03 ? low : y === ROAD.curb && low ? 0.004 : 0), pts[i][1] + nor[i][1] * o];
   const onBridge = (z) => id === 'plaza' && z > BRIDGE[0] - 1 && z < BRIDGE[1] + 1;
   let i = 0;
   while (i < n - 1) {
@@ -56,15 +62,21 @@ function sweep(P, key, id, pts, cuts) {
     const mx = (pts[i][0] + pts[j][0]) / 2, mz = (pts[i][1] + pts[j][1]) / 2;
     for (const s of [-1, 1]) for (let q = 0; q < HALF.length - 1; q++) {
       const A = HALF[q], B = HALF[q + 1];
-      if (q >= 2) {
+      if (q >= 5) {
         const o = s * (A[0] + B[0]) / 2, x = mx + nor[i][0] * o, z = mz + nor[i][1] * o, o2 = nearRoad(x, z, id);
         if (o2 && o2.d < h0 + 0.02) continue;
-        if (q >= 5 && ((o2 && o2.d < w1 + 0.2) || onBridge(z) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2]))) continue;
+        if ((o2 && o2.d < w1 + 0.2) || onBridge(z) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2])) continue;
       }
       const a = at(i, s * A[0], A[1]), b = at(i, s * B[0], B[1]), e = at(j, s * B[0], B[1]), f = at(j, s * A[0], A[1]);
       const v = s > 0 ? [a, b, e, a, e, f] : [a, e, b, a, f, e];
-      c.set(A[2]); for (const p of v) { pos.push(...p); col.push(c.r, c.g, c.b); }
-      if (VSKIN) for (const p of v) { const o = nearRoad(p[0], p[2], id); rd.push(len[p === a || p === b ? i : j], s * (p === a || p === f ? A[0] : B[0]), roadKind(q), o ? Math.max(0, Math.min(1, (h0 + 0.5 - o.d) / 0.7)) : 0); } // 길 재질이 읽는 자리 (vskin.js)
+      const row = (p) => { const o = nearRoad(p[0], p[2], id), off = p === a || p === f ? A[0] : B[0]; return [...p, len[p === a || p === b ? i : j], s * off, o ? Math.max(0, Math.min(1, (h0 + 0.5 - o.d) / 0.7)) : 0]; }; // 자리 3 · 길 따라 · 옆으로 · 만나는 정도
+      c.set(A[2]);
+      for (let k = 0; k < 6; k += 3) {
+        let V = v.slice(k, k + 3).map(row);
+        // 연석·보도: 다른 길에 더 가까운 쪽은 잘라 냄 → 두 길의 보도가 만나는 선에서 딱 맞물림 (겹치면 깜빡임)
+        if (q >= 2 && q < 5 && near && near.d < 16) for (const k2 of others) V = cutNear(V.map((w) => { const o = nearRoad(w[0], w[2], null, k2); return [...w.slice(0, 6), o ? Math.abs(w[4]) - o.d - 0.005 : -9]; }));
+        for (let m = 1; m < V.length - 1; m++) for (const w of [V[0], V[m], V[m + 1]]) { pos.push(w[0], w[1], w[2]); col.push(c.r, c.g, c.b); if (VSKIN) rd.push(w[3], w[4], roadKind(q), w[5]); } // rd = 길 재질이 읽는 자리 (vskin.js)
+      }
     }
     i = j;
   }
