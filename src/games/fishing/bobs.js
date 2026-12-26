@@ -1,12 +1,10 @@
 // 🔴 찌 8개 (docs/dev/fishing/items.md 3장) — 목표 그림 docs/dev/ref/fish/5~6
 // 게임 신호라서 기본 찌와 같은 것: 원점 = 물 높이 · 빛나는 끝 y 0.8 · 잠기는 깊이 0.95면 모두 물속(맨 위 0.84 아래) · 스스로 위아래로 움직이지 않음
 import * as THREE from 'three';
+import { GEAR } from './gear.js';
 import { SPR, at, ball, box, buildSolid, disc, glowSprite, lathe, mix, motes, taper, tube } from './gearKit.js';
 
-export const BOB_LIST = [
-  ['bob_carrot', '당근', 'rare'], ['bob_duck', '고무 오리', 'rare'], ['bob_shrimp', '새우튀김', 'rare'], ['bob_pong', '탁구공', 'rare'], ['bob_lolli', '막대사탕', 'rare'],
-  ['bob_octo', '아기 문어', 'legend'], ['bob_light', '작은 등대', 'legend'], ['bob_mirror', '미러볼', 'legend'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+export const BOB_LIST = GEAR.filter((g) => g.slot === 'bob'); // 이름·등급·해금은 gear.js
 
 const TIP = [lathe([[0, 0.744], [0.022, 0.744], [0.022, 0.81], [0.016, 0.828], [0, 0.836]], 10), 0xfff3b0, { glow: 1.3, smooth: 1 }];
 const stick = (y1 = 0.75, c = [0xb5652f, 0xe3c08a]) => [[taper(-0.15, y1, 0.02, 0.016, 8, 9, true), (x, y) => mix(y < 0.05 || (y > 0.17 && y < 0.3) || y > 0.66 ? c[0] : c[1], 0, 0)]];

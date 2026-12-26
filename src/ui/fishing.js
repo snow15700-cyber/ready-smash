@@ -29,6 +29,7 @@ import { $, IS_MOBILE, myNick, world } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
 import { plazaPlace } from './placeNames.js';
 import { QUIET, QUIET_M } from './quietHud.js';
+import { qIcon } from './quietIcons.js';
 import { setVolLevel, volume } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
 import { watchIcons } from '../emojiIcons.js';
@@ -65,6 +66,15 @@ paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const QH = QUIET; // 🌙 조용한 모양 (design.md 4-3장): 이모지 없이 글자만
 if (QH || QUIET_M) $('fish-start').textContent = '바다를 누르면 낚시해요'; // 광장 선착장에 뜨는 글
 if (QH) { $('fish-cats').textContent = '고양이'; $('fish-sync').textContent = '박자 맞추기'; $('fish-dex').textContent = '도감'; }
+if (QUIET_M) { // 📱 (quiet-mobile.md 8장, 모양 styles/quietMobileFish.css): 왼쪽 위 그만하기 · 오른쪽 위 소리 · 나머지는 아래 한 줄. 단추는 그대로, 자리만 옮김
+  root.append($('fish-stop'), $('fish-snd'));
+  root.insertAdjacentHTML('beforeend', '<div class="fm-dim"></div>');
+  $('fish-bar').prepend($('fish-say')); $('fish-bar').append($('fish-cats'), $('fish-sync'));
+  $('fish-stop').innerHTML = '<svg width="11" height="20" viewBox="0 0 11 20" aria-hidden="true"><path d="M10 1L1.5 10L10 19" fill="none" stroke="currentColor" stroke-width="2"/></svg>그만하기';
+  for (const [id, k, t] of [['fish-say', 'chat', '채팅'], ['fish-bag', 'bag', '가방'], ['fish-dex', 'dex', '도감'], ['fish-cats', 'cat', '고양이'], ['fish-sync', 'beat', '박자']]) $(id).innerHTML = `${qIcon(k, 36)}<em>${t}</em>`;
+  const dim = root.querySelector('.fm-dim');
+  dim.addEventListener('pointerdown', (e) => e.stopPropagation()); dim.addEventListener('click', (e) => { e.stopPropagation(); plazaApi.chat.close(); }); // 채팅 판 바깥 = 닫기만 (던지지 않게)
+}
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
@@ -130,7 +140,7 @@ function bagBtn() {
   $('fish-cats').classList.toggle('hidden', !account.loggedIn || !Array.isArray(b)); // 🐱 내 고양이 (cats.md 3c, 35 전 서버면 숨김)
   if (!Array.isArray(b)) return;
   const n = b.reduce((a, x) => a + x.n, 0);
-  el.textContent = `${QH ? '' : '🎒 '}가방 ${n}/30`;
+  if (QUIET_M) el.querySelector('em').textContent = `가방 ${n}/30`; else el.textContent = `${QH ? '' : '🎒 '}가방 ${n}/30`;
   el.classList.toggle('full', n >= 30); // 꽉 참 = 주황 (이제 잡으면 저절로 도매가로 팔림)
 }
 $('fish-cats').addEventListener('click', async (e) => {
@@ -138,7 +148,7 @@ $('fish-cats').addEventListener('click', async (e) => {
   if (F?.busy()) { toastHud.toast('물고기를 다 낚은 뒤에 봐요', 1800); return; }
   (await import('../games/cats/myCats.js')).openMyCats();
 });
-for (const id of ['fish-start', 'fish-stop', 'fish-sync', 'fish-dex', 'fish-bag', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+for (const id of ['fish-start', 'fish-say', 'fish-snd', 'fish-stop', 'fish-sync', 'fish-dex', 'fish-bag', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
 // ── 시작 · 그만
 // 팔 안쪽 울타리(src/campusPier.js): 내가 낚시하는 동안은 숨김 (카메라·찌를 가리지 않게, 11/28 사용자 요청)
@@ -264,7 +274,7 @@ function arrive(p) {
   F.arrive(p[0], p[1], f?.yaw ?? Math.PI, first);
   const genre = standGenre(p[0], p[1]); // 13-3 ⑤ 선 자리 = 장르
   mod.TUNE.genre = genre;
-  if (QH) { const g = $('fish-genre'); g.textContent = plazaPlace(p[0], p[1]); g.dataset.g = genre === 'off' ? '' : `${GENRE_LABEL[genre].replace(/^\P{L}+/u, '')} 자리`; } // 큰 글자 = 서 있는 구역, 장르는 아래 줄(hud.js)
+  if (QH || QUIET_M) { const g = $('fish-genre'); g.textContent = plazaPlace(p[0], p[1]); g.dataset.g = genre === 'off' ? '' : `${GENRE_LABEL[genre].replace(/^\P{L}+/u, '')} 자리`; } // 큰 글자 = 서 있는 구역, 장르는 아래 줄(hud.js)
   else $('fish-genre').textContent = `${GENRE_LABEL[genre]} 자리`;
   $('fish-genre').classList.remove('hidden');
 }
@@ -347,6 +357,7 @@ $('fish-say').addEventListener('click', (e) => { e.stopPropagation(); playUI('cl
 $('fish-chat').addEventListener('click', () => document.activeElement?.blur?.()); // 스페이스(챔질)가 방금 누른 단추를 또 누르지 않게
 function chatFrame(now) {
   const off = !chatOk(), el = $('fish-chat');
+  if (QUIET_M) $('fish-bar').classList.toggle('off', !walk && (F.busy() || !!F.S.charge || F.S.result?.swap?.btns?.length > 0)); // 📱 던지고 낚는 동안·넣을지 고르는 동안은 아래 줄을 치움 (잘못 누르지 않게)
   if (off !== el.classList.contains('off')) { el.classList.toggle('off', off); if (off) plazaApi.chat.close(); }
   if (myBub?.visible && (now - myBubT > 3 || off)) myBub.visible = false;
 }

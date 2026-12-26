@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { hidePaddle, makeBobber, makeLine, makeRod, makeSplashes } from './world.js';
+import { GEAR } from './gear.js';
 import { ROD_LIST } from './rods.js';
 import { BOB_LIST } from './bobs.js';
 import { makeWhaleCatch } from './pingWhale.js';
@@ -12,14 +13,13 @@ import { makeModel } from './models.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const GRADE = { rare: ['고급', 'rare', '#6ea0ff'], legend: ['전설', 'legend', '#ffc23a'], myth: ['신화', 'myth', '#ff5a68'], basic: ['기본', 'rare', '#cfd8e6'] };
-const DESC = {
-  '': '지금 게임에 있는 기본 모양이에요. 비교용입니다.',
-  rod_scallion: '당기면 잎이 휘청휘청 흔들려요.', rod_selfie: '물고기를 잡는 순간 휴대폰이 번쩍, 찰칵!', rod_broom: '당기면 솔이 부스스 벌어져요.', rod_skewer: '박자를 맞추면 탁구채가 아래부터 하나씩 빙글 돌아요.', rod_bamboo: '박자를 맞추면 잎이 팔랑팔랑 떨어져요.',
-  rod_guitar: '박자를 맞추면 줄이 빛나고 음표가 튀어나와요. 진짜 낚시로 해 보면 멜로디와 낚시 소리가 일렉기타로 바뀌고, 줄에 전기가 흘러요.', rod_eq: '불빛 8칸이 박자마다 솟고, 연속으로 맞출수록 높이 머물러요. 진짜 낚시에서는 소리가 클럽 신시사이저로 바뀌고, 물 위로 소리 막대가 솟아요.', rod_galaxy: '대 속에 별이 흐르고, 박자를 맞추면 별똥별이 끝까지 달려가요. 진짜 낚시에서는 소리가 오르골과 종으로 바뀌고, 하늘에서 별똥별이 떨어져요.', rod_coral: '물방울이 떠다니고, 박자를 맞추면 소용돌이쳐 올라가요. 진짜 낚시에서는 소리가 가야금과 물방울로 바뀌고, 물에 소용돌이가 돌며 진주가 튀어요.',
-  rod_whale: '작은 고래가 낚싯대를 돌며 헤엄치고, 잡는 순간 큰 고래가 물고기를 받쳐 올려요. 진짜 낚시에서는 소리가 합창과 고래 노래로 바뀌고, 물줄기가 솟아요.',
-  bob_carrot: '물에 꽂힌 당근.', bob_duck: '물 위의 고무 오리.', bob_shrimp: '비스듬히 뜬 새우튀김.', bob_pong: '주황 탁구공.', bob_lolli: '소용돌이 막대사탕.',
-  bob_octo: "막대를 껴안고 자다가, 날아갈 때와 '!' 진짜 입질 뒤에만 눈을 번쩍 떠요.", bob_light: '등불이 물에 비치고, 박자를 맞추면 환해져요.', bob_mirror: '물 위에 색 점이 퍼지고, 박자를 맞추면 빨리 돌아요.',
-};
+const DESC = { '': '지금 게임에 있는 기본 모양이에요. 비교용입니다.', ...Object.fromEntries(GEAR.map((g) => [g.id, g.desc])) };
+DESC.rod_whale += ' [잡기]를 눌러 보세요.';
+DESC.rod_guitar += ' 진짜 낚시로 해 보면 멜로디와 낚시 소리가 일렉기타로 바뀌고, 줄에 전기가 흘러요.';
+DESC.rod_eq += ' 진짜 낚시로 해 보면 소리가 클럽 신시사이저로 바뀌고, 물 위로 소리 막대가 솟아요.';
+DESC.rod_galaxy += ' 진짜 낚시로 해 보면 소리가 오르골과 종으로 바뀌고, 하늘에서 별똥별이 떨어져요.';
+DESC.rod_coral += ' 진짜 낚시로 해 보면 소리가 가야금과 물방울로 바뀌고, 물에 소용돌이가 돌며 진주가 튀어요.';
+DESC.rod_whale += ' 진짜 낚시로 해 보면 소리가 합창과 고래 노래로 바뀌고, 물줄기가 솟아요.';
 const RODS = [{ id: '', name: '기본', grade: 'basic' }, ...ROD_LIST], BOBS = [{ id: '', name: '기본', grade: 'basic' }, ...BOB_LIST];
 const has = (L, id) => L.some((x) => x.id === id);
 const st = { tab: q.get('tab') === 'bob' ? 'bob' : 'rod', rod: has(ROD_LIST, q.get('rod')) ? q.get('rod') : 'rod_scallion', bob: has(BOB_LIST, q.get('bob')) ? q.get('bob') : 'bob_carrot', view: ['all', 'turn', 'back', 'front'].includes(q.get('view')) ? q.get('view') : 'all' };
