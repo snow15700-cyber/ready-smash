@@ -61,7 +61,7 @@ export const SHOP_MSG = {
   bad: '저장하지 못했어요. 다시 해 보세요',
   no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
 };
-const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), smash: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
+const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), smash: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand'), rod: ic('rod'), bob: ic('bob') };
 
 function needLogin() {
   if (account.loggedIn) return false;
@@ -436,6 +436,7 @@ function renderSpot() {
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
+  if (it.cat === 'rod' && isHigh(it.grade)) acts += `<button class="small" data-act="gearsound">${ic('volume')} 소리 듣기</button>`; // 🎼 이 낚싯대의 악기 (gearDemo.js)
   if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
   if (it.cat === 'smash' && it.grade === 'myth') acts += '<button class="small" data-act="smashcut" title="매치 포인트·랠리 30회+에 나오는 긴 연출">🎬 컷신 보기</button>';
   $('spot-acts').innerHTML = acts;
@@ -833,6 +834,7 @@ $('spot-acts').addEventListener('click', (e) => {
   if (b.dataset.act === 'unslot') { const sl = emoteSlots(myEquip()); sl[sl.indexOf(it.id)] = null; saveSlots(sl, `${esc(it.name)}을(를) 칸에서 뺐어요`); return; }
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
+  else if (b.dataset.act === 'gearsound') import('../games/fishing/gearDemo.js').then((m) => m.gearDemo(it.id)).catch(() => {});
   else if (b.dataset.act === 'smash') { initAudio(); showSmash(it); }
   else if (b.dataset.act === 'smashcut') { initAudio(); showSmash(it, true); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리

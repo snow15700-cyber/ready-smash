@@ -25,6 +25,7 @@ import { easeInOut, orbitBlend } from '../plazaView.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
 import { openDress } from './dress.js';
+import { gearShow } from './gearShow.js';
 import { renderMe } from './login.js';
 import { $, IS_MOBILE, myNick, world, preview } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
@@ -514,6 +515,7 @@ function otherOf(id, f) {
 }
 function dropOther(id) {
   const o = others.get(id); if (!o) return;
+  o.show?.drop();
   if (o.lift) endLift(o.lift);
   o.rod.ungrip(o.fig.c.hands);
   o.fig.c.group.remove(o.rod.root);
@@ -539,21 +541,18 @@ function othersFrame(now, dt) {
     o.turn += ((o.lift ? Math.PI : 0) - o.turn) * Math.min(1, dt * 9); if (o.turn < 0.01) o.turn = 0;
     if (o.turn) f.c.group.rotation.y += o.turn; // 광장이 매 프레임 바다 쪽으로 다시 놓은 뒤에 더함
     o.rod.place(o.dk, o.turn);
+    if (f.me && gearView() && !down) { (o.show ||= gearShow(o, f.c, plazaApi.view.root)).frame(now, dt); continue; } // 🎣 옷장: 줄에 찌를 매달고 박자에 맞춰 효과까지
+    if (o.show) { o.show.drop(); o.show = null; }
     const fi = f.me ? null : people.get(id)?.fi;
-    const b = fi?.b ?? null, show = f.me && gearView();
+    const b = fi?.b ?? null;
     o.rod.tick(now, dt, {}); o.bob.userData.tick?.(now, dt, 0); o.bob.userData.alert?.(!!b && now - o.at < 0.7);
     if (String(b) !== String(o.b)) { o.b = b; o.at = now; if (b) { o.from = b; if (f.emo) plazaApi.view.emote(id, null); } } // 던지면 감정표현은 끝
     const landed = b && now - o.at > 0.7; // 던지고 날아가는 동안은 찌를 안 보임
     const want = down ? -0.5 : fi ? (b ? -1.05 : -0.95) : CARRY_PITCH; // 낚시 중이면 바다 쪽으로 눕힘, 아니면 들고 다님
     o.pitch += (want - o.pitch) * Math.min(1, dt * 6);
     o.rod.pose(o.pitch, b ? 0.12 : 0.05, 0, 0);
-    o.bob.visible = !!landed || show === 'bob';
+    o.bob.visible = !!landed;
     o.line.line.visible = !!landed;
-    if (show === 'bob') { // 옷장: 찌는 캐릭터 옆에 크게 띄워 천천히 돌려 보임
-      f.c.group.updateMatrixWorld(true);
-      o.bob.position.copy(f.c.group.localToWorld(toV.set(-0.85, 0.5 + Math.sin(now * 1.8) * 0.04, -0.1)));
-      o.bob.rotation.set(0, now * 0.8, Math.sin(now * 1.8) * 0.05); o.bob.scale.setScalar(1.35);
-    }
     if (landed) {
       o.bob.position.set(b[0], seaHeight(b[0], b[1], now), b[1]);
       o.bob.rotation.set(Math.sin(now * 1.3 + b[0]) * 0.08, 0, Math.cos(now * 1.1) * 0.08);

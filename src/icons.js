@@ -26,6 +26,8 @@ export const ICONS = {
   gift: S('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'),
   medal: S('<circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/>'),
   smile: S('<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>'),
+  rod: S('<path d="M4 21 19 3"/><path d="M19 3v10a2.5 2.5 0 0 1-5 0"/><circle cx="9.5" cy="17" r="2"/>'), // 🎣 낚싯대
+  bob: S('<path d="M12 2v5"/><circle cx="12" cy="12" r="5"/><path d="M7 12h10"/><path d="M12 17v5"/>'), // 찌
   hat: S('<path d="M3 18h18"/><path d="M6 18V9a6 6 0 0 1 12 0v9"/><path d="M6 13h12"/>'),
   glasses: S('<circle cx="6" cy="14" r="4"/><circle cx="18" cy="14" r="4"/><path d="M10 14h4"/><path d="M2.5 13 5 7"/><path d="M21.5 13 19 7"/>'),
   trail: S('<path d="M3 17c4 0 5-10 9-10s5 6 9 6"/><circle cx="21" cy="13" r="1" fill="currentColor"/>'),
