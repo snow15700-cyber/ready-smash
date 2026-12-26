@@ -4,10 +4,10 @@ import { K, createKit } from '../../kit.js';
 const { sin, cos, PI, hypot, max, min, sign } = Math;
 // 해 = 왼쪽 통유리 창에서 낮게 (18시 직전). 창틀 그림자가 바닥에 길게 짐
 export const room = {
-  id: 'evening', W: 13.5, D: 18, H: 3.6, floor: 'evening', floorTint: '#c07c42', flat: [104, 90, 72], bright: 0.93, floorGloss: 0.075, parts,
+  id: 'evening', W: 13.5, D: 18, H: 3.6, floor: 'evening', floorTint: '#c07c42', flat: [104, 90, 72], bright: 0.9, floorGloss: 0.075, parts,
   sun: { dir: [12, -4.2, 3].map((v) => -v), color: [4.5, 2.95, 1.5], soft: 0.012 },
 };
-const WOOD = '#8a5532', DARK = '#6a4128', WALL = '#f5ebdc', FRAME = '#3b3530';
+const WOOD = '#8a5532', DARK = '#6a4128', WALL = '#f4eee4', FRAME = '#3b3530';
 export const TABLE = [-2.55, 0.55], PERCH = [-2.45, -0.75]; // 햄스터 찻잔 탁자 · 앵무새 횃대 자리 (arena-evening.js가 동물을 올려놓음)
 
 function parts() {
@@ -35,15 +35,15 @@ function parts() {
     add({ kind: K.wall, color: WALL, su: L, sv: H, dens: 1.3, P: (u, v) => [(u - 0.5) * L, v * H, 0.1] });
     box(L, 0.15, 0.04, 0, 0.075, 0.12, K.wood, WOOD, { skip: 'z- y- x- x+' }); // 걸레받이
   });
-  add({ kind: K.wall, color: '#eee7dc', su: W, sv: D, dens: 1.1, P: (u, v) => [(u - 0.5) * W, H, (v - 0.5) * D] });
+  add({ kind: K.wall, color: '#e2e4e6', su: W, sv: D, dens: 1.1, P: (u, v) => [(u - 0.5) * W, H, (v - 0.5) * D] });
   // 천장 등 (퇴근 직전이라 꺼 둠)
   for (const x of [-3, 1, 5]) for (const z of [-6, -2, 2, 6]) {
     box(1.3, 0.09, 0.68, x, H - 0.045, z, K.paint, '#efe3d0', { skip: 'y+' });
-    add({ kind: K.wall, color: '#fff4e2', su: 1.16, sv: 0.54, P: (u, v) => [x + (u - 0.5) * 1.16, H - 0.094, z + (v - 0.5) * 0.54] });
+    add({ kind: K.wall, color: '#fbfaf6', su: 1.16, sv: 0.54, P: (u, v) => [x + (u - 0.5) * 1.16, H - 0.094, z + (v - 0.5) * 0.54] });
   }
 
   // 방 전체에 고르게 도는 옅은 빛 (노을 반대쪽 하늘빛 — 그늘이 새까맣지 않게). 화면엔 안 그림
-  add({ kind: K.lamp, color: '#e8e4e0', glow: 0.85, view: 0.5, env: true, ghost: true, nu: 4, nv: 4, su: W, sv: D, dens: 0.1, P: (u, v) => [(u - 0.5) * W * 0.7, H - 0.12, (v - 0.5) * D * 0.76] });
+  add({ kind: K.lamp, color: '#e8e4e0', glow: 0.5, view: 0.5, env: true, ghost: true, nu: 4, nv: 4, su: W, sv: D, dens: 0.1, P: (u, v) => [(u - 0.5) * W * 0.7, H - 0.12, (v - 0.5) * D * 0.76] });
 
   // ───── 통유리 창 (왼쪽 벽 전체) ─────
   onWall('l', room, () => {

@@ -207,6 +207,7 @@ export function buildEvening({ renderer, keepOut } = {}) {
   // 유리 + 실내로 드는 노을빛 (창에서 바닥으로 비스듬한 빛줄기)
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(D, H), new THREE.MeshBasicMaterial({ color: '#ffcf96', transparent: true, opacity: 0.07, depthWrite: false }));
   glass.rotation.y = Math.PI / 2; glass.position.set(X0, H / 2, 0); glass.userData.noFocus = true; root.add(glass);
+  for (const s of [-1, 1]) addBox(root, 0.2, H, 0.14, new THREE.MeshBasicMaterial({ color: '#1a1411' }), X0 + 0.06, H / 2, s * (D / 2 - 0.13)); // 창과 벽이 만나는 모서리 기둥
   const shaftTex = canvasTex(64, 64, (g) => {
     const gr = g.createLinearGradient(0, 0, 64, 0);
     gr.addColorStop(0, 'rgba(255,190,110,0.85)'); gr.addColorStop(1, 'rgba(255,170,90,0)');
