@@ -33,6 +33,7 @@ export const KIM_SPOT = pick([-13.2, 7.2], IL.kim);
 // 🧱 빈 곳 네모 화강석 화분 4개 (xmas.md 8-4 ⑤, 12/12 사용자 확정 A — 걷기 막기: arena-plaza.js blocks, 불꽃 원 밖)
 export const PLANTERS = pick([[-4, 13], [4, 13], [-3.5, 22.5], [8.5, 21]], []);
 export const SPAWN = pick([0, 10.5], IL.spawn.slice(0, 2));
+export const SPAWN_YAW = pick(0, IL.spawn[2]); // 처음 바라보는 쪽 (새 섬 = 트리·시계탑·가게·안쪽 바다가 같이 보이게)
 // 🚗 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장 — 사용자 확정 11/29 ③ 2층 주차 빌딩): 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞).
 // 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
 export const PARKING = { ...pick({ x: -28.6, z: 25, gate: [-21.1, 23.3] }, { x: IL.put.parking[0], z: IL.put.parking[1], gate: [IL.put.parking[0] + 7.5, IL.put.parking[1] - 1.7] }), yaw: Math.PI / 2, w: 16, d: 11.5 };
