@@ -1,15 +1,13 @@
 // 🌅 새해 맞이 대단장 (docs/dev/xmas.md 9-3장) — 대단장 2(내 집·겨울 마을) + 12/24 뒤 업데이트를 영상 카드로. 카드 24장·순서 = 사용자 확정(12/27)
 // - 크리스마스 스위치와 상관없이 뜸 · 🚧 내 집을 닫으면(HOME_SWITCH) 안 뜸 · 시험: ?news3=1
-// - 사진·영상 = 실제 게임 3D → public/news3/ (아직 안 찍은 것은 SHOT에 없음: 대단장 2 것(public/news2/)이나 그림 자리로 보임)
+// - 영상 = 실제 게임 3D → public/news3/<id>.mp4 + 먼저 보이는 그림 <id>.webp. 카드 24장 모두 있음 (다시 찍기 = scripts/news3/)
 import { createNewsWin, openByUrl } from './newsWin.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { hud } from './hud.js';
 import { HOME_OPEN } from '../games/home/rules.js';
 import { KIM_SPOT, PARKING, PIER } from '../campusLayout.js';
 
-const SHOT = []; // 새로 찍어 public/news3/ 에 넣은 카드 id (다 차면 OLD와 public/news2/ 를 지움)
-const OLD = { village: 'village', home: 'home', furnish: 'furnish', door: 'door', rink: 'rink', drive: 'car', fish: 'fish', lastride: 'lastride', tele: 'tele' };
-const pics = (id) => { const p = SHOT.includes(id) ? `/news3/${id}` : OLD[id] ? `/news2/${OLD[id]}` : ''; return { pic: p && `${p}.webp`, vid: p && `${p}.mp4` }; };
+const pics = (id) => ({ pic: `/news3/${id}.webp`, vid: `/news3/${id}.mp4` });
 
 // 쪽 이름 + 카드 3장씩: [id, 아이콘(사진이 없을 때), 제목, 설명, 바로 가기 글]
 const PAGES = [

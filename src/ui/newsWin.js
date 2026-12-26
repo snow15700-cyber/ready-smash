@@ -83,10 +83,10 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
     watchIcons(el);
   }
 
-  // 지금 화면 폭에서 쓸 사진·영상 (큰 첫 쪽은 가로 사진)
+  // 지금 화면 폭에서 쓸 사진·영상 (큰 첫 쪽은 가로 사진이 있으면 그것)
   function media(i) {
     const c = cards[i], w = hero && per === 3 && i < 3;
-    return { pic: (w && c.picW) || c.pic, vid: (w ? c.vidW : c.vid) || '' };
+    return { pic: (w && c.picW) || c.pic, vid: (w && c.picW ? c.vidW : c.vid) || '' };
   }
 
   function layout() {

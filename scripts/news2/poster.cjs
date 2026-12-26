@@ -2,8 +2,8 @@
 // 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/news2/village.cjs <임시폴더> poster · 같은 명령으로 og  →  node scripts/news2/poster.cjs <임시폴더> [og]  (og = 링크 미리보기만. 바꾸면 index.html의 og.jpg?v= 숫자 올리기)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), DIR = process.argv[2];
 if (!DIR) { console.log('임시폴더를 적어 주세요'); process.exit(1); }
-const root = path.join(__dirname, '../..'), uri = (f) => `data:image/${f.endsWith('png') ? 'png' : 'webp'};base64,` + fs.readFileSync(f).toString('base64'), pic = (n) => uri(path.join(root, 'public/news2', n + '.webp'));
-const CARDS = [['home', '내 집 꾸미기', '50% 50%'], ['rink', '펭귄 클럽', '50% 60%'], ['car', '내 차로 드라이브', '50% 70%'], ['lastride', '마지막 퇴근길', '50% 50%']];
+const root = path.join(__dirname, '../..'), uri = (f) => `data:image/${f.endsWith('png') ? 'png' : 'webp'};base64,` + fs.readFileSync(f).toString('base64'), pic = (n) => uri(path.join(root, 'public/news3', n + '.webp'));
+const CARDS = [['home', '내 집 꾸미기', '50% 50%'], ['rink', '펭귄 클럽', '50% 60%'], ['drive', '내 차로 드라이브', '50% 70%'], ['lastride', '마지막 퇴근길', '50% 50%']];
 const html = () => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=block&text=${encodeURIComponent([...new Set('준비하시고, 스매시! 겨울 맞이 대단장 2 바다 건너에 우리 마을이 생겼어요 집이 없어도 손님이어도 놀러 올 수 있어요 ready-smash.vercel.app' + CARDS.map((c) => c[1]).join(''))].join(''))}"><style>
 *{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;font-family:Jua;color:#fff6e6;background:#16263A;position:relative;overflow:hidden;word-break:keep-all}
 .hero{position:absolute;left:0;top:0;width:1080px;height:920px;filter:brightness(1.12) saturate(1.05)}

@@ -2,7 +2,7 @@
 // 쓰는 법: npx vite --port 5199 를 켜 둔 채
 //   node scripts/news2/village.cjs <임시폴더> village-wide,rink   → 사진 <임시폴더>/이름.png
 //   node scripts/news2/village.cjs <임시폴더> rink video           → 영상 <임시폴더>/이름.mp4 (ffmpeg 필요, 4초)
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), E = require('./enc.cjs');
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), E = require('../news3/enc.cjs');
 const OUT = process.argv[2], names = (process.argv[3] || '').split(','), VIDEO = process.argv[4] === 'video', FPS = E.FPS, SEC = 4;
 if (!OUT) { console.log('임시폴더를 적어 주세요'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
