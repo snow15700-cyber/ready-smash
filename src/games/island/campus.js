@@ -23,6 +23,7 @@ export function buildIsleCampus() {
   if (SEASON_WINTER) { const lt = buildIsleLights(w, anim); root.add(lt.root); w.solids.push(...lt.solids); } // 💡 줄전구 · 빛 터널 · 길가 랜턴
   // 찻길 차 · 굴뚝 연기
   w.cars.group.userData.dyn = true; let was = null; anim.push((t) => { w.cars.tick(Math.min(0.1, Math.max(0, t - (was ?? t)))); was = t; });
+  PLAZA.isle = w; // 섬 드라이브(plazaRide.js)가 찻길 차를 씀
   const px = () => Math.min(devicePixelRatio, 2) * (innerHeight / 700); anim.push((t) => w.smoke.tick(t, px())); w.smoke.userData.dyn = true;
   // 밤: 창·등 색, 바닥 빛, 등불 번짐
   const day = new THREE.Color(0.6, 0.86, 1.25), night = new THREE.Color(1.06, 1.02, 0.98), sd = new THREE.Color(1, 1, 1), sn = new THREE.Color(0.55, 0.62, 0.85), c = new THREE.Color();
