@@ -1,7 +1,7 @@
 // 🪶 내 집·마을 아끼기 (graphics.md 5-5장): 선명도 상한 1.5배 · 집 그림자는 움직일 때만 · 느리면 저절로 낮추기. ?save=0 = 예전처럼(비교용)
 // 낮춘 단계는 이 화면만 따로 기억(smash-lite-home) → 집이 무거워도 광장 화질은 안 내려감. 실제 단계 = 광장 단계와 둘 중 더 가벼운 쪽
-// ⚙️ 설정에서 고사양(0)을 고르면 이쪽도 처음부터. 마을 그림자는 원래 때가 바뀔 때만 다시 그림(village/sky.js)
-import { lite } from '../../plazaLook.js';
+// ⚙️ 설정에서 화질을 직접 고르면 이쪽도 고른 단계 그대로, 저절로 안 낮춤. 마을 그림자는 원래 때가 바뀔 때만 다시 그림(village/sky.js)
+import { lite, qualPicked } from '../../plazaLook.js';
 import { hold, pmark } from '../../perfProbe.js';
 
 const Q = new URLSearchParams(location.search), KEY = 'smash-lite-home', FORCED = /^[0-4]$/.test(Q.get('lite') || '');
@@ -16,12 +16,12 @@ export const homeShadow = () => (SAVE ? shadowAt(homeStep()) : 2048);
 
 const subs = new Set(), tell = () => subs.forEach((f) => f());
 export function onHomeStep(f) { if (!SAVE) return () => {}; subs.add(f); return () => subs.delete(f); }
-addEventListener('smash-lite-change', () => { if (lite.step === 0 && own) { own = 0; try { localStorage.removeItem(KEY); } catch { /* */ } } tell(); });
+addEventListener('smash-lite-change', () => { if (qualPicked()) own = 0; tell(); });
 
 /* 매 프레임: 2초씩 세 번 연달아 44fps 아래면 한 단계 (광장 liteGuard와 같은 방법, 툭 끊긴 몇 장은 뺌). 장소가 바뀌면 처음부터 다시 잼 */
 const G = { place: '', last: 0, on0: 0, t0: 0, d: [], slow: 0 };
 export function homeGuard(now, place) {
-  if (!SAVE || FORCED || homeStep() >= 4) return;
+  if (!SAVE || FORCED || qualPicked() || homeStep() >= 4) return;
   if (hold.on) { G.last = 0; return; }
   const dt = now - G.last; G.last = now;
   if (dt > 1.5 || place !== G.place) { Object.assign(G, { place, on0: now, t0: 0, d: [], slow: 0 }); return; }

@@ -79,7 +79,8 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* �
 
 /* 설정 = 예전 톱니바퀴 메뉴(#me-menu)를 글 목록 모양으로 */
 #qh .qh-set { display: none; }
-#qh[data-page='set'] .qh-set { display: block; }
+#qh:is([data-page='set'], [data-page='acct']) .qh-set { display: block; }
+#qh[data-page='set']:not(.vil) #me-menu > :is(#btn-pin, #btn-rec, #btn-logout, #btn-logout-all, .me-legal), #qh[data-page='acct'] #me-menu > :is(#btn-sync, .me-cam, .me-qual) { display: none !important; }
 #qh #me-menu { all: unset; display: flex !important; flex-direction: column; align-items: flex-end; }
 #qh #me-menu > button.hidden { display: none; }
 #qh #me-menu :is(button, .me-legal) { all: unset; cursor: pointer; pointer-events: auto; font: 400 23px/46px var(--font-ui); color: var(--qh-c); text-shadow: var(--qh-sh); white-space: nowrap; }
@@ -92,6 +93,7 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* �
 #qh #me-menu .me-cam label { all: unset; display: flex; align-items: center; gap: 16px; font-size: 23px; line-height: 44px; cursor: pointer; text-shadow: var(--qh-sh); }
 #qh #me-menu .me-cam input { background: #6d6379; }
 #qh #me-menu .me-cam input:checked { background: #d9a659; }
+#qh #me-menu .me-qual small { margin-left: 8px; font-size: 16px; opacity: 1; }
 #qh #me-menu .me-qual-btns { padding: 0; gap: 28px; }
 #qh #me-menu .me-qual-btns button { flex: none; opacity: .65; }
 #qh #me-menu .me-qual-btns button.on { opacity: 1; color: var(--qh-gold); }

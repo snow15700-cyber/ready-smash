@@ -73,7 +73,8 @@ html.quiet-m.qh-on :is(#lobby, .home-cover) .pz-chat:not(.fish-chat):has(.pz-qba
 
 /* 설정 = 예전 톱니바퀴 메뉴를 같은 줄 모양으로 */
 #qhm .qh-set { display: none; }
-#qhm[data-page='set'] .qh-set { display: block; }
+#qhm:is([data-page='set'], [data-page='acct']) .qh-set { display: block; }
+#qhm[data-page='set']:not(.vil) #me-menu > :is(#btn-pin, #btn-rec, #btn-logout, #btn-logout-all, .me-legal), #qhm[data-page='acct'] #me-menu > :is(#btn-sync, .me-cam, .me-qual) { display: none !important; }
 #qhm #me-menu { all: unset; display: block !important; }
 #qhm #me-menu :is(svg, .ic) { display: none; }
 #qhm #me-menu > :is(button, .me-legal), #qhm #me-menu .me-cam label { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--hit); border-top: 1px solid var(--qw-line); font: 400 var(--tx)/1.3 var(--font-ui); color: var(--qh-c); cursor: pointer; }

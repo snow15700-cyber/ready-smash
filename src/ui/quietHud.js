@@ -89,7 +89,7 @@ function build() {
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !(page || (qm.menu && root.classList.contains('qh-on')))) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (page && page !== 'main') openPage('main'); else { openPage(''); toggleQm(false); }
+    if (page && page !== 'main') openPage(up(page)); else { openPage(''); toggleQm(false); }
   }, true);
   addEventListener('hud:missions', () => openPage('mission')); // 게시판 '오늘의 미션' 종이 (ui/plaza.js)
   new MutationObserver(paintCoins).observe($('me-coins'), { childList: true, characterData: true, subtree: true, attributes: true });
@@ -129,8 +129,9 @@ const MENU = {
   gift: go('pz-xmas-gift'), free: go('lb-free'), anniv: go('lb-anniv'),
   regulars: () => { playUI('click'); openPage(''); openBook(); },
   home: go('btn-home'), plaza: go(hm('.hm-exit')), house: go(hm('.hm-out')), guests: go(hm('.hm-guests')), song: go(hm('.hm-song')),
-  mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); },
-  back: () => { playUI('click'); openPage('main'); },
+  mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); dispatchEvent(new Event('hud:settings')); },
+  ...Object.fromEntries(['my', 'info', 'acct'].map((k) => [k, () => { playUI('click'); openPage(k); }])),
+  back: () => { playUI('click'); openPage(up(page)); },
   news: go('btn-updates'), help: go('btn-howto'), install: go('pz-install'), full: go('pz-full'), login: go('btn-logout'),
   feedback: () => { playUI('click'); openPage(''); import('./feedback.js').then((m) => m.openFeedback(inside ? '집 안' : village ? '겨울 마을' : '광장')); },
   sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
@@ -142,36 +143,38 @@ const rank = (k) => { openPage(''); press($('me-stats').querySelector(`[data-ran
 const plain = (s) => s.replace(/[^\p{L}\p{N}\s%/.,~·+-]/gu, '').trim(); // 그림 글자를 뺀 글
 const item = (m, t, v = '', cls = '') => `<button type="button" data-m="${m}"${cls ? ` class="${cls}"` : ''}>${esc(t)}${v ? `<i>${esc(v)}</i>` : ''}</button>`;
 
+const missionN = () => $('lb-missions')?.querySelector('.lm-n')?.textContent.trim() || '';
+const GROUP = {
+  my() {
+    const a = $('lb-anniv'), list = [item('mission', '오늘의 미션', missionN())];
+    if (account.loggedIn && !village) list.push(item('record', '내 순위'));
+    if (hasBook()) list.push(item('regulars', '단골 수첩'));
+    if (!village && shown(a) && !a.classList.contains('claim')) list.push(item('anniv', '한 달 도장판', /\d+\/\d+/.exec(a.textContent)?.[0] || ''));
+    return list;
+  },
+  info: () => [...(village ? [] : [item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼')]), item('feedback', '건의·버그 제보')],
+};
+const group = (k, t, v) => { const l = GROUP[k](); return l.length > 1 ? item(k, t, v) : l[0]; }; // 하나뿐이면 묶지 않고 바로
+const up = (p) => { const g = { mission: 'my', record: 'my', acct: 'set' }[p]; return !g || (GROUP[g] && GROUP[g]().length < 2) ? 'main' : g; }; // '뒤로' 갈 쪽
+
 const PAGES = {
   todo: () => { const s = stepsNow(); return `${back('처음 할 일')}${s ? s.list.map((x) => (x.ok ? `<p class="qh-row done">${esc(x.t)}<i>했어요</i></p>` : `<button type="button" data-fs="${x.id}">${esc(x.t)}<i>가기</i></button>`)).join('') : ''}<button type="button" data-fs="x" class="dim">그만 보기</button>`; },
+  // 📋 첫 쪽 = 받을 것(있을 때만) + 가는 곳 + 묶음 셋 (12/27 사용자 확정, design.md 4장). 새 항목은 첫 쪽에 바로 놓지 말고 아래 묶음에
   main() {
-    const c = cover(), mission = $('lb-missions')?.querySelector('.lm-n')?.textContent.trim() || '';
-    const vol = VOL_LEVELS[volLevel()].label.replace(/^소리\s*:?\s*/, ''), pov = plain((village ? c.querySelector('.hm-pov') : $('pz-pov')).textContent);
+    const c = cover(), list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
     const canOut = village && c.classList.contains('can-out') && (!c.classList.contains('walk') || c.classList.contains('in-store'));
-    const list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
     if (!account.loggedIn && !village) list.push(item('login', '로그인', '', 'gold'));
     if (village) {
       list.push(item('plaza', inside ? leaveTxt('.hm-exit') : '광장으로'));
       if (canOut) list.push(item('house', inside || c.classList.contains('in-store') ? '마을로' : '집으로'));
       if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
       if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
-      if (hasBook()) list.push(item('regulars', '단골 수첩'));
     } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
-    list.push(item('mission', '오늘의 미션', mission));
-    if (!village) {
-      if (hasBook()) list.push(item('regulars', '단골 수첩'));
-      if (shown($('lb-anniv')) && !$('lb-anniv').classList.contains('claim')) list.push(item('anniv', '한 달 도장판', /\d+\/\d+/.exec($('lb-anniv').textContent)?.[0] || ''));
-      if (account.loggedIn) list.push(item('record', '내 순위'));
-      list.push(item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼'));
-    }
-    list.push(item('sound', '소리', vol));
-    if (!village && $('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
-    list.push(item('pov', '시점', pov));
-    if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
-    if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
-    list.push(item('set', '설정'), item('feedback', '건의·버그 제보'));
+    list.push(group('my', '내 기록', missionN() && `미션 ${missionN()}`), group('info', '소식·도움말', !village && shown($('upd-dot')) ? '새 글' : ''), item('set', '설정'));
     return list.join('');
   },
+  my: () => back('내 기록') + GROUP.my().join(''),
+  info: () => back('소식·도움말') + GROUP.info().join(''),
   mission() {
     const box = $('lb-missions'), rows = [...box.querySelectorAll('.lm-list li')].map((li) => {
       const s = li.querySelector('span'), n = s.querySelector('em')?.textContent.trim() || '', done = li.classList.contains('done');
@@ -187,9 +190,19 @@ const PAGES = {
     });
     return `${back(`${account.nick || ''}님의 순위`)}${rows.join('')}`;
   },
-  set: () => back('설정'),
+  set() {
+    const vol = VOL_LEVELS[volLevel()].label.replace(/^소리\s*:?\s*/, ''), pov = plain((village ? cover().querySelector('.hm-pov') : $('pz-pov')).textContent);
+    const list = [item('sound', '소리', vol)];
+    if (!village && $('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
+    list.push(item('pov', '시점', pov));
+    if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
+    if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
+    if (!village) list.push(item('acct', '계정'));
+    return back('설정') + list.join('');
+  },
+  acct: () => back('계정'), // 단추들은 #me-menu 것 (설정에는 화질·화면 돌리기·박자, 여기엔 PIN·복구 코드·약관·로그아웃 — quietHud.css)
 };
-const back = (t) => `<button type="button" data-m="back" class="qh-back" aria-label="${esc(t)}, 메뉴로 돌아가기">${esc(t)}</button>`;
+const back = (t) => `<button type="button" data-m="back" class="qh-back" aria-label="${esc(t)}, 뒤로">${esc(t)}</button>`;
 
 function openPage(p) {
   if (p && qm.menu) toggleQm(false);
@@ -313,7 +326,7 @@ function tick() {
   if (key !== seenKey) { seenKey = key; placeNow = ''; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
   el.classList.toggle('names', performance.now() < namesT);
   paint();
-  if (page && page !== 'set') paintPage();
+  if (page) paintPage();
   if (vil || inn) help(c.querySelector('.hm-help'));
 }
 // 마을 조작 안내: 글이 바뀔 때마다 12초만 (광장 안내와 같은 뜻)

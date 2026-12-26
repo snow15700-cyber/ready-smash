@@ -8,6 +8,7 @@ import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
 import { PERF_ON, pevent, pnow, plap, probe, hold as perfHold } from './perfProbe.js';
+import { qualPicked } from './plazaLook.js';
 import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_WINTER } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -333,7 +334,7 @@ const GLASS = (() => {
 })();
 function glassGuard(now) {
   const g = GLASS;
-  if (!g.watch || perfHold.on) return;
+  if (!g.watch || perfHold.on || qualPicked()) return; // 화질을 직접 골랐으면 그대로 (plazaLook.js)
   if (document.getElementById('lobby').classList.contains('hidden') || now - g.last > 0.5) { g.t0 = 0; g.n = 0; g.shownAt = 0; g.last = now; return; } // 로비가 아니거나 탭을 다녀옴 → 다시
   g.last = now;
   if (!g.shownAt) g.shownAt = now;
