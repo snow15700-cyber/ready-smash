@@ -1,6 +1,6 @@
 # 🎨 가성비 그래픽 — 사양은 조금, 보기는 크게 (12/26 기획)
 
-> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 1·2단계 끝 — 새 체육관(⑤ 물건까지 + 그림자 아끼기) 실제 경기에 넣고 노트북 확인 후 사용자 확정(12/26), test.** 다음 = 3단계(나머지 경기장 2~3개씩, 새 대화). '사용자 확정'이라고 적힌 것 말고는 모두 제안.
+> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 1·2단계 끝 — 새 체육관(⑤ 물건까지 + 그림자 아끼기) 실제 경기에 넣고 노트북 확인 후 사용자 확정(12/26), test.** **3단계 시작: 교실·빵집부터(12/26 사용자) — 목표 그림 기다리는 중(6장 프롬프트).** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
 > 같이 볼 것: `principles.md` 2장(그림체) · `optimization.md` 8·9번(그림자·렉 찾기 판) · `plaza/sky.md`(광장 분위기) · `arenas.md`
 
 ## 0. 한 줄 요약
@@ -162,8 +162,15 @@
 - 남은 일: 고급·전설 탁구대 바닥 그늘을 모양에 맞추기(티 나면).
 
 ## 6. 목표 그림 프롬프트 (`docs/dev/ref/graphics/`에)
+### 체육관
 체육관 경기 화면 **`ref/graphics/gym-now.jpg`** 를 같이 붙이고:
 > In the same composition and rounded low-poly toy style as the attached image, a cozy school gym with a table tennis table in the center, red stage curtain and wooden stage at the far end, warm ceiling lights, no windows, soft baked ambient occlusion in corners and under the table, realistic fine wood grain on the polished floor planks with long blurry light reflections, soft velvet fabric texture on the curtain, subtly textured painted walls, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes and characters simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no new people, no logo
+
+### 교실 — `ref/graphics/classroom-now.jpg`를 같이 붙이고 (뽑은 그림은 `classroom-goal.jpg`로)
+> In the same composition, room layout and rounded low-poly toy style as the attached image, a cozy old Korean school classroom with a blue table tennis table in the center, green chalkboard in a wooden frame on the far wall, wooden teacher's podium, small wooden student desks with chairs stacked upside down pushed into the corners, big windows with soft cream curtains on the right wall, warm late-morning sunlight falling through the windows and making long soft window-shaped light patches on the floor, long fluorescent ceiling lights and white ceiling fans, soft baked ambient occlusion in corners and under the table and desks, realistic fine wood grain on the worn polished floor planks with long blurry window reflections, subtly textured cream walls with a soft sage-green painted lower half, matte chalk-dusted chalkboard surface, soft woven fabric texture on the curtains, a few cozy props such as potted plants on the windowsill, books, a globe and a broom cabinet, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 빵집 — `ref/graphics/bakery-now.jpg`를 같이 붙이고 (뽑은 그림은 `bakery-goal.jpg`로)
+> In the same composition, room layout and rounded low-poly toy style as the attached image, a cozy small-town bakery with a blue table tennis table in the center, round red-brick wood-fired oven with a gently glowing fire on the far wall, blank chalkboard menu in a wooden frame, tall wooden shelves full of rounded golden breads on the left wall, small cafe tables and windows with potted plants on the right wall, dark wooden ceiling beams, dark green pendant lamps casting warm pools of light, warm orange oven light spilling onto the floor, soft baked ambient occlusion in corners, under the shelves and under the table, realistic glazed ceramic checkerboard floor tiles in cream and warm brown with thin grout lines and long blurry reflections of the lamps and oven, realistic fine wood grain on the shelves, beams and wall panels, rough handmade brick texture, subtly textured cream plaster walls, crusty matte bread surfaces, a few cozy props such as linen flour sacks, wicker baskets and copper pans, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
 
 ## 안 하기로 한 것 (제안, 까닭)
 - 진짜 구석 그늘(SSAO) — 노트북에 무거움(11/29 사용자 확인).
