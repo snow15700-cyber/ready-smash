@@ -1,5 +1,6 @@
 // 광장: 창(랭킹·꾸미기·뽑기 탭)을 여는 동안 · 로그인 화면의 카메라 (plaza.md 19장)
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10번). 광장 상태(pz)·3D(view)는 plaza.js가 매 프레임 넘겨 준다.
+import { ISLE } from '../games/island/flag.js';
 import { account } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { FOUNTAIN, heightAt, toWorld } from '../campusLayout.js';
@@ -15,11 +16,11 @@ const RANK_SHOP = PLAZA.shops.find((s) => s.id === 'rank'), GACHA_SHOP = PLAZA.s
 const shopPt = (s, lx, y, lz) => { const [x, z] = toWorld(s, lx, lz); return [x, y, z]; };
 export const WIN_CAM = {
   // 랭킹: 명예의 전당(지붕 트로피까지)이 화면 왼쪽
-  rank: { pos: shopPt(RANK_SHOP, 1.6, 3.4, 11.5), look: shopPt(RANK_SHOP, 3.9, 3.9, 0) },
+  rank: ISLE ? { pos: shopPt(RANK_SHOP, 1.8, 4.6, 14), look: shopPt(RANK_SHOP, 4.4, 5.1, 0) } : { pos: shopPt(RANK_SHOP, 1.6, 3.4, 11.5), look: shopPt(RANK_SHOP, 3.9, 3.9, 0) }, // 새 섬 가게는 지붕이 높음 (games/island/shops2.js)
   // 뽑기 탭: 뽑기방 + 지붕 위 캡슐 돔이 화면 왼쪽
   // 11/28 상점 골목: 마주 보는 옷장에 안 막히게 골목 남동쪽에서 비스듬히, 지붕 위 뽑기 기계까지
   // (빵집이 2층으로 높아져서(plaza.md 8장 🎨) 빵집 앞이 아니라 골목 가운데 쪽 조금 높이 — 빵집 2층에 안 가림)
-  gacha: { pos: shopPt(GACHA_SHOP, -6, 4.6, 8), look: shopPt(GACHA_SHOP, 1.95, 4.5, 2.9) },
+  gacha: ISLE ? { pos: shopPt(GACHA_SHOP, -5.6, 5.0, 10.5), look: shopPt(GACHA_SHOP, 2.3, 5.2, 2.9) } : { pos: shopPt(GACHA_SHOP, -6, 4.6, 8), look: shopPt(GACHA_SHOP, 1.95, 4.5, 2.9) },
   // 꾸미기: 내 캐릭터가 지금 카메라 쪽으로 돌아서고, 카메라는 비스듬히 앞에서 (얼굴을 고르면 정면 가까이 — 사용자 확정)
   // 로그인 화면: 광장 남쪽 높은 곳에서 가게·탁구대를 내려다보며 천천히 좌우로 (창은 왼쪽 → 광장은 화면 오른쪽).
   // 로그인하면 여기서 내 캐릭터 등 뒤로 날아 내려간다
