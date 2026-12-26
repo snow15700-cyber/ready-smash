@@ -14,9 +14,13 @@ export const GRADE_MAT = new URLSearchParams(location.search).get('grade') !== '
 // 더하기 빛(네온 하늘 격자)은 색보정 뒤에 더해져 예전보다 밝음 → 그만큼 옅게 (스크린샷 맞춤)
 export const ADD_K = Number(new URLSearchParams(location.search).get('addk')) || 0.25;
 
+// 👁️ 눈 편하게 (시안, 광장만 — plaza/sky.md): ?eye=1 절반 · ?eye=2 전부. 색감은 두고 명암만 부드럽게:
+//   어두운 곳은 색보정 앞뒤 중 밝은 쪽, 밝은 곳은 어두운 쪽 밝기를 따름. 기본 0 = 지금 모습 그대로
+export const EYE = { 1: 0.5, 2: 1 }[new URLSearchParams(location.search).get('eye')] || 0;
+
 // 모든 재질이 같이 보는 값 (plain 객체 = three.js가 재질마다 복사하지 않음)
 export const GU = {
-  a: { x: 0, y: 1, z: 0.2, w: 0 }, // x amt(0 = 끔) · y 밝기(exposure) · z 가장자리 어둡게
+  a: { x: 0, y: 1, z: 0.2, w: 0 }, // x amt(0 = 끔) · y 밝기(exposure) · z 가장자리 어둡게 · w 명암 부드럽게(EYE)
   s: { x: 1, y: 1, z: 1, w: 0 }, // 그늘 색
   h: { x: 1, y: 1, z: 1, w: 0 }, // 밝은 곳 색
   r: { x: 1, y: 1, z: 0, w: 0 }, // 그리는 화면 크기(픽셀)
@@ -40,6 +44,11 @@ vec3 CustomToneMapping( vec3 c0 ) {
   vec3 c = c0 * gradeA.y / 0.6; c = I * c; c = gradeRRT(c); c = O * c; c = clamp(c, 0.0, 1.0);
   float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c *= mix(gradeS.rgb, gradeH.rgb, smoothstep(0.05, 0.6, L));
+  if (gradeA.w > 0.0) {
+    float L0 = dot(clamp(c0, 0.0, 1.0), vec3(0.2126, 0.7152, 0.0722)), L1 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float Lt = mix(L1, mix(max(L0, L1), min(L0, L1), smoothstep(0.08, 0.40, L0)), gradeA.w);
+    c = min(c * min(Lt / max(L1, 0.0005), 4.0), vec3(1.0));
+  }
   vec2 d = (gl_FragCoord.xy / gradeR.xy - 0.5) * vec2(gradeR.x / gradeR.y, 1.0);
   c *= 1.0 - gradeA.z * smoothstep(0.45, 1.1, length(d) * 1.25);
   return mix(clamp(c0, 0.0, 1.0), c, gradeA.x);
@@ -69,8 +78,8 @@ vec3 CustomToneMapping( vec3 c0 ) {
 
 // 이번 프레임 광장 값 넣기 (plazaSky가 매 프레임). post = createPost와 같은 이름의 값
 const tc = new THREE.Color(), sz = new THREE.Vector2();
-export function setGrade(renderer, { amt, exposure, vig, shade, high }) {
-  GU.a.x = amt; GU.a.y = exposure; GU.a.z = vig;
+export function setGrade(renderer, { amt, exposure, vig, shade, high, soft = 0 }) {
+  GU.a.x = amt; GU.a.y = exposure; GU.a.z = vig; GU.a.w = soft;
   tc.set(shade); GU.s.x = tc.r; GU.s.y = tc.g; GU.s.z = tc.b;
   tc.set(high); GU.h.x = tc.r; GU.h.y = tc.g; GU.h.z = tc.b;
   renderer.getDrawingBufferSize(sz); GU.r.x = sz.x; GU.r.y = sz.y;
@@ -84,5 +93,5 @@ export function mixGrade(renderer, from, to, k) {
   if (!from) { GU.a.x *= k; return; }
   const on = from.a.x > 0.01; // 광장 색감이 꺼져 있었으면(느린 PC) 진하기만 올림
   GU.a.x = from.a.x + (GU.a.x - from.a.x) * k;
-  if (on) for (const [g, f, ks] of [[GU.a, from.a, 'yz'], [GU.s, from.s, 'xyz'], [GU.h, from.h, 'xyz']]) for (const c of ks) g[c] = f[c] + (g[c] - f[c]) * k;
+  if (on) for (const [g, f, ks] of [[GU.a, from.a, 'yzw'], [GU.s, from.s, 'xyz'], [GU.h, from.h, 'xyz']]) for (const c of ks) g[c] = f[c] + (g[c] - f[c]) * k;
 }

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
 import { LOOK, look, AO, liteGuard, pxRatio, createPost } from './plazaLook.js';
-import { GRADE_MAT, setGrade } from './plazaGrade.js';
+import { GRADE_MAT, EYE, setGrade } from './plazaGrade.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
@@ -436,7 +436,7 @@ export function createPlazaSky(world) {
       AO.value = 0.45 * pp;
       if (pp > 0.01 && GRADE_MAT && look.level === 2) { // 기본: 그릇 없이 재질 안에서 (?grade=post = 예전 그릇) (plazaGrade.js, optimization.md 7-B 시안)
         const po = postFromSky(L, W, glowK, cov, gradeVals);
-        po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
+        po.amt = pp; po.exposure = po.ex; po.vig = L.vg; po.soft = EYE;
         setGrade(world.renderer, po);
       } else if (pp > 0.01) {
         const po = (world.post ||= createPost(world.renderer));
