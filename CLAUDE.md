@@ -30,6 +30,7 @@
 | 🎼 심해 합주(가제, 셋이 드럼·베이스·멜로디로 노래 한 곡 완성하는 리듬게임, 12/23 기획 — 대어잡이와 따로 추천 · 1단계 노래 시안 `/song-mock.html` A 오케스트라 록·B 네온 신스 test, 사용자가 들어 보기 전) | `docs/dev/bigfish-song.md` |
 | 고양이 친구 | `docs/dev/cats.md` |
 | 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
+| 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 시안 `/museum-mock.html`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
 | 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **본 서비스에도 열림**(12/24, 닫는 스위치 = `src/games/home/rules.js`의 `HOME_SWITCH`) | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |

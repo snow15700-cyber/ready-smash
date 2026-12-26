@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05) — 다른 시안 페이지와 같음 -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>역사관 시안</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: #efe0c2; font: 500 16px/1.5 'Pretendard Variable', Pretendard, sans-serif; }
+    [hidden] { display: none !important; }
+    #cv { position: fixed; left: 0; top: 0; display: block; cursor: grab; touch-action: none; }
+    #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 28px 18px; background: #1e182df5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+    #txt { flex: 1 1 320px; min-width: 0; } h1 { margin: 0; font: 700 24px/1.35 'Gowun Batang', serif; } #note { margin: 2px 0 0; color: #c9bda9; font-size: 15px; }
+    .row { display: flex; flex-wrap: wrap; gap: 4px 18px; } button { font: inherit; color: #eadfca; background: none; border: 0; padding: 8px 2px; cursor: pointer; border-bottom: 2px solid transparent; }
+    button.on { color: #ffd48a; border-color: #ffd48a; } button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 2px; }
+    #play { background: #efe0c2; color: #3a2c3f; border-radius: 5px; padding: 9px 18px; font-weight: 700; border: 0; } .line, .og button { border: 1px solid #eadfca66; border-radius: 5px; padding: 7px 14px; }
+    #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #1e182d; font: 700 24px 'Gowun Batang', serif; }
+    #ref { display: none; position: fixed; left: 0; top: 0; object-fit: contain; background: #16121f; } .cmp #ref { display: block; }
+    .shot #bar { display: none; }
+    .og { position: fixed; inset: 0; background: #1e182d; display: flex; flex-direction: column; z-index: 5; } .og header { display: flex; align-items: center; gap: 14px; padding: 10px 20px; } .og b { font: 700 20px 'Gowun Batang', serif; white-space: nowrap; } .og span { flex: 1; color: #c9bda9; font-size: 14px; } .og button { white-space: nowrap; } .og iframe { flex: 1; border: 0; width: 100%; }
+  </style>
+</head>
+<body>
+  <img id="ref" alt="목표로 삼은 그림" /><canvas id="cv"></canvas><div id="wait" hidden>광장을 짓는 중</div>
+  <div id="bar">
+    <div id="txt"><h1 id="title"></h1><p id="note"></p></div>
+    <div class="row"><button data-v="main">건물</button><button data-v="door">1층 입구</button><button data-v="upper">2층과 3층</button><button data-v="far">광장에서</button><button data-v="room">첫 번째 방</button></div>
+    <div class="row"><button id="night" class="line"></button><button id="cmp" class="line"></button><button id="play" hidden>첫날의 09시 켜기</button></div>
+  </div>
+  <script type="module" src="/src/games/museum/mockPage.js"></script>
+</body>
+</html>
