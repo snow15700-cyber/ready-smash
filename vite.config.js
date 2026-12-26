@@ -47,6 +47,7 @@ export default defineConfig({
         carupMock: fileURLToPath(new URL('./carup-mock.html', import.meta.url)), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
         carupForgeMock: fileURLToPath(new URL('./carup-forge-mock.html', import.meta.url)), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
         npcMock: fileURLToPath(new URL('./npc-mock.html', import.meta.url)), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
+        museumMock: fileURLToPath(new URL('./museum-mock.html', import.meta.url)), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
