@@ -9,8 +9,10 @@ import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
 import { buildShops, shopSigns, shopKey } from './shops.js';
 import { halos } from './sky.js';
+import { lakeBulbs } from './clubStage.js';
 import { farBridge, farPlaza } from './farPlaza.js';
 import { ISLE } from '../island/flag.js';
+import { VSKIN, makeSkin, roadKind, inBox } from './vskin.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -39,7 +41,7 @@ export class Pile {
 const h0 = ROAD.half, w0 = h0 + 0.18, w1 = h0 + ROAD.walk, b1 = w1 + ROAD.bank;
 const HALF = [[0, 0.03, C.asphalt], [h0 - 0.55, 0.03, C.slush], [h0, 0.03, C.curb], [h0, ROAD.curb, C.curb], [w0, ROAD.curb, C.walk], [w1, ROAD.curb, C.bank], [w1 + 0.2, 0.36, C.bank], [b1, -0.35, null]];
 function sweep(P, key, id, pts, cuts) {
-  const pos = [], col = [], c = new THREE.Color(), n = pts.length;
+  const pos = [], col = [], rd = [], c = new THREE.Color(), n = pts.length, len = [0]; for (let q = 1; q < n; q++) len.push(len[q - 1] + Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]));
   const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });
   if (id === 'ring') nor[0] = nor[n - 1] = [0, 1].map((k) => nor[1][k]);
   const low = ['ring', 't1', 't2'].includes(id) ? 0 : 0.03; // 갈라지는 길은 둥근 길보다 살짝 낮게 (만나는 곳에서 같은 높이로 겹치면 깜빡임)
@@ -59,10 +61,11 @@ function sweep(P, key, id, pts, cuts) {
       const a = at(i, s * A[0], A[1]), b = at(i, s * B[0], B[1]), e = at(j, s * B[0], B[1]), f = at(j, s * A[0], A[1]);
       const v = s > 0 ? [a, b, e, a, e, f] : [a, e, b, a, f, e];
       c.set(A[2]); for (const p of v) { pos.push(...p); col.push(c.r, c.g, c.b); }
+      if (VSKIN) for (const p of v) { const o = nearRoad(p[0], p[2], id); rd.push(len[p === a || p === b ? i : j], s * (p === a || p === f ? A[0] : B[0]), roadKind(q), o ? Math.max(0, Math.min(1, (h0 + 0.5 - o.d) / 0.7)) : 0); } // 길 재질이 읽는 자리 (vskin.js)
     }
     i = j;
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (VSKIN) g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 4)); g.computeVertexNormals();
   P.frame(0, 0, 0); P.put(key, g, null);
   for (let d = 2; d < n - 3; d += 4) { // 가운데 점선
     const o = nearRoad(pts[d][0], pts[d][1], id); if (o && o.d < 6) continue;
@@ -98,18 +101,18 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const skin = VSKIN ? makeSkin() : null, mat = skin ? skin.mats.etc : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const landMat = skin ? skin.mats.land : new THREE.MeshLambertMaterial({ vertexColors: true }), iceMat = skin ? skin.mats.ice : landMat;
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
   const farNight = { value: 0 }; // 밤 정도 0~1 (sky.js가 바꿈: 먼 광장 그림·지붕 열쇠)
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }
 
-  mesh(yield* terrain(), landMat); yield '땅';
-  { // 얼음: 호수(둥근 결) + 바다
+  const land = mesh(yield* terrain(), landMat); yield '땅';
+  let ice; { // 얼음: 호수(둥근 결) + 바다
     const g = new THREE.CircleGeometry(LAKE_R + 0.9, 56).rotateX(-Math.PI / 2), n = g.attributes.position.count, a = [], c = new THREE.Color(), d = new THREE.Color(C.ice2);
     for (let i = 0; i < n; i++) { c.set(C.ice); if (i === 0) c.lerp(d, 0.9); else if (i % 7 < 2) c.lerp(d, 0.35); a.push(c.r, c.g, c.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); mesh(g, landMat, false).position.y = LAKE_Y;
-    const b = new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2); b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: b.attributes.position.count }, () => new THREE.Color(C.bay).toArray()).flat(), 3)); const s = mesh(b, landMat, false); s.position.y = BAY_Y;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); ice = mesh(g, iceMat, false); ice.position.y = LAKE_Y;
+    const b = new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2); b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: b.attributes.position.count }, () => new THREE.Color(C.bay).toArray()).flat(), 3)); const s = mesh(b, iceMat, false); s.position.y = BAY_Y;
     root.children.forEach((o) => o.updateMatrix());
     P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28, w = 1.2 + rnd() * 2.2, x = (rnd() - 0.5) * 4, z = (rnd() - 0.5) * 4; P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, w).rotateX(-Math.PI / 2), C.bank, x, 0.02, z); } // 스케이트 자국
   }
@@ -142,7 +145,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   for (const s of Object.values(SHOPS)) { const k = Math.hypot(...s.front); cuts.push([(s.front[0] * 35.2) / k, (s.front[1] * 35.2) / k, 2.2]); } // 🛋️🏢 가게 문 앞
 
   // 🛣️ 길 + 횡단보도
-  for (const [id, pts] of Object.entries(ROADS)) { sweep(P, id === 'plaza' ? 'far' : 'road', id, pts, cuts); if (id === 't1' || id === 'e2') yield '길'; }
+  for (const [id, pts] of Object.entries(ROADS)) { sweep(P, id === 'plaza' && !VSKIN ? 'far' : 'road', id, pts, cuts); if (id === 't1' || id === 'e2') yield '길'; }
   crosswalk(P, 'road', 0, 0, -30, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H, -60, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H * 2, -93, Math.PI / 2); crosswalk(P, 'road', 0, 0, 46, 0); crosswalk(P, 'road', ...[pol(30, 103)].flatMap(([x, z]) => [x, 0, z]), -103 * Math.PI / 180 + Math.PI / 2);
   yield '길';
 
@@ -163,7 +166,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '광장';
 
   const at = [0]; for (const g of P.k.get('glow')) at.push(at.at(-1) + g.attributes.position.count); let glowGeo = null;
-  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); if (k === 'glow') glowGeo = g; gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); if (k === 'bar') { bar = root.children.at(-1); bar.position.set(...pivot); bar.updateMatrix(); } yield '합치기'; }
+  if (skin) for (const g of P.k.get('road')) if (!g.attributes.aRd) g.setAttribute('aRd', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(-1), 4)); // 차선·횡단보도 = 종류 −1
+  let road = null; const solid = []; for (const [k, gs] of P.k) { const g = mergeGeometries(gs); if (k === 'glow') glowGeo = g; gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : k === 'road' && skin ? skin.mats.road : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); if (k === 'road') road = root.children.at(-1); else if (k !== 'glow' && k !== 'flame' && k !== 'bar') solid.push(root.children.at(-1)); if (k === 'bar') { bar = root.children.at(-1); bar.position.set(...pivot); bar.updateMatrix(); } yield '합치기'; }
 
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
@@ -171,7 +175,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)); if (Math.hypot(x - PARKING.x - 1, z - PARKING.z) > 7 && !inShop(x, z, 2.2)) groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.clone()); }; // 주차장·가게 자리 나무만 뺌 (다른 나무 자리는 그대로)
   let made = 0; for (let i = 0; i < 6000 && made < 330; i++) { const a = -128 + rnd() * 256, r = (Math.abs(a) < 48 ? 124 : Math.abs(a) < 80 ? 104 : 74) + Math.pow(rnd(), 1.5) * 85, [x, z] = pol(r, a); if (free(x, z, 1)) { tree(x, z, 1.1 + rnd() * 1.1); made++; } }
   for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const [x, z] = pol(36 + rnd() * 70, -140 + rnd() * 280); if (free(x, z, 0.3)) { tree(x, z, 0.75 + rnd() * 0.45); k++; } }
-  const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.name = 'vill-trees'; o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); }
+  const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.name = 'vill-trees'; o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); solid.push(o); }
   yield '나무';
 
   // 🏮 가로등: 기둥·불 = 각각 한 번에 · 바닥 빛 = 더하기 그림 한 덩어리
@@ -180,8 +184,9 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     for (const [k, m] of [['p', mat], ['g', glowMat]]) { const o = new THREE.InstancedMesh(mergeGeometries(L.k.get(k)), m, lamps.length); lamps.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); o.castShadow = k === 'p'; o.computeBoundingSphere(); root.add(o); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const fire = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot)];
-    const quads = [...lamps, [...fire, 9, 1.1], ...P.pool].map(([x, y, z, size = 8, k = 1]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; }); // 세기 = 꼭짓점 투명도 (호박색을 섞음: 더하기로 하면 파란 눈 위에서 보라색이 됨)
+    const quads = [...lamps, [...fire, 9, 1.1], ...P.pool].filter(([x, , z]) => !skin || !inBox(x, z)).map(([x, y, z, size = 8, k = 1]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; }); // 세기 = 꼭짓점 투명도 (호박색을 섞음: 더하기로 하면 파란 눈 위에서 보라색이 됨)
     P.poolMesh = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffcb88, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); P.poolMesh.name = 'vill-pool'; P.poolMesh.renderOrder = 2; root.add(P.poolMesh); }
+  const spill = P.pool.slice(), dots = [...P.halo.map((v) => [v.x, v.z, 1]), ...lakeBulbs().map(([x, , z]) => [x, z, 0.5])], sp = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot), 9, 1.1];
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); halo.name = 'vill-halo'; root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
@@ -193,7 +198,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     col.needsUpdate = true;
   };
   const setBar = (t) => { bar.rotation.z = -1.38 * t * t * (3 - 2 * t); bar.updateMatrix(); bar.matrixWorldNeedsUpdate = true; }; // 🚧 다리 차단기: 0 내려짐 · 1 올라감
-  return { root, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, doors, myLot: mine?.lot ?? null };
+  const bake = skin ? (ren, alive, wait) => skin.bake(ren, { all: [land, ice, road, ...solid], ground: [land, ice, road], lamps: lamps.map(([x, , z]) => [x, z]), dots, pools: [...spill, sp] }, alive, wait) : async () => {}; // 🎨 표면 지도: 화면 그림판을 받은 뒤 한 번
+  return { root, skin, mat, bake, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, doors, myLot: mine?.lot ?? null };
 }
 
 export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게

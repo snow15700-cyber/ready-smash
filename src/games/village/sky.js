@@ -2,12 +2,15 @@
 // setTime('night' | 'dusk' | null(낮)) = homeVillage.js와 같은 부르는 법 → 5단계에서 그대로 연결
 // 때마다 숫자 한 줄(TIMES)만 다름 · 바꿀 땐 숫자를 섞어 스르륵 · 진짜 불빛 추가 0 · 그림자는 바뀔 때 한 번만 다시 그림
 import * as THREE from 'three';
+import { VSKIN } from './vskin.js';
 
 const TIMES = { // sky = 하늘 높이별 색 5칸 · fog · 위/아래 하늘빛 · 해(달)빛 · glow = 창·등 색에 곱하는 값(낮 = 하늘 비친 유리) · pool = 바닥 빛 · halo = 등불 번짐 · star 별 · aurora 오로라
   day: { sky: [0xdde9f5, 0xe6f1f9, 0xc0def4, 0x8bc0ec, 0x5595d8], fog: 0xdde9f5, near: 130, far: 520, up: 0xe4efff, down: 0xd3dcec, hemi: 1.95, sun: 0xfff0d2, sunI: 1.9, at: [-95, 130, 95], glow: [0.6, 0.86, 1.55], pool: 0, halo: 0, star: 0, aurora: 0, smoke: [1, 1, 1] },
   dusk: { sky: [0xe9c9c4, 0xf6cdb4, 0xe8b9c4, 0xa9b0dc, 0x7e97d0], fog: 0xe9c9c4, near: 110, far: 470, up: 0xcfdcfb, down: 0xdcd2de, hemi: 1.95, sun: 0xffc596, sunI: 1.75, at: [-150, 78, 105], glow: [1, 1, 1], pool: 0.7, halo: 0.35, star: 0, aurora: 0, smoke: [1, 0.955, 0.95] },
   night: { sky: [0x34467c, 0x3d5190, 0x2c3d7e, 0x1a2760, 0x0d1644], fog: 0x34467c, near: 90, far: 430, up: 0x86a2f0, down: 0x5665a6, hemi: 1.15, sun: 0xb9ccff, sunI: 0.95, at: [105, 125, 75], glow: [1.06, 1.02, 0.98], pool: 1, halo: 1, star: 1, aurora: 1, smoke: [0.55, 0.62, 0.85] },
 };
+// 🎨 32장: 새 표면일 때 밤하늘·달빛을 목표 그림처럼 보라기 없는 남색으로 (?skin=0 = 예전)
+if (VSKIN) Object.assign(TIMES.night, { sky: [0x2b4672, 0x2d4c80, 0x1c3868, 0x102450, 0x091535], fog: 0x2b4672, up: 0x8db4ee, down: 0x5a74a8, hemi: 1.3, sun: 0xc4d8ff });
 const H = [-0.1, 0.03, 0.16, 0.38, 1];
 const flat = (t) => { const c = (h) => new THREE.Color(h).toArray(); return [...t.sky.flatMap(c), ...c(t.fog), ...c(t.up), ...c(t.down), ...c(t.sun), ...t.glow, ...t.smoke, t.near, t.far, t.hemi, t.sunI, t.pool, t.halo, t.star, t.aurora]; };
 
@@ -53,7 +56,7 @@ export function makeSky(scene, start = 'dusk') {
     scene.fog.color.fromArray(v, 15); scene.background.fromArray(v, 15); hemi.color.fromArray(v, 18); hemi.groundColor.fromArray(v, 21); sun.color.fromArray(v, 24);
     const [near, far, hI, sI, pool, halo, star, aur] = v.slice(33); scene.fog.near = near; scene.fog.far = far; hemi.intensity = hI; sun.intensity = sI * (k < 1 ? Math.abs(2 * k - 1) : 1); // 해 자리가 바뀌는 순간엔 빛을 잠깐 줄임 → 그림자가 튀지 않음
     st.visible = moon.visible = star > 0.01; st.material.opacity = star; moon.children[0].material.opacity = star * 0.75; moon.children[1].material.opacity = star; au.visible = aur > 0.01; au.material.uniforms.k.value = aur;
-    if (village) { village.glow.color.fromArray(v, 27); village.smoke.tint(c1.fromArray(v, 30)); village.pool.visible = pool > 0.01; village.pool.material.opacity = pool; village.halo.visible = halo > 0.01; village.halo.material.opacity = halo; village.farNight.value = halo; }
+    if (village) { village.glow.color.fromArray(v, 27); village.smoke.tint(c1.fromArray(v, 30)); village.pool.visible = pool > 0.01; village.pool.material.opacity = pool; village.halo.visible = halo > 0.01; village.halo.material.opacity = halo; village.farNight.value = halo; village.skin?.sky(pool, scene.fog.color, sun.color); }
   }
   place(start); apply();
   return {

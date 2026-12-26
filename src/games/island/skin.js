@@ -161,3 +161,5 @@ export function bakeSkin(ren, { snow, ground, paves, lamps, shops, dots }) {
   ren.setRenderTarget(g0); ren.clear(); ren.render(S, cam); ren.setRenderTarget(RT); ren.render(S2, c2); ren.setRenderTarget(prev); ren.shadowMap.autoUpdate = au; ren.shadowMap.needsUpdate = ne;
   SK.skMap.value = RT.texture; g0.depthTexture.dispose(); g0.dispose(); lt.dispose(); mat.dispose(); fs.geometry.dispose(); S.children.forEach((o) => o.material.dispose());
 }
+
+export { noiseTex }; // 겨울 마을도 같은 결 그림을 씀 (village/vskin.js)

@@ -237,7 +237,7 @@ export function createHomeView(canvas, o) {
   const vq = new URLSearchParams(location.search).get('village') ?? '1', winter = !['0', 'flat', 'hill'].includes(vq);
   const VILL_TIME = 'night'; // 🌙 겨울 마을 기본 시간 (12/22 사용자: 해 질 무렵 → 밤)
   const setVillTime = () => village?.setTime(winter && !win.id ? VILL_TIME : timeKind); // 겨울 마을은 창밖을 안 골랐으면 밤
-  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, VILL_TIME, () => !disposed, o.land)).then((v) => {
+  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, VILL_TIME, () => !disposed, { ...o.land, ren })).then((v) => {
     if (!v) return;
     if (disposed) { v.dispose(); return; }
     village = v; ground.visible = false; scene.background = null; scene.fog.near = 800; scene.fog.far = 900; // 하늘·안개는 마을 쪽이 그림

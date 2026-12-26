@@ -11,6 +11,7 @@ import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
 import { HOUSE_PLANS } from './plans.js';
+import { homeStep, onHomeStep } from './homeLite.js';
 import { INK, QUIET, worldText } from '../../quietTag.js';
 
 const FLOOR = 0.2; // 집 바닥이 땅보다 높은 만큼 (이웃 집 받침과 같음)
@@ -42,7 +43,8 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     await new Promise((f) => setTimeout(f, 0)); // rAF가 아니라서 창이 가려져 있어도 계속 지음
     if (!alive()) return null;
   }
-  const world = r.value;
+  const world = r.value; if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
+  const fine = () => world.skin?.fine(homeStep() < 3), offFine = onHomeStep(fine); fine(); // 가볍게 3단계↑ = 결·반짝임 끔
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
   if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     const g = mergeGeometries(P.k.get('m')); for (const l of P.k.values()) l.forEach((q) => q.dispose());
@@ -50,7 +52,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
   if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
-    for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
+    for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : world.skin ? world.mat : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🚗 열린 차고에 세운 내 차 (처음 나갈 때 만들고, 차를 바꿨으면 다시)
   let carM = null;
   const setCar = (id, lk = 0, ren = null, night = 0) => { // lk = 강화한 모습 (carMesh.js)
@@ -98,7 +100,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     plate: (t) => plateSprite(t, false),
     drawOut(ren, camera, now) { for (const s of plates.values()) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
-      club.dispose(); sky.sun.shadow.map?.dispose();
+      offFine(); world.skin?.dispose(); club.dispose(); sky.sun.shadow.map?.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); // 만화 단계 그림(gradientMap)은 같이 쓰는 것이라 그대로
     },
   };

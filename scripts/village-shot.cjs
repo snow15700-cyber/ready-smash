@@ -12,7 +12,7 @@ const W = +process.env.W || 1344, H = +process.env.H || 756, DPR = +process.env.
   const info = await p.evaluate(async ({ W, H, DPR }) => {
     const { buildHomeWinter } = await import('/src/games/home/homeWinter.js'), { LOOK_SPOTS } = await import('/src/games/village/lookSpots.js'), THREE = await import('/node_modules/.vite/deps/three.js'); // 게임과 같은 짓기 (집 없이 마을만)
     const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true }); R.setPixelRatio(DPR); R.setSize(W, H, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
-    const t = performance.now(), v = await buildHomeWinter('2-C', 'day', () => true, { walk: true }), ms = performance.now() - t, cam = new THREE.PerspectiveCamera(55, W / H, 0.3, 900);
+    const t = performance.now(), v = await buildHomeWinter('2-C', 'day', () => true, { walk: true, ren: R }), ms = performance.now() - t, cam = new THREE.PerspectiveCamera(55, W / H, 0.3, 900);
     window.VS = { R, v, cam, LOOK_SPOTS }; return { build: Math.round(ms) };
   }, { W, H, DPR });
   console.log('짓는 시간', info.build + 'ms');
