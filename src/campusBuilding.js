@@ -199,7 +199,7 @@ function core(root, rnd, { x, z, w, d, h, lobby }) {
 }
 
 // 본관 전체. 반환: 전광판을 붙일 앞면 z 등
-export function buildMainHall(root, rnd) {
+export function buildMainHall(root, rnd, { leg = false } = {}) { // leg = 낮은 막대 동쪽 끝에 기둥 하나 더 (새 섬 시안, 사용자 요청 12/26)
   const A = { x0: -36, x1: 8, z0: -30, z1: -17, y0: 13, y1: 25, floors: 3, gardens: [[-26, -23.5, 8, 7], [-6, -23.5, 6, 7]] }; // 막대 ① (높게)
   const B = { x0: 0, x1: 40, z0: -25, z1: -14.5, y0: 8.5, y1: 18, floors: 3, gardens: [[20, -19.8, 9, 6]] }; // 막대 ② (조금 낮게, 앞쪽)
   glassBar(root, rnd, A);
@@ -207,5 +207,6 @@ export function buildMainHall(root, rnd) {
   core(root, rnd, { x: -4, z: -24, w: 7, d: 9, h: 13, lobby: true }); // 사진 1의 검은 돌 기둥
   core(root, rnd, { x: 13, z: -20, w: 6, d: 8, h: 8.5, lobby: false });
   core(root, rnd, { x: -32, z: -24, w: 4, d: 6, h: 13, lobby: false });
+  if (leg) core(root, rnd, { x: 34, z: -20, w: 5, d: 8, h: 8.5, lobby: false });
   return { frontA: A.z1 };
 }

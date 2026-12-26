@@ -43,6 +43,7 @@ export default defineConfig({
         entryMock: fileURLToPath(new URL('./entry-mock.html', import.meta.url)), // 🚪 접속 화면 새 디자인 시안: 광장용·집용 (docs/dev/entry.md)
         gachaMock: fileURLToPath(new URL('./gacha-mock.html', import.meta.url)), // 뽑기 화면 연습 페이지: 가챠샵 (docs/dev/gacha-shop.md)
         villageMock: fileURLToPath(new URL('./village-mock.html', import.meta.url)), // ❄️ 겨울 마을 1단계 시안 (docs/dev/village.md)
+        islandMock: fileURLToPath(new URL('./island-mock.html', import.meta.url)), // 🏝️ 새 광장 섬 배치 3안 시안 (docs/dev/plaza/redesign.md)
         homeMock: fileURLToPath(new URL('./home-mock.html', import.meta.url)), // 🏠 내 집 0단계 시안 (docs/dev/home.md)
         homeWalls: fileURLToPath(new URL('./home-walls-mock.html', import.meta.url)), // 🧱 내 집 벽 다 메우기 + 카메라 쪽 벽 3안 시안 (docs/dev/home.md 9장)
         memoMock: fileURLToPath(new URL('./memo-mock.html', import.meta.url)), // 📝 필기 노트 미니게임 0단계 시안 (docs/dev/memo.md)

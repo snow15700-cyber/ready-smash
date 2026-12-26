@@ -202,7 +202,7 @@ export const PLAZA = {
 };
 
 // 광장 탁구대 (가벼운 모양: 판·흰 선·네트·다리). 경기는 경기 화면(방장 배경)에서 하고, 광장 탁구대는 보기만
-function plazaTable(t, color) {
+export function plazaTable(t, color) {
   const g = new THREE.Group();
   g.position.set(t.x, 0, t.z);
   const L = T_HALF[0] * 2, W = T_HALF[1] * 2, Y = 0.76;
