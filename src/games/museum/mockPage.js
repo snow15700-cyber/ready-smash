@@ -7,7 +7,7 @@ import { makeCharacter } from '../../scene.js';
 import { stackHouse, yard } from './stackHouse.js';
 import { buildRoom1 } from './room1.js';
 import { openOld } from './oldGame.js';
-import { SITE } from './sites.js';
+import { MUSEUM as SITE } from '../../campusLayout.js';
 import ref1 from '../../../docs/dev/ref/museum/1-main.jpg'; import ref2 from '../../../docs/dev/ref/museum/2-entrance.jpg'; import ref3 from '../../../docs/dev/ref/museum/3-upper.jpg'; import ref4 from '../../../docs/dev/ref/museum/4-night.jpg'; import ref5 from '../../../docs/dev/ref/museum/5-room1.jpg';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), on = (k) => q.get(k) === '1';
@@ -26,11 +26,10 @@ const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 600), orbit = new OrbitContr
 const me = makeCharacter('#e0333c').group; let outside = null, house = null, job = null, room = null;
 
 async function loadOutside() { // 광장은 무거워서 바깥을 볼 때만
-  outside = new THREE.Group(); house = stackHouse(); const h = new THREE.Group(); h.add(house.group, yard()); h.position.set(SITE.x, 0, SITE.z); h.rotation.y = SITE.yaw; outside.add(h); scene.add(outside); if (noCampus) return;
-  const [{ buildCampus }, { fillProps }, { buildXmasLights }] = await Promise.all([import('../../campusBuild.js'), import('../../campusModels.js'), import('../../xmas/plazaDecor.js')]), { root } = buildCampus({ game: true }), holder = new THREE.Group();
-  for (const o of [...root.children]) if (SITE.clear(o)) o.removeFromParent();
-  const xl = root.getObjectByName('xmas-lights'); if (xl) { xl.removeFromParent(); root.add(buildXmasLights([], SITE.span)); }
-  await fillProps(root, holder); outside.add(root, holder);
+  outside = new THREE.Group(); scene.add(outside);
+  if (noCampus) { house = stackHouse(); const h = new THREE.Group(); h.add(house.group, yard()); h.position.set(SITE.x, 0, SITE.z); outside.add(h); return; }
+  const [{ buildCampus }, { fillProps }] = await Promise.all([import('../../campusBuild.js'), import('../../campusModels.js')]), { root, anim } = buildCampus({ game: true }), holder = new THREE.Group(); // 역사관은 광장에 들어 있음
+  house = { tick: (t) => anim.forEach((f) => f(t, null)) }; await fillProps(root, holder); outside.add(root, holder);
 }
 function light() {
   const inRoom = v === 'room', n = night && !inRoom; scene.background = new THREE.Color(inRoom ? '#dccdb2' : n ? '#4d5f96' : '#b5dcef');

@@ -62,6 +62,10 @@ const SPEC = {
   real: { outside: true, sides: [1], w: 0.52, h: 2.16, y: 0.12, z: 0.3, wall: 0.245, max: 1.75, pic: officePic, spill: 0xffd48a, // 마을 부동산 (shops.js realShop과 같은 크기·색)
     leaf: () => [box(1.04, 2.16, 0.08, 0x3f6fb5, -0.52, 1.08, 0), box(0.62, 0.72, 0.05, 0xffe2a0, -0.52, 1.56, 0.03), box(0.05, 0.72, 0.06, 0xffffff, -0.52, 1.56, 0.05), box(0.1, 0.1, 0.12, 0xf2c14e, -0.9, 1.03, 0.07)],
     jamb: () => [box(0.13, 2.36, 0.22, 0x8a5a34, -0.585, 1.28, 0.15), box(0.13, 2.36, 0.22, 0x8a5a34, 0.585, 1.28, 0.15), box(1.3, 0.12, 0.22, 0x8a5a34, 0, 2.4, 0.15)] },
+  // 🏛️ 역사관 주황 두 짝 문 (games/museum/stackHouse.js garage의 문과 같은 크기·색). 문 너머 = 노란 빛만
+  muse: { outside: true, step: 0.42, edge: 1.0, w: 0.79, h: 1.84, y: 0.42, z: 0.32, wall: 0.255, max: 1.7, pic: homePic, spill: 0xffd48a, spillY: 0.06,
+    leaf: (s) => [box(0.78, 1.84, 0.06, 0xcf5626, -s * 0.39, 0.92, 0), box(0.12, 1.84, 0.03, 0xe56a35, -s * 0.07, 0.92, 0.035), box(0.12, 1.84, 0.03, 0xe56a35, -s * 0.71, 0.92, 0.035), ...[[0.09, 0.18], [0.8, 0.13], [1.75, 0.17]].map(([y, h]) => box(0.78, h, 0.03, 0xe56a35, -s * 0.39, y, 0.035)), box(0.03, 0.82, 0.02, 0xe56a35, -s * 0.39, 1.26, 0.05), box(0.05, 0.3, 0.06, 0xd9b46a, -s * 0.69, 0.88, 0.075)], pane: [0.54, 0.82, 1.26], glass: 0xffd58c, clear: 0.9,
+    jamb: () => [box(0.14, 1.98, 0.22, 0xe56a35, -0.87, 1.36, 0.17), box(0.14, 1.98, 0.22, 0xe56a35, 0.87, 1.36, 0.17), box(1.88, 0.14, 0.22, 0xe56a35, 0, 2.36, 0.17)] },
   isleReal: { outside: true, sides: [1], w: 0.445, h: 2.12, y: 0, z: 0.18, wall: 0.14, max: 1.75, pic: officePic, spill: 0xffd48a, spillY: -0.26, toon: true, // 섬 부동산 (homeBuild.js wall의 문)
     leaf: () => [box(0.89, 2.12, 0.07, 0x8fbcd8, -0.445, 1.06, 0), box(0.59, 0.62, 0.02, 0x86b2ce, -0.445, 0.55, 0.045), box(0.59, 0.62, 0.02, 0x86b2ce, -0.445, 1.45, 0.045), box(0.09, 0.09, 0.09, 0xf2c14e, -0.76, 1, 0.07)] },
   isleFurn: { outside: true, bell: true, w: 0.6, h: 2.15, y: 0, z: 0.14, wall: 0.1, max: 1.7, pic: shopPic, spill: 0xffd48a, spillY: -0.14, toon: true, // 섬 가구점 유리 문 두 짝 (plazaBuildings.js)

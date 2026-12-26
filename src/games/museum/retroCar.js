@@ -6,7 +6,7 @@ export function retroCar() {
   const g = new THREE.Group(), paint = M(0xee7b2d, { roughness: 0.38, metalness: 0.08 }), chrome = M(0xc9ccd0, { roughness: 0.3, metalness: 0.45 }), dark = M(0x3a2c28), tire = M(0x2b2b30), seat = M(0x6b4430);
   const Z = 1.98, W = 0.82;
   const top = (z) => { const t = z / Z; return 0.93 - 0.17 * Math.max(0, -t) ** 2.2 - 0.13 * Math.max(0, t) ** 2.4; };
-  const body = new THREE.Mesh(mold(new THREE.BoxGeometry(2, 2, 2, 20, 12, 40), (v) => { // 긴 비누 모양: 앞뒤·모서리를 둥글게
+  const body = new THREE.Mesh(mold(new THREE.BoxGeometry(2, 2, 2, 12, 8, 26), (v) => { // 긴 비누 모양: 앞뒤·모서리를 둥글게
     const t = v.z, ax = Math.abs(v.x), end = (1 - Math.abs(t) ** 5) ** 0.32, sq = 1 / (ax ** 5 + Math.abs(v.y) ** 5 || 1) ** 0.2, k = Math.max(ax, Math.abs(v.y)) * sq;
     const hw = W * (0.8 + 0.2 * end) * (1 - 0.05 * t * t), hi = top(t * Z), lo = 0.27 + 0.1 * Math.abs(t) ** 6, mid = (hi + lo) / 2, hh = ((hi - lo) / 2) * (0.52 + 0.48 * end);
     v.set(v.x * k * hw, mid + v.y * k * hh, t * Z);

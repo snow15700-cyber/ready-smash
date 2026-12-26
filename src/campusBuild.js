@@ -8,7 +8,7 @@ import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
 import { buildIsland } from './campusIsland.js';
-import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, PITCH, PITCH_TREES, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
+import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, inMuseumYard, LAWNS, MUSEUM, PARKING, PATHS, PITCH, PITCH_TREES, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
 import { trailMesh } from './campusTrail.js';
 import { buildPitch } from './campusPitch.js';
 import { buildUnder } from './campusUnder.js';
@@ -16,6 +16,7 @@ import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { stackHouse, yard } from './games/museum/stackHouse.js';
 import { buildXmasLights } from './xmas/plazaDecor.js';
 import { buildXmasTree } from './xmas/tree.js';
 import { buildXmasCozy } from './xmas/cozy.js';
@@ -172,6 +173,7 @@ export function buildCampus({ game = false } = {}) {
   place(photoZone(), SPOTS.photo);
   place(foodTruck(), SPOTS.truck);
   place(vending(), SPOTS.vending);
+  { const h = stackHouse({ bake: false }); h.group.add(yard({ bake: false })); place(h.group, MUSEUM); anim.push(h.tick); } // 🏛️ 역사관 (docs/dev/museum.md)
   place(deck(DECK.z1 - DECK.z0), SPOTS.deck); // 광장 끝 ~ 절벽 끝 (낚시 12장)
   root.add(buildParkingLot()); // 🚗 2층 주차 빌딩 — '09시까지 출근하세요' 입구 (docs/dev/commute.md 3장)
   const pier = buildPierArea(anim), shore = pier.userData.shore; delete pier.userData.shore;
@@ -180,10 +182,11 @@ export function buildCampus({ game = false } = {}) {
   // 가장자리 가로등·벤치·소나무
   const moved = [...PITCH_TREES];
   for (const sx of [-1, 1]) {
-    for (const z of [-6, 6, 18, 30]) { const l = lamp(); l.position.set(sx * 22.3, 0, z); l.rotation.y = sx > 0 ? Math.PI : 0; root.add(l); }
+    for (const z of [-6, 6, 18, 30]) { if (inMuseumYard(sx * 22.3, z)) continue; const l = lamp(); l.position.set(sx * 22.3, 0, z); l.rotation.y = sx > 0 ? Math.PI : 0; root.add(l); }
     for (const z of [9, 20]) { const b = bench(); b.position.set(sx * 21.6, 0, z); b.rotation.y = sx * Math.PI / 2; root.add(b); } // 양쪽 다 광장 쪽을 봄 (11/28 사용자 — 전엔 서쪽 줄이 바깥을 봄)
     for (let i = 0; i < 8; i++) {
       const t = tree(0.9 + rnd() * 0.5); t.position.set(sx * (24.5 + rnd() * 2), 0, -8 + i * 5.2 + rnd());
+      if (inMuseumYard(t.position.x - 1.2, t.position.z)) continue; // 🏛️ 역사관 자리
       if (sx < 0 && Math.abs(t.position.z - PARKING.z) < PARKING.w / 2 + 1.5) continue; // 🚗 주차장 자리(서쪽 밖)는 비움 (commute.md 3장) — rnd는 그대로 불러서 다른 나무 자리 안 바뀜
       if (sx < 0 && t.position.z < PITCH.z1 && moved.length) { const [x, z] = moved.shift(); t.position.set(x, 0, z); } // ⚽ 축구장 안에 서게 되는 나무는 밖으로
       root.add(t);

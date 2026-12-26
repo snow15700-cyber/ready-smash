@@ -39,11 +39,9 @@ const DEFAULT_SPANS = [
   [[FOUNTAIN_POSTS[1][0], 3.9, FOUNTAIN_POSTS[1][1]], [FOUNTAIN_POSTS[2][0], 3.9, FOUNTAIN_POSTS[2][1]], 0.58],
   [[FOUNTAIN_POSTS[2][0], 3.9, FOUNTAIN_POSTS[2][1]], [FOUNTAIN_POSTS[3][0], 3.9, FOUNTAIN_POSTS[3][1]], 0.58],
   [[FOUNTAIN_POSTS[3][0], 3.9, FOUNTAIN_POSTS[3][1]], [FOUNTAIN_POSTS[0][0], 3.9, FOUNTAIN_POSTS[0][1]], 0.58],
-  // 동쪽 쉼터(시계탑·푸드트럭) & 동쪽 가로등 사이
-  [[22.3, 4.0, -6], [22.3, 4.0, 6], 0.85],
+  // 동쪽 쉼터(시계탑·푸드트럭) & 동쪽 가로등 사이 (🏛️ 역사관 위를 지나던 두 줄은 뺌)
   [[22.3, 4.0, 6], [22.3, 4.0, 18], 0.85],
   [[22.3, 4.0, 18], [22.3, 4.0, 30], 0.85],
-  [[15.2, 4.2, -5.2], [22.3, 4.0, -6], 0.65],
   [[15.2, 4.2, -5.2], [18.4, 3.85, 2.2], 0.65],
   [[18.4, 3.85, 2.2], [22.3, 4.0, 6], 0.55],
   // 서쪽 가로등 사이
@@ -69,13 +67,13 @@ function catenaryPoint(a, b, sag, t, out) {
 }
 
 // ───── 야간 줄전구 (스트링 라이트) ─────
-export function buildXmasLights(extraSpans = [], skip = null) { // skip(시작, 끝) = 뺄 구간 (건물이 들어선 자리)
+export function buildXmasLights(extraSpans = []) {
   const root = new THREE.Group();
   root.name = 'xmas-lights';
   root.userData.noCast = true;
   root.userData.noBake = true;
 
-  const spans = [...DEFAULT_SPANS, ...extraSpans].filter(([a, b]) => !skip?.(a, b));
+  const spans = [...DEFAULT_SPANS, ...extraSpans];
   const wirePos = [];
   const buckets = [[], [], []]; // 색별 전구 위치
   const haloPos = [];

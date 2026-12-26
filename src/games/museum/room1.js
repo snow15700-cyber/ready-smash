@@ -8,6 +8,22 @@ import { bakeWithMoving } from '../fishing/friendBake.js';
 const UI = "'Pretendard Variable', Pretendard, sans-serif", TITLE = "'Gowun Batang', serif";
 const WALL = 0x48688c, CREAM = 0xe9dfcf, WOOD = 0x9a5f38, X = 6, Z0 = -4, Z1 = 4, HT = 3.7;
 const glowM = (c, i = 1) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i });
+// 걷기 막기 · 들어오는 곳 · 가까이 보는 전시물 (at = 서는 곳, r = 이 안이면 E, cam = 카메라 [자리, 보는 곳], hit = 누르는 상자 [x0,x1,y0,y1,z0,z1])
+export const ROOM1 = {
+  title: '첫 번째 방, 09시의 시작', half: [X, Z1], blocks: [{ x: 0, z: 0.35, r: 2.75 }, { x0: 4.45, x1: 6, z0: -3.1, z1: -0.45 }, { x: 4.15, z: -1.62, r: 0.36 }],
+  enter: [[-6.5, 2.05], [-4.5, 2.05]],
+  spots: [
+    { id: 'old', act: '첫날의 09시 켜기', at: [3.45, -1.75], r: 1.0, pin: [5.0, 2.25, -1.8], hit: [4.4, 6, 0, 1.9, -3, -0.5] },
+    { id: 'letter', act: '가까이 보기', at: [-4.7, -1.45], r: 1.15, pin: [-5.9, 1.6, -1.45], cam: [[-2.7, 2.0, -1.45], [-6, 1.72, -1.45]], hit: [-6, -5.8, 1.1, 3.1, -2.9, 0], t: '베타 테스트 날의 인사말', d: '게임을 처음 나눠 줄 때 만든 사람들이 함께 적은 글이에요.' },
+    { id: 'rain', act: '가까이 보기', at: [-3.55, -3.0], r: 0.95, pin: [-3.55, 1.35, -3.9], cam: [[-3.55, 1.85, -1.05], [-3.55, 1.5, -4.2]], hit: [-4.8, -2.3, 0.9, 2.8, -4.1, -3.8], t: '출근길', d: '비 오는 도심을 달리는 첫 번째 코스예요. 셋 중에 가장 쉬워요.' },
+    { id: 'sunset', act: '가까이 보기', at: [0, -3.2], r: 0.95, pin: [0, 1.35, -3.9], cam: [[0, 1.85, -1.05], [0, 1.5, -4.2]], hit: [-1.25, 1.25, 0.9, 2.8, -4.1, -3.8], t: '퇴근길', d: '노을 진 도시를 달리는 두 번째 코스예요.' },
+    { id: 'picnic', act: '가까이 보기', at: [3.55, -3.35], r: 0.8, pin: [3.55, 1.35, -3.9], cam: [[3.55, 1.85, -1.05], [3.55, 1.5, -4.2]], hit: [2.3, 4.8, 0.9, 2.8, -4.1, -3.8], t: '소풍길', d: '강과 산을 따라가는 세 번째 코스예요. 셋 중에 가장 어려워요.' },
+    { id: 'size', act: '가까이 보기', at: [4.9, 0.45], r: 0.8, pin: [5.9, 1.6, 0.35], cam: [[3.7, 2.0, 0.35], [6, 1.75, 0.35]], hit: [5.8, 6, 1.3, 2.8, -0.2, 0.9], t: '첫날의 크기', d: '파일 하나로 시작해서, 8일 동안 39번 새로 올렸어요.' },
+    { id: 'car', act: '가까이 보기', at: [0, 3.55], r: 1.3, pin: [0, 1.5, 1.6], cam: [[0.4, 2.0, 5.3], [0, 0.95, 0.35]], hit: [-1.3, 1.3, 0.3, 1.6, -0.9, 1.6], t: '그때 그 차', d: '첫날의 09시에서 달리던 차예요.' },
+    { id: 'next', act: '두 번째 방으로', at: [5.2, 2.05], r: 0.95, pin: [5.9, 2.35, 2.05], hit: [5.8, 6.2, 0, 2.6, 1.3, 2.8] },
+    { id: 'out', act: '광장으로 나가기', at: [-5.2, 2.05], r: 0.95, pin: [-5.9, 2.35, 2.05], hit: [-6.2, -5.8, 0, 2.6, 1.3, 2.8] },
+  ],
+};
 const lines = (c, list, x, y0, align = 'left') => { let y = y0; c.textAlign = align; c.textBaseline = 'alphabetic'; for (const [t, px, col = '#3a2c3f', font = UI, w = 600] of list) { y += px * 1.45; if (t) { c.font = `${w} ${px}px ${font}`; c.fillStyle = col; c.fillText(t, x, y); } } };
 const paper = (p, w, h, x, y, z, list, o = {}) => board(p, w, h, x, y, z, (c, W, H) => { c.fillStyle = o.bg || '#fff8e8'; c.fillRect(0, 0, W, H); lines(c, list, o.center ? W / 2 : W * 0.075, o.y0 ?? 20, o.center ? 'center' : 'left'); }, { px: o.px || 1024 });
 
@@ -43,7 +59,7 @@ function diorama(p, x, kind) {
 }
 const NAMES = { rain: ['출근길', '비 오는 도심, 쉬움'], sunset: ['퇴근길', '노을 진 도시, 중간'], picnic: ['소풍길', '강과 산, 어려움'] };
 
-export function buildRoom1() {
+export function buildRoom1({ front = false } = {}) {
   const g = new THREE.Group(), tick = [], cr = M(CREAM), wl = M(WALL), brass = M(0xc99a4b, { metalness: 0.45, roughness: 0.35 });
   // 바닥: 긴 나무판
   const R = seeded(911), wd = [M(0xa9683c), M(0xb27144), M(0xa06138), M(0xb87848)]; box(g, 12.7, 0.22, 8.5, M(0xd9cdb9), 0, -0.17, 0.1, 0.03);
@@ -80,6 +96,8 @@ export function buildRoom1() {
   const dl = group(desk, -0.92, 0.975, -0.2), gm = M(0x7e828a, { metalness: 0.3 }); cyl(dl, 0.15, 0.17, 0.05, gm, 0, 0.025, 0, 20); rod(dl, [0, 0.04, 0], [-0.1, 0.42, 0], 0.02, gm); rod(dl, [-0.1, 0.42, 0], [0.16, 0.72, 0.06], 0.02, gm); const dh = group(dl, 0.22, 0.69, 0.08); dh.rotation.z = 0.7; cyl(dh, 0.06, 0.16, 0.2, gm, 0, 0, 0, 18); sphere(dh, 0.09, glowM(0xffedb8, 1.5), 0, -0.09, 0, 12);
   box(desk, 0.36, 0.05, 0.27, M(0xb9622f), 0.86, 1.0, 0.28, 0.01).rotation.y = 0.2; cyl(desk, 0.07, 0.06, 0.18, M(0x8f5530), 1.0, 1.06, -0.25, 14); for (const [a, c] of [[-0.03, 0xe0453a], [0.02, 0xf3c64b], [0.04, 0x2c6cb0]]) rod(desk, [1.0 + a, 1.1, -0.25], [1.0 + a * 2.4, 1.36, -0.25 + a], 0.012, M(c), 6);
   const ch = group(desk, 0.05, 0, 1.05, 0.25); box(ch, 0.56, 0.07, 0.54, dw, 0, 0.52, 0, 0.03); for (const a of [-0.23, 0.23]) for (const b of [-0.22, 0.22]) box(ch, 0.065, b > 0 ? 1.18 : 0.52, 0.065, dd, a, b > 0 ? 0.59 : 0.26, b, 0.015); for (const y of [0.78, 0.95, 1.12]) box(ch, 0.46, 0.09, 0.04, dw, 0, y, 0.22, 0.015);
+  // 앞벽 (걸어 다닐 때만 — 카메라가 밖에 있으면 안 그림)
+  const F = front ? group(g, 0, 0, Z1, Math.PI) : null; if (F) { box(F, 12.4, HT, 0.24, wl, 0, HT / 2, -0.12); wainscot(F, -X, X); cornice(F, 12); }
   // 바닥 도로: 입구 → 첫 차 → 다음 방 (살짝 굽음) + 날짜 판
   const road = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), N = 40, edge = (o0) => Array.from({ length: N + 1 }, (_, i) => { const p = c.getPointAt(i / N), t = c.getTangentAt(i / N); return [p.x - t.z * o0, p.z + t.x * o0]; }), strip = (a, b, m, y) => slab(g, [...edge(a), ...edge(b).reverse()], 0.02, m, y); strip(-0.66, 0.66, M(0x5a5a62), 0.005); for (const s of [-1, 1]) strip(s * 0.54, s * 0.59, M(0xf1ebdf), 0.012); const n = Math.floor(c.getLength() / 0.75); for (let i = 0; i < n; i++) { const p = c.getPointAt((i + 0.5) / n), t = c.getTangentAt((i + 0.5) / n), d = box(g, 0.36, 0.02, 0.055, M(0xf3c64b), p.x, 0.028, p.z); d.rotation.y = -Math.atan2(t.z, t.x); } };
   road([[-6.6, 2.05], [-4.8, 2.05], [-3.2, 1.7], [-1.2, 1.25]]); road([[1.2, 1.25], [3.2, 1.7], [4.8, 2.05], [6.5, 2.05]]);
@@ -91,10 +109,10 @@ export function buildRoom1() {
   const gp = M(0x6f7078, { metalness: 0.25 }), stand = (x, z) => { const q = group(g, x, 0, z); cyl(q, 0.17, 0.2, 0.06, gp, 0, 0.03, 0, 20); cyl(q, 0.045, 0.045, 0.86, gp, 0, 0.46, 0, 12); cyl(q, 0.065, 0.065, 0.06, gp, 0, 0.84, 0, 14); sphere(q, 0.07, gp, 0, 0.93, 0, 12); }, rope = (a, b) => tube(g, [0, 0.25, 0.5, 0.75, 1].map((k) => [a[0] + (b[0] - a[0]) * k, 0.84 - 1.0 * k * (1 - k), a[1] + (b[1] - a[1]) * k]), 0.035, M(0xb8482f), 20);
   const S = [[-1.25, 2.72], [-2.45, 1.95], [-2.55, -0.55], [-1.35, -1.55], [1.35, -1.55], [2.55, -0.55], [2.45, 1.95], [1.25, 2.72]]; for (const s of S) stand(...s); for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7]]) rope(S[a], S[b]);
   // 방 이름 (열린 천장 위 뒷벽 턱에 세움)
-  const nm = group(g, 0, HT + 0.42, Z0 + 0.02); box(nm, 4.3, 0.78, 0.12, M(WOOD), 0, 0, 0, 0.04); paper(nm, 4.14, 0.64, 0, 0, 0.065, [['첫 번째 방, 09시의 시작', 98, '#fff3dc', TITLE, 700]], { center: true, y0: -36, bg: '#35506f' });
+  if (!front) { const nm = group(g, 0, HT + 0.42, Z0 + 0.02); box(nm, 4.3, 0.78, 0.12, M(WOOD), 0, 0, 0, 0.04); paper(nm, 4.14, 0.64, 0, 0, 0.065, [['첫 번째 방, 09시의 시작', 98, '#fff3dc', TITLE, 700]], { center: true, y0: -36, bg: '#35506f' }); } // 걸어 다닐 때는 화면 왼쪽 위에 방 이름이 있어 뺌
   // 등 (이 방만의 따뜻한 빛)
   for (const x of cx) { const s = new THREE.SpotLight(0xffe2b0, 14, 6, 0.62, 0.7, 1.6); s.position.set(x, 3.5, Z0 + 1.7); s.target.position.set(x, 1.9, Z0 - 0.3); g.add(s, s.target); }
   for (const [x, y, z, i] of [[4.9, 1.75, -2.4, 3], [5.4, 1.4, 2.05, 5], [-5.3, 2.7, -1.45, 3]]) { const p = new THREE.PointLight(0xffd79a, i, 4.5, 1.8); p.position.set(x, y, z); g.add(p); }
-  bakeWithMoving(g, new Set([spin, desk])); // 도는 받침·누르는 책상은 자기 안에서만 합침
-  return { group: g, tick: (t) => tick.forEach((f) => f(t)), clicks: desk };
+  bakeWithMoving(g, new Set([spin, desk, B, L, Q, F].filter(Boolean))); // 도는 받침·누르는 책상은 자기 안에서만 합침
+  return { group: g, tick: (t) => tick.forEach((f) => f(t)), clicks: desk, walls: [[B, 0, Z0, 0, 1], [L, -X, 0, 1, 0], [Q, X, 0, -1, 0], ...(F ? [[F, 0, Z1, 0, -1]] : [])] }; // walls = [묶음, 벽 위의 점 x·z, 안쪽 방향 x·z]
 }
