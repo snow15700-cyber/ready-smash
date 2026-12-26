@@ -66,3 +66,8 @@ Interior of a cozy small museum room, same dollhouse-style room as the attached 
 | 3 2층과 3층 | `3-upper.jpg` | 네트 난간·공 창·전구·연기 |
 | 4 밤 | `4-night.jpg` | 켜지는 곳 |
 | 5 첫 번째 방 | `5-room1.jpg` | 1번 방의 기준 |
+| 6 두 번째 방 | `6-room2.jpg` | 벽돌 벽·빨간 커튼 속 유리 상자·체육관 바닥 |
+| 7 세 번째 방 | `7-room3.jpg` | 둥근 옛 광장 모형, 메뉴 문에서 이어지는 돌길 |
+| 8 네 번째 방 | `8-room4.jpg` | 바다와 눈이 반씩 만나는 바닥 |
+| 9 다섯 번째 방 | `9-room5.jpg` | 선반과 상자 속 픽셀 검, 버린 물건들 |
+| 10 마지막 방 | `10-room6.jpg` | 큰 둥근 마을 모형과 구경하는 사람들 |
