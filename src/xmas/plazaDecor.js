@@ -69,13 +69,13 @@ function catenaryPoint(a, b, sag, t, out) {
 }
 
 // ───── 야간 줄전구 (스트링 라이트) ─────
-export function buildXmasLights(extraSpans = []) {
+export function buildXmasLights(extraSpans = [], skip = null) { // skip(시작, 끝) = 뺄 구간 (건물이 들어선 자리)
   const root = new THREE.Group();
   root.name = 'xmas-lights';
   root.userData.noCast = true;
   root.userData.noBake = true;
 
-  const spans = [...DEFAULT_SPANS, ...extraSpans];
+  const spans = [...DEFAULT_SPANS, ...extraSpans].filter(([a, b]) => !skip?.(a, b));
   const wirePos = [];
   const buckets = [[], [], []]; // 색별 전구 위치
   const haloPos = [];

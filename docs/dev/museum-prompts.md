@@ -32,4 +32,8 @@ Interior of a cozy small museum room about the beginning of a driving game, seen
 ## 고른 그림
 | 컷 | 파일 | 고른 까닭 |
 |---|---|---|
-| (아직) | | |
+| 1 건물 전체 | `1-main.jpg` | 사용자가 뽑은 그림(12/26). 건물의 기준 |
+| 2 1층 입구 | `2-entrance.jpg` | 차고 속·돌계단·화분·신호등 |
+| 3 2층과 3층 | `3-upper.jpg` | 네트 난간·공 창·전구·연기 |
+| 4 밤 | `4-night.jpg` | 켜지는 곳 |
+| 5 첫 번째 방 | `5-room1.jpg` | 1번 방의 기준 |
