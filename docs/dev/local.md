@@ -1,6 +1,6 @@
 # 🖥️ 내 PC에서 게임 켜기 (12/26 사용자 확정: 내 PC에 게임 폴더, 윈도우)
 
-왜: Vercel 하루 배포 한도와 상관없이 바로 확인하고, **진짜 그래픽카드로 렉을 재려고**(최적화). PC 화면·최적화 = 로컬, 휴대폰·여럿이 하는 것 = 미리보기 주소.
+왜: Vercel 하루 배포 한도와 상관없이 바로 확인하고, **진짜 그래픽카드로 렉을 재려고**(최적화). `test`는 이제 Vercel에 안 올라감(12/26 사용자, `vercel.json` `test: false`). 휴대폰·여럿이 하는 것을 봐야 하면 그때 다시 `true`로 바꿔 미리보기 주소를 씀.
 
 ## 처음 한 번
 1. **Node.js** 설치: https://nodejs.org/ko/download 의 윈도우 설치 프로그램(LTS). 계속 '다음'.
@@ -12,7 +12,7 @@
 ## 그다음부터
 - 새 버전: 검은 창 닫기 → GitHub Desktop에서 **Fetch origin → Pull origin** → `게임 켜기`.
 - 끄기: 검은 창 닫기.
-- 렉 재기: `http://localhost:5300/?fps=1` (`optimization.md` 9장) → [복사]해서 Claude에게.
+- 렉 재기: `http://localhost:5300/?fps=1` (`optimization.md` 9장) → [복사]해서 Claude에게. ⚠️ 이 주소는 화질 단계를 0부터 새로 정하니, 재기 전에 광장을 1분쯤 걸어 단계가 자리 잡게.
 - 고치기 전과 비교: GitHub Desktop의 History에서 그 버전을 오른쪽 클릭 → Checkout commit → `게임 켜기`. 끝나면 Current branch를 `test`로 되돌리기. (이 파일이 생긴 12/26 뒤 버전만)
 
 ## 어떻게 도는지

@@ -80,10 +80,10 @@
 - `src/account.js` 서버 호출 · `src/items.js`·`paddles.js`·`outfits.js`·`balls.js`·`tables.js`·`arenas.js` 아이템 · `src/plazaView.js`·`campusBuild.js`·`plaza*.js` 광장 3D · `src/games/<게임>/` 낚시·고양이·대어잡이·내 집·겨울 마을·필기 노트·09시 · `supabase/NN_*.sql` 서버.
 
 ## 배포 (사용자 확정)
-- 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
+- 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). 사용자는 **자기 PC로 받아서**(GitHub Desktop → `게임 켜기.bat`, `docs/dev/local.md`) 테스트.
 - **`main`에는 사용자가 그 대화에서 직접 요청할 때만 Claude가 올린다**(12/23 사용자 확정). 요청이 없으면 `test`까지만. 문서에 적힌 'main에 올림(사용자 요청)'은 지난 기록일 뿐 허락이 아님.
 - 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
-- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). 미리보기 주소는 `test` 브랜치만 생김(Vercel 무료 하루 100번 한도 — 한도 중 push는 나중에 저절로 배포 안 됨).
+- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`는 Vercel에 안 올라감**(12/26 사용자 '업로드 안 해도 돼', `vercel.json`의 `test: false`). 휴대폰·여럿이 볼 때 필요하면 사용자에게 묻고 `true`로(무료 하루 100번 한도).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령

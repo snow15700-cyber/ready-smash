@@ -61,7 +61,7 @@ export function bubble() {
 export function createCrowd(scene, makeCharacter) {
   const root = new THREE.Group();
   root.visible = false;
-  scene.add(root);
+  root.name = 'crowd'; scene.add(root);
   const figs = new Map(); // id → { c, bub, slot, team, jumpT, bubT, phase }  (set에 오는 명단은 먼저 온 순서)
   let last = 0, shown = true, firstPerson = false; // shown: 경기 화면에서만 관중석을 보인다 (대기실 무대엔 안 세움 — 사용자 확정: 대기실은 관중 수만)
   // 몰입 연출(랠리가 길어지면 배경이 어두워짐)에 관중도 같이 어두워지게: 몸·탁구채·이름표·말풍선·빛 고리 전부.

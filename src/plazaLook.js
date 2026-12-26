@@ -11,7 +11,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
 import { ISLAND } from './campusLayout.js';
 import { PIER } from './campusLayout.js';
-import { hold } from './perfProbe.js';
+import { PERF_ON, hold } from './perfProbe.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
@@ -20,7 +20,7 @@ const STEP_KEY = 'smash-lite-step'; // 느려서 몇 단계까지 가볍게 했�
 const lq = new URLSearchParams(location.search).get('lite');
 const LITE_FORCED = lq != null && /^[0-4]$/.test(lq); // ?lite=0~4 로 고정 (시험용, 이때는 저절로 안 내려감)
 let saved = 0;
-if (lq === '0') try { localStorage.removeItem(STEP_KEY); localStorage.removeItem(LITE_KEY); } catch {} // ?lite=0 = 기억 지우기 (다음부터 처음 모습에서 다시 잼)
+if (lq === '0' && !PERF_ON) try { localStorage.removeItem(STEP_KEY); localStorage.removeItem(LITE_KEY); } catch {} // ?lite=0 = 기억 지우기 (다음부터 처음 모습에서 다시 잼). 렉 찾기 판(?fps=1)과 같이 쓰면 안 지움 — 고사양으로 재고 나서 원래 단계로 돌아가게
 try { saved = Math.min(4, Math.max(0, parseInt(localStorage.getItem(STEP_KEY), 10) || (localStorage.getItem(LITE_KEY) === '1' ? 1 : 0))); } catch {}
 // 가볍게 단계 (12/15 재설계): 0 처음(DPR≤1.5 · 그림자 2048 · C) · 1 그림자 1024 · 2 선명도 0.8배(≤1.2) · 3 분위기 B + 선명도 1 · 4 그림자 512 + 선명도 1
 export const lite = { step: LITE_FORCED ? +lq : saved };

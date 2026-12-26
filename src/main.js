@@ -312,7 +312,7 @@ function loop() {
   photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
   plap('사진·낚시 화면 글자', pt);
-  if (perf) perf.frame(now, inPlaza);
+  if (perf) perf.frame(now, game ? (waveMoving() || intro ? 'start' : $('result').classList.contains('hidden') && match?.phase !== 'over' ? 'match' : 'over') : inPlaza ? 'plaza' : 'etc', game);
   glassGuard(now);
   requestAnimationFrame(loop);
 }
