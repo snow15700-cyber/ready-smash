@@ -1,5 +1,5 @@
 // 🎣 낚시 아이템 18개 목록 (docs/dev/fishing/items.md 3·4장) — 이름·등급·설명·해금 조건은 여기 한곳. 3D 모양은 rods.js·bobs.js, 작은 그림은 src/thumbs/gear/<id>.webp(npm run thumbs -- --gear)
-// 해금 = 살 수 있게 되는 것(공짜로 주지 않음, 사용자 확정 12/26). fish = 낚은 물고기 누적 마릿수 · ach = 업적 하나
+// 해금 = 살 수 있게 되는 것(공짜로 주지 않음, 사용자 확정 12/26). fish = 낚은 물고기 누적 마릿수 · combo = 물고기 한 마리의 줄다리기에서 Perfect 연속 · ach = 업적 하나
 // need = 그 업적보다 더 많이 해야 하는 조건 글자 (있으면 업적을 깼다고 해금은 아님 — 서버가 따로 셈, 아직 없음)
 const G = (id, name, grade, desc, unlock) => ({ id, slot: id.slice(0, 3), name, grade, desc, unlock });
 export const GEAR = [
@@ -8,7 +8,7 @@ export const GEAR = [
   G('rod_broom', '마당 빗자루', 'rare', '당기면 솔이 부스스 벌어져요.', { ach: 'junk_all' }),
   G('rod_skewer', '탁구채 꼬치', 'rare', '박자를 맞추면 탁구채가 아래부터 하나씩 빙글 돌아요.', { ach: 'perf500' }),
   G('rod_bamboo', '대나무', 'rare', '박자를 맞추면 잎이 팔랑팔랑 떨어져요.', { ach: 'fish10' }),
-  G('rod_guitar', '일렉기타', 'legend', '박자를 맞추면 줄이 빛나고 음표가 튀어나와요.', { ach: 'fish_perf10', need: '챔질 Perfect 15번 연속' }),
+  G('rod_guitar', '일렉기타', 'legend', '박자를 맞추면 줄이 빛나고 음표가 튀어나와요.', { combo: 15 }),
   G('rod_eq', '이퀄라이저', 'legend', '불빛 8칸이 박자마다 솟고, 연속으로 맞출수록 높이 머물러요.', { ach: 'cm_neon_lap' }),
   G('rod_galaxy', '은하수', 'legend', '대 속에 별이 흐르고, 박자를 맞추면 별똥별이 끝까지 달려가요.', { fish: 800 }),
   G('rod_coral', '용왕의 산호', 'legend', '물방울이 떠다니고, 박자를 맞추면 소용돌이쳐 올라가요.', { ach: 'fish_all' }),
