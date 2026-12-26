@@ -70,6 +70,7 @@ export function createFishing(opt) {
     extra = scene.children.filter((o) => !had.has(o)); // 다음에 바꿀 때 치울 것 (찌 · 효과)
   }
   setGear(opt.gear);
+  const seaNow = (x, z) => seaHeight(x, z, S.now);
   const instOn = () => (inst && TUNE.rodSnd ? inst : null), gfx = () => (TUNE.rodFx ? rodFx : null);
   const makeSong = (...a) => Object.assign(newSong(...a), { inst: instOn() });
   const root = () => (S.R?.song ? rootAt(S.R.song, Math.floor((nowS() - S.R.base - S.R.t0) / S.R.spb)) : S.B ? rootAt(S.B.song, Math.floor((nowS() - S.B.base) / S.B.spb)) : 45); // 지금 화음의 근음
@@ -746,7 +747,7 @@ export function createFishing(opt) {
       line.set(tipW, to, sag, S.mode === 'fight' ? S.rodKick * 0.04 : 0, S.now);
     }
 
-    rodFx?.tick(S.now, rdt, { from: tipW, to: showLine ? lineTo : tipW, sag, fish: S.model?.position, yaw: dir(), landing: S.mode === 'land' });
+    rodFx?.tick(S.now, rdt, { from: tipW, to: showLine ? lineTo : tipW, sag, fish: S.model?.position, yaw: dir(), landing: S.mode === 'land', sea: seaNow });
     fx.update(dt);
     S.camK += ((S.mode === 'fight' ? S.stage : 0) - S.camK) * Math.min(1, rdt * (S.mode === 'fight' ? 4 : 2.5)); // 단계 카메라(확대·기울기): 잡으면 천천히 돌아옴
     S.shake = Math.max(0, S.shake - rdt * 30);

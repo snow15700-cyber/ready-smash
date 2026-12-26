@@ -174,9 +174,9 @@ const BUILD = {
     k.add(taper(yT, 2.5, 0.021, 0.006, 10, 10), (x, y) => mix(0xe9d8f2, 0xffe3d2, (y - yT) / 0.9), { rough: 0.1, glow: 0.22, smooth: 1 });
     reel(k, 0.046, { side: 0xb7b3b1, spool: 0xffc6a8, glow: 0.3 }); guides(k, (y) => (y < yT ? r(y) : 0.02 - (y - yT) * 0.014), { line: 0xffe0cc, ys: [1.01, 1.57, 2.05, 2.48], fromR: 0.05 });
     k.aura = 0xff7ab0;
-    let lv = 1.5;
-    return { tick: (t, dt, s) => { // 평소엔 낮게 까딱, 박자·맞춤에 솟고 달아오를수록(heat) 높이 머묾
-      const want = 1.6 + s.heat * 1.5 + s.pulse * 1.4 + s.kick * (3.2 + s.heat * 0.4) + Math.sin(t * 5.1) * 0.7 + Math.sin(t * 7.7) * 0.5; lv += (want - lv) * Math.min(1, dt * (want > lv ? 22 : 7));
+    let lv = 1.5, off = 0;
+    return { miss: () => { off = 0.55; }, tick: (t, dt, s) => { // 평소엔 낮게 까딱, 박자·맞춤에 솟고 달아오를수록(heat) 높이 머묾
+      off = Math.max(0, off - dt); const want = off > 0 ? -1 : 1.6 + s.charge * 6 + s.heat * 1.5 + s.pulse * 1.4 + s.kick * (3.2 + s.heat * 0.4) + Math.sin(t * 5.1) * 0.7 + Math.sin(t * 7.7) * 0.5; lv += (want - lv) * Math.min(1, dt * (want > lv ? 22 : 7));
       for (let i = 0; i < 8; i++) k.ch[2 + i] = 0.13 + Math.max(0, Math.min(1, lv - i)) * 0.95;
       k.glow(0.16 + Math.min(1, lv / 8) * 0.5, s.heat > 2.4 ? 0xffd23a : s.heat > 1.4 ? 0xff6fb0 : 0xff9a50); } };
   },

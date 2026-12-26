@@ -119,7 +119,7 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     if (hold) L.rod.grip(L.ch.hands);
     const had = new Set(scene.children);
     L.bob = makeBobber(bid); L.bob.visible = bobOn; scene.add(L.bob);
-    L.zap = makeRodFx(scene, rid, L.cam);
+    L.zap = makeRodFx(scene, rid, L.cam, 0.6);
     L.gearObj = scene.children.filter((o) => !had.has(o));
     if (old) api.onGear?.(L.i, rid); // 🎼 낚싯대 소리도 (game.js)
   }
@@ -361,7 +361,7 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
       L.rod.tip.getWorldPosition(tipW);
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
-      if (L.zap) { if (cine) L.zap.hide(); else L.zap.tick(t, dt, { from: tipW, to: lineTo, sag: (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5 }); }
+      if (L.zap) { if (cine) L.zap.hide(); else L.zap.tick(t, dt, { from: tipW, to: lineTo, sag: (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, sea: (x, z) => waterY(x, z, t) }); }
       if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 📣 응원 받아 끌어올리기: 금빛 낚싯줄
       // 줄어들기
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);

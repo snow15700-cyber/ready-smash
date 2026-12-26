@@ -2,7 +2,9 @@
 // 약속(fishing/catch.md 4-4): 가운데 고정된 기본 원에, 줄어드는 원이 닿을 때 누르기. 모양을 바꾸면 두 게임이 같이 바뀜.
 const JUA = (px) => `${Math.round(px)}px Jua, 'Pretendard Variable', sans-serif`;
 // 🌙 조용한 모양 (design.md 0장·4-3장): 광장 PC에서 연 낚시 + PC 대어잡이(bigfish.html 머리에서 켬)
-export const quiet = () => document.documentElement.classList.contains('quiet-hud');
+const root = document.documentElement.classList;
+export const quietM = () => root.contains('quiet-m'); // 📱 휴대폰 (quiet-mobile.md 8장) — 광장에서 연 낚시만
+export const quiet = () => root.contains('quiet-hud') || quietM();
 export const SERIF = (px) => `700 ${Math.round(px)}px 'Gowun Batang', Batang, serif`;
 
 // 글자 + 진한 테두리 (의성어·판정 글자)

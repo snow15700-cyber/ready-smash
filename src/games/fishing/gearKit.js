@@ -168,16 +168,16 @@ export function buildRod(build) {
   root.add(mesh); mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   let halo = null; // k.glow(세기, 색)으로 조절
   if (k.aura != null) { halo = new THREE.SkinnedMesh(bake(taper(-0.3, 2.5, 0.19, 0.12, 14, 16, true).toNonIndexed(), 0xffffff, { smooth: 1 }, true), auraMat(k.aura)); halo.frustumCulled = false; halo.userData.fx = true; root.add(halo); halo.bind(mesh.skeleton, new THREE.Matrix4()); }
-  k.glow = (v0, col) => { halo.material.uniforms.uK.value = v0; if (col != null) halo.material.uniforms.uC.value.set(col); };
-  let kick = 0;
+  let kick = 0, off = 0, chg = 0; // off = 놓친 뒤 빛이 꺼진 시간, chg = 기 모으기
+  k.glow = (v0, col) => { halo.material.uniforms.uK.value = off > 0 ? 0.03 : v0 + chg * 0.4; if (col != null) halo.material.uniforms.uC.value.set(col); };
   return {
     root, tip, segs, reelHandle: k.handle, dx: k.dx, butt: k.butt, mesh,
     posed(bend) { api.pose?.(bend); },
     hit(perfect) { kick = perfect ? 1 : 0.65; api.hit?.(perfect); },
     caught() { api.caught?.(); },
-    miss() { kick = 0; api.miss?.(); },
+    miss() { kick = 0; off = 0.55; api.miss?.(); },
     // s = { heat 0~3, pulse 0~1, charge 0~1(기 모으기) } (없으면 0)
-    tick(t, dt, s = {}) { u.t.value = t; kick = Math.max(0, kick - dt * 2.6); u.ch.value[1] = kick; api.tick?.(t, dt, { heat: 0, pulse: 0, charge: 0, ...s, kick }); for (const o of fx) o.userData.tick?.(t, dt); },
+    tick(t, dt, s = {}) { u.t.value = t; off = Math.max(0, off - dt); chg = s.charge || 0; kick = Math.max(0, kick - dt * 2.6); u.ch.value[1] = kick; api.tick?.(t, dt, { heat: 0, pulse: 0, charge: 0, ...s, kick }); for (const o of fx) o.userData.tick?.(t, dt); },
   };
 }
 // ── 뼈 없는 한 덩어리 (찌·작은 고래 등)

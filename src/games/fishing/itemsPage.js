@@ -16,6 +16,10 @@ const GRADE = { rare: ['고급', 'rare', '#6ea0ff'], legend: ['전설', 'legend'
 const DESC = { '': '지금 게임에 있는 기본 모양이에요. 비교용입니다.', ...Object.fromEntries(GEAR.map((g) => [g.id, g.desc])) };
 DESC.rod_whale += ' [잡기]를 눌러 보세요.';
 DESC.rod_guitar += ' 진짜 낚시로 해 보면 멜로디와 낚시 소리가 일렉기타로 바뀌고, 줄에 전기가 흘러요.';
+DESC.rod_eq += ' 진짜 낚시로 해 보면 소리가 클럽 신시사이저로 바뀌고, 물 위로 소리 막대가 솟아요.';
+DESC.rod_galaxy += ' 진짜 낚시로 해 보면 소리가 오르골과 종으로 바뀌고, 하늘에서 별똥별이 떨어져요.';
+DESC.rod_coral += ' 진짜 낚시로 해 보면 소리가 가야금과 물방울로 바뀌고, 물에 소용돌이가 돌며 진주가 튀어요.';
+DESC.rod_whale += ' 진짜 낚시로 해 보면 소리가 합창과 고래 노래로 바뀌고, 물줄기가 솟아요.';
 const RODS = [{ id: '', name: '기본', grade: 'basic' }, ...ROD_LIST], BOBS = [{ id: '', name: '기본', grade: 'basic' }, ...BOB_LIST];
 const has = (L, id) => L.some((x) => x.id === id);
 const st = { tab: q.get('tab') === 'bob' ? 'bob' : 'rod', rod: has(ROD_LIST, q.get('rod')) ? q.get('rod') : 'rod_scallion', bob: has(BOB_LIST, q.get('bob')) ? q.get('bob') : 'bob_carrot', view: ['all', 'turn', 'back', 'front'].includes(q.get('view')) ? q.get('view') : 'all' };
@@ -145,8 +149,9 @@ function ui() {
   $('view').replaceChildren(...[['all', '모두 보기'], ['turn', '돌려 보기'], ['back', '혼자 낚시 화면'], ['front', '대어잡이 화면']].map(([k, n]) => btn(n, st.view === k, () => { st.view = k; ui(); })));
   $('act').replaceChildren(...(rodT ? [['pull', A.want > 0.3 ? '힘 빼기' : '당기기'], ['hit', '박자 맞추기'], ['land', '잡기!']] : [['tok', '톡'], ['wig', '꿈틀'], ['real', "진짜 '!'"], ['hit', '박자 맞추기']]).map(([k, n]) => btn(n, false, ACT[k])));
   const link = `rod=${st.rod}&bob=${st.bob}`, g = GRADE[cur.grade], I = $('info');
+  const LG = ROD_LIST.filter((x) => x.grade !== 'rare').map((x) => x.id), li = LG.indexOf(st.rod), band = rodT && li >= 0 ? [LG[(li + 1) % LG.length], st.rod, LG[(li + 2) % LG.length]].join(',') : ''; // 가운데 = 나
   I.innerHTML = all ? `<h1>${rodT ? '낚싯대' : '찌'} 시안</h1><p style="margin:0">아래에서 하나를 고르면 크게 볼 수 있어요. 점 색 = 등급 (파랑 고급 · 노랑 전설${rodT ? ' · 빨강 신화' : ''})</p>`
-    : `<h1>${cur.name}<small class="${g[1]}">${g[0]}</small></h1><p style="margin:0">${DESC[cur.id]}</p><div class="links"><a class="b" target="_blank" href="fishing.html?${link}">진짜 낚시로 해 보기</a><a class="b" target="_blank" href="bigfish.html?${link}">대어잡이로 해 보기</a>${st.rod === 'rod_guitar' ? '<a class="b" target="_blank" href="bigfish.html?rod=rod_guitar,rod_guitar,">대어잡이 — 옆 사람도 기타</a>' : ''}</div>`;
+    : `<h1>${cur.name}<small class="${g[1]}">${g[0]}</small></h1><p style="margin:0">${DESC[cur.id]}</p><div class="links"><a class="b" target="_blank" href="fishing.html?${link}">진짜 낚시로 해 보기</a><a class="b" target="_blank" href="bigfish.html?${link}">대어잡이로 해 보기</a>${band ? `<a class="b" target="_blank" href="bigfish.html?rod=${band}">대어잡이 — 셋이 다른 전설 낚싯대로</a>` : ''}</div>`;
 }
 for (const b of document.querySelectorAll('#top button')) b.onclick = () => { st.tab = b.dataset.tab; ui(); };
 let ptr = null;
