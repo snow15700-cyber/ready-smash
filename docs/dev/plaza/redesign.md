@@ -21,6 +21,8 @@
 - **하늘·날씨·밤낮·바다는 지금 게임 것 그대로**(`plazaSky.js`·`campusFx.js makeSea`). 물가가 가까워 물결만 낮게 `SEA_CALM` 0.28 — 찌·배는 `seaHeight`가 같이 낮춤, 대어잡이 게임 안 바다는 옛 높이.
 - **지붕 눈**: 위에서 한 번 찍은 높이 그림(`real.js bakeSnow`) → `plazaLook.js` 재질이 읽음(`snowMap.js`). 탁구대·축구장은 안 쌓임.
 - 자동차 전시대는 옛 광장처럼 **동쪽을 봄**(시안은 남쪽) — 강화 창 구도(차 왼쪽·창 오른쪽)를 그대로 쓰려고. 그 카메라 자리 때문에 부동산을 동쪽으로 5.5m 옮기고 앞을 비워 둠(`open`).
+- **탁구대 셋은 물가 길과 찻길 사이에 한 줄**(1·2·3번이 서쪽부터 12.2m 간격). 찻길 가장자리에서 6m 이상 = 관전 원(`BUBBLE_IN` 6m)이 찻길에 안 걸침(12/26 사용자 '3번 탁구대가 도로와 겹침'). 옮길 때 이 6m를 지킬 것.
+- **길 만나는 곳 `paving.js`**: 겹쳐 그리지 않고 서로 잘라 맞물림. 찻길 > 둥근 바닥 > 사람 길 순서로 자리를 갖고, 같은 것끼리는 갓돌을 터서 이어짐. 길 끝점은 둥근 바닥·찻길 **안쪽 깊숙이** 찍어야 모서리가 안 뜸.
 - 낚시 자리는 서버 숫자와 묶임(`154_fish_harbor.sql` = `src/games/fishing/rules.js`) → 가로 자리가 그대로라 SQL은 안 바꿈.
 
 ## 3. 파일 (`src/games/island/`)
@@ -29,7 +31,8 @@
 | `flag.js` | 켜고 끄는 스위치 |
 | `layouts.js` | 숫자 전부: 물가 점 `coast` · 땅 높이 `h` · 건물 자리 `put`(바라보는 점까지) · 본관 옮김 `hall` · 찻길 `ring` · 사람 길 `paths` · 의자 `benches` · 비워 둘 곳 `open` |
 | `shape.js`·`ground.js`·`nav.js` | 둘레·높이 계산(three 없음) / 서는 높이 표 / 걷기 |
-| `land.js`·`things.js`·`cars.js`·`build.js` | 땅·절벽·길 / 돌계단·다리·난간 / 찻길 도는 차 / 다 모으기·나무·가로등 |
+| `paving.js` | 찻길·광장·길 바닥 맞물리기 |
+| `land.js`·`things.js`·`cars.js`·`build.js` | 땅·절벽 / 돌계단·다리·난간 / 찻길 도는 차 / 다 모으기·나무·가로등 |
 | `real.js`·`snowMap.js` | 지금 게임의 진짜 건물을 불러와 세움 / 지붕 눈 |
 | `campus.js` | 실제 광장으로 짓기(`arena-plaza.js`가 `buildCampus` 대신 부름) |
 | `mockPage.js` | 시안 페이지. 주소 `?v=all·top·plaza·sea·west·drive·walk&time=day·dusk·night&season=winter·green&label=1` |

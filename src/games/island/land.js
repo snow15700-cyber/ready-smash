@@ -56,20 +56,3 @@ export function sea(land, T) {
   const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t, k }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t,k;void main(){float e=.55+.3*sin(u.y*.9+t*.8)+.15*sin(u.y*2.3-t*1.1);float a=smoothstep(e+.12,e-.12,u.x);gl_FragColor=vec4(vec3(.93,.97,1.)*k,a*.75);}' });
   const foam = new THREE.Mesh(fg, fm); foam.renderOrder = 1; mesh.add(foam); mesh.tick = (s, night) => { t.value = s; k.value = 1 - 0.55 * night; }; return mesh;
 }
-
-/* 길: 돌 조각마다 색이 조금씩 다른 띠 + 밝은 갓돌 */
-export function pathGeo(land, p, T, seed) {
-  const pts = p.closed ? [...spline(p.pts, true, 0)] : spline(p.pts, false, 0), r = rand(seed), pos = [], col = [], c = new THREE.Color(), c2 = new THREE.Color(), n = pts.push(...(p.closed ? [pts[0]] : [])) && pts.length, hw = p.w / 2;
-  const cols = p.road ? 6 : Math.max(4, Math.round(p.w / 0.72)), off = [-hw, -hw + 0.2]; for (let i = 1; i < cols; i++) off.push(-hw + 0.2 + ((p.w - 0.4) * i) / cols); off.push(hw - 0.2, hw);
-  const nor = pts.map((_, i) => { const a = pts[i ? i - 1 : p.closed ? n - 2 : 0], b = pts[i < n - 1 ? i + 1 : p.closed ? 1 : n - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
-  const at = (i, o, e) => { const x = pts[i][0] + nor[i][0] * o, z = pts[i][1] + nor[i][1] * o; return [x, land.Y(x, z) + (e ? 0.14 : 0.1) + (p.lift || 0), z]; };
-  for (let i = 0; i < n - 1; i++) for (let j = 0; j < off.length - 1; j++) { const e = j === 0 || j === off.length - 2; c.set(e ? T.curb : p.road ? T.road : T.stone); if (!e) c.lerp(c2.set(p.road ? T.road2 : T.stone2), p.road ? 0.15 * r() : r() * r()); const a = at(i, off[j], e), b = at(i, off[j + 1], e), d = at(i + 1, off[j], e), f = at(i + 1, off[j + 1], e); tri(pos, col, a, b, d, c); tri(pos, col, b, f, d, c); }
-  return geo(pos, col);
-}
-/* 둥근 바닥: 동심원 돌 + 밝은 띠 */
-export function discGeo(land, [x, z, R], T, seed, band = true) {
-  const r = rand(seed), pos = [], col = [], c = new THREE.Color(), c2 = new THREE.Color(), rings = [0]; while (rings.at(-1) < R - 0.5) rings.push(rings.at(-1) + 0.82); rings[rings.length - 1] = R - 0.32; rings.push(R);
-  c.set(T.stone2); for (let i = 0; i < 48; i++) { const p = (t) => { const X = x + Math.cos(t) * (R - 0.1), Z = z + Math.sin(t) * (R - 0.1); return [X, land.Y(X, Z) + 0.075, Z]; }; tri(pos, col, [x, land.Y(x, z) + 0.075, z], p(((i + 1) / 48) * 6.28319), p((i / 48) * 6.28319), c); } // 돌 틈으로 땅이 안 비치게 밑판
-  for (let k = 0; k < rings.length - 1; k++) { const a = rings[k], b = rings[k + 1], n = Math.max(8, Math.round((Math.PI * 2 * b) / 1.05)), out = k === rings.length - 2, line = band && !out && k % 5 === 4, y = out ? 0.13 : 0.09; for (let i = 0; i < n; i++) { const t0 = (i / n) * 6.28319, t1 = ((i + 1) / n) * 6.28319, p = (q, t) => { const X = x + Math.cos(t) * q, Z = z + Math.sin(t) * q; return [X, land.Y(X, Z) + y, Z]; }; c.set(out ? T.curb : line ? T.band : T.stone).lerp(c2.set(line ? T.band : T.stone2), out ? 0 : r() * r()); const A = p(a, t0), B = p(b, t0), E = p(b, t1), F = p(a, t1); tri(pos, col, A, E, B, c); if (k) tri(pos, col, A, F, E, c); } }
-  return geo(pos, col);
-}

@@ -8,3 +8,6 @@ addEventListener('keydown', (e) => {
   e.stopImmediatePropagation();
   guard(e);
 }, true);
+
+// 🖱️ 오른쪽 단추 = 화면 돌리기 전용. 브라우저 메뉴는 게임 어디서나 안 뜨게 (글 쓰는 칸만 붙여넣기용으로 남김)
+addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea, [contenteditable="true"]')) e.preventDefault(); });

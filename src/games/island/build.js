@@ -7,7 +7,8 @@ import { snowman } from '../village/spots.js';
 import { halos } from '../village/sky.js';
 import { STAIRS, onWood, onBfDock } from '../../campusLayout.js';
 import { LAYOUT, SEA, PIER_Y, RING_W } from './layouts.js';
-import { makeLand, terrain, cliffs, sea, pathGeo, discGeo, spline, rand } from './land.js';
+import { makeLand, terrain, cliffs, sea, spline, rand } from './land.js';
+import { paving } from './paving.js';
 import { REAL, buildReal } from './real.js';
 import { stairs, arch, harborStairs, rail, westBridge } from './things.js';
 import { K } from './kit.js';
@@ -29,6 +30,7 @@ const bushGeo = (winter) => { const P = new Pile(); for (const [x, z, r] of [[0,
 const flowerGeo = () => { const P = new Pile(); [[0, 0, 0xf6d04d], [0.3, 0.1, 0xf08a8a], [-0.25, 0.2, 0xffffff], [0.1, -0.3, 0xb79af0], [-0.2, -0.2, 0xf6a04d]].forEach(([x, z, c]) => { P.box('t', 0.04, 0.3, 0.04, 0x5fa552, x, 0.15, z); P.put('t', new THREE.OctahedronGeometry(0.12), c, x, 0.34, z); }); return mergeGeometries(P.k.get('t')); };
 const rockGeo = (c) => { const P = new Pile(); P.put('t', new THREE.IcosahedronGeometry(1, 0).scale(1.2, 0.75, 1), c, 0, 0, 0); return mergeGeometries(P.k.get('t')); };
 
+const TABLE_R = 5.2; // 탁구대 둥근 바닥 반지름
 // game = 실제 광장으로 지을 때 { anim, noFountain } (합치기·바다·먼 마을은 campus.js) · 없으면 시안 페이지
 export function buildIsland(scene, season = 'winter', game = null) {
   const L = LAYOUT, winter = season === 'winter', T = SEASON[season], land = makeLand(L), root = new THREE.Group(); root.name = game ? 'isle' : 'island'; scene.add(root);
@@ -39,8 +41,8 @@ export function buildIsland(scene, season = 'winter', game = null) {
   mesh(terrain(land, T), landMat); const cl = cliffs(land, T); mesh(cl.geo, landMat); const water = game ? null : sea(land, T); if (water) root.add(water); landMat.userData.noSnow = true;
   // 길과 바닥
   const ring = { w: RING_W, road: true, closed: true, pts: L.ring }, ways = [...L.paths, ring].map((p) => ({ w: p.w, road: p.road, q: spline(p.pts, !!p.closed, 0) })); ways.at(-1).q.push(ways.at(-1).q[0]);
-  const paths = [pathGeo(land, { ...ring, lift: 0.035 }, T, 7), ...marks(land, ways, L)]; L.paths.forEach((p, i) => paths.push(pathGeo(land, { ...p, lift: (i % 5) * 0.006 }, T, 40 + i)));
-  const pads = [[...L.plaza, true], ...L.tables.map(([x, z]) => [x, z, 5.6]), [...L.kim, 5.6], [...L.fire, 3.6]]; pads.forEach((p, i) => paths.push(discGeo(land, p, T, 60 + i, !!p[3])));
+  const pads = [[...L.plaza, true], ...L.tables.map(([x, z]) => [x, z, TABLE_R]), [...L.kim, 5.6], [...L.fire, 3.6]].map(([x, z, R, band]) => ({ x, z, R, band }));
+  const paths = [paving(land, [ring, ...L.paths, ...pads], T), ...marks(land, ways, L)];
   mesh(mergeGeometries(paths), pathMat, false);
   // 건물·소품 = 지금 게임 모형 그대로 (real.js). 여기는 자리(피하기)와 이름표만
   pathMat.userData.noSnow = true; const real = buildReal(L, land, winter, game); root.add(real.root); const solids = [];
@@ -111,7 +113,7 @@ function bench(P, x, y, z, ry, snow) { P.frame(x, y, z, ry); P.box('things', 1.9
 /* 찻길 가운데 점선 + 사람 길이 건너는 곳 횡단보도 */
 function marks(land, ways, L) {
   const q = ways.at(-1).q, out = [], onArch = (z, x) => L.arch && Math.abs(x - L.arch.a[0]) < 1 && z < L.arch.a[1] + 1 && z > L.arch.b[1] - 1;
-  const quad = (x, z, dx, dz, w, l, hex) => { const pos = [], c = new THREE.Color(hex), col = [], p = (a, b) => { const X = x + dx * a - dz * b, Z = z + dz * a + dx * b; pos.push(X, land.Y(X, Z) + 0.17, Z); col.push(c.r, c.g, c.b); }; p(-l / 2, -w / 2); p(-l / 2, w / 2); p(l / 2, w / 2); p(-l / 2, -w / 2); p(l / 2, w / 2); p(l / 2, -w / 2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; };
+  const quad = (x, z, dx, dz, w, l, hex) => { const pos = [], c = new THREE.Color(hex), col = [], p = (a, b) => { const X = x + dx * a - dz * b, Z = z + dz * a + dx * b; pos.push(X, land.Y(X, Z) + 0.13, Z); col.push(c.r, c.g, c.b); }; p(-l / 2, -w / 2); p(-l / 2, w / 2); p(l / 2, w / 2); p(-l / 2, -w / 2); p(l / 2, w / 2); p(l / 2, -w / 2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; };
   const cross = []; for (const p of ways.slice(0, -1)) if (!p.road) p.q.forEach(([x, z], i) => { if (!i || i === p.q.length - 1) return; const k = q.findIndex((a) => Math.hypot(a[0] - x, a[1] - z) < 0.75); if (k > 0 && cross.every((o) => Math.abs(o[0] - k) > 5)) cross.push([k, p.w]); });
   for (let i = 1; i < q.length - 1; i += 4) { const [a, b] = [q[i - 1], q[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; if (onArch(q[i][1], q[i][0]) || cross.some((o) => Math.abs(o[0] - i) < 4)) continue; out.push(quad(q[i][0], q[i][1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 0.16, 1.7, 0xf3e3b4)); }
   for (const [k, w] of cross) { const a = q[k - 1], b = q[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; for (let j = -3; j <= 3; j++) out.push(quad(q[k][0] - dz * j * 0.64, q[k][1] + dx * j * 0.64, dx, dz, 0.36, w * 0.9, 0xf7f4ec)); }

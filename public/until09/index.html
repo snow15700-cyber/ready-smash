@@ -20,6 +20,8 @@
     <!-- Tailwind: CDN 대신 미리 빌드한 CSS (아이폰에서 대용량 페이지 스캔으로 멈추는 문제 해결) -->
     <link rel="stylesheet" href="css/tailwind.css">
     <script>
+        // 오른쪽 단추 메뉴 안 뜨게 (글 쓰는 칸은 붙여넣기용으로 남김) — 광장과 같게 (src/ui/keyGuard.js)
+        window.addEventListener('contextmenu', function (e) { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
         // [진단용] 아이폰 등에서 오류가 나면 검은 화면 대신 화면 위에 오류 내용을 표시
         window.addEventListener('error', function (e) {
             if (window.__noGL) return; // 3D가 아예 안 켜지면 줄줄이 나는 오류 대신 안내 창만 (아래 noGL)
