@@ -5,6 +5,7 @@ import { seeded, std } from '../../arena-kit.js';
 import { BAND, CAP_COLS, F2, HW, MAT, ROOF_Y, SHOP_D, SHOP_W, Y2, YB, YT, box, closetShop, cyl, face, fameShop, flat, gachaShop, shell, signPlate, signTex, sphere, win, winGlass } from '../../campusShops.js';
 import { bakery } from '../../campusProps.js';
 import { ISLE } from './flag.js';
+import { SKIN } from './skin.js';
 
 export const LOOK2 = ISLE && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('shops') === '0');
 const FZ = SHOP_D / 2, { atan2, hypot, PI, max, round } = Math;
@@ -17,11 +18,12 @@ function gable(g, [ye, yr, ox, oz, zr], cols, wallM, trim) {
   const tile = flat(0xffffff); tile.userData.noSnow = true; const tw = 0.42, rows = round(len / 0.34), n = round((X * 2) / tw);
   const sh = new THREE.Shape(), a = tw * 0.48; sh.moveTo(-a + 0.14, 0); sh.lineTo(a - 0.14, 0); sh.quadraticCurveTo(a, 0, a, 0.14); sh.lineTo(a, 0.44); sh.lineTo(-a, 0.44); sh.lineTo(-a, 0.14); sh.quadraticCurveTo(-a, 0, -a + 0.14, 0);
   const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: false, curveSegments: 3 }); geo.rotateX(-PI / 2);
+  // 겨울엔 처마 쪽 3줄만: 그 위는 눈 이불(shopDeco.js quilt)에 다 가려짐
   for (const s of [1, -1]) {
     const p = new THREE.Group(); p.position.set(0, ye, s * Z); p.rotation.order = 'YXZ'; p.rotation.y = s > 0 ? 0 : PI; p.rotation.x = ang; g.add(p); // 안쪽(−z)으로 갈수록 올라감
     box(p, X * 2, 0.12, len, trim, 0, -0.03, -len / 2, 0);
     const I = new THREE.InstancedMesh(geo, tile, rows * (n + 1)), M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.07), c = new THREE.Color(); let k = 0;
-    for (let i = 0; i < rows; i++) for (let j = 0; j <= n; j++) { const x = -X + (j + (i % 2 ? 0.5 : 0)) * ((X * 2) / n); if (Math.abs(x) > X - tw * 0.3) continue; I.setMatrixAt(k, M.compose(new THREE.Vector3(x, 0.05, -(i * len) / rows), Q, new THREE.Vector3(1, 1, 1))); I.setColorAt(k++, c.set(cols[r() < 0.55 ? 0 : r() < 0.6 ? 1 : 2])); }
+    for (let i = 0; i < (SKIN ? 3 : rows); i++) for (let j = 0; j <= n; j++) { const x = -X + (j + (i % 2 ? 0.5 : 0)) * ((X * 2) / n); if (Math.abs(x) > X - tw * 0.3) continue; I.setMatrixAt(k, M.compose(new THREE.Vector3(x, 0.05, -(i * len) / rows), Q, new THREE.Vector3(1, 1, 1))); I.setColorAt(k++, c.set(cols[r() < 0.55 ? 0 : r() < 0.6 ? 1 : 2])); }
     I.count = k; I.castShadow = I.receiveShadow = true; p.add(I);
     for (const sx of [-1, 1]) box(p, 0.12, 0.26, len + 0.1, trim, sx * (X + 0.02), 0.0, -len / 2); // 박공 판
     box(p, X * 2 + 0.1, 0.16, 0.1, trim, 0, -0.03, 0.03); // 처마 끝

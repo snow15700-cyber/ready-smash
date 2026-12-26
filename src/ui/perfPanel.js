@@ -405,7 +405,7 @@ export function createPerfPanel(world) {
   function copyText() {
     const lines = [`🔎 렉 찾기 기록 (${new Date().toLocaleString('ko-KR')}) · 버전 ${__BUILD__}`,
       `화면 ${innerWidth}×${innerHeight} · 화면 배율 ${devicePixelRatio} · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 분위기 ${'ABCD'[look.level0] || '?'} · 그래픽카드 ${gpuName || '알 수 없음'}`,
-      `지금: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
+      `지금 [${{ plaza: '광장', match: '경기', start: '경기 시작' }[where] || where}${where === 'plaza' ? ` 카메라 ${['x', 'y', 'z'].map((k) => world.camera.position[k].toFixed(0)).join(',')}` : ''}]: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
       `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ') || '-'}`];
     const cur = sumRun(run), all = cur ? [...runs, cur] : runs; // 경기 중에 복사해도 지금 판이 들어가게
     if (all.length) lines.push('', `🏓 경기 기록 ${all.length}판${cur ? ' (마지막은 치는 중)' : ''}`, ...all.map(runLine));
