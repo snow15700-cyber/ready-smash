@@ -54,7 +54,7 @@ function inst(geo, mat, list) {
 }
 // 자리 번호 k(길 따라 0, 1, 2…)를 비트 뒤집은 순서로 → 앞에서 몇 개만 남겨도 길 전체에 고르게 듬성듬성 (같은 자리 양쪽 랜턴은 같이)
 const rev = (k) => { let r = 0; for (let b = 0; b < 12; b++) r = (r << 1) | ((k >> b) & 1); return r; };
-const spread = (list) => list.map((t, i) => [rev(t.k ?? i), i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((e) => e[2]);
+export const spread = (list) => list.map((t, i) => [rev(t.k ?? i), i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((e) => e[2]);
 
 let SOFT = null;
 const softTex = () => (SOFT ||= canvasTex(64, 64, (g) => {
@@ -111,6 +111,37 @@ function giftPile(M, rnd) {
   return g;
 }
 
+// 랜턴 한 묶음: 쇠 받침·불 켜진 유리·지붕 + 발밑 빛 (l.y = 땅 높이) — 새 광장 섬(games/island/lights.js)도 같이 씀
+export function lanternSet(L) {
+  // 랜턴 빛이 바닥에 번지는 둥근 빛 — 랜턴이 실제로 선 자리에만 하나씩 (12/13: 예전 길 띠는 랜턴 사이에 빛이 떠 있었음)
+  const poolT = canvasTex(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,200,120,0.85)'); gr.addColorStop(0.45, 'rgba(255,190,110,0.3)'); gr.addColorStop(1, 'rgba(255,180,100,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  });
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const glassMat = lam(0xffc768, { emissive: 0xffb04a, emissiveIntensity: 0.5 }); glassMat.userData.glow = [0.5, 1.5];
+  const iron = lam(0x2b2a30);
+  const parts = [
+    inst(new THREE.BoxGeometry(0.28, 0.08, 0.28), iron, L.map((l) => ({ ...l, y: (l.y || 0) + 0.04 }))),
+    inst(new THREE.BoxGeometry(0.2, 0.36, 0.2), glassMat, L.map((l) => ({ ...l, y: (l.y || 0) + 0.3 }))),
+    inst(new THREE.ConeGeometry(0.2, 0.14, 4), iron, L.map((l) => ({ ...l, y: (l.y || 0) + 0.54, ry: l.ry + Math.PI / 4 }))),
+  ];
+  const pool = inst(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), poolMat, L.map((l) => ({ ...l, y: (l.y || 0) + 0.045 })));
+  pool.renderOrder = 2; pool.visible = false;
+  return { parts, pool, poolMat };
+}
+// 빛 번짐 점 [{ p, c }]
+export function haloSet(H) {
+  const hg = new THREE.BufferGeometry();
+  hg.setAttribute('position', new THREE.Float32BufferAttribute(H.flatMap((h) => h.p), 3));
+  hg.setAttribute('color', new THREE.Float32BufferAttribute(H.flatMap((h) => new THREE.Color(h.c).toArray()), 3));
+  const haloMat = new THREE.PointsMaterial({ size: 0.9, map: softTex(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const halos = noShadow(new THREE.Points(hg, haloMat));
+  halos.renderOrder = 3; halos.visible = false; halos.userData.noFocus = true;
+  return { hg, haloMat, halos };
+}
+
 export function buildTrailDeco(anim) {
   const rnd = seeded(1212);
   const S = trailPoints();
@@ -127,14 +158,6 @@ export function buildTrailDeco(anim) {
   const snowMat = lam(0xffffff, { map: snowT, transparent: true, depthWrite: false });
   const snow = ribbon(S, 7.4, 0.008, snowMat, { skip: (p) => underRoof(p.x, p.z) || inR(NO[0], p.x, p.z, -0.6) || inR(NO[4], p.x, p.z) });
   snow.renderOrder = 1; snow.userData.noBake = true; root.add(snow);
-
-  // 2) 랜턴 빛이 바닥에 번지는 둥근 빛 — 랜턴이 실제로 선 자리에만 하나씩 (12/13: 예전 길 띠는 랜턴 사이에 빛이 떠 있었음)
-  const poolT = canvasTex(64, 64, (g) => {
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,200,120,0.85)'); gr.addColorStop(0.45, 'rgba(255,190,110,0.3)'); gr.addColorStop(1, 'rgba(255,180,100,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  });
-  const poolMat = new THREE.MeshBasicMaterial({ map: poolT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 
   // 3) 놓을 것 모으기
   const lanterns = [], pines = [], orns = [], mounds = [], hl = [];
@@ -164,13 +187,7 @@ export function buildTrailDeco(anim) {
 
   // 랜턴: 검은 쇠 받침·지붕 + 불 켜진 유리(낮엔 은은, 밤엔 환하게)
   const L = spread(lanterns);
-  const glassMat = lam(0xffc768, { emissive: 0xffb04a, emissiveIntensity: 0.5 }); glassMat.userData.glow = [0.5, 1.5];
-  const iron = lam(0x2b2a30);
-  const lanternParts = [
-    inst(new THREE.BoxGeometry(0.28, 0.08, 0.28), iron, L.map((l) => ({ ...l, y: 0.04 }))),
-    inst(new THREE.BoxGeometry(0.2, 0.36, 0.2), glassMat, L.map((l) => ({ ...l, y: 0.3 }))),
-    inst(new THREE.ConeGeometry(0.2, 0.14, 4), iron, L.map((l) => ({ ...l, y: 0.54, ry: l.ry + Math.PI / 4 }))),
-  ];
+  const { parts: lanternParts, pool, poolMat } = lanternSet(L);
   // 눈 소나무: 줄기 + 원뿔 3단 + 눈 모자 + 오너먼트
   const pineParts = [
     inst(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 6).translate(0, 0.25, 0), lam(0x6d4a2e), pines),
@@ -179,19 +196,12 @@ export function buildTrailDeco(anim) {
   ];
   const ornMesh = inst(new THREE.SphereGeometry(1, 8, 6), lam(0xffffff, { emissive: 0x331100 }), spread(orns));
   const moundMesh = inst(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xf4f8fb), spread(mounds));
-  const pool = inst(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), poolMat, L.map((l) => ({ ...l, y: 0.045 })));
-  pool.renderOrder = 2; pool.visible = false;
   ornMesh.visible = SEASON_XMAS; // 겨울만 켜져 있으면 눈 덮인 소나무만
   inst0.add(...lanternParts, pool, ...pineParts, ornMesh, moundMesh);
 
   // 빛 번짐 점 (Points 하나, 밤에만)
   const H = spread(hl);
-  const hg = new THREE.BufferGeometry();
-  hg.setAttribute('position', new THREE.Float32BufferAttribute(H.flatMap((h) => h.p), 3));
-  hg.setAttribute('color', new THREE.Float32BufferAttribute(H.flatMap((h) => new THREE.Color(h.c).toArray()), 3));
-  const haloMat = new THREE.PointsMaterial({ size: 0.9, map: softTex(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const halos = noShadow(new THREE.Points(hg, haloMat));
-  halos.renderOrder = 3; halos.visible = false; halos.userData.noFocus = true;
+  const { hg, haloMat, halos } = haloSet(H);
   inst0.add(halos);
   inst0.userData.nightFx = (night) => {
     haloMat.opacity = night * 0.85; halos.visible = night > 0.04;

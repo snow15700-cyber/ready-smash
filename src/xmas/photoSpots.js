@@ -14,7 +14,7 @@ import { SEASON_XMAS } from './flag.js';
 const ROOF = [{ x0: -36, x1: 8, z0: -30, z1: -17 }, { x0: 0, x1: 40, z0: -25, z1: -14.5 }];
 const underRoof = (x, z) => ROOF.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 const CORES = [{ x0: -7.5, x1: -0.5, z0: -28.5, z1: -19.5 }, { x0: 10, x1: 16, z0: -24, z1: -16 }];
-const inCore = (x, z) => CORES.some((r) => x > r.x0 - 0.25 && x < r.x1 + 0.25 && z > r.z0 - 0.25 && z < r.z1 + 0.25);
+const inHallCore = (x, z) => CORES.some((r) => x > r.x0 - 0.25 && x < r.x1 + 0.25 && z > r.z0 - 0.25 && z < r.z1 + 0.25);
 const KEEP = [1, 1, 0.75, 0.5, 0.34];
 const noShadow = (o) => { o.castShadow = false; o.receiveShadow = false; o.userData.noCast = true; o.userData.noBake = true; return o; };
 const side = (p, d) => [p.x - p.dz * d, p.z + p.dx * d];
@@ -58,13 +58,13 @@ const cat = (a, b, sag, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * 
 const WARM = ['#fff3d6', '#fff3d6', '#ffd98a', '#fff3d6', '#ffe9b8'];
 
 // ① 줄전구 터널
-function tunnel(kind, B, H, W) {
-  const S = trailPoints().filter((p) => underRoof(p.x, p.z));
+function tunnel(kind, B, H, W, isle) { // isle = { S 길 점, y 땅 높이 } (새 광장 섬) · 없으면 옛 둘레길의 지붕 아래
+  const S = isle?.S || trailPoints().filter((p) => underRoof(p.x, p.z)), y0 = isle?.y || 0, top0 = y0 + 3.9, inCore = isle ? () => false : inHallCore;
   const posts = [];
   S.forEach((p, i) => {
     if (i % 6) return; // 3m마다
     const L = side(p, p.w / 2 + 0.45), R = side(p, -(p.w / 2 + 0.45));
-    posts.push({ L: inCore(...L) ? null : [L[0], 3.9, L[1]], R: inCore(...R) ? null : [R[0], 3.9, R[1]], s: p.s });
+    posts.push({ L: inCore(...L) ? null : [L[0], top0, L[1]], R: inCore(...R) ? null : [R[0], top0, R[1]], s: p.s });
   });
   const str = (a, b, sag, step = 0.3) => {
     if (!a || !b) return;
@@ -83,7 +83,7 @@ function tunnel(kind, B, H, W) {
       if (!a || !b) continue;
       const n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.38);
       for (let k = 1; k < n; k++) {
-        const top = cat(a, b, 0.22, k / n), bot = 0.7 + ((k * 37 + i * 11) % 9) / 10;
+        const top = cat(a, b, 0.22, k / n), bot = y0 + 0.7 + ((k * 37 + i * 11) % 9) / 10;
         W.push(...top, top[0], bot, top[2]);
         for (let y = top[1] - 0.32; y > bot; y -= 0.32) { const p = [top[0], y, top[2]], c = WARM[(k + Math.round(y * 3)) % WARM.length]; B.push({ p, c }); H.push({ p, c, ph: -top[0] * 0.35 - top[2] * 0.35 + y * 1.3 }); }
       }
@@ -150,26 +150,27 @@ function railLights(B, H, W) {
   return pts;
 }
 
-export function buildPhotoSpots(anim) {
+export function buildPhotoSpots(anim, isle = null) { // 새 광장 섬은 터널만 (난간 줄전구·글자는 옛 바다 언덕 자리)
+  const y0 = isle?.y || 0;
   const root = new THREE.Group(); root.name = 'xmas-photo-spots';
   const B = [], H = [], W = [];
-  const posts = tunnel('b', B, H, W); // 12/12 사용자 확정: B 빛 커튼 (A 그물 지붕 = tunnel('a') 남겨 둠)
-  const railPosts = railLights(B, H, W);
+  const posts = tunnel('b', B, H, W, isle); // 12/12 사용자 확정: B 빛 커튼 (A 그물 지붕 = tunnel('a') 남겨 둠)
+  const railPosts = isle ? [] : railLights(B, H, W);
   // 기둥 (터널·난간): 짙은 초록 막대 + 금빛 꼭지
   const pg = new THREE.CylinderGeometry(0.05, 0.07, 1, 7).translate(0, 0.5, 0);
   const poles = noShadow(new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ color: 0x213448 }), posts.length + railPosts.length));
   const o = new THREE.Object3D();
-  [...posts.map((p) => [p, 3.95]), ...railPosts.map((p) => [p, 1.3])].forEach(([p, h], i) => { o.position.set(p[0], 0, p[2]); o.scale.set(1, h, 1); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); });
+  [...posts.map((p) => [p, 3.95]), ...railPosts.map((p) => [p, 1.3])].forEach(([p, h], i) => { o.position.set(p[0], y0, p[2]); o.scale.set(1, h, 1); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); });
   const capMat = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0xEAE0CF, emissiveIntensity: 0.2 }); capMat.userData.glow = [0.15, 0.8];
   const caps = noShadow(new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 7, 5), capMat, posts.length));
-  posts.forEach((p, i) => { o.position.set(p[0], 3.98, p[2]); o.scale.set(1, 1, 1); o.updateMatrix(); caps.setMatrixAt(i, o.matrix); });
+  posts.forEach((p, i) => { o.position.set(p[0], y0 + 3.98, p[2]); o.scale.set(1, 1, 1); o.updateMatrix(); caps.setMatrixAt(i, o.matrix); });
   root.add(poles, caps);
   // 전선 (LineSegments 하나)
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(W, 3));
   root.add(noShadow(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x22262e }))));
   const lights = bulbs(B), halo = twinkle(H, 0.42), HAL = [halo];
   root.add(lights, halo);
-  if (SEASON_XMAS) { // 🎄 'Merry Christmas' 글자는 크리스마스에만
+  if (SEASON_XMAS && !isle) { // 🎄 'Merry Christmas' 글자는 크리스마스에만
     // 글자판 + 글자 테두리 전구 (글꼴이 늦게 오면 다시 그리고 전구 자리도 다시)
     const sg = sign(root, B, H);
     const MAXS = 900;
@@ -189,6 +190,7 @@ export function buildPhotoSpots(anim) {
     document.fonts?.load(FONT(300)).then(fill).catch(() => {});
     root.add(signBulbs, signHalo); HAL.push(signHalo);
   }
+  root.userData.posts = posts;
   root.userData.nightFx = (night) => { for (const h of HAL) { h.material.uniforms.uNight.value = night; h.visible = night > 0.04; } };
   anim.push((t) => {
     const k = KEEP[lite.step] ?? 0.34;

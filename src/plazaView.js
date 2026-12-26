@@ -958,9 +958,10 @@ export function createPlazaView(world, handlers) {
         let k = 1;
         const inCam = (x, y, z) => camObs.some((o) => (y >= (o.y0 ?? -1) && y <= (o.y1 ?? 9)) && insideOb(o, [x, z], 0.4));
         if (!camObs.some((o) => insideOb(o, me.disp, 0.4) && (o.y0 ?? -1) < 1.5)) {
+          if (PLAZA.nav) for (let i = 1; i <= 24; i++) { const f = i / 24; if (inCam(me.disp[0] + (px - me.disp[0]) * f, lookY + (py - lookY) * f, me.disp[1] + (pz - me.disp[1]) * f)) { k = Math.max(0.2, (i - 1) / 24); break; } } // 새 광장 섬: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김 (가게가 길 바로 옆)
           for (let i = 0; i < 14 && inCam(me.disp[0] + (px - me.disp[0]) * k, lookY + (py - lookY) * k, me.disp[1] + (pz - me.disp[1]) * k); i++) k *= 0.82;
         }
-        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k);
+        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(PLAZA.nav ? 0.12 : 0.8, k);
       }
       // 1인칭 눈 위치 & 시선 (벤치에 앉았으면 앉은 눈높이, 걸을 때는 아주 약한 걷기 리듬)
       const sitK = me.prop?.sitK || 0;

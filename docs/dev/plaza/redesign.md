@@ -24,6 +24,8 @@
 - **탁구대 셋은 물가 길과 찻길 사이에 한 줄**(1·2·3번이 서쪽부터 12.2m 간격). 찻길 가장자리에서 6m 이상 = 관전 원(`BUBBLE_IN` 6m)이 찻길에 안 걸침(12/26 사용자 '3번 탁구대가 도로와 겹침'). 옮길 때 이 6m를 지킬 것.
 - **길 만나는 곳 `paving.js`**: 겹쳐 그리지 않고 서로 잘라 맞물림. 찻길 > 둥근 바닥 > 사람 길 순서로 자리를 갖고, 같은 것끼리는 갓돌을 터서 이어짐. 길 끝점은 둥근 바닥·찻길 **안쪽 깊숙이** 찍어야 모서리가 안 뜸.
 - **카메라**: 섬에서는 땅에 실제로 파묻힐 때만 들어 올림(선착장·항구 위는 옛 방식 = 난간 높이만큼 미리 듦). **물가 돌벽 틈**: 땅 그물이 네모 칸이라 둥근 물가에 세모 틈이 생김 → `land.js cliffs`의 안쪽 띠가 막음.
+- **겨울 불빛 `lights.js`**(1월 말까지, `SEASON_WINTER`): 모양은 옛 광장 코드 그대로(`plazaDecor`·`photoSpots`·`trailDeco`가 자리를 넘겨받음). 줄전구 = 트리 광장 둘레 8각(가로등 4 + 가는 기둥 4) + 안쪽 바다 둘레 가로등 사이(어귀는 비움) · 터널 = 본관 앞 돌계단 위 → 연못 정원 가는 새 길(`layouts.js` `tunnel`, 길은 계절이 끝나도 남음) · 랜턴 = 사람 길 양옆 3.5m마다. 'Merry Christmas' 글자는 안 옮김.
+- **카메라와 건물**: 나와 카메라 사이를 건물이 막으면 건물 앞까지 당김(`plazaView.js`, 새 섬만).
 - 낚시 자리는 서버 숫자와 묶임(`154_fish_harbor.sql` = `src/games/fishing/rules.js`) → 가로 자리가 그대로라 SQL은 안 바꿈.
 
 ## 3. 파일 (`src/games/island/`)
@@ -35,12 +37,13 @@
 | `paving.js` | 찻길·광장·길 바닥 맞물리기 |
 | `land.js`·`things.js`·`cars.js`·`build.js` | 땅·절벽 / 돌계단·다리·난간 / 찻길 도는 차 / 다 모으기·나무·가로등 |
 | `real.js`·`snowMap.js` | 지금 게임의 진짜 건물을 불러와 세움 / 지붕 눈 |
+| `lights.js` | 겨울 줄전구·빛 터널·랜턴 |
 | `campus.js` | 실제 광장으로 짓기(`arena-plaza.js`가 `buildCampus` 대신 부름) |
 | `mockPage.js` | 시안 페이지. 주소 `?v=all·top·plaza·sea·west·drive·walk&time=day·dusk·night&season=winter·green&label=1` |
 
 ## 4. 남은 일 (단계마다 멈추고 사용자 테스트, 단계 하나 = 새 대화)
 1. **사용자 테스트**(`?isle=1`): 걷기 · 가게 · 탁구대 · 낚시 · 배 · 마을 가기 · 사진.
-2. ✅ 광장에 숨어 있는 것들 새 자리 → `npc.md` 4장(사용자 테스트 전). **옛 광장에만 있던 장식 중 새 섬에 아직 없는 것**: 분수 둘레 줄전구(`plazaDecor.js`) · 본관 밑 줄전구 터널(`photoSpots.js`) · 둘레길 랜턴·눈 둔덕(`trailDeco.js`) · 'Merry Christmas' 글자(크리스마스 동안만) → 옮길지 사용자에게 물어봄.
+2. ✅ 광장에 숨어 있는 것들 새 자리 → `npc.md` 4장(사용자 테스트 전). ✅ 겨울 불빛 장식도 옮김(12/26 사용자 '줄전구 장식 옮기기', 테스트 전).
 3. 외곽 찻길에서 **차 직접 몰기**(`village/plazaDrive.js` 이어 쓰기, 사람과 부딪힘·횡단보도).
 4. 먼 그림(`plaza-far-pic.cjs`)·접속 화면 그림(`entry-pics.cjs`) 다시 찍기 · 노트북에서 렉 재기 · 휴대폰.
 5. **켜기**: `ISLE_DEFAULT = true` + 옛 광장 코드 정리(`campusBuild.js`·`campusIsland.js`·`campusTrail.js`…) + `updates.js` 소식.

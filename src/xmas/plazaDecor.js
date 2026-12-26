@@ -67,13 +67,13 @@ function catenaryPoint(a, b, sag, t, out) {
 }
 
 // ───── 야간 줄전구 (스트링 라이트) ─────
-export function buildXmasLights(extraSpans = []) {
+// spans·posts = 걸 자리 (새 광장 섬은 games/island/lights.js가 넘겨줌, 안 넘기면 옛 광장 자리)
+export function buildXmasLights({ spans = DEFAULT_SPANS, posts = FOUNTAIN_POSTS } = {}) {
   const root = new THREE.Group();
   root.name = 'xmas-lights';
   root.userData.noCast = true;
   root.userData.noBake = true;
 
-  const spans = [...DEFAULT_SPANS, ...extraSpans];
   const wirePos = [];
   const buckets = [[], [], []]; // 색별 전구 위치
   const haloPos = [];
@@ -156,19 +156,20 @@ export function buildXmasLights(extraSpans = []) {
     halos.visible = night > 0.04;
   };
 
+  if (!posts.length) return root;
   // 4) 분수/트리 둘레 슬림 기둥 4개 + 샴페인 크림 꼭대기 방울 (InstancedMesh 2개)
   const poleMat = new THREE.MeshLambertMaterial({ color: 0x213448 });
-  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.075, 3.95, 7), poleMat, FOUNTAIN_POSTS.length);
+  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.075, 3.95, 7), poleMat, posts.length);
   poles.castShadow = false;
   poles.receiveShadow = false;
   poles.userData.noCast = true;
   const topMat = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0xEAE0CF, emissiveIntensity: 0.2 });
   topMat.userData.glow = [0.15, 0.7];
-  const tops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 7, 5), topMat, FOUNTAIN_POSTS.length);
+  const tops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 7, 5), topMat, posts.length);
   tops.castShadow = false;
   tops.receiveShadow = false;
   tops.userData.noCast = true;
-  FOUNTAIN_POSTS.forEach(([x, z], i) => {
+  posts.forEach(([x, z], i) => {
     m4.makeTranslation(x, 1.975, z);
     poles.setMatrixAt(i, m4);
     m4.makeTranslation(x, 4.02, z);
