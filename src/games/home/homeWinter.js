@@ -1,6 +1,7 @@
 // ❄️ 내 집 바깥 = 겨울 마을 (docs/dev/village.md 12장)
 // 마을은 '따로 그리는 장면': 같은 화면에 마을을 먼저, 집을 그 위에 겹쳐 그림(깊이는 같이 씀) → 방 조명과 마을 조명이 서로 안 섞이고, 마을 그림자는 한 번만 계산.
 // 집은 제자리(0,0)에 두고 카메라만 마을 좌표로 옮겨서 봄 → 걷기·가구·손님 자리 계산은 그대로.
+import { LOOK } from '../village/facade.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.js';
@@ -46,12 +47,12 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   const world = r.value; if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
   const fine = () => world.skin?.fine(homeStep() < 3), offFine = onHomeStep(fine); fine(); // 가볍게 3단계↑ = 결·반짝임 끔
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
-  if (mine) { const P = new Pile(!!world.skin); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+  if (mine) { const P = new Pile(!!world.skin, LOOK); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     const g = mergeGeometries(P.k.get('m')); for (const l of P.k.values()) l.forEach((q) => q.dispose());
     const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
-  if (mine) { const P = new Pile(!!world.skin); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
+  if (mine) { const P = new Pile(!!world.skin, LOOK); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
     for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : world.skin ? world.mat : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🚗 열린 차고에 세운 내 차 (처음 나갈 때 만들고, 차를 바꿨으면 다시)
   let carM = null;

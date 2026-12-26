@@ -12,6 +12,7 @@ import { halos } from './sky.js';
 import { lakeBulbs } from './clubStage.js';
 import { farBridge, farPlaza } from './farPlaza.js';
 import { ISLE } from '../island/flag.js';
+import { LOOK } from './facade.js';
 import { isCap, pillow, cap, resetSnow } from './capSnow.js';
 import { shopRooms } from '../island/shopDeco.js';
 import { VSKIN, makeSkin, roadKind, inBox } from './vskin.js';
@@ -26,7 +27,7 @@ const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xf
 
 /* 모양 모으기: 구역(key)마다 한 덩어리. at = 놓는 틀(Matrix4) */
 export class Pile {
-  constructor(soft = false) { this.soft = soft; this.rooms = []; /* soft = 도톰한 눈·들여다보이는 가게 (마을만 켬, 섬·열쇠 장면은 그대로) */ this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
+  constructor(soft = false, look = '') { this.soft = soft; this.look = look; /* 5단계 시안 facade.js */ this.rooms = []; /* soft = 도톰한 눈·들여다보이는 가게 (마을만 켬, 섬·열쇠 장면은 그대로) */ this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   put(key, g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
     this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z).premultiply(this.at); g.applyMatrix4(this.m);
@@ -102,7 +103,7 @@ export function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
   resetSnow(); const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
-  const P = new Pile(VSKIN), rnd = seeded(5);
+  const P = new Pile(VSKIN, LOOK), rnd = seeded(5);
   const skin = VSKIN ? makeSkin() : null, mat = skin ? skin.mats.etc : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = skin ? skin.mats.land : new THREE.MeshLambertMaterial({ vertexColors: true }), iceMat = skin ? skin.mats.ice : landMat;
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
