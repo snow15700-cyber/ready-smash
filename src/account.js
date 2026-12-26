@@ -991,6 +991,12 @@ export async function reportPlayer(nick, kind, text) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_report', { p_token: token(), p_target_nick: String(nick || '').trim(), p_kind: kind, p_text: String(text || '').trim().slice(0, 100) });
 }
+// 📮 건의·버그 제보 (166, 회원만, docs/dev/feedback.md): kind 'bug' · 'idea' · 'etc', text 2~500자, info = 기기 정보·최근 오류(없으면 null)
+// → { status: ok | already(오늘 같은 글) | too_many(하루 10개) | bad | no_session | guest | error }
+export async function sendFeedback(kind, text, info = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_feedback', { p_token: token(), p_kind: kind, p_text: String(text || '').trim().slice(0, 500), p_info: info });
+}
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
 // 📷 소원에 사진 붙이기 (109, 로그인 필요, 내 소원·단 지 10분 안·한 번만) — photo = 'data:image/jpeg;base64,…' (16만 자 아래)

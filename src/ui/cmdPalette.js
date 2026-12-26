@@ -22,6 +22,7 @@ const ACTIONS = [
   { id: 'fbag', label: '물고기 가방 (도매 판매)', kw: 'fish bag 가방 물고기 도매 판매', run: () => import('./fishing.js').then((m) => m.openBagWin()) },
   { id: 'album', label: '사진 앨범', kw: 'photo album 사진 앨범 네컷', run: () => import('./photoAlbum.js').then((m) => m.openAlbum()) },
   { id: 'howto', label: '튜토리얼 · 도움말', kw: 'help tutorial guide 튜토리얼 도움말', run: () => document.getElementById('btn-howto')?.click() },
+  { id: 'feedback', label: '건의 · 버그 제보', kw: 'feedback bug report 건의 버그 제보 신고 문의 오류', run: () => import('./feedback.js').then((m) => m.openFeedback('빠른 이동')) },
   { id: 'updates', label: '업데이트 내역', kw: 'news update 업데이트 소식', run: () => document.getElementById('btn-updates')?.click() },
   { id: 'sound', label: '소리 크기 전환 (M)', kw: 'sound mute audio volume 소리 음소거', run: () => { setVolLevel(volLevel() + 1); const L = VOL_LEVELS[volLevel()]; hud.toast(`${L.icon} ${L.label}`, 1200); } },
 ];

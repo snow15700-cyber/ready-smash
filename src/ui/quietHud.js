@@ -132,6 +132,7 @@ const MENU = {
   mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); },
   back: () => { playUI('click'); openPage('main'); },
   news: go('btn-updates'), help: go('btn-howto'), install: go('pz-install'), full: go('pz-full'), login: go('btn-logout'),
+  feedback: () => { playUI('click'); openPage(''); import('./feedback.js').then((m) => m.openFeedback(inside ? '집 안' : village ? '겨울 마을' : '광장')); },
   sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
   carol: keep(() => press($('pz-xmas-carol'))),
   pov: keep(() => press(village ? cover().querySelector('.hm-pov') : $('pz-pov'))),
@@ -168,7 +169,7 @@ const PAGES = {
     list.push(item('pov', '시점', pov));
     if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
     if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
-    list.push(item('set', '설정'));
+    list.push(item('set', '설정'), item('feedback', '건의·버그 제보'));
     return list.join('');
   },
   mission() {

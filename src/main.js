@@ -3,6 +3,7 @@
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
 import { Vector3 } from 'three';
 import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안내 (HANDOVER L-15) — 맨 처음에 불러야 다른 파일 오류도 잡음
+import './ui/keyGuard.js'; // ⌨️ 창이 열린 동안 글쇠가 광장으로 안 새게 (다른 keydown보다 먼저 등록)
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';

@@ -2397,6 +2397,34 @@ async function sqlCheck() {
     must(n === 0, '165: 뽑기에서 낚시 아이템이 나와요');
     psql(DB, `delete from public.pingpong_players where id = '${id}';`);
   }
+  // 166 📮 건의·버그 제보: 보내기 규칙(종류·길이·같은 글·하루 10개·큰 기기 정보 버림) · 표 잠금 · 관리자 목록·처리·기록 · 계정 지우면 같이 지움
+  {
+    psql(DB, `select public.pingpong__admin_set('점검관리3', 'check-admin-pass-9012');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리3', 'check-admin-pass-9012')`).token}'`;
+    const A = json(`public.pingpong_signup('제보하는이', '1234')`), ta = `'${A.token}'`;
+    must(A.status === 'ok', '166: 점검용 가입 실패');
+    const send = (kind, text, info = 'null', t = ta) => json(`public.pingpong_feedback(${t}, '${kind}', '${text}', ${info})`).status;
+    must(send('bug', '안녕하세요', 'null', `'nope'`) === 'no_session' && send('hack', '안녕하세요') === 'bad' && send('bug', ' 가 ') === 'bad' && send('bug', '가'.repeat(501)) === 'bad', '166: 이상한 제보가 통과했어요');
+    must(send('bug', ' 공이 사라져요 ', `'{"ua":"점검","errors":[{"msg":"x"}]}'::jsonb`) === 'ok' && send('idea', '공이 사라져요') === 'already', '166: 보내기·같은 글 막기 실패');
+    must(send('idea', '가'.repeat(500), `jsonb_build_object('ua', repeat('x', 9000))`) === 'ok' && send('etc', '배열 정보', `'[1]'::jsonb`) === 'ok', '166: 500자·큰 정보 제보 실패');
+    for (let i = 0; i < 7; i++) must(send('etc', `제보 ${i}`) === 'ok', '166: 하루 10개 안인데 막혀요');
+    must(send('etc', '열한 번째') === 'too_many', '166: 하루 10개 넘게 보내져요');
+    let noRead = true;
+    try { q(`select count(*) from public.pingpong_feedbacks;`); noRead = false; } catch { /* 막힘 */ }
+    must(noRead, '166: 브라우저가 제보 표를 직접 읽어요');
+    const list = (open = true) => json(`public.pingpong_admin_feedbacks(${at}, ${open}, 200)`), L = list();
+    const bug = L.rows.find((r) => r.kind === 'bug');
+    must(L.status === 'ok' && L.open === 10 && L.rows.length === 10 && +L.rows[0].id > +L.rows[9].id && bug.from === '제보하는이' && bug.text === '공이 사라져요' && bug.info.errors[0].msg === 'x'
+      && L.rows.filter((r) => r.info).length === 1, '166: 제보 목록이 이상해요 ' + JSON.stringify(L).slice(0, 300));
+    must(json(`public.pingpong_admin_feedbacks(${ta}, true, 50)`).status === 'no_admin' && json(`public.pingpong_admin_feedback_done(${ta}, ${bug.id}, '점검')`).status === 'no_admin', '166: 관리자가 아닌데 됐어요');
+    const done = (id, why) => json(`public.pingpong_admin_feedback_done(${at}, ${id}, '${why}')`).status;
+    must(done(bug.id, 'x') === 'need_reason' && done(999999999, '점검') === 'not_found' && done(bug.id, '고쳤어요') === 'ok' && done(bug.id, '고쳤어요') === 'already', '166: 처리 실패');
+    must(!list().rows.some((r) => r.id === bug.id) && list(false).rows.some((r) => r.id === bug.id && r.status === 'done' && r.note === '고쳤어요'), '166: 처리한 뒤 목록이 이상해요');
+    must(json(`public.pingpong_admin_log(${at}, 5)`).rows.some((r) => r.action === 'feedback_done' && r.target === '제보하는이'), '166: 변경 기록이 없어요');
+    psql(DB, `delete from public.pingpong_players where id = '${A.player.id}';`);
+    must(list(false).rows.length === 0, '166: 계정을 지웠는데 제보가 남아요');
+    json(`public.pingpong_admin_logout(${at})`);
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

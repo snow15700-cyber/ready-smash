@@ -186,7 +186,7 @@ export function buildCampus({ game = false } = {}) {
     for (const z of [9, 20]) { const b = bench(); b.position.set(sx * 21.6, 0, z); b.rotation.y = sx * Math.PI / 2; root.add(b); } // 양쪽 다 광장 쪽을 봄 (11/28 사용자 — 전엔 서쪽 줄이 바깥을 봄)
     for (let i = 0; i < 8; i++) {
       const t = tree(0.9 + rnd() * 0.5); t.position.set(sx * (24.5 + rnd() * 2), 0, -8 + i * 5.2 + rnd());
-      if (inMuseumYard(t.position.x - 1.2, t.position.z)) continue; // 🏛️ 역사관 자리
+      if (inMuseumYard(t.position.x - 1.2, t.position.z) || (sx > 0 && t.position.z > 0 && t.position.z < 9.5)) continue; // 🏛️ 역사관 자리 · 문 앞길 옆(카메라가 나뭇잎 속에 들어가던 곳)
       if (sx < 0 && Math.abs(t.position.z - PARKING.z) < PARKING.w / 2 + 1.5) continue; // 🚗 주차장 자리(서쪽 밖)는 비움 (commute.md 3장) — rnd는 그대로 불러서 다른 나무 자리 안 바뀜
       if (sx < 0 && t.position.z < PITCH.z1 && moved.length) { const [x, z] = moved.shift(); t.position.set(x, 0, z); } // ⚽ 축구장 안에 서게 되는 나무는 밖으로
       root.add(t);
