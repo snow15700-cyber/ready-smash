@@ -1,4 +1,4 @@
-// 🏛️ 역사관 6번 방 '오늘' — 목표 그림 ref/museum/10-room6.jpg. 숫자 3칸과 남기는 말은 여는 날 직전에 채움(아래 NUMBERS · LETTER)
+// 🏛️ 역사관 6번 방 '오늘' — 목표 그림 ref/museum/10-room6.jpg. 경기·물고기 숫자는 여는 날 직전에 채움(아래 NUMBERS), 함께한 날은 저절로 셈
 import * as THREE from 'three';
 import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, slab, board, canvasTex, seeded } from './kit.js';
@@ -7,17 +7,22 @@ import { makeCharacter } from '../../scene.js';
 import { X, Z0, Z1, HT, UI, TITLE, WOOD, glowM, paper, spot, tag, planks, ribbon, flatBack, leftWall, rightWall, frontWall, fence, picLamp, peg, nameSign, beams, warm, finish, LOOK, DOOR_IN, DOOR_NEXT } from './shell.js';
 import { islandModel } from './islandModel.js';
 
-export const NUMBERS = [['함께한 날', ''], ['탁구 경기', ''], ['낚은 물고기', '']], LETTER = []; // 비어 있으면 '여는 날에 채워요'
+const DAYS = Math.floor((Date.now() + 324e5) / 864e5) - Date.UTC(2026, 10, 16) / 864e5 + 1; // 문을 연 11월 16일이 첫째 날 (한국 시간)
+export const NUMBERS = [['함께한 날', `${DAYS}일`], ['탁구 경기', ''], ['낚은 물고기', '']]; // 비어 있으면 '여는 날에 채워요' (세는 법: museum.md 남은 일)
+const FULL = NUMBERS.every(([, n]) => n), INK = '#4a3b46';
+// 남기는 말 — 초안, 사용자 확인 전. 한 줄 = [글, 크기, 색, 글꼴, 굵기]
+export const LETTER = [['', 70], ['모두에게 남기는 말', 62, '#3a2c3f', TITLE, 700], ['', 20],
+  ...['처음에는 출근 게임 하나였는데', '탁구, 낚시, 집까지 생겼습니다.', '', '같이 해 주신 분들, 건의 남겨 주신 분들', '고맙습니다.', '', '남은 기간도 편하게 놀다 가세요.'].map((t) => (t ? [t, 44, INK, TITLE, 500] : ['', 22]))];
 const FR = [-1.32, 0, 1.32], CZ = 0.1;
 // 둘레에서 구경하는 여섯 명 [x, z, 꾸미기]
 const PEOPLE = [[-3.05, 0.95, { body: 'body_hiking', head: 'head_cap', face: 'face_happy' }], [-2.75, -0.95, { body: 'body_uniform', head: 'head_band', face: 'face_dots' }], [-1.55, -2.35, { body: 'body_overalls', head: 'head_straw', face: 'face_happy' }], [1.6, -2.35, { body: 'body_padding', head: 'head_beanie', face: 'face_blush' }], [2.75, -0.95, { body: 'body_starpj', head: 'head_nightcap', face: 'face_wink' }], [3.05, 0.95, { body: 'body_hawaii', head: 'head_sprout', face: 'face_sparkle' }]];
 export const ROOM6 = {
   title: '마지막 방, 오늘', half: [X, Z1], blocks: [{ x: 0, z: CZ, r: 2.62 }, ...PEOPLE.map(([x, z]) => ({ x, z, r: 0.2 }))],
   spots: [
-    LOOK('world', [0, 3.3], 1.3, [0, 1.75, 0.9], [[0, 3.15, 4.7], [0, 0.95, 0.0]], [-2.1, 2.1, 0, 2.0, -1.9, 2.1], '오늘의 우리 마을', '파일 하나였던 09시가 안쪽 바다를 품은 섬과 다리 건너 눈 마을이 되었어요.'),
-    LOOK('number', [0, -3.35], 1.0, [0, 1.3, -4], [[0, 2.1, -0.7], [0, 2.08, -4]], [-2.0, 2.0, 1.2, 3.2, -4.1, -3.8], '모두 함께 쌓은 숫자', '역사관을 여는 날에 채울 자리예요.'),
+    LOOK('world', [0, 3.3], 1.3, [0, 1.75, 0.9], [[0, 3.15, 4.7], [0, 0.95, 0.0]], [-2.1, 2.1, 0, 2.0, -1.9, 2.1], '오늘의 우리 마을', '09시 하나로 시작해서 지금은 섬과 겨울 마을이 있어요.'),
+    LOOK('number', [0, -3.35], 1.0, [0, 1.3, -4], [[0, 2.1, -0.7], [0, 2.08, -4]], [-2.0, 2.0, 1.2, 3.2, -4.1, -3.8], '모두 함께 쌓은 숫자', FULL ? '11월 16일 첫날부터 모두가 함께 쌓았어요.' : '함께한 날은 11월 16일부터 하루씩 늘어요. 나머지는 역사관을 여는 날에 채워요.'),
     LOOK('news', [-4.8, -1.15], 1.15, [-5.9, 1.4, -1.15], [[-2.95, 2.1, -1.15], [-6, 2.0, -1.15]], [-6, -5.8, 1.2, 3.1, -2.3, 0], '소식 쪽지', '큰 업데이트마다 한 장씩 붙였어요.'),
-    LOOK('letter', [4.8, -0.95], 1.1, [5.9, 1.4, -0.95], [[2.95, 2.1, -0.95], [6, 2.0, -0.95]], [5.8, 6, 1.2, 3.1, -2.1, 0.2], '모두에게 남기는 말', '역사관을 여는 날에 채울 자리예요.'),
+    LOOK('letter', [4.8, -0.95], 1.1, [5.9, 1.4, -0.95], [[2.95, 2.1, -0.95], [6, 2.0, -0.95]], [5.8, 6, 1.2, 3.1, -2.1, 0.2], '모두에게 남기는 말', '게임을 만든 사람이 남겼어요.'),
     { ...DOOR_NEXT('out', '광장으로 나가기') }, DOOR_IN('prev', '다섯 번째 방으로'),
   ],
 };
@@ -34,7 +39,7 @@ export function buildRoom6({ front = false } = {}) {
   for (const x of [-3.75, 3.75]) spot(B, x, 3.2, 0.02, 0xb58a45); spot(L, 1.0, 3.18, 0.02, 0xb58a45);
   // 바다 창 2개 + 금빛 액자 3개
   for (const s of [-1, 1]) { const w = group(B, s * 3.75, 2.03, 0.02), W = 1.72, H = 1.9; const p = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: sea(s < 0 ? 3 : 8) })); p.position.z = 0.01; w.add(p); for (const q of [-1, 1]) { box(w, 0.13, H + 0.26, 0.13, cr, q * (W / 2 + 0.05), 0, 0.05, 0.02); box(w, W + 0.26, 0.13, 0.13, cr, 0, q * (H / 2 + 0.05), 0.05, 0.02); } box(w, 0.055, H, 0.07, cr, 0, 0, 0.04); for (const q of [-1, 1]) box(w, W, 0.05, 0.07, cr, 0, q * H * 0.17, 0.04); box(w, W + 0.4, 0.07, 0.24, cr, 0, -H / 2 - 0.13, 0.1, 0.02); }
-  NUMBERS.forEach(([t, n], i) => { const f = group(B, FR[i], 2.12, 0.03); box(f, 1.06, 1.42, 0.08, gd, 0, 0, 0, 0.03); const a = cyl(f, 0.44, 0.44, 0.08, gd, 0, 0.7, 0, 28); a.rotation.x = Math.PI / 2; a.scale.z = 0.42; box(f, 0.42, 0.09, 0.03, M(0xa87f3c, { metalness: 0.4 }), 0, 0.72, 0.045, 0.02); box(f, 0.94, 1.26, 0.03, M(0xa87f3c, { metalness: 0.4 }), 0, -0.02, 0.035, 0.01); paper(f, 0.88, 1.2, 0, -0.02, 0.054, n ? [['', 60], [n, 120, '#3a2c3f', TITLE, 700], [t, 46, '#6b5a50']] : [['', 110], [t, 60, '#3a2c3f', TITLE, 700], ['여는 날에 채워요', 36, '#9a8a78', UI, 500]], { center: true, px: 512 }); tag(B, ['첫째', '둘째', '셋째'][i], FR[i], 1.2, 0.04, 0.4, { frame: 0xc29a52 }); });
+  NUMBERS.forEach(([t, n], i) => { const f = group(B, FR[i], 2.12, 0.03); box(f, 1.06, 1.42, 0.08, gd, 0, 0, 0, 0.03); const a = cyl(f, 0.44, 0.44, 0.08, gd, 0, 0.7, 0, 28); a.rotation.x = Math.PI / 2; a.scale.z = 0.42; box(f, 0.42, 0.09, 0.03, M(0xa87f3c, { metalness: 0.4 }), 0, 0.72, 0.045, 0.02); box(f, 0.94, 1.26, 0.03, M(0xa87f3c, { metalness: 0.4 }), 0, -0.02, 0.035, 0.01); paper(f, 0.88, 1.2, 0, -0.02, 0.054, n ? [['', 135], [n, 120, '#3a2c3f', TITLE, 700], [t, 46, '#6b5a50']] : [['', 165], [t, 60, '#3a2c3f', TITLE, 700], ['여는 날에 채워요', 36, '#9a8a78', UI, 500]], { center: true, px: 512 }); tag(B, ['첫째', '둘째', '셋째'][i], FR[i], 1.2, 0.04, 0.4, { frame: 0xc29a52 }); });
   // 소식 쪽지판
   { const b = group(L, 1.15, 2.08, 0.05), R = seeded(1616); box(b, 2.3, 1.62, 0.08, M(0xa87348), 0, 0, 0, 0.02); box(b, 2.14, 1.46, 0.08, M(0xc99a63, { roughness: 1 }), 0, 0, 0.012); NEWS.forEach(([d, t], i) => { const c = i % 4, r = i >> 2, x = -0.795 + c * 0.53, y = 0.54 - r * 0.36, bg = ['#fff3a8', '#cfe9f7', '#ffd3de', '#d8f0c8'][(c + r) % 4], q = group(b, x, y, 0.06); q.rotation.z = (R() - 0.5) * 0.12; board(q, 0.47, 0.3, 0, 0, 0, (k, W, H) => { k.fillStyle = bg; k.fillRect(0, 0, W, H); k.textAlign = 'center'; k.fillStyle = '#a0652c'; k.font = `700 ${H * 0.24}px ${UI}`; k.fillText(d, W / 2, H * 0.36); k.fillStyle = '#3a2c3f'; let p = H * 0.27; do { k.font = `700 ${p}px ${UI}`; p -= 1; } while (k.measureText(t).width > W * 0.92); k.fillText(t, W / 2, H * 0.74); }, { px: 256 }); sphere(q, 0.02, M([0xd8343c, 0x2c6cb0, 0x3f8a5a][i % 3]), 0, 0.125, 0.012, 8); }); }
   // 남기는 말 액자
