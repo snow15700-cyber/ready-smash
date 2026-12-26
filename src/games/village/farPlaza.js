@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { ROAD, BRIDGE, bridgeY } from './map.js';
 import { farPicture } from './farPic.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
+import { ISLE } from '../island/flag.js';
 
-const END = 334, K = 1.35, W = 114 * K, TOP = bridgeY(END); // 다리 끝 z · 그림 크기 배수(멀어도 알아보게) · 그림 폭 m · 섬 땅 높이
+const PIC = ISLE ? { n: 'isle', w: 132, z: 1, y: 10 } : { n: 'plaza', w: 114, z: 14, y: 8.5 }; // 🏗️ 새 광장 섬 : 옛 광장 — 그림 이름·폭 m·가운데 [z, 높이] (scripts/plaza-far-pic.cjs와 짝)
+const END = 334, K = 1.35, W = PIC.w * K, TOP = bridgeY(END); // 다리 끝 z · 그림 크기 배수(멀어도 알아보게) · 그림 폭 m · 섬 땅 높이
 const half = (z) => 1 - 0.42 * Math.max(0, Math.min(1, (z - 140) / (END - 140))); // 섬 쪽 다리 폭으로 조금씩 좁아짐
 
 export function farPlaza(night) { // 그림: 섬 다리 입구(광장 z 2.4)가 다리 끝(x 0)에 오게
-  const o = farPicture(...(SEASON_XMAS ? ['plaza-day', 'plaza-night'] : ['plaza-w-day', 'plaza-w-night']), { w: W, h: W / 3, night, haze: '0.3', shore: null, ends: 0, dim: 0 });
-  o.name = 'farPlaza'; o.rotation.y = Math.PI; o.position.set(-(14 - 2.4) * K, TOP + 8.5 * K, END); return o;
+  const o = farPicture(...['day', 'night'].map((t) => `${PIC.n}${SEASON_XMAS ? '' : '-w'}-${t}`), { w: W, h: W / 3, night, haze: '0.3', shore: null, ends: 0, dim: 0 });
+  o.name = 'farPlaza'; o.rotation.y = Math.PI; o.position.set(-(PIC.z - 2.4) * K, TOP + PIC.y * K, END); return o;
 }
 
 // 돌다리: 난간·옆면·교각 전부 + 걷는 길(ROADS.plaza) 뒤로 이어지는 길바닥. lamps에 가로등, boxes에 걷기 막는 곳을 더함

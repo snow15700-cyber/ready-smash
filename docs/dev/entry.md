@@ -32,6 +32,7 @@
 | `src/ui/entryDraw.js` | `?hud=old` 파란 화면 그림 |
 | `public/entry/*.webp` | 광장 그림(`x-` 크리스마스 · `w-` 겨울만 · `n-` 평소)과 깨어나는 순서표(`x-map`·`w-map`·`n-map`) |
 - **광장 모양을 크게 바꾸면 그림 다시 찍기**: `npm run dev -- --port 5199` 뒤 `node scripts/entry-pics.cjs plaza x`, `… plaza n`(뒤에 시간대를 적으면 그것만). 찍는 동안 코드를 고치면 페이지가 새로고침돼 실패함. 카메라·공 자리 = `scripts/entry-spots.json`.
+- 🏗️ 새 광장 섬(`?isle=1`)은 `public/entry/isle/`에 따로: 앞에 `ISLE=1`을 붙여 찍음(`plaza/redesign.md` '그림').
 - ⚠️ `*.png`는 저장소에서 빠짐(`.gitignore`) → 그림은 꼭 WebP.
 - 시험 주소: `?entry=1|2` · `?intro=1`(처음 접속) `|short`(새로고침) `|0`(건너뛰기) · `?start=home|plaza` · `?sky=…` · `?introworker=0`.
 - 시안 `/entry-mock.html`은 비교용으로 남겨 둠.

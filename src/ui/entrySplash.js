@@ -8,6 +8,7 @@ import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
 import { kstMinutes, phaseAt } from '../plazaSky.js';
 import { SEASON_WINTER, SEASON_XMAS } from '../xmas/flag.js';
+import { ISLE } from '../games/island/flag.js';
 import SPOT from '../../scripts/entry-spots.json';
 import { createShow, GO, N } from './entryShow.js';
 import { drawTitleBg } from './entryDraw.js';
@@ -23,6 +24,10 @@ const MSG = {
   home: ['마당 쓰는 중', '문 앞 눈 치우는 중', '방 데우는 중', '불 켜는 중', '거의 다 왔어요'],
 };
 const TALL = SEASON_XMAS ? ['탁구대를 펴는 중', '트로피 닦는 중', '트리에 불 켜는 중', '시계 맞추는 중', '거의 다 왔어요'] : ['탁구대를 펴는 중', '트로피 닦는 중', '시계 맞추는 중', '분수 트는 중', '거의 다 왔어요']; // 📱 세로 그림에 보이는 것
+if (ISLE) { // 🏗️ 새 광장 섬 그림에 보이는 순서 (scripts/entry-spots.json isle·isleP)
+  const [a, , , , z] = MSG.plaza, last = SEASON_XMAS ? '트리에 불 켜는 중' : '분수 트는 중', gacha = '뽑기 기계 채우는 중';
+  MSG.plaza = [a, '빵 굽는 중', gacha, last, z]; TALL.splice(0, 5, a, gacha, '시계 맞추는 중', last, z);
+}
 const READY = '아무 곳이나 눌러 들어가기';
 const WARM_FRAMES = 4; // 가림막 뒤에서 미리 그려 둘 3D 프레임 수 (첫 프레임 '툭' 방지)
 const OLD_MIN = 0.85; // 예전 파란 화면 최소 길이(초)
@@ -59,7 +64,8 @@ function sceneOf() {
   }
   const q = Q.get('sky'), s = (SEASON_XMAS ? 'x' : SEASON_WINTER ? 'w' : 'n') + (tall ? 'p' : '');
   if (tall) S.plazaMsgs = S.msgs = TALL;
-  return { ...o, pics: { pic: `/entry/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `/entry/${s}-map.webp` }, scene: SPOT[(tall ? 'plazaP' : 'plaza') + (SEASON_XMAS ? '' : SEASON_WINTER && !tall ? 'W' : 'N')] };
+  const dir = ISLE ? '/entry/isle' : '/entry';
+  return { ...o, pics: { pic: `${dir}/${s}-${PHASES.includes(q) ? q : phaseAt(kstMinutes())}.webp`, map: `${dir}/${s}-map.webp` }, scene: ISLE ? SPOT[(tall ? 'isleP' : 'isle') + (SEASON_XMAS ? '' : 'N')] : SPOT[(tall ? 'plazaP' : 'plaza') + (SEASON_XMAS ? '' : SEASON_WINTER && !tall ? 'W' : 'N')] };
 }
 const say = (m) => {
   if (m.v) { S.v = m.v; $('entry-splash')?.classList.toggle('v2', m.v === 2); S.msgs = S.at === 'home' ? (m.v === 1 ? S.homeMsgs : MSG.home) : m.v === 1 ? S.plazaMsgs : MSG.plaza; if (!S.showReady) text(S.msgs[Math.max(0, S.mi || 0)]); }
