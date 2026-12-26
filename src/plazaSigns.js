@@ -4,11 +4,15 @@
 //  · 크리스마스(SEASON_XMAS) 동안만 겨울 테마, 끝나면 저절로 old. 시험·비교 ?signs=old|a|b|c
 import * as THREE from 'three';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { drawQuietSign } from './plazaSignsQuiet.js';
+import { QUIET } from './quietTag.js';
 
 const WINTER = 'a'; // ❄️ 눈꽃 — 12/13 사용자 확정
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const pick = Q.get('signs');
 export const SIGN_THEME = ['old', 'a', 'b', 'c'].includes(pick) ? pick : SEASON_XMAS ? WINTER : 'old';
+
+export const quietSigns = () => !pick && QUIET(); // 🌙 조용한 모양이면 plazaSignsQuiet.js가 그림. 아래 테마는 ?hud=old와 ?signs= 비교용
 
 const THEMES = {
   old: { bg: ['rgba(28,38,66,.82)'], t1: '#fff', t2: '#ffe9a8' },
@@ -87,6 +91,7 @@ export function drawSign(sg, lines, color) {
   const key = JSON.stringify([lines, color]);
   if (sg.key === key) return;
   sg.key = key;
+  if (quietSigns()) { drawQuietSign(sg, lines, color); return; }
   const T = theme(), g = sg.c.getContext('2d'), W = sg.c.width, H = sg.c.height, y0 = 6 + sg.top, y1 = H - 6;
   g.clearRect(0, 0, W, H);
   fillBg(g, T.bg, y0, y1);

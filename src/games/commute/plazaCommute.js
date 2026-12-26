@@ -13,7 +13,8 @@ import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING, toWorld } from '../../campusLayout.js';
 import { PLATE_INK, QUIET, UI, plate, wide } from '../../quietTag.js';
-import { fillBg, flakes, holly, roofTheme, snowCap } from '../../plazaSigns.js';
+import { fillBg, flakes, holly, quietSigns, roofTheme, snowCap } from '../../plazaSigns.js';
+import { quietRoof } from '../../plazaSignsQuiet.js';
 import { hud } from '../../ui/hud.js';
 import { esc, myNick } from '../../ui/state.js';
 import { logNews } from '../../ui/plazaLog.js';
@@ -141,6 +142,7 @@ function makeSign() {
 //  · 간판을 눌러도 주차 빌딩을 누른 것과 같음 (PLAZA.spots parking 상자가 옥상 위 9.5m까지)
 let roof = null;
 function makeRoofSign() {
+  if (quietSigns()) { const q = quietRoof(), [x, z] = toWorld(PARKING, 0.3, 3.8); q.position.set(x, 5.95, z); q.rotation.y = PARKING.yaw; return q; }
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 300;
   const g = c.getContext('2d');

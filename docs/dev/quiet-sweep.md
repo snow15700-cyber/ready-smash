@@ -20,7 +20,7 @@
 | ★ 가구점 가구 이름·값표 | Jua | `src/games/village/store.js` `priceTag()` |
 | 고양이 말풍선 ○ · ★ 낚시 친구 말풍선 | Jua | `cats/plazaCats.js`·`matchCat.js`·`models.js` · `fishing/friends.js` |
 | '🚗 n명 출근 중' | 알약 | `src/games/commute/plazaCommute.js` `makeSign()` |
-| 탁구대·배·09시 위 안내판 | 눈꽃 판(흰 바탕) | `src/plazaSigns.js` · 옥상 간판 '09시까지 출근하세요' = `src/games/commute/plazaCommute.js` — **바꾸기로 함**(12/25 사용자가 그림으로 보냄: 09시 간판·'1번 탁구대' 판, 급하지 않음) → 아래 남은 일 |
+| 탁구대·김제빵·배·자동차 강화·09시 위 안내판 | 눈꽃 판(흰 바탕) | **바꿈**(12/26 사용자 B안 '짙은 판' 확정, `design.md` 6-4) |
 
 ### ㉯ 상호작용 안내 (문 열기 E) — **바꿈**(12/25, `design.md` 4-8장)
 - `.hm-near`: 글 = `src/games/home/plazaHome.js` `NEAR_TXT`·`doorInfo`·`sledInfo`·`snowInfo`·`storeInfo`, 모양 = `home.css`. 마을 = 크림 상자(`quietWin.css`), **집 안 = 아직 흰 알약**.
@@ -71,4 +71,4 @@
 - 확인 크기 1600×900 · 1366×640.
 
 ## 남은 일
-- **광장에 떠 있는 안내판(PC)**: 옥상 '09시까지 출근하세요 · 누르면 바로 출발!'과 'N번 탁구대 · 빈 탁구대' 판(같은 모양을 쓰는 배·마을 탁구 쉼터 판도 같이). 눈꽃 모양은 12/13에 사용자가 정한 것이라 시안을 먼저 보여 주고 바꾸기. 때 = 적당할 때(12/25 사용자). 09시 게임 안은 그대로.
+- 없음 (광장 안내판까지 끝남, 12/26)
