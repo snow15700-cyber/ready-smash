@@ -2428,6 +2428,14 @@ async function sqlCheck() {
     must(list(false).rows.length === 0, '166: 계정을 지웠는데 제보가 남아요');
     json(`public.pingpong_admin_logout(${at})`);
   }
+  { // 167 🏛️ 역사관 숫자: 결과가 난 경기만 · 잡동사니 빼고 · 손님(토큰 없음)도 읽기
+    const c0 = json('public.pingpong_museum_counts()'); must(c0.status === 'ok' && Number.isInteger(c0.games) && Number.isInteger(c0.fish), '167: 숫자가 이상해요 ' + JSON.stringify(c0));
+    const A = json(`public.pingpong_signup('역사관점검', '1234')`), id = `'${A.player.id}'`;
+    psql(DB, `insert into public.pingpong_matches(id, mode, winner) values ('00000000-0000-4000-8000-000000000167', '1v1', 0), ('00000000-0000-4000-8000-000000000168', '1v1', null);
+      insert into public.pingpong_fish_dex(player_id, fish_id, n) values (${id}, 'mackerel', 5), (${id}, 'can', 3);`);
+    const c1 = json('public.pingpong_museum_counts()'); must(c1.games === c0.games + 1 && c1.fish === c0.fish + 5, '167: 세는 규칙이 틀려요 ' + JSON.stringify([c0, c1]));
+    psql(DB, `delete from public.pingpong_matches where id in ('00000000-0000-4000-8000-000000000167', '00000000-0000-4000-8000-000000000168'); delete from public.pingpong_players where id = ${id};`);
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

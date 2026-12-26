@@ -1058,3 +1058,6 @@ export async function carupTop3() {
   const r = await call('pingpong_carup_top3', {});
   return r && r.status === 'ok' ? r.rows : null;
 }
+
+// 🏛️ 역사관 6번 방 숫자 (167, 손님도 됨): { status, games, fish }
+export const museumCounts = () => call('pingpong_museum_counts', {});
