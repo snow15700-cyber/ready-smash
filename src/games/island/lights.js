@@ -43,7 +43,7 @@ export function buildIsleLights(w, anim) {
   } }));
   const A = spread(list), { parts, pool, poolMat } = lanternSet(A.map((l) => ({ ...l, y: l.y + 0.02 }))), H = A.map((l) => ({ p: [l.x, l.y + 0.34, l.z], c: '#ffb04a' })), { hg, haloMat, halos } = haloSet(H), lan = new THREE.Group();
   pool.position.y = 0.14; lan.add(...parts, pool, halos); root.add(lan); // 발밑 빛은 길 돌바닥·갓돌보다 위
-  lan.userData.nightFx = (k) => { haloMat.opacity = k * 0.85; poolMat.opacity = k * 0.75; halos.visible = pool.visible = k > 0.04; };
+  lan.userData.nightFx = (k) => { haloMat.opacity = k * 0.5; poolMat.opacity = k * 0.5; halos.visible = pool.visible = k > 0.04; };
   let step = -1; anim.push(() => { if (lite.step === step) return; step = lite.step; const k = KEEP[step] ?? 0.34; for (const m of [...parts, pool]) m.count = Math.ceil(m.userData.full * k); hg.setDrawRange(0, Math.ceil(H.length * k)); });
   root.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.userData.noCast = true; o.userData.noBake = true; });
   root.userData.n = { spans: plaza.length + cove.length, lanterns: list.length };
