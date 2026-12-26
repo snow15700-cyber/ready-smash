@@ -84,7 +84,7 @@ const AO = `#include <aomap_fragment>
  { vec3 dk = mix(vec3(0.40, 0.42, 0.50), vec3(0.50, 0.60, 0.80), skSnow); float a = clamp(skAo * 1.12, 0.0, 1.0);
    reflectedLight.indirectDiffuse *= mix(dk, vec3(1.0), a) * mix(vec3(1.0), vec3(0.90, 0.97, 1.09), skSnow * (1.0 - skNight)); reflectedLight.directDiffuse *= mix(0.72, 1.0, a); }`;
 const OUT = (kind) => ` {
-   outgoingLight += diffuseColor.rgb * SK_WARM * skLit * skNight * ${kind === 'etc' ? '0.8' : 'mix(1.2, 0.65, skSnow)'};
+   outgoingLight += diffuseColor.rgb * SK_WARM * skLit * skNight * ${kind === 'etc' ? '1.1' : 'mix(1.6, 1.0, skSnow)'};
    ${kind === 'etc' ? '' : `vec3 V = normalize(${PLZ_CAM} - vAoW);
    if (skSnow > 0.5 && skDist < 15.0 && skFine > 0.5) { // 눈 반짝임: 보는 자리가 바뀌면 다른 알갱이가 반짝
      float s = texture2D(skNoise, vAoW.xz * 0.83).a, gl = smoothstep(0.972, 1.0, fract(s * 7.0 + dot(V, vec3(3.1, 5.7, 2.3)))) * step(0.80, s) * (1.0 - smoothstep(6.0, 15.0, skDist));

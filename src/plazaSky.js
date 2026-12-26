@@ -77,9 +77,6 @@ const LIGHT_B = {
   night: { top: '#081032', hor: '#1a2a5a', hs: '#5a74bc', hg: '#262a40', hi: 0.85, sc: '#a8c4ff', si: 0.75, el: 50, az: 0.4, fw: 0, fn: 0.9, sr: 4, vg: 0.24 },
 };
 if (LOOK >= 1) for (const k of Object.keys(LIGHT_B)) Object.assign(P[k], LIGHT_B[k]);
-// 낮에는 색보정을 거의 끔 (12/27 사용자: 흰 눈 섬에서 색보정이 켜져 있으면 눈이 아픔, 끈 쪽이 편함). 해 질 녘에 서서히 켜져 저녁·밤은 그대로
-//   0이 아니라 0.02 = 안개 섞는 길이 도중에 바뀌어 먼바다가 '툭' 변하지 않게 (plazaGrade.js)
-if (LOOK >= 1) { P.morning.pp = P.noon.pp = P.afternoon.pp = 0.02; P.sunset.pp = 0.5; }
 P.party = { ...P.evening, top: '#232a66', hor: '#d9806c', hs: '#ffe2cc', hg: '#a8785c', hi: 1.35, sc: '#ffc27a', si: 1.5, el: 38, az: 0.62 }; // 🎉 겨울 잔치(npc/party.js skyHold)만: 해 질 녘 하늘 + 전구 빛 같은 따뜻한 빛
 
 // ───── 마무리 값 자동 계산 (모든 시간대·날씨) ─────
