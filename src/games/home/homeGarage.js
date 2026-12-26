@@ -30,14 +30,14 @@ export function garageSpot(kit) { const [x, z] = garageSpotRoad(kit); return rot
 
 // kit.root에 차고 + 집까지 디딤돌을 붙임 → 그룹 (car = 09시 차 id) · 그룹은 길 쪽 틀(돌림 = kit.roadYaw)
 // lk = 강화한 모습 숫자(carup/lookCode.js) · ren = 그림판
-export function addHomeGarage(kit, car = 'roadster', lk = 0, ren = null) {
+export function addHomeGarage(kit, car = 'roadster', lk = 0, ren = null, lodge = null) { // lodge = 🏔️ 산장 겉 (lodgeSkin.js)
   const [gx, gz] = garageSpotRoad(kit);
   const root = new THREE.Group(); root.name = 'homeGarage'; root.rotation.y = kit.roadYaw || 0;
   // (12/20 잔디 판 없앰 — 집 바깥 잔디·풀·나무는 나중에 🏓 탁구 아이템 배경으로)
   // 집 앞 ~ 차고 앞 돌길과 이어지는 납작한 디딤돌 3개
   const stone = toon(0xd9d2c4);
   for (let i = 0; i < 3; i++) rbox(root, 0.42, 0.05, 0.34, stone, gx - 2.0 - i * 0.62, 0.0, gz + 2.35 + 1.1 + (i % 2) * 0.18, 0.06);
-  const g = buildGarage({ light: false, car, open: true, plants: false });
+  const g = buildGarage({ light: false, car, open: true, plants: false, shell: lodge?.garage() });
   g.position.set(gx, 0, gz);
   root.add(g);
   root.userData.car = g.userData.car; g.userData.car.userData.carId = car;

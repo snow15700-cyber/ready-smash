@@ -95,9 +95,11 @@ function tileSlope(p, W, zEave, yEave, zRidge, yRidge, cols, x = 0) {
 }
 
 /* 🚗 작은 차고 (참고 0-4): 둥근(아치) 지붕 + 민트 갈빗대 · 크림 벽 + 민트 아랫단 · 파란 셔터 문(반쯤 열림) · 빨간 로드스터 · 우편함·화분·화단·돌길 */
-export function buildGarage({ light = true, car = null, open = false, plants = true } = {}) { // plants = 화단·화분 (내 집 차고는 false, 12/20) // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함 · car = 🚗 집 앞 차고(6-4)의 09시 차 id (없으면 광장 섬 차고의 빨간 로드스터) · open = 셔터를 끝까지 올림(차가 잘 보이게)
+export function buildGarage({ light = true, car = null, open = false, plants = true, shell = null } = {}) { // shell = 겉(벽·지붕·셔터)을 통째로 바꿀 덩어리 (내 집 차고 = 산장, lodgeSkin.js)
+  // plants = 화단·화분 (내 집 차고는 false, 12/20) // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함 · car = 🚗 집 앞 차고(6-4)의 09시 차 id (없으면 광장 섬 차고의 빨간 로드스터) · open = 셔터를 끝까지 올림(차가 잘 보이게)
   const g = new THREE.Group();
   const W = 3.4, D = 4.4, H = 2.0, B = 0.16;
+  const steel = toon(T.steel); if (shell) { g.add(shell); g.userData.shutter = []; } else {
   rbox(g, W + 0.3, B, D + 0.3, toon(COL.slab), 0, B / 2, 0, 0.05);
   rbox(g, W - 0.2, 0.02, D - 0.2, toon(0xc9c6c0), 0, B + 0.01, 0, 0.01);
   const gi = new THREE.Group(); gi.position.y = B; g.add(gi);
@@ -127,7 +129,6 @@ export function buildGarage({ light = true, car = null, open = false, plants = t
     const m = new THREE.Mesh(geo, mint); m.position.set(0, roofY, -L / 2 + (i * L) / segs - 0.04); m.castShadow = true; g.add(m);
   }
   // 물받이 + 홈통
-  const steel = toon(T.steel);
   for (const sx of [-1, 1]) { const gt = cyl(g, 0.06, 0.06, L, steel, sx * (rx + 0.02), roofY + 0.02, 0, 10); gt.rotation.x = Math.PI / 2; }
   cyl(g, 0.045, 0.045, roofY, steel, -(rx + 0.02), roofY / 2, D / 2 + 0.05, 10);
   // 셔터 문: 파란 문틀 + 말린 통 + 반쯤 내려온 판
@@ -139,6 +140,7 @@ export function buildGarage({ light = true, car = null, open = false, plants = t
   const shut = (g.userData.shutter = []); // 광장 섬 차고: 차가 드나들 때 올라감 (campusIsland.js에서 한 덩어리로)
   for (let i = 0; i < slats; i++) shut.push(rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02));
   if (!open) shut.push(rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02));
+  }
   // 안: 차(안 고르면 기본 로드스터 = 주황, homeCars.js) + 작업대·공구판
   const cm = makeHomeCar(car || 'roadster', { parked: true }); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI; cm.position.set(-0.3, B + 0.02, 0.35); g.add(cm);
   if (car) { const bb = new THREE.Box3().setFromObject(cm); cm.position.z += D / 2 - 0.08 - bb.max.z; } // 🚗 집 앞 차고: 차 앞을 문턱까지 (어두운 안쪽에 묻히지 않게)

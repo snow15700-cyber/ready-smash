@@ -9,7 +9,8 @@ import { applyLook } from '../../items.js';
 import { playKeyHome } from '../../audio.js';
 import { Pile, chimneySmoke, pineGeo, snowfall } from '../village/build.js';
 import { liteHouse, readPlan } from '../village/liteHouse.js';
-import { realShop } from '../village/shops.js';
+import { oneShop } from '../village/shops.js';
+import { LOOK } from '../village/facade.js';
 import { SHOPS } from '../village/map.js';
 import { bigKey } from './realKey.js';
 import { noIcon } from '../../ui/nearPin.js';
@@ -66,7 +67,7 @@ function build(plan, look) {
   const gnd = mesh(new THREE.CircleGeometry(190, 40), new THREE.MeshToonMaterial({ color: 0xd3dcf6, gradientMap: TOON })); gnd.rotation.x = -Math.PI / 2;
 
   /* 새 집 */
-  const q = readPlan(plan.id), [x0, z0, x1, z1] = q.box, W = x1 - x0, DP = z1 - z0, HP = new Pile(), home = new THREE.Group(); scene.add(home); // home = 집 틀: 앞벽 가운데가 0, 앞 = +z
+  const q = readPlan(plan.id), [x0, z0, x1, z1] = q.box, W = x1 - x0, DP = z1 - z0, HP = new Pile(false, LOOK), home = new THREE.Group(); scene.add(home); // home = 집 틀: 앞벽 가운데가 0, 앞 = +z
   const { smoke } = liteHouse(HP, 'm', plan.id, T4(-(x0 + x1) / 2, 0, -z1), { seed: SEED[plan.id], withGarage: false });
   const door = [q.door[0] - (x0 + x1) / 2, q.door[1] - z1]; HP.frame(door[0], 0.2, door[1] + 0.12);
   for (const s of [-1, 1]) { HP.put('m', new THREE.SphereGeometry(0.13, 8, 6).scale(1, 0.72, 0.4), 0xe0333c, s * 0.13, 1.5, 0, 0, 0, s * 0.35); HP.box('m', 0.07, 0.26, 0.03, 0xc92a34, s * 0.06, 1.3, 0, 0, 0, s * 0.28); } HP.put('m', new THREE.SphereGeometry(0.06, 8, 6), 0xff5a5f, 0, 1.49, 0.04); // 문의 빨간 리본
@@ -84,7 +85,7 @@ function build(plan, look) {
   const fumes = smoke ? chimneySmoke([{ v: smoke, s: 1.15 }], 12) : null; if (fumes) { fumes.tint(new THREE.Color(0xf0e6f0)); home.add(fumes); }
 
   /* 부동산 + 지붕의 큰 금 열쇠 (shops.js shopKey와 같은 자리·자세) */
-  const S = SHOPS.real, SP = new Pile(), shop = new THREE.Group(); scene.add(shop); realShop(SP, S, []); mesh(mergeGeometries(SP.k.get('shops')), toonM, shop); mesh(mergeGeometries(SP.k.get('glow')), glowM(), shop); for (const l of SP.k.values()) l.forEach((g) => g.dispose());
+  const S = SHOPS.real, SP = new Pile(false, LOOK), shop = new THREE.Group(); scene.add(shop); oneShop(SP, 'real', []); mesh(mergeGeometries(SP.k.get('shops')), toonM, shop); mesh(mergeGeometries(SP.k.get('glow')), glowM(), shop); for (const l of SP.k.values()) l.forEach((g) => g.dispose());
   const sign = mesh(new THREE.PlaneGeometry(2.42, 0.62), new THREE.MeshBasicMaterial({ map: tex(512, 132, (c) => { c.fillStyle = '#2f5a94'; c.fillRect(0, 0, 512, 132); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.strokeRect(9, 9, 494, 114); c.fillStyle = '#fff4d8'; c.font = '78px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('부동산', 256, 70); }) }), shop); sign.position.set(-1.55, 3.42, 0.85);
   const slope = new THREE.Group(), perch = new THREE.Object3D(); slope.position.set(0, 3.08 + 2.35, -S.d / 2); slope.rotation.x = Math.atan2(2.35, S.d / 2); perch.position.set(-2.1, 0.2, 0.86); perch.rotation.y = -0.36; slope.add(perch); shop.add(slope);
   const key = bigKey(); scene.add(key); key.traverse((o) => { if (o.isMesh) { o.material.emissive.set(0xb87400); o.material.emissiveIntensity = 0.75; } });
@@ -115,7 +116,7 @@ function place(R, asp) {
 
   // 마당: 디딤돌·전나무·울타리·가로등·탁구대·장작·언덕·이웃 집
   for (const o of [...R.yard.children]) { R.yard.remove(o); o.geometry.dispose(); }
-  const P = new Pile(), K = 'm', at = (sx, d) => [sx * hw(d), -d], box = (...a) => P.box(K, ...a);
+  const P = new Pile(false, LOOK), K = 'm', at = (sx, d) => [sx * hw(d), -d], box = (...a) => P.box(K, ...a);
   const stones = cl(Math.round(L.door.distanceTo(L.me) / 0.95), 5, 11); for (let i = 1; i < stones; i++) { const k = i / stones, x = mix(L.me.x + 0.35, L.door.x, k) + Math.sin(k * 5) * 0.28, z = mix(L.me.z - 0.2, L.door.z, k); P.put(K, new THREE.CylinderGeometry(0.3, 0.33, 0.07, 8).scale(1.25, 1, 0.8), i % 2 ? 0x9b97a6 : 0x8b889c, x, 0.02, z, i * 1.3); }
   const picket = (x, z, dx, dz, m) => { const ry = Math.atan2(-dz, dx); for (let i = 0; i < m; i++) { const X = x + dx * i * 0.24, Z = z + dz * i * 0.24; box(0.15, 0.62, 0.06, i % 2 ? W2 : W3, X, 0.31, Z, ry); box(0.17, 0.09, 0.1, SNOW, X, 0.65, Z, ry); } for (const y of [0.2, 0.44]) box((m - 1) * 0.24, 0.07, 0.04, W2, x + (dx * (m - 1) * 0.24) / 2, y, z + (dz * (m - 1) * 0.24) / 2 - 0.05, ry); };
   { const [x, z] = at(-1.02, 5.9); picket(x, z, 0.98, 0.2, p > 0.5 ? 3 : 5); const [a, b] = at(-1.05, 9.5); picket(a, b, 0.99, -0.12, 9); const e = R.home.localToWorld(new THREE.Vector3(R.W / 2 + 0.9, 0, -0.3)); picket(e.x, e.z, 0.995, 0.1, 22); }

@@ -12,6 +12,8 @@ import { addon } from '../../ui/plazaAddons.js';
 import { IS_TEST } from '../../net.js';
 import { houseKit } from './homeBuild.js';
 import { buildRoof } from './roofs.js';
+import { lodgeOf } from './lodgeSkin.js';
+import { LOOK } from '../village/facade.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOUSE_PRICE, SIZE_NAME } from './rules.js';
 
@@ -86,22 +88,23 @@ function disposeTree(o) {
 }
 // 집 한 채 짓기 → { root(가운데가 0인 그룹), span } — 🏠 9단계: 벽 다 메움 + 지붕 얹은 바깥 모습 (roof = 지붕 그룹, [🏠 지붕 벗기기]로 숨김)
 function buildHouse(plan) {
-  const kit = houseKit({ closed: true });
+  const lodge = lodgeOf(plan.id), kit = houseKit({ closed: true, frontWins: !!lodge, lodge }); // 🏔️ 마을에 서 있는 산장과 같은 겉모습 (앞벽 창까지)
   plan.build(kit);
-  const roof = buildRoof(plan.id); kit.root.add(roof);
+  const roof = lodge ? lodge.roof() : buildRoof(plan.id); kit.root.add(roof);
   kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); // 지붕 없던 때의 처마 판·지붕 뼈대
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of kit.rooms) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
   const g = new THREE.Group();
   kit.root.position.set(-(x0 + x1) / 2, 0, -(z0 + z1) / 2);
-  g.add(kit.root);
+  const turn = new THREE.Group(); turn.rotation.y = lodge ? -(kit.roadYaw || 0) : 0; turn.add(kit.root); g.add(turn); // 마을처럼 현관(길 쪽)이 앞을 봄
   return { root: g, span: Math.max(x1 - x0, z1 - z0), rooms: kit.rooms, roof, kit };
 }
 function aim(span) {
+  const low = LOOK && roofOn ? 0.52 : 0.95, y = low < 0.9 ? 1.25 : 0.7; // 지붕을 얹고 볼 땐 벽·문이 보이게 낮게, 벗기면 방이 보이게 높게
   const d = span * 2.4 + 4.5;
-  const dir = new THREE.Vector3(0, 0.95, 1).normalize();
-  cam.position.copy(dir.multiplyScalar(d)).add(new THREE.Vector3(0, 0.7, 0));
-  cam.lookAt(0, 0.7, 0);
+  const dir = new THREE.Vector3(0, low, 1).normalize();
+  cam.position.copy(dir.multiplyScalar(d)).add(new THREE.Vector3(0, y, 0));
+  cam.lookAt(0, y, 0);
 }
 function sizeRen() {
   const c = ren.domElement, w = c.clientWidth | 0, h = c.clientHeight | 0;
@@ -124,11 +127,12 @@ function makeThumbs() {
   ren.setSize(keep[0] / ren.getPixelRatio(), keep[1] / ren.getPixelRatio(), false);
   ren.setClearColor(0x000000, 0);
 }
+function showRoof() { house.roof.visible = roofOn; house.kit.root.traverse((m) => { if (m.userData.hood) m.visible = roofOn; }); } // 문 위 작은 지붕도 같이
 function showHouse(plan) {
   if (house) { scene.remove(house.root); disposeTree(house.root); }
   house = buildHouse(plan);
   scene.add(house.root); aim(house.span); fit = house.span;
-  house.roof.visible = roofOn;
+  showRoof();
   yaw = -0.35; idleAt = 0;
 }
 function loop(t) {
@@ -197,7 +201,7 @@ function build() {
     if (e.target.closest('.go')) onBuy();
     if (e.target.closest('.demo')) demo();
     if (e.target.closest('.roofbtn')) { // 🏠 지붕 벗겨 방 배치 보기 ↔ 🏠 지붕 덮기
-      playUI('click'); roofOn = !roofOn; if (house) house.roof.visible = roofOn;
+      playUI('click'); roofOn = !roofOn; if (house) { showRoof(); aim(house.span); }
       e.target.closest('.roofbtn').textContent = roofOn ? '🏠 지붕 벗기기' : '🏠 지붕 덮기';
       return;
     }
