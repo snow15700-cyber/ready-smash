@@ -14,6 +14,7 @@ import { HOLD_MS, TUNE, createFishing, dexOpen, initSound, openDex } from './ses
 import { makeCat } from '../cats/models.js';
 import { BEAT } from './beat.js';
 import { GENRES, stageRhythm } from './data.js';
+import { ROD_LIST } from './rods.js';
 import { makePhrase, makeSong, playBeat, playFinish, playMelody } from './rhythm.js';
 
 const params = new URLSearchParams(location.search);
@@ -183,10 +184,10 @@ if (F.inst) {
   const goSpot = (g) => { if (F.busy()) return; stopDemo(); if (S.mode === 'result') F.toReady(); F.standAt(...STAND_AT[g]); TUNE.genre = g; ui(); sync(); };
   const mk = (txt, cls, fn) => Object.assign(document.createElement('button'), { type: 'button', textContent: txt, className: cls, onclick: () => { fn(); ui(); } });
   const grp = (...k) => { const s = document.createElement('span'); s.append(...k); return s; };
-  const pair = (name, k) => grp(name, mk('기타', TUNE[k] ? 'on' : '', () => { stopDemo(); TUNE[k] = 1; }), mk('원래', TUNE[k] ? '' : 'on', () => { stopDemo(); TUNE[k] = 0; }));
+  const pair = (name, k, my) => grp(name, mk(my, TUNE[k] ? 'on' : '', () => { stopDemo(); TUNE[k] = 1; }), mk('원래', TUNE[k] ? '' : 'on', () => { stopDemo(); TUNE[k] = 0; }));
   const ready = () => { stopDemo(); if (S.mode === 'result') F.toReady(); };
   function ui() {
-    bar.replaceChildren(grp(...SPOT.map(([g, n]) => mk(n, TUNE.genre === g ? 'on' : '', () => goSpot(g)))), pair('소리', 'rodSnd'), pair('효과', 'rodFx'),
+    bar.replaceChildren(grp(...ROD_LIST.filter((r) => r.grade !== 'rare').map((r) => mk(r.name, params.get('rod') === r.id ? 'on' : '', () => { if (F.busy()) return; const u = new URL(location.href); u.searchParams.set('rod', r.id); u.searchParams.set('stand', TUNE.genre); location.href = u.href; }))), grp(...SPOT.map(([g, n]) => mk(n, TUNE.genre === g ? 'on' : '', () => goSpot(g)))), pair('소리', 'rodSnd', F.inst.name), pair('효과', 'rodFx', '낚싯대'),
       grp(mk(demo ? '그만 듣기' : '들어 보기', 'main', playDemo), mk('바로 리듬', 'go', () => { ready(); F.dbg.fightAt(1); }), mk('바로 잡기', 'go', () => { ready(); initSound(); F.dbg.catchNow(); })));
   }
   bar.hidden = false; document.body.classList.add('rodtest'); bar.addEventListener('pointerdown', (e) => e.stopPropagation());

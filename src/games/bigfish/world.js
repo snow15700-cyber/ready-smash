@@ -108,7 +108,7 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     const line = makeLine(); scene.add(line.line);
     const bob = makeBobber(gear[i]?.bob); scene.add(bob);
     const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
-    const zap = makeRodFx(scene, gear[i]?.rod, cam); // ✨ 전설 낚싯대 효과 (fishing/items.md 10장) — 세 칸 화면 모두에서 보임
+    const zap = makeRodFx(scene, gear[i]?.rod, cam, 0.6); // ✨ 전설 낚싯대 효과 (fishing/items.md 10장) — 세 칸 화면 모두에서 보임
     return { i, x, ch, zap, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
   });
 
@@ -349,7 +349,7 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
       L.rod.tip.getWorldPosition(tipW);
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
-      if (L.zap) { if (cine) L.zap.hide(); else L.zap.tick(t, dt, { from: tipW, to: lineTo, sag: (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5 }); }
+      if (L.zap) { if (cine) L.zap.hide(); else L.zap.tick(t, dt, { from: tipW, to: lineTo, sag: (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, sea: (x, z) => waterY(x, z, t) }); }
       if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 📣 응원 받아 끌어올리기: 금빛 낚싯줄
       // 줄어들기
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
