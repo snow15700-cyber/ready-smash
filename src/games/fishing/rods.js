@@ -3,13 +3,10 @@
 // 돌려줌 = 기본 낚싯대(world.js makeRod)와 같은 것 + hit(맞춤) · caught(잡음) · tick(매 프레임)
 import * as THREE from 'three';
 import { SPR, at, ball, box, buildRod, disc, glowSprite, helix, lathe, mix, motes, taper, torus, tube, waterMat } from './gearKit.js';
+import { GEAR } from './gear.js';
 import { makeWhale, ribbonGeo } from './pingWhale.js';
 
-export const ROD_LIST = [
-  ['rod_scallion', '대파', 'rare'], ['rod_selfie', '셀카봉', 'rare'], ['rod_broom', '마당 빗자루', 'rare'], ['rod_skewer', '탁구채 꼬치', 'rare'], ['rod_bamboo', '대나무', 'rare'],
-  ['rod_guitar', '일렉기타', 'legend'], ['rod_eq', '이퀄라이저', 'legend'], ['rod_galaxy', '은하수', 'legend'], ['rod_coral', '용왕의 산호', 'legend'],
-  ['rod_whale', '핑퐁 고래', 'myth'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+export const ROD_LIST = GEAR.filter((g) => g.slot === 'rod'); // 이름·등급·해금은 gear.js
 
 const B = 0.28; // 손잡이 아래로 나온 길이
 const STEEL = 0xbcc3ce, DARK = 0x2b2e36, GOLD = 0xf2b63c;

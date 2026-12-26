@@ -2,6 +2,8 @@ import { ic } from '../icons.js';
 import { account, checkAch, myTitle, setTitle } from '../account.js';
 import { ACH, ACHS, ACH_CATS, ACH_GROUPS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
+import { GEAR, gearOfAch, GEAR_SLOT } from '../games/fishing/gear.js';
+import { GRADES } from '../items.js';
 import { SHOP_MSG, renderDress, setMsg } from './dress.js';
 import { renderMe } from './login.js';
 import { $, esc, myNemesis, pillHtml, tpill } from './state.js';
@@ -62,10 +64,52 @@ function showAchPop() {
   }, 3200);
 }
 
+// 🎣 이 업적으로 해금되는 낚시 아이템의 작은 그림 (fishing/items.md 4장). 마우스를 대면(휴대폰은 누르면) 상세 정보 카드
+const GEAR_PICS = import.meta.glob('../thumbs/gear/*.webp', { eager: true, query: '?no-inline', import: 'default' });
+const gearPic = (id) => GEAR_PICS[`../thumbs/gear/${id}.webp`] || '';
+const gearOpen = (g) => !!g.unlock.ach && !g.unlock.need && !!account.ach?.got?.has(g.unlock.ach); // need가 있으면 업적만으로는 해금 아님
+const gearBtns = (achId) => gearOfAch(achId).map((g) => `<button type="button" class="a-gear g-${g.grade}${gearOpen(g) ? ' open' : ''}" data-gear="${g.id}" aria-label="해금 아이템: ${esc(g.name)} ${GEAR_SLOT[g.slot]}"><img src="${gearPic(g.id)}" alt="" /></button>`).join('');
+let gearTip = null, gearOn = null, gearTop = 0;
+function hideGear() { gearOn = null; gearTip?.classList.remove('show'); }
+function showGear(btn) {
+  const g = GEAR.find((x) => x.id === btn.dataset.gear);
+  if (!g) return;
+  if (!gearTip) { gearTip = document.createElement('div'); gearTip.id = 'gear-tip'; gearTip.setAttribute('role', 'tooltip'); document.body.append(gearTip); }
+  gearOn = btn; gearTop = btn.getBoundingClientRect().top;
+  const open = gearOpen(g), G = GRADES[g.grade];
+  gearTip.innerHTML = `<div class="gt-in g-${g.grade}"><img src="${gearPic(g.id)}" alt="" /><div class="gt-name">${esc(g.name)}</div><div class="gt-kind"><b>${G.name}</b> ${GEAR_SLOT[g.slot]}</div>`
+    + `<p>${esc(g.desc)}</p><dl><dt>해금</dt><dd>${open ? '해금됨' : esc(g.unlock.need || ACH[g.unlock.ach].cond)}</dd><dt>값</dt><dd>${G.buy.toLocaleString()}코인</dd></dl>`
+    + '<small>해금하면 살 수 있어요. 상점에는 곧 나와요.</small></div>';
+  // 자리: 창 옆 빈 곳(왼쪽 → 오른쪽), 없으면(휴대폰) 그림 위나 아래
+  const b = btn.getBoundingClientRect(), p = (btn.closest('.dress-panel') || btn).getBoundingClientRect(), w = gearTip.offsetWidth, h = gearTip.offsetHeight, m = 10;
+  let x, y = b.top + b.height / 2 - h / 2;
+  if (p.left >= w + m * 2) x = p.left - w - m;
+  else if (innerWidth - p.right >= w + m * 2) x = p.right + m;
+  else { x = b.right - w; y = b.top - h - m >= m ? b.top - h - m : b.bottom + m; }
+  gearTip.style.left = `${Math.max(m, Math.min(innerWidth - w - m, x))}px`;
+  gearTip.style.top = `${Math.max(m, Math.min(innerHeight - h - m, y))}px`;
+  gearTip.classList.add('show');
+}
+{
+  const pane = $('pane-title'), of = (e) => e.target.closest?.('.a-gear');
+  pane.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && of(e)) showGear(of(e)); });
+  pane.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse' && of(e) && !of(e).contains(e.relatedTarget)) hideGear(); });
+  pane.addEventListener('focusin', (e) => { if (of(e)?.matches(':focus-visible')) showGear(of(e)); });
+  pane.addEventListener('focusout', (e) => { if (of(e)) hideGear(); });
+  document.addEventListener('click', (e) => { // 휴대폰: 누르면 켜고, 다시 누르거나 다른 곳을 누르면 끔 (마우스는 대고 있는 동안 그대로)
+    const btn = of(e);
+    if (!btn) hideGear();
+    else if (e.pointerType !== 'mouse') { if (gearOn === btn && gearTip.classList.contains('show') && e.detail) hideGear(); else showGear(btn); }
+  });
+  document.addEventListener('scroll', () => { if (gearOn && Math.abs(gearOn.getBoundingClientRect().top - gearTop) > 2) hideGear(); }, true); // 그림이 진짜로 밀려났을 때만
+}
+
 // 꾸미기 '🏅 칭호' 탭: 지금 단 칭호 + 분류별 업적 목록 (깬 것은 '달기'. 칭호 글자는 깨기 전에 '???')
 let titleBusy = false;
 let titleGroup = 'pong'; // 🏅 칭호 큰 탭 (ACH_GROUPS)
 export function renderTitles() {
+  const gearWas = gearOn?.dataset.gear; // 보고 있는 동안 목록을 다시 그려도(업적 확인 등) 카드가 안 꺼지게
+  hideGear();
   const got = account.ach?.got;
   const box = $('pane-title');
   if (!got) { box.innerHTML = '<p class="msg">불러오는 중…</p>'; return; }
@@ -93,11 +137,13 @@ export function renderTitles() {
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
         + `<div class="a-cond">${esc(a.cond)}</div>`
-        + `${pillHtml(a.id, have ? titleText(a.id, myNemesis()) : '칭호 ???', !have)}</div>${right}</li>`;
+        + `${pillHtml(a.id, have ? titleText(a.id, myNemesis()) : '칭호 ???', !have)}</div>${gearBtns(a.id)}${right}</li>`;
     }
     html += '</ul>';
   }
   box.innerHTML = html + '</div>';
+  const again = gearWas && box.querySelector(`[data-gear="${gearWas}"]`);
+  if (again) showGear(again);
 }
 $('pane-title').addEventListener('click', async (e) => {
   const gb = e.target.closest('button[data-tgroup]');
