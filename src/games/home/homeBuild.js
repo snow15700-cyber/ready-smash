@@ -25,7 +25,7 @@ export function toon(color, o = {}) {
   const key = color + JSON.stringify(o);
   if (!o.map && mats.has(key)) return mats.get(key);
   const m = new THREE.MeshToonMaterial({ color, gradientMap: TOON, ...o });
-  if (!o.map) mats.set(key, m);
+  if (!o.map) { m.userData.common = true; mats.set(key, m); } // common = 집·가구·광장 건물이 같이 씀 → 광장은 복사본을 씀 (plazaLook.js ownMats)
   return m;
 }
 export const glassMat = () => new THREE.MeshStandardMaterial({ color: COL.glass, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false });

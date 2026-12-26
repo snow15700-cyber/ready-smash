@@ -14,7 +14,7 @@ import { createSmashAlert } from './smashAlert.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
-import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
+import { addGroundAO, ownMats, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
 import { dimTable, dressTable, roomLook, tableDim, tableU } from './look/build.js';
@@ -308,6 +308,7 @@ export function createWorld(canvas) {
     plazaOn = on;
     if (on && !plaza) {
       plaza = buildPlaza();
+      ownMats(plaza.root);
       plaza.root.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = true; });
       plazaCasters(plaza.root); // 건물·나무·소품이 그림자를 드리움 (합치기 전에 — 합칠 때 그림자 여부로 나눔)
       if (!/[?&]nobake=1/.test(location.search)) {
@@ -318,7 +319,7 @@ export function createWorld(canvas) {
       }
       plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
       // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
-      const ao = () => plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); });
+      const ao = () => { ownMats(plaza.root); plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); }); };
       ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); renderer.shadowMap.needsUpdate = true; });
       scene.add(plaza.root);
       if (plaza.after) { plaza.after(renderer); plaza.ready?.then(() => plaza.after(renderer)); } // 🏗️ 새 섬: 지붕 눈 (소품이 온 뒤 한 번 더)

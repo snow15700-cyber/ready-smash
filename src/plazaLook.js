@@ -115,6 +115,10 @@ export function liteGuard(now, world) {
 // ?wx2=1 (비·눈 새 모습 시안, plazaWeather2.js): 같은 계산에 '위를 향한 면에 눈 쌓임(H)'·'젖은 바닥(C)'도 붙임 — B에서도 붙임
 const FAR_Z = 2.4; // 마을로 가는 길 (farVillage.js FAR_ROAD.z — 서로 불러오지 않게 숫자로)
 const BASE = THREE.Material.prototype.onBeforeCompile;
+// 내 집과 같이 쓰는 재질(homeBuild.js toon)은 광장용 복사본으로: 안 그러면 광장 눈이 집 안 마루·가구 윗면까지 하얗게 덮음 (12/26 '마루 3색이 똑같음')
+const own = new Map();
+const ownOf = (m) => { if (!m?.userData?.common) return m; if (!own.has(m)) { const c = m.clone(); delete c.userData.common; own.set(m, c); } return own.get(m); };
+export function ownMats(root) { root.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(ownOf) : ownOf(o.material); }); }
 export function addGroundAO(mt) {
   if ((LOOK < 2 && !WX2) || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || (SKIN && mt.isMeshToonMaterial)) || mt.transparent || mt.userData.ao) return mt;
   if (mt.onBeforeCompile !== BASE) return mt; // 바다 물결처럼 이미 자기 셰이더가 있는 것은 그대로
