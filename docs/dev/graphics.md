@@ -1,6 +1,6 @@
 # 🎨 가성비 그래픽 — 사양은 조금, 보기는 크게 (12/26 기획)
 
-> **상태: 방향 A 사용자 확정(12/26). 0단계(재기) 끝 — 경기 화면은 고사양에서도 여유 있음(5-1장). 다음 = 1단계 체육관 시안. 겉모습은 아직 안 고침.** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
+> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 0단계(재기) 끝 — 경기 화면은 고사양에서도 여유 있음(5-1장). 다음 = 1단계 체육관 시안. 겉모습은 아직 안 고침.** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
 > 같이 볼 것: `principles.md` 2장(그림체) · `optimization.md` 8·9번(그림자·렉 찾기 판) · `plaza/sky.md`(광장 분위기) · `arenas.md`
 
 ## 0. 한 줄 요약
@@ -8,14 +8,17 @@
 - 사용자 목표(12/26): 가성비 · 노트북에서 잘 돌아감 · 사양은 조금만 · 실사 같거나 화려하게.
 - 시작은 **경기 화면**, 잘 되면 내 집·마을로.
 
-## 1. '실사'의 정도 — ✅ A 사용자 확정 (12/26)
+## 1. '실사'의 정도 — ✅ A+ '빛과 재질까지' 사용자 확정 (12/26, 처음엔 A → 노트북에 여유가 있어 한 칸 올림)
 | 안 | 모습 | 사양 | 할 일 |
 |---|---|---|---|
-| **A. 빛만 진짜처럼** (✅ 확정) | 둥근 장난감 모양 그대로, 빛·그늘·반사는 진짜 같게 (미니어처 사진 느낌) | 거의 그대로 | 아래 순서표 |
+| **A+. 빛과 재질까지** (✅ 확정) | 둥근 장난감 모양·캐릭터는 그대로. 빛·그늘·반사에 더해 **배경과 물건의 표면**(마룻바닥 나뭇결·돌·천·칠한 벽·탁구대)이 진짜 재질처럼 — 잘 만든 미니어처를 가까이서 찍은 사진 느낌 | 조금 늘어남 | 순서표 1~4번 + 7번 |
+| A. 빛만 진짜처럼 | 둥근 장난감 모양 그대로, 빛·그늘·반사는 진짜 같게 (미니어처 사진 느낌) | 거의 그대로 | 아래 순서표 |
 | B. 배경만 실사 재질 | 바닥·벽은 사진 같은 나무·돌, 캐릭터는 지금 그대로 | 조금 늘어남 | 경기장마다 재질 그림. 캐릭터만 떠 보일 수 있음 |
 | C. 전부 실사 | 캐릭터·옷·물고기까지 사진처럼 | 많이 늘어남 | 거의 모든 모형을 새로 만들어야 함 |
 
-까닭: 사양을 많이 먹는 건 '잘게 만든 모양'이고, 진짜 같다고 느끼게 하는 건 '빛과 그늘'이라 A가 가장 가성비가 좋다. 원칙 '하나의 그림체'(`principles.md` 2장)도 지킨다. **B·C로 가면 그 원칙부터 바꿔야 한다.**
+- 재질의 선: 나뭇결·천 짜임은 **잔잔하게**(무늬가 커서 사진을 붙인 것처럼 보이면 안 됨), 색은 지금 색을 지키고 결만 얹음. 캐릭터·옷·공은 재질을 안 바꿈 → 캐릭터만 떠 보이지 않는지 시안에서 꼭 같이 확인(B안이 걱정하던 것).
+
+까닭: 사양을 많이 먹는 건 '잘게 만든 모양'이고, 진짜 같다고 느끼게 하는 건 '빛과 그늘'이라 A가 가장 가성비가 좋다. 모양을 그대로 두므로 원칙 '하나의 그림체'(`principles.md` 2장)도 지킨다. **B·C로 가면 그 원칙부터 바꿔야 한다.**
 
 ## 2. 지금 상태 (12/26 `test` 코드에서 확인)
 | 화면 | 색보정 | 그림자 | 느린 PC 대비 |
@@ -32,7 +35,7 @@
 
 | 화질 단계 | 지금 달라지는 것 (앞 단계에 더해짐) | 새 그래픽 (경기 화면, 계획) |
 |---|---|---|
-| **0** 고사양 | 선명도 최대 1.5배 · 그림자 2048 · 광장 분위기 C(색보정) | 색감 + 구운 그늘 + 가짜 반사 + 순간 효과 |
+| **0** 고사양 | 선명도 최대 1.5배 · 그림자 2048 · 광장 분위기 C(색보정) | 색감 + 구운 그늘 + 재질 그림 + 가짜 반사 + 순간 효과 |
 | **1** | 그림자 1024 · 꾸미기 아이템의 늘 움직이는 효과 멈춤 · 경기 시작 물결 가볍게 · 연말 장식 줄이기 시작 | 0과 같음 |
 | **2** | 선명도 0.8배(1~1.2배 사이) | 0과 같음 |
 | **3** | 광장 분위기 B(색보정·벽 밑동 그늘 끔) · 선명도 1배 | 색감 + 구운 그늘만 |
@@ -54,8 +57,8 @@
 | **3** | 경기장 그늘 굽기 | ★★★ | 거의 0 (2번과 함께면 줄어듦) | 중간 |
 | **4** | 가짜 반사 (바닥·탁구대·공) | ★★★ | 조금 | 중간 |
 | **5** | 내 집·마을: 아끼기 + 색감 | ★★ | **줄어듦** | 중간 |
+| **7** | 재질 그림 (나뭇결·돌·천·칠한 벽) — **1단계 시안부터 같이**(12/26) | ★★★ | 조금 (메모리) | 낮음 |
 | 6 | 화려함은 '순간'에만 | ★★ | 그 순간만 조금 | 낮음 |
-| 7 | 재질 그림 (나뭇결·돌·천) | ★★ | 조금 (메모리) | 낮음 |
 | 8 | 먼 풍경을 그림 한 장으로 | 그대로 | **줄어듦** | 중간 |
 
 **1~3번이 핵심 묶음.** 여기까지만 해도 목표의 대부분. 4번부터는 보고 정한다.
@@ -95,6 +98,8 @@
 
 ### 7. 재질 그림
 - 이음매 없는 그림 몇 장(나뭇결·돌·천·칠한 벽, 512 크기)을 여러 경기장이 **같이 쓴다**. AI로 뽑거나 CC0 무료 그림(출처 기록).
+- 색 그림보다 **결(밝고 어두운 정도)만 담은 흑백 그림**을 지금 색에 곱하면 색이 안 바뀌고 여러 경기장이 같이 쓰기 쉬움. 멀리서 자글거리지 않게 밉맵·비등방 필터.
+- 화질 3·4단계는 재질 그림을 뺀다(2-1장).
 
 ### 8. 먼 풍경을 그림으로
 - 마을은 이미 먼 그림을 쓰고 있다(`scripts/plaza-far-pic.cjs`). 같은 방법을 경기장 창밖·먼 건물에. 움직이는 차·동물은 그대로 둔다.
@@ -112,11 +117,11 @@
 | 작업 단계 | 하는 일 | 사용자가 할 일 |
 |---|---|---|
 | 0 | 렉 찾기 판(`?fps=1`)을 경기 화면에서도 쓸 수 있게 넓히고 **지금 숫자** 기록 | 노트북(되면 느린 교육생 PC도)에서 한 판 치고 📋 복사 — 지금 화질 단계로 한 번, 고사양으로 한 번 |
-| 1 | **체육관 시안**: ① 지금 ② 색감·빛 ③ 색감·빛 + 구운 그늘 ④ ③ + 가짜 반사 | 스크린샷 4장 보고 고르기 |
+| 1 | **체육관 시안**: ① 지금 ② 빛(색감 + 구운 그늘) ③ 빛 + 재질 ④ 빛 + 재질 + 바닥·탁구대 반사 — 캐릭터·공이 같이 나오는 경기 화면으로 | 스크린샷 4장 보고 고르기 |
 | 2 | 고른 모습을 체육관에 넣기 + 그림자 아끼기 | 한 판 치며 공이 잘 보이는지 · 0단계와 숫자 비교 |
 | 3 | 나머지 경기장으로 넓히기(2~3개씩, 많이 쓰는 것부터) | 경기장마다 한 번씩 보기 |
 | 4 | 내 집·마을(순서표 5번) | 걸어 다니며 렉 비교 |
-| 5 | 순간 효과·재질·먼 풍경(6~8번) 중 고른 것 | 고르기 |
+| 5 | 순간 효과·먼 풍경(6·8번) 중 고른 것 | 고르기 |
 
 ### 5-1. 0단계 — 지금 숫자
 - **재는 판**(`?fps=1`, `src/ui/perfPanel.js`): 경기 중엔 왼쪽 아래 한 줄로 작아지고, **한 판의 평균을 저절로 적음**(최근 6판, 새로고침해도 남음. 3·2·1·결과 화면·껐다 켠 동안은 뺌). 📋 복사하면 맨 위에 나옴.
@@ -139,8 +144,8 @@
 - **이 노트북은 고사양 광장도 60fps인데 저절로 4단계까지 내려가 있었음.** 까닭은 확인 못 함(배터리 절약 등일 수도). `liteGuard`가 툭 끊긴 몇 장은 빼고 '늘 느린지'만 보게 고침(12/26 test). 내려가면 렉 판에 적힘. 이미 내려간 PC는 저절로 안 올라감 → ⚙️ 설정에서 고사양.
 
 ## 6. 목표 그림 프롬프트 (1단계 전에 뽑아 `docs/dev/ref/graphics/`에)
-체육관 경기 화면을 **직접 캡처해서** 같이 붙이고(`public/arenas/gym.jpg`는 320×180이라 작음):
-> In the same composition and rounded low-poly toy style as the attached image, a cozy school gym with a table tennis table in the center, red stage curtain and wooden stage at the far end, warm ceiling lights, no windows, soft baked ambient occlusion in corners and under the table, polished wooden floor with long blurry light reflections, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, tilt-shift miniature photo feeling, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+체육관 경기 화면 **`ref/graphics/gym-now.jpg`** 를 같이 붙이고:
+> In the same composition and rounded low-poly toy style as the attached image, a cozy school gym with a table tennis table in the center, red stage curtain and wooden stage at the far end, warm ceiling lights, no windows, soft baked ambient occlusion in corners and under the table, realistic fine wood grain on the polished floor planks with long blurry light reflections, soft velvet fabric texture on the curtain, subtly textured painted walls, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes and characters simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no new people, no logo
 
 ## 안 하기로 한 것 (제안, 까닭)
 - 진짜 구석 그늘(SSAO) — 노트북에 무거움(11/29 사용자 확인).
