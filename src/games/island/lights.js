@@ -47,5 +47,5 @@ export function buildIsleLights(w, anim) {
   let step = -1; anim.push(() => { if (lite.step === step) return; step = lite.step; const k = KEEP[step] ?? 0.34; for (const m of [...parts, pool]) m.count = Math.ceil(m.userData.full * k); hg.setDrawRange(0, Math.ceil(H.length * k)); });
   root.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.userData.noCast = true; o.userData.noBake = true; });
   root.userData.n = { spans: plaza.length + cove.length, lanterns: list.length };
-  return { root, solids };
+  return { root, solids, dots: list.map((l) => [l.x, l.z, 1]) }; // dots = 바닥 불빛 그림에 찍을 자리 (skin.js)
 }

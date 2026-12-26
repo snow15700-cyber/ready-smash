@@ -26,18 +26,20 @@ const geo = (pos, col) => { const g = new THREE.BufferGeometry(); g.setAttribute
 
 /* 바위 절벽(층마다 삐죽빼죽) · 돌 부두(곧은 벽 + 턱) */
 export function cliffs(land, T) {
-  const { C, heightAt } = land, n = C.length, r = rand(31), pos = [], col = [], c = new THREE.Color(), c2 = new THREE.Color();
+  const { C, heightAt } = land, n = C.length, r = rand(31), pos = [], col = [], sk = [], arc = [0], // sk = [둘레 따라 m, 높이(꼭대기 0), 1 돌벽 · 2 땅 띠] (돌 무늬용, skin.js)
+    c = new THREE.Color(), c2 = new THREE.Color();
   const ring = C.map((p, i) => {
     const a = C[(i - 1 + n) % n], b = C[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; if (land.near(p[0] + nx * 0.6, p[1] + nz * 0.6).d > 0) { nx = -nx; nz = -nz; }
     const top = heightAt(p[0], p[1], { d: 0, w: p[2], x: p[0], z: p[1] }), quay = p[2] > 1.35, k = Math.min(1, p[2]) * (quay ? 0 : 1), at = (o, y) => [p[0] + nx * o, y, p[1] + nz * o];
     return { quay, top, L: quay ? [at(0, top), at(0.02, top - 0.9), at(0.05, top - 1.7), at(0.08, SEA - 1.6)] : [at(0, top), at(k * (0.25 + r() * 0.5), top - 0.35 - k * r() * 0.5), at(k * (0.5 + r() * 1.1), top + (SEA - top) * (0.45 + r() * 0.2)), at(k * (1 + r() * 1.5), SEA - 1.6)], nx, nz, p };
   });
-  for (let i = 0; i < n; i++) { const A = ring[i], B = ring[(i + 1) % n]; for (let q = 0; q < 3; q++) for (const t of [[A.L[q], A.L[q + 1], B.L[q]], [B.L[q], A.L[q + 1], B.L[q + 1]]]) { // 바깥을 보게
-    c.set(A.quay ? (q === 0 ? T.quay : T.quay2) : q === 0 && T.lip ? T.lip : T.rock).lerp(c2.set(A.quay ? T.quay2 : T.rock2), A.quay ? r() * 0.4 : q === 0 && T.lip ? 0 : r()); const [a, b, d] = t, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], fx = uy * vz - uz * vy, fz = ux * vy - uy * vx; if (fx * A.nx + fz * A.nz < 0) tri(pos, col, a, d, b, c); else tri(pos, col, a, b, d, c); } }
+  for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(C[(i + 1) % n][0] - C[i][0], C[(i + 1) % n][1] - C[i][1]));
+  for (let i = 0; i < n; i++) { const A = ring[i], B = ring[(i + 1) % n], sq = (p) => sk.push(p === A.L[0] || p === A.L[1] || p === A.L[2] || p === A.L[3] ? arc[i] : arc[i + 1], p[1] - A.top, A.quay ? 1 : 0); for (let q = 0; q < 3; q++) for (const t of [[A.L[q], A.L[q + 1], B.L[q]], [B.L[q], A.L[q + 1], B.L[q + 1]]]) { // 바깥을 보게
+    c.set(A.quay ? (q === 0 ? T.quay : T.quay2) : q === 0 && T.lip ? T.lip : T.rock).lerp(c2.set(A.quay ? T.quay2 : T.rock2), A.quay ? r() * 0.4 : q === 0 && T.lip ? 0 : r()); const [a, b, d] = t, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], fx = uy * vz - uz * vy, fz = ux * vy - uy * vx; if (fx * A.nx + fz * A.nz < 0) { tri(pos, col, a, d, b, c); sq(a); sq(d); sq(b); } else { tri(pos, col, a, b, d, c); sq(a); sq(b); sq(d); } } }
   // 땅 그물(네모 칸)이 둥근 물가까지 다 못 덮는 세모 틈을 막는 띠: 땅보다 5cm 아래, 안쪽으로 1.8m (12/26 사용자 '빈 공간으로 물이 보임')
   const lip = ring.map((q) => [0, 0.6, 1.2, 1.8].map((o) => { const x = q.p[0] - q.nx * o, z = q.p[1] - q.nz * o; return [x, (o ? heightAt(x, z) : q.top) - 0.05, z]; }));
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (Math.min(C[i][2], C[j][2]) < 0.4) continue; for (let k = 0; k < 3; k++) for (const t of [[lip[i][k], lip[j][k], lip[i][k + 1]], [lip[j][k], lip[j][k + 1], lip[i][k + 1]]]) { tint(T, t[0][0], t[0][2], c, c2); const [a, b, d] = t, up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]); if (up < 0) tri(pos, col, a, d, b, c); else tri(pos, col, a, b, d, c); } }
-  return { geo: geo(pos, col), ring };
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (Math.min(C[i][2], C[j][2]) < 0.4) continue; for (let k = 0; k < 3; k++) for (const t of [[lip[i][k], lip[j][k], lip[i][k + 1]], [lip[j][k], lip[j][k + 1], lip[i][k + 1]]]) { tint(T, t[0][0], t[0][2], c, c2); const [a, b, d] = t, up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]); if (up < 0) tri(pos, col, a, d, b, c); else tri(pos, col, a, b, d, c); sk.push(0, 0, 2, 0, 0, 2, 0, 0, 2); } }
+  const g = geo(pos, col); g.setAttribute('aSk', new THREE.Float32BufferAttribute(sk, 3)); return { geo: g, ring };
 }
 
 /* 바다: 물가는 옥색, 멀수록 짙게 + 물가 거품 띠 */

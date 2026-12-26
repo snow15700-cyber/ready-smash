@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
 import { ISLE } from './games/island/flag.js';
 import { shoreAt } from './games/island/ground.js';
+import { SEA_SKIN, SEA_SKIN_PARS, SK, SKIN, linkSky } from './games/island/skin.js';
 import { ARMS, BF_DOCK, CLIFF, ISLAND, LH_BASES, PIER } from './campusLayout.js';
 
 // ── 바다 2단계 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 기본으로 켬 · ?sea2=0 이면 예전 바다)
@@ -76,7 +77,8 @@ function shoreMapTex(rects) {
 }
 const SEA2_PARS = `
   uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple, uShoreMap;
-  varying vec3 vSeaW, vSeaN;`;
+  varying vec3 vSeaW, vSeaN;` + SEA_SKIN_PARS;
+if (SKIN) linkSky(SEA_U);
 const SEA2_FRAG = `
   {
     vec3 V = normalize(cameraPosition - vSeaW);
@@ -113,6 +115,7 @@ const SEA2_FRAG = `
       foam += (1.0 - smoothstep(0.0, 0.12, abs(d - 1.6 - sin(uTime * 0.9) * 0.4 + (r2.b - 0.5) * 0.8))) * 0.5 * (1.0 - smoothstep(1.0, 3.0, d));
       col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK), clamp(foam, 0.0, 1.0) * 0.75);
     }
+    ${SEA_SKIN([11, -4])}
     outgoingLight = col;
   }`;
 
@@ -146,7 +149,7 @@ export function makeSea(y = -12, { calm = 1 } = {}) {
     if (SEA2) {
       SEA_U.uRipple.value ||= rippleTex();
       SEA_U.uShoreMap ||= { value: shoreMapTex(SEA_U.uShore.value) };
-      Object.assign(sh.uniforms, SEA_U);
+      Object.assign(sh.uniforms, SEA_U, SKIN ? SK : null);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSeaW, vSeaN;')
         .replace('#include <project_vertex>', `#include <project_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSeaN = normalize(mat3(modelMatrix) * objectNormal);`);

@@ -15,7 +15,7 @@ const loader = new THREE.TextureLoader();
 const load = (url) => new Promise((ok, no) => loader.load(url, ok, undefined, no));
 
 // 결 그림 3장(회색)을 색 칸 하나씩에: r 나무 · g 천 · b 흙벽
-const loadGrain = () => load(grainUrl).then(({ image }) => {
+export const loadGrain = () => load(grainUrl).then(({ image }) => {
   const S = image.width, c = document.createElement('canvas'); c.width = S; c.height = S * 3;
   const g = c.getContext('2d'); g.drawImage(image, 0, 0);
   const d = g.getImageData(0, 0, S, S * 3).data, o = new Uint8Array(S * S * 4), n = S * S;

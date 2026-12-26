@@ -3,6 +3,7 @@
 // - 실시간 PointLight/SpotLight 추가 금지 → 발광 재질(userData.glow = [0.25, 1.0]) + 단일 Points 빛 번짐만
 // - 반복 전구는 InstancedMesh(색상별 3개) · 전선은 단일 LineSegments · 작은 장식 castShadow = false (userData.noCast)
 // - 상시 눈송이는 460개(폭설 1,800개의 1/4) + liteGuard(lite.step) 연동해 느리면 절반 이하로 자동 축소
+import { SKIN } from '../games/island/skin.js';
 import * as THREE from 'three';
 import { canvasTex, dotTex, seeded } from '../arena-kit.js';
 import { FOUNTAIN } from '../campusLayout.js';
@@ -110,7 +111,7 @@ export function buildXmasLights({ spans = DEFAULT_SPANS, posts = FOUNTAIN_POSTS 
   root.add(wire);
 
   // 2) 전구 (색상별 InstancedMesh 3개, userData.glow = [0.25, 1.0])
-  const bulbGeo = new THREE.SphereGeometry(0.105, 7, 5);
+  const bulbGeo = new THREE.SphereGeometry(0.105, ...(SKIN ? [10, 7] : [7, 5]));
   const m4 = new THREE.Matrix4();
   BULB_PALETTE.forEach((p, ci) => {
     const arr = buckets[ci];

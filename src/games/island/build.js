@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TOON } from '../../outfits.js';
 import { Pile, chimneySmoke } from '../village/build.js';
 import { snowman } from '../village/spots.js';
+import { SKIN } from './skin.js';
 import { halos } from '../village/sky.js';
 import { STAIRS, onWood, onBfDock } from '../../campusLayout.js';
 import { LAYOUT, SEA, PIER_Y, RING_W } from './layouts.js';
@@ -38,12 +39,13 @@ export function buildIsland(scene, season = 'winter', game = null) {
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), landMat = new THREE.MeshLambertMaterial({ vertexColors: true }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const pathMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const mesh = (g, m, cast = true, recv = true) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = recv; root.add(q); return q; };
-  mesh(terrain(land, T), landMat); const cl = cliffs(land, T); mesh(cl.geo, landMat); const water = game ? null : sea(land, T); if (water) root.add(water); landMat.userData.noSnow = true;
+  const ground = terrain(land, T), late = (m, k) => { if (SKIN) m.renderOrder = k; }; late(mesh(ground, landMat), 0.4); const cl = cliffs(land, T), rockMat = landMat.clone(); late(mesh(cl.geo, rockMat), 0.3); // 땅은 나중에 그림 → 건물·길에 가린 곳은 계산 안 함
+  rockMat.userData = { noSnow: true, skin: 'rock' }; landMat.userData.skin = 'land'; pathMat.userData.skin = 'pave'; const water = game ? null : sea(land, T); if (water) root.add(water); landMat.userData.noSnow = true;
   // 길과 바닥
   const ring = { w: RING_W, road: true, closed: true, pts: L.ring }, ways = [...L.paths, ring].map((p) => ({ w: p.w, road: p.road, q: spline(p.pts, !!p.closed, 0) })); ways.at(-1).q.push(ways.at(-1).q[0]);
   const pads = [[...L.plaza, true], ...L.tables.map(([x, z]) => [x, z, TABLE_R]), [...L.kim, 5.6], [...L.fire, 3.6]].map(([x, z, R, band]) => ({ x, z, R, band }));
-  const paths = [paving(land, [ring, ...L.paths, L.tunnel, ...pads], T), ...marks(land, ways, L)];
-  mesh(mergeGeometries(paths), pathMat, false);
+  const paths = [paving(land, [ring, ...L.paths, L.tunnel, ...pads], T), ...marks(land, ways, L)]; for (const g of paths) if (!g.attributes.aSk) g.setAttribute('aSk', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+  late(mesh(mergeGeometries(paths), pathMat, false), 0.2);
   // 건물·소품 = 지금 게임 모형 그대로 (real.js). 여기는 자리(피하기)와 이름표만
   pathMat.userData.noSnow = true; const real = buildReal(L, land, winter, game); root.add(real.root); const solids = [];
   const tag = (kind, x, z, h, y = land.Y(x, z)) => labels.push({ kind, x, y: y + h, z });
@@ -111,7 +113,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
   const farPic = winter && !game ? buildFarVillage() : null; if (farPic) { farPic.position.y += 3; root.add(farPic); } // 바다 건너 겨울 마을 (지금 게임 그림)
   let tri = 0, n = 0; root.traverse((q) => { if (q.isMesh) { tri += ((q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count) / 3) * (q.count ?? 1); n++; } });
   if (game) { for (const [x, , z] of lamps) solids.push({ x, z, r: 0.16 }); for (const b of L.benches) solids.push({ x: b.x, z: b.z, yaw: b.yaw, x0: -0.95, x1: 0.95, z0: -0.2, z1: 0.36 }); }
-  return { ways, lampsAt: lamps, hit, solids, L, root, real, cars, farPic, ring: ways.at(-1).q, land, labels, water, walkY, blocked, smoke, glow: glowMat, pool, halo, farNight: { value: 0 }, tri: Math.round(tri), meshes: n, lamps: lamps.length, dispose() { scene.remove(root); root.traverse((q) => { q.geometry?.dispose(); }); } };
+  return { skin: { ground, paves: paths.slice(0, 1) }, ways, lampsAt: lamps, hit, solids, L, root, real, cars, farPic, ring: ways.at(-1).q, land, labels, water, walkY, blocked, smoke, glow: glowMat, pool, halo, farNight: { value: 0 }, tri: Math.round(tri), meshes: n, lamps: lamps.length, dispose() { scene.remove(root); root.traverse((q) => { q.geometry?.dispose(); }); } };
 }
 function segD(x, z, A, B) { const dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t); }
 function bench(P, x, y, z, ry, snow) { P.frame(x, y, z, ry); P.box('things', 1.9, 0.1, 0.55, K.wood3, 0, 0.48, 0); P.box('things', 1.9, 0.46, 0.09, K.wood3, 0, 0.86, -0.28); for (const s of [-0.75, 0.75]) P.box('things', 0.1, 0.48, 0.5, K.iron, s, 0.24, 0); if (snow) P.box('things', 1.86, 0.09, 0.16, K.snow, 0, 1.13, -0.28); }

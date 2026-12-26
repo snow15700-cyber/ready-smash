@@ -12,6 +12,7 @@ import { WX2, WXU } from './plazaWeather2.js';
 import { ISLAND } from './campusLayout.js';
 import { ISLE } from './games/island/flag.js';
 import { ISLE_SNOW, ISLE_SNOW_GLSL, ISLE_SNOW_PARS } from './games/island/snowMap.js';
+import { SKIN, kindOf, skinShader } from './games/island/skin.js';
 import { PIER } from './campusLayout.js';
 import { PERF_ON, hold, pmark } from './perfProbe.js';
 
@@ -111,9 +112,10 @@ export function liteGuard(now, world) {
 const FAR_Z = 2.4; // 마을로 가는 길 (farVillage.js FAR_ROAD.z — 서로 불러오지 않게 숫자로)
 const BASE = THREE.Material.prototype.onBeforeCompile;
 export function addGroundAO(mt) {
-  if ((LOOK < 2 && !WX2) || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial) || mt.transparent || mt.userData.ao) return mt;
+  if ((LOOK < 2 && !WX2) || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || (SKIN && mt.isMeshToonMaterial)) || mt.transparent || mt.userData.ao) return mt;
   if (mt.onBeforeCompile !== BASE) return mt; // 바다 물결처럼 이미 자기 셰이더가 있는 것은 그대로
   mt.userData.ao = true;
+  const SK = SKIN ? kindOf(mt) : ''; // 🎨 새 섬 표면 (land 땅 · pave 길 · rock 절벽 · etc 나머지)
   const SW = WX2 && !mt.userData.noSnow; // 물에는 눈·젖음 안 붙임
   mt.onBeforeCompile = (sh) => {
     sh.uniforms.aoAmt = AO;
@@ -137,8 +139,9 @@ export function addGroundAO(mt) {
           diffuseColor.rgb *= 1.0 - aoAmt * aoK;
         }${SW ? SNOW_WET : ''}`)
       .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float west;\nuniform float wet;\nuniform vec3 wetCol;' + (ISLE ? ISLE_SNOW_PARS : WEST_SNOW) : '#include <common>');
+    if (SK) skinShader(sh, SK);
   };
-  mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO');
+  mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO') + SK;
   mt.needsUpdate = true; // 소품 모델은 늦게 와서 이미 한 번 그려졌을 수 있음 → 다시 준비
   return mt;
 }
