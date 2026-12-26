@@ -93,7 +93,7 @@ html.quiet-m.qh-on :is(#lobby, .home-cover) .pz-chat:not(.fish-chat):has(.pz-qba
 html.quiet-m:not(#q) {
   /* 예전 자리 숨기기 (단추는 살아 있어서 새 화면이 대신 누름) */
   #lobby :is(.lb-me, .lb-free, .lb-bottom, #pz-xmas-gift, .pz-top, .first-steps) { display: none; }
-  body:not(.tt-watch) #lobby .pz-chat:not(.fish-chat) > :is(.pz-chat-row, .pz-say) { display: none; }
+  #lobby .pz-chat:not(.fish-chat) > :is(.pz-chat-row, .pz-say) { display: none; }
   .home-cover.outside :is(.hm-top, .hm-row, .hm-exit, .hm-out) { display: none; }
   .home-cover:is(.door-cut, .editing, .npc-talk) > #qhm, body.trip-on #qhm { visibility: hidden; }
   .home-cover:not(.outside) > #qhm { display: none; }
@@ -143,7 +143,7 @@ html.quiet-m:not(#q) {
   &:is(.qh-menu-on, .qc-open) :is(#food-pill, .npc-pin, #fish-ui .fish-start, .pz-callpop, .hm-near, .hm-dance, .hm-car, .hm-help, .break-banner, .pz-bub) { visibility: hidden; }
 
   /* ── 아래 줄과 겹치던 것들: 줄 위로 ── */
-  &.qh-on #lobby :is(.pz-bub, .pz-table) { bottom: calc((var(--row) + 10px) / var(--ui-scale)); }
+  &.qh-on #lobby .pz-table { bottom: calc((var(--row) + 10px) / var(--ui-scale)); }
   &.qh-on .home-cover.outside .hm-tt .pz-table { bottom: calc(var(--row) + var(--sa-b) + 10px); }
   &.qh-on .home-cover.outside .hm-ppl { left: calc(var(--sa-l) + 12px); top: calc(var(--sa-t) + 76px * max(var(--m), .8)); max-height: calc(100% - var(--sa-t) - var(--sa-b) - var(--row) - 90px); }
   .home-cover.outside .hm-help { zoom: 1; left: 50%; top: auto; bottom: calc(var(--row) + var(--sa-b) + 12px); width: max-content; max-width: min(84vw, 460px); padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; font: 400 var(--t2)/1.45 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); text-align: center; white-space: normal; text-wrap: balance; word-break: keep-all; transition: opacity .8s; }

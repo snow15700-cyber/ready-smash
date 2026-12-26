@@ -7,7 +7,7 @@ import { BOOST, boostAt, breakBonusAt } from '../breaks.js';
 import { aiCoins } from './ai.js';
 import { crowdRoar } from './cheer.js';
 import { backToRoom, playerNames, room, saveResult } from './room.js';
-import { $, esc, game } from './state.js';
+import { $, QUIET_M, esc, game } from './state.js';
 import { countUp } from '../util.js';
 
 const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
@@ -123,7 +123,7 @@ export const hud = {
       sub.remove();
     }
   },
-  hint(text) { $('hint').textContent = text; },
+  hint(text) { $('hint').textContent = QUIET_M ? text.replace('클릭해서', '눌러서').replace('마우스를 누른 채로', '손가락을 댄 채') : text; }, // 📱 손가락 말로
   turn(text) {
     const el = $('turn');
     el.className = '';
@@ -140,7 +140,7 @@ export const hud = {
   },
   toast(text, ms = 1800) {
     const el = $('toast');
-    el.textContent = text;
+    el.textContent = QUIET_M ? text.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '') : text; // 📱 그림 글자 없이
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), ms);

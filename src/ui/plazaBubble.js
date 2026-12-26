@@ -25,7 +25,7 @@ import { CHAR_Z } from '../scene.js';
 import { CHEERS, cheerHooks, cheerState, crowdJoin, crowdLeave, pickCheerTeam, sendCheer } from './cheer.js';
 import { INTRO, introHooks } from './intro.js';
 import { myId } from './room.js';
-import { $, esc, myNemesis, myNick, world } from './state.js';
+import { $, QUIET_M, esc, myNemesis, myNick, world } from './state.js';
 import { VT_AT, isVt, tName } from '../tableIds.js';
 
 const JOIN_WAIT = 6000; // 이 안에 경기 소식(방장)이 안 오면 그만
@@ -623,6 +623,13 @@ function renderBar() {
   if (!on) return;
   const n = bub.game ? bub.game.names : names().names;
   const cs = cheerState();
+  if (QUIET_M) { // 📱 위 = 두 사람과 점수(이름을 누르면 응원), 아래 = 앉아서 보기·응원 (styles/quietMobileMatch.css)
+    const nm = (t) => `<button type="button" class="wb-n t${t}${cs.team === t ? ' on' : ''}" data-team="${t}" aria-pressed="${cs.team === t}"><b>${esc(n[t] || (t ? 'B팀' : 'A팀'))}</b><small>${cs.team === t ? '응원 중' : '응원하기'}</small></button>`;
+    el.innerHTML = `<div class="wb-top">${nm(0)}<div class="wb-sc">${bub.score[0]}<i>:</i>${bub.score[1]}</div>${nm(1)}<p class="wb-info">${tName(bub.t).replace(/^[^\p{L}\p{N}]+/u, '')}, 관중 ${cs.n}명</p>${bub.over ? `<p class="wb-over">${esc(n[bub.over.winner] || '')} 승리!</p>` : ''}</div>`
+      + `<div class="wb-row${isVt(bub.t) ? ' vt' : ''}"><button type="button" class="wb-t" data-bub="seat">${bub.seated ? '일어나기' : '앉아서 보기'}</button>${isVt(bub.t) ? '<button type="button" class="wb-t" data-bub="exit">마을로</button><button type="button" class="wb-t" data-bub="say">채팅</button>' : ''}`
+      + Object.entries(CHEERS).map(([k, c]) => `<button type="button" data-cheer="${k}" data-emoji aria-label="${c.text.replace(/[^가-힣]/g, '') || '박수'}"${cs.cool ? ' disabled' : ''}>${c.text.slice(0, 2)}</button>`).join('') + '</div>';
+    return;
+  }
   const result = bub.over ? `<b class="pzb-over">🏆 ${esc(n[bub.over.winner] || '')} 승리!</b>` : '';
   el.innerHTML = `<div class="pzb-top"><span class="pzb-t">${tName(bub.t)}</span><span class="pzb-sc"><em class="t0">${esc(n[0] || 'A팀')}</em> <b>${bub.score[0]} : ${bub.score[1]}</b> <em class="t1">${esc(n[1] || 'B팀')}</em></span><span class="pzb-eye">👀 ${cs.n}명</span>${result}</div>`
     + `<div class="pzb-row"><button type="button" class="small pzb-seat" data-bub="seat">${bub.seated ? '🚶 일어나기' : '🪑 관중석에 앉기'}</button>${isVt(bub.t) ? '<button type="button" class="small" data-bub="exit">🏘️ 마을로</button>' : ''}`
@@ -637,6 +644,7 @@ $('pz-bub').addEventListener('click', (e) => {
   if (!b || b.disabled) return;
   if (b.dataset.bub === 'seat') { playUI('click'); setSeated(!bub.seated); return; }
   if (b.dataset.bub === 'exit') { playUI('click'); bubbleLeave(); return; }
+  if (b.dataset.bub === 'say') { $('btn-say').click(); return; } // 📱 쉼터 관전엔 아래 줄이 없어서 여기에 채팅
   if (b.dataset.team) { playUI('click'); pickCheerTeam(+b.dataset.team); return; }
   if (b.dataset.cheer) sendCheer(b.dataset.cheer);
 });
