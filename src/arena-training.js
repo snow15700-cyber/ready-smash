@@ -54,11 +54,11 @@ export function buildTraining({ renderer } = {}) {
     ['1교시 오리엔테이션 ✔', '2교시 실습 ✔', '3교시 팀 프로젝트', '쉬는 시간엔 탁구! 🏓'].forEach((s, i) => g.fillText(s, 40, 120 + i * 46));
   }), '#dedcd8', 4.7, 1.62, -D / 2 + 0.136);
   plate(5.6, 0.34, textTex('2026년 현대자동차그룹 K-뉴딜 아카데미 HINT 교육생 2기', { w: 1600, h: 98, bg: NAVY, color: '#ffffff', font: 'bold 52px sans-serif' }), '#e8e6e2', 0, 3.0, -D / 2 + 0.165);
-  const logo = img('hint-logo.png'), cut = { transparent: true, alphaTest: 0.05 };
+  const logo = img('hint-logo.webp'), cut = { transparent: true, alphaTest: 0.05 };
   plate(1.75, 1.09, logo, '#e2e0dc', -4.75, 1.95, -D / 2 + 0.115, 0, cut); // HINT 로고 (강사 탁자 위 벽)
 
   // ───── 뒷벽 (+z) ─────
-  plate(1.68, 1.2, img('hint-poster.jpg'), '#dedcd8', 2.0, 1.75, D / 2 - 0.146, Math.PI);
+  plate(1.5, 1.5, img('hint-poster.jpg'), '#dedcd8', 2.0, 1.75, D / 2 - 0.146, Math.PI);
   plate(0.97, 0.6, logo, '#e2e0dc', -4.6, 1.75, D / 2 - 0.115, Math.PI, cut);
   plate(0.5, 0.18, textTex('🚪 비상구', { w: 256, h: 92, bg: '#14a44d', color: '#ffffff', font: 'bold 46px sans-serif' }), '#ffffff', 4.6, 2.5, D / 2 - 0.12, Math.PI).userData.noFocus = true;
   const clock = new THREE.Mesh(new THREE.CircleGeometry(0.24, 32), new THREE.MeshBasicMaterial({ map: clockTex(10, 50), color: '#dedcd8' }));
