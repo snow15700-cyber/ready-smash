@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, GEAR_RACK, ISLAND_BRIDGES, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, GEAR_RACK, ISLAND_BRIDGES, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_CALM, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -39,7 +39,8 @@ const signTex = (text, bg, fg, w = 340) => canvasTex(w, 110, (c) => {
 const WAVES = [[0.3, 1.0, 26, 0.55, 1.1], [-0.6, 0.8, 15, 0.32, 1.5], [0.9, 0.4, 11, 0.18, 2.1]].map(([dx, dy, L, A, s]) => {
   const n = Math.hypot(dx, dy); return { dx: dx / n, dy: dy / n, k: (Math.PI * 2) / L, A, s };
 });
-export const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
+// SEA_CALM = 새 섬은 물결이 낮음 (안 곱하면 배·박자 친구들만 크게 오르내림, 12/26)
+export const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * SEA_CALM * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
 
 // 묶음 안 메시를 재질마다 하나로 합침 (재질은 복사 — 반투명으로 바꿔도 다른 물건은 그대로). 합치기(bakeArena)에서는 빠짐(noBake)
 function mergeByMat(grp, name) {

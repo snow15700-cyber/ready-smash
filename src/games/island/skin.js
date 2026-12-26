@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ISLE } from './flag.js';
 import { SEASON_WINTER } from '../../xmas/flag.js';
 import { SEA } from './layouts.js';
+import { PLZ_CAM } from '../../plazaFrame.js';
 
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('skin');
 export const SKIN = ISLE && SEASON_WINTER && q !== '0';
@@ -65,7 +66,7 @@ const COLOR = {
     float top = q0 * smoothstep(0.50, 0.30, -0.10 - vSk.y + (n2.b - 0.5) * 0.5 + (n1.b - 0.5) * 0.5 + 0.18) ; ${snowCol('top')} } }`,
   // 건물·나무·울타리·가로등: 벽 결, 밑동 그늘, 등불
   etc: `
-  { vec3 wn = inverseTransformDirection(normal, viewMatrix); float up = abs(wn.y), low = step(-0.6, vAoW.y);
+  { vec3 wn = mat3(uPlz) * inverseTransformDirection(normal, viewMatrix); float up = abs(wn.y), low = step(-0.6, vAoW.y);
     if (vAoW.y < 5.0) skM = skAt(vAoW.xz + wn.xz * 0.55); skAo = mix(1.0, skM.r, (1.0 - smoothstep(0.2, 2.6, vAoW.y)) * low * 0.85); skLit = skM.b * (1.0 - smoothstep(0.8, 5.0, vAoW.y)) * low * 0.8;
     vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), fine = skFine * (1.0 - smoothstep(14.0, 32.0, skDist));
     if (fine > 0.01) {
@@ -84,7 +85,7 @@ const AO = `#include <aomap_fragment>
    reflectedLight.indirectDiffuse *= mix(dk, vec3(1.0), a) * mix(vec3(1.0), vec3(0.90, 0.97, 1.09), skSnow * (1.0 - skNight)); reflectedLight.directDiffuse *= mix(0.72, 1.0, a); }`;
 const OUT = (kind) => ` {
    outgoingLight += diffuseColor.rgb * SK_WARM * skLit * skNight * ${kind === 'etc' ? '1.1' : 'mix(1.6, 1.0, skSnow)'};
-   ${kind === 'etc' ? '' : `vec3 V = normalize(cameraPosition - vAoW);
+   ${kind === 'etc' ? '' : `vec3 V = normalize(${PLZ_CAM} - vAoW);
    if (skSnow > 0.5 && skDist < 15.0 && skFine > 0.5) { // 눈 반짝임: 보는 자리가 바뀌면 다른 알갱이가 반짝
      float s = texture2D(skNoise, vAoW.xz * 0.83).a, gl = smoothstep(0.972, 1.0, fract(s * 7.0 + dot(V, vec3(3.1, 5.7, 2.3)))) * step(0.80, s) * (1.0 - smoothstep(6.0, 15.0, skDist));
      outgoingLight += gl * (skSunCol * skSunK * (1.0 - skNight) * 0.55 + SK_WARM * skLit * skNight * 1.6); }

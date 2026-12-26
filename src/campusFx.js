@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
 import { ISLE } from './games/island/flag.js';
+import { PLZ, PLZ_CAM } from './plazaFrame.js';
 import { shoreAt } from './games/island/ground.js';
 import { SEA_SKIN, SEA_SKIN_PARS, SK, SKIN, linkSky } from './games/island/skin.js';
 import { ARMS, BF_DOCK, CLIFF, ISLAND, LH_BASES, PIER } from './campusLayout.js';
@@ -76,13 +77,14 @@ function shoreMapTex(rects) {
   return t;
 }
 const SEA2_PARS = `
-  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple, uShoreMap;
+  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple, uShoreMap; uniform mat4 uPlz;
   varying vec3 vSeaW, vSeaN;` + SEA_SKIN_PARS;
 if (SKIN) linkSky(SEA_U);
 const SEA2_FRAG = `
   {
-    vec3 V = normalize(cameraPosition - vSeaW);
-    float dist = length(cameraPosition - vSeaW);
+    vec3 E = ${PLZ_CAM} - vSeaW;
+    float dist = length(E);
+    vec3 V = E / dist;
     // ④ 잔물결: 그림 2장을 다른 방향·빠르기로 흘려 기울기를 더함 (멀리는 줄임)
     vec4 r1 = texture2D(uRipple, vSeaW.xz / 7.0 + vec2(uTime * 0.020, uTime * 0.013));
     vec4 r2 = texture2D(uRipple, vSeaW.xz / 4.3 + vec2(-uTime * 0.017, uTime * 0.024));
@@ -149,10 +151,10 @@ export function makeSea(y = -12, { calm = 1 } = {}) {
     if (SEA2) {
       SEA_U.uRipple.value ||= rippleTex();
       SEA_U.uShoreMap ||= { value: shoreMapTex(SEA_U.uShore.value) };
-      Object.assign(sh.uniforms, SEA_U, SKIN ? SK : null);
+      Object.assign(sh.uniforms, SEA_U, PLZ, SKIN ? SK : null);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSeaW, vSeaN;')
-        .replace('#include <project_vertex>', `#include <project_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSeaN = normalize(mat3(modelMatrix) * objectNormal);`);
+        .replace('#include <common>', '#include <common>\nuniform mat4 uPlz;\nvarying vec3 vSeaW, vSeaN;')
+        .replace('#include <project_vertex>', `#include <project_vertex>\nvSeaW = (uPlz * (modelMatrix * vec4(transformed, 1.0))).xyz;\nvSeaN = normalize(mat3(uPlz) * (mat3(modelMatrix) * objectNormal));`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uTime;' + SEA2_PARS)
         .replace('#include <opaque_fragment>', SEA2_FRAG + '\n#include <opaque_fragment>');

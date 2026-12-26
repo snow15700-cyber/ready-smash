@@ -53,7 +53,7 @@ export function createWaveSnap(world) {
   mesh.name = 'wave-snap';
   mesh.frustumCulled = false; mesh.renderOrder = 9000; mesh.visible = false;
   scene.add(mesh);
-  let col = null, fixRoot = null;
+  let col = null, fixRoot = null, slack = 0.05;
   const tmpCam = new THREE.PerspectiveCamera();
   const M0inv = new THREE.Matrix4(), size = new THREE.Vector2(), eye0 = new THREE.Vector3(), tmp = new THREE.Vector3();
 
@@ -88,6 +88,7 @@ export function createWaveSnap(world) {
     // pose = { pos, look, fov } 이면 그 자리에서 찍음 (경기 끝 → 광장: 광장 카메라 자리에서 경기장을)
     capture(hide, root, pose) {
       let cam = world.camera;
+      slack = pose ? Infinity : 0.05; // 광장으로 나올 땐 카메라가 조금만 움직임 → 테두리를 안 지움 (천장 등이 하늘색 구멍으로 보였음)
       if (pose) {
         cam = tmpCam;
         cam.fov = pose.fov; cam.aspect = world.camera.aspect; cam.near = world.camera.near; cam.far = world.camera.far;
@@ -122,7 +123,7 @@ export function createWaveSnap(world) {
       U.uR.value = R;
       if (fixRoot) { fixRoot.updateMatrixWorld(true); U.uFix.value.multiplyMatrices(fixRoot.matrixWorld, M0inv); }
       tmp.copy(eye0).applyMatrix4(U.uFix.value);
-      U.uMove.value = tmp.distanceTo(world.camera.position) > 0.05 ? 1 : 0;
+      U.uMove.value = tmp.distanceTo(world.camera.position) > slack ? 1 : 0;
     },
     hide() { mesh.visible = false; U.tCol.value = null; },
   };

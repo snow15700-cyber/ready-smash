@@ -11,6 +11,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
 import { ISLAND } from './campusLayout.js';
 import { ISLE } from './games/island/flag.js';
+import { PLZ } from './plazaFrame.js';
 import { ISLE_SNOW, ISLE_SNOW_GLSL, ISLE_SNOW_PARS } from './games/island/snowMap.js';
 import { SKIN, kindOf, skinShader } from './games/island/skin.js';
 import { PIER } from './campusLayout.js';
@@ -118,20 +119,20 @@ export function addGroundAO(mt) {
   const SK = SKIN ? kindOf(mt) : ''; // 🎨 새 섬 표면 (land 땅 · pave 길 · rock 절벽 · etc 나머지)
   const SW = WX2 && !mt.userData.noSnow; // 물에는 눈·젖음 안 붙임
   mt.onBeforeCompile = (sh) => {
-    sh.uniforms.aoAmt = AO;
+    sh.uniforms.aoAmt = AO; Object.assign(sh.uniforms, PLZ);
     if (SW) Object.assign(sh.uniforms, WXU, ISLE ? ISLE_SNOW : null);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;' + (SW ? '\nvarying float vSnUp;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform mat4 uPlz;\nvarying vec3 vAoW;\nvarying float vAoUp;' + (SW ? '\nvarying float vSnUp;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 aoW = vec4(transformed, 1.0);
         vec3 aoN = objectNormal;
         #ifdef USE_INSTANCING
           aoW = instanceMatrix * aoW; aoN = mat3(instanceMatrix) * aoN;
         #endif
-        vAoW = (modelMatrix * aoW).xyz;
+        vAoW = (uPlz * (modelMatrix * aoW)).xyz; // 광장 기준 자리 (plazaFrame.js)
         vAoUp = abs(normalize(mat3(modelMatrix) * aoN).y);${SW ? '\n        vSnUp = normalize(mat3(modelMatrix) * aoN).y;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;\nuniform float aoAmt;')
+      .replace('#include <common>', '#include <common>\nuniform mat4 uPlz;\nvarying vec3 vAoW;\nvarying float vAoUp;\nuniform float aoAmt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (aoAmt > 0.005) {
           float aoH = vAoW.y;

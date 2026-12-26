@@ -4,6 +4,7 @@
 import { CLIFF } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
+import { setPlazaFrame } from './plazaFrame.js';
 import { makeSign, drawSign } from './plazaSigns.js';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
@@ -668,6 +669,7 @@ export function createPlazaView(world, handlers) {
   const viewFr = new THREE.Frustum(), projM = new THREE.Matrix4(), viewS = new THREE.Sphere(); // 화면 밖 사람 거르기 (update)
   // 경기장 거품: 탁구대 t가 세상 원점(경기 좌표)에 오도록 광장을 돌려 놓는다 (광장 배경·사람·카메라 모두)
   const frame = { on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), t: -1 };
+  const carryQ = new THREE.Quaternion();
   const toWorld = (v) => (frame.on ? v.applyMatrix4(frame.m) : v);
   let filter = null, camOff = false, plazaBits = true, camClamp = null, inputOn = true, meHidden = false, ride = null, turnT = -9e9, rideFov = 0; // ride = 🚗 카메라가 나 대신 따라가는 차 (setRide) · turnT = 손으로 화면을 돌린 때
   // 창(랭킹·꾸미기)을 여는 동안 카메라가 날아갈 곳 (plaza.md 19장): want = { pos, look } (광장 좌표) | null.
@@ -760,13 +762,19 @@ export function createPlazaView(world, handlers) {
     setKimRuns(list) { runners.sync(list); },
     get kimRuns() { return runners.count; },
     // 경기장 거품 좌표: t = 탁구대 번호 | null(광장 그대로). 광장 배경(world.plaza.root)도 같이
-    setFrame(t) {
+    // carryCam = 이번 프레임 카메라가 이미 정해진 뒤에 광장을 옮길 때: 카메라도 같이 옮겨 한 프레임 엉뚱한 곳이 비치지 않게 (12/26)
+    setFrame(t, carryCam = false) {
+      if (carryCam) { // 옛 틀 → 광장 좌표로 (새 틀은 아래에서)
+        const cm = world.camera;
+        if (frame.on) { cm.position.applyMatrix4(frame.inv); cm.quaternion.premultiply(carryQ.setFromRotationMatrix(frame.inv)); }
+        if (t != null) { this.setFrame(t); cm.position.applyMatrix4(frame.m); cm.quaternion.premultiply(carryQ.setFromRotationMatrix(frame.m)); return; }
+      }
       const roots = [root, world.plaza?.root].filter(Boolean);
-      if (t == null) { frame.on = false; frame.t = -1; for (const r of roots) { r.rotation.y = 0; r.position.set(0, 0, 0); r.updateMatrixWorld(true); } return; }
+      if (t == null) { frame.on = false; frame.t = -1; setPlazaFrame(null); for (const r of roots) { r.rotation.y = 0; r.position.set(0, 0, 0); r.updateMatrixWorld(true); } return; }
       const T = t === 'kim' ? PLAZA.kim : PLAZA.tables[t]; // 'kim' = 김제빵 탁구대 (혼자 하기 물결)
       frame.on = true; frame.t = t;
       for (const r of roots) { r.rotation.y = Math.PI / 2; r.position.set(-T.z, 0, T.x); r.updateMatrixWorld(true); }
-      frame.m.copy(root.matrixWorld); frame.inv.copy(frame.m).invert();
+      frame.m.copy(root.matrixWorld); setPlazaFrame(frame.m); frame.inv.copy(frame.m).invert();
     },
     get frameT() { return frame.on ? frame.t : null; },
     // 보일 사람 고르기 (거품 안에서는 원 안 사람만): fn(id, [x, z]) → true/false. null이면 모두

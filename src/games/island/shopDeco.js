@@ -2,6 +2,7 @@
 //  · 지붕 눈 = 지붕 가장자리·용마루·가로등·울타리 기둥 위에 얹는 도톰한 눈. 전부 한 덩어리(그리기 1번)
 //  · 가게 안 = 유리 뒤 판 하나에 '방'을 계산해서 그림(눈길이 방 벽·바닥 어디에 닿는지 구함) → 물건을 안 세우고도 깊이가 보임. 가게 전부 한 덩어리(그리기 1번)
 import * as THREE from 'three';
+import { PLZ, PLZ_CAM } from '../../plazaFrame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeded } from '../../arena-kit.js';
 import { SK } from './skin.js';
@@ -122,14 +123,14 @@ export function shopRooms(shops) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(aP, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 4)); g.setAttribute('aT', new THREE.Float32BufferAttribute(aT, 2)); g.setIndex(idx);
   const mt = new THREE.MeshBasicMaterial({ color: 0xffffff }), tex = { value: paint() };
   mt.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { shTex: tex, skNight: SK.skNight, skSky: SK.skSky, skSunK: SK.skSunK });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aP; attribute vec4 aS; attribute vec2 aT; varying vec3 vP, vRw; varying vec4 vS; varying vec2 vT;').replace('#include <project_vertex>', '#include <project_vertex>\nvP = aP; vS = aS; vT = aT; vRw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    Object.assign(s.uniforms, { shTex: tex, skNight: SK.skNight, skSky: SK.skSky, skSunK: SK.skSunK }, PLZ);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uPlz; attribute vec3 aP; attribute vec4 aS; attribute vec2 aT; varying vec3 vP, vRw; varying vec4 vS; varying vec2 vT;').replace('#include <project_vertex>', '#include <project_vertex>\nvP = aP; vS = aS; vT = aT; vRw = (uPlz * (modelMatrix * vec4(transformed, 1.0))).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP, vRw; varying vec4 vS; varying vec2 vT; uniform sampler2D shTex; uniform float skNight, skSunK; uniform vec3 skSky;
+uniform mat4 uPlz; varying vec3 vP, vRw; varying vec4 vS; varying vec2 vT; uniform sampler2D shTex; uniform float skNight, skSunK; uniform vec3 skSky;
 const vec3 FL[7] = vec3[7](${FLOOR.map((v) => `vec3(${v.map((q) => (q * q).toFixed(3)).join(',')})`).join(',')});
 vec3 cellAt(float k, vec2 m, float lod) { vec2 q = m / vec2(${MW.toFixed(2)}, ${MH.toFixed(2)}); q.x = abs(mod(q.x + 1.0, 2.0) - 1.0); q = clamp(q, vec2(0.008), vec2(0.992)); return textureLod(shTex, vec2((mod(k, 2.0) + q.x) * 0.5, 1.0 - (floor(k * 0.5) + 1.0 - q.y) / 3.0), lod).rgb; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-  { vec3 E = vRw - cameraPosition; float dist = length(E); E /= dist; vec3 d = vec3(E.x * vT.x + E.z * vT.y, E.y, max(0.02, E.x * vT.y - E.z * vT.x)); // 오른쪽 · 위 · 안쪽
+  { vec3 E = vRw - ${PLZ_CAM}; float dist = length(E); E /= dist; vec3 d = vec3(E.x * vT.x + E.z * vT.y, E.y, max(0.02, E.x * vT.y - E.z * vT.x)); // 오른쪽 · 위 · 안쪽
     float k = floor(vS.w + 0.5), w = vS.x, h = vS.y, D = vS.z; vec2 P = vP.xy;
     float tz = D / d.z, tx = ((d.x > 0.0 ? w : 0.0) - P.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), ty = ((d.y > 0.0 ? h : 0.0) - P.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), t = min(tz, min(tx, ty)); vec3 q = vec3(P, 0.0) + d * t;
     float lod = max(0.0, log2(max(1e-4, length(fwidth(vRw)) * (dist + t) / dist * 85.0))); vec3 c; float lampM = 0.0;

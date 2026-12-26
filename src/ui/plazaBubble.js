@@ -14,6 +14,7 @@ import { clearGrade, keepGrade, mixGrade } from '../plazaGrade.js';
 import { WAVE_DUR, applyWave, armWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
 import { look as plazaLookLevel, lite, pxRatio } from '../plazaLook.js';
 import { createWaveSnap } from '../waveSnap.js';
+import { ISLE } from '../games/island/flag.js';
 import { pnow, plap, pmark } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
@@ -50,7 +51,8 @@ let pxLow = false;
 // 🌊 가벼운 물결 (optimization.md 10번 2단계): 느린 PC(가볍게 1단계↑)는 떠나는 세상을 사진 한 장으로 (src/waveSnap.js).
 // ?wave=lite 언제나 가볍게 · ?wave=full 언제나 예전 물결
 const WAVE_Q = new URLSearchParams(location.search).get('wave');
-export const liteWave = () => (WAVE_Q === 'lite' ? true : WAVE_Q === 'full' ? false : lite.step >= 1);
+// 새 섬(12/26)은 언제나 가볍게: 광장 재질이 무거워 물결용 셰이더 100개를 새로 만드느라 김제빵 탁구대를 누를 때 크게 끊겼음
+export const liteWave = () => (WAVE_Q === 'lite' ? true : WAVE_Q === 'full' ? false : ISLE || lite.step >= 1);
 const snap = createWaveSnap(world);
 let snapOn = false; // 이번 물결이 가벼운 물결인지
 const others = () => [world.arena?.root, world.table, world.ball, world.shadow, world.ring, world.aim, front, sparks, edge, ...world.team.flat().map((c) => c.group)];
@@ -232,7 +234,7 @@ function beginIn() {
   bub.game.view = 'free';
   setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
-  view.setFrame(at(bub.t));
+  view.setFrame(at(bub.t), !isVt(bub.t));
   view.setCamClamp(camClamp);
   // 원(6m) 안이지만 방(실내 배경) 밖이면 방 안으로 몇 걸음
   const w = walls(), me = bub.mePos && toA(bub.t, bub.mePos);
@@ -268,7 +270,7 @@ export function stop() {
   bub.seated = false;
   view?.setCamOff(false);
   view?.setCamClamp(null);
-  view?.setFrame(null);
+  view?.setFrame(null, !isVt(bub.t));
   view?.setFilter(null);
   view?.setPlazaBits(true);
   if (aw) setCut(aw, false);
@@ -550,7 +552,7 @@ function finishWave() {
   resetWave();
   fireFront(-1, 0, false);
   sun.shadow.intensity = 1;
-  view?.setFrame(null);
+  view?.setFrame(null, !enter);
   view?.setFilter(null);
   view?.setPlazaBits(true);
   if (enter) { world.plaza.root.visible = false; world.arena.root.visible = true; if (world.table) world.table.visible = true; if (env) mixEnv(1, env); }
