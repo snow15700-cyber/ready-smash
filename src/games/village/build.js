@@ -12,6 +12,8 @@ import { halos } from './sky.js';
 import { lakeBulbs } from './clubStage.js';
 import { farBridge, farPlaza } from './farPlaza.js';
 import { ISLE } from '../island/flag.js';
+import { isCap, pillow, cap, resetSnow } from './capSnow.js';
+import { shopRooms } from '../island/shopDeco.js';
 import { VSKIN, makeSkin, roadKind, inBox } from './vskin.js';
 
 const C = {
@@ -24,14 +26,14 @@ const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xf
 
 /* 모양 모으기: 구역(key)마다 한 덩어리. at = 놓는 틀(Matrix4) */
 export class Pile {
-  constructor() { this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
+  constructor(soft = false) { this.soft = soft; this.rooms = []; /* soft = 도톰한 눈·들여다보이는 가게 (마을만 켬, 섬·열쇠 장면은 그대로) */ this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   put(key, g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
     this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z).premultiply(this.at); g.applyMatrix4(this.m);
     if (color !== null) { const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     g.deleteAttribute('uv'); if (!this.k.has(key)) this.k.set(key, []); this.k.get(key).push(g);
   }
-  box(key, w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) { this.put(key, new THREE.BoxGeometry(w, h, d), c, x, y, z, ry, rx, rz); }
+  box(key, w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) { this.put(key, this.soft && isCap(w, h, d, c) ? pillow(w, h, d) : new THREE.BoxGeometry(w, h, d), c, x, y, z, ry, rx, rz); } // 얇은 흰 상자 = 도톰한 눈
   cyl(key, r0, r1, h, c, x, y, z, n = 8) { this.put(key, new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z); }
   light(x, y, z) { this.halo.push(new THREE.Vector3(x, y, z).applyMatrix4(this.at)); } // 밤에 번지는 등불
   spill(x, y, z, size = 6, k = 0.5) { const v = new THREE.Vector3(x, y, z).applyMatrix4(this.at); this.pool.push([v.x, v.y, v.z, size, k]); } // 바닥에 비친 빛
@@ -99,8 +101,8 @@ export function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 // owners = Map(땅 번호 → { house, nick }) 진짜 사람이 사는 집 (150) · 나머지 땅은 장식 집 · 결과의 posts = 우편함 자리(이름표)
 export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
-  const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
-  const P = new Pile(), rnd = seeded(5);
+  resetSnow(); const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
+  const P = new Pile(VSKIN), rnd = seeded(5);
   const skin = VSKIN ? makeSkin() : null, mat = skin ? skin.mats.etc : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = skin ? skin.mats.land : new THREE.MeshLambertMaterial({ vertexColors: true }), iceMat = skin ? skin.mats.ice : landMat;
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
@@ -154,9 +156,10 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     const da = 3.2; for (let a = -lim; a < lim; a += da) { const m = a + da / 2, [x, z] = pol(r - 0.9, m); if (Math.abs(m) * r * 0.01745 < 3) continue; const n = nearRoad(x, z); if (n && n.d < 4.9) continue; P.frame(x, groundY(x, z), z, -m * Math.PI / 180); const L = r * da * 0.01745; P.box('civic', L, 0.7, 0.34, C.stone, 0, 0.2, 0); P.box('civic', L + 0.04, 0.15, 0.46, C.bank, 0, 0.6, 0); }
   }
   // 호수 둘레 의자
-  for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
+  for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); if (skin) { P.put('civic', pillow(1.76, 0.09, 0.17), C.bank, 0, 1.14, -0.28); P.put('civic', pillow(0.75, 0.07, 0.4), C.bank, -0.48, 0.585, -0.02); } for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
   yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
   yield* buildShops(P, boxes, smokes); for (const o of [shopSigns(), shopKey(farNight)]) { o.matrixAutoUpdate = false; root.add(o); } // 🛋️🏢 가구점·부동산 (shops.js)
+  if (skin) { yield '가게 안'; const rooms = shopRooms(P.rooms); skin.rooms(rooms); rooms.matrixAutoUpdate = false; root.add(rooms); } // 유리 너머 방 (그리기 1번)
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
@@ -180,13 +183,13 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
 
   // 🏮 가로등: 기둥·불 = 각각 한 번에 · 바닥 빛 = 더하기 그림 한 덩어리
   const lamps = [...farLamps]; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); } }
-  { const L = new Pile(); L.cyl('p', 0.06, 0.1, 3.7, C.iron, 0, 1.85, 0, 6); L.cyl('p', 0.42, 0.2, 0.12, C.iron, 0, 4.22, 0, 6); L.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), C.bank, 0, 4.4, 0); L.cyl('g', 0.22, 0.16, 0.45, 0xffe2a6, 0, 3.94, 0, 6);
+  { const L = new Pile(); L.cyl('p', 0.06, 0.1, 3.7, C.iron, 0, 1.85, 0, 6); L.cyl('p', 0.42, 0.2, 0.12, C.iron, 0, 4.22, 0, 6); if (skin) L.put('p', cap(0.47, 0.34, 10), C.bank, 0, 4.29, 0); else L.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), C.bank, 0, 4.4, 0); L.cyl('g', 0.22, 0.16, 0.45, 0xffe2a6, 0, 3.94, 0, 6);
     for (const [k, m] of [['p', mat], ['g', glowMat]]) { const o = new THREE.InstancedMesh(mergeGeometries(L.k.get(k)), m, lamps.length); lamps.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); o.castShadow = k === 'p'; o.computeBoundingSphere(); root.add(o); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const fire = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot)];
     const quads = [...lamps, [...fire, 9, 1.1], ...P.pool].filter(([x, , z]) => !skin || !inBox(x, z)).map(([x, y, z, size = 8, k = 1]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; }); // 세기 = 꼭짓점 투명도 (호박색을 섞음: 더하기로 하면 파란 눈 위에서 보라색이 됨)
     P.poolMesh = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffcb88, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); P.poolMesh.name = 'vill-pool'; P.poolMesh.renderOrder = 2; root.add(P.poolMesh); }
-  const spill = P.pool.slice(), dots = [...P.halo.map((v) => [v.x, v.z, 1]), ...lakeBulbs().map(([x, , z]) => [x, z, 0.5])], sp = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot), 9, 1.1];
+  const spill = P.pool.slice(), dots = [...P.halo.map((v) => [v.x, v.z, 1]), ...lakeBulbs().map(([x, , z]) => [x, z, 0.28])], sp = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot), 9, 1.1];
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); halo.name = 'vill-halo'; root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);

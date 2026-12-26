@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bigKey } from '../home/realKey.js';
+import { quilt } from './capSnow.js';
 import { SHOPS, SHOP_BAY as BAY, groundY } from './map.js';
 
 const K = 'shops', PI = Math.PI;
@@ -21,28 +22,34 @@ const lb = (P, w, h, d, c, x, y, z, ry = 0) => lit(P, new THREE.BoxGeometry(w, h
 const lc = (P, r0, r1, h, c, x, y, z, n = 8) => lit(P, new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z);
 
 // 용마루가 x 방향인 박공지붕: w = 벽 폭, d = 벽 깊이, 앞뒤로 기와 + 눈 (아래 처마 쪽 기와는 드러남)
-function gable(P, x, y, z, w, d, h, tile, tile2, wallC, { ov = 0.45, snow: snow0 = 0.72, front = snow0 } = {}) {
+function gable(P, x, y, z, w, d, h, tile, tile2, wallC, { ov = 0.45, snow: snow0 = P.soft ? 0.97 : 0.72, front = snow0 } = {}) {
   const a = Math.atan2(h, d / 2), L = Math.hypot(h, d / 2) + ov / Math.cos(a) * 0.9, W = w + ov * 2;
   for (const s of [-1, 1]) P.put(K, tri(d, h, 0.16), wallC, x + s * (w / 2 - 0.08), y, z, PI / 2);
   for (const s of [-1, 1]) {
     const snow = s > 0 ? front : snow0; // 앞 지붕은 눈을 덜 덮을 수 있음 (열쇠 자리)
     const at = (u, up) => [y + h - Math.sin(a) * u + Math.cos(a) * up, z + s * (Math.cos(a) * u + Math.sin(a) * up)];
     const rows = 6; for (let i = 0; i < rows; i++) { const [yy, zz] = at(((i + 0.5) * L) / rows, 0.07 + (i % 2) * 0.012); P.box(K, W, 0.13, L / rows + 0.05, i % 2 ? tile2 : tile, x, yy, zz, 0, s * (a + 0.03)); }
+    if (P.soft) { const big = snow > 0.2, l = big ? L * snow : 0.62, [yy, zz] = at(l / 2, 0.13); P.put(K, quilt(-W / 2 - 0.04, W / 2 + 0.04, -l / 2, l / 2, big ? { h: 0.3, step: 0.5, bare: 0.3 } : { h: 0.13, step: 0.4, bare: 0.14 }), C.snow, x, yy, zz, s > 0 ? 0 : PI, a); continue; }
     { const [yy, zz] = at((L * snow) / 2, 0.21); P.box(K, W + 0.06, 0.2, L * snow, C.snow, x, yy, zz, 0, s * a); }
     for (let i = 0, n = Math.round(W / 1.1); i < n; i++) { const w1 = W / n, l1 = 0.3 + ((i * 37) % 7) * 0.09, [yy, zz] = at(L * snow + l1 / 2 - 0.05, 0.18); P.box(K, w1 * 0.86, 0.15, l1, C.snow, x - W / 2 + (i + 0.5) * w1, yy, zz, 0, s * a); } // 눈 끝이 들쭉날쭉
   }
   P.box(K, W + 0.06, 0.16, 0.5, C.snow, x, y + h + 0.24, z);
 }
+// 🎨 유리 너머 방 자리를 적어 둠 → build.js가 한 덩어리로 (island/shopDeco.js shopRooms). kind = 'furniture' | 'realestate' 진열창 · 'pane' 커튼 친 위층 창
+function room(P, kind, x, z, y, w, h, ry = 0) {
+  const g = new THREE.Group(), o = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.01), new THREE.MeshBasicMaterial()); o.material.userData[kind === 'pane' ? 'pane' : 'inside'] = true;
+  o.position.set(x, y, z); o.rotation.y = ry; g.add(o); P.at.decompose(g.position, g.quaternion, g.scale); P.rooms.push([kind === 'pane' ? 'furniture' : kind, g]);
+}
 // 벽 창 (밖 틀 + 노란 불빛 + 살) · ry = 바깥쪽
 function win(P, x, y, z, w, h, ry = 0, frame = C.mint) {
   const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], put = (key, a, b, d, col, u, yy, v) => { const [X, Z] = at(u, v); P.box(key, a, b, d, col, X, yy, Z, ry); };
-  put(K, w + 0.24, h + 0.24, 0.1, frame, 0, y, 0.03); put('glow', w, h, 0.04, C.warm, 0, y, 0.075); put('glow', w * 0.24, h, 0.03, 0xf3b878, -w * 0.38, y, 0.09); put('glow', w * 0.24, h, 0.03, 0xf3b878, w * 0.38, y, 0.09);
+  put(K, w + 0.24, h + 0.24, 0.1, frame, 0, y, 0.03); if (P.soft) room(P, 'pane', ...at(0, 0.09), y, w, h, ry); else { put('glow', w, h, 0.04, C.warm, 0, y, 0.075); put('glow', w * 0.24, h, 0.03, 0xf3b878, -w * 0.38, y, 0.09); put('glow', w * 0.24, h, 0.03, 0xf3b878, w * 0.38, y, 0.09); }
   put(K, 0.07, h, 0.06, frame, 0, y, 0.11); put(K, w, 0.07, 0.06, frame, 0, y, 0.11); put(K, w + 0.4, 0.09, 0.3, C.wood2, 0, y - h / 2 - 0.14, 0.12); put(K, w + 0.36, 0.1, 0.26, C.snow, 0, y - h / 2 - 0.05, 0.12);
 }
 // 진열창: 앞벽에서 튀어나온 유리 방 (안 = 따뜻한 벽·마루, 물건은 부르는 쪽이 놓음)
-function bay(P, x, w, base, panel, frame) {
+function bay(P, x, w, base, panel, frame, kind) {
   const y0 = 0.62, y1 = 2.72; P.box(K, w, y0, BAY, base, x, y0 / 2, BAY / 2); P.box(K, w + 0.14, 0.1, BAY + 0.12, C.wood2, x, y0, BAY / 2 + 0.03);
-  lb(P, w - 0.1, y1 - y0, 0.04, panel, x, (y0 + y1) / 2, 0.03); lb(P, w - 0.1, 0.05, BAY - 0.1, 0xd9a468, x, y0 + 0.08, BAY / 2);
+  if (P.soft) room(P, kind, x, 0.05, (y0 + y1) / 2, w - 0.1, y1 - y0); else lb(P, w - 0.1, y1 - y0, 0.04, panel, x, (y0 + y1) / 2, 0.03); lb(P, w - 0.1, 0.05, BAY - 0.1, 0xd9a468, x, y0 + 0.08, BAY / 2);
   P.box(K, w + 0.1, 0.16, BAY + 0.06, frame, x, y1 + 0.06, BAY / 2);
   for (const s of [-1, 1]) { P.box(K, 0.12, y1 - y0, 0.12, frame, x + s * (w / 2 - 0.06), (y0 + y1) / 2, BAY - 0.06); P.box(K, 0.08, y1 - y0, 0.08, frame, x + s * (w / 2 - 0.04), (y0 + y1) / 2, 0.06); }
   for (let i = 1, n = Math.round(w / 1.5); i < n; i++) P.box(K, 0.06, y1 - y0, 0.06, frame, x - w / 2 + (w * i) / n, (y0 + y1) / 2, BAY - 0.05);
@@ -74,10 +81,10 @@ function furnShop(P, s, puffs) {
   P.box(K, 0.7, 1.5, 0.7, C.stone, X2 + 2.7, y2 + H2 + 1.5, Z2 - 1.1); P.box(K, 0.84, 0.16, 0.84, C.snow, X2 + 2.7, y2 + H2 + 2.3, Z2 - 1.1); puffs.push({ v: new THREE.Vector3(X2 + 2.7, y2 + H2 + 2.4, Z2 - 1.1).applyMatrix4(P.at), s: 1 });
   // 진열창 둘: 왼쪽 = 침실(침대·스탠드) · 오른쪽 = 거실(소파·탁자·책장)
   const L = [(x0 + 0.25 + dx - 1.35) / 2, dx - 1.35 - x0 - 0.25], R = [(-x0 - 0.25 + dx + 1.35) / 2, -x0 - 0.25 - dx - 1.35];
-  let y = bay(P, L[0], L[1], C.mint2, 0xffd9a0, C.mint);
+  let y = bay(P, L[0], L[1], C.mint2, 0xffd9a0, C.mint, 'furniture');
   { const x = L[0] - 0.25; lb(P, 1.75, 0.26, 0.66, 0xb9814f, x, y + 0.18, 0.5); lb(P, 1.7, 0.18, 0.64, 0xfff3dc, x, y + 0.4, 0.5); lb(P, 1.08, 0.2, 0.68, 0x7fbfa8, x + 0.32, y + 0.42, 0.5); lb(P, 0.36, 0.14, 0.5, 0xffffff, x - 0.6, y + 0.55, 0.5); lb(P, 0.1, 0.95, 0.7, 0xa8713f, x - 0.92, y + 0.47, 0.5);
     lc(P, 0.025, 0.025, 1.3, 0x7a5334, L[0] + L[1] / 2 - 0.42, y + 0.65, 0.4, 5); lc(P, 0.13, 0.27, 0.3, 0xfff6cf, L[0] + L[1] / 2 - 0.42, y + 1.4, 0.4); }
-  y = bay(P, R[0], R[1], C.mint2, 0xffdca6, C.mint);
+  y = bay(P, R[0], R[1], C.mint2, 0xffdca6, C.mint, 'furniture');
   { const x = R[0] - 0.5; lb(P, 1.75, 0.3, 0.6, C.coral, x, y + 0.28, 0.42); lb(P, 1.75, 0.5, 0.18, 0xd9604e, x, y + 0.6, 0.16); for (const q of [-1, 1]) { lb(P, 0.2, 0.48, 0.62, 0xd9604e, x + q * 0.86, y + 0.36, 0.42); lb(P, 0.36, 0.34, 0.12, 0xffe9b8, x + q * 0.42, y + 0.6, 0.32, q * 0.2); }
     lc(P, 0.34, 0.34, 0.06, 0xc98f5c, x + 1.6, y + 0.42, 0.55, 12); lc(P, 0.05, 0.12, 0.4, 0xa8713f, x + 1.6, y + 0.2, 0.55, 6); lc(P, 0.07, 0.05, 0.12, 0xffffff, x + 1.6, y + 0.51, 0.55, 6);
     const b = R[0] + R[1] / 2 - 0.55; lb(P, 0.8, 1.5, 0.3, 0xa8713f, b, y + 0.75, 0.22); for (let i = 0; i < 3; i++) { lb(P, 0.68, 0.38, 0.04, 0x6e4526, b, y + 0.32 + i * 0.47, 0.37); for (let j = 0; j < 4; j++) lb(P, 0.1, 0.24 + ((i + j) % 3) * 0.04, 0.06, [0xd8483f, 0x4f86c6, 0xf2c14e, 0x5aa07c][(i + j) % 4], b - 0.23 + j * 0.15, y + 0.26 + i * 0.47, 0.4); } }
@@ -104,7 +111,7 @@ export function realShop(P, s, puffs) {
   gable(P, 0, H + 0.08, -DP / 2, W, DP, h, C.tile, C.tile2, C.cream2, { snow: 0.45, front: 0.07 });
   P.box(K, 0.6, 1.3, 0.6, C.stone, W / 2 - 0.9, H + h - 0.1, -DP / 2 - 0.9); P.box(K, 0.74, 0.15, 0.74, C.snow, W / 2 - 0.9, H + h + 0.6, -DP / 2 - 0.9); puffs.push({ v: new THREE.Vector3(W / 2 - 0.9, H + h + 0.7, -DP / 2 - 0.9).applyMatrix4(P.at), s: 0.8 });
   // 진열창: 작은 집 모형 셋
-  const x0 = -W / 2 + 0.22, bw = dx - 0.9 - x0, bx = x0 + bw / 2, y = bay(P, bx, bw, 0xb9c9dc, 0xffdfae, 0xf3ead6);
+  const x0 = -W / 2 + 0.22, bw = dx - 0.9 - x0, bx = x0 + bw / 2, y = bay(P, bx, bw, 0xb9c9dc, 0xffdfae, 0xf3ead6, 'realestate');
   [[0x7fbfa8, 0xd9785a], [0xf3d9a0, 0x4f86c6], [0xf0a898, 0x6f7f96]].forEach(([wc, rc], i) => { const x = bx + (i - 1) * (bw / 3 - 0.02), q = 0.86 + (i === 1 ? 0.2 : 0); lb(P, 0.86, 0.12, 0.6, 0xffffff, x, y + 0.08, 0.5); lb(P, 0.62 * q, 0.5 * q, 0.44, wc, x, y + 0.14 + 0.25 * q, 0.5); lit(P, tri(0.82 * q, 0.42 * q, 0.56), rc, x, y + 0.14 + 0.5 * q, 0.5); lb(P, 0.14, 0.28 * q, 0.03, 0x6e4526, x - 0.1, y + 0.14 + 0.14 * q, 0.735); lb(P, 0.13, 0.13, 0.03, 0xfff6cf, x + 0.14, y + 0.14 + 0.28 * q, 0.735); });
   // 문
   P.box(K, 1.3, 2.36, 0.12, C.wood2, dx, 1.28, 0.04); P.box(K, 1.04, 2.16, 0.08, C.blue, dx, 1.2, 0.1); P.box('glow', 0.62, 0.72, 0.05, C.warm2, dx, 1.68, 0.13); P.box(K, 0.05, 0.72, 0.06, C.white, dx, 1.68, 0.16); P.box(K, 0.1, 0.1, 0.12, C.gold, dx - 0.38, 1.15, 0.17);
@@ -123,7 +130,7 @@ export function realShop(P, s, puffs) {
 export function* buildShops(P, boxes, puffs) {
   for (const [id, build] of [['furn', furnShop], ['real', realShop]]) {
     const s = SHOPS[id], y = groundY(s.x, s.z); P.frame(s.x, y, s.z, s.rot); build(P, s, puffs);
-    P.box(K, 2.2, 0.05, s.path, 0xcfd3da, s.door[0], 0.03, BAY + 0.2 + s.path / 2); // 보도에서 문까지 눈 치운 길
+    P.box(K, 2.2, P.soft ? 0.25 : 0.05, s.path, 0xcfd3da, s.door[0], P.soft ? -0.07 : 0.03, BAY + 0.2 + s.path / 2); // 보도에서 문까지 눈 치운 길
     const at = { x: s.x, z: s.z, rot: s.rot, shop: id, h: s.h };
     boxes.push({ ...at, x0: -s.w / 2 - 0.15, x1: s.w / 2 + 0.15, z0: -s.d - 0.15, z1: 0.1 });
     for (const [a, b] of s.bays) boxes.push({ ...at, h: 3.6, x0: a, x1: b, z0: 0, z1: BAY + 0.05 });

@@ -23,7 +23,7 @@ float vkH(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 /* 비친 등불: 되비친 눈길이 등 높이(3.9m)·창 높이(1.4m)에 닿는 자리에 불빛이 있나 */
 float vkLamp(vec3 p, float gy, vec3 R, float blur) {
   float up = max(R.y, 0.05), a = 3.9 / up, b = 1.4 / up; vec2 u = vkUv(p.xz + R.xz * a), v = vkUv(p.xz + R.xz * b); float L = length(R.xz);
-  return texture2D(vkMap, u, blur).a * (1.0 - smoothstep(14.0, 38.0, a * L)) + texture2D(vkMap, v, blur).a * 0.6 * (1.0 - smoothstep(6.0, 18.0, b * L));
+  return textureLod(vkMap, u, blur).a * (1.0 - smoothstep(14.0, 38.0, a * L)) + textureLod(vkMap, v, blur).a * 0.6 * (1.0 - smoothstep(6.0, 18.0, b * L));
 }`;
 const HEAD = (etc) => `
   vec4 kM = ${etc ? 'vec4(1.0, 0.0, 0.0, 0.0)' : 'vkAt(vW.xz)'}; float kAo = kM.r, kLit = kM.b, kSnow = 0.0, kWet = 0.0, kDist = length(vViewPosition), kGy = kM.g * ${GH.toFixed(1)} + ${G0.toFixed(1)}; vec2 kG = vec2(0.0);`;
@@ -47,7 +47,7 @@ const COLOR = {
       st = vec3(0.060, 0.066, 0.078) * (0.86 + 0.28 * n2.b) * (1.0 + (gr - 0.5) * 2.2); kG += (n3.rg - 0.5) * 0.22;
       vec3 ls = texture2D(vkNoise, vec2(vRd.x / 17.0, o * 0.62)).rgb; // 길 따라 길게 늘인 무늬 = 바퀴 결
       c = smoothstep(1.75, 3.05, o) * 0.92 + (ls.b - 0.5) * 0.85 * smoothstep(1.2, 2.4, o) + (n2.b - 0.5) * 0.45 + (n3.b - 0.5) * 0.22; c *= 1.0 - jn;
-      float dust = (smoothstep(0.58, 0.80, ls.b) * 0.075 + smoothstep(0.62, 0.8, n1.b) * 0.02) * smoothstep(0.3, 1.6, o) * (1.0 - 0.6 * jn) * (0.5 + n3.b); st = mix(st, vec3(0.62, 0.65, 0.70), dust); wet = 1.0 - dust * 4.0;
+      float dust = ((smoothstep(0.50, 0.78, ls.b) * 0.10 + smoothstep(0.55, 0.62, ls.b) * 0.10 * n3.b * exp(-pow((o - 2.15) * 2.4, 2.0))) + smoothstep(0.62, 0.8, n1.b) * 0.02) * smoothstep(0.3, 1.6, o) * (1.0 - 0.6 * jn) * (0.5 + n3.b); st = mix(st, vec3(0.62, 0.65, 0.70), dust); wet = 1.0 - dust * 4.0;
     } else if (kd < 1.5) { st = vec3(0.42, 0.405, 0.385) * (0.82 + 0.3 * n2.b) * (1.0 + (gr - 0.5) * 0.4); float u = fract(vRd.x / 1.5), e = min(u, 1.0 - u) * 1.5; st *= 1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.025 + px, e)) * (1.0 - smoothstep(0.05, 0.16, px)); c = 0.02 + (n1.b - 0.5) * 0.9 + (n2.b - 0.5) * 0.9 + (n3.b - 0.5) * 0.3; wet = 0.4; }
     else if (kd < 2.5) { // 보도: 크기가 조금씩 다른 돌판
       float v = (o - 3.18) / 0.54, row = floor(v), u = vRd.x / 0.92 + vkH(vec2(row, sign(vRd.y) + 4.0)) , id = vkH(vec2(floor(u) + 0.5, row + 0.5 + sign(vRd.y) * 3.0)); vec2 f = vec2(fract(u), fract(v)), e = vec2(min(f.x, 1.0 - f.x) * 0.92, min(f.y, 1.0 - f.y) * 0.54); float d = min(e.x, e.y), jt = (1.0 - smoothstep(0.010, 0.020 + px, d)) * (1.0 - smoothstep(0.05, 0.18, px));
@@ -71,9 +71,9 @@ const COLOR = {
 };
 const NORMAL = '#include <normal_fragment_maps>\n normal = normalize(normal + mat3(viewMatrix) * vec3(-kG.x, 0.0, -kG.y) * (0.5 + 0.5 * vkFine));';
 // 그늘은 하늘빛에 많이, 햇빛에는 조금. 눈 그늘은 푸르게 · 낮에는 하늘빛을 줄이고 햇빛을 올려 밝고 어두운 곳이 갈리게
-const AO = `#include <aomap_fragment>
+const AO = (etc) => `#include <aomap_fragment>
  { vec3 dk = mix(vec3(0.34, 0.36, 0.44), vec3(0.42, 0.53, 0.76), kSnow); float a = clamp(kAo * 1.15, 0.0, 1.0);
-   reflectedLight.indirectDiffuse *= mix(dk, vec3(1.0), a) * mix(vec3(0.80, 0.855, 0.94), vec3(1.0), vkNight); reflectedLight.directDiffuse *= mix(0.65, 1.0, a) * mix(vec3(1.34, 1.24, 1.08), vec3(1.05), vkNight); }`;
+   reflectedLight.indirectDiffuse *= mix(dk, vec3(1.0), a) * mix(vec3(0.80, 0.855, 0.94), vec3(1.0), vkNight)${etc ? ' * (1.0 + 0.24 * kSnow)' : ''}; reflectedLight.directDiffuse *= mix(0.65, 1.0, a) * mix(vec3(1.34, 1.24, 1.08), vec3(1.05), vkNight); }`;
 const out = (kind) => ` {
    { float w = kLit * vkNight; outgoingLight *= vec3(1.0, 1.0 - 0.10 * w, 1.0 - 0.62 * min(w, 1.0)); } // 파란 눈 위에서 보라색이 안 되게 파란빛을 덜어 냄
    outgoingLight += diffuseColor.rgb * VK_WARM * kLit * vkNight * ${kind === 'etc' ? '1.0' : 'mix(2.6, 1.35, kSnow)'};
@@ -82,9 +82,9 @@ const out = (kind) => ` {
      float s = texture2D(vkNoise, vW.xz * 0.83).a, gl = smoothstep(0.972, 1.0, fract(s * 7.0 + dot(V, vec3(3.1, 5.7, 2.3)))) * step(0.80, s) * (1.0 - smoothstep(6.0, 15.0, kDist));
      outgoingLight += gl * (vkSun * 0.30 * (1.0 - vkNight) + VK_WARM * kLit * vkNight * 1.6 + vec3(0.10, 0.13, 0.20) * vkNight); }
    ${kind === 'land' ? '' : `if (kWet > 0.03) { // 젖은 길·얼음: 하늘빛 조금 + 등불이 길게 번져 비침
-     vec3 Nw = normalize(vec3(-kG.x * 0.5, 1.0, -kG.y * 0.5)), R = reflect(-V, Nw); float F = 0.05 + 0.80 * pow(1.0 - clamp(dot(Nw, V), 0.0, 1.0), 3.0);
+     vec3 Nw = normalize(vec3(-kG.x * 0.32, 1.0, -kG.y * 0.32)), R = reflect(-V, Nw); float F = 0.05 + 0.80 * pow(1.0 - clamp(dot(Nw, V), 0.0, 1.0), 3.0);
      outgoingLight = mix(outgoingLight, vkSky, F * kWet * ${kind === 'ice' ? '0.60' : '0.34'} * (1.0 - 0.35 * vkNight));
-     if (vkNight > 0.02 && kDist < 60.0) outgoingLight += VK_WARM * vkLamp(vW, kGy, normalize(R + vec3(0.0, 0.03, 0.0)), 1.5) * (F + 0.03) * kWet * vkNight * ${kind === 'ice' ? '5.0' : '11.0'}; }`}`}
+     if (vkNight > 0.02 && kDist < 60.0) outgoingLight += VK_WARM * vkLamp(vW, kGy, normalize(R + vec3(0.0, 0.03, 0.0)), 1.6 + min(1.6, kDist * 0.06)) * (F + 0.03) * kWet * vkNight * ${kind === 'ice' ? '7.0' : '5.5'}; }`}`}
  }
  #include <opaque_fragment>`;
 
@@ -104,14 +104,16 @@ export function makeSkin() {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${road ? 'varying vec4 vRd;' : ''}${PARS}`)
         .replace('#include <color_fragment>', `#include <color_fragment>${HEAD(kind === 'etc')}${kind === 'etc' ? '' : COLOR[kind]}`)
         .replace('#include <normal_fragment_maps>', kind === 'etc' ? `#include <normal_fragment_maps>${COLOR.etc}` : NORMAL)
-        .replace('#include <aomap_fragment>', AO).replace('#include <opaque_fragment>', out(kind));
+        .replace('#include <aomap_fragment>', AO(kind === 'etc')).replace('#include <opaque_fragment>', out(kind));
     };
     m.customProgramCacheKey = () => 'vskin-' + kind; return m;
   };
-  const mats = { land: mk('land'), ice: mk('ice'), road: mk('road'), etc: mk('etc') }; let RT = null;
+  const mats = { land: mk('land'), ice: mk('ice'), road: mk('road'), etc: mk('etc') }; let RT = null, ROOM = null;
   return {
     mats,
     sky(k, sky, sun) { U.vkNight.value = k; U.vkSky.value.copy(sky); U.vkSun.value.copy(sun); }, // sky.js가 때가 바뀔 때
+    /* 가게 안 방(island/shopDeco.js)을 마을의 밤·하늘 값으로 */
+    rooms(o) { const m = o.material, f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.uniforms.skNight = U.vkNight; s.uniforms.skSky = U.vkSky; ROOM = s.uniforms.shTex.value; }; m.customProgramCacheKey = () => 'vskin-rooms'; },
     fine(on) { U.vkFine.value = on ? 1 : 0; },
     /* 지도 굽기: 다 지은 뒤 한 번 (그래픽카드로, 16조각에 나눠 화면이 안 멈추게). all = 높이를 재는 것 전부 · ground = 땅·길만 · lamps [[x, z]] · dots [[x, z, 세기]] 작은 등 · pools [[x, y, z, 크기, 세기]] 창 앞 빛 */
     async bake(ren, { all, ground, lamps, dots, pools }, alive = () => true, wait = () => new Promise((f) => setTimeout(f, 12))) {
@@ -131,7 +133,7 @@ export function makeSkin() {
       if (ok) U.vkMap.value = RT.texture;
       for (const t of [A, Gd]) { t.depthTexture.dispose(); t.dispose(); } lt.dispose(); m.dispose(); flatM.dispose(); fs.geometry.dispose();
     },
-    dispose() { RT?.dispose(); },
+    dispose() { RT?.dispose(); ROOM?.dispose(); },
   };
 }
 
@@ -140,7 +142,7 @@ function lightTex(lamps, dots, pools) {
   const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), sx = S / BOX[2], sz = S / BOX[3]; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   const blob = (x, z, r, col, k) => { const X = (x - BOX[0]) * sx, Z = (z - BOX[1]) * sz, a = g.createRadialGradient(X, Z, 0, X, Z, r * sx); for (let i = 0; i <= 6; i++) { const t = i / 6; a.addColorStop(t, `rgba(${col},${(k * (1 - t) ** 2 * (1 + 0.6 * t)).toFixed(3)})`); } g.fillStyle = a; g.fillRect(X - r * sx, Z - r * sz, r * 2 * sx, r * 2 * sz); };
   for (const [x, z] of lamps) { blob(x, z, 7.5, '255,0,0', 0.75); blob(x, z, 0.8, '0,255,0', 1); }
-  for (const [x, z, k] of dots) { blob(x, z, 2, '255,0,0', 0.22 * k); blob(x, z, 0.55, '0,255,0', 0.55 * k); }
+  for (const [x, z, k] of dots) { blob(x, z, 2, '255,0,0', 0.22 * k); blob(x, z, 0.75, '0,255,0', 0.9 * k); }
   for (const [x, , z, size, k] of pools) { blob(x, z, size * 0.62, '255,0,0', 0.62 * k); blob(x, z, Math.min(1.6, size * 0.2), '0,255,0', 0.35 * k); }
   const t = new THREE.CanvasTexture(cv); t.flipY = true; t.colorSpace = THREE.NoColorSpace; return t;
 }

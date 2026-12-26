@@ -2,6 +2,7 @@
 // 안 움직이는 것 = boothParts(P)로 호수 덩어리에 합침(그리기 +0) · 움직이는 것 = createStage (저마다 한 번에 그림). 진짜 불빛 0, 바닥은 안 빛남(12/24 사용자)
 import * as THREE from 'three';
 import { pol } from './map.js';
+import { VSKIN } from './vskin.js';
 
 const C = { snow: 0xffffff, ice: 0xe2f5fb, ice2: 0xb7dff0, ice3: 0x8fc8e6, iron: 0x3a4350, dark: 0x262c3d, dark2: 0x39415a, red: 0xd8483f, steel: 0x9aa6bb, wood: 0xc08a5a, orange: 0xf6a13c };
 const PINK = 0xff8fc0, SKY = 0x7fd0ff, AMBER = 0xffc766, MINT = 0x8ff0c8, { PI } = Math;
@@ -67,7 +68,7 @@ export function createStage(root) {
   // 📶 책상 앞 막대: 박자 따라 오르내림
   const BARS = 14, bars = keep(new THREE.InstancedMesh(new THREE.BoxGeometry(0.085, 1, 0.03).translate(0, 0.5, 0), new THREE.MeshBasicMaterial(), BARS)); bars.frustumCulled = false; { const c = new THREE.Color(); for (let i = 0; i < BARS; i++) bars.setColorAt(i, c.set([SKY, MINT, AMBER, PINK][Math.floor(Math.abs(i - (BARS - 1) / 2) / 2)])); }
   // 🏮 줄전구
-  const list = lakeBulbs(), bulbs = keep(new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.095), new THREE.MeshBasicMaterial(), list.length)); bulbs.frustumCulled = false; list.forEach(([x, y, z], i) => { bulbs.setMatrixAt(i, M.makeTranslation(x, y, z)); bulbs.setColorAt(i, new THREE.Color(1, 1, 1)); });
+  const list = lakeBulbs(), bulbs = keep(new THREE.InstancedMesh(VSKIN ? new THREE.IcosahedronGeometry(0.075, 1) : new THREE.OctahedronGeometry(0.095), new THREE.MeshBasicMaterial(), list.length)); bulbs.frustumCulled = false; list.forEach(([x, y, z], i) => { bulbs.setMatrixAt(i, M.makeTranslation(x, y, z)); bulbs.setColorAt(i, new THREE.Color(1, 1, 1)); });
   const cols = [AMBER, PINK, AMBER, SKY].map((c) => new THREE.Color(c)), tmp = new THREE.Color();
   // ❄️ 터질 때 눈꽃: DJ 자리에서 솟아 호수로 내려앉음
   const N = 220, fp = [], fr = []; let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; for (let i = 0; i < N; i++) { const a = rnd() * PI * 2, d = 2 + Math.sqrt(rnd()) * 9; fp.push(Math.cos(a) * d, 4.2 + rnd() * 3.2, Math.sin(a) * d); fr.push(rnd()); }
@@ -89,7 +90,7 @@ export function createStage(root) {
       let i = 0; for (const [x, z, ry] of SPK) for (const [y, r] of [[0.5, 0.28], [1.17, 0.175]]) { const c = Math.cos(ry), s = Math.sin(ry), o = 0.33 + p * 0.05; cone.setMatrixAt(i++, M.compose(V.set(x + o * s, SPK_Y + y, z + o * c), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(r, r, r * (0.55 + p * 1.1)))); } cone.instanceMatrix.needsUpdate = true;
       for (const s of [-1, 1]) disc.setMatrixAt(s < 0 ? 0 : 1, M.compose(V.set(s * 0.58 - 0.03, DESK.y + DESK.h + 0.115, 1.04), Q.setFromEuler(E.set(0, s > 0 ? -t * 3.5 + Math.sin(beat * PI * 4) * 0.5 : -t * 3.5, 0)), Sc.set(1, 1, 1))); disc.instanceMatrix.needsUpdate = true;
       for (let k = 0; k < BARS; k++) { const a = PI * (0.17 + 0.66 * (k / (BARS - 1))); if (Math.abs(a - PI / 2) < 0.27) { bars.setMatrixAt(k, M.makeScale(0, 0, 0)); continue; } const h = 0.05 + (calm ? 0.1 : 0.32) * (0.35 * Math.abs(Math.sin(beat * 1.7 + k * 1.9)) + 0.65 * p * (0.6 + 0.4 * Math.sin(k * 2.3 + Math.floor(beat)))); bars.setMatrixAt(k, M.compose(V.set(Math.cos(a) * 1.435, DESK.y - 0.01, Math.sin(a) * 1.435), Q.setFromEuler(E.set(0, PI / 2 - a, 0)), Sc.set(1, Math.max(0.03, h), 1))); } bars.instanceMatrix.needsUpdate = true;
-      const odd = Math.floor(beat) & 1; for (let k = 0; k < list.length; k++) { const on = (k & 1) === (odd & 1), b = calm ? 0.6 : on ? 0.62 + 0.55 * p : 0.5; bulbs.setColorAt(k, tmp.copy(cols[(k >> 1) % 4]).lerp(cols[0], hot > 0 ? 0 : 0.35).multiplyScalar((b + hot * 0.3) * (0.55 + 0.45 * night))); } bulbs.instanceColor.needsUpdate = true;
+      const odd = Math.floor(beat) & 1; for (let k = 0; k < list.length; k++) { const on = (k & 1) === (odd & 1), b = calm ? (VSKIN ? 1 : 0.6) : on ? 0.62 + 0.55 * p : 0.5; bulbs.setColorAt(k, tmp.copy(cols[(k >> 1) % 4]).lerp(cols[0], hot > 0 ? 0 : 0.35).multiplyScalar((b + hot * 0.3) * (0.55 + 0.45 * night))); } bulbs.instanceColor.needsUpdate = true;
       flakes.visible = since >= 0 && since < 5; flakeM.uniforms.u.value = since; flakeM.uniforms.px.value = px * 1.6;
     },
     dispose() { for (const o of junk) o.dispose(); for (const o of [cone, disc, bars, bulbs]) o.dispose(); },

@@ -46,12 +46,12 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   const world = r.value; if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
   const fine = () => world.skin?.fine(homeStep() < 3), offFine = onHomeStep(fine); fine(); // 가볍게 3단계↑ = 결·반짝임 끔
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
-  if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+  if (mine) { const P = new Pile(!!world.skin); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     const g = mergeGeometries(P.k.get('m')); for (const l of P.k.values()) l.forEach((q) => q.dispose());
     const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
-  if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
+  if (mine) { const P = new Pile(!!world.skin); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
     for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : world.skin ? world.mat : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🚗 열린 차고에 세운 내 차 (처음 나갈 때 만들고, 차를 바꿨으면 다시)
   let carM = null;

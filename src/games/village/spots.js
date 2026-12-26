@@ -1,6 +1,7 @@
 // 📍 꾸밀 곳 6군데 (docs/dev/village.md 10장): 스케이트장 · 눈썰매 언덕 · 탁구 쉼터 · 전망대 · 가운데 돌계단 · 마을 문과 간식 수레
 // 모두 Pile(build.js)에 쌓아 구역별 한 덩어리. 불빛은 'glow' 색칠뿐(진짜 불빛 0). 크리스마스 장식은 안 씀(1월 말까지 어울리게)
 import * as THREE from 'three';
+import { cap } from './capSnow.js';
 import { GOAL } from './puckSim.js';
 import { boothParts } from './clubStage.js';
 import { SPOTS, PARK_TT, PARKING, STEP_H, LAKE_Y, pol, groundY, nearRoad } from './map.js';
@@ -15,7 +16,7 @@ function rope(P, k, a, b, sag = 0.5, gap = 0.7, bulbs = true) {
   for (let i = 0; i < m; i++) { const p = at(i / m), q = at((i + 1) / m), h = Math.hypot(q[0] - p[0], q[2] - p[2]); P.put(k, new THREE.CylinderGeometry(0.014, 0.014, Math.hypot(h, q[1] - p[1]), 3, 1, true).rotateX(Math.PI / 2), C.iron, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, ry, -Math.atan2(q[1] - p[1], h)); }
   if (bulbs) for (let i = 1; i < n; i++) { const p = at(i / n); P.put('glow', new THREE.OctahedronGeometry(0.075), i % 3 ? 0xffe2a0 : 0xffc56e, p[0], p[1] - 0.08, p[2]); }
 }
-const post = (P, k, x, z, h, y = 0) => { P.cyl(k, 0.07, 0.09, h, C.wood, x, y + h / 2, z, 6); P.cyl(k, 0.11, 0.09, 0.1, C.snow, x, y + h + 0.04, z, 6); };
+const post = (P, k, x, z, h, y = 0) => { P.cyl(k, 0.07, 0.09, h, C.wood, x, y + h / 2, z, 6); if (P.soft) P.put(k, cap(0.15, 0.13, 7), C.snow, x, y + h, z); else P.cyl(k, 0.11, 0.09, 0.1, C.snow, x, y + h + 0.04, z, 6); };
 function lantern(P, k, x, y, z, s = 1) { P.box(k, 0.3 * s, 0.06, 0.3 * s, C.iron, x, y + 0.03, z); P.box('glow', 0.2 * s, 0.3 * s, 0.2 * s, 0xffdc94, x, y + 0.21 * s, z); P.light(x, y + 0.21 * s, z); P.put(k, new THREE.ConeGeometry(0.26 * s, 0.2 * s, 4), C.iron, x, y + 0.46 * s, z, Math.PI / 4); P.put(k, new THREE.ConeGeometry(0.2 * s, 0.13 * s, 4), C.snow, x, y + 0.54 * s, z, Math.PI / 4); }
 // 눈등: 눈으로 쌓은 작은 돔 안에 촛불
 function snowLamp(P, k, x, z, ry, y = 0) { P.put(k, new THREE.SphereGeometry(0.34, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, x, y, z); P.put('glow', new THREE.CircleGeometry(0.15, 6, 0, Math.PI), 0xffb655, x + Math.sin(ry) * 0.325, y + 0.03, z + Math.cos(ry) * 0.325, ry); }
