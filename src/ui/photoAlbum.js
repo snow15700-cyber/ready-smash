@@ -7,6 +7,7 @@ import { ic } from '../icons.js';
 import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
 import { hud } from './hud.js';
 import { openLightbox } from './lightbox.js';
+import { QUIET_M } from './state.js';
 
 export const ALBUM_MAX = 30;
 const DB = 'smash-photos', STORE = 'shots';
@@ -82,7 +83,7 @@ export async function copyBlob(blobP) {
   try {
     const png = Promise.resolve(blobP).then((b) => (b.type === 'image/png' ? b : toPng(b)));
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-    hud.toast('복사했어요 · 단톡방에 붙여 넣기(Ctrl+V) 하세요', 2400);
+    hud.toast(QUIET_M ? '복사했어요. 단톡방에 붙여 넣으세요' : '복사했어요 · 단톡방에 붙여 넣기(Ctrl+V) 하세요', 2400);
   } catch {
     hud.toast('이 브라우저는 사진 복사가 안 돼요 · [사진 저장]을 눌러 주세요', 2800);
   }
@@ -217,7 +218,7 @@ q('.pa-back').addEventListener('click', () => { playUI('click'); renderGrid(); }
 imgEl.addEventListener('click', () => {
   if (!al.cur) return;
   playUI('click');
-  openLightbox({ src: urlOf(al.cur), type: 'image', alt: '앨범 사진', caption: 'Esc 또는 바깥 클릭으로 닫기' });
+  openLightbox({ src: urlOf(al.cur), type: 'image', alt: '앨범 사진', caption: QUIET_M ? '바깥을 누르면 닫혀요' : 'Esc 또는 바깥 클릭으로 닫기' });
 });
 q('.pa-save').addEventListener('click', () => { if (!al.cur) return; playUI('click'); saveBlob(al.cur.blob, fileName(new Date(al.cur.id), 'jpg')); });
 q('.pa-copy').addEventListener('click', () => { if (!al.cur) return; playUI('click'); copyBlob(al.cur.blob); });

@@ -21,7 +21,7 @@ import { ALBUM_MAX, addShot, copyBlob, fileName, openAlbum, saveBlob, watchCount
 import { plazaApi } from './plazaAddons.js';
 import { doEmote } from './plazaEmote.js';
 import { curScreen } from './screen.js';
-import { $, esc, game, world } from './state.js';
+import { $, QUIET_M, esc, game, world } from './state.js';
 import { enableWheelX } from '../util.js';
 
 // mode: 'back' 후면(1인칭) | 'self' 셀카 (이 탭에서 마지막으로 쓴 것) · timer: 3초 타이머 켬 · noTags: 이름표 숨김
@@ -72,6 +72,7 @@ const TIPS = {
   back: IS_TOUCH ? '내 눈으로 보는 풍경 · 손가락으로 둘러보기 · 두 손가락으로 당겨 찍기' : '내 눈으로 보는 풍경 · 끌어서 둘러보기 · 휠로 당겨 찍기 · 걸어서 자리 옮기기',
   self: IS_TOUCH ? '손가락으로 내 둘레 돌기 · 두 손가락으로 멀리/가까이 · 아래 포즈를 눌러 보세요' : '끌어서 내 둘레 돌기 · 휠로 멀리/가까이 · 아래 포즈를 눌러 보세요',
 };
+if (QUIET_M) { TIPS.back = '끌어서 둘러보고, 두 손가락으로 당겨 찍어요'; TIPS.self = '끌어서 내 둘레를 돌고, 두 손가락으로 멀리·가까이'; }
 watchCount((n) => { q('.pc-n').textContent = n ? String(n) : ''; });
 
 // 찍는 곳: { ok() 지금 찍어도 되나, no 안 될 때 안내, canvas(), start(), mode('self'|'back'), zoom(배율), hook(fn|null), end(), emote(동작) }
@@ -142,7 +143,8 @@ function setMode(m) {
   if (m === 'self') renderPoses(); else setZoomOn(true);
   posesEl.classList.toggle('hidden', m !== 'self');
   for (const b of el.querySelectorAll('.pc-mode')) b.classList.toggle('on', b.dataset.mode === m);
-  q('.pc-tip').textContent = TIPS[m];
+  const tip = q('.pc-tip'); tip.textContent = TIPS[m];
+  if (QUIET_M) { tip.style.animation = 'none'; void tip.offsetWidth; tip.style.animation = ''; } // 📱 안내 글은 잠깐 떴다 사라짐 (모드를 바꾸면 다시)
   plazaApi.sendInfo?.(); // 📱 한 손(셀카) ↔ 두 손(후면)
 }
 // 📱 지금 폰을 어떻게 드는지 (ui/photoPhone.js): null = 안 듦 · 'self' 한 손 · 'back' 두 손
