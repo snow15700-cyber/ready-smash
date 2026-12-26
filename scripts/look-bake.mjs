@@ -56,11 +56,10 @@ function setup() {
       }
     }
   });
-  let sum = 0; for (const L of lamps) { sum += L.area * (L.c[0] + L.c[1] + L.c[2]); L.cum = sum; }
   const alb = all.map((p) => (p.floor ? hex(room.floorTint) : hex(p.color)).map((v) => Math.min(0.85, v)));
   // ghost = 빛을 안 막음(형광등 관처럼 빛나는 판 앞의 것) · 햇빛이 지나가는 창(pane)과 벽에 뚫린 자리(holes = [[u0, v0, u1, v1], …])
   const thru = all.map((p) => (p.ghost ? 3 : p.pane ? 1 : p.holes ? 2 : 0));
-  return { parts, n0, atlas, all, T, UV, ID, ND, lamps, lampSum: sum, alb, thru };
+  return { parts, n0, atlas, all, T, UV, ID, ND, lamps, alb, thru };
 }
 
 const hit = { t: 0, k: -1, u: 0, v: 0, back: false };
@@ -110,7 +109,7 @@ function frame(p, u, v) {
 }
 
 if (!isMainThread) {
-  const G = setup(), S = G.atlas.S;
+  const G = setup(), S = G.atlas.S, cum = new Float64Array(G.lamps.length);
   parentPort.on('message', ({ rows, prev, nd: nd0, ni: ni0, pass }) => {
     const res = [];
     for (const [id, j] of rows) {
@@ -129,14 +128,19 @@ if (!isMainThread) {
           }
           R += c * room.sun.color[0]; Gg += c * room.sun.color[1]; B += c * room.sun.color[2];
         }
+        let near = 0; // 이 자리를 많이 비추는 등일수록 자주 뽑음 (모두 똑같이 뽑으면 작은 갓등 아래가 얼룩짐)
+        if (nd) for (let i = 0; i < G.lamps.length; i++) {
+          const L = G.lamps[i], dx = L.a[0] + (L.e1[0] + L.e2[0]) / 3 - ox, dy = L.a[1] + (L.e1[1] + L.e2[1]) / 3 - oy, dz = L.a[2] + (L.e1[2] + L.e2[2]) / 3 - oz, d2 = dx * dx + dy * dy + dz * dz + L.area * 0.3, d = Math.sqrt(d2);
+          near += L.area * (L.c[0] + L.c[1] + L.c[2]) / d2 * (Math.max(0, (dx * N[0] + dy * N[1] + dz * N[2]) / d) + 0.1) * (Math.max(0, -(dx * L.n[0] + dy * L.n[1] + dz * L.n[2]) / d) + 0.1); cum[i] = near;
+        }
         if (nd && G.lamps.length) for (let s = 0; s < nd; s++) { // 등에서 바로 오는 빛
-          const want = ((s + rnd()) / nd) * G.lampSum; let lo = 0, hi = G.lamps.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (G.lamps[m].cum < want) lo = m + 1; else hi = m; }
+          const want = ((s + rnd()) / nd) * near; let lo = 0, hi = G.lamps.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < want) lo = m + 1; else hi = m; }
           const L = G.lamps[lo]; let a = rnd(), b = rnd(); if (a + b > 1) { a = 1 - a; b = 1 - b; }
           let dx = L.a[0] + L.e1[0] * a + L.e2[0] * b - ox, dy = L.a[1] + L.e1[1] * a + L.e2[1] * b - oy, dz = L.a[2] + L.e1[2] * a + L.e2[2] * b - oz;
           const d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2); dx /= d; dy /= d; dz /= d;
           const c1 = dx * N[0] + dy * N[1] + dz * N[2], c2 = -(dx * L.n[0] + dy * L.n[1] + dz * L.n[2]);
           if (c1 <= 0 || c2 <= 0 || trace(G, ox, oy, oz, dx, dy, dz, d - 0.012, true)) continue;
-          const w = (c1 * c2) / Math.max(d2, 0.01) / Math.PI * G.lampSum / nd / (L.c[0] + L.c[1] + L.c[2]);
+          const w = (c1 * c2) / Math.max(d2, 0.01) / Math.PI * L.area / nd * near / (cum[lo] - (lo ? cum[lo - 1] : 0));
           R += L.c[0] * w; Gg += L.c[1] * w; B += L.c[2] * w;
         }
         // 다른 면에서 튕겨 온 빛
