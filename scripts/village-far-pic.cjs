@@ -9,14 +9,16 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirn
   const pics = await p.evaluate(async () => {
     const THREE = await import('/node_modules/.vite/deps/three.js'), { buildWinterVillage } = await import('/src/games/village/build.js'), { makeSky } = await import('/src/games/village/sky.js'), { createClub } = await import('/src/games/village/club.js'), { LIST } = await import('/src/games/village/clubDance.js'), { farCam, FAR_PIC: [W, H] } = await import('/src/games/village/farLights.js'); // 카메라·크기 = 접속 불빛 자리와 같이 씀
     const scene = new THREE.Scene(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(2); R.setSize(W, H, false); R.setClearColor(0, 0); R.shadowMap.enabled = true;
-    const sky = makeSky(scene, 'day'), job = buildWinterVillage(scene); let r; while (!(r = job.next()).done); sky.bind(r.value); const club = createClub(scene); // 🪩 호수의 미러볼·펭귄
+    const sky = makeSky(scene, 'day'), job = buildWinterVillage(scene); let r; while (!(r = job.next()).done); await r.value.bake(R, () => true); /* 눈·길 겉면 (vskin.js) */ sky.bind(r.value); const club = createClub(scene); // 🪩 호수의 미러볼·펭귄
     scene.traverse((o) => { if (o.isMesh && o.geometry.type === 'CircleGeometry' && o.geometry.parameters.radius === 700) o.visible = false; }); // 바다는 광장 바다가 보이게 뺌
     const cam = farCam();
     const out = {};
     for (const t of ['day', 'night']) {
       scene.background = new THREE.Color(); sky.setTime(t, true); scene.background = null; scene.children.forEach((o) => { if (!o.isLight && o !== r.value.root && o !== club.root) o.visible = false; });
       scene.fog.near = 200; scene.fog.far = t === 'day' ? 900 : 1100; if (t === 'night') { r.value.halo.material.size = 17; r.value.glow.color.multiplyScalar(2); }
-      club.tick(LIST[0], 20, { seed: 1, dt: 0.05, t: 3, night: t === 'night' ? 1 : 0, px: 1 }); R.render(scene, cam); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(R.domElement, 0, 0, W, H); out[t] = c.toDataURL('image/webp', 0.86);
+      club.tick(LIST[0], 20, { seed: 1, dt: 0.05, t: 3, night: t === 'night' ? 1 : 0, px: 1 }); R.render(scene, cam); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(R.domElement, 0, 0, W, H); 
+      if (t === 'night') { const d = x.getImageData(0, 0, W, H), q = d.data; for (let i = 0; i < q.length; i += 4) if (q[i + 2] > q[i] * 1.1) { q[i] *= 0.88; q[i + 1] *= 0.9; } x.putImageData(d, 0, 0); } // 눈은 파랗게 — 붉은 값이 높으면 farPic.js가 불빛으로 봄
+      out[t] = c.toDataURL('image/webp', 0.86);
     }
     return out;
   });
