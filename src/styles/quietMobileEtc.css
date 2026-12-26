@@ -44,7 +44,7 @@ html.quiet-m:not(#q) {
   #xmas-wish-pop .xw-card.wide { height: calc(100% - var(--sa-t) - 48px); }
   #xmas-wish-pop:has(.xw-input:focus) .xw-card.wide { height: calc(100% - var(--sa-t) - var(--kb) - 8px); margin-bottom: var(--kb); }
   #xmas-wish-pop .xw-card.map .xw-body { margin: 0 -18px calc(-16px - var(--sa-b)); padding: 0; }
-  .xw-stage { min-height: 0; border: 0; border-radius: 0; } .xw-mhint, .xw-mlegend b { display: none; }
+  .xw-stage { min-height: 0; border: 0; border-radius: 0; } .xw-mhint, .xw-mlegend { display: none; }
   .xw-mbar { top: 0; left: 0; right: 0; } .xw-mtools { flex: 1; flex-wrap: nowrap; justify-content: flex-start; gap: 22px; padding: 0 18px; } .xw-mtools :is([data-m='in'], [data-m='out']) { display: none; } .xw-mtools [data-m='list'] { margin-left: auto; }
   .xw-mtools button { height: 46px; min-width: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--qh-c); font: 500 calc(var(--tx) - 1px)/1 var(--font-ui); text-shadow: var(--qh-sh); }
   .xw-mpick { left: 0; right: 0; bottom: 0; width: auto; padding: 14px 18px calc(12px + var(--sa-b)); border: 0; border-radius: 0; background: #1e182d; box-shadow: 0 -1px var(--qw-line); }
