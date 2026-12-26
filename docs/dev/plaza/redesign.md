@@ -17,6 +17,7 @@
 - **스위치 `flag.js` `ISLE_DEFAULT`**(false = 옛 광장). 시험은 `?isle=1`. 켜는 날 true로 바꾸고 옛 광장 코드를 지움.
 - **자리 숫자는 `src/campusLayout.js`가 갈아 끼움**(`pick(옛 값, 새 값)`, 새 값 = `layouts.js`). 가게·탁구대·역사관·주차 빌딩·연못·트리처럼 이 파일을 쓰는 기능은 저절로 따라옴. 새 기능도 숫자를 직접 적지 말고 여기서 가져올 것.
 - **걷기 `nav.js`**: 0.4m 칸 지도 + 가장 짧은 길(A*) → `plazaView.js`의 `clipWalk`·`planWalk`가 `PLAZA.nav`가 있으면 이것만 씀. 물·건물·가로등·나무·덤불을 피하고, 물을 누르면 가장 가까운 땅까지 감.
+- **찻길에 맞춘 땅 `shape.js grade`**(12/26 사용자 '길이 솟아 있어·다리 길이 끊어져'): 언덕은 찻길 가장자리에서 1m까지 평평하게 깎고 3.4m 비탈로 올림, 마을 다리 앞은 모래사장 위로 둑을 쌓아 다리와 같은 높이. 땅·절벽·나무·걷기가 모두 이 높이를 씀.
 - **서는 높이 `ground.js`**: 1m 칸 표에서 이어 읽음(언덕·모래사장·아치 다리·돌계단).
 - **하늘·날씨·밤낮·바다는 지금 게임 것 그대로**(`plazaSky.js`·`campusFx.js makeSea`). 물가가 가까워 물결만 낮게 `SEA_CALM` 0.28 — 찌·배는 `seaHeight`가 같이 낮춤, 대어잡이 게임 안 바다는 옛 높이.
 - **지붕 눈**: 위에서 한 번 찍은 높이 그림(`real.js bakeSnow`) → `plazaLook.js` 재질이 읽음(`snowMap.js`). 탁구대·축구장은 안 쌓임.
@@ -38,7 +39,7 @@
 |---|---|
 | `flag.js` | 켜고 끄는 스위치 |
 | `layouts.js` | 숫자 전부: 물가 점 `coast` · 땅 높이 `h` · 건물 자리 `put`(바라보는 점까지) · 본관 옮김 `hall` · 찻길 `ring` · 사람 길 `paths` · 의자 `benches` · 비워 둘 곳 `open` |
-| `shape.js`·`ground.js`·`nav.js` | 둘레·높이 계산(three 없음) / 서는 높이 표 / 걷기 |
+| `spline.js`·`shape.js`·`ground.js`·`nav.js` | 줄 잇기·둘레·높이 계산(three 없음) / 서는 높이 표 / 걷기 |
 | `paving.js` | 찻길·광장·길 바닥 맞물리기 |
 | `land.js`·`things.js`·`cars.js`·`build.js` | 땅·절벽 / 돌계단·다리·난간 / 찻길 도는 차 / 다 모으기·나무·가로등 |
 | `real.js`·`snowMap.js` | 지금 게임의 진짜 건물을 불러와 세움 / 지붕 눈 |

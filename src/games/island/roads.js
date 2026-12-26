@@ -2,7 +2,7 @@
 //  ring = 섬 외곽을 도는 닫힌 고리(폭 5m) · town = 마을 다리 ~ 전시대 앞 ~ 주차 빌딩 옆 ~ 남쪽 고리(폭 4.6m)
 //  모양은 마을 map.js nearRoad와 같음 → village/driveStep.js가 그대로 씀
 import { LAYOUT as L, RING_W } from './layouts.js';
-import { spline } from './shape.js';
+import { spline } from './spline.js';
 
 export const LANE = 1.2; // 오른쪽 차선 가운데 (길 가운데에서 m)
 const T = L.paths.find((p) => p.road), HALF = { ring: RING_W / 2, town: T.w / 2 };

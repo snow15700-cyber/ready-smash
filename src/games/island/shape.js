@@ -1,13 +1,18 @@
 // 새 광장 섬 — 둘레선과 땅 높이 계산 (three 없음: 자리·걷기도 같이 씀, docs/dev/plaza/redesign.md)
-import { SEA, S } from './layouts.js';
+import { BRIDGE_Z, SEA, S } from './layouts.js';
+import { nearRoad, WAY } from './roads.js';
+import { spline } from './spline.js';
 
 export const rand = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xfffffff) / 0x10000000; };
-export const spline = (pts, closed, per) => { // 점을 부드럽게 이음 (Catmull-Rom). 셋째 값(물가)도 같이
-  const n = pts.length, o = [], at = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), m = per || Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]))); for (let k = 0; k < m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3)).concat((b[2] ?? 0) + ((c[2] ?? 0) - (b[2] ?? 0)) * t)); } }
-  if (!closed) o.push(pts[n - 1].slice()); return o;
-};
+export { spline };
 
+const CUT = [1, 3.4], BANK = [3.2, 2.8]; // 찻길 가장자리에서 [평평하게 두는 폭, 비탈 폭] · 다리 앞 둑 [가운데에서 평평한 폭, 비탈 폭]
+/* 찻길에 맞춰 땅을 다듬음 (12/26 사용자 '길이 솟아 있어 · 마을 가는 길이 끊어져 있어'): 언덕은 찻길 옆에서 깎고, 마을 다리 앞은 모래사장 위로 둑을 쌓음 */
+function grade(x, z, y) {
+  if (y > 0) { const n = nearRoad(x, z, 'town'); if (n) y *= S((n.d - WAY.half(n.id) - CUT[0]) / CUT[1]); }
+  if (y < 0 && x < -48) y *= 1 - S((-48 - x) / 3) * (1 - S((Math.abs(z - BRIDGE_Z) - BANK[0]) / BANK[1]));
+  return y;
+}
 /* 섬 모양: near(x, z) = 물가까지 거리(안쪽 +) · 높이 */
 export function makeLand(L) {
   const C = spline(L.coast, true, 9), n = C.length;
@@ -23,7 +28,7 @@ export function makeLand(L) {
   const heightAt = (x, z, q) => {
     q ||= near(x, z); const base = L.h(x, z, q.d), b = Math.max(0, 1 - q.w), k = Math.max(0, q.w - 1);
     let y = base + (SEA + 0.12 - base) * b * S((7.2 - q.d) / 7.2); if (k) y += (-1.25 - y) * k * S((3.2 - q.d) / 2);
-    if (q.d < 0) y = SEA + 0.12 + q.d * 0.3; return y;
+    if (q.d < 0) return SEA + 0.12 + q.d * 0.3; return grade(x, z, y);
   };
   const Y = (x, z) => heightAt(x, z);
   return { C, near, heightAt, Y, L };
