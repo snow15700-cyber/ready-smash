@@ -9,6 +9,7 @@
 //                   광장 탁구대 1대1(서기→준비→경기→한 판 더, 탭 두 개)·관전, 배경 9종, 시안 페이지를 돌려 보고 오류가 없는지
 //
 // 옵션: --no-sql (DB 점검 건너뛰기) --no-browser (화면 점검 건너뛰기)
+//       --only=글자 (이름에 그 글자가 있는 화면 점검만 — 첫 화면은 늘 엶. 고치는 동안 그 점검만 빨리 다시 돌릴 때)
 // DB: 환경 변수 CHECK_PG(예: postgres://postgres:postgres@localhost:5432)가 있으면 그것, 없으면 이 PC의 PostgreSQL(su postgres).
 //     둘 다 없으면 2번은 건너뛰고 3번은 SQL 파일을 직접 읽어서 비교한다.
 // 화면 점검은 진짜 Supabase를 절대 쓰지 않는다(VITE_SUPABASE_URL을 비워서 로컬 가짜 서버·탭끼리 연결로만).
@@ -18,6 +19,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const args = new Set(process.argv.slice(2));
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const PORT = 5197;
 const results = [];
 let failed = 0;
@@ -27,6 +29,7 @@ const say = (s) => process.stdout.write(s + '\n');
 //   → GitHub(CI)에서는 건너뛰고 Claude가 로컬에서 돌려 확인. GitHub에서도 돌리려면 환경 변수 CHECK_TABS=1
 const SKIP_TABS = !!process.env.CI && !process.env.CHECK_TABS;
 async function step(name, fn) {
+  if (ONLY && !name.includes(ONLY) && !/첫 화면/.test(name)) return;
   const t0 = Date.now();
   try {
     const note = await fn();
@@ -2763,33 +2766,48 @@ async function browserChecks() {
       const to = await b.evaluate(() => { window.__smash.plaza.walkTo([4, 6]); return window.__smash.plaza.pz.myW.to; });
       await waitFor(a, ([id, x, z]) => { const f = window.__smash.plaza.view.figs.get(id); return f && Math.hypot(f.c.group.position.x - x, f.c.group.position.z - z) < 0.1; }, [bId, to[0], to[1]], 15000, '상대 화면에서 걸어간 곳에 도착');
       // 건물 안으로는 못 들어감 (가게 앞에서 멈춤)
-      // (plaza.md 8장 11/28 구역: 명예의 전당은 분수 북쪽 (0, −7.5), 걷기 막는 네모 앞면 z −4.45 — 분수를 돌아서 가도 마지막 도착점은 가게 앞)
-      const clip = await b.evaluate(() => { const pz = window.__smash.plaza.pz; window.__smash.plaza.walkTo([0, -9]); const end = pz.route.length ? pz.route[pz.route.length - 1] : pz.myW.to; return end[1]; });
-      must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
+      // 자리는 campusLayout.js에서 읽음 (12/26 새 광장 섬부터 — 숫자를 여기 직접 적지 않기)
+      const clip = await b.evaluate(async () => {
+        const { SHOP_SPOTS, toWorld } = await import('/src/campusLayout.js');
+        const pz = window.__smash.plaza.pz;
+        return SHOP_SPOTS.map((o) => {
+          window.__smash.plaza.walkTo([o.x, o.z]);
+          const e = pz.route.length ? pz.route[pz.route.length - 1] : pz.myW.to;
+          return [o.id, +Math.hypot(e[0] - o.x, e[1] - o.z).toFixed(2)];
+        });
+      });
+      must(clip.every(([, d]) => d > 1.8 && d < 9), '가게 건물 안으로 걸어 들어가거나 가게 앞까지 못 가요 (가게 가운데에서 떨어진 m): ' + JSON.stringify(clip));
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
       // (판 서쪽 z 39.5~45.5는 🐋 대어잡이 부두 연결로라 걸어감 → 바다 막힘은 그 밖 z 46에서 · 12/1부터 광장 밖 동쪽 풀밭(x ~31)도 걸어감 — props.md 잔디 걷기)
       const pier = await b.evaluate(async () => {
-        const m = await import('/src/plazaView.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
-        const down = m.planWalk([0, 10], [8, 43]), up = m.planWalk([12, 44], [-5, 10]), downE = m.planWalk([16, 20], [19, 44]), upE = m.planWalk([20, 44], [15, 20]);
-        return { down, up, downE, upE, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], west: m.planWalk([2, 44.8], [-5, 44.8]).at(-1)[0], westSea: m.clipWalk([-4, 46], [-9, 46])[0], westDock: m.clipWalk([-4, 44.8], [-9, 44.8])[0], armW: m.planWalk([8, 44], [-4, 56]).at(-1), armE: m.planWalk([12, 20], [26, 56]).at(-1), eastGrass: m.planWalk([15, 30], [27, 30]).at(-1)[0], eastEdge: m.planWalk([25, 30], [40, 30]).at(-1)[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
+        const m = await import('/src/plazaView.js'), { PLAZA } = await import('/src/arena-plaza.js'), { PIER, STAIRS } = await import('/src/campusLayout.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
+        // 길을 0.1m씩 따라가며 어느 계단을 밟는지 + 계단 없이 광장 ↔ 판을 뛰어내리는 곳(높이가 갑자기 바뀜)이 없는지
+        const go = (a, b) => {
+          const pts = [a, ...m.planWalk(a, b)], st = new Set(); let jump = 0, py = null;
+          for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.1)); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (Math.abs(z - PIER.z0) < 0.02) continue; /* 계단 맨 위 1cm 틈 */ const y = PLAZA.heightAt(x, z), S = STAIRS.find((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1); if (S) st.add(S.side); if (py != null) jump = Math.max(jump, Math.abs(y - py)); py = y; } }
+          const e = pts.at(-1); return { st: [...st].join(), jump: +jump.toFixed(2), miss: +Math.hypot(e[0] - b[0], e[1] - b[1]).toFixed(2) };
+        };
+        return { down: go([0, 30], [8, 43]), up: go([8, 43], [0, 30]), downE: go([20, 30], [19, 44.5]), upE: go([20, 44.5], [20, 30]), armW: go([8, 44], [-4, 56]), armE: go([12, 30], [26, 56]), dock: go([2, 44.8], [-9, 44.8]),
+          y: PIER.y, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], westSea: m.clipWalk([-4, 46], [-9, 46])[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
       });
-      const viaSt = (r, x0, x1) => r.some((p) => p[0] > x0 && p[0] < x1 && p[1] > 43) && r.some((p) => p[0] > x0 && p[0] < x1 && p[1] < 39);
-      must(viaSt(pier.down, 0.5, 3.7) && viaSt(pier.up, 0.5, 3.7) && viaSt(pier.downE, 18.3, 21.6) && viaSt(pier.upE, 18.3, 21.6) && pier.down.at(-1)[1] === 43 && pier.up.at(-1)[0] === -5, '낚시터 계단 길(서쪽·동쪽)이 이상해요: ' + JSON.stringify(pier));
-      must(pier.hDeck === 0.25 && pier.hMid < -1 && pier.hMid > -4 && pier.hMidW === pier.hMid && pier.hPier === -4.35 && pier.hPierW === -4.35 && pier.jump < 39 && pier.sea < 46.5 && pier.west === -5 && pier.westSea > -6 && pier.westSea < -5 && Math.hypot(pier.armW[0] + 4, pier.armW[1] - 56) < 0.01 && Math.hypot(pier.armE[0] - 26, pier.armE[1] - 56) < 0.01 && pier.westDock === -9 && pier.eastGrass === 27 && pier.eastEdge <= 31 && pier.on, '낚시터(ㄷ자 선착장 14장 1b) 높이·막힘이 이상해요: ' + JSON.stringify(pier));
+      const walkOk = (r, side) => r.miss < 0.4 && r.jump < 0.6 && (side == null || r.st === side);
+      must(walkOk(pier.down, 'west') && walkOk(pier.up, 'west') && walkOk(pier.downE, 'east') && walkOk(pier.upE, 'east'), '낚시터 계단 길(서쪽·동쪽)이 이상해요: ' + JSON.stringify(pier));
+      must(pier.hDeck === 0.25 && pier.hMid < -0.4 && pier.hMid > pier.y && pier.hMidW === pier.hMid && pier.hPier === +pier.y.toFixed(2) && pier.hPierW === pier.hPier && pier.jump < 39.5 && pier.sea < 46.7 && pier.westSea > -6.3 && walkOk(pier.armW) && walkOk(pier.armE) && walkOk(pier.dock) && pier.on, '낚시터(ㄷ자 선착장 14장 1b) 높이·막힘이 이상해요: ' + JSON.stringify(pier));
       // 광장 낚시 (fishing.md 12장): 판 위 '🎣 낚시하기' → 그 자리에서 낚시 · 다른 사람에게 찌가 보임 · 잡으면 말풍선 · 그만하기
       const bHome = await b.evaluate(() => window.__smash.plaza.pz.myW.to.slice());
       await b.evaluate(() => window.__smash.plaza.walkTo([9, 43.6]));
       // 버튼은 걷다 잠깐 멈춰도 뜰 수 있어서(느린 PC) 끝까지 걸어와 선 뒤에 누른다 — 낚시는 지금 서 있는 자리에서 시작
       await waitFor(b, () => { const f = [...window.__smash.plaza.view.figs.values()].find((g) => g.me); return f?.disp && Math.hypot(f.disp[0] - 9, f.disp[1] - 43.6) < 0.2 && !document.querySelector('#fish-start').classList.contains('hidden'); }, null, 40000, '낚시 판 그 자리에 서서 낚시하기 버튼');
       // 판 위에서 판 바닥을 누르면 그 자리 (높이 0 평면이 아니라 낮은 판 바닥 — 예전엔 그 위 빈 공중이 눌림)
-      const pierPick = await b.evaluate(() => {
+      const pierPick = await b.evaluate(async () => {
+        const { PIER } = await import('/src/campusLayout.js');
         const { world, plaza } = window.__smash, cam = world.camera, rc = world.renderer.domElement.getBoundingClientRect();
         // 선착장엔 고양이(누를 수 있는 물체 = extra)가 돌아다녀서 마침 그 앞을 지나면 고양이가 눌린다 → 그때만 옆 자리로 다시
         return [[6, 44.5], [12, 44.8]].map(([x0, z0]) => {
           let last = null;
           for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.5]]) {
             const x = x0 + dx, z = z0 + dz;
-            const v = cam.position.clone().set(x, -4.35, z).project(cam), h = plaza.view.pick(rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height);
+            const v = cam.position.clone().set(x, PIER.y, z).project(cam), h = plaza.view.pick(rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height);
             if (h?.ground && Math.hypot(h.ground[0] - x, h.ground[1] - z) < 0.2) return 'ok';
             last = JSON.stringify(h);
             if (!h?.extra) break;
@@ -2834,15 +2852,16 @@ async function browserChecks() {
       must(fb.join() === 'true,true,3,true,true', '낚시 게시판이 이상해요: ' + fb.join());
       await a.bringToFront();
       // 카메라가 건물 바로 앞(클릭 상자 안)에 있어도 바닥을 누르면 바닥, 옆 가게를 누르면 그 가게 (plaza.md 클릭)
-      const camPick = await b.evaluate(() => {
-        const { world, plaza } = window.__smash, v = plaza.view, cam = world.camera;
+      const camPick = await b.evaluate(async () => {
+        const { SHOP_SPOTS, toWorld, heightAt: PLAZA_Y } = await import('/src/campusLayout.js');
+        const { world, plaza } = window.__smash, v = plaza.view, cam = world.camera, R = SHOP_SPOTS.find((o) => o.id === 'rank'), C = SHOP_SPOTS.find((o) => o.id === 'closet');
         const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
-        // 카메라를 명예의 전당 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 서쪽 골목 옷장을 누르면 꾸미기
-        // 바닥 점은 분수(⛲ 동전 던지기, 11/29부터 눌림 — 중심 (0, 2) 반지름 3.62) 밖으로
-        cam.position.set(0, 2.2, -3.5); cam.lookAt(2.5, 0, -2.5); cam.updateMatrixWorld();
-        const ground = v.pick(...world.toScreen(2.5, 0, -2.5));
-        cam.lookAt(-7.6, 1.5, -5.8); cam.updateMatrixWorld();
-        const shop = v.pick(...world.toScreen(-7.6, 1.5, -5.8));
+        // 카메라를 명예의 전당 문 앞(클릭 상자 안)에 두고: 앞 바닥을 누르면 바닥, 옷장을 누르면 꾸미기
+        const [cx, cz] = toWorld(R, 0, 4), [gx, gz] = toWorld(R, 1.2, 5.6), [sx, sz] = toWorld(C, 0, 2.2);
+        cam.position.set(cx, 2.2 + PLAZA_Y(cx, cz), cz); cam.lookAt(gx, PLAZA_Y(gx, gz), gz); cam.updateMatrixWorld();
+        const ground = v.pick(...world.toScreen(gx, PLAZA_Y(gx, gz), gz));
+        cam.lookAt(sx, 2.2, sz); cam.updateMatrixWorld();
+        const shop = v.pick(...world.toScreen(sx, 2.2, sz));
         cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld();
         return [ground && Object.keys(ground)[0], shop?.shop?.id];
       });
@@ -2854,13 +2873,23 @@ async function browserChecks() {
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
       // 명예의 전당 (plaza.md 8장: 본관 앞 가운데, z −7.5). 내가 선 자리에 따라 🎄 트리가 가운데를 가림(12/14부터) → 건물에서 안 가려진 곳을 찾아 누름
-      const pt = await a.evaluate(() => {
-        const { world, plaza } = window.__smash;
-        for (const y of [2.2, 3.2, 1.2, 4.2]) for (const x of [0, 2, -2, 3, -3, 4, -4, 5, -5]) {
-          const s = world.toScreen(x, y, -7.5);
-          if (s && document.elementFromPoint(s[0], s[1])?.id === 'c' && plaza.view.pick(s[0], s[1])?.shop?.id === 'rank') return s;
+      //  → 새 섬에서는 처음 자리에서 등지고 있을 수 있어서, 먼저 가게 앞으로 걸어가 가게 쪽을 봄
+      await a.evaluate(async () => { const { SHOP_SPOTS, toWorld } = await import('/src/campusLayout.js'); const R = SHOP_SPOTS.find((o) => o.id === 'rank'); window.__smash.plaza.walkTo(toWorld(R, 1, 9)); });
+      await waitFor(a, () => { const f = [...window.__smash.plaza.view.figs.values()].find((g) => g.me), pz = window.__smash.plaza.pz; return !pz.route.length && Math.hypot(f.c.group.position.x - pz.myW.to[0], f.c.group.position.z - pz.myW.to[1]) < 0.2; }, null, 40000, '명예의 전당 앞까지 걷기');
+      const pt = await a.evaluate(async () => {
+        const { SHOP_SPOTS, toWorld } = await import('/src/campusLayout.js'), R = SHOP_SPOTS.find((o) => o.id === 'rank');
+        const { world, plaza } = window.__smash; let first = null;
+        for (let i = 0; i < 24; i++) { // 화면에 안 보이면 조금씩 둘러봄
+          for (const y of [2.2, 3.2, 1.2, 4.2]) for (const lx of [0, 2, -2, 3, -3]) {
+            const s = world.toScreen(...(([x, z]) => [x, y, z])(toWorld(R, lx, 1)));
+            first ||= s;
+            if (s && document.elementFromPoint(s[0], s[1])?.id === 'c' && plaza.view.pick(s[0], s[1])?.shop?.id === 'rank') return s;
+          }
+          const c = document.querySelector('#c'), ev = (t, x) => c.dispatchEvent(new PointerEvent(t, { pointerId: 9, bubbles: true, clientX: x, clientY: 360, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerType: 'mouse' }));
+          ev('pointerdown', 600); for (let k = 1; k <= 6; k++) ev('pointermove', 600 + k * 15); ev('pointerup', 690);
+          await new Promise((r) => setTimeout(r, 700));
         }
-        return world.toScreen(0, 2.2, -7.5);
+        return first || [640, 360];
       });
       const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
       const rankWarn = []; a.on('console', (m) => { if (/\[rank\]/.test(m.text())) rankWarn.push(m.text().slice(0, 200)); });
@@ -2883,18 +2912,19 @@ async function browserChecks() {
         const toast = document.querySelector('#toast').textContent;
         await new Promise((r) => setTimeout(r, 1500));
         const k = boardsDebug.keys, o = boardsDebug.objs;
-        return { toast, faces: o.faces.length, plate: !!o.plate, board: !!o.board, keys: !!(k.clockKey && k.plateKey && k.boardKey), deckH: PLAZA.heightAt(13, 34), groundH: PLAZA.heightAt(0, 10) };
+        return { toast, faces: o.faces.length, plate: !!o.plate, board: !!o.board, keys: !!(k.clockKey && k.plateKey && k.boardKey), deckH: PLAZA.heightAt(13, 34), groundH: PLAZA.heightAt(0, 30) };
       });
       must(/쉬는 시간|주말|다음|끝/.test(spotOk.toast), '시계탑을 눌렀는데 쉬는 시간 안내가 안 나와요: ' + spotOk.toast);
       must(spotOk.faces === 4 && spotOk.plate && spotOk.board && spotOk.keys, '시계탑·전광판 글자판을 못 찾았거나 안 그려요: ' + JSON.stringify(spotOk));
-      must(spotOk.deckH > 0.2 && spotOk.groundH === 0, '전망대 데크 높이가 이상해요');
+      must(spotOk.deckH > 0.2 && Math.abs(spotOk.groundH) < 0.2, '전망대 데크 높이가 이상해요');
       await a.evaluate(async () => { const { PLAZA } = await import('/src/arena-plaza.js'); window.__smash.plaza.spot(PLAZA.spots.find((x) => x.id === 'board'), [1, 1.5, 0.4]); });
       await waitFor(a, () => !document.querySelector('#howto').classList.contains('hidden'), null, JOIN, '게시판 오른쪽 종이 → 걸어가서 치는 방법 창');
       await a.evaluate(() => document.querySelector('#btn-howto-close').click());
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
         const { planWalk } = await import('/src/plazaView.js');
-        return planWalk([-8, 15], [-18, 15]).length; // 1번 탁구대 (−14, 15 — campusLayout.js TABLE_SPOTS)
+        const [x, z] = (await import('/src/campusLayout.js')).TABLE_SPOTS[0];
+        return planWalk([x + 4, z], [x - 4, z]).length; // 1번 탁구대
       });
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
@@ -3120,8 +3150,8 @@ async function browserChecks() {
           for (const t of I.TABLES) {
             want = t.id;
             const t0 = performance.now();
-            while (w.table?.name !== 'table:' + t.id && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 50));
-            if (w.table?.name !== 'table:' + t.id) return { fail: t.id };
+            while (w.table?.userData.look !== 'table:' + t.id && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 50));
+            if (w.table?.userData.look !== 'table:' + t.id) return { fail: t.id };
             w.table.userData.bounce?.([0.2, 0.76, -0.5], true, null);
             w.tableScore({ x: 0.1, z: -1.37, smash: true });
             await new Promise((r) => setTimeout(r, 150));

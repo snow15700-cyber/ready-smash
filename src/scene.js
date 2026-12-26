@@ -433,7 +433,7 @@ export function createWorld(canvas) {
       scene.remove(table);
       table.traverse((o) => { o.geometry?.dispose?.(); for (const mt of [].concat(o.material || [])) mt.dispose?.(); });
     }
-    table = makeTable(id); table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
+    table = makeTable(id); table.userData.look = table.name; table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
     if (table.userData.plain) dressTable(table);
     tableInLook();

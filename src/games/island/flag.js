@@ -1,5 +1,5 @@
-// 🏗️ 새 광장 섬 스위치 (docs/dev/plaza/redesign.md) — 다 될 때까지 숨겨 둠. 켤 때는 ISLE_DEFAULT만 true로
-// 시험: ?isle=1 (켜기) · ?isle=0 (끄기)
-export const ISLE_DEFAULT = false;
+// 🏗️ 새 광장 섬 스위치 (docs/dev/plaza/redesign.md) — 12/26 사용자 요청으로 켬(기본 광장). 되돌리기는 ISLE_DEFAULT만 false로
+// 비교: ?isle=0 (옛 광장)
+export const ISLE_DEFAULT = true;
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('isle');
 export const ISLE = q == null ? ISLE_DEFAULT : q === '1';

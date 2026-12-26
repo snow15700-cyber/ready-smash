@@ -8,7 +8,7 @@ import { ANNOUNCE_START_LV, DENT_DROP, MAX_LV, NOTIFY_FAIL_MIN_LV, NOTIFY_SUCCES
 const until = new Map(); // 사람 → 지금 강화가 끝나는 때 (한 번에 하나만 받음)
 export function newsLines(nick, car, plan) { // [{ at(초), text }]
   const r = plan.res, who = `🔧 ${nick}님`, name = SHORT_NAME[car], out = [];
-  if (r.fromLv + 1 >= ANNOUNCE_START_LV) out.push({ at: 0, text: `${who}이 ${name} ${r.fromLv + 1}강에 도전해요! 서쪽 섬 전시대` });
+  if (r.fromLv + 1 >= ANNOUNCE_START_LV) out.push({ at: 0, text: `${who}이 ${name} ${r.fromLv + 1}강에 도전해요! 섬 서쪽 전시대` });
   if (r.ok && r.toLv >= NOTIFY_SUCCESS_LV) out.push({ at: plan.revealStart + 0.6, text: r.toLv >= MAX_LV ? `${who}이 ${name} ${r.toLv}강을 달성했어요!` : `${who} ${name} ${r.toLv}강 성공!` });
   if (!r.ok && !r.protected && r.fromLv >= NOTIFY_FAIL_MIN_LV && r.drop >= DENT_DROP) out.push({ at: plan.dropLandAt + 0.6, text: `${who} ${name}, ${r.fromLv}강에서 ${r.toLv}강으로… 찌그러졌어요` });
   return out;

@@ -40,7 +40,7 @@ const MAKE = {
 };
 function mainHall(rnd) { // 본관 + 전광판 + 아래 연못 정원 (campusBuild.js와 같은 숫자)
   const g = new THREE.Group(), hall = buildMainHall(g, rnd, { leg: true }), tx = canvasTex(1024, 384, (c, w, h) => { c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff8a3d'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#ffe08a'; c.font = 'bold 64px Jua, sans-serif'; c.textAlign = 'center'; c.fillText('1번 탁구대  김OO 7 : 5 이OO', w / 2, 130); c.fillStyle = '#9fe0ff'; c.font = 'bold 56px Jua, sans-serif'; c.fillText('오늘의 1등  박OO  12승', w / 2, 270); });
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.6), new THREE.MeshBasicMaterial({ map: tx })); s.position.set(-16, 17.2, hall.frontA + 0.42); s.userData.noBake = true; g.add(s); addBox(g, 15.5, 6.1, 0.2, std(0x15191c), -16, 17.2, hall.frontA + 0.3);
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.6), new THREE.MeshBasicMaterial({ map: tx })); s.position.set(-16, 17.2, hall.frontA + 0.42); s.name = 'scoreboard'; /* 진짜 글(다 같이 목표)은 ui/plazaBoards.js가 이 이름을 찾아 그림 */ s.userData.noBake = true; g.add(s); addBox(g, 15.5, 6.1, 0.2, std(0x15191c), -16, 17.2, hall.frontA + 0.3);
   g.add(buildUnder(() => new THREE.Group())); return g;
 }
 function pier(anim) { // 선착장·횟집·등대·고양이 쉼터: 지금 모형에서 절벽·돌계단만 빼고(새 땅이 대신함) 새 바다 높이로
