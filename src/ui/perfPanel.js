@@ -5,6 +5,7 @@
 //  ③ ⚡ 끊김 기록: 50ms보다 오래 걸린 프레임마다 그 프레임에 무엇이 시간을 썼는지 / 무슨 일이 있었는지 (새 셰이더·그림자 다시 그림·새 그림 올림·프레임 밖 긴 작업)
 //  🏓 경기 기록 (graphics.md 0단계): 경기 화면에서는 한 줄로 작아지고, 한 판이 끝날 때마다 평균을 저절로 적어 둠(최근 6판, 새로고침해도 남음)
 //     '고사양으로 재기' = 화질 0단계로 다시 열기(기억된 단계는 그대로) · 경기에서의 껐다 켜기는 배경·탁구대·선수·관중·그림자
+//  🏠 내 집·마을·가구점 (graphics.md 5-5장): 그 화면은 그림판이 따로라 homeView.js가 매 프레임 use()로 알려 주면 그쪽을 잼 · [📍 같은 자리에서 재기] = 마을의 정해 둔 자리(lookSpots.js)를 돌며 평균
 //  📋 복사 = 위 내용을 글로 복사 → 대화창에 붙여 주면 원인을 찾는다
 // 끄기는 '그리는 순간에만' 숨겼다가 바로 되돌림 → 게임 상태는 그대로 (보이기만 잠깐 다름)
 import { lap, events, hold, marks, pmark } from '../perfProbe.js';
@@ -12,12 +13,13 @@ import { look, lite, pxRatio, shadowSize } from '../plazaLook.js';
 import { SHADOW_MODE } from '../scene.js';
 import { prepBusy, prepLeft } from '../matchPrep.js';
 import { createStall, stallText } from './perfStall.js';
+import { LOOK_SPOTS } from '../games/village/lookSpots.js';
 
 const SPIKE_MS = 50;
 const byName = (...names) => (scene) => { const out = []; scene.traverse((o) => { if (names.includes(o.name)) out.push(o); }); return out; };
 const byPrefix = (pre) => (scene) => { const out = []; scene.traverse((o) => { if (o.name.startsWith(pre) && !o.parent?.name.startsWith(pre)) out.push(o); }); return out; };
 
-// 껐다 켜 볼 것들. objs = 그리는 동안 숨길 덩어리, set = 설정 바꾸기 · at: 'm' 경기에서만, 'pm' 둘 다, 없으면 광장에서만
+// 껐다 켜 볼 것들. objs = 그리는 동안 숨길 덩어리, set = 설정 바꾸기 · at: 'm' 경기에서만, 'pm' 둘 다, 없으면 광장에서만 · 'h' = 내 집·마을
 const TOGGLES = [
   { id: 'people', label: '🧍 사람(나 포함)', objs: byName('plaza-people') },
   { id: 'cats', label: '🐱 고양이', objs: byName('plazaCats') },
@@ -34,25 +36,39 @@ const TOGGLES = [
   { id: 'mtable', at: 'm', label: '🏓 탁구대', objs: byName('game-table') },
   { id: 'mteam', at: 'm', label: '🧍 선수', objs: (s, w) => w.team.flat().map((c) => c.group) },
   { id: 'mcrowd', at: 'm', label: '👏 관중석', objs: byName('crowd') },
-  { id: 'px', at: 'pm', label: '🔍 화면 선명도 절반', set: (on, w) => w.renderer.setPixelRatio(on ? Math.max(0.5, pxRatio() / 2) : pxRatio()) },
+  { id: 'vsnow', at: 'h', label: '🌨️ 내리는 눈', objs: byName('vill-snow') },
+  { id: 'vtree', at: 'h', label: '🌲 나무', objs: byName('vill-trees') },
+  { id: 'vglow', at: 'h', label: '🏮 바닥 빛·등불 번짐', objs: byName('vill-pool', 'vill-halo') },
+  { id: 'vsky', at: 'h', label: '🌌 하늘·별·오로라', objs: byName('vill-sky') },
+  { id: 'vtown', at: 'h', label: '🏘️ 마을 전체', objs: byName('winter-village') },
+  { id: 'px', at: 'pmh', label: '🔍 화면 선명도 절반', set: (on, w) => { const b = w.px?.() || pxRatio(); w.renderer.setPixelRatio(on ? Math.max(0.5, b / 2) : b); } },
   { id: 'glass', at: 'pm', label: '🪟 창 뒤 흐림(유리)', set: (on) => document.documentElement.classList.toggle('lite-glass', on || GLASS0), ok: () => !GLASS0 },
-  { id: 'shadow', at: 'pm', label: '🌑 그림자 끔 (누르면 잠깐 멈칫)', settle: 3, set: (on, w) => { const s = sun(w); if (s) s.castShadow = !on; }, ok: () => SHADOW_MODE !== 'off' },
-  { id: 'all3d', at: 'pm', label: '🖼️ 3D 전부 안 그리기', skip: true },
+  { id: 'shadow', at: 'pmh', label: '🌑 그림자 끔 (누르면 잠깐 멈칫)', settle: 3, set: (on, w) => { if (on) { sunOff = sun(w); if (sunOff) sunOff.castShadow = false; } else if (sunOff) { sunOff.castShadow = true; sunOff = null; } }, ok: () => SHADOW_MODE !== 'off' },
+  { id: 'all3d', at: 'pmh', label: '🖼️ 3D 전부 안 그리기', skip: true },
 ];
-let GLASS0 = false;
+let GLASS0 = false, sunOff = null; // sunOff = 그림자를 꺼 둔 해 (집 안 ↔ 마을처럼 장면이 바뀌어도 그 해를 다시 켬)
+const HOME = { home: '집 안', vill: '마을', store: '가구점' }, PLACE = { plaza: '광장', match: '경기', start: '경기 시작', ...HOME };
+const group = (k) => (HOME[k] ? 'h' : k === 'match' ? 'm' : 'p');
 const Q = new URLSearchParams(location.search), HIGH = Q.get('lite') === '0';
 const RUN_KEY = 'smash-perf-runs', RUN_MIN = 10; // 10초보다 짧은 판은 안 적음
 const loadRuns = () => { try { const a = JSON.parse(localStorage.getItem(RUN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 const sun = (w) => w.scene.children.find((o) => o.isDirectionalLight);
 
 export function createPerfPanel(world) {
+  const main = world; // world = 지금 재는 화면 (광장·경기 = main, 내 집·마을 = homeView.js가 준 것)
   // 그림자용 그리기 횟수: three가 한 프레임 안에서 그림자를 그리는 순간만 따로 셈 (info의 횟수에는 둘이 합쳐져 있음)
-  const info = world.renderer.info, smap = world.renderer.shadowMap, smRender = smap.render;
-  smap.render = (...a) => { const c = info.render.calls; smRender.apply(smap, a); if (curRec) curRec.sh += info.render.calls - c; };
+  let info = world.renderer.info;
+  const hooked = new WeakSet();
+  function hook(r) {
+    if (hooked.has(r)) return; hooked.add(r);
+    const smap = r.shadowMap, was = smap.render;
+    smap.render = (...a) => { const c = r.info.render.calls; was.apply(smap, a); if (curRec) curRec.sh += r.info.render.calls - c; };
+  }
+  hook(world.renderer);
   look.level0 = look.level;
   GLASS0 = document.documentElement.classList.contains('lite-glass');
-  const gl = world.renderer.getContext();
-  const tq = gl.getExtension?.('EXT_disjoint_timer_query_webgl2');
+  let gl = world.renderer.getContext();
+  let tq = gl.getExtension?.('EXT_disjoint_timer_query_webgl2');
   let gpuName = '';
   try { const dbg = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : ''; } catch {}
   gpuName = String(gpuName).replace(/^ANGLE \((.*)\)$/, '$1').replace(/, (OpenGL|Direct3D|D3D)[^,]*$/i, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').slice(0, 80);
@@ -65,6 +81,7 @@ export function createPerfPanel(world) {
 <div data-k="bar" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
 <button data-b="tog">🔧 껐다 켜기</button><button data-b="spk">⚡ 끊김 기록</button><button data-b="copy">📋 복사</button><button data-b="high">${HIGH ? '↩️ 원래 화질로' : '🔝 고사양으로 재기'}</button><button data-b="min">－</button></div>
 <div data-k="runs" style="display:none;margin-top:6px;white-space:pre-wrap"></div>
+<div data-k="tour" style="display:none;margin-top:6px"></div>
 <div data-k="tog" style="display:none;margin-top:6px"></div>
 <div data-k="spk" style="display:none;margin-top:6px;white-space:pre-wrap"></div>`;
   const css = document.createElement('style');
@@ -76,12 +93,12 @@ export function createPerfPanel(world) {
   document.body.appendChild(el);
   for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel', 'touchstart', 'mousedown']) el.addEventListener(ev, (e) => e.stopPropagation()); // 광장 걷기로 안 넘어가게
   const $k = (k) => el.querySelector(`[data-k="${k}"]`);
-  const numsEl = $k('nums'), togEl = $k('tog'), spkEl = $k('spk');
+  const numsEl = $k('nums'), togEl = $k('tog'), spkEl = $k('spk'), tourEl = $k('tour');
   let minimized = false, openTab = '';
   const runsEl = $k('runs'), barEl = $k('bar');
   // ── 🏓 경기 기록: 한 판(3·2·1과 결과 화면은 빼고) 평균
   let where = 'plaza', run = null, runs = loadRuns(), mOpen = false; // mOpen = 경기 중에 펼침
-  const usable = (t) => (t.at || 'p').includes(where === 'match' ? 'm' : 'p');
+  const usable = (t) => (t.at || 'p').includes(group(where));
   function newRun(game) {
     return { at: Date.now(), mode: game?.spectator ? '관전' : game?.mode === 'ai' ? '김제빵' : world.team[0][1].group.visible ? '2대2' : '사람 대결', arena: world.arenaId, step: lite.step, high: HIGH, px: world.renderer.getPixelRatio(), sh: shadowSize(), size: [innerWidth, innerHeight, devicePixelRatio],
       n: 0, t: 0, h: {}, js: 0, rd: 0, m: 0, gpu: 0, gpuN: 0, calls: 0, callsMax: 0, shc: 0, tri: 0, spk: 0, spkL: [], lap: {}, skip: 0 };
@@ -124,7 +141,7 @@ export function createPerfPanel(world) {
     if (k !== 'match' && k !== 'start') mOpen = false;
     if (k !== 'start') { // 그 화면에 없는 것은 다시 켬 · 재던 것은 그만
       if (auto) { auto = null; results = null; }
-      for (const id of [...on]) { const t = TOGGLES.find((x) => x.id === id); if (was === 'match' || k === 'match') setToggle(t, false); }
+      for (const id of [...on]) { const t = TOGGLES.find((x) => x.id === id); if (group(was) !== group(k) || group(k) === 'h') setToggle(t, false); }
       hold.on = on.size > 0;
     }
     layout();
@@ -137,7 +154,7 @@ export function createPerfPanel(world) {
     barEl.querySelector('[data-b="min"]').textContent = small ? '＋' : '－';
     el.style.display = small ? 'flex' : ''; el.style.gap = small ? '8px' : ''; el.style.alignItems = small ? 'center' : ''; barEl.style.marginTop = small ? '0' : '5px';
     togEl.style.display = !small && openTab === 'tog' ? '' : 'none'; spkEl.style.display = !small && openTab === 'spk' ? '' : 'none';
-    drawTog(); drawRuns(); drawNums();
+    drawTog(); drawRuns(); drawTour(); drawNums();
   }
 
   // ── 재기 상태
@@ -176,6 +193,44 @@ export function createPerfPanel(world) {
     if (!objCache.has(t.id)) objCache.set(t.id, t.objs(world.scene, world));
     return objCache.get(t.id);
   }
+  // 🏠 재는 화면 바꾸기: 꺼 둔 것은 그 화면에서 다시 켜고, 그래픽카드 시간도 그쪽 그림판으로
+  function use(w = main) {
+    if (w === world) return;
+    if (auto) { auto = null; results = null; }
+    endTour();
+    for (const id of [...on]) setToggle(TOGGLES.find((t) => t.id === id), false);
+    for (const p of pend.splice(0)) gl.deleteQuery(p.q);
+    world = w; info = w.renderer.info; gl = w.renderer.getContext(); tq = gl.getExtension?.('EXT_disjoint_timer_query_webgl2'); q = null; objT = -9; lastBegin = 0; curRec = null;
+    hook(w.renderer); info.autoReset = w === main; // 집 안은 한 프레임을 여러 번 나눠 그림 → 횟수를 합쳐서 셈
+    Object.assign(win, { t0: 0, n: 0, worst: 0, js: 0, rd: 0, gpu: 0, gpuN: 0 }); win.laps.clear();
+  }
+  // 📍 같은 자리에서 재기: 마을의 정해 둔 자리마다 카메라를 세우고 1.5초 쉬었다가 6초 평균 (바꾸기 전·후 비교용)
+  let tour = null, tourRows = [];
+  function startTour() {
+    if (where !== 'vill' || !world.fix) return;
+    for (const id of [...on]) setToggle(TOGGLES.find((t) => t.id === id), false);
+    tour = { ids: Object.keys(LOOK_SPOTS), i: -1, until: 0, phase: 'next', rows: [] }; hold.on = true;
+  }
+  function endTour() { if (!tour) return; tour = null; world.fix?.(null); hold.on = on.size > 0 || !!auto; }
+  function stepTour(nowS) {
+    const a = tour;
+    if (where !== 'vill') return endTour();
+    if (a.phase === 'next') {
+      if (++a.i >= a.ids.length) { tourRows = [...tourRows, { at: Date.now(), tail: location.search, time: world.time?.() || '', px: world.renderer.getPixelRatio(), step: world.step?.() ?? lite.step, rows: a.rows }].slice(-4); endTour(); drawTour(); return; }
+      world.fix(LOOK_SPOTS[a.ids[a.i]]); a.phase = 'settle'; a.until = nowS + 1.5;
+    } else if (a.phase === 'settle' && nowS >= a.until) { a.phase = 'go'; a.until = nowS + 6; a.dt = []; a.gpu = []; a.rd = 0; a.js = 0; a.n = 0; }
+    else if (a.phase === 'go') {
+      a.n++; a.rd += curRec.rd; a.js += curRec.js - curRec.rd; a.calls = info.render.calls; a.tri = info.render.triangles;
+      if (nowS < a.until) return;
+      const avg = (l) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : null);
+      a.rows.push({ name: LOOK_SPOTS[a.ids[a.i]][0], fps: 1000 / (avg(a.dt) || 1000), worst: Math.max(0, ...a.dt), gpu: avg(a.gpu), rd: a.rd / a.n, js: a.js / a.n, calls: a.calls, tri: a.tri }); a.phase = 'next';
+    }
+  }
+  const tourText = (t) => `📍 같은 자리에서 재기 ${new Date(t.at).toTimeString().slice(0, 5)} · 때 ${t.time} · 가볍게 ${t.step}단계 · 선명도 ×${t.px.toFixed(2)} · 주소 ${t.tail}\n` + t.rows.map((r) => `  ${r.name}: ${r.fps.toFixed(0)}fps · 그래픽카드 ${f1(r.gpu)}ms · 가장 느린 프레임 ${r.worst.toFixed(0)}ms · 계산 ${f1(r.js)} · 그리기 명령 ${f1(r.rd)} · 그리기 ${r.calls}회 · 삼각형 ${(r.tri / 1000).toFixed(0)}k`).join('\n');
+  function drawTour() {
+    const show = where === 'vill' && !minimized; tourEl.style.display = show ? '' : 'none';
+    if (show) tourEl.innerHTML = `<button data-b="tour" ${tour ? 'disabled' : ''}>${tour ? '📍 재는 중… 만지지 마세요' : '📍 같은 자리에서 재기 (30초)'}</button>${tourRows.length ? `<div style="white-space:pre-wrap">${tourRows.map(tourText).join('\n').replace(/</g, '&lt;')}</div>` : ''}`;
+  }
   function setToggle(t, v) {
     if (v === on.has(t.id)) return;
     v ? on.add(t.id) : on.delete(t.id);
@@ -194,13 +249,15 @@ export function createPerfPanel(world) {
         win.n++; win.worst = Math.max(win.worst, dt);
         const cr = curRec?.run;
         if (cr) { cr.n++; cr.t += dt; const b = Math.min(500, Math.round(dt)); cr.h[b] = (cr.h[b] || 0) + 1; }
-        if (dt > SPIKE_MS && (curRec?.plaza || curRec?.where === 'match')) addSpike(curRec, dt, ms); // curRec = 방금 끝난 프레임 (그 프레임의 일이 이번 begin을 늦춤)
+        if (dt > SPIKE_MS && (curRec?.plaza || curRec?.where === 'match' || HOME[curRec?.where])) addSpike(curRec, dt, ms); // curRec = 방금 끝난 프레임 (그 프레임의 일이 이번 begin을 늦춤)
         if (auto) auto.acc.push(dt);
+        if (tour?.phase === 'go') tour.dt.push(dt);
       }
     }
     lastBegin = ms;
     curRec = { id: ++frameN, t0: performance.now(), laps: null, rd: 0, gpu: null, ev: [], plaza: false, where: '', run: null, sh: 0 };
     lap.clear(); events.clear();
+    if (!info.autoReset) info.reset();
   }
   // 그리기 바로 앞·뒤: 꺼 둔 덩어리를 숨겼다가 되돌림 + 그래픽카드 시간 재기 시작/끝
   let saved = [];
@@ -257,6 +314,7 @@ export function createPerfPanel(world) {
         p.rec.gpu = gl.getQueryParameter(p.q, gl.QUERY_RESULT) / 1e6;
         win.gpu += p.rec.gpu; win.gpuN++; if (p.rec.run) { p.rec.run.gpu += p.rec.gpu; p.rec.run.gpuN++; }
         if (auto) auto.gpu.push(p.rec.gpu);
+        if (tour?.phase === 'go') tour.gpu.push(p.rec.gpu);
       }
       gl.deleteQuery(p.q); pend.splice(i, 1);
     }
@@ -265,7 +323,7 @@ export function createPerfPanel(world) {
   // loop 맨 끝
   // kind = 'plaza' 광장 · 'start' 경기 시작 물결·소개 · 'match' 경기 중 · 'over' 결과 화면 · 'etc' 그 밖
   function frame(nowS, kind, game) {
-    const r = curRec, inPlaza = kind === 'plaza' || kind === 'match';
+    const r = curRec, inPlaza = kind === 'plaza' || kind === 'match' || !!HOME[kind];
     setWhere(kind, game);
     r.plaza = kind === 'plaza'; r.where = kind;
     r.js = performance.now() - r.t0;
@@ -280,6 +338,7 @@ export function createPerfPanel(world) {
     }
     if (kind === 'match' && run) { if (on.size || auto) run.skip++; else { r.run = run; runFrame(r); } }
     if (auto) stepAuto(nowS);
+    if (tour) { const p = tour.phase, i = tour.i; stepTour(nowS); if (tour && (tour.phase !== p || tour.i !== i) && p === 'next') drawTour(); }
     if (!win.t0) win.t0 = nowS;
     if (nowS - win.t0 >= 0.5) {
       const n = Math.max(1, win.n);
@@ -318,7 +377,7 @@ export function createPerfPanel(world) {
   }
   const f1 = (v) => (v == null ? '-' : v.toFixed(1));
   function spikeLine(s) {
-    return `${s.at} [${s.where === 'match' ? '경기' : '광장'}] ${s.ms.toFixed(0)}ms → ${causeOf(s)}\n   계산 ${f1(s.js)} · 그리기 명령 ${f1(s.rd)} · 그래픽카드 ${f1(s.rec.gpu)} · 브라우저 쪽 ${f1(s.outside)}ms · 멈춘 시계: 화면 ${stallOf(s).main.toFixed(0)} / 일꾼 ${stallOf(s).work?.toFixed(0) ?? '-'}ms`
+    return `${s.at} [${PLACE[s.where] || '광장'}] ${s.ms.toFixed(0)}ms → ${causeOf(s)}\n   계산 ${f1(s.js)} · 그리기 명령 ${f1(s.rd)} · 그래픽카드 ${f1(s.rec.gpu)} · 브라우저 쪽 ${f1(s.outside)}ms · 멈춘 시계: 화면 ${stallOf(s).main.toFixed(0)} / 일꾼 ${stallOf(s).work?.toFixed(0) ?? '-'}ms`
       + (s.laps.length ? `\n   계산 1~3위: ${s.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')}` : '')
       + (s.ev.length ? `\n   일어난 일: ${s.ev.join(' · ')}` : '')
       + (s.near?.length ? `\n   그 전 1.5초: ${s.near.join(' · ')}` : '');
@@ -336,7 +395,7 @@ export function createPerfPanel(world) {
     const shadowLbl = { soft: '부드럽게', hard: '딱딱하게', off: '끔' }[SHADOW_MODE];
     numsEl.textContent = `${shown.fps.toFixed(0)} fps  (가장 느린 프레임 ${shown.worst.toFixed(0)}ms) · 끊김(50ms↑) 최근 1분 ${recentCount()}번\n`
       + `계산 ${f1(shown.js)}ms · 그리기 명령 ${f1(shown.rd)}ms · 그래픽카드 ${tq ? f1(shown.gpu) + 'ms' : '(못 잼)'}\n`
-      + `그리기 ${world.renderer.info.render.calls}회${curRec?.sh ? `(그중 그림자 ${curRec.sh})` : ''} · 삼각형 ${(world.renderer.info.render.triangles / 1000).toFixed(0)}k · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 그림자 ${shadowLbl}\n`
+      + `그리기 ${world.renderer.info.render.calls}회${curRec?.sh ? `(그중 그림자 ${curRec.sh})` : ''} · 삼각형 ${(world.renderer.info.render.triangles / 1000).toFixed(0)}k · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${world.step?.() ?? lite.step}단계 · 그림자 ${shadowLbl}\n`
       + (shown.laps.length ? `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')}` : '무거운 계산: -')
       + (prepBusy() ? `\n🎒 경기 준비물 가방: 남은 준비 ${prepLeft()}묶음` : '')
       + (on.size ? `\n⚠️ 꺼 둔 것: ${[...on].map((id) => TOGGLES.find((t) => t.id === id).label).join(', ')}` : '')
@@ -404,13 +463,14 @@ export function createPerfPanel(world) {
   // ── 복사
   function copyText() {
     const lines = [`🔎 렉 찾기 기록 (${new Date().toLocaleString('ko-KR')}) · 버전 ${__BUILD__}`,
-      `화면 ${innerWidth}×${innerHeight} · 화면 배율 ${devicePixelRatio} · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 분위기 ${'ABCD'[look.level0] || '?'} · 그래픽카드 ${gpuName || '알 수 없음'}`,
-      `지금 [${{ plaza: '광장', match: '경기', start: '경기 시작' }[where] || where}${where === 'plaza' ? ` 카메라 ${['x', 'y', 'z'].map((k) => world.camera.position[k].toFixed(0)).join(',')}` : ''}]: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
+      `화면 ${innerWidth}×${innerHeight} · 화면 배율 ${devicePixelRatio} · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${world.step?.() ?? lite.step}단계 · 분위기 ${'ABCD'[look.level0] || '?'} · 그래픽카드 ${gpuName || '알 수 없음'}`,
+      `지금 [${PLACE[where] || where}${where === 'plaza' || HOME[where] ? ` 카메라 ${['x', 'y', 'z'].map((k) => world.camera.position[k].toFixed(0)).join(',')}` : ''}]: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
       `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ') || '-'}`];
     const cur = sumRun(run), all = cur ? [...runs, cur] : runs; // 경기 중에 복사해도 지금 판이 들어가게
+    if (tourRows.length) lines.push('', ...tourRows.map(tourText));
     if (all.length) lines.push('', `🏓 경기 기록 ${all.length}판${cur ? ' (마지막은 치는 중)' : ''}`, ...all.map(runLine));
     if (results) {
-      lines.push('', `📊 껐다 켜기 결과 [${results.where === 'match' ? '경기' : '광장'}] (${results.at}) — 켜 둔 그대로 ${results.base.fps.toFixed(0)}fps / ${results.base.ms.toFixed(1)}ms / 카드 ${f1(results.base.gpu)}ms`);
+      lines.push('', `📊 껐다 켜기 결과 [${PLACE[results.where] || '광장'}] (${results.at}) — 켜 둔 그대로 ${results.base.fps.toFixed(0)}fps / ${results.base.ms.toFixed(1)}ms / 카드 ${f1(results.base.gpu)}ms`);
       for (const r of results.rows.slice().sort((a, b) => b.gain - a.gain)) lines.push(`  ${r.label}: ${r.fps.toFixed(0)}fps (프레임 ${r.gain >= 0 ? '−' : '+'}${Math.abs(r.gain).toFixed(1)}ms${r.gpuGain != null ? `, 카드 −${r.gpuGain.toFixed(1)}ms` : ''})`);
     }
     if (spikes.length) { lines.push('', `⚡ 끊김 최근 ${Math.min(15, spikes.length)}개`); for (const s of spikes.slice(-15)) lines.push(spikeLine(s)); }
@@ -441,9 +501,10 @@ export function createPerfPanel(world) {
     else if (k === 'high') { const u = new URL(location.href); for (const n of ['lite', 'glass']) u.searchParams.delete(n); if (!HIGH) { u.searchParams.set('lite', '0'); u.searchParams.set('glass', '1'); } location.href = u; }
     else if (k === 'clr') { runs = []; try { localStorage.removeItem(RUN_KEY); } catch {} drawRuns(); }
     else if (k === 'auto') startAuto();
+    else if (k === 'tour') { startTour(); drawTour(); }
     else if (k === 'alloff') for (const id of [...on]) setToggle(TOGGLES.find((x) => x.id === id), false);
   });
 
   drawRuns();
-  return { begin, beforeRender, afterRender, frame, get skip3D() { return on.has('all3d'); } };
+  return { use, begin, beforeRender, afterRender, frame, get skip3D() { return on.has('all3d'); } };
 }

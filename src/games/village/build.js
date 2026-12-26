@@ -171,7 +171,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)); if (Math.hypot(x - PARKING.x - 1, z - PARKING.z) > 7 && !inShop(x, z, 2.2)) groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.clone()); }; // 주차장·가게 자리 나무만 뺌 (다른 나무 자리는 그대로)
   let made = 0; for (let i = 0; i < 6000 && made < 330; i++) { const a = -128 + rnd() * 256, r = (Math.abs(a) < 48 ? 124 : Math.abs(a) < 80 ? 104 : 74) + Math.pow(rnd(), 1.5) * 85, [x, z] = pol(r, a); if (free(x, z, 1)) { tree(x, z, 1.1 + rnd() * 1.1); made++; } }
   for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const [x, z] = pol(36 + rnd() * 70, -140 + rnd() * 280); if (free(x, z, 0.3)) { tree(x, z, 0.75 + rnd() * 0.45); k++; } }
-  const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); }
+  const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.name = 'vill-trees'; o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); }
   yield '나무';
 
   // 🏮 가로등: 기둥·불 = 각각 한 번에 · 바닥 빛 = 더하기 그림 한 덩어리
@@ -181,8 +181,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const fire = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot)];
     const quads = [...lamps, [...fire, 9, 1.1], ...P.pool].map(([x, y, z, size = 8, k = 1]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; }); // 세기 = 꼭짓점 투명도 (호박색을 섞음: 더하기로 하면 파란 눈 위에서 보라색이 됨)
-    P.poolMesh = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffcb88, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); P.poolMesh.renderOrder = 2; root.add(P.poolMesh); }
-  const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
+    P.poolMesh = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffcb88, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); P.poolMesh.name = 'vill-pool'; P.poolMesh.renderOrder = 2; root.add(P.poolMesh); }
+  const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); halo.name = 'vill-halo'; root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
   // 🟡 접속한 사람 집만 창·등을 조금 더 밝게 (색만 고쳐 씀 → 그리기 그대로)
@@ -205,7 +205,7 @@ export function snowfall(n = 600) {
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, cam: { value: new THREE.Vector3() }, px: { value: 1 } },
     vertexShader: 'uniform float t,px;uniform vec3 cam;varying float k;void main(){vec3 B=vec3(44.,26.,44.);vec3 q=position*B+vec3(sin(t*.5+position.y*20.)*1.2,-t*(1.1+position.x*.8),cos(t*.4+position.x*20.)*1.2);q=mod(q-cam,B)-B*.5+cam;vec4 v=viewMatrix*vec4(q,1.);k=smoothstep(22.,12.,-v.z)*smoothstep(1.,3.,-v.z);gl_PointSize=px*(.8+position.z*.7)*34./max(1.,-v.z);gl_Position=projectionMatrix*v;}',
     fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,smoothstep(.5,.2,d)*.85*k);}' });
-  const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 5;
+  const o = new THREE.Points(g, m); o.name = 'vill-snow'; o.frustumCulled = false; o.renderOrder = 5;
   o.tick = (t, cam, px) => { m.uniforms.t.value = t; m.uniforms.cam.value.copy(cam.position); m.uniforms.px.value = px; };
   return o;
 }

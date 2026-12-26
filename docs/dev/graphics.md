@@ -27,7 +27,7 @@
 |---|---|---|---|
 | 광장 | 있음 (분위기 C) + 벽 밑동 그늘 | 해·카메라가 움직일 때만 다시 그림 | 저절로 0~4단계 |
 | **경기** | 체육관만 있음(5-2장), 다른 경기장은 없음 | 매 프레임 다시 그림 (`main.js`의 `sm.autoUpdate = true`). 체육관은 **움직이는 것(선수·공)만** | 광장에서 정해진 단계를 그대로 씀. 경기 중엔 안 잼 |
-| **내 집·마을** | **없음** | **매 프레임, 2048 크기** (`homeView.js`) | **없음**, 선명도도 최대 2배(광장은 1.5배) |
+| **내 집·마을** | **없음** | 집 안 = 움직일 때만 · 마을 = 때가 바뀔 때만 (5-5장) | 저절로 0~4단계(집·마을만 따로 기억), 선명도 최대 1.5배 |
 
 - 구운 그늘을 쓰는 곳은 체육관뿐(5-2장).
 - 경기장 재질은 대부분 가벼운 종류(Lambert·Basic)라 반짝임·반사가 거의 없다 → 밋밋해 보이는 까닭 중 하나.
@@ -44,7 +44,7 @@
 | **4** 저사양 | 그림자 512 · (⚙️에서 고르면) 창 뒤 유리 흐림도 끔 | 색감 + 구운 그늘만 |
 
 - **저절로 내려감**: 광장(낚시 포함)에서만 잼. 2초씩 세 번 연달아(6초, 가장 느린 몇 장은 빼고) 44fps 아래면 한 단계 내리고 그 브라우저에 기억. **저절로 올라가지는 않음** → ⚙️ 설정의 고사양(0)·저사양(4)으로 바꿈.
-- 경기 화면은 광장에서 정해진 단계를 따름. 내 집·마을은 이 단계를 안 씀(순서표 5번에서 연결).
+- 경기 화면은 광장에서 정해진 단계를 따름. 내 집·마을은 광장 단계와 자기 단계 중 더 가벼운 쪽(5-5장).
 - **새 그래픽 원칙**: 거의 공짜인 색감·구운 그늘은 4단계까지 남겨 저사양도 예쁘게. 무거울 수 있는 가짜 반사·순간 효과는 3단계부터 끔. 0단계에서 잰 숫자에 따라 끄는 단계는 바꿀 수 있음.
 - 체육관의 결·반사는 재질을 새로 만들지 않고 값 하나로 끄므로(`src/look/build.js` `uTex`·`uGloss`) 경기 도중 단계가 바뀌어도 멈칫하지 않음.
 - **잴 때·비교할 때**: 지금 단계 그대로 한 번, ⚙️ 고사양으로 한 번. `?lite=0~4`로 고정해 볼 수도 있음(`?lite=0`은 기억된 단계도 지움). 지금 단계는 ⚙️ 설정과 `?fps=1` 복사 글에 나옴.
@@ -183,6 +183,13 @@
 - 확인: 김제빵 경기(보통·가장 가벼운 단계)로 오류 없음, 배경만 그리기 교실 34번·빵집 약 50번, 그늘 그림 약 160·220KB. 진짜 노트북 부드러움은 아직 안 잼. 만든 결과 = `ref/graphics/classroom-done.jpg`·`bakery-done.jpg`.
 - 커튼은 이제 안 흔들림(구운 그늘이 붙어 있어서).
 
+### 5-5. 내 집·마을 — 아끼기 + 재는 법 (12/26, test, 사용자 노트북 측정 전)
+겨울 마을을 새 광장 섬과 같은 그래픽으로 올리기 전 준비. 순서·진행은 `village.md` 32장.
+- **재기**: `?fps=1`이 내 집·마을·가구점 안도 잼(그림판이 따로라 `homeView.js`가 `perfProbe.js probe.panel`로 매 프레임 알림). 장소 이름 `집 안/마을/가구점` · 마을용 껐다 켜기(눈·나무·바닥 빛·하늘·마을 전체).
+- **📍 같은 자리에서 재기**(마을에서만, 30초): 정해 둔 네 자리(`village/lookSpots.js`)에 카메라를 세우고 6초씩 평균 → 📋 복사 글에 최근 4번. 찍기도 같은 자리 = `node scripts/village-shot.cjs <폴더> [자리] [때] [꼬리표]`. 자리는 바꾸지 말고 더하기만.
+- **아끼기**(`home/homeLite.js`, 예전 그대로 비교 `?save=0`): 선명도 상한 2 → 1.5 · 집 그림자는 드리우는 것이 움직였을 때만(가만히 있으면 그리기 154 → 104회, 걸을 때는 같음, 모습 같음. 숨쉬기 같은 작은 흔들림은 1초에 8번까지) · 느리면 저절로 한 단계씩(6초 동안 44fps 아래). 낮춘 단계는 `smash-lite-home`에 따로 기억 → 광장 화질은 안 내려감, ⚙️ 고사양을 고르면 같이 처음부터.
+- 마을은 원래 그림자를 때가 바뀔 때만 다시 그림(`village/sky.js`) → 여기서 더 줄일 것은 없음.
+
 ## 6. 목표 그림 프롬프트 (`docs/dev/ref/graphics/`에)
 ### 체육관
 체육관 경기 화면 **`ref/graphics/gym-now.jpg`** 를 같이 붙이고:
@@ -221,6 +228,14 @@
 
 **밤**: `ref/graphics/island-night-now.jpg`를 같이 붙이고 (뽑은 그림은 `island-night-goal.jpg`로)
 > In the same composition, camera angle, building layout and rounded low-poly toy style as the attached image, the same cozy snowy seaside village plaza on a clear winter night, warm golden light spilling out of the shop windows and doors onto the snow and stone path in soft window-shaped pools, iron street lamps and small lanterns casting round warm glows that fade gently into cool blue snow, string light bulbs with small soft halos, thick soft fresh snow with realistic fine powdery grain and tiny sparkling crystals near the lights, small snowdrifts gathering along the walls, fence posts and path edges, slightly wet stone paving with subtle natural stone texture and long blurry warm reflections, calm dark teal harbor water with soft vertical reflections of the lamps and shops, fine realistic wood grain on the fence and boats, subtly textured painted plaster walls, soft baked ambient occlusion under the eaves, trees and along the building bases, deep blue starry sky, bright enough to walk around and not gloomy, looks like a macro photo of a beautifully crafted handmade miniature, keep all buildings and object shapes simple and rounded and in the same positions, keep the original colors, uncluttered walkable path, 16:9, leave the signs as they are, no new text, no people, no logo, no Christmas tree
+
+### 겨울 마을 — 낮·밤 두 장 (12/26, 뽑은 그림은 `village-day-goal.jpg`·`village-night-goal.jpg`로)
+같은 자리 다시 찍기 = `node scripts/village-shot.cjs <폴더> street day,night` (5-5장).
+**낮**: `ref/graphics/village-day-now.jpg`를 같이 붙이고:
+> In the same composition, camera angle, building layout and rounded low-poly toy style as the attached image, a cozy snowy lakeside village on a clear late winter afternoon, a two-story furniture shop with an orange tiled roof, wooden sign and striped awning on the left, a curved dark asphalt road with sidewalks leading along a round frozen skating lake on the right, a wooden bench, an iron street lamp and wooden poles with string light bulbs, rows of small pastel houses and snowy pine trees on gentle hills in the background, thick soft fresh snow with realistic fine powdery grain, tiny sparkling crystals, plump rounded snow caps on the roofs, lamp, bench, poles and awning, soft cool blue shadows, small snowdrifts gathering along the curbs, walls and tree trunks, slightly wet road with subtle fine asphalt texture and thin patches of packed snow and soft tire tracks along its edges, stone-paved sidewalks with subtle natural stone texture and thin joints half covered by snow, fine realistic wood grain on the bench, sign and window frames, subtly textured painted walls, clear shop windows with visible depth showing beds, sofas and shelves inside the room, closed curtains in the small houses, pale turquoise lake ice with faint frosty scratches and soft sky reflections, soft baked ambient occlusion under the eaves, bench, trees and along the building bases so everything feels firmly grounded, low warm golden sunlight with long soft shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all buildings and object shapes simple and rounded and in the same positions, keep the original colors, clean and bright, uncluttered road, 16:9, leave the sign as it is, no new text, no people, no cars, no logo, no Christmas tree
+
+**밤**(마을 기본 시간): `ref/graphics/village-night-now.jpg`를 같이 붙이고:
+> In the same composition, camera angle, building layout and rounded low-poly toy style as the attached image, the same cozy snowy lakeside village on a clear winter night, warm golden light spilling out of the furniture shop windows onto the snow and sidewalk in soft window-shaped pools, clear shop windows with visible depth showing beds, sofas and shelves inside a warmly lit room, iron street lamps casting round warm glows that fade gently into cool blue snow, string light bulbs with small soft halos over the lake, rows of small houses in the background with closed curtains softly glowing from inside, thick soft fresh snow with realistic fine powdery grain and tiny sparkling crystals near the lights, plump rounded snow caps on the roofs, lamp, bench, poles and awning, small snowdrifts gathering along the curbs and walls, slightly wet dark asphalt road with subtle fine texture and long blurry warm reflections of the lamps and shop, stone-paved sidewalks half covered by snow, frozen lake ice with faint frosty scratches and soft blurry reflections of the string lights, fine realistic wood grain on the bench, sign and window frames, subtly textured painted walls, soft baked ambient occlusion under the eaves, bench, trees and along the building bases, deep blue starry sky with a soft teal aurora, bright enough to walk around and not gloomy, looks like a macro photo of a beautifully crafted handmade miniature, keep all buildings and object shapes simple and rounded and in the same positions, keep the original colors, uncluttered road, 16:9, leave the sign as it is, no new text, no people, no cars, no logo, no Christmas tree
 
 ## 7. 나머지 경기장을 여러 대화에서 동시에 (12/26 사용자)
 경기장 하나 = 대화 하나. **목표 그림 7장은 다 받음(12/26)** = `ref/graphics/<id>-goal.jpg` (교육장 `training` · 지하 주차장 `parking` · 퇴근길 `evening` · 출근길 `commute` · 소풍길 `picnic` · 해변 `beach` · 눈 오는 밤 `snow`). 새 대화에 보낼 글(이름만 바꿈):

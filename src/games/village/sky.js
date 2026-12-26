@@ -44,7 +44,7 @@ export function makeSky(scene, start = 'dusk') {
   const dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -3;
   const st = stars(), au = aurora(), moon = new THREE.Group(); st.renderOrder = -2; au.renderOrder = -1;
   { const d = new THREE.Vector3(...TIMES.night.at).setY(74).normalize().multiplyScalar(560); moon.position.copy(d); moon.lookAt(0, 0, 0); const a = new THREE.Mesh(new THREE.CircleGeometry(15, 32), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false, transparent: true, depthWrite: false })), b = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ map: dot(), color: 0x9fb6ff, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); a.renderOrder = -1; b.renderOrder = -2; moon.add(b, a); }
-  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); sun.target.position.set(0, 0, -20); scene.add(dome, st, au, moon, hemi, sun, sun.target);
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); sun.target.position.set(0, 0, -20); for (const o of [dome, st, au, moon]) o.name = 'vill-sky'; scene.add(dome, st, au, moon, hemi, sun, sun.target);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -135, right: 135, top: 95, bottom: -95, near: 10, far: 420 }); sun.shadow.normalBias = 0.32; sun.shadow.bias = -0.0008; sun.shadow.autoUpdate = false;
   let village = null, cur = flat(TIMES[start]), from = cur, to = cur, k = 1, next = start, swapped = true, kind = start; const c1 = new THREE.Color();
   const place = (n) => { sun.position.set(...TIMES[n].at); sun.shadow.needsUpdate = true; };
