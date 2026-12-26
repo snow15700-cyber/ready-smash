@@ -14,9 +14,9 @@ export const GRADE_MAT = new URLSearchParams(location.search).get('grade') !== '
 // 더하기 빛(네온 하늘 격자)은 색보정 뒤에 더해져 예전보다 밝음 → 그만큼 옅게 (스크린샷 맞춤)
 export const ADD_K = Number(new URLSearchParams(location.search).get('addk')) || 0.25;
 
-// 👁️ 눈 편하게 (시안, 광장만 — plaza/sky.md): ?eye=1 절반 · ?eye=2 전부. 색감은 두고 명암만 부드럽게:
-//   어두운 곳은 색보정 앞뒤 중 밝은 쪽, 밝은 곳은 어두운 쪽 밝기를 따름. 기본 0 = 지금 모습 그대로
-export const EYE = { 1: 0.5, 2: 1 }[new URLSearchParams(location.search).get('eye')] || 0;
+// 👁️ 눈 편하게 (12/27 사용자 확정, 광장만 — plaza/sky.md). 비교: ?eye=0 예전 · ?eye=1 절반. 색감은 두고 명암만 부드럽게:
+//   어두운 곳은 색보정 앞뒤 중 밝은 쪽, 밝은 곳은 어두운 쪽 밝기를 따름
+export const EYE = { 0: 0, 1: 0.5 }[new URLSearchParams(location.search).get('eye')] ?? 1;
 
 // 모든 재질이 같이 보는 값 (plain 객체 = three.js가 재질마다 복사하지 않음)
 export const GU = {
