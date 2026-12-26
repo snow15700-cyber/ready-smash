@@ -7,10 +7,11 @@
 //     '고사양으로 재기' = 화질 0단계로 다시 열기(기억된 단계는 그대로) · 경기에서의 껐다 켜기는 배경·탁구대·선수·관중·그림자
 //  📋 복사 = 위 내용을 글로 복사 → 대화창에 붙여 주면 원인을 찾는다
 // 끄기는 '그리는 순간에만' 숨겼다가 바로 되돌림 → 게임 상태는 그대로 (보이기만 잠깐 다름)
-import { lap, events, hold, marks } from '../perfProbe.js';
+import { lap, events, hold, marks, pmark } from '../perfProbe.js';
 import { look, lite, pxRatio, shadowSize } from '../plazaLook.js';
 import { SHADOW_MODE } from '../scene.js';
 import { prepBusy, prepLeft } from '../matchPrep.js';
+import { createStall, stallText } from './perfStall.js';
 
 const SPIKE_MS = 50;
 const byName = (...names) => (scene) => { const out = []; scene.traverse((o) => { if (names.includes(o.name)) out.push(o); }); return out; };
@@ -160,6 +161,11 @@ export function createPerfPanel(world) {
     if (!top || top.duration < 15) return;
     for (const s of spikes) if (over(s, e)) s.task = { name: `${top.invoker} ${top.sourceFunctionName || ''}`.trim().slice(0, 90), ms: top.duration };
   });
+  const stall = createStall();
+  const stallOf = (s) => stall(s.t - s.ms, s.t);
+  // 끊기기 바로 전에 무엇을 눌렀나 (끊김과 짝짓기용)
+  addEventListener('pointerdown', (e) => pmark(e.target.tagName === 'CANVAS' ? '바닥·3D 누름' : '단추 누름'), true);
+  addEventListener('keydown', (e) => { if (!e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) pmark(`키 ${e.code}`); }, true);
   const pend = []; // 그래픽카드 시간 재기 (EXT_disjoint_timer_query_webgl2 — 없는 브라우저도 있음)
   let q = null;
   // 자동 재기
@@ -308,11 +314,11 @@ export function createPerfPanel(world) {
     if (s.task && s.task.ms > s.ms * 0.4) return `누르기·타이머 등 따로 돈 계산: ${s.task.name} ${s.task.ms.toFixed(0)}ms`;
     if (s.js > s.ms * 0.4) return '계산: ' + (s.laps[0]?.[0] || '기타');
     if (s.outside > s.ms * 0.4) return '브라우저 쪽 긴 작업(화면 내보내기·그래픽 기다림·통신·메모리 정리 등)' + (s.ev.includes('그림자 다시 그림') ? ' · 그림자 다시 그린 프레임' : '');
-    return '알 수 없음(그래픽카드 기다림·메모리 정리·다른 프로그램 등)' + (s.ev.includes('그림자 다시 그림') ? ' · 그림자 다시 그린 프레임' : '');
+    return stallText(s.ms, stallOf(s)) + (s.ev.includes('그림자 다시 그림') ? ' · 그림자 다시 그린 프레임' : '');
   }
   const f1 = (v) => (v == null ? '-' : v.toFixed(1));
   function spikeLine(s) {
-    return `${s.at} [${s.where === 'match' ? '경기' : '광장'}] ${s.ms.toFixed(0)}ms → ${causeOf(s)}\n   계산 ${f1(s.js)} · 그리기 명령 ${f1(s.rd)} · 그래픽카드 ${f1(s.rec.gpu)} · 브라우저 쪽 ${f1(s.outside)}ms`
+    return `${s.at} [${s.where === 'match' ? '경기' : '광장'}] ${s.ms.toFixed(0)}ms → ${causeOf(s)}\n   계산 ${f1(s.js)} · 그리기 명령 ${f1(s.rd)} · 그래픽카드 ${f1(s.rec.gpu)} · 브라우저 쪽 ${f1(s.outside)}ms · 멈춘 시계: 화면 ${stallOf(s).main.toFixed(0)} / 일꾼 ${stallOf(s).work?.toFixed(0) ?? '-'}ms`
       + (s.laps.length ? `\n   계산 1~3위: ${s.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')}` : '')
       + (s.ev.length ? `\n   일어난 일: ${s.ev.join(' · ')}` : '')
       + (s.near?.length ? `\n   그 전 1.5초: ${s.near.join(' · ')}` : '');
@@ -397,7 +403,7 @@ export function createPerfPanel(world) {
 
   // ── 복사
   function copyText() {
-    const lines = [`🔎 렉 찾기 기록 (${new Date().toLocaleString('ko-KR')})`,
+    const lines = [`🔎 렉 찾기 기록 (${new Date().toLocaleString('ko-KR')}) · 버전 ${__BUILD__}`,
       `화면 ${innerWidth}×${innerHeight} · 화면 배율 ${devicePixelRatio} · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 분위기 ${'ABCD'[look.level0] || '?'} · 그래픽카드 ${gpuName || '알 수 없음'}`,
       `지금: ${shown.fps.toFixed(0)}fps · 가장 느린 프레임 ${shown.worst.toFixed(0)}ms · 계산 ${f1(shown.js)} · 그리기 명령 ${f1(shown.rd)} · 그래픽카드 ${f1(shown.gpu)}ms · 그리기 ${world.renderer.info.render.calls}회 · 끊김 최근 1분 ${recentCount()}번`,
       `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ') || '-'}`];

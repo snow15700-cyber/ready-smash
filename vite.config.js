@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // 여러 페이지: 게임(index.html) + 대어잡이(bigfish.html) + 썸네일 생성용(outfits.html) + 낚시 점검용(fishing.html)
@@ -16,7 +17,18 @@ const until09Dev = {
   },
 };
 
+// 렉 찾기 기록(?fps=1)에 적히는 버전: 커밋 앞 7자 + 만든 시각 (git 명령이 없는 PC도 되게 파일을 바로 읽음)
+function buildName() {
+  let id = process.env.VERCEL_GIT_COMMIT_SHA || '';
+  try {
+    const git = (f) => fileURLToPath(new URL(`./.git/${f}`, import.meta.url)), head = readFileSync(git('HEAD'), 'utf8').trim(), ref = head.startsWith('ref: ') && head.slice(5);
+    if (!id) id = !ref ? head : existsSync(git(ref)) ? readFileSync(git(ref), 'utf8') : readFileSync(git('packed-refs'), 'utf8').split('\n').find((l) => l.endsWith(` ${ref}`)) || '';
+  } catch { /* 압축으로 받은 폴더 */ }
+  return `${id.slice(0, 7) || '?'} · ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })} 만듦`;
+}
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(buildName()) },
   plugins: [until09Dev],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
