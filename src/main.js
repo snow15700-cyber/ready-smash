@@ -7,7 +7,7 @@ import './ui/keyGuard.js'; // ⌨️ 창이 열린 동안 글쇠가 광장으로
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
-import { PERF_ON, pevent, pnow, plap, hold as perfHold } from './perfProbe.js';
+import { PERF_ON, pevent, pnow, plap, probe, hold as perfHold } from './perfProbe.js';
 import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_WINTER } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -231,6 +231,7 @@ function loop() {
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
+  if (perf && !bc.contains('tt-join')) perf.use(); // 🏠 내 집·마을에서 돌아옴 → 다시 광장·경기를 잼
   if (perf) perf.begin(now);
   if (game || $('dress').classList.contains('hidden')) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
     lobbyDemo.stopSmash(world);
@@ -351,7 +352,7 @@ function glassGuard(now) {
 }
 
 // 🔎 렉 찾기 판 (?fps=1, optimization.md 9번): 프레임·계산·그래픽카드 시간 + 껐다 켜기 + 끊김 기록 (src/ui/perfPanel.js)
-const perf = PERF_ON ? createPerfPanel(world) : null;
+const perf = PERF_ON ? createPerfPanel(world) : null; probe.panel = perf;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.

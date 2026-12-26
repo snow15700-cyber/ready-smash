@@ -20,3 +20,5 @@ if (PERF_ON) {
 }
 // 재는 동안 '느리면 저절로 가볍게'(plazaLook liteGuard)·유리 지킴이(main glassGuard)가 끼어들지 않게
 export const hold = { on: false };
+// 렉 찾기 판이 켜져 있으면 그 판 (main.js가 넣음) — 광장과 그림판이 따로인 내 집·마을(homeView.js)도 매 프레임 여기로 알림. 없으면 null
+export const probe = { panel: null };
