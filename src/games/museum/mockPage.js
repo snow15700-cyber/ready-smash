@@ -1,5 +1,5 @@
 // 🏛️ 역사관 시안 (/museum-mock.html, docs/dev/museum.md) — 건물 · 입구 · 위층 · 첫 번째 방 · 첫 09시 켜기. 게임·서버와 연결 없음
-// 주소: ?v=main|door|upper|far|room · &night=1 · &cmp=1 (목표 그림과 나란히) · &old=1 (첫 번째 방 차를 그때 그 차로) · &shot=1 (막대 숨김) · &campus=0 (광장 없이 빠르게)
+// 주소: ?v=main|door|upper|far|room · &night=1 · &cmp=1 (목표 그림과 나란히) · &shot=1 (막대 숨김) · &campus=0 (광장 없이 빠르게)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -19,7 +19,7 @@ const VIEWS = {
   far: ['광장에서 본 모습', '분수 쪽에서 걸어올 때', [-4, 2.8, 1], [-22, 6.5, 13], 44],
   room: ['첫 번째 방, 09시의 시작', '컴퓨터를 누르면 첫날의 게임이 켜져요', [0, 1.25, -0.2], [0, 6.4, 13.4], 38],
 };
-let v = VIEWS[q.get('v')] ? q.get('v') : 'main', night = on('night'), cmp = on('cmp'), old = on('old'), paused = false; const shot = on('shot'), noCampus = q.get('campus') === '0'; if (shot) document.body.classList.add('shot');
+let v = VIEWS[q.get('v')] ? q.get('v') : 'main', night = on('night'), cmp = on('cmp'), paused = false; const shot = on('shot'), noCampus = q.get('campus') === '0'; if (shot) document.body.classList.add('shot');
 const canvas = $('cv'), ren = new THREE.WebGLRenderer({ canvas, antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fff8ec', '#b9a58c', 1.7), sun = new THREE.DirectionalLight('#fff0d8', 2.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.025; sun.shadow.radius = 4; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 60 }); scene.add(hemi, sun, sun.target);
 const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 600), orbit = new OrbitControls(cam, canvas); orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.49; orbit.minDistance = 2.5; orbit.maxDistance = 90;
@@ -38,12 +38,12 @@ function light() {
   const seen = new Set(); outside?.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.userData.glow && !seen.has(m)) { seen.add(m); m.emissiveIntensity = m.userData.glow[n ? 1 : 0]; } });
 }
 async function show() {
-  const p = new URLSearchParams({ v }); if (night) p.set('night', 1); if (cmp) p.set('cmp', 1); if (old) p.set('old', 1); if (shot) p.set('shot', 1); if (noCampus) p.set('campus', 0); history.replaceState(null, '', `?${p}`);
+  const p = new URLSearchParams({ v }); if (night) p.set('night', 1); if (cmp) p.set('cmp', 1); if (shot) p.set('shot', 1); if (noCampus) p.set('campus', 0); history.replaceState(null, '', `?${p}`);
   const [name, note, t, c, fov] = VIEWS[v], inRoom = v === 'room'; $('title').textContent = name; $('note').textContent = note;
   for (const b of document.querySelectorAll('button[data-v]')) b.classList.toggle('on', b.dataset.v === v);
-  $('night').hidden = inRoom; $('night').textContent = night ? '낮으로' : '밤으로'; $('car').hidden = !inRoom; $('car').textContent = old ? '그림 속 차로' : '그때 그 차로'; $('play').hidden = !inRoom; $('cmp').textContent = cmp ? '크게 보기' : '그림과 비교';
+  $('night').hidden = inRoom; $('night').textContent = night ? '낮으로' : '밤으로'; $('play').hidden = !inRoom; $('cmp').textContent = cmp ? '크게 보기' : '그림과 비교';
   document.body.classList.toggle('cmp', cmp); $('ref').src = inRoom ? ref5 : night ? ref4 : v === 'door' ? ref2 : v === 'upper' ? ref3 : ref1;
-  if (inRoom) { if (!room || room.old !== old) { room?.group.removeFromParent(); room = Object.assign(buildRoom1({ original: old }), { old }); scene.add(room.group); } }
+  if (inRoom) { if (!room) { room = buildRoom1(); scene.add(room.group); } }
   else if (!outside || job) { $('wait').hidden = false; await (job ||= loadOutside()); job = null; $('wait').hidden = true; if (v === 'room') return; }
   if (outside) outside.visible = !inRoom; if (room) room.group.visible = inRoom;
   const o = inRoom ? new THREE.Vector3() : new THREE.Vector3(SITE.x, 0, SITE.z); orbit.target.set(...t).add(o); cam.position.set(...c).add(o); cam.fov = fov; fit(true);
@@ -56,7 +56,7 @@ function fit(force) {
   cam.aspect = w / h; const base = VIEWS[v][4]; cam.fov = cam.aspect < 1.6 ? (2 * Math.atan((Math.tan((base * Math.PI) / 360) * 1.6) / cam.aspect) * 180) / Math.PI : base; cam.updateProjectionMatrix(); // 좁은 화면에서도 좌우가 안 잘리게
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { v = b.dataset.v; show(); } });
-$('night').onclick = () => { night = !night; show(); }; $('cmp').onclick = () => { cmp = !cmp; show(); }; $('car').onclick = () => { old = !old; show(); };
+$('night').onclick = () => { night = !night; show(); }; $('cmp').onclick = () => { cmp = !cmp; show(); };
 const play = () => { paused = true; openOld('until09', () => { paused = false; }); }; $('play').onclick = play;
 const ray = new THREE.Raycaster(), hit = (e) => { if (v !== 'room' || !room) return false; const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam); return ray.intersectObject(room.clicks, true).length > 0; };
 let down = null; canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6 && hit(e)) play(); down = null; });

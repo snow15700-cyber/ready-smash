@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { M, box, cyl, sphere, group, bar, rod, tube, slab, board, seeded } from './kit.js';
 import { makeCar } from '../../arena-cars.js';
-import { retroCar } from './retroCar.js';
 import { bakeWithMoving } from '../fishing/friendBake.js';
 
 const UI = "'Pretendard Variable', Pretendard, sans-serif", TITLE = "'Gowun Batang', serif";
@@ -44,7 +43,7 @@ function diorama(p, x, kind) {
 }
 const NAMES = { rain: ['출근길', '비 오는 도심, 쉬움'], sunset: ['퇴근길', '노을 진 도시, 중간'], picnic: ['소풍길', '강과 산, 어려움'] };
 
-export function buildRoom1({ original = false } = {}) {
+export function buildRoom1() {
   const g = new THREE.Group(), tick = [], cr = M(CREAM), wl = M(WALL), brass = M(0xc99a4b, { metalness: 0.45, roughness: 0.35 });
   // 바닥: 긴 나무판
   const R = seeded(911), wd = [M(0xa9683c), M(0xb27144), M(0xa06138), M(0xb87848)]; box(g, 12.7, 0.22, 8.5, M(0xd9cdb9), 0, -0.17, 0.1, 0.03);
@@ -88,7 +87,7 @@ export function buildRoom1({ original = false } = {}) {
   // 가운데: 도는 받침 + 첫 차 + 줄 울타리
   const T = group(g, 0, 0, 0.35), dk = M(0x55555c); cyl(T, 2.12, 2.2, 0.14, dk, 0, 0.07, 0, 64); cyl(T, 2.06, 2.06, 0.05, glowM(0x5ff09a, 1.1), 0, 0.165, 0, 64); cyl(T, 1.98, 2.02, 0.16, dk, 0, 0.26, 0, 64);
   const rn = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.035, 8, 72), glowM(0x5ff09a, 1.2)); rn.rotation.x = Math.PI / 2; rn.position.y = 0.345; T.add(rn);
-  const spin = group(T, 0, 0.34, 0), car = original ? makeCar('roadster', 0xd97706) : retroCar(); car.scale.setScalar(original ? 0.72 : 0.84); spin.add(car); tick.push((t) => { spin.rotation.y = 2.35 + Math.sin(t * 0.16) * 0.7; });
+  const spin = group(T, 0, 0.34, 0), car = makeCar('roadster', 0xd97706); /* 그때 게임의 진짜 첫 차 (12/26 사용자 확정) */ car.scale.setScalar(0.72); spin.add(car); tick.push((t) => { spin.rotation.y = 2.35 + Math.sin(t * 0.16) * 0.7; });
   const gp = M(0x6f7078, { metalness: 0.25 }), stand = (x, z) => { const q = group(g, x, 0, z); cyl(q, 0.17, 0.2, 0.06, gp, 0, 0.03, 0, 20); cyl(q, 0.045, 0.045, 0.86, gp, 0, 0.46, 0, 12); cyl(q, 0.065, 0.065, 0.06, gp, 0, 0.84, 0, 14); sphere(q, 0.07, gp, 0, 0.93, 0, 12); }, rope = (a, b) => tube(g, [0, 0.25, 0.5, 0.75, 1].map((k) => [a[0] + (b[0] - a[0]) * k, 0.84 - 1.0 * k * (1 - k), a[1] + (b[1] - a[1]) * k]), 0.035, M(0xb8482f), 20);
   const S = [[-1.25, 2.72], [-2.45, 1.95], [-2.55, -0.55], [-1.35, -1.55], [1.35, -1.55], [2.55, -0.55], [2.45, 1.95], [1.25, 2.72]]; for (const s of S) stand(...s); for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7]]) rope(S[a], S[b]);
   // 방 이름 (열린 천장 위 뒷벽 턱에 세움)
