@@ -159,7 +159,8 @@ function base(renderer, room, lightUrl) {
   const parts = room.parts(), atlas = pack(parts);
   const u = { uLm: { value: dot(...(room.flat || [100, 96, 90])) }, uGrain: G.grain, uEnv: { value: null }, uGloss: { value: 0 }, uTex: { value: 0 }, uShade: { value: 0.42 },
     uBox: { value: new THREE.Vector3(room.W / 2 - 0.15, room.H, room.D / 2 - (room.boxInset ?? 0.15)) }, uFloorF0: { value: room.floorGloss ?? 0.07 } };
-  const m = { u, floor: FLOORS[room.floor || 'plank'], floorGeo: geoOf(parts, atlas, (p) => p.floor), restGeo: geoOf(parts, atlas, (p) => !p.floor), tex: false, env: false, sky: room.envSky };
+  const m = { u, floor: FLOORS[room.floor || 'plank'], floorGeo: geoOf(parts, atlas, (p) => p.floor), restGeo: geoOf(parts, atlas, (p) => !p.floor && !p.env), tex: false, env: false, sky: room.envSky };
+  if (parts.some((p) => p.env)) m.envGeo = geoOf(parts, atlas, (p) => p.env); // env: true = 반사용 그림에만 찍히는 조각 (통유리 창의 빛 — 창밖은 진짜 물건이라 화면엔 안 그림)
   made.set(room.id, m);
   Promise.all([load(lightUrl), needGrain()]).then(([l, g]) => {
     l.flipY = false; l.generateMipmaps = false; l.minFilter = THREE.LinearFilter;
@@ -177,6 +178,7 @@ async function captureEnv(renderer, m) {
   cam.position.set(0, 1.6, 0);
   if (m.sky) sc.background = new THREE.Color(m.sky); // 바깥 경기장: 반사에 비칠 하늘빛 (room.envSky)
   sc.add(new THREE.Mesh(floorGeo, mats[0]), new THREE.Mesh(restGeo, mats[1]));
+  if (m.envGeo) sc.add(new THREE.Mesh(m.envGeo, mats[1]));
   const keep = renderer.getRenderTarget();
   renderer.setRenderTarget(rt);
   const job = renderer.compileAsync(sc, cam.children[0]);
