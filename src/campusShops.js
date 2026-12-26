@@ -110,7 +110,7 @@ export const ROOF_Y = YT + 0.18; // 지붕 바닥 (상징을 놓는 높이)
 export const HW = SHOP_W / 2, POST = 0.22, IN = 0.75; // 1층 유리 진열장 깊이
 export const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, flatShading: true, ...o });
 export const litM = (c, day = 0.35, night = 1.1) => glow(new THREE.MeshStandardMaterial({ color: c, emissive: c, roughness: 0.8 }), day, night);
-export const winGlass = () => glow(new THREE.MeshStandardMaterial({ color: 0x8db6e6, emissive: 0xffdc9a, roughness: 0.15, metalness: 0.15 }), 0, 0.85);
+export const winGlass = () => { const m = glow(new THREE.MeshStandardMaterial({ color: 0x8db6e6, emissive: 0xffdc9a, roughness: 0.15, metalness: 0.15 }), 0, 0.85); m.userData.pane = true; return m; };
 
 // 한 면에 붙이는 그룹: 안쪽 x = 그 면을 바라볼 때 오른쪽, +z = 바깥 (y는 그대로)
 export function face(g, side) {
@@ -178,7 +178,7 @@ export function shell(g, o) {
   plinth(g);
   const xr = HW - IN, zf = FZ - IN, yM = Y1 + F1 / 2;
   box(g, xr + HW, F1, zf + FZ, o.wall1, (xr - HW) / 2, yM, (zf - FZ) / 2); // 진열장 뒤 덩어리
-  const lit = litM(o.inside);
+  const lit = litM(o.inside); lit.userData.inside = true; // 새 광장 섬에서 '들여다보이는 방'으로 바뀌는 판 (games/island/shopDeco.js)
   box(g, xr + HW - POST, F1, 0.02, lit, (xr - HW + POST) / 2, yM, zf + 0.011); // 불 켜진 안쪽 벽 (앞)
   box(g, 0.02, F1, zf + FZ - POST, lit, xr + 0.011, yM, (zf - FZ + POST) / 2); // (오른쪽)
   const fl = flat(o.floor || 0xf4f1ea);

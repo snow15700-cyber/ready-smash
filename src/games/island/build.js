@@ -5,6 +5,7 @@ import { TOON } from '../../outfits.js';
 import { Pile, chimneySmoke } from '../village/build.js';
 import { snowman } from '../village/spots.js';
 import { SKIN } from './skin.js';
+import { snowCaps } from './shopDeco.js';
 import { halos } from '../village/sky.js';
 import { STAIRS, onWood, onBfDock } from '../../campusLayout.js';
 import { LAYOUT, SEA, PIER_Y, RING_W } from './layouts.js';
@@ -35,7 +36,7 @@ const TABLE_R = 5.2; // 탁구대 둥근 바닥 반지름
 // game = 실제 광장으로 지을 때 { anim, noFountain } (합치기·바다·먼 마을은 campus.js) · 없으면 시안 페이지
 export function buildIsland(scene, season = 'winter', game = null) {
   const L = LAYOUT, winter = season === 'winter', T = SEASON[season], land = makeLand(L), root = new THREE.Group(); root.name = game ? 'isle' : 'island'; scene.add(root);
-  const P = new Pile(); const puffs = [], boxes = [], labels = [], o = { snow: winter, puffs }, r = rand(17);
+  const P = new Pile(); const puffs = [], boxes = [], labels = [], o = { snow: winter, puffs, posts: [] }, r = rand(17);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), landMat = new THREE.MeshLambertMaterial({ vertexColors: true }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const pathMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const mesh = (g, m, cast = true, recv = true) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = recv; root.add(q); return q; };
@@ -101,6 +102,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
 
   // 가로등
   { const G = new Pile(); G.cyl('p', 0.17, 0.24, 0.4, K.iron, 0, 0.2, 0, 8); G.cyl('p', 0.06, 0.09, 3.1, K.iron, 0, 1.7, 0, 6); G.cyl('p', 0.3, 0.16, 0.1, K.iron, 0, 3.26, 0, 6); G.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), winter ? K.snow : K.iron, 0, 3.98, 0); G.cyl('p', 0.4, 0.4, 0.06, K.iron, 0, 3.82, 0, 6); G.cyl('g', 0.27, 0.19, 0.5, K.warm3, 0, 3.56, 0, 6); for (const [k, m] of [['p', mat], ['g', glowMat]]) { const q = new THREE.InstancedMesh(mergeGeometries(G.k.get(k)), m, lamps.length); lamps.forEach((l, i) => q.setMatrixAt(i, M.makeTranslation(...l))); q.castShadow = k === 'p'; q.computeBoundingSphere(); root.add(q); } }
+  if (SKIN && winter) { const c = snowCaps(real.shops, lamps, o.posts); root.add(c); late(c, 0.1); } // 지붕·가로등·울타리에 도톰한 눈
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; { const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) g.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
   for (const [kind, [x, z, tx, tz]] of Object.entries(L.put)) if (REAL[kind].shop) { const l = Math.hypot(tx - x, tz - z), f = REAL[kind].box[1] + 1.2; P.frame(0, 0, 0); P.spill(x + ((tx - x) / l) * f, land.Y(x, z), z + ((tz - z) / l) * f, 10, 0.95); }
   const quads = [...lamps.map((l) => [...l, 8, 0.9]), ...P.pool].map(([x, y, z, size, k]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), q = land.near(X, Z).d; p.setY(i, y < -0.6 ? y + 0.06 : Math.max(q > 0 ? land.Y(X, Z) : y, Math.abs(y - (q > 0 ? land.Y(X, Z) : y)) < 1.2 ? y : -99) + 0.2); } g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; });

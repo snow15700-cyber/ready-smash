@@ -42,7 +42,7 @@ function sign(p, text, cols, w, h, x, y, z, ry = 0, bg = '#fffaf0') {
 // 밤에 켜지는 가게 안 불빛 판 (창 너머 벽·진열장 뒤) — 광장 plazaSky가 userData.glow [낮, 밤]으로 밝기를 바꿈 (진짜 빛 없이 가볍게)
 function nightPanel(p, w, h, x, y, z, ry = 0) {
   const m = new THREE.MeshStandardMaterial({ color: 0xf6e6c8, emissive: 0xffc878, emissiveIntensity: 0, roughness: 0.9 });
-  m.userData.glow = [0, 0.85];
+  m.userData.glow = [0, 0.85]; m.userData.inside = true;
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); pl.position.set(x, y, z); pl.rotation.y = ry; p.add(pl);
   return pl;
 }

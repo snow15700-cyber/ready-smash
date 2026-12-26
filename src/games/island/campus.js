@@ -34,7 +34,7 @@ export function buildIsleCampus() {
   w.root.userData.nightFx(0); PLAZA.nav.add(w.solids);
   // 눈 안 쌓이는 자리(탁구대·축구장): 위에서 찍을 때만 가려 둠
   const hide = [...TABLE_SPOTS, w.L.kim].map(([x, z]) => [x, z, 3.2, 2]); hide.push([(PITCH.x0 + PITCH.x1) / 2, (PITCH.z0 + PITCH.z1) / 2, 9, 18.6]);
-  const shops = ['gacha', 'closet', 'fame', 'bakery', 'museum', 'realestate', 'furniture', 'truck'].map((k) => { const [x, z, tx, tz] = w.L.put[k], [bw, bd] = REAL[k].box; return [x, z, Math.atan2(tx - x, tz - z), bw, bd]; });
+  const shops = ['gacha', 'closet', 'fame', 'bakery', 'museum', 'realestate', 'furniture', 'truck'].map((k) => { const [x, z, tx, tz] = w.L.put[k], [bw, bd] = REAL[k].box; return [x, z, Math.atan2(tx - x, tz - z), bw, bd, { gacha: [1.8, 2.5, 2.4], closet: [1.8, 2.5, 2.4], fame: [1.8, 2.5, 2.4], bakery: [1.8, 2.5, 2.4], realestate: [1.35, 1.7, 0], furniture: [0.9, 2.8, 0] }[k]]; }); // 끝 = 진열장 자리 [앞, 반 폭, 오른쪽]
   const after = (ren) => { PLAZA.nav.warm(); /* 걷기 지도를 준비 화면 동안 미리 (안 그러면 바닥을 처음 누를 때 0.15초 멈춤, 12/26 사용자 노트북) */ if (SEASON_WINTER) { bakeSnow(ren, root, w.real, hide); if (SKIN) bakeSkin(ren, { snow: ISLE_SNOW, ...w.skin, lamps: w.lampsAt, shops, dots: lanterns }); } };
   // plazaSky가 눈 올 때 하얗게 바꾸는 바닥 (새 섬 땅은 처음부터 눈 색 → 빈 것)
   const none = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ transparent: true })); none.visible = false; none.userData.noBake = true; root.add(none);

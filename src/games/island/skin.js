@@ -36,6 +36,8 @@ const snowCol = (k) => `
   { vec3 sc = vec3(0.93, 0.95, 0.985) * (0.90 + 0.10 * n1.b + 0.08 * (n2.b - 0.5) + 0.10 * (n3.b - 0.5) * skNear);
     diffuseColor.rgb = mix(diffuseColor.rgb, sc, ${k}); skG += ((n1.rg - 0.5) * 0.60 + (n2.rg - 0.5) * 0.30 + (n3.rg - 0.5) * 0.30 * skNear) * ${k}; skSnow = max(skSnow, ${k}); }`;
 const COLOR = {
+  // 지붕·가로등·울타리에 얹힌 눈 (shopDeco.js)
+  cap: `${SNOW} skM = skAt(vAoW.xz); skM.r = 1.0; skLit = skM.b * 0.75 * (1.0 - smoothstep(1.5, 6.5, vAoW.y)); { ${snowCol('1.0')} }`,
   // 땅 = 눈 (물가 모래만 빼고)
   land: `${SNOW} skM = skAt(vAoW.xz); skAo = skM.r; skLit = skM.b;
   { float k = smoothstep(0.55, 0.78, diffuseColor.b); ${snowCol('k')} }`,
@@ -99,6 +101,7 @@ export const kindOf = (mt) => (mt.userData.skin || 'etc');
 export function skinShader(sh, kind) {
   Object.assign(sh.uniforms, SK); const own = kind === 'pave' || kind === 'rock';
   if (own) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSk; varying vec3 vSk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSk = aSk;');
+  if (kind === 'cap') sh.fragmentShader = sh.fragmentShader.replace('aoAmt > 0.005', 'false'); // 얹힌 눈은 밑동 그늘 없음
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>' + (own ? '\nvarying vec3 vSk;' : '') + PARS)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + HEAD + (kind === 'etc' ? '' : COLOR[kind]))
@@ -129,8 +132,9 @@ function lightTex(lamps, shops, dots, box) {
   const blob = (x, z, r, col, k) => { const a = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r * sx); for (let i = 0; i <= 6; i++) { const t = i / 6; a.addColorStop(t, `rgba(${col},${(k * (1 - t) ** 2 * (1 + 0.6 * t)).toFixed(3)})`); } g.fillStyle = a; g.fillRect(X(x) - r * sx, Z(z) - r * sz, r * 2 * sx, r * 2 * sz); };
   for (const [x, , z] of lamps) { blob(x, z, 6.2, '255,0,0', 0.62); blob(x, z, 0.75, '0,255,0', 1); }
   for (const [x, z, k] of dots) { blob(x, z, 1.7, '255,0,0', 0.4 * k); blob(x, z, 0.35, '0,255,0', 0.5 * k); }
-  for (const [x, z, yaw, w, d] of shops) { // 창·문 앞: 앞으로 갈수록 넓어지며 옅어지는 빛 자락
+  for (const [x, z, yaw, w, d, glass] of shops) { // 창·문 앞: 앞으로 갈수록 넓어지며 옅어지는 빛 자락
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, N = 22, L = 5.6; for (let i = 0; i < N; i++) { const t = i / N, o = d + t * L, h = w * (0.86 + t * 0.55), k = 0.62 * (1 - t) ** 1.7; for (let s = -5; s <= 5; s++) { const u = s / 5; blob(x + fx * o + rx * h * u, z + fz * o + rz * h * u, 0.8 + t * 1.1, '255,0,0', k * 0.13 * (1 - 0.55 * u * u)); } }
+    for (let s = -8; s <= 8; s++) if (glass) { const u = s / 8; const [gz, gw, gx] = glass; blob(x + fx * gz + rx * gw * u, z + fz * gz + rz * gw * u, 0.75, '255,0,0', 0.3); if (gx) blob(x + rx * gx + fx * 1.8 * u, z + rz * gx + fz * 1.8 * u, 0.75, '255,0,0', 0.22); } // 진열장 안
     for (let s = -8; s <= 8; s++) blob(x + fx * (d + 0.1) + rx * w * 0.85 * (s / 8), z + fz * (d + 0.1) + rz * w * 0.85 * (s / 8), 0.7, '0,255,0', 0.4);
   }
   const t = new THREE.CanvasTexture(cv); t.flipY = true; t.colorSpace = THREE.NoColorSpace; return t;

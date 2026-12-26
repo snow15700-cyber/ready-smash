@@ -21,6 +21,8 @@ import { buildXmasCozy, CAMPFIRE } from '../../xmas/cozy.js';
 import { SEASON_WINTER } from '../../xmas/flag.js';
 import { ISLE_SNOW } from './snowMap.js';
 import { SEA } from './layouts.js';
+import { SKIN } from './skin.js';
+import { shopRooms } from './shopDeco.js';
 
 // 바닥 반 크기 [x, z] (나무·가로등·걷기가 피하는 자리) · tall = 이름표 높이 · shop = 앞을 나무로 안 가림
 export const REAL = {
@@ -50,12 +52,14 @@ export function buildReal(L, land, winter, game = null) {
   const root = new THREE.Group(), anim = game?.anim || [], rnd = seeded(2511); root.name = 'real';
   const bare = new THREE.Group(); bare.name = 'bare'; // 눈이 안 쌓이는 것 (치우고 쓰는 탁구대·축구장·배)
   const put = (o, x, z, yaw = 0, y = land.Y(x, z), to = root) => { const g = new THREE.Group(); g.add(o); g.position.set(x, y + 0.02, z); g.rotation.y = yaw; to.add(g); return g; };
-  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (game && k === 'carshow') buildShowPads(root); else put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z));
+  const shops = [];
+  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (game && k === 'carshow') buildShowPads(root); else shops.push([k, put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z))]);
   put(mainHall(rnd), L.hall[0], L.hall[1], 0, L.hall[2]); if (!game?.noFountain) put(fountain(anim), L.plaza[0], L.plaza[1]);
   if (!game) L.tables.forEach(([x, z]) => put(plazaTable({ x: 0, z: 0 }, 0x2a5db0), x, z, 0, land.Y(x, z), bare)); if (!game) put(plazaTable({ x: 0, z: 0 }, 0x2f8a4e), ...L.kim, 0, land.Y(...L.kim), bare); // 실제 광장 탁구대는 arena-plaza.js
   put(at0(buildPitch(), (PITCH.x0 + PITCH.x1) / 2, 0, (PITCH.z0 + PITCH.z1) / 2), L.pitch[0], L.pitch[1], (L.pitch[2] * Math.PI) / 180, land.Y(L.pitch[0], L.pitch[1]) + 0.06, game ? root : bare);
   if (!game || SEASON_WINTER) put(at0(buildXmasCozy(anim), CAMPFIRE.x, 0, CAMPFIRE.z), ...L.fire); put(deck(DECK.z1 - DECK.z0), SPOTS.deck.x, SPOTS.deck.z); root.add(pier(anim));
-  if (game) return { root, U: ISLE_SNOW }; // 재질·합치기·소품·눈은 광장 쪽에서 (arena-plaza.js · scene.js · plazaLook.js)
+  if (SKIN) root.add(shopRooms(shops.filter(([k]) => ['gacha', 'closet', 'fame', 'bakery', 'realestate', 'furniture'].includes(k)))); // 🏠 가게 안
+  if (game) return { root, shops, U: ISLE_SNOW }; // 재질·합치기·소품·눈은 광장 쪽에서 (arena-plaza.js · scene.js · plazaLook.js)
   const fb = makeFishingBoat().boat; put(fb, BF_BOAT.x, BF_BOAT.z, BF_BOAT.yaw, SEA, bare);
   const all = new THREE.Group(); all.add(root, bare);
   all.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.material = Array.isArray(o.material) ? o.material.map(lightMat) : lightMat(o.material); if (o.isMesh && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent) o.receiveShadow = true; });
@@ -67,7 +71,7 @@ export function buildReal(L, land, winter, game = null) {
   bare.traverse((o) => { o.userData.bare = true; if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); });
   function link() { const G = new Set(); fx = []; all.traverse((o) => { for (const m of [].concat(o.material || [])) { if (m.userData?.glow || m.userData?.glowBase != null) G.add(m); if (winter && !o.userData.bare) snowy(m, U); } if (o.userData.nightFx) fx.push(o.userData.nightFx); }); glow = [...G]; night(now); }
   function night(k) { now = k; for (const m of glow) m.emissiveIntensity = m.userData.glow ? m.userData.glow[0] + (m.userData.glow[1] - m.userData.glow[0]) * k : m.userData.glowBase + k * 1.1; for (const f of fx) f(k); }
-  link(); return { root: all, tick, night, ready, U };
+  link(); return { root: all, shops, tick, night, ready, U };
 }
 
 /* 지붕 눈: 하늘에서 똑바로 내려다본 높이 그림 한 장 → 맨 위에 있는 윗면만 하얗게 */
