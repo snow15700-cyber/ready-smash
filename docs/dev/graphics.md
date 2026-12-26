@@ -1,6 +1,6 @@
 # 🎨 가성비 그래픽 — 사양은 조금, 보기는 크게 (12/26 기획)
 
-> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 0단계(재기) 끝 — 경기 화면은 고사양에서도 여유 있음(5-1장). 다음 = 1단계 체육관 시안. 겉모습은 아직 안 고침.** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
+> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 0단계(재기) 끝 — 경기 화면은 고사양에서도 여유 있음(5-1장). 1단계 체육관 시안 만듦(`/gym-mock.html`, 5-2장) → 사용자가 고르기 전. 실제 게임 화면은 아직 안 고침.** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
 > 같이 볼 것: `principles.md` 2장(그림체) · `optimization.md` 8·9번(그림자·렉 찾기 판) · `plaza/sky.md`(광장 분위기) · `arenas.md`
 
 ## 0. 한 줄 요약
@@ -143,7 +143,19 @@
 - 광장은 평소 60fps인데 몇 초마다 80~130ms 끊김— 눌러서 걸을 때 길 찾기였음, 고침(`optimization.md` 9장, 노트북에서 확인).
 - **이 노트북은 고사양 광장도 60fps인데 저절로 4단계까지 내려가 있었음.** 까닭은 확인 못 함(배터리 절약 등일 수도). `liteGuard`가 툭 끊긴 몇 장은 빼고 '늘 느린지'만 보게 고침(12/26 test). 내려가면 렉 판에 적힘. 이미 내려간 PC는 저절로 안 올라감 → ⚙️ 설정에서 고사양.
 
-## 6. 목표 그림 프롬프트 (1단계 전에 뽑아 `docs/dev/ref/graphics/`에)
+### 5-2. 1단계 — 체육관 시안 (`/gym-mock.html`, 사용자가 고르기 전)
+- 목표 그림 = `ref/graphics/gym-goal.jpg`(사용자가 12/26에 뽑음). 비교 그림 = `ref/graphics/gym-1.jpg`~`gym-5.jpg`.
+- **① 지금 · ② 빛 · ③ 빛+재질 · ④ 빛+재질+반사 · ⑤ 목표 그림처럼 물건까지**(무대 틀·묶은 커튼·갓등·늑목·긴 의자·매트·농구대·문·천장 보).
+- ⚠️ **⑤는 확정한 '모양은 그대로'를 넘어섬**(방 크기·무대 자리는 같고 물건만 더함) → 고르면 1장 확정 문구부터 고친다.
+- 주소: `?v=1~5` · `&cam=play|other|room`(경기·맞은편 선수·둘러보기) · `&shot=1`(멈춘 화면). 숫자 키 1~5로 바로 비교, 오른쪽 아래 fps.
+- 파일 `src/games/gymlook/`: `parts.js` 모양 목록(굽기·화면이 같이 씀) · `build.js` 재질·반사 · `mockPage.js` 시안 페이지. 실제 게임 코드는 안 건드림.
+- **그늘 굽기** `node scripts/gym-bake.mjs [base|props] 0.8`(약 1분·3분): 등 빛이 벽·바닥·커튼에 튕기는 것까지 계산해 `public/gym/base.webp`(②~④)·`props.webp`(⑤). `parts.js`의 모양·색을 바꾸면 다시. 결 그림 = `scripts/gym-grain.py` → `grain.webp`(직접 계산한 그림).
+- **반사** = 방 안을 처음 한 번만 찍은 작은 그림을 방 상자에 맞춰 비춤. 선수·공은 안 비침.
+- 선수 그림자는 바닥에만 부드럽게 곱함. 탁구대 그림자는 구워 둠. 공은 색보정에서 뺌(`toneMapped = false`).
+- 그리기 횟수(시험 환경, 같은 장면): ① 233 → ②~⑤ 185. 배경이 두 덩어리로 합쳐져 줄었지만 **바닥 한 점의 계산은 늘어남** → 노트북 fps는 아직 안 잼.
+- 2단계로 넘어갈 때 할 것: 고른 안을 `gymArena()`에 꽂기 · 화질 3단계부터 재질·반사 끄기(2-1장) · 몰입 어두워짐·광장 → 경기 물결·관중석·꾸민 탁구대에서 확인 · 탁구대 모양이 다른 아이템의 바닥 그늘.
+
+## 6. 목표 그림 프롬프트 (`docs/dev/ref/graphics/`에)
 체육관 경기 화면 **`ref/graphics/gym-now.jpg`** 를 같이 붙이고:
 > In the same composition and rounded low-poly toy style as the attached image, a cozy school gym with a table tennis table in the center, red stage curtain and wooden stage at the far end, warm ceiling lights, no windows, soft baked ambient occlusion in corners and under the table, realistic fine wood grain on the polished floor planks with long blurry light reflections, soft velvet fabric texture on the curtain, subtly textured painted walls, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes and characters simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no new people, no logo
 

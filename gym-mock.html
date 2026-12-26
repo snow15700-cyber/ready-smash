@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>체육관 그래픽 시안</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+  <style>
+    body { margin: 0; height: 100dvh; overflow: hidden; font-family: Pretendard, system-ui, sans-serif; background: #1e182d; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    nav { position: fixed; z-index: 2; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; gap: 2px 26px; padding: 8px 14px 7px; background: #1e182df0; }
+    nav div { display: flex; flex-wrap: wrap; }
+    button { font: 600 14px Pretendard, system-ui, sans-serif; color: #eadfca; padding: 7px 10px 6px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; white-space: nowrap; }
+    button:hover { color: #fff; } button.on { color: #ffd48a; border-color: #ffd48a; } button:focus-visible { outline: 2px solid #ffd48a; outline-offset: -2px; }
+    .note { position: fixed; left: 16px; bottom: 12px; font-size: 14px; color: #efe0c2; text-shadow: 0 1px 3px #0009, 0 0 8px #0006; pointer-events: none; }
+    #fps { left: auto; right: 16px; font-variant-numeric: tabular-nums; }
+    .shot nav, .shot .note { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <nav><div id="looks"></div><div id="cams"></div></nav>
+  <div class="note" id="hint"></div>
+  <div class="note" id="fps"></div>
+  <script type="module" src="/src/games/gymlook/mockPage.js"></script>
+</body>
+</html>
