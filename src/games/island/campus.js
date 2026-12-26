@@ -30,7 +30,7 @@ export function buildIsleCampus() {
   const px = () => Math.min(devicePixelRatio, 2) * (innerHeight / 700); anim.push((t) => w.smoke.tick(t, px())); w.smoke.userData.dyn = true;
   // 밤: 창·등 색, 바닥 빛, 등불 번짐
   const day = SKIN ? new THREE.Color(1.0, 0.92, 0.80) : new THREE.Color(0.6, 0.86, 1.25), night = new THREE.Color(1.06, 1.02, 0.98), sd = new THREE.Color(1, 1, 1), sn = new THREE.Color(0.55, 0.62, 0.85), c = new THREE.Color();
-  w.root.userData.nightFx = (k) => { w.glow.color.copy(day).lerp(night, Math.min(1, k * 2)); w.pool.visible = w.halo.visible = k > 0.02; w.pool.material.opacity = Math.min(1, k * 1.15); w.halo.material.opacity = k; w.smoke.tint(c.copy(sd).lerp(sn, k)); if (SKIN) { SK.skNight.value = k; w.pool.visible = false; SK.skFine.value = lite.step >= 3 ? 0 : 1; } };
+  w.root.userData.nightFx = (k) => { w.glow.color.copy(day).lerp(night, Math.min(1, k * 2)); w.pool.visible = w.halo.visible = k > 0.02; w.pool.material.opacity = Math.min(1, k * 1.15); w.halo.material.opacity = k * 0.6; /* 번짐 옅게: 밤에 눈부시지 않게 (12/27) */ w.smoke.tint(c.copy(sd).lerp(sn, k)); if (SKIN) { SK.skNight.value = k; w.pool.visible = false; SK.skFine.value = lite.step >= 3 ? 0 : 1; } };
   w.root.userData.nightFx(0); PLAZA.nav.add(w.solids);
   // 눈 안 쌓이는 자리(탁구대·축구장): 위에서 찍을 때만 가려 둠
   const hide = [...TABLE_SPOTS, w.L.kim].map(([x, z]) => [x, z, 3.2, 2]); hide.push([(PITCH.x0 + PITCH.x1) / 2, (PITCH.z0 + PITCH.z1) / 2, 9, 18.6]);
