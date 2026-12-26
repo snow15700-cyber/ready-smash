@@ -1,14 +1,17 @@
-// 🏫 체육관 모양 목록 (three 없음 — 그늘 굽는 스크립트 scripts/gym-bake.mjs와 화면 build.js가 같이 씀, docs/dev/graphics.md)
+// 🏫 체육관 모양 목록 (three 없음 — 그늘 굽는 스크립트 scripts/gym-bake.mjs와 화면 build.js가 같이 씀, docs/dev/graphics.md 5-2장)
+// ⚠️ 모양·색·순서를 바꾸면 그늘 그림을 다시 구워야 함 (안 그러면 그늘이 엉뚱한 곳에 붙음)
 // 모든 것을 '조각(patch)'으로: 가로 u · 세로 v (0~1) → 자리 P. 조각 하나 = 그늘 그림 한 칸.
 // kind: 0 칠한 벽 · 1 나무 · 2 천 · 3 매끈한 칠·쇠 · 4 빛나는 등
 export const ROOM = { W: 22, D: 30, H: 9 };
 const K = { wall: 0, wood: 1, cloth: 2, paint: 3, lamp: 4 };
 const { sin, cos, PI, hypot, abs, max, min } = Math;
 
-// props = false: 지금 체육관과 똑같은 모양 / true: 목표 그림(ref/graphics/gym-goal.jpg)처럼 물건까지
-export function gymParts(props) {
-  const out = []; // { kind, color, nu, nv, P, su, sv, dens, glow?, floor?, flip? }
-  const add = (o) => { out.push({ nu: 1, nv: 1, dens: 1, ...o }); };
+// 목표 그림 ref/graphics/gym-goal.jpg. grp = 같이 움직이는 물건 번호 (경기 시작 물결 때 물건마다 '뿅' 솟음, 0 = 방 자체라 원으로 잘림)
+export function gymParts() {
+  const out = []; // { kind, color, nu, nv, P, su, sv, dens, grp, glow?, floor?, flip? }
+  let grp = 0, groups = 0;
+  const thing = () => { grp = ++groups; }; // 여기부터 새 물건
+  const add = (o) => { out.push({ nu: 1, nv: 1, dens: 1, grp, ...o }); };
   // 네모 상자. skip = 안 만들 면('x-' 'x+' 'y-' 'y+' 'z-' 'z+'), ry = 세로축 돌리기, rz = 앞뒤축 돌리기
   const box = (w, h, d, x, y, z, kind, color, { skip = '', ry = 0, rz = 0, rx = 0, dens = 1, glow = 0 } = {}) => {
     const at = (a, b, c) => {
@@ -35,7 +38,7 @@ export function gymParts(props) {
     add({ kind, color, nu: n, smooth: true, su: 2 * PI * r, sv: L, P: (u, v) => { const q = u * 2 * PI, R = r + (r2 - r) * v; return [0, 1, 2].map((i) => a[i] + d[i] * v + (e[i] * cos(q) + f[i] * sin(q)) * R); } });
   };
   const { W, D, H } = ROOM;
-  const CREAM = props ? '#f7f0e6' : '#f3ead8', WOOD = '#b97a45', HONEY = '#b87a46';
+  const CREAM = '#f7f0e6', WOOD = '#b97a45', HONEY = '#b87a46';
 
   // 바닥 · 벽 · 나무 벽판 · 천장
   add({ kind: 1, color: '#ffffff', floor: true, su: W, sv: D, dens: 1.6, P: (u, v) => [(u - 0.5) * W, 0, (0.5 - v) * D] });
@@ -43,31 +46,18 @@ export function gymParts(props) {
   add({ kind: 0, color: CREAM, su: W, sv: H, P: (u, v) => [(0.5 - u) * W, v * H, D / 2 - 0.15] });
   add({ kind: 0, color: CREAM, su: D, sv: H, P: (u, v) => [-W / 2 + 0.15, v * H, (0.5 - u) * D] });
   add({ kind: 0, color: CREAM, su: D, sv: H, P: (u, v) => [W / 2 - 0.15, v * H, (u - 0.5) * D] });
-  if (!props) {
-    box(0.32, 1.3, D, -W / 2 + 0.02, 0.65, 0, K.wood, WOOD, { skip: 'x- y- z- z+' });
-    box(0.32, 1.3, D, W / 2 - 0.02, 0.65, 0, K.wood, WOOD, { skip: 'x+ y- z- z+' });
-    box(W, 1.3, 0.32, 0, 0.65, D / 2 - 0.02, K.wood, WOOD, { skip: 'z+ y- x- x+' });
-  } else { // 그림처럼 낮은 나무 띠
-    box(0.1, 0.3, D, -W / 2 + 0.2, 0.15, 0, K.wood, WOOD, { skip: 'x- y- z- z+' });
-    box(0.1, 0.3, D, W / 2 - 0.2, 0.15, 0, K.wood, WOOD, { skip: 'x+ y- z- z+' });
-    box(W, 0.3, 0.1, 0, 0.15, D / 2 - 0.2, K.wood, WOOD, { skip: 'z+ y- x- x+' });
-    box(W, 0.3, 0.1, 0, 0.15, -D / 2 + 0.2, K.wood, WOOD, { skip: 'z- y- x- x+' });
-  }
-  add({ kind: props ? 1 : 0, color: props ? '#a3683c' : '#e6dccb', su: W, sv: D, dens: 0.5, P: (u, v) => [(u - 0.5) * W, H, (v - 0.5) * D] });
-  // 천장 등 (넓은 판) — 물건까지 넣은 안에서는 갓등이 주인공이라 어둡게
-  for (let x = -6; x <= 6; x += 6) for (let z = -10; z <= 10; z += 5) box(1.6, 0.08, 0.5, x, H - 0.05, z, K.lamp, '#fffbe8', { skip: 'y+', dens: 0.3, glow: props ? 0.6 : 1 });
+  // 낮은 나무 띠
+  box(0.1, 0.3, D, -W / 2 + 0.2, 0.15, 0, K.wood, WOOD, { skip: 'x- y- z- z+' });
+  box(0.1, 0.3, D, W / 2 - 0.2, 0.15, 0, K.wood, WOOD, { skip: 'x+ y- z- z+' });
+  box(W, 0.3, 0.1, 0, 0.15, D / 2 - 0.2, K.wood, WOOD, { skip: 'z+ y- x- x+' });
+  box(W, 0.3, 0.1, 0, 0.15, -D / 2 + 0.2, K.wood, WOOD, { skip: 'z- y- x- x+' });
+  add({ kind: 1, color: '#a3683c', su: W, sv: D, dens: 0.5, P: (u, v) => [(u - 0.5) * W, H, (v - 0.5) * D] });
+  // 천장 등 (넓은 판) — 갓등이 주인공이라 어둡게
+  for (let x = -6; x <= 6; x += 6) for (let z = -10; z <= 10; z += 5) box(1.6, 0.08, 0.5, x, H - 0.05, z, K.lamp, '#fffbe8', { skip: 'y+', dens: 0.3, glow: 0.6 });
 
   // 무대
   const zb = -D / 2;
-  if (!props) {
-    box(12, 1.1, 3.2, 0, 0.55, zb + 1.7, K.wood, '#a8693b', { skip: 'y- y+ z-' });
-    box(12.4, 0.12, 3.4, 0, 1.12, zb + 1.7, K.wood, '#8a5530', { skip: 'z-' });
-    for (let i = 0; i < 24; i++) box(0.52, 5.6, 0.25, -6 + i * 0.52 + 0.26, 3.9, zb + 0.4 + (i % 2) * 0.12, K.cloth, i % 2 ? '#c2343c' : '#a82830', { skip: 'z-' });
-    box(12.6, 0.8, 0.5, 0, 6.9, zb + 0.5, K.cloth, '#9a2028', { skip: 'z-' });
-    return out;
-  }
-
-  /* ── 여기부터 '물건까지' ── */
+  thing();
   const TOP = 1.1, zf = zb + 3.6; // 무대 윗면 높이 · 앞끝
   box(12, TOP - 0.12, 3.4, 0, (TOP - 0.12) / 2, zb + 1.85, K.wood, '#b27443', { skip: 'y- y+ z-' });
   for (let i = 0; i < 30; i++) box(0.36, TOP - 0.36, 0.05, -5.8 + i * 0.4, (TOP - 0.36) / 2 + 0.16, zf - 0.03, K.wood, i % 3 ? '#ad6f3f' : '#bb7d4a', { skip: 'z- y-', dens: 0.8 }); // 무대 앞 세로 판자
@@ -94,6 +84,7 @@ export function gymParts(props) {
   // 위 가림천 (주름 + 물결 밑단)
   add({ kind: 2, color: '#a8222c', nu: 120, nv: 2, smooth: true, su: 11.6, sv: 1.05, dens: 1.5, P: (u, v) => { const x = (u - 0.5) * 11.6; return [x, 7.12 - (1 - v) * 1.05, zb + 1.3 + sin(x * 11) * 0.05 * (1.2 - v)]; } });
 
+  grp = 0;
   // 천장 나무 보 (눈에는 관전·구경 화면에서)
   for (const z of [-9.5, -3.2, 3.2, 9.5]) {
     box(W, 0.34, 0.3, 0, 7.75, z, K.wood, '#8f5a33', { skip: 'x- x+', dens: 0.5 });
@@ -102,6 +93,7 @@ export function gymParts(props) {
   }
   // 갓등: 노란 갓 + 줄 + 빛나는 전구판
   for (const x of [-4.1, 4.1]) for (const z of [-9.5, -3.2, 3.2, 9.5]) {
+    thing();
     const y = 5.35, prof = [[0.07, 0.62], [0.13, 0.56], [0.17, 0.4], [0.36, 0.3], [0.58, 0.12], [0.64, 0]];
     add({ kind: 3, color: '#e3b04a', nu: 24, nv: 5, smooth: true, su: 3, sv: 0.9, dens: 0.8, P: (u, v) => { const f = (1 - v) * 5, i = min(4, f | 0), k = f - i, a = u * 2 * PI, r = prof[i][0] + (prof[i + 1][0] - prof[i][0]) * k; return [x + cos(a) * r, y + prof[i][1] + (prof[i + 1][1] - prof[i][1]) * k, z - sin(a) * r]; } });
     add({ kind: 4, color: '#fff2c9', glow: 1.7, nu: 20, nv: 1, su: 1.1, sv: 0.6, dens: 0.3, P: (u, v) => { const a = u * 2 * PI, r = 0.57 * (1 - v); return [x + cos(a) * r, y + 0.07, z + sin(a) * r]; } });
@@ -110,6 +102,7 @@ export function gymParts(props) {
   // 늑목 (벽에 붙은 사다리): 벽 쪽을 등지고. side: 'l' 'r' 'b'(뒷벽)
   const place = (side, along, off) => (side === 'l' ? [-W / 2 + 0.15 + off, along] : side === 'r' ? [W / 2 - 0.15 - off, along] : [along, D / 2 - 0.15 - off]);
   const ladder = (side, c, bays) => {
+    thing();
     const bw = 1.05, h = 3.3, n = 11;
     for (let i = 0; i <= bays; i++) { const [x, z] = place(side, c + (i - bays / 2) * bw, 0.2); box(side === 'b' ? 0.13 : 0.26, h, side === 'b' ? 0.26 : 0.13, x, h / 2, z, K.wood, '#a5683a', { skip: 'y-' }); }
     for (let i = 0; i < bays; i++) for (let k = 0; k < n; k++) {
@@ -120,6 +113,7 @@ export function gymParts(props) {
   ladder('r', -12.4, 1); ladder('r', -5.4, 2); ladder('l', -7.6, 2); ladder('r', 6.5, 2); ladder('l', 9, 2); ladder('b', -5.6, 3); ladder('b', 5.6, 3);
   // 긴 의자
   const bench = (x, z, L, turn) => {
+    thing();
     const o = (w, h, d, a, y, b, c) => box(turn ? d : w, h, turn ? w : d, x + (turn ? b : a), y, z + (turn ? a : b), K.wood, c, { skip: y < 0.2 ? 'y-' : '' });
     o(L, 0.09, 0.42, 0, 0.45, 0, '#c1854f');
     for (const s of [-1, 1]) { o(0.1, 0.4, 0.34, s * (L / 2 - 0.35), 0.2, 0, '#a5683a'); }
@@ -127,12 +121,15 @@ export function gymParts(props) {
   };
   bench(W / 2 - 1.05, -9.2, 3.2, true); bench(-W / 2 + 1.5, -5.6, 3, true); bench(0, D / 2 - 1.1, 3.6, false);
   // 매트 더미
+  thing();
   ['#2f6fb8', '#3f9a5f', '#e2ac38', '#cf4038'].forEach((c, i) => box(2.0, 0.19, 1.45, -W / 2 + 1.55 + [0, 0.05, -0.04, 0.03][i], 0.1 + i * 0.2, -10.9 + [0, 0.05, -0.03, 0.02][i], K.cloth, c, { skip: i ? '' : 'y-', ry: [0, 0.03, -0.03, 0.05][i] }));
   // 문 (왼쪽 벽)
+  thing();
   box(0.12, 2.75, 1.5, -W / 2 + 0.2, 1.375, -13.1, K.wood, '#8f5a33', { skip: 'x- y-' });
   box(0.08, 2.5, 1.2, -W / 2 + 0.27, 1.25, -13.1, K.wood, '#c08a55', { skip: 'x- y-' });
   // 농구대: 둥근 나무판 + 테 + 그물. s = 어느 벽
   const hoop = (side, c, y) => {
+    thing();
     const M = (a, h, off) => { const [x, z] = place(side, c, off); return side === 'b' ? [x - a, h, z] : side === 'r' ? [x, h, z + a] : [x, h, z - a]; }; // a = 방 안에서 보아 오른쪽
     const sq = (q, w, h) => { const s = abs(sin(q)), k = abs(cos(q)), r = 1 / Math.pow((k / w) ** 5 + (s / h) ** 5, 0.2); return [cos(q) * r, sin(q) * r]; };
     add({ kind: 1, color: '#dcb88a', nu: 28, nv: 1, su: 2.0, sv: 1.4, P: (u, v) => { const [a, b] = sq(u * 2 * PI, 0.95, 0.68); return M(a * (1 - v), y + b * (1 - v), 0.32); } });

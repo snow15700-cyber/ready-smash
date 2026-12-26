@@ -131,6 +131,7 @@ export function makeTable(id) {
   const L = LOOK[id] || LOOK.blue;
   const root = new THREE.Group();
   root.name = 'table:' + (LOOK[id] ? id : 'blue');
+  root.userData.plain = true; // 색만 다른 기본 모양 (체육관에서 광택을 입힘, src/gym/build.js)
   const add = (geo, m, x, y, z, shadow = true) => {
     const mesh = new THREE.Mesh(geo, m);
     mesh.position.set(x, y, z);
