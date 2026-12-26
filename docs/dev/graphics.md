@@ -1,6 +1,6 @@
 # 🎨 가성비 그래픽 — 사양은 조금, 보기는 크게 (12/26 기획)
 
-> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 1·2단계 끝 — 새 체육관(⑤ 물건까지 + 그림자 아끼기) 실제 경기에 넣고 노트북 확인 후 사용자 확정(12/26), test.** **3단계 시작: 교실·빵집부터(12/26 사용자) — 목표 그림 기다리는 중(6장 프롬프트).** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
+> **상태: 방향 A+ '빛과 재질까지' 사용자 확정(12/26). 1·2단계 끝 — 새 체육관(⑤ 물건까지 + 그림자 아끼기) 실제 경기에 넣고 노트북 확인 후 사용자 확정(12/26), test.** **3단계: 교실·빵집 test, 사용자 테스트 전(5-4장). 나머지 7개는 대화마다 하나씩 동시에(7장).** '사용자 확정'이라고 적힌 것 말고는 모두 제안.
 > 같이 볼 것: `principles.md` 2장(그림체) · `optimization.md` 8·9번(그림자·렉 찾기 판) · `plaza/sky.md`(광장 분위기) · `arenas.md`
 
 ## 0. 한 줄 요약
@@ -46,7 +46,7 @@
 - **저절로 내려감**: 광장(낚시 포함)에서만 잼. 2초씩 세 번 연달아(6초, 가장 느린 몇 장은 빼고) 44fps 아래면 한 단계 내리고 그 브라우저에 기억. **저절로 올라가지는 않음** → ⚙️ 설정의 고사양(0)·저사양(4)으로 바꿈.
 - 경기 화면은 광장에서 정해진 단계를 따름. 내 집·마을은 이 단계를 안 씀(순서표 5번에서 연결).
 - **새 그래픽 원칙**: 거의 공짜인 색감·구운 그늘은 4단계까지 남겨 저사양도 예쁘게. 무거울 수 있는 가짜 반사·순간 효과는 3단계부터 끔. 0단계에서 잰 숫자에 따라 끄는 단계는 바꿀 수 있음.
-- 체육관의 결·반사는 재질을 새로 만들지 않고 값 하나로 끄므로(`src/gym/build.js` `uTex`·`uGloss`) 경기 도중 단계가 바뀌어도 멈칫하지 않음.
+- 체육관의 결·반사는 재질을 새로 만들지 않고 값 하나로 끄므로(`src/look/build.js` `uTex`·`uGloss`) 경기 도중 단계가 바뀌어도 멈칫하지 않음.
 - **잴 때·비교할 때**: 지금 단계 그대로 한 번, ⚙️ 고사양으로 한 번. `?lite=0~4`로 고정해 볼 수도 있음(`?lite=0`은 기억된 단계도 지움). 지금 단계는 ⚙️ 설정과 `?fps=1` 복사 글에 나옴.
 
 ## 3. 우선순위
@@ -148,8 +148,7 @@
 ### 5-2. 체육관 — ✅ 사용자 확정 (12/26 '이대로 확정')
 목표 그림 = `ref/graphics/gym-goal.jpg`(사용자가 12/26에 뽑음). 고를 때 본 그림 = `gym-1.jpg`~`gym-5.jpg`.
 - **모습**: 무대 틀·주름 커튼·묶은 커튼·갓등·천장 보·늑목·긴 의자·매트·농구대·문. 방 크기·무대·탁구대 자리는 예전 그대로.
-- **파일 `src/gym/`**: `parts.js` 모양 목록(굽기·화면이 같이 씀) · `build.js` 재질·반사·탁구대 광택 · `light.webp` 구운 그늘 · `grain.webp` 결. 끼우는 곳 = `scene.js` `gymArena()`(빛·색감 값도 여기).
-- **그늘 굽기** `node scripts/gym-bake.mjs`(약 3분) → `light.webp`: 등 빛이 벽·바닥·커튼에 튕기는 것까지 계산. ⚠️ `parts.js`의 모양·색·순서를 바꾸면 꼭 다시. 결 그림 = `python3 scripts/gym-grain.py`.
+- **파일**: 모양 = `src/look/rooms/gym/parts.js`, 그늘 = 같은 폴더 `light.webp`, 나머지는 공용 도구(5-3장). 빛·색감 값 = `scene.js` `gymArena()`.
 - **반사** = 방 안을 처음 한 번만 찍은 작은 그림을 방 상자에 맞춰 비춤. 선수·공은 안 비침. 그림이 오기 전엔 고른 밝기로 보임.
 - **그림자**: 움직이는 것(선수·공)만 매 프레임. 탁구대 그늘은 바닥에 구워 둠 → 모양이 다른 탁구대(오락실 게임기 등)도 바닥 그늘은 기본 탁구대 모양.
 - **색감**: 공·잔상은 뺌(`toneMapped = false`). 광장 ↔ 경기 물결 동안은 두 색감을 섞음(`plazaGrade.js` `mixGrade`, `plazaBubble.js` `mixEnv`). 컷신 무대는 색감 없음. 다른 경기장에 색감을 넣으려면 그 배경이 `grade: { amt, exposure, vig, shade, high }`를 돌려주면 됨.
@@ -161,6 +160,28 @@
   - 남은 끊김은 경기 밖(**새 광장에서 잰 것**, 지금 광장은 안 잼): 경기 시작 물결 80ms 1번(예전 95ms) · 김제빵 탁구대를 누른 순간 226ms·209ms(까닭 아직 모름) · 걸어가는 동안 263ms(연말 모닥불 `xmas/cozy.js`의 셰이더 1개를 그 자리에서 만듦). 첫 준비 때만 생기는지는 한 판 더 재야 앎.
 - 남은 일: 고급·전설 탁구대 바닥 그늘을 모양에 맞추기(티 나면).
 
+### 5-3. 공용 도구 `src/look/` (체육관 방식을 모든 경기장이 같이 씀)
+- **`kit.js`** 모양 도구(상자·막대·돌려 만든 것·둥근 덩어리·벽 기준으로 놓기 `onWall`·옮기고 돌리기 `at`). **`floors.js`** 바닥 무늬. **`build.js`** 재질·반사·탁구대 광택(`roomLook`). **`grain.webp`** 결(나무·천·흙벽, `scripts/look-grain.py`).
+- **경기장마다** `src/look/rooms/<id>/parts.js`(모양 목록 + `room` 값) + `light.webp`(구운 그늘). 본보기 = `rooms/classroom/`(창으로 해가 드는 방), 배경 파일 `src/arena-classroom.js`.
+  - `room` 값: 크기 `W·D·H` · 바닥 `floor`·`floorTint`(굽기용 바닥색)·`floorGloss` · `bright`(전체 밝기) · `sun`(해 방향·세기 1~2쯤·흐림) · `sky(y)`(바깥: 하늘빛) · `table: false`(탁구대 그늘 빼기) · `reflect: false`(반사 끔). **첫 조각은 꼭 바닥**(원점 가운데 W×D).
+  - 빛을 안 막아야 하는 것(등 앞의 형광등 관) = `ghost: true`(안 쓰면 벽에 하얀 점이 튐). 빛나는 것 = `glow`(방을 비추는 세기)·`view`(눈에 보이는 밝기, 창은 1쯤). 옆으로 비추면 `emit: true`. 창 = `K.view` + `pane: true`, 그 벽 조각에 `holes`(햇빛이 지나갈 자리).
+- **배경 파일이 돌려줄 것**: `look: true`(탁구대 광택·탁구대 그림자 끔) · `grade`(색감) · `walls`(걸을 수 있는 범위, 꼭 적기) · 관중 줄이 물건과 겹치면 `crowd`. 글씨 판·움직이는 것만 three로 따로 넣음.
+- **굽기** `node scripts/look-bake.mjs <id> 0.05`(미리보기, 1~2분, 오돌토돌함) → 마지막에 `0.6`. 컴퓨터를 다 쓰니 하나씩.
+- **바깥 경기장(출근길·소풍길·해변·눈 오는 밤)**: 탁구대 둘레 땅과 가까운 물건만 새 도구로 굽고, 먼 산·건물·바다·차·동물은 지금 코드를 그대로 두고 색감만 맞춤(이음매가 안 보이게).
+- **여러 대화가 동시에 할 때 규칙**
+  1. 내 경기장 파일만 고침: `src/look/rooms/<id>/`, `src/arena-<id>.js`(출근길은 `arenas.js`의 `buildCommute`를 `arena-commute.js`로 옮겨서), `ref/graphics/<id>-*.jpg`, 상점 그림 `public/arenas/<id>.jpg`.
+  2. 공용 파일(`kit.js`·`build.js`·`floors.js`·`look-bake.mjs`)은 **더하기만**. 있던 것의 결과가 바뀌면 다른 방의 그늘이 어긋남. 더했으면 체육관도 한 번 찍어 확인.
+  3. 문서는 `docs/dev/graphics/<id>.md`에 새로 적음(이 파일·`status.md`는 안 고침 → 서로 안 부딪힘).
+  4. 올리기 전에 `git fetch origin test && git merge origin/test`, 그다음 `git push origin HEAD:test`. 강제 push 금지.
+  5. 목표 그림이 없으면 만들지 말고 6장 프롬프트를 안내.
+
+### 5-4. 교실·빵집 — test(12/26), 사용자 테스트 전
+목표 그림 = `ref/graphics/classroom-goal.jpg`·`bakery-goal.jpg`(사용자가 12/26에 뽑음). 방 크기·탁구대 자리·한글 글씨는 예전 그대로.
+- **교실**: 오른쪽 큰 창으로 든 햇빛이 바닥에 창 모양으로(구움), 나무 창틀·커튼·화분, 교단·교탁·나무 장·책장·지구본·빗자루, 책상은 양옆 벽을 따라 10개(예전 네 구석 24개). 예전 교사 책상·라디에이터는 그림에 없어 뺌.
+- **빵집**: 벽돌 화덕(불빛도 구움, 불꽃만 움직임)·빵 바구니 선반·작업대·구리 냄비·빵 진열 선반·창가 탁자 4개·진열장, 나무 천장과 초록 갓등. 바닥 = 타일 바둑판. 예전 화덕 앞 진짜 불빛(PointLight)은 구운 불빛으로 바꿔 뺌.
+- 확인: 김제빵 경기(보통·가장 가벼운 단계)로 오류 없음, 배경만 그리기 교실 34번·빵집 57번, 그늘 그림 약 200·270KB. 진짜 노트북 부드러움은 아직 안 잼. 만든 결과 = `ref/graphics/classroom-done.jpg`·`bakery-done.jpg`.
+- 커튼은 이제 안 흔들림(구운 그늘이 붙어 있어서).
+
 ## 6. 목표 그림 프롬프트 (`docs/dev/ref/graphics/`에)
 ### 체육관
 체육관 경기 화면 **`ref/graphics/gym-now.jpg`** 를 같이 붙이고:
@@ -171,6 +192,32 @@
 
 ### 빵집 — `ref/graphics/bakery-now.jpg`를 같이 붙이고 (뽑은 그림은 `bakery-goal.jpg`로)
 > In the same composition, room layout and rounded low-poly toy style as the attached image, a cozy small-town bakery with a blue table tennis table in the center, round red-brick wood-fired oven with a gently glowing fire on the far wall, blank chalkboard menu in a wooden frame, tall wooden shelves full of rounded golden breads on the left wall, small cafe tables and windows with potted plants on the right wall, dark wooden ceiling beams, dark green pendant lamps casting warm pools of light, warm orange oven light spilling onto the floor, soft baked ambient occlusion in corners, under the shelves and under the table, realistic glazed ceramic checkerboard floor tiles in cream and warm brown with thin grout lines and long blurry reflections of the lamps and oven, realistic fine wood grain on the shelves, beams and wall panels, rough handmade brick texture, subtly textured cream plaster walls, crusty matte bread surfaces, a few cozy props such as linen flour sacks, wicker baskets and copper pans, subtle satin sheen on the blue table, warm highlights and slightly cool shadows, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 교육장 — `ref/graphics/training-now.jpg`를 같이 붙이고 (뽑은 그림은 `training-goal.jpg`로)
+> In the same composition, room layout and rounded low-poly toy style as the attached image, a cozy modern corporate training room with a blue table tennis table in the center, large dark navy blank presentation screen on the far wall, rows of white desks with rounded blue office chairs, closed laptops, books and paper cups on both sides, bright windows with half-open white blinds on the right wall casting soft striped sunlight onto the floor, square ceiling light panels glowing softly, light wood slat accent panels beside the screen, soft baked ambient occlusion in corners, under the desks and under the table, realistic short-pile carpet tile texture in cool blue-gray with subtle weave, soft fabric texture on the chairs, subtly textured warm white walls, a few cozy props such as potted plants, a small lectern, a whiteboard and a snack table, warm highlights and slightly cool shadows, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 지하 주차장 — `ref/graphics/parking-now.jpg`를 같이 붙이고 (뽑은 그림은 `parking-goal.jpg`로)
+> In the same composition, room layout and rounded low-poly toy style as the attached image, a clean and surprisingly cozy underground parking garage with a blue table tennis table in the center, glossy green epoxy floor with slightly worn yellow parking lines and long blurry reflections of the ceiling lights, thick rounded concrete pillars with colored bands and yellow-black striped bumpers, small rounded toy cars parked on both sides, a bright exit ramp with soft daylight coming in at the far end, long fluorescent ceiling lights making clear pools of light, red pipes and silver ducts on the ceiling, soft baked ambient occlusion around the pillars, under the cars and under the table, realistic smooth concrete texture with faint formwork lines, satin car paint, a few cozy props such as traffic cones, a round convex mirror and a fire extinguisher box, warm light near the ramp and cool shadows, not dark, well lit, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 퇴근길 — `ref/graphics/evening-now.jpg`를 같이 붙이고 (뽑은 그림은 `evening-goal.jpg`로)
+> In the same composition, room layout and rounded low-poly toy style as the attached image, a cozy office lounge used as a company table tennis room at golden sunset with a blue table tennis table in the center, floor-to-ceiling windows with slim dark frames on the left wall, outside a street with yellow ginkgo trees and softly blurred buildings with lit windows, strong warm orange sunset light pouring in and drawing long window-frame shadows across the floor, warm wooden floor planks with realistic fine grain and long blurry golden reflections, blank whiteboard and round wall clock on the far wall, soft baked ambient occlusion in corners and under the table, subtly textured warm walls, a small round side table with a tiny hamster in a teacup and a small parrot on a wooden perch near the window, a few cozy props such as a fabric sofa, a bookshelf, a water cooler and a big potted plant, warm golden highlights and soft purple-blue shadows, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 출근길 — `ref/graphics/commute-now.jpg`를 같이 붙이고 (뽑은 그림은 `commute-goal.jpg`로)
+> In the same composition, layout and rounded low-poly toy style as the attached image, a rainy early morning city sidewalk with a blue table tennis table in the center, wide wet stone pavement with realistic smooth granite texture, thin joints, small shallow puddles and long blurry reflections of street lamps and car headlights, a four-lane wet asphalt road on the left with small rounded toy cars, tall rounded office buildings fading into soft morning mist with some warm lit windows, glowing street lamps, a traffic light, soft baked ambient occlusion under the table and along the curb, a wooden bench with a sleeping orange tabby cat and a corgi sitting beside it, a few cozy props such as a bus stop shelter, street trees in planters, a small coffee cart and an umbrella stand, fine light rain, fresh cool blue-gray mood with warm light accents, bright enough and not gloomy, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 소풍길 — `ref/graphics/picnic-now.jpg`를 같이 붙이고 (뽑은 그림은 `picnic-goal.jpg`로)
+> In the same composition, layout and rounded low-poly toy style as the attached image, a sunny spring riverside meadow with a blue table tennis table in the center, soft short grass with realistic fine velvety miniature-lawn texture and small rounded wildflowers, a calm clear blue river with a sandy bank on the left, a small country road on the right, rounded trees casting soft dappled shade on the grass, soft layered snow-capped mountains in light haze, colorful fabric bunting flags between wooden poles, a red checkered cloth picnic blanket with visible fabric weave, wicker basket and lunch boxes, a small rabbit and a turtle on the blanket, soft baked ambient occlusion under the table, the trees and the blanket, a few cozy props such as a wooden fence, smooth river stones and a small rowboat, warm sunlight and slightly cool shadows, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 해변 — `ref/graphics/beach-now.jpg`를 같이 붙이고 (뽑은 그림은 `beach-goal.jpg`로)
+> In the same composition, layout and rounded low-poly toy style as the attached image, a sunny summer beach with a blue table tennis table in the center, realistic fine sand texture with gentle wind ripples and a few footprints, darker wet sand with soft reflections near the water, clear turquoise shallow sea with soft white foam on the left, red and white fabric parasols casting soft round shade, wooden deck chairs with striped fabric, a colorful beach ball, a sandcastle with a bucket, rounded palm trees casting long feathered shadows on the right, a small red lifeguard tower in the distance, soft baked ambient occlusion under the table, chairs and parasols, a few cozy props such as a surfboard, seashells, a cooler box and a wooden boardwalk, puffy soft clouds, bright warm sunlight and slightly cool turquoise shadows, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+### 눈 오는 밤 — `ref/graphics/snow-now.jpg`를 같이 붙이고 (뽑은 그림은 `snow-goal.jpg`로)
+> In the same composition, layout and rounded low-poly toy style as the attached image, a magical snowy night in a small European village street with a blue table tennis table in the center, wet dark cobblestone road with realistic stone texture and long warm blurry reflections of lamps and shop windows, cozy brick shops with striped awnings and glowing windows on the right, thick soft sparkling snow with subtle fine texture on the ground, roofs and awnings, snow-covered pine trees and round trees wrapped in warm string lights, a big decorated Christmas tree with a glowing star at the end of the street, black iron street lamps with warm pools of light on snow and stone, deep blue night sky with a crescent moon, stars and a soft teal aurora, soft baked ambient occlusion under the table and along the buildings, a few cozy props such as a snowman, wooden crates and a small bench, gentle falling snow, warm golden light against cool blue shadows, bright enough to see every object clearly, subtle satin sheen on the blue table, looks like a macro photo of a beautifully crafted handmade miniature, keep all object shapes simple and rounded, clean and bright, high contrast white ball clearly visible, 16:9, no text, no people, no logo
+
+## 7. 나머지 경기장을 여러 대화에서 동시에 (12/26 사용자)
+경기장 하나 = 새 대화 하나. **6장 프롬프트로 목표 그림을 먼저 뽑아** 새 대화에 붙이고 아래 글을 보냄(괄호만 바꿈: 교육장 `training` · 지하 주차장 `parking` · 퇴근길 `evening` · 출근길 `commute` · 소풍길 `picnic` · 해변 `beach` · 눈 오는 밤 `snow`).
+> `test` 브랜치의 docs/dev/graphics.md 5-3장(공용 도구와 동시에 작업할 때 규칙)을 읽고, (교육장 `training`) 경기장을 새 그래픽으로 만들어 줘. 붙인 그림이 목표 그림이야. 체육관·교실·빵집과 같은 방식으로 하고, 다른 경기장 작업이 동시에 진행 중이니 규칙을 꼭 지켜 줘. 다 되면 목표 그림과 나란히 보여 주고 test까지만 올려 줘.
+- 사이버펑크 옥상은 아직 상점에 없는 시안이라 뺌.
 
 ## 안 하기로 한 것 (제안, 까닭)
 - 진짜 구석 그늘(SSAO) — 노트북에 무거움(11/29 사용자 확인).

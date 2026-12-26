@@ -16,7 +16,9 @@ import { bakeArena } from './arena-bake.js';
 import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
-import { dressTable, gymLook, gymShared } from './gym/build.js';
+import { dressTable, roomLook, tableU } from './look/build.js';
+import { room as gymRoom } from './look/rooms/gym/parts.js';
+import gymLight from './look/rooms/gym/light.webp';
 import { warmPlaza } from './plazaWarm.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
@@ -246,7 +248,7 @@ export function createWorld(canvas) {
     if (id === arenaId) { if (pending) { disposeArena(pending.a.root); pending = null; } return; }
     if (pending) { if (pending.id === id) return; disposeArena(pending.a.root); pending = null; }
     if (id !== 'gym' && !arenaMod) { loadArenas(); return; }
-    const next = id === 'gym' ? null : arenaMod.buildArena(id);
+    const next = id === 'gym' ? null : arenaMod.buildArena(id, { renderer });
     if (id !== 'gym' && !next) { if (arenaId) { wantArena = arenaId; return; } id = 'gym'; wantArena = id; }
     const a = next || gymArena(renderer);
     // 새 배경의 그림 준비(셰이더 컴파일)를 화면을 멈추지 않고 먼저 끝낸 뒤 바꿔 끼운다
@@ -263,7 +265,7 @@ export function createWorld(canvas) {
     if (arena) { scene.remove(arena.root); disposeArena(arena.root); }
     arena = next;
     arenaId = id;
-    tableInGym();
+    tableInLook();
     arena.root.visible = !plazaOn;
     scene.add(arena.root);
     crowd.setRows(arena.crowd); // 관중 줄 위치 (배경 물건과 안 겹치게, 없으면 기본)
@@ -322,7 +324,7 @@ export function createWorld(canvas) {
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;
     if (table) table.visible = !on;
-    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); gymU.uDim.value = 1; }
+    if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); tableU.uDim.value = 1; }
     if (on || arena) applyEnv(on ? plaza : arena);
   }
   // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
@@ -421,7 +423,6 @@ export function createWorld(canvas) {
     };
     return Promise.all([run(), tex]).then(() => true);
   }
-  const gymU = gymShared(renderer); // 체육관 그늘·결·반사 그림 (탁구대 광택과 같이 씀)
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
   function setTable(id) {
@@ -434,14 +435,14 @@ export function createWorld(canvas) {
     }
     table = makeTable(id); table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
-    if (table.userData.plain) dressTable(table, gymU);
-    tableInGym();
+    if (table.userData.plain) dressTable(table);
+    tableInLook();
     scene.add(table);
   }
-  // 체육관에서는 탁구대 그늘이 바닥에 구워져 있어 탁구대는 그림자를 안 그림 (움직이는 선수·공만 — 그림자 아끼기). 다른 배경은 그대로
-  function tableInGym() {
-    const on = !!arena?.gym;
-    gymU.uOn.value = on ? 1 : 0;
+  // 새 그래픽 방(arena.look)에서는 탁구대 그늘이 바닥에 구워져 있어 탁구대는 그림자를 안 그림 (움직이는 선수·공만 — 그림자 아끼기). 다른 배경은 그대로
+  function tableInLook() {
+    const on = !!arena?.look;
+    tableU.uOn.value = on ? 1 : 0;
     table?.traverse((o) => { if (!o.isMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = !on && o.userData.cast0; });
   }
   setTable(null);
@@ -937,7 +938,7 @@ export function createWorld(canvas) {
       else if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
       else { if (!plaza?.root.visible) world.gradeArena(); renderer.render(scene, camera); clearGrade(); } // 물결 중(광장도 보임)에는 plazaBubble.js가 두 색감을 섞음
     },
-    gradeArena() { if (arena?.grade && arena.root.visible) setGrade(renderer, arena.grade); }, // 이번 그리기에 배경 색감 켜기 (색감이 있는 배경 = 체육관만)
+    gradeArena() { if (arena?.grade && arena.root.visible) setGrade(renderer, arena.grade); }, // 이번 그리기에 배경 색감 켜기 (색감 grade가 있는 배경만)
     setArena,
     warmArena,
     warmObjects,
@@ -971,15 +972,17 @@ export function createWorld(canvas) {
 
 const canvasTex = (w, h, draw) => baseCanvasTex(w, h, draw, 8);
 
-// 기본 배경: 체육관·강당 (배경 하나처럼 { root, sky, fog, far, light, grade }). 모양·그늘 = src/gym/, docs/dev/graphics.md 5-2장
+// 기본 배경: 체육관·강당 (배경 하나처럼 { root, sky, fog, far, light, grade }). 모양·그늘 = src/look/rooms/gym/, docs/dev/graphics.md 5-2장
 function gymArena(renderer) {
-  const { root, u } = gymLook(renderer, bannerTex());
+  const { root } = roomLook(renderer, gymRoom, gymLight);
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(3.29, 0.517), new THREE.MeshBasicMaterial({ map: bannerTex(), color: '#d8d0c4' }));
+  ban.position.set(0, 7.4, -gymRoom.D / 2 + 1.51); root.add(ban);
   return {
-    root, gym: true, sky: '#efe3cc', fog: [24, 90], far: 80,
+    root, look: true, sky: '#efe3cc', fog: [24, 90], far: 80,
     walls: { x0: -8, x1: 8, z0: -8, z1: 8 }, // 걸을 수 있는 범위 (한 덩어리라 재지 않고 적어 둠, 옛 체육관과 같음)
     light: { hemi: ['#fff6e8', '#c08a5c', 2.0], sun: ['#ffedd0', 1.9, [-1.6, 9, 1.8]], radius: 5 }, // 선수·공에 닿는 빛: 위에서 따뜻하게, 아래에서 마루 빛
     grade: { amt: 0.72, exposure: 1.02, vig: 0.22, shade: '#eef0fb', high: '#fff9ee' }, // 색감: 밝은 곳 따뜻하게 · 그늘 살짝 차갑게
-    setFocus(k) { u.uDim.value = Math.pow(1 - FOCUS_DARK * k, 2.2); },
+    setFocus(k) { tableU.uDim.value = Math.pow(1 - FOCUS_DARK * k, 2.2); },
   };
 }
 
