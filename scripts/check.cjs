@@ -2344,6 +2344,59 @@ async function sqlCheck() {
     must(psql(DB, `select public.pingpong__item_lock('body_npc_late');`).trim() === 'ach', '159: 단골 옷을 관리자가 팔 수 있어요');
     psql(DB, `delete from public.pingpong_players where id = '${id8}';`);
   }
+  // 165 🎣 낚시 아이템 해금 → 구매: 조건 전엔 locked · 마릿수(잡동사니 빼고)·Perfect 연속(등급마다 자름)·업적·3막 귀항 · 뽑기에 안 나옴
+  {
+    const S = json(`public.pingpong_signup('점검낚시템', '1234')`), t = `'${S.token}'`;
+    const id = psql(DB, `select id from public.pingpong_players where nick = '점검낚시템';`).trim();
+    const set = (sql) => psql(DB, `update public.pingpong_players set ${sql} where id = '${id}';`);
+    const buy = (item, pay = 'coins') => json(`public.pingpong_buy(${t}, '${item}', '${pay}')`), gear = () => json(`public.pingpong_shop(${t})`).gear;
+    const cast = (kind, item, grade) => set(`fish_cast = jsonb_build_object('id', 'c165', 'kind', '${kind}', 'item', '${item}', 'grade', '${grade}', 'cm', 30.0, 's', 30.0, 'at', extract(epoch from clock_timestamp()) - 40)`);
+    const fin = (combo, ok = true) => json(`public.pingpong_fish_finish_c(${t}, 'c165', ${ok}, true, 1, ${combo})`);
+    set(`coins = 100000, pieces = 5000, free_pulls = 0`);
+    for (const f of ['pingpong__gear_prog(gen_random_uuid())', `pingpong__gear_open(gen_random_uuid(), 'rod_guitar')`, `pingpong_gear_unlock`]) {
+      let blocked = true; try { q(f.includes('(') ? `select public.${f};` : `select count(*) from public.${f};`); blocked = false; } catch { /* 막힘 */ }
+      must(blocked, '165: 브라우저가 직접 불러요: ' + f);
+    }
+    must(psql(DB, `select count(*) from public.pingpong_items i join public.pingpong_gear_unlock u on u.item_id = i.id where i.pool = 'fish' and i.on_sale;`).trim() === '18', '165: 낚시 아이템이 18개가 아니에요');
+    must(psql(DB, `select count(*) from public.pingpong_gear_unlock u where kind = 'ach' and not exists (select 1 from public.pingpong_ach a where a.id = u.ach_id);`).trim() === '0', '165: 없는 업적으로 해금돼요');
+    const g0 = gear();
+    must(g0 && g0.fish === 0 && g0.combo === 0 && g0.home3 === 0 && g0.ach.length === 0, '165: 새 사람의 진행이 0이 아니에요: ' + JSON.stringify(g0));
+    const all = psql(DB, `select item_id from public.pingpong_gear_unlock order by 1;`).split('\n').filter(Boolean);
+    const early = all.filter((x) => buy(x).status !== 'locked' || buy(x, 'pieces').status !== 'locked');
+    must(!early.length && json(`public.pingpong_me(${t})`).player.coins === 100000, '165: 해금 전인데 사져요: ' + early);
+    must(json(`public.pingpong_equip(${t}, 'rod', 'rod_guitar')`).status === 'not_owned', '165: 안 산 낚싯대를 장착해요');
+    // 마릿수: 29마리 + 잡동사니 → 아직 · 30마리째에 당근 · 연속 기록은 큰 것만 남고 등급에서 자름
+    psql(DB, `insert into public.pingpong_fish_dex(player_id, fish_id, n, best) values ('${id}', 'mackerel', 29, 30);`);
+    cast('junk', 'boot', 'common'); const j = fin(99);
+    must(j.status === 'ok' && j.gear.fish === 29 && j.gear.combo === 0 && buy('bob_carrot').status === 'locked', '165: 잡동사니를 세요: ' + JSON.stringify(j).slice(0, 400));
+    cast('fish', 'mackerel', 'common'); const c1 = fin(14);
+    must(c1.status === 'ok' && c1.gear.fish === 30 && c1.gear.combo === 14 && buy('rod_guitar').status === 'locked', '165: 마릿수·연속 기록이 이상해요: ' + JSON.stringify(c1).slice(0, 400));
+    const b1 = buy('bob_carrot');
+    must(b1.status === 'ok' && buy('bob_carrot').status === 'owned' && gear().fish === 30, '165: 해금했는데 못 사요: ' + JSON.stringify(b1).slice(0, 200));
+    cast('fish', 'mackerel', 'common'); must(fin(500).gear.combo === 15, '165: 일반 물고기 연속이 15에서 안 잘려요');
+    cast('fish', 'mackerel', 'common'); must(fin(3).gear.combo === 15 && buy('rod_guitar').status === 'locked', '165: 낮은 기록이 최고 기록을 덮거나, 15연속인데 일렉기타가 열려요');
+    cast('fish', 'seabream', 'rare'); must(fin(24).gear.combo === 24 && buy('rod_guitar').status === 'locked', '165: 24연속인데 일렉기타가 열려요');
+    cast('fish', 'seabream', 'rare'); must(fin(25).gear.combo === 25, '165: 희귀 물고기 25연속이 안 적혀요');
+    const b2 = buy('rod_guitar', 'pieces');
+    must(b2.status === 'ok' && b2.player.pieces === 4500, '165: 일렉기타 조각 값이 500이 아니에요: ' + JSON.stringify(b2).slice(0, 200));
+    must(json(`public.pingpong_equip(${t}, 'rod', 'rod_guitar')`).status === 'ok' && json(`public.pingpong_equip(${t}, 'bob', 'bob_carrot')`).status === 'ok', '165: 산 낚시 아이템을 못 장착해요');
+    const eq = json(`public.pingpong_me(${t})`).player.equip;
+    must(eq.rod === 'rod_guitar' && eq.bob === 'bob_carrot', '165: 장착이 저장 안 돼요: ' + JSON.stringify(eq));
+    // 업적 · 3막 귀항 5번 (4번이면 아직, 안 돌아온 배는 안 셈)
+    psql(DB, `insert into public.pingpong_ach_got(player_id, ach_id) values ('${id}', 'fish_legend') on conflict do nothing;`);
+    must(gear().ach.join() === 'fish_legend' && buy('bob_octo').status === 'ok' && buy('rod_coral').status === 'locked', '165: 업적 해금이 이상해요');
+    const boat = (home) => psql(DB, `with v as (insert into public.pingpong_bf_voyages(id) values (gen_random_uuid()) returning id) insert into public.pingpong_bf_catches(voyage_id, player_id, act, cm, home_at) select id, '${id}', 3, 9000, ${home ? 'now()' : 'null'} from v;`);
+    for (let i = 0; i < 4; i++) boat(true); boat(false);
+    must(gear().home3 === 4 && buy('rod_whale').status === 'locked', '165: 3막 귀항 4번인데 핑퐁 고래가 열려요: ' + JSON.stringify(gear()));
+    boat(true); const b3 = buy('rod_whale');
+    must(b3.status === 'ok', '165: 3막 귀항 5번인데 핑퐁 고래를 못 사요: ' + JSON.stringify(b3).slice(0, 200));
+    // 뽑기: 낚시 통은 없음 · 낚시 신화는 안 나옴 · 낚시 신화를 가져도 신화 확률 2% 그대로(131의 0.5%는 다른 신화만)
+    must(json(`public.pingpong_gacha(${t}, 'fish', 1)`).status === 'bad', '165: 낚시 뽑기가 돼요');
+    set(`coins = 1000000`);
+    const n = +psql(DB, `select count(*) from generate_series(1, 200) s, lateral json_array_elements(public.pingpong_gacha(${t}, 'char', 10)->'results') r where r->>'item' in (select id from public.pingpong_items where pool = 'fish') or r->>'id' in (select id from public.pingpong_items where pool = 'fish');`);
+    must(n === 0, '165: 뽑기에서 낚시 아이템이 나와요');
+    psql(DB, `delete from public.pingpong_players where id = '${id}';`);
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

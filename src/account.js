@@ -8,6 +8,7 @@ import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
 import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
 import { setSaleOff } from './items.js';
+import { GEAR, gearState } from './games/fishing/gear.js'; // 🎣 낚시 아이템 해금 (165)
 
 let localSrvLoad = null;
 const getLocalServer = () => (localSrvLoad ||= import('./localServer.js').then((m) => m.localServer).catch((e) => { localSrvLoad = null; throw e; }));
@@ -51,7 +52,7 @@ async function call(fn, args) {
 const EMPTY_STATS = { wins_1v1: 0, losses_1v1: 0, wins_2v2: 0, losses_2v2: 0, best_rally: 0, coins: 0, win_streak: 0, pieces: 0, equip: {}, title: null };
 function setUser(player, token) {
   account.player = { ...EMPTY_STATS, ...player };
-  account.shop = null;
+  account.shop = null; account.gearProg = null;
   account.outfitSets = null;
   account.home = null;
   account.npc = null;
@@ -135,7 +136,7 @@ function clearLogin() {
   account.loggedIn = false; account.chat = null;
   account.player = null;
   account.myRanks = null;
-  account.shop = null;
+  account.shop = null; account.gearProg = null;
   account.npc = null;
   account.ach = null;
   account.missions = null;
@@ -387,7 +388,8 @@ account.shop = null;
 function takeShop(r) {
   if (r.status !== 'ok') return r;
   account.player = { ...EMPTY_STATS, ...r.player };
-  account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0 };
+  account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0, gear: r.gear || null }; // gear = 🎣 낚시 아이템 해금 진행 (165, 그 전 서버면 null)
+  if (r.gear) account.gearProg = r.gear;
   setSaleOff(r.off); // 🏷️ 관리자 판매 중지 목록 (98)
   return r;
 }
@@ -701,11 +703,13 @@ export async function fishCast(x, aim, power, rain, z, alive = () => true) {
 }
 // 잡았다/놓쳤다. 결과 { status, caught, coins, bonus, capped, first, rec, best, big, pieces, new: [{id, coins}], player }
 // q = 품질 별 0~3 (41_fish_quality.sql). 41을 아직 안 돌린 서버면 별 없이 한 번 더 (가방엔 ★로)
-export async function fishFinish(castId, ok, perfect, q = null) {
+// combo = 그 한 마리의 줄다리기에서 Perfect 최고 연속 (165_fish_gear.sql — 일렉기타 해금). 결과의 opened = 이번에 새로 살 수 있게 된 낚싯대·찌
+export async function fishFinish(castId, ok, perfect, q = null, combo = 0) {
   if (!account.loggedIn || !castId) return { status: 'guest' };
   // _ws = 가방이 꽉 차 저절로 팔리면 도매가로 (153). 153 전 서버엔 없어서 오류 → 옛 것으로(시세로 팔림)
   const args = { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect, ...(q == null ? {} : { p_q: q }) };
-  let r = await call('pingpong_fish_finish_ws', args);
+  let r = await call('pingpong_fish_finish_c', { ...args, p_combo: Math.max(0, combo | 0) });
+  if (r.status === 'error' && ONLINE) r = await call('pingpong_fish_finish_ws', args); // 165 전 서버
   if (r.status === 'error' && ONLINE) r = await call('pingpong_fish_finish', args);
   // 그래도 연결 오류면 잠깐 뒤 한 번 더. 'no_cast'면 앞의 것이 사실 서버에 닿았던 것 → 가방만 다시 받고 'unsure'
   if (r.status === 'error' && ONLINE) {
@@ -717,6 +721,12 @@ export async function fishFinish(castId, ok, perfect, q = null) {
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   // 낚은 전설 탁구채: 서버는 옷장(pingpong_inventory)에 넣었지만 이 브라우저가 들고 있던 옷장 목록(account.shop)엔 없음 → 바로 더함
   if (r.status === 'ok' && r.caught && r.cast?.kind === 'paddle' && !r.pieces) account.shop?.owned.add(r.cast.item);
+  if (r.gear) { // 🎣 전 진행을 모르면(이번에 처음 낚음) 알림 없이 기억만
+    const was = account.gearProg;
+    r.opened = was ? GEAR.filter((g) => gearState(g, r.gear).open && !gearState(g, was).open) : [];
+    account.gearProg = r.gear;
+    if (account.shop) account.shop.gear = r.gear;
+  }
   setFishDay(r);
   if (r.status === 'ok' && r.new?.length && account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
   if (r.status === 'ok' && r.caught) npcSync('angler'); // 🧭 (161)

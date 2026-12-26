@@ -10,7 +10,7 @@ let days = 14;
 export const SRC_NAME = {
   sql: 'SQL 직접 고침',
   gacha: '뽑기', buy: '아이템 사기', plaza_buy: '광장 음식·물건 사기', home_buy: '🏢 집 사기·이사', furn_buy: '🛋️ 가구 사기',
-  fish_sell: '물고기 판매', fish_finish: '낚시', fish_cast: '낚시 던지기', fish_swap: '낚시 가방 바꾸기',
+  fish_sell: '물고기 판매', fish_finish: '낚시', fish_finish_ws: '낚시', fish_finish_c: '낚시', fish_cast: '낚시 던지기', fish_swap: '낚시 가방 바꾸기',
   match_result: '경기', finish_match: '경기 끝', match_finish: '경기 끝', record_match: '경기 기록', record_rally: '랠리 기록',
   match_kim: '김제빵 경기', ai_start: '김제빵 경기 시작', ai_rally: '김제빵 랠리', ai_ach: '김제빵 업적',
   achievements: '업적', ach_match: '업적(경기)', match_ach: '업적(경기)',

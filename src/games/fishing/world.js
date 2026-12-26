@@ -86,6 +86,9 @@ function rodApi(R) {
   return { root, tip, reelHandle: handle, dx: R.dx, pose, place, grip: gripHands, ungrip: ungripHands, hit: R.hit, caught: R.caught, miss: R.miss, tick: R.tick }; // hit·caught·miss·tick = 아이템 효과 (기본은 아무것도 안 함)
 }
 
+// 치울 때: 모양(geometry)만 버림 — 재질·그림은 같이 쓰는 것이 있어 둠 (같이 쓰는 모양이어도 다음에 그릴 때 다시 올라감)
+export const dropGeo = (root) => root.traverse((o) => { if (!o.isSprite) o.geometry?.dispose?.(); });
+
 // ── 낚싯줄: 대 끝 → 찌, 처짐(slack)과 떨림(vib)
 export function makeLine() {
   const N = 28;

@@ -12,7 +12,7 @@ export function gearShots(px = 256, only = []) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.05, 50), sun = new THREE.DirectionalLight('#fff4e0', 2);
   sun.position.set(2, 3, 4); scene.add(new THREE.HemisphereLight('#ffffff', '#a89a86', 1.9), sun);
   const out = [];
-  for (const g of GEAR) {
+  for (const g of [{ id: 'rod_basic', slot: 'rod' }, { id: 'bob_basic', slot: 'bob' }, ...GEAR]) {
     if (only.length && !only.includes(g.id)) continue;
     const rod = g.slot === 'rod', o = rod ? makeRod(g.id) : makeBobber(g.id), root = rod ? o.root : o, holder = new THREE.Group();
     holder.add(root); scene.add(holder);

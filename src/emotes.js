@@ -600,7 +600,7 @@ export const EMOTES = {
     } },
   angler: { len: 3, hands: ['fist', 'fist'], sfx: [[0, 'reel'], [1.5, 'splash'], [1.9, 'roar']],
     build: (c) => {
-      const rod = makeRod(); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.body.add(rod.root);
+      const rod = makeRod(c.char.gear?.rod); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.body.add(rod.root);
       const fish = makeModel('goldball'); fish.scale.setScalar(1.3); fish.userData.onBody = true; fish.userData.keep = true; c.body.add(fish); // 낚시 모형은 그림·재질을 같이 쓰므로 안 버림
       const line = c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: '#f4f4f4' })));
       return { rod, rodRoot: rod.root, fish, line };

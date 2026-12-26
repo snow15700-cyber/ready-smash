@@ -51,7 +51,7 @@ if (!G.mySlots.length) G.mySlots = ['v'];
 const urlEmote = !!params.get('emote');
 // 👤 계정 (광장에서 로그인한 그대로): 이름 · 꾸미기(몸·머리·얼굴) · 칭호 · 감정표현 4칸(📸 포즈). 손님은 시작 창 '내 이름' + 기본 몸 + 기본 4칸
 const meName = () => (account.loggedIn ? account.nick : null);
-const myLookNow = () => { if (!account.loggedIn) return null; const e = myEquip(); return { body: e.body, head: e.head, face: e.face, acc: e.acc }; }; // acc = 악세사리(🦸 영웅 가면 등, 12/16 — 예전엔 안 넘어감)
+const myLookNow = () => { if (!account.loggedIn) return null; const e = myEquip(); return { body: e.body, head: e.head, face: e.face, acc: e.acc, rod: e.rod, bob: e.bob }; }; // rod·bob = 🎣 낚싯대·찌 · acc = 악세사리(🦸 영웅 가면 등, 12/16 — 예전엔 안 넘어감)
 const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player?.nemesis) : '');
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');

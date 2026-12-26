@@ -43,6 +43,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   G.cur = [0, 1, 2].map((g) => (g === me ? 'h' : 'b')); G.seat0 = G.cur.slice(); G.hist = []; G.pend = [];
   // 🎼 전설 낚싯대 소리 (fishing/items.md 10장): 반주는 셋이 같이, 칸마다 자기 멜로디·낚시 소리만 자기 낚싯대 악기로 — 남의 칸 것도 모두에게 들림
   const insts = [0, 1, 2].map((i) => rodInst(gear[i]?.rod));
+  world.onGear = (i, id) => { insts[i] = rodInst(id); if (G.mode !== 'idle') insts[i]?.warm(); }; // 🎽 사람마다 장착한 낚싯대 (world.js dressLanes가 바뀔 때만 부름)
   const playMelody = (lane, song, ...a) => { song.inst = insts[lane]; melodyOf(song, ...a); song.inst = null; }; // 반주(playBeat)에는 악기를 안 줌
   const laneSfx = (lane, k, ...a) => { const f = insts[lane]?.sfx[k]; if (f) f(...a, rootAt(G.R.song, Math.max(0, Math.floor(rtNow() / G.R.sch.spb)))); else if (k !== 'hook') snd[k](...a); };
   const host = () => !G.net || G.net.host();

@@ -1,7 +1,7 @@
 // 🐱 고양이 규칙 한곳 (docs/dev/cats.md 3a). three 없음 — 화면·로컬 가짜 서버가 같이 씀. 서버 37_cats.sql과 숫자를 맞춤
 //  · 밥 = 고양이마다 1시간에 1마리(사용자 11/26) · 생선 1마리 = 1점 · 10점마다 ♥ 하나(♥5 = 50점) · 하트는 안 줄어듦
 //  · 배회 = 서버 시각만으로 계산(기포처럼) → 모두에게 같은 자리, 네트워크 0
-import { BOARD, CAT_NOOK, MARKET, SPOTS, STAIRS, heightAt, onWood } from '../../campusLayout.js';
+import { BOARD, CAT_NOOK, GEAR_RACK, MARKET, SPOTS, STAIRS, heightAt, onWood } from '../../campusLayout.js';
 
 export const CAT_IDS = ['cheese', 'mackerel', 'calico', 'tuxedo', 'black', 'siamese']; // models.js COATS와 같은 순서
 export const CAT_NAME = { cheese: '치즈', mackerel: '고등어', calico: '삼색이', tuxedo: '턱시도', black: '까망이', siamese: '샴' };
@@ -58,6 +58,7 @@ const blocked = (x, z) =>
   (Math.abs(x - FB.x) < 2.1 && Math.abs(z - FB.z) < 0.75) ||
   (x > MARKET.x - MARKET.w / 2 - 0.3 && x < MARKET.x + MARKET.w / 2 + 0.3 && z < MARKET.z + MARKET.d / 2 + 0.3) ||
   (x > BOARD.x - BOARD.w / 2 - 0.3 && x < BOARD.x + BOARD.w / 2 + 0.3 && z > 43.4 && z < 44.4) ||
+  (Math.abs(x - GEAR_RACK.x) < GEAR_RACK.w / 2 + 0.3 && z < GEAR_RACK.z + 0.8) || // 🎣 낚싯대 진열대
   (x > C.x1 - 1.6 && z < C.z0 + 1.6);
 function clear(a, b) {
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 0.25);

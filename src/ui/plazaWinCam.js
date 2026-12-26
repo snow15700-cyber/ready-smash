@@ -2,7 +2,7 @@
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10번). 광장 상태(pz)·3D(view)는 plaza.js가 매 프레임 넘겨 준다.
 import { account } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
-import { toWorld } from '../campusLayout.js';
+import { heightAt, toWorld } from '../campusLayout.js';
 import { dressTabNow } from './dress.js';
 import { toStage } from './mobileStage.js';
 import { myId } from './room.js';
@@ -28,6 +28,8 @@ export const WIN_CAM = {
   face: { r: 1.85, y: 1.32, lookY: 0.98, side: 0.5, angle: 0 },
   // 😀 감정표현 고르기: 앞에서 몸 전체(손 동작) · 전설은 더 멀리(점프·깃발·폭죽까지)
   emote: { r: 3.1, y: 1.45, lookY: 0.9, side: 0.75, angle: 0.2 },
+  rod: { r: 5.4, y: 1.9, lookY: 1.45, side: 1.35, angle: 1.2 }, // 🎣 옆에서: 앞으로 뻗은 낚싯대와 매달린 찌까지 (gearShow.js)
+  bob: { r: 3.6, y: 1.5, lookY: 1.05, side: 1.75, angle: 1.2 }, // 찌: 조금 더 가까이
   emoteFar: { r: 5.2, y: 2.1, lookY: 1.25, side: 1.3, angle: 0.2 },
 };
 // 📱 휴대폰: 창 위(눕히면 왼쪽) 자리에 건물 한가운데가 오게 볼 점
@@ -48,7 +50,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, g
     if (scr === 'dress') {
       // 지금 카메라가 있는 쪽을 본다 (카메라가 크게 돌지 않고 그 자리에서 다가가게)
       const c = view.cam.pos, ux = c.x - p[0], uz = c.z - p[1], L = Math.hypot(ux, uz) || 1;
-      win.u = [ux / L, uz / L];
+      win.u = heightAt(p[0], p[1]) < -1 ? [0, 1] : [ux / L, uz / L]; // 선착장(절벽 밑)은 늘 바다 쪽에서 — 계단·절벽 속으로 안 들어가게
       if (win.scr !== 'dress') win.yaw0 = pz.seat ? null : view.figs.get(myId)?.yaw ?? null;
       pz.face = Math.atan2(-win.u[0], -win.u[1]);
     } else if (win.scr === 'dress' && !pz.seat) pz.face = win.yaw0; // 창을 닫으면 원래 보던 쪽으로
@@ -74,11 +76,12 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, g
     const C = WIN_CAM[preview?.cam] || (preview?.front ? WIN_CAM.face : WIN_CAM.dress);
     const ca = Math.cos(C.angle), sa = Math.sin(C.angle);
     const ux = win.u[0] * ca - win.u[1] * sa, uz = win.u[0] * sa + win.u[1] * ca; // 캐릭터에서 카메라 쪽
-    const m = toStage([p[0] + ux * C.r, C.y, p[1] + uz * C.r], [p[0], C.lookY, p[1]]); // 📱 판에 안 가린 자리에
+    const gy = heightAt(p[0], p[1]); // 선착장처럼 낮은 바닥에서도 캐릭터를 바로 봄
+    const m = toStage([p[0] + ux * C.r, gy + C.y, p[1] + uz * C.r], [p[0], gy + C.lookY, p[1]]); // 📱 판에 안 가린 자리에
     if (m) { view.setFocus(m); win.fresh = false; return; }
     const side = innerWidth < 760 ? 0.1 : C.side; // 창을 피해 캐릭터를 화면 왼쪽으로: 보는 점을 카메라 오른쪽(uz, -ux)으로
     const lx = p[0] + uz * side, lz = p[1] - ux * side;
-    view.setFocus({ pos: [lx + ux * C.r, C.y, lz + uz * C.r], look: [lx, C.lookY, lz] });
+    view.setFocus({ pos: [lx + ux * C.r, gy + C.y, lz + uz * C.r], look: [lx, gy + C.lookY, lz] });
   } else if (scr === 'rank') view.setFocus(winCam('rank'));
   else if (photo) view.setFocus(photo);
   else { view.setFocus(null); win.look = ''; }
