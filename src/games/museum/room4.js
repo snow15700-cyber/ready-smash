@@ -1,5 +1,6 @@
 // 🏛️ 역사관 4번 방 '바다와 겨울' (12/7~12/24) — 목표 그림 ref/museum/8-room4.jpg. 왼쪽 = 바다, 오른쪽 = 눈. 옛 버전은 없음(지금 게임에 있음)
 import * as THREE from 'three';
+import { papers } from './papers.js';
 import { M, box, cyl, sphere, group, rod, tube, slab, bar, canvasTex, seeded, mold } from './kit.js';
 import { makeBigFish } from '../bigfish/models.js';
 import { X, Z0, Z1, HT, CX, glowM, rep, tile, spot, tag, planks, flatBack, leftWall, rightWall, frontWall, fence, nameSign, beams, warm, finish, LOOK, DOOR_IN, DOOR_NEXT } from './shell.js';
@@ -88,5 +89,5 @@ export function buildRoom4({ front = false } = {}) {
   const sd = group(V, 0.72, y, 0.86, 0.35), wd = M(0x9a5f38); for (const z of [-0.07, 0, 0.07]) box(sd, 0.4, 0.018, 0.05, wd, 0, 0.1, z, 0.005); for (const s of [-1, 1]) tube(sd, [[-0.24, 0.012, s * 0.09], [0.14, 0.012, s * 0.09], [0.25, 0.05, s * 0.09], [0.24, 0.11, s * 0.09]], 0.012, M(0x7a3f22), 10); for (const x of [-0.12, 0.12]) for (const s of [-1, 1]) box(sd, 0.02, 0.09, 0.02, wd, x, 0.055, s * 0.09); for (const [a, b] of [[-1.62, 0.42], [-1.48, 0.62]]) { box(V, 0.03, 0.16, 0.03, wd, a, y + 0.08, b); } bar(V, [-1.64, y + 0.11, 0.39], [-1.46, y + 0.11, 0.65], 0.02, 0.03, wd);
   if (!front) nameSign(g, ROOM4.title);
   beams(g, CX, 1.9, 13); warm(g, [[5.4, 1.4, 2.05, 2], [3.1, 1.7, -0.2, 2.2, 3.4], [1.35, 2.0, -2.0, 2.6, 3.4]]);
-  return finish(g, { B, L, Q, F, moved: [ship, T, ...pg], tick });
+  papers(g, 4); return finish(g, { B, L, Q, F, moved: [ship, T, ...pg], tick });
 }
