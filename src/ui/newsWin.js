@@ -1,14 +1,15 @@
-// ❄️ 큰 소식 창 틀 (docs/dev/xmas.md 9장) — 사진 카드로 넘겨 보는 창. 1탄 = xmas/news.js · 2탄 = ui/news2.js
+// ❄️ 큰 소식 창 틀 (docs/dev/xmas.md 9장) — 사진 카드로 넘겨 보는 창. 1탄 = xmas/news.js · 새해 = ui/news3.js
 // - PC 한 쪽에 카드 3장 / 폰(좁은 화면) 1장 · 좌우 ◀ ▶ · 아래 점 · 키보드 ←→ · 밀어 넘기기
 // cards = [{ ico, t, d, go(바로 가기 글), id, pic, vid?, picW?, vidW?(PC의 큰 첫 쪽에서만 쓰는 가로 사진·영상), over?, big?(주황 큰 단추) }]
+// pic이 비면 아이콘 자리 그림만 · pageNames = PC 쪽 이름들(아래 '3 / 8 · 새 놀거리', 폰은 카드 번호로)
 // hero = true면 PC 첫 쪽은 1번 카드를 크게 + 2·3번을 오른쪽에 작게
 import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
 import { openLightbox } from './lightbox.js';
 
-export function createNewsWin({ id, label, head, cards, hero = false, onGo, seenKeys }) {
+export function createNewsWin({ id, label, head, cards, hero = false, pageNames = null, onGo, seenKeys }) {
   let el = null, page = 0, per = 3;
-  const badge = cards.some((c) => !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
+  const badge = cards.some((c) => c.pic && !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
   const pages = () => Math.ceil(cards.length / per);
   const card = (c, i) => `
         <article class="xn-card">
@@ -31,7 +32,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
       <button class="xn-arr next" type="button" aria-label="다음">▶</button>
     </div>
     <footer class="xn-foot">
-      <div class="xn-dots"></div>
+      ${pageNames ? '<span class="xn-sec" aria-live="polite"></span>' : ''}<div class="xn-dots"></div>
       <button class="xn-done" type="button">광장으로 가기</button>
     </footer>
   </div>`;
@@ -66,6 +67,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
       const pic = e.target.closest('.xn-pic');
       if (!pic) return;
       const i = [...el.querySelectorAll('.xn-pic')].indexOf(pic), m = media(i), src = m.vid || m.pic;
+      if (!src) return;
       playUI('click');
       openLightbox({ src, type: m.vid ? 'video' : 'image', alt: cards[i].t, caption: cards[i].t });
     });
@@ -92,6 +94,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
     if (n !== per) { page = Math.floor((page * per) / n); per = n; }
     el.style.setProperty('--xn-per', per);
     el.classList.toggle('xn-one', per === 1);
+    el.classList.toggle('xn-many', pages() > 12); // 점이 너무 많으면 '7 / 24' 글자만
     el.querySelector('.xn-dots').innerHTML = Array.from({ length: pages() }, (_, i) => `<i data-p="${i}"></i>`).join('');
     go(page, true);
   }
@@ -102,13 +105,14 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
     page = p;
     el.querySelector('.xn-track').style.transform = `translateX(${-100 * page}%)`;
     el.querySelectorAll('.xn-dots i').forEach((d, i) => d.classList.toggle('on', i === page));
+    if (pageNames) el.querySelector('.xn-sec').textContent = `${page + 1} / ${pages()} · ${pageNames[Math.floor((page * per) / 3)]}`;
     el.querySelector('.prev').disabled = page === 0;
     el.querySelector('.next').disabled = page === pages() - 1;
     el.querySelector('.xn-done').classList.toggle('last', page === pages() - 1);
     // 보이는 쪽(+다음 쪽) 사진만 그때 불러오기 · 영상은 보이는 쪽에서만 재생 (노트북 저사양 규칙)
     el.querySelectorAll('.xn-card').forEach((c, i) => {
       const vis = i >= page * per && i < (page + 1) * per, m = media(i), img = c.querySelector('img'), v = c.querySelector('video');
-      if (i < (page + 2) * per && img.getAttribute('src') !== m.pic) { img.classList.remove('on'); img.src = m.pic; }
+      if (i < (page + 2) * per && m.pic && img.getAttribute('src') !== m.pic) { img.classList.remove('on'); img.src = m.pic; }
       if (!v) return;
       if (badge) c.querySelector('.xn-play').hidden = !m.vid;
       if (!m.vid) { v.pause(); v.classList.remove('on'); return; }
@@ -145,7 +149,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
   return { open, close, isOpen, due };
 }
 
-// 시험용 주소 꼬리표(?xmasnews=1 · ?news2=1): 광장(로비)이 보이고 다른 창이 없을 때 한 번
+// 시험용 주소 꼬리표(?xmasnews=1 · ?news3=1): 광장(로비)이 보이고 다른 창이 없을 때 한 번
 export function openByUrl(key, open) {
   if (new URLSearchParams(location.search).get(key) !== '1') return;
   const t = setInterval(() => {

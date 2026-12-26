@@ -36,7 +36,7 @@ async function plaza(b) {
   await p.waitForSelector('#login-nick', { state: 'attached' });
   await p.evaluate(() => { const n = document.querySelector('#login-nick'); n.value = '손님'; n.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#btn-guest').click(); });
   await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
-  await p.addStyleTag({ content: '.howto-pop,#news2,#news-win,#toast{display:none!important}' });
+  await p.addStyleTag({ content: '.howto-pop,#news3,#news-win,#toast{display:none!important}' });
   await p.waitForTimeout(7000);
   await p.evaluate(() => { document.body.classList.remove('news-cover'); });
   await p.waitForTimeout(3000); await p.evaluate(() => { window.__smashPause = true; }); await p.waitForTimeout(700);

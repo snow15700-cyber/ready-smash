@@ -1492,7 +1492,7 @@ async function startIfDue() {
   if (account.home?.house && !inHome && !moving && !busyWhy()) await enter();
 }
 const snapHome = () => { try { saveHomePic(myNick(), view?.entryShot()); } catch (e) { console.warn('[내 집 사진]', e); } };
-// 🏘️ 마을 길로 바로 (❄️ 대단장 2 바로 가기, ui/news2.js): 내 집이 있으면 들어갔다가 곧바로 문밖으로 · 없으면·손님이면 마을만 → 마을에 섰나
+// 🏘️ 마을 길로 바로 (🌅 대단장 바로 가기, ui/news3.js): 내 집이 있으면 들어갔다가 곧바로 문밖으로 · 없으면·손님이면 마을만 → 마을에 섰나
 async function toVillage() {
   if (!HOME_OPEN) { hud.toast(HOME_CLOSED_MSG, 2200); return false; }
   await enter();

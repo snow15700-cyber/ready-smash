@@ -11,7 +11,7 @@ import { SEASON_XMAS } from '../xmas/flag.js';
 import { hud } from './hud.js';
 import { meHooks, renderMe, updAutoIsDone } from './login.js';
 import { newsOpen } from '../xmas/news.js';
-import { news2Open } from './news2.js';
+import { news3Open } from './news3.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { mobileBlocked } from './mobileWhy.js';
 import { addon, plazaApi } from './plazaAddons.js';
@@ -472,7 +472,7 @@ function introTick() {
   if (introDone) return;
   if (!account.loggedIn || !annivOn(nowMs()) || !data()) { introAt = 0; return; }
   try { if (localStorage.getItem(INTRO_KEY)) { introDone = true; return; } } catch { introDone = true; return; }
-  const busy = !shown('lobby') || !updAutoIsDone() || shown('updates') || newsOpen() || news2Open() || open
+  const busy = !shown('lobby') || !updAutoIsDone() || shown('updates') || newsOpen() || news3Open() || open
     || document.querySelector('.howto-pop:not(.hidden)') || document.hidden;
   if (busy) { introAt = 0; return; }
   if (!introAt) { introAt = performance.now(); return; }

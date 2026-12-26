@@ -2533,7 +2533,7 @@ async function browserChecks() {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.4 });
     // 광장에서 저절로 한 번 뜨는 안내 창(❄️ 대단장 xmas/news.js · 🎂 도장판 ui/anniv.js)은 모든 탭에서 본 걸로 — 대단장 창이 떠 있으면 게임이 뒤 3D를 쉬게 해서
     // 탁구대·배경 바꾸기가 내내 실패했음 (12/23 고침, 게임 고장 아님). 이런 창을 새로 만들면 여기에 그 '봤다' 이름도 넣기
-    await ctx.addInitScript(() => { try { for (const k of ['smash-news2-seen', 'smash-xmas-news-seen', 'smash-anniv-intro']) localStorage.setItem(k, '1'); } catch { /* 무시 */ } });
+    await ctx.addInitScript(() => { try { for (const k of ['smash-news3-seen', 'smash-news2-seen', 'smash-xmas-news-seen', 'smash-anniv-intro']) localStorage.setItem(k, '1'); } catch { /* 무시 */ } });
     // 탁구대·배경이 안 바뀔 때 이유 가르기: 화면을 다 덮는 창이 있으면 main.js 루프가 3D를 쉬게 함
     const covered = () => page.evaluate(() => ['gacha-on', 'cover-on', 'photo-cover', 'news-cover', 'home-on'].filter((c) => document.body.classList.contains(c)).join(', ')).then((c) => (c ? ` — 화면을 덮는 창(${c})이 떠 있어서 3D가 쉬는 중` : ''));
     const errs = [];
