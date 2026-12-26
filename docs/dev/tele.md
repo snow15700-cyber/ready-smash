@@ -67,7 +67,7 @@
 - **3-2단계 도구·즉시 정산(12/19)**: 그림판 **`선` · `네모` · `원` · `채우기(페인트통)`** 추가(`teleCanvas.js`) · `supabase/146_tele_instant_tally.sql`(결과 화면 18초 대기 → **2초 즉시 정산**)
 
 ## 남은 일
-- **Supabase SQL 실행**: `supabase/146_tele_instant_tally.sql` 실행 — `sql-to-run.md` 맨 위 (기존 `145`는 사용자가 `30+5×n`으로 실행 완료).
+- **Supabase SQL 실행**: `146_tele_instant_tally.sql`·`145` 모두 실행 완료(사용자).
 - **test 브랜치 사용자 테스트 전**.
 
 ## 안 하기로 한 것
