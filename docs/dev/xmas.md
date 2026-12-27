@@ -460,11 +460,11 @@
 - **안 하기로 한 것**: 첫 쪽 A안(같은 크기 카드 3장).
 
 ### 9-3. 🌅 새해 맞이 대단장 (12/27 — 창·글·영상 24장 test, 사용자 테스트 전)
-- **정한 것(✅ 사용자 12/27)**: '겨울 맞이 대단장 2'(9-2)를 바꿔 만듦 · 내용 = 대단장 2 + 12/24 뒤 업데이트 · **카드 24장(8쪽)과 순서 확정** · 접속하면 저절로 한 번(2탄을 본 사람에게도) · 모두 영상.
+- **정한 것(✅ 사용자 12/27)**: '겨울 맞이 대단장 2'(9-2)를 바꿔 만듦 · 내용 = 대단장 2 + 12/24 뒤 업데이트 · **카드 24장(8쪽) 확정**(마을 탁구 쉼터를 빼고 '고양이를 집에 데려와요'를 넣음, 친구 집은 마을 놀거리 쪽으로) · 접속하면 저절로 한 번(2탄을 본 사람에게도) · 모두 영상.
 - **카드** = `src/ui/news3.js` `PAGES`: 새 세상 / 자동차 / 새 놀거리 / 광장과 경기장 / 내 집 / 마을 놀거리 / 더 즐기기 / 달라진 화면(3장씩).
 - 창 틀은 9-2와 같음(`newsWin.js`) + 왼쪽 아래 쪽 이름 '3 / 8 · 새 놀거리'(휴대폰은 점 대신 '7 / 24'). 본 기록 `smash-news3-seen` · 시험 주소 `?news3=1`.
 - **영상** = `public/news3/<id>.mp4`(4~6초, 소리 없음) + 먼저 보이는 그림 `<id>.webp`. 24장 모두 있음(마지막 퇴근길·텔레스트레이션은 대단장 2 때 것 그대로). 실제 게임 화면을 자동으로 움직여 찍음, 산타·트리는 안 나옴, 숨은 단골은 김제빵만(숨은 곳 안 보임).
-- **다시 찍기** = `scripts/news3/`(`npx vite --port 5199` 켜 둔 채, 쓰는 법은 파일 맨 위): `plaza.cjs`(isle·drive·carup) · `village.cjs`(village·rink·door·snow·shelter) · `home.cjs`(home·furnish, 뒤에 `video`) · `etc.cjs`(carlook·museum·gacha·gear·legend·entry·npc·pet) · `play.cjs`(arena · quietA·quietB→quiet · mobileA·mobileB→mobile · fishA·fishB→fish) · `lastride-tele.cjs` → 마지막에 `pack.cjs`로 `public/news3/`에 넣기. 끝에 숫자를 붙이면(예: `… gear 12`) 그 간격으로 빨리 미리 보기. 찍는 동안 `src/`를 고치면 화면이 새로 불러와져 실패함.
+- **다시 찍기** = `scripts/news3/`(`npx vite --port 5199` 켜 둔 채, 쓰는 법은 파일 맨 위): `plaza.cjs`(isle·drive·carup) · `village.cjs`(village·rink·door·snow) · `home.cjs`(home·furnish·cats, 뒤에 `video`) · `etc.cjs`(carlook·museum·gacha·gear·legend·entry·npc·pet) · `play.cjs`(arena · quietA·quietB→quiet · mobileA·mobileB→mobile · fishA·fishB→fish) · `lastride-tele.cjs` → 마지막에 `pack.cjs`로 `public/news3/`에 넣기. 끝에 숫자를 붙이면(예: `… gear 12`) 그 간격으로 빨리 미리 보기. 찍는 동안 `src/`를 고치면 화면이 새로 불러와져 실패함.
 - ⚠️ main에 올리는 날 `updates.js` 맨 위 항목의 날짜(지금 12/28)를 그날로.
 - 업데이트 소식 글 = `updates.js` 맨 위(초안, 사용자 확인 전).
 - 역사관도 이번에 같이 엶(12/27 사용자) → 카드 24장을 지키려고 '마을 가구점' 카드를 역사관으로 바꿈(가구점은 업데이트 글에 남음).

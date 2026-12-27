@@ -1,4 +1,4 @@
-// 🌅 새해 맞이 대단장 (docs/dev/xmas.md 9-3장) — 대단장 2(내 집·겨울 마을) + 12/24 뒤 업데이트를 영상 카드로. 카드 24장·순서 = 사용자 확정(12/27)
+// 🌅 새해 맞이 대단장 (docs/dev/xmas.md 9-3장) — 대단장 2(내 집·겨울 마을) + 12/24 뒤 업데이트를 영상 카드로. 카드 24장 = 사용자 확정(12/27, 마을 탁구 쉼터를 빼고 고양이를 넣음)
 // - 크리스마스 스위치와 상관없이 뜸 · 🚧 내 집을 닫으면(HOME_SWITCH) 안 뜸 · 시험: ?news3=1
 // - 영상 = 실제 게임 3D → public/news3/<id>.mp4 + 먼저 보이는 그림 <id>.webp. 카드 24장 모두 있음 (다시 찍기 = scripts/news3/)
 import { createNewsWin, openByUrl } from './newsWin.js';
@@ -34,12 +34,12 @@ const PAGES = [
   ['내 집', [
     ['home', '🏠', '내 집', '집 8채를 미리 둘러보고 골라요. 원룸은 2,980코인! 집을 사면 겨울 마을에 내 집이 생겨요.', '집 보러 가기'],
     ['furnish', '🛋️', '꾸미고 전시해요', '탁구장 세트, 겨울 오두막 세트까지! 내 탁구채와 트로피, 잡은 물고기도 집에 전시해요.', '가구점 가기'],
-    ['door', '🚪', '친구 집에 놀러 가요', '친구 집 문을 직접 두드려 보세요. 집주인은 누구나 · 두드리기 · 잠금 중에 골라요.', '친구 집 찾아가기'],
+    ['cats', '🐱', '고양이를 집에 데려와요', '하트 6칸까지 친해진 고양이는 우리 집에서 같이 살 수 있어요. 몇 마리든 괜찮아요! 침대에서 자고, 쓰다듬어 줄 수도 있어요.', '내 고양이 보기'],
   ]],
   ['마을 놀거리', [
     ['rink', '🐧', '얼음 호수와 펭귄 클럽', '호수에 들어서면 저절로 스케이트를 신어요. DJ 펭귄 노래에 맞춰 춤추고, 퍽을 쳐서 골도 넣어요.', '스케이트 타기'],
     ['snow', '❄️', '마을에서도 눈싸움', '꾹 모아서 던져요. 스케이트 기차를 맞히면 느려지고, 크게 맞히면 기차가 끊어져요!', '눈싸움하러 가기'],
-    ['shelter', '⛄', '마을 탁구 쉼터', '겨울 마을에서도 친구와 한 판! 탁구대 앞에 마주 서서 준비하면 시작해요. 옆에서 구경도 할 수 있어요.', '마을 가기'],
+    ['door', '🚪', '친구 집에 놀러 가요', '친구 집 문을 직접 두드려 보세요. 집주인은 누구나 · 두드리기 · 잠금 중에 골라요.', '친구 집 찾아가기'],
   ]],
   ['더 즐기기', [
     ['fish', '🌊', '쉬워진 낚시와 횟집', '바다를 톡 누르면 걸어가고, 꾹 누르면 던져요. 횟집에선 시세를 보고 비쌀 때 한 마리씩 팔아요.', '낚시하러 가기'],
@@ -65,7 +65,6 @@ const GO = {
   pet: park('주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요'),
   lastride: park('건물을 누르고, 코스에서 \'마지막 퇴근길\'을 골라요'),
   village: toVillage('겨울 마을에 왔어요 · 가운데 호수와 이웃집을 둘러보세요'),
-  shelter: toVillage('마을 탁구 쉼터에서 탁구대 앞에 서 보세요'),
   rink: toVillage('마을 가운데 호수로 걸어가면 저절로 스케이트를 신어요'),
   snow: toVillage('눈싸움을 켜고 꾹 눌러 모았다가 던져 보세요'),
   museum: () => addon('museum')?.spots.museum(),
@@ -74,6 +73,7 @@ const GO = {
   gear: dress('closet', 'rod'), legend: dress('closet', 'rod'), arena: dress('closet', 'bg'), gacha: dress('gacha'),
   home: () => addon('realty')?.spots.realestate(),
   furnish: () => addon('furnshop')?.spots.furniture(),
+  cats: () => import('../games/cats/myCats.js').then((m) => m.openMyCats()), // 손님이면 '로그인하면 친해질 수 있어요' 알림
   tele: () => { const acct = new URLSearchParams(location.search).get('acct'); window.open(`/memo.html?liar=1${acct ? `&acct=${encodeURIComponent(acct)}` : ''}`, '_blank'); }, // ⚡ 빠른 매치의 [열기]와 같은 곳
   fish: () => plazaApi.walkNear?.([11, (PIER.z0 + PIER.z1) / 2], () => hud.toast('선착장 도착! 바다를 톡 누르면 낚시해요', 3200)),
 };
