@@ -5,22 +5,24 @@ import * as THREE from 'three';
 import { dotTex } from '../../arena-kit.js';
 import { LOTS } from './map.js';
 
-export const FAR_PIC = [2560, 512]; // 그림 크기
-// 그림을 찍은 카메라 (scripts/village-far-pic.cjs도 이것을 씀) — 가까운 면 128m = 광장 쪽 다리는 잘림(광장에선 farVillage.js 다리로 이음)
+export const FAR_PIC = [2560, 320]; // 그림 크기
+// 그림을 찍은 카메라 (scripts/village-far-pic.cjs도 이것을 씀): 광장에서 보는 것처럼 바다 위 낮은 곳에서 멀리 당겨 찍음 (12/28, 광장 그림 plaza-far-pic.cjs와 같은 방식 — 높은 데서 내려다보면 길이 둥글게 다 보여 그림 같아짐)
+// 가까운 면 = 마을 물가(z 78) → 그 앞 다리는 farVillage.js 다리가 이음
+export const FAR_EYE = { y: 17, z: 318, w: 400 }; // 눈높이 · 거리 · 마을 가운데(z 0)에서 그림에 담기는 폭 m
 export function farCam() {
-  const c = new THREE.PerspectiveCamera(21.5, FAR_PIC[0] / FAR_PIC[1], 128, 900);
-  c.position.set(0, 36, 236); c.lookAt(0, 9, -40); c.updateMatrixWorld(); return c;
+  const { y, z, w } = FAR_EYE, h = (w * FAR_PIC[1]) / FAR_PIC[0], c = new THREE.PerspectiveCamera((Math.atan(h / 2 / z) * 360) / Math.PI, FAR_PIC[0] / FAR_PIC[1], z - 78, 900);
+  c.position.set(0, y, z); c.lookAt(0, y, 0); c.updateMatrixWorld(); return c; // 수평으로 봄 (기둥·집이 안 기움)
 }
 const ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('farlit') !== '0';
-const FADE = 1.6, SIZE = 17; // 켜지고 꺼지는 시간(초) · 번짐 지름(m)
+const FADE = 1.6, SIZE = 12; // 켜지고 꺼지는 시간(초) · 번짐 지름(m)
 
 export const farLights = { want: new Set(), set(ids) { this.want = new Set(ids); } };
 
 export function buildFarLights(w, h, night, haze) {
   if (!ON) return null;
   const cam = farCam(), v = new THREE.Vector3(), n = LOTS.length, pos = new Float32Array(n * 3), ph = new Float32Array(n), lit = new Float32Array(n);
-  LOTS.forEach((l, i) => { // 집 앞 큰 창쯤 (오른쪽은 차고)
-    const c = Math.cos(l.rot), s = Math.sin(l.rot); v.set(l.x - s * 4 - c * 2.5, l.y + 2.4, l.z - c * 4 + s * 2.5).project(cam);
+  LOTS.forEach((l, i) => { // 집 앞 큰 창쯤 (오른쪽은 차고) · 맨 앞줄은 지붕쯤 (낮은 데서 보면 앞의 가게 벽에 겹침)
+    const c = Math.cos(l.rot), s = Math.sin(l.rot); v.set(l.x - s * 4 - c * 2.5, l.y + (l.tier ? 2.4 : 5), l.z - c * 4 + s * 2.5).project(cam);
     pos.set([v.x * w / 2, v.y * h / 2, 0.6], i * 3); ph[i] = (i * 2.399) % 6.283;
   });
   const g = new THREE.BufferGeometry(), aLit = new THREE.BufferAttribute(lit, 1); aLit.setUsage(THREE.DynamicDrawUsage);

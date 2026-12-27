@@ -1,7 +1,7 @@
 // 🔗 광장에서 멀리 보이는 겨울 마을 그림 찍기 (docs/dev/village.md 25장) — 마을 모양을 바꾸면 다시 실행
 // 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/village-far-pic.cjs  → public/plaza-village/day.webp · night.webp (배경은 투명)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirname, '../public/plaza-village/');
+const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT || path.join(__dirname, '../public/plaza-village/');
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('오류', e.message));
@@ -11,6 +11,14 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirn
     const scene = new THREE.Scene(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(2); R.setSize(W, H, false); R.setClearColor(0, 0); R.shadowMap.enabled = true;
     const sky = makeSky(scene, 'day'), job = buildWinterVillage(scene); let r; while (!(r = job.next()).done); await r.value.bake(R, () => true); /* 눈·길 겉면 (vskin.js) */ sky.bind(r.value); const club = createClub(scene); // 🪩 호수의 미러볼·펭귄
     scene.traverse((o) => { if (o.isMesh && o.geometry.type === 'CircleGeometry' && o.geometry.parameters.radius === 700) o.visible = false; }); // 바다는 광장 바다가 보이게 뺌
+    // 🏝️ 섬처럼: 양옆 땅을 바다로 내려 보내고(나무도 같이) 물 아래는 잘라 냄 → 가장자리를 흐리게 지우지 않아도 됨
+    const BAY = -1.1, S = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, sink = (x, y, z) => { const k = 1 - S((Math.abs(x) + 7 * Math.sin(z * 0.07 + x * 0.02) - 100) / 62); return BAY - 3 + (y - BAY + 3) * k; }, M = new THREE.Matrix4(), v = new THREE.Vector3();
+    r.value.root.traverse((o) => {
+      if (o.name === 'vill-trees') { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); v.setFromMatrixPosition(M); const y = sink(v.x, v.y, v.z); if (y < BAY + 0.7) M.scale(v.set(0, 0, 0)); else M.setPosition(v.x, y, v.z); o.setMatrixAt(i, M); } o.instanceMatrix.needsUpdate = true; }
+      else if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position.count > 5000) { const a = o.geometry.attributes.position; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.max.x < 200) return; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) > 90) a.setY(i, sink(a.getX(i), a.getY(i), a.getZ(i))); a.needsUpdate = true; o.geometry.computeVertexNormals(); }
+      if (o.name === 'farPlaza') o.visible = false;
+    });
+    R.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -BAY)];
     const cam = farCam();
     const out = {};
     for (const t of ['day', 'night']) {
