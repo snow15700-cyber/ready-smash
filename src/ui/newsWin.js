@@ -1,6 +1,6 @@
 // ❄️ 큰 소식 창 틀 (docs/dev/xmas.md 9장) — 사진 카드로 넘겨 보는 창. 1탄 = xmas/news.js · 새해 = ui/news3.js
 // - PC 한 쪽에 카드 3장 / 폰(좁은 화면) 1장 · 좌우 ◀ ▶ · 아래 점 · 키보드 ←→ · 밀어 넘기기
-// cards = [{ ico, t, d, go(바로 가기 글), id, pic, vid?, picW?, vidW?(PC의 큰 첫 쪽에서만 쓰는 가로 사진·영상), over?, big?(주황 큰 단추) }]
+// cards = [{ ico, t, d, go(바로 가기 글), id, pic, vid?, picW?, vidW?(PC의 큰 첫 쪽에서만 쓰는 가로 사진·영상), over?, big?(주황 큰 단추), solo?(PC에서 한 장이 한 쪽을 다 씀, 맨 뒤 카드만) }]
 // pic이 비면 아이콘 자리 그림만 · pageNames = PC 쪽 이름들(아래 '3 / 8 · 새 놀거리', 폰은 카드 번호로)
 // onSee(보이는 카드 번호들) = 쪽이 보일 때마다
 // hero = true면 PC 첫 쪽은 1번 카드를 크게 + 2·3번을 오른쪽에 작게
@@ -15,7 +15,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
   const badge = cards.some((c) => c.pic && !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
   const pages = () => Math.ceil(cards.length / per);
   const card = (c, i) => `
-        <article class="xn-card">
+        <article class="xn-card${c.solo ? ' xn-solo' : ''}">
           <div class="xn-pic"><span class="xn-ph">${c.ico}</span><img alt="" />${c.vid || c.vidW ? '<video muted loop playsinline preload="none"></video>' + (badge ? '<b class="xn-play">▶ 움직이는 장면</b>' : '') : ''}${c.over || ''}<i class="xn-num">${i + 1}</i></div>
           <div class="xn-txt"><b>${c.t}</b><p>${c.d}</p>${c.go ? `<button class="xn-go${c.big ? ' xn-cta' : ''}" type="button" data-go="${c.id}">${c.go} →</button>` : ''}</div>
         </article>`;
