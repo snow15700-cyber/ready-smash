@@ -1,19 +1,21 @@
 /* 🗺️ 지도 조감도 (docs/dev/map.md) — 모양 기준 = design.md 0장 '조용한 모양' */
 .mp { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #1e3f6b; color: #efe0c2; font-family: Pretendard, 'Noto Sans KR', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+/* 게임 공통 단추(base.css: 밑테두리·대면 움직임)가 안 섞이게 — 단추를 옮기고 키울 때는 transform 대신 --tf */
+.mp button:not(#_) { transform: var(--tf, none); box-shadow: none; border-radius: 0; }
 .mp-view { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; } .mp-view::-webkit-scrollbar { display: none; }
 .mp-stage { position: relative; overflow: hidden; }
 .mp-base { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(.8) brightness(.9); }
 .mp-air { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#ffc9a0b8, #f5a98a55 9%, transparent 26%), radial-gradient(60% 46% at 74% -6%, #fff1cfcc, #ffd9a455 45%, transparent 75%), linear-gradient(transparent 82%, #15102566); }
 .mp-air.plaza { background: radial-gradient(46% 30% at 76% -4%, #ffe9c0, #ffc78a88 45%, transparent 78%), linear-gradient(#ffb98e, #e59a92 6%, #b27f9ccc 13%, #6f639d88 21%, transparent 31%), linear-gradient(transparent 82%, #15102566); mask: none; }
-.mp-spot { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 94%; transform: scale(var(--g)); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), filter .15s; filter: brightness(1.1) saturate(1.1) drop-shadow(0 .15vw .3vw #1a132899); }
+.mp-spot { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 94%; --tf: scale(var(--g)); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), filter .15s; filter: brightness(1.1) saturate(1.1) drop-shadow(0 .15vw .3vw #1a132899); }
 .mp-spot img { display: block; width: 100%; height: 100%; pointer-events: none; }
 .mp-stage.any .mp-spot:not(.on) { filter: brightness(.86) saturate(.85); }
-.mp-spot.on { z-index: 500 !important; transform: translateY(-5%) scale(calc(var(--g) * var(--up))); filter: brightness(1.22) saturate(1.15) drop-shadow(0 0 .22vw #fff3d0) drop-shadow(0 0 .9vw #ffcf7a) drop-shadow(0 .9vw .7vw #1a132899); }
+.mp-spot.on { z-index: 500 !important; --tf: translateY(-5%) scale(calc(var(--g) * var(--up))); filter: brightness(1.22) saturate(1.15) drop-shadow(0 0 .22vw #fff3d0) drop-shadow(0 0 .9vw #ffcf7a) drop-shadow(0 .9vw .7vw #1a132899); }
 .mp-spot:focus-visible { outline: none; }
 .mp-name { position: absolute; z-index: 600; transform: translate(-50%, -100%); font-weight: 700; font-size: calc(17px * var(--s)); white-space: nowrap; pointer-events: none; transition: opacity .15s, translate .2s; text-shadow: 0 0 3px #1a1328, 0 1px 3px #1a1328, 0 0 8px #1a1328, 0 0 2px #1a1328; }
 .mp-stage.any .mp-name:not(.on) { opacity: .45; } .mp-name.on { z-index: 601; margin-top: calc(var(--rise) * var(--h) / -100); color: #ffd48a; font: 700 calc(27px * var(--s)) 'Gowun Batang', serif; }
 .mp-name.on::after { content: attr(data-far); display: block; text-align: center; font: 600 calc(15px * var(--s)) Pretendard, 'Noto Sans KR', sans-serif; color: #f6ead0; }
-.mp-road { position: absolute; z-index: 602; transform: translate(-50%, -50%); padding: 10px 14px; border: 0; background: none; cursor: pointer; font: 700 calc(21px * var(--s)) 'Gowun Batang', serif; color: #efe0c2; text-shadow: 0 0 3px #1a1328, 0 1px 3px #1a1328, 0 0 8px #1a1328; } .mp-home { color: #ffd48a; font-size: calc(19px * var(--s)); } .mp-road:hover { color: #ffd48a; }
+.mp-road { position: absolute; z-index: 602; --tf: translate(-50%, -50%); padding: 10px 14px; border: 0; background: none; cursor: pointer; font: 700 calc(21px * var(--s)) 'Gowun Batang', serif; color: #efe0c2; text-shadow: 0 0 3px #1a1328, 0 1px 3px #1a1328, 0 0 8px #1a1328; } .mp-home { color: #ffd48a; font-size: calc(19px * var(--s)); } .mp-road:hover { color: #ffd48a; }
 .mp-me[hidden] { display: none; }
 .mp-me { position: absolute; z-index: 400; width: calc(17px * var(--s)); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -100%); background: radial-gradient(circle at 36% 30%, #ffd9a0, #ee9a45 55%, #a95a22); box-shadow: 0 0 0 calc(3px * var(--s)) #fff6e0, 0 4px 8px #1a1328aa; pointer-events: none; }
 .mp-me::after { content: '나'; position: absolute; left: 50%; bottom: 135%; transform: translateX(-50%); font-weight: 700; font-size: calc(16px * var(--s)); color: #ffd48a; text-shadow: 0 0 3px #1a1328, 0 1px 3px #1a1328, 0 0 6px #1a1328; }
