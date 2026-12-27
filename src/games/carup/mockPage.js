@@ -17,7 +17,7 @@ const state = {
   boost: q.get('boost') === '1',
   doors: q.get('doors') === '1',
   dented: q.get('dented') === '1',
-  real: q.get('look') === 'new', // '광장 톤의 실차' 시안 (carup.md 3-2, 로드스터만)
+  real: q.get('look') !== 'old', // '광장 톤의 실차' 시안 (carup.md 3-2, ?look=old = 예전)
 };
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -407,7 +407,7 @@ function renderUI() {
     mkBtn(timeBar, label, state.time === id, () => { state.time = id; applyTime(id); renderUI(); });
   }
 
-  mkBtn(timeBar, state.real ? '✨ 새 모습' : '지금 모습', state.real, () => { state.real = !state.real; if (state.real) state.car = 'roadster'; applyTime(state.time); rebuildCars(true); });
+  mkBtn(timeBar, state.real ? '✨ 새 모습' : '지금 모습', state.real, () => { state.real = !state.real; applyTime(state.time); rebuildCars(true); });
 
   // 하단 단계 설명
   const meta = CARUP_LEVELS[state.lv];

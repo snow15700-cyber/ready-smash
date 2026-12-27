@@ -39,9 +39,9 @@ export function tunedParts(id, lk) {
   const ribbon = T.ribbons.length ? { map: T.ribbons[0].material.map, geo: join(T.ribbons.map((o) => { own.add(o); const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld), n = g.attributes.position.count, c = o.material.color, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; })) } : null;
   for (const o of T.skip) own.add(o);
   const body = [], glass = [];
-  car.root.traverse((o) => {
+  car.root.traverse((o) => { // 전조등 앞 유리(lens)는 뺌: 창문과 같은 짙은 유리가 되면 등이 꺼져 보임
     if (own.has(o) || !o.isMesh || Array.isArray(o.material) || !shown(o, car.root) || !o.geometry.attributes.position) return;
-    const m = o.material; if (glassy(m) || m.color?.getHex() === 0x1c2a38) glass.push(bake(o, I)); else if (!m.transparent) body.push(bake(o, I));
+    const m = o.material; if (m.userData.lens) return; if (glassy(m) || m.color?.getHex() === 0x1c2a38) glass.push(bake(o, I)); else if (!m.transparent) body.push(bake(o, I));
   });
   const out = { lv: level, dented, body: join(body), glass: join(glass), wheels, doors, neon, ribbon, wings, strips, anchors: T.anchors, color: T.color };
   car.dispose(); return out;

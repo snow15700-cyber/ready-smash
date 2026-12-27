@@ -8,6 +8,9 @@ import { CARUP_CAR_BY_ID } from './levels.js';
 import { buildSculptedRoadster } from './roadsterBodies.js';
 import { buildSculptedSuv, buildSculptedLight } from './suvLightBodies.js';
 import { buildRealRoadster } from './realRoadster.js';
+import { buildRealClosed } from './realClosed.js';
+import { realWheel } from './realWheel.js';
+import { sheet } from './bodyLoft.js';
 import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
 // 차종별 부품 앵커 (src/arena-cars.js 치수·캐빈 좌표와 맞춤)
@@ -79,8 +82,8 @@ const CAR_FIT = {
   },
 };
 
-// 🧪 '광장 톤의 실차' 시안(carup.md 3-2): 주소에 ?carreal=1 이면 로드스터 5강~를 새 차체로 (내 화면에서 보기만 다름)
-const REAL_TRY = new URLSearchParams(location.search).get('carreal') === '1';
+// 🚗 '광장 톤의 실차'(carup.md 3-2)가 기본. 주소에 ?carreal=0 이면 예전 모습 (내 화면에서 견주기용)
+const REAL_ON = new URLSearchParams(location.search).get('carreal') !== '0';
 
 const PLATINUM_COLOR = 0xf2f6ff;
 const TRACK_PALETTE = [0x22d3ee, 0xff8a3d, 0xf5c542, 0xe879f9];
@@ -168,7 +171,7 @@ function starGeo(rOut = 0.12, rIn = 0.04) {
  * @param {string} carId - 'roadster' | 'suv' | 'light' | 'drift' | 'time'
  * @param {{ level?: number, dented?: boolean }} opts
  */
-export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, real = REAL_TRY } = {}) {
+export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, real = REAL_ON } = {}) {
   const lv = Math.max(1, Math.min(13, level | 0));
   const meta = CARUP_CAR_BY_ID[carId] || CARUP_CAR_BY_ID.roadster;
   const type = meta.model;
@@ -205,8 +208,8 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     sonata: buildSculptedDrift,
     grandeur: buildSculptedTime,
   };
-  const sculptFn = lv >= 5 ? (real && type === 'roadster' ? buildRealRoadster : SCULPT_BUILDERS[type]) : null;
-  const sculpted = !!sculptFn, thin = sculptFn === buildRealRoadster; // 새 차체는 바퀴 빛 고리를 가늘게
+  const sculptFn = lv >= 5 ? (!real ? SCULPT_BUILDERS[type] : type === 'roadster' ? buildRealRoadster : buildRealClosed) : null;
+  const sculpted = !!sculptFn, thin = sculpted && real; // 새 차체는 바퀴 빛 고리를 가늘게
 
   let bodyGroup;
   let wheels = [];
@@ -214,7 +217,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   let headMeshes = [];
   let wingGroup = null;
   let doorPivots = [];
-  let stanceDrop = 0;
+  let stanceDrop = 0, flicker = null, ringsOff = [];
 
   // 공용 동적 연출이 참조할 치수/앵커 (업그레이드 차체와 기존 차체 통일)
   let A = {
@@ -227,13 +230,13 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   };
 
   if (sculpted) {
-    const sc = sculptFn({ lv, carHex: meta.color, geo, mat, stdMat, basicMat });
+    const sc = sculptFn({ type, dented, lv, carHex: meta.color, geo, mat, stdMat, basicMat });
     bodyGroup = sc.bodyGroup;
     wheels = sc.wheels;
     frontBumpers = sc.frontBumpers;
     headMeshes = sc.headMeshes;
     wingGroup = sc.wingGroup;
-    doorPivots = sc.doorPivots;
+    doorPivots = sc.doorPivots; flicker = sc.flicker;
     for (const w of wheels) root.add(w.g);
     root.add(bodyGroup, fxGroup);
     const sa = sc.anchors;
@@ -310,7 +313,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
       root.add(wg);
       wheels.push({ g: wg, sx, sz, x: qx, z: qz, origY: qy });
     }
-    bodyGroup.add(base);
+    bodyGroup.add(base); ringsOff = existingWheelRings;
     bodyGroup.userData.paintMeshes = paintMeshes;
     bodyGroup.userData.glassMeshes = glassMeshes;
   }
@@ -327,7 +330,11 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
 
   // ── Lv 2: 번쩍이는 새 휠 (멀티스포크 + 반짝이는 림 링)
   const glowWheelRings = [];
-  if (!sculpted && lv >= 2) {
+  if (!sculpted && real && lv >= 2) { // 진짜 고무 타이어 + 살 있는 휠
+    const kind = { roadster: 'wire', santafe: 'steel', pony: 'steel', sonata: 'five', grandeur: 'five' }[type];
+    for (const w of wheels) { for (const o of [...w.g.children]) o.removeFromParent(); w.g.add(realWheel({ kind, wr, tireW: F.tireW, sx: w.sx, geo, mat, basicMat })); }
+    for (const o of ringsOff) o.removeFromParent();
+  } else if (!sculpted && lv >= 2) {
     const spokeMat = stdMat(lv >= 11 ? 0xffffff : lv >= 8 ? 0xffd04a : lv >= 3 ? 0xd99252 : 0xf0f5fc, { metalness: 0.42, roughness: 0.22 });
     const lipMat = stdMat(lv >= 11 ? meta.color : lv >= 8 ? 0xffd04a : 0xf0f5fc, { metalness: 0.42, roughness: 0.22 });
     const outerX = (sx) => sx * (F.tireW / 2 + 0.02);
@@ -375,6 +382,26 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     const sideAccentMat = stdMat(lv >= 11 ? meta.color : lv >= 8 ? 0xf5c542 : 0xd08a4e, { metalness: 0.72, roughness: 0.28 });
     for (const sd of [-1, 1]) {
       addPart(bodyGroup, new THREE.BoxGeometry(0.035, 0.065, bl * 0.88), sideAccentMat, sd * (bw / 2 + 0.018), cy - bh * 0.18, 0, false);
+    }
+  }
+
+  if (!sculpted && real && lv >= 3) { // 도장 광택
+    const gloss = mat(new THREE.MeshPhysicalMaterial({ color: meta.color, roughness: 0.3, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.08 }));
+    for (const o of bodyGroup.userData.paintMeshes) o.material = gloss;
+  }
+  if (!sculpted && real && lv >= 4) { // 유리 램프 · 문 틈과 손잡이 · 창틀 아래 크롬 줄
+    const gap = stdMat(new THREE.Color(meta.color).multiplyScalar(0.22).getHex(), { roughness: 0.9 }), chr = stdMat(0xe9edf2, { metalness: 0.95, roughness: 0.14, flatShading: false }), lens = stdMat(0xf4fbff, { roughness: 0.05, transparent: true, opacity: 0.35, flatShading: false, depthWrite: false }), D = F.door, sx = bw / 2 + 0.004, y0 = cy - bh / 2 + 0.07, y1 = top - 0.03;
+    for (const sd of [-1, 1]) {
+      for (const z of [D.zFront, D.zFront + D.len]) addPart(bodyGroup, new THREE.BoxGeometry(0.012, y1 - y0, 0.016), gap, sd * sx, (y0 + y1) / 2, z, false);
+      addPart(bodyGroup, new THREE.BoxGeometry(0.012, 0.016, D.len), gap, sd * sx, y0, D.zFront + D.len / 2, false);
+      addPart(bodyGroup, new THREE.BoxGeometry(0.05, 0.035, 0.17), chr, sd * (sx + 0.02), y1 - 0.1, D.zFront + D.len - 0.16, false);
+}
+    lens.userData.lens = true;
+    for (const o of headMeshes) { // 순정 램프에 크롬 테 + 유리 (둥근 램프는 둥글게)
+      const { x, y, z } = o.position, p = o.geometry.parameters, w = p.width, h = p.height, f = z - (w ? p.depth / 2 : h / 2) - 0.012;
+      if (!w) { addPart(bodyGroup, new THREE.TorusGeometry(p.radiusTop, 0.02, 8, 28), chr, x, y, f); const q = addPart(bodyGroup, new THREE.SphereGeometry(p.radiusTop, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), lens, x, y, f, false); q.rotation.x = -Math.PI / 2; q.scale.y = 0.4; continue; }
+      for (const e of [-1, 1]) { addPart(bodyGroup, new THREE.BoxGeometry(w + 0.03, 0.02, 0.04), chr, x, y + (e * h) / 2, f, false); addPart(bodyGroup, new THREE.BoxGeometry(0.02, h + 0.02, 0.04), chr, x + (e * w) / 2, y, f, false); }
+      addPart(bodyGroup, new THREE.BoxGeometry(w, h, 0.016), lens, x, y, f, false); addPart(bodyGroup, new THREE.BoxGeometry(0.014, h, 0.02), gap, x, y, f - 0.004, false);
     }
   }
 
@@ -630,6 +657,12 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     for (const sd of [-1, 1]) {
       const wg = new THREE.Group();
       wg.position.set(sd * (A.bw / 2 + 0.04), A.sideWing.y, A.sideWing.z);
+      if (thin) { // 얇게 휜 날개: 뿌리는 넓고 끝은 좁게 뒤로 젖혀짐
+        const n = A.sideWing.span, zf = (u) => -0.32 + 0.3 * u, zb = (u) => 0.3 + 0.1 * u, yy = (u, k) => 0.16 * u * u + 0.02 * k, at = (u, v, k) => new THREE.Vector3(sd * n * u, yy(u, k) + k * 0.05 * (1 - 0.6 * u) * Math.sin(Math.PI * Math.sqrt(v)), zf(u) + (zb(u) - zf(u)) * v);
+        for (const k of [1, -1]) addPart(wg, sheet(k * sd > 0 ? (u, v) => at(1 - u, v, k * 0.5) : (u, v) => at(u, v, k * 0.5), 10, 10), wingBodyMat);
+        for (const [f, m, w] of [[zf, glowCyanMat, 0.022], [zb, glowAccentMat, 0.016]]) addPart(wg, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.35, 0.7, 1].map((u) => new THREE.Vector3(sd * n * u, yy(u, 0), f(u)))), 12, w, 5), m, 0, 0, 0, false);
+        const tip = addPart(wg, new THREE.BoxGeometry(0.022, 0.24, 0.4), wingBodyMat, sd * n, 0.22, 0.2); tip.rotation.z = -sd * 0.25; addPart(wg, new THREE.BoxGeometry(0.026, 0.016, 0.42), glowCyanMat, sd * (n + 0.03), 0.345, 0.2, false);
+      } else {
       // 각진 옆 날개 본체
       addPart(wg, new THREE.BoxGeometry(A.sideWing.span, 0.09, 0.62), wingBodyMat, sd * (A.sideWing.span / 2), 0, 0);
       // 앞·뒤 발광 라인
@@ -637,6 +670,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
       addPart(wg, new THREE.BoxGeometry(A.sideWing.span, 0.045, 0.075), glowAccentMat, sd * (A.sideWing.span / 2), 0.035, 0.27, false);
       // 끝단 세운 윙렛
       addPart(wg, new THREE.BoxGeometry(0.075, 0.34, 0.56), glowAccentMat, sd * A.sideWing.span, 0.08, 0.08, false);
+      }
       wg.scale.x = 0.001;
       wg.visible = false;
       bodyGroup.add(wg);
@@ -644,14 +678,14 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
 
       // 차체 모서리 빛나는 라인
       const stripOff = sculpted ? A.bw / 2 + 0.06 : A.bw / 2 + 0.13;
-      const st1 = addPart(bodyGroup, new THREE.BoxGeometry(0.045, 0.04, A.bl * (sculpted ? 0.56 : 0.94)), glowCyanMat, sd * stripOff, A.sideAccentY, sculpted ? 0.16 : 0, false);
-      const st2 = addPart(bodyGroup, new THREE.BoxGeometry(0.04, 0.038, A.bl * (sculpted ? 0.42 : 0.72)), glowAccentMat, sd * stripOff, A.sideLowY, sculpted ? 0.16 : 0, false);
+      const st1 = addPart(bodyGroup, new THREE.BoxGeometry(thin ? 0.014 : 0.045, thin ? 0.016 : 0.04, A.bl * (sculpted ? 0.56 : 0.94)), glowCyanMat, sd * stripOff, A.sideAccentY, sculpted ? 0.16 : 0, false);
+      const st2 = addPart(bodyGroup, new THREE.BoxGeometry(thin ? 0.014 : 0.04, thin ? 0.014 : 0.038, A.bl * (sculpted ? 0.42 : 0.72)), glowAccentMat, sd * stripOff, A.sideLowY, sculpted ? 0.16 : 0, false);
       st1.visible = false;
       st2.visible = false;
       transformStrips.push(st1, st2);
     }
     // 보닛 중앙 빛 줄기
-    const stHood = addPart(bodyGroup, new THREE.BoxGeometry(0.075, 0.035, A.hood.z1 - A.hood.z0), glowCyanMat, 0, A.hoodLineY, (A.hood.z0 + A.hood.z1) / 2, false);
+    const stHood = addPart(bodyGroup, new THREE.BoxGeometry(thin ? 0.03 : 0.075, thin ? 0.016 : 0.035, A.hood.z1 - A.hood.z0), glowCyanMat, 0, A.hoodLineY, (A.hood.z0 + A.hood.z1) / 2, false);
     if (sculpted) stHood.rotation.x = A.hoodSlope;
     stHood.visible = false;
     transformStrips.push(stHood);
@@ -703,6 +737,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     const chip = addPart(bodyGroup, new THREE.BoxGeometry(0.42, 0.12, 0.24), carbonMat, A.bw * 0.36, 0.14, A.front - 0.34);
     chip.rotation.set(0.2, 0.45, -0.3);
 
+    if (!thin) { // 새 차체는 realKit.js dent()가 직접
     // 2) 들뜬 보닛 판 (앞쪽이 살짝 벌어지고 안쪽 어두운 틈 노출)
     const hLen = A.hood.z1 - A.hood.z0;
     addPart(bodyGroup, new THREE.BoxGeometry(A.bw * 0.72, 0.07, hLen * 0.88), carbonMat, 0, A.hood.y - 0.02, (A.hood.z0 + A.hood.z1) / 2, false);
@@ -710,10 +745,12 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     const poppedHood = addPart(bodyGroup, new THREE.BoxGeometry(A.bw * 0.74, 0.08, hLen * 0.88), poppedHoodMat, 0.04, A.hood.y + 0.12, (A.hood.z0 + A.hood.z1) / 2);
     poppedHood.rotation.set(0.18, 0.03, -0.04);
 
+    }
     // 3) 한쪽 전조등 파손(어둡고 삐딱) + 반대쪽 깜빡 + 귀여운 별 스파크
     const brokenMat = basicMat(0x23272e);
     flickerHeadMat = basicMat(0xffe996);
-    if (headMeshes.length >= 2) {
+    if (thin) flickerHeadMat = flicker;
+    else if (headMeshes.length >= 2) {
       // x < 0 왼쪽은 깜빡, x > 0 오른쪽은 깨짐
       for (const hm of headMeshes) {
         if (hm.position.x > 0) {
@@ -738,13 +775,14 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
       sparkSprites.push(sp);
     }
 
-    // 4) 옆문 움푹 들어간 각진 찌그러짐 패치 (양쪽/한쪽)
+    if (!thin) { // 4) 옆문 움푹 들어간 각진 찌그러짐 패치 (양쪽/한쪽)
     const dentMat = stdMat(0x2b2d34, { roughness: 0.72 });
     const d1 = addPart(bodyGroup, new THREE.BoxGeometry(0.08, A.doorH * 0.62, 0.74), dentMat, A.dentSpot.x - 0.01, A.dentSpot.y, A.dentSpot.z);
     d1.rotation.set(0.08, 0.16, -0.14);
     const d2 = addPart(bodyGroup, new THREE.BoxGeometry(0.07, A.doorH * 0.48, 0.56), dentMat, -A.dentSpot.x + 0.01, A.dentSpot.y - 0.03, A.dentSpot.z + 0.15);
     d2.rotation.set(-0.08, -0.14, 0.12);
 
+    }
     // 5) 8강+ 큰 뒷날개 삐딱하게 기울이기
     if (wingGroup) {
       wingGroup.rotation.z = 0.24;

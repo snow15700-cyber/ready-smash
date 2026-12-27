@@ -20,16 +20,16 @@ export function curve(pts) {
 const SEG = 12; // 조종점 사이를 나누는 수
 /* spec: { z0, z1, W(z), yC(z) 가운데 높이, yF(z) 펜더 높이, yB(z) 바닥, nose/tail { len, y, w }, arches [{ z, y, r }], open(z) 조종석 구멍 반폭(0 = 없음), openEnds [z, z] } */
 export function makeLoft(spec) {
-  const { z0, z1, arches, nose, tail } = spec;
+  const { z0, z1, arches, nose, tail, p: ep = 2.3, box: bx = 0 } = spec; // p 클수록 앞뒤가 납작 · box 클수록 어깨가 각짐
   const end = (z) => { // 앞뒤 끝을 둥글게 오므림 → [정도, 모일 높이, 끝 폭]
-    const f = (d, len) => (d >= len ? 1 : Math.pow(Math.max(0, 1 - Math.pow(1 - d / len, 2.3)), 1 / 2.3));
+    const f = (d, len) => (d >= len ? 1 : Math.pow(Math.max(0, 1 - Math.pow(1 - d / len, ep)), 1 / ep));
     const a = f(z - z0, nose.len), b = f(z1 - z, tail.len); return a < 1 ? [a, nose.y, nose.w] : [b, tail.y, tail.w];
   };
   const memo = new Map();
   function sect(z) { // 가운데 위 → 옆 → 아래 (오른쪽 반) 촘촘한 줄
     const key = Math.round(z * 1e5); let c = memo.get(key); if (c) return c;
     const [e, ey, ew] = end(z), W = spec.W(z) * mix(ew, 1, e), yc = mix(ey, spec.yC(z), e), yf = mix(ey, spec.yF(z), e), yb = mix(ey, spec.yB(z), e), ym = mix(yb, yf, 0.56);
-    const P = [[0, yc], [0.3 * W, mix(yc, yf, 0.06)], [0.56 * W, mix(yc, yf, 0.62)], [0.8 * W, yf + 0.012 * e], [0.975 * W, mix(yf, ym, 0.22)], [1.012 * W, ym], [0.995 * W, mix(ym, yb, 0.55)], [0.93 * W, yb]];
+    const P = [[0, yc], [0.3 * W, mix(yc, yf, 0.06)], [mix(0.56, 0.66, bx) * W, mix(yc, yf, 0.62)], [mix(0.8, 0.93, bx) * W, yf + 0.012 * e], [mix(0.975, 1.005, bx) * W, mix(yf, ym, mix(0.22, 0.14, bx))], [1.012 * W, ym], [0.995 * W, mix(ym, yb, 0.55)], [0.93 * W, yb]];
     const n = P.length, at = (i) => (i < 0 ? [-P[1][0], P[1][1]] : i >= n ? [2 * P[n - 1][0] - P[n - 2][0], 2 * P[n - 1][1] - P[n - 2][1]] : P[i]);
     const xs = [], ys = [], len = [0];
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < SEG + (i === n - 2 ? 1 : 0); j++) {
@@ -55,6 +55,12 @@ export function makeLoft(spec) {
   const faceAt = (x, y, rear) => new THREE.Vector3(x, y, face(x, y, rear));
   const normal = (fn, a, b) => { const h = 0.012, u = fn(a + h, b).sub(fn(a - h, b)), v = fn(a, b + h).sub(fn(a, b - h)); return u.cross(v).normalize(); };
 
+  // 찌그러진 자리 (spec.dents = [{ x, y, z, r, d }]): 점을 안으로 밀고 정도 0~1을 돌려줌
+  function dent(p) {
+    let m = 0; for (const D of spec.dents || []) { if (p.x * D.x < 0) continue; const q = Math.hypot((p.x - D.x) * 0.4, p.y - D.y, p.z - D.z) / D.r; if (q >= 1) continue; const k = (1 - q * q) ** 2 * (0.82 + 0.36 * Math.sin(p.y * 31 + p.z * 23)); p.x -= Math.sign(D.x) * D.d * k; m = Math.max(m, k); }
+    return m;
+  }
+
   function body({ up = 9, down = 13, color, shade }) { // color = THREE.Color, shade(p) → [어둡기 0~1, 흙 0~1]
     const zs = new Set(), add = (z) => { if (z > z0 && z < z1) zs.add(+z.toFixed(4)); };
     zs.add(+(z0 + 0.0006).toFixed(4)); zs.add(+(z1 - 0.0006).toFixed(4));
@@ -70,17 +76,17 @@ export function makeLoft(spec) {
       if (o > 0) col[0][0] = Math.max(col[0][0], Math.min(o, c.xs[c.crown])); half.push(col);
       if (o > 0) edge.push([col[0][0], col[0][1], z]); if (yb > -9 && yb > c.ys[c.n - 1]) arch.push([col[rows - 1][0], col[rows - 1][1], z]);
     }
-    const pos = [], cols = [], idx = [], dirt = new THREE.Color(0xa79d8f), q = new THREE.Color(), n = Z.length;
+    const pos = [], cols = [], idx = [], dirt = new THREE.Color(0xa79d8f), D = new THREE.Vector3(), q = new THREE.Color(), n = Z.length;
     for (const sd of [1, -1]) {
       const base = pos.length / 3;
-      for (let i = 0; i < n; i++) for (const [x, y] of half[i]) { pos.push(sd * x, y, Z[i]); const [a, b] = shade(x, y, Z[i]); q.copy(color).lerp(dirt, b).multiplyScalar(1 - a); cols.push(q.r, q.g, q.b); }
+      for (let i = 0; i < n; i++) for (const [x, y] of half[i]) { let [a, b] = shade(x, y, Z[i]); D.set(sd * x, y, Z[i]); const k = dent(D); if (k) { a = Math.max(a, 0.42 * k); b = Math.max(b, 0.3 * k); } pos.push(D.x, D.y, D.z); q.copy(color).lerp(dirt, b).multiplyScalar(1 - a); cols.push(q.r, q.g, q.b); }
       for (let i = 0; i < n - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = base + i * rows + j, b = a + 1, c = a + rows, d = c + 1; if (sd > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals();
     const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (Math.abs(pos[i * 3]) < 1e-6) { const l = Math.hypot(N.getY(i), N.getZ(i)) || 1; N.setXYZ(i, 0, N.getY(i) / l, N.getZ(i) / l); }
     return { g, edge, arch };
   }
-  return { body, topAt, sideAt, faceAt, face, normal, sect };
+  return { body, dent, topAt, sideAt, faceAt, face, normal, sect };
 }
 
 // 점들을 따라 가는 관 (범퍼·창틀·롤바·몰딩)
