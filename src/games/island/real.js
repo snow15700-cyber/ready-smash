@@ -54,7 +54,7 @@ export function buildReal(L, land, winter, game = null) {
   const bare = new THREE.Group(); bare.name = 'bare'; // 눈이 안 쌓이는 것 (치우고 쓰는 탁구대·축구장·배)
   const put = (o, x, z, yaw = 0, y = land.Y(x, z), to = root) => { const g = new THREE.Group(); g.add(o); g.position.set(x, y + 0.02, z); g.rotation.y = yaw; to.add(g); return g; };
   const shops = [];
-  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (game && k === 'carshow') buildShowPads(root); else shops.push([k, put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z))]);
+  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (L.empty === k) continue; /* 자리만 비움 (팁 구조물 시안) */ else if (game && k === 'carshow') buildShowPads(root); else shops.push([k, put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z))]);
   put(mainHall(rnd), L.hall[0], L.hall[1], 0, L.hall[2]); if (!game?.noFountain) put(fountain(anim), L.plaza[0], L.plaza[1]);
   if (!game) L.tables.forEach(([x, z]) => put(plazaTable({ x: 0, z: 0 }, 0x2a5db0), x, z, 0, land.Y(x, z), bare)); if (!game) put(plazaTable({ x: 0, z: 0 }, 0x2f8a4e), ...L.kim, 0, land.Y(...L.kim), bare); // 실제 광장 탁구대는 arena-plaza.js
   put(at0(buildPitch(), (PITCH.x0 + PITCH.x1) / 2, 0, (PITCH.z0 + PITCH.z1) / 2), L.pitch[0], L.pitch[1], (L.pitch[2] * Math.PI) / 180, land.Y(L.pitch[0], L.pitch[1]) + 0.06, game ? root : bare);
