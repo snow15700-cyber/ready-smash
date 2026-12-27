@@ -16,7 +16,9 @@ export const TOP = CAR.max * CAR.boost; // 어떤 차든 이보다 빠를 수 �
 export function heatUp(s, dt, go = true) { s.j = Math.min(1, Math.max(0, (s.j || 0) + (s.jet && go ? dt / CAR.jetUp : -dt / CAR.jetDown))); return 1 + (CAR.boost - 1) * s.j; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 달리는 찻길: 마을이 기본 · 새 광장 섬 = island/roads.js. lines = 길 이름 → 점들 · half = 길 폭의 절반 · loop = 끝이 없는 고리인가
-export const VILLAGE = { nearRoad, lines: ROADS, half: () => 3, loop: () => false };
+// room(n, x, z) = 찻길 옆으로 더 나갈 수 있는 m (roadRoom.js, 지도를 다 지은 뒤 openRoom으로 켬)
+let side = null; export const openRoom = (f) => { side = f; };
+export const VILLAGE = { nearRoad, lines: ROADS, half: () => 3, loop: () => false, room: (n, x, z) => (side ? side(n, x, z) : 0) };
 
 /* → 연석을 받은 세기(m/초, 0 = 안 받음) — 소리·흔들림용 */
 export function driveStep(s, { gas, brk, side, off }, dt, wb, half, way = VILLAGE) {
@@ -34,13 +36,13 @@ export function driveStep(s, { gas, brk, side, off }, dt, wb, half, way = VILLAG
   }
   s.turn += (want - s.turn) * (1 - Math.exp(-dt * (side ? 7 : 9)));
   const f0 = fwd(s.yaw); s.yaw += (s.v / wb) * Math.tan(s.turn) * dt; const f = fwd(s.yaw); s.x += ((f0[0] + f[0]) / 2) * s.v * dt; s.z += ((f0[1] + f[1]) / 2) * s.v * dt;
-  // 찻길 안으로: 앞·뒤 바퀴 자리를 길 폭 안으로 밀어 넣고 차 방향을 다시 맞춤 (갈림길 모퉁이는 1m 넉넉히)
+  // 달릴 수 있는 폭 안으로: 앞·뒤 바퀴 자리를 길 폭(+ 옆으로 더 나갈 수 있는 만큼 room) 안으로 밀어 넣고 차 방향을 다시 맞춤 (갈림길 모퉁이는 적어도 1m 넉넉히)
   const F = [s.x + f[0] * wb, s.z + f[1] * wb], B = [s.x, s.z], go = Math.sign(s.v); let hit = false, into = 0; // into = 연석 쪽으로 파고드는 정도 (0 나란히 ~ 1 정면)
   for (const q of [F, B]) {
     const n = nearRoad(...q); if (!n) continue;
-    const n2 = nearRoad(q[0], q[1], n.id), L = way.half(n.id) - half - 0.05 + clamp((7 - (n2?.d ?? 99)) / 3, 0, 1); if (n.d <= L) continue;
+    const n2 = nearRoad(q[0], q[1], n.id), L = way.half(n.id) - half - 0.05 + Math.max(way.room?.(n, q[0], q[1]) || 0, clamp((7 - (n2?.d ?? 99)) / 3, 0, 1)); if (n.d <= L) continue;
     hit = true; into = Math.max(into, (go * (f[0] * (q[0] - n.x) + f[1] * (q[1] - n.z))) / n.d);
-    const m = (n.d - L) / n.d; q[0] += (n.x - q[0]) * m; q[1] += (n.z - q[1]) * m;
+    const m = Math.min(n.d - L, (Math.abs(s.v) * 1.5 + 4) * dt) / n.d; /* 가까운 길이 바뀌어 폭이 갑자기 좁아져도 툭 튀지 않고 스르륵 밀려 들어옴 */ q[0] += (n.x - q[0]) * m; q[1] += (n.z - q[1]) * m;
   }
   if (!hit) return 0;
   s.yaw = yawOf(F[0] - B[0], F[1] - B[1]); const g = fwd(s.yaw); s.x = (F[0] + B[0]) / 2 - (g[0] * wb) / 2; s.z = (F[1] + B[1]) / 2 - (g[1] * wb) / 2;

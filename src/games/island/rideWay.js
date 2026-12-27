@@ -6,7 +6,7 @@ import { BRIDGE_Z, LAYOUT } from './layouts.js';
 /* 🌉 겨울 마을 다리: 차단기 자리 [x, z] · 다리 위도 찻길로 봄 (남의 차가 건너가는 모습, 72~86m쯤에서 스르륵 사라짐) */
 export const GATE = [LAYOUT.west + 0.4, BRIDGE_Z];
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-const nearAll = (x, z) => (x >= LAYOUT.west ? nearRoad(x, z) : x < -160 || Math.abs(z - BRIDGE_Z) > 5 ? null : { d: Math.max(Math.abs(z - BRIDGE_Z) - 0.6, 4 + 2.6 * ss((-72 - x) / 14)), id: 'town', A: [x, BRIDGE_Z], B: [x + 1, BRIDGE_Z], x, z: BRIDGE_Z, s: 0, side: 0 });
+const nearAll = (x, z) => (x >= LAYOUT.west ? nearRoad(x, z) : x < -160 || Math.abs(z - BRIDGE_Z) > 5 ? null : { d: Math.max(Math.abs(z - BRIDGE_Z) - 0.6, 5 + 2.2 * ss((-72 - x) / 14)), id: 'town', A: [x, BRIDGE_Z], B: [x + 1, BRIDGE_Z], x, z: BRIDGE_Z, s: 0, side: 0 });
 /* 다리로 들어가려는가: 서쪽 고리를 가로질러 차단기 쪽으로 곧장 (고리를 도는 차에는 안 열림). x, z = 차 앞 */
 export const toGate = (x, z, yaw) => x < -49 && Math.abs(z - BRIDGE_Z) < 2.7 && Math.sin(yaw) > 0.6;
 export const onStub = (x, z, yaw) => x < -55.7 && toGate(x, z, yaw); // 고리를 벗어나 다리 앞길에 들어섬 → 여기서부터 저절로 건넘

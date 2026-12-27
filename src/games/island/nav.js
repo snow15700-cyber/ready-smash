@@ -4,7 +4,8 @@
 import { CLIFF, STAIRS, heightAt, onBfDock, onWood } from '../../campusLayout.js';
 import { onArch, wet } from './ground.js';
 
-const PAD = 0.36, ST = 0.4, X0 = -62.013, Z0 = -62.017, NX = 310, NZ = 302; // 몸 여유 · 칸 크기 · 지도 자리(판 이음새 숫자와 딱 겹치지 않게 조금 비킴)
+export const PAD = 0.36;
+const  ST = 0.4, X0 = -62.013, Z0 = -62.017, NX = 310, NZ = 302; // 몸 여유 · 칸 크기 · 지도 자리(판 이음새 숫자와 딱 겹치지 않게 조금 비킴)
 const hyp = Math.hypot;
 export function makeNav(getObs) {
   let boxes = null, grid = null, extra = [];
@@ -18,12 +19,12 @@ export function makeNav(getObs) {
     }
     grid = null;
   };
-  /* 거기 설 수 없나 */
-  const solid = (x, z) => {
+  /* 거기 설 수 없나 (less = 몸 여유를 이만큼 덜 봄: 찻길 옆 폭 재기 = PAD, 가지가 넓은 나무처럼 큰 것은 반만) */
+  const solid = (x, z, less = 0) => {
     if (!boxes) prep();
     for (const b of near.get(key(x, z)) || []) {
-      if (b.r != null) { if (hyp(x - b.x, z - b.z) < b.r) return true; continue; }
-      const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (lx > b.x0 && lx < b.x1 && lz > b.z0 && lz < b.z1) return true;
+      if (b.r != null) { if (hyp(x - b.x, z - b.z) < b.r - (b.r > 0.9 ? less / 2 : less)) return true; continue; }
+      const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (lx > b.x0 + less && lx < b.x1 - less && lz > b.z0 + less && lz < b.z1 - less) return true;
     }
     if (z > CLIFF.face - 1.2) { // 선착장·항구·계단
       if (STAIRS.some((s) => x > s.x0 + 0.3 && x < s.x1 - 0.3 && z < s.z1 + 0.2)) return false;

@@ -12,7 +12,7 @@ import { CAR, TOP } from './driveStep.js';
 import { carCenter, lostCar, rollCar, standBody, startCar } from './carLink.js';
 
 const NEAR = 4, FAR = 90, SNAP = 9, FADE = 0.45, HOP = 0.32, SAME = 3, UNPUSH = 700; // 자세히 그리는 수 · 보이는 거리 m · 이보다 어긋나면 바로 옮김 m · 나타나고 사라지는 초 · 타고 내리는 초 · 세워 둔 그 차를 탄 것으로 보는 거리 m · 💥 민 뒤 이만큼(ms) 소식이 없으면 되돌림
-const YARD = [4, 6.4], DECK = [82, 102], EAR = 55; // 길 가운데에서 이만큼 벗어나면 사라짐(차고·주차장) · 다리에서 사라지는 z · 빵빵이 들리는 거리 m
+const YARD = [5, 7], DECK = [82, 102], EAR = 55; // 길 가운데에서 이만큼 벗어나면 사라짐(차고·주차장) · 다리에서 사라지는 z · 빵빵이 들리는 거리 m
 const NIGHT = { night: 1, dusk: 0.55 }, ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, to = (a, b, m) => a + Math.min(m, Math.max(-m, b - a));
 
 const carId = (id) => (Object.hasOwn(HOME_CAR, id) ? id : 'roadster');
