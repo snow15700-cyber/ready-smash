@@ -19,11 +19,11 @@ const { hypot, atan2, exp, min, max, sin, cos } = Math, PI = Math.PI, K = PLAZA.
 const SPOT = {
   baker: { at: [K[0], 0, K[1]], near: [K[0], K[1]], r: 1.9, h: 1.86, cam: [[K[0] - 2.35, 1.5, K[1] + 0.75], [K[0], 0.92, K[1]]] },
   ...(ISLE ? { // 새 광장 섬 (docs/dev/npc.md 4장)
-    late: { at: [-36.3, 0.2, 17.8], pin: [-37, 1.2, 17.8], lie: true, out: [-35, 0, 14], hop: 0.4, yaw: PI / 2, near: [-37, 14.55], r: 1.15, h: 1.66, cam: [[-38.6, 1.5, 14.8], [-35, 0.66, 14]] },
+    late: { at: [-35.6, 0.42, 16.85], pin: [-36.4, 1.2, 16.85], lie: true, out: [-35, 0, 14], hop: 0.4, yaw: PI / 2, near: [-37, 14.55], r: 1.15, h: 1.66, cam: [[-38.6, 1.5, 14.8], [-35, 0.66, 14]] },
     angler: { at: [-60.9, -1.75, -47.65], yaw: -2.03, near: [-56.6, -46.5], pin: [-56.6, 1.2, -46.5], r: 0.7, h: 1.7, rock: 1.5, cam: [[-64.6, -0.1, -48.15], [-60.9, -0.98, -47.65]] },
     butler: { at: [38.2, 2.4, 34.9], lean: 0.75, out: [36.6, 0, 34.6], hop: 0.4, yaw: 3.4, near: [37.4, 35.8], pin: [37.4, 1.2, 35.8], r: 0.7, h: 1.72, cam: [[33.6, 1.5, 33.2], [36.6, 0.68, 34.6]] },
   } : {
-    late: { at: [-30.5, 0.2, 19.6], pin: [-31.2, 1.2, 19.6], lie: true, out: [-29.2, 0, 15.8], hop: 0.4, yaw: PI / 2, near: [-31.2, 16.35], r: 1.15, h: 1.66, cam: [[-30.2, 1.5, 12.2], [-29.2, 0.66, 15.8]] },
+    late: { at: [-29.8, 0.42, 18.65], pin: [-30.6, 1.2, 18.65], lie: true, out: [-29.2, 0, 15.8], hop: 0.4, yaw: PI / 2, near: [-31.2, 16.35], r: 1.15, h: 1.66, cam: [[-30.2, 1.5, 12.2], [-29.2, 0.66, 15.8]] },
     angler: { at: [-61.6, -4.75, -13.2], yaw: -2.4, near: [-58.6, -9.95], pin: [-58.6, 1.2, -9.95], r: 0.7, h: 1.7, rock: 1.5, cam: [[-64.6, -3.1, -16.4], [-61.6, -3.98, -13.2]] },
     butler: { at: [30.36, 2.75, 35.845], lean: 0.25, out: [28.9, 0, 34.9], hop: 0.4, yaw: 3.4, near: [30.7, 36.1], pin: [30.7, 1.2, 36.1], r: 0.7, h: 1.72, cam: [[27.6, 1.5, 31.4], [28.9, 0.68, 34.9]] },
   }),
@@ -71,8 +71,9 @@ function frame(_, p) {
     const A = S.at, B = S.out || A, u = o.up; o.n.root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + (S.hop || 0) * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u);
     const ty = atan2(S.cam[0][0] - B[0], S.cam[0][2] - B[2]) - S.yaw; o.n.root.rotation.y = S.yaw + atan2(sin(ty), cos(ty)) * u; // 숨은 방향 → 카메라 보기
     if (S.lean) { const c = o.n.char, out = u > 0.12; o.n.root.rotation.x = S.lean * (1 - u); c.arm.visible = out; c.hands.setShown(out); } // 숨어 있을 땐 손·방울 막대도 감춤
-    if (S.lie) { o.n.root.rotation.x = (u - 1) * PI / 2; if (o.n.char.bag) o.n.char.bag.position.z = 0.02 - 0.14 * (1 - u); }
+    if (S.lie) { o.n.root.rotation.x = (u - 1) * PI / 2; if (o.n.char.bag) o.n.char.bag.position.z = 0.02 + 0.18 * (1 - u); }
     o.n.tick(rt, dt, on && !['doing', 'end'].includes(talk.stage)); // 다 듣고 나면 다시 졸면서 말함
+    if (S.lie) { const b = o.n.char.body.rotation; b.x *= u; b.z *= u; } // 누워 있을 땐 일자로 (서서 조는 기우뚱함 빼기)
   }
   nearId = ''; if (!off && free()) for (const id of ids) { const S = SPOT[id]; if (S && hypot(p[0] - S.near[0], p[1] - S.near[1]) < S.r) nearId = id; }
   pin.classList.toggle('on', !!nearId);
