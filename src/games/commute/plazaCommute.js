@@ -4,6 +4,7 @@
 //  · 덮개가 있는 동안 광장 3D는 그리지 않음(main.js: body.cover-on) · 09시 로비 '🏓 광장으로 돌아가기'가 postMessage → 덮개 걷기 → 주차장 앞 그 자리
 //  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
+import { cmLinkDone } from '../../ui/cmLink.js';
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
@@ -207,7 +208,7 @@ function moveFrame() {
   if (moveBroken) { moveBroken = false; hud.toast('📦 이사 링크가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3200); }
   if (moveBusy || moveBox || cover || !movePending()) { moveSeen = 0; return; }
   if (!account.loggedIn) {
-    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 옛 09시 짐이 도착했어요! 로그인하면 옮길 수 있어요', 3600); }
+    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 로그인하면 09시 계정을 연동할 수 있어요', 3600); }
     return;
   }
   const now = performance.now();
@@ -221,15 +222,11 @@ const oldNick = (d) => {
   const n = String(d?.n ?? '').replace(/\s+/g, ' ').trim().slice(0, 12), t = String(d?.t ?? '').replace(/[^0-9A-Za-z]/g, '').slice(0, 6);
   return n ? esc(n) + (t ? `<small>#${esc(t)}</small>` : '') : '옛 09시 기록';
 };
-const COURSE_LIST = (cs) => (cs || []).map((c) => CM_COURSE_NAME[c]).filter(Boolean).join('·');
 function creditLine(c, again) {
   if (!c || !(c.link > 0)) return '';
-  if (c.srv == null) return '<li>💰 크레딧 환전은 옛 서버 기록을 아직 못 찾았어요 <small>(기록이 들어오면 다시 옮겨서 받을 수 있어요)</small></li>';
-  if (c.give > 0) {
-    const base = Math.min(c.link, c.srv);
-    return `<li>💰 크레딧 ${base.toLocaleString()} → <b>🪙 ${c.give.toLocaleString()}코인</b>${c.paid + c.give >= c.max || c.give < Math.floor(base / 2) ? ` <small>(반값 · 계정 하나에 ${c.max}코인까지${again ? ' · 전에 받은 만큼 빼고' : ''})</small>` : ''}</li>`;
-  }
-  return `<li>💰 ${c.paid >= c.max ? `크레딧 환전은 이미 ${c.max}코인을 다 받았어요` : again ? '이 기기 크레딧은 이미 받았어요' : '바꿀 크레딧이 없어요'}</li>`;
+  if (c.srv == null) return '<li>크레딧은 옛 기록을 찾는 중이라 나중에 다시 연동하면 받아요</li>';
+  if (c.give > 0) return `<li>크레딧 → <b>${c.give.toLocaleString()}코인</b> <small>(반값, 계정마다 ${c.max.toLocaleString()}코인까지)</small></li>`;
+  return `<li>${c.paid >= c.max ? `크레딧은 이미 ${c.max.toLocaleString()}코인을 다 받았어요` : again ? '크레딧은 이미 받았어요' : '바꿀 크레딧이 없어요'}</li>`;
 }
 function moveShow(html) {
   moveBox?.remove();
@@ -255,25 +252,19 @@ async function moveAsk() {
   }
   if (st !== 'ok') { moveWait = performance.now() + 15000; hud.toast('📦 서버에 닿지 않아요. 잠시 뒤 다시 물어볼게요', 2600); return; }
   const d = r.data || {}, cars = (d.cars || []).filter((c) => c !== 'roadster'), pets = (d.pets || []).filter((p) => p !== 'corgi');
-  const items = [
-    cars.length ? `<li>🚗 차 <b>${cars.length}대</b></li>` : '', pets.length ? `<li>🐾 반려동물 <b>${pets.length}마리</b></li>` : '',
-    creditLine(r.credit, r.again),
-    d.clears?.length ? `<li>🏁 클리어 ${COURSE_LIST(d.clears)}</li>` : '',
-    r.top ? `<li>😭 TOP 10 기록 ${r.top}개</li>` : '', r.fame ? `<li>👑 명예의 전당 ${r.fame}개</li>` : '',
-    '<li>⏱️ 최고 기록·무한 기록·반려동물 이름·입양 조건 기록 <small>(이미 있는 건 더 좋은 쪽으로)</small></li>',
-  ].join('');
+  const got = [cars.length ? `차 ${cars.length}대` : '', pets.length ? `반려동물 ${pets.length}마리` : ''].filter(Boolean).join(', ');
+  const items = `${got ? `<li>${got}</li>` : ''}${creditLine(r.credit, r.again)}<li>최고 기록과 순위 <small>(더 좋은 쪽으로 합쳐요)</small></li>`;
   const box = moveShow(`
-    <b class="howto-title">📦 옛 09시에서 이사 왔어요</b>
-    <p class="cm-move-sub">${r.again ? '전에 옮긴 이 기기의 <b>새 기록</b>을 다시 합쳐요' : "'09시까지 출근하세요'가 광장 🚗 주차장으로 이사했어요!"}</p>
-    <div class="cm-move-who"><span><i>09시 닉네임</i>${oldNick(movePending())}</span><em>→</em><span><i>준비하시고, 스매시!</i>${esc(account.nick || '')}</span></div>
+    <b class="howto-title">09시 계정 연동</b>
+    <div class="cm-move-who"><span><i>옛 09시</i>${oldNick(movePending())}</span><em>→</em><span><i>지금 계정</i>${esc(account.nick || '')}</span></div>
     <ul class="cm-move-list">${items}</ul>
-    <p class="cm-move-warn">⚠️ 이 기기 데이터는 <b>이 계정에만</b> 들어가요 (다른 계정으로는 못 옮겨요)<br>${r.again ? '' : `기기는 3대까지 — 이번이 ${(r.devices || 0) + 1}번째예요<br>`}크레딧은 반값으로 탁구 코인이 돼요 (계정 하나에 1000코인까지)</p>
-    <button class="big cm-move-go">이사 완료!</button>
+    <p class="cm-move-warn">한 번 연동하면 다른 계정으로는 옮길 수 없어요</p>
+    <button class="big cm-move-go">연동하기</button>
     <button class="cm-move-later">나중에</button>`);
   const go = box.querySelector('.cm-move-go');
   box.querySelector('.cm-move-later').onclick = () => {
     playUI('click'); moveHide(); moveDrop();
-    hud.toast('📦 옛 09시에서 이사하기를 다시 누르면 언제든 옮길 수 있어요', 3000);
+    hud.toast('📦 메뉴의 09시 계정 연동에서 언제든 다시 할 수 있어요', 3000);
   };
   go.onclick = async () => {
     playUI('click');
@@ -287,6 +278,7 @@ async function moveAsk() {
       hud.toast(x.status === 'used' ? '📦 이미 다른 탁구 계정으로 옮긴 데이터예요' : x.status === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요' : '📦 이사 데이터가 깨졌어요', 3200);
       return;
     }
+    cmLinkDone();
     coinsChanged(x);
     moveDone(x, cars.length, pets.length);
   };
@@ -295,13 +287,13 @@ async function moveAsk() {
 function moveDone(x, carN, petN) {
   playUI('coin');
   const give = x.credit?.give > 0 ? x.credit.give : 0;
-  const got = [give ? `🪙 +${give.toLocaleString()} 코인` : '', carN ? `🚗 차 ${carN}대` : '', petN ? `🐾 반려동물 ${petN}마리` : ''].filter(Boolean);
+  const got = [give ? `+${give.toLocaleString()}코인` : '', carN ? `차 ${carN}대` : '', petN ? `반려동물 ${petN}마리` : ''].filter(Boolean);
   const box = moveShow(`
-    <b class="howto-title">🎉 이사 끝!</b>
-    <p class="cm-move-sub">${x.again ? '새 기록까지 다시 합쳤어요' : '옛 09시 짐이 모두 도착했어요'}</p>
+    <b class="howto-title">연동이 끝났어요</b>
+    <p class="cm-move-sub">${x.again ? '새 기록까지 다시 합쳤어요' : '옛 09시에서 모은 것이 모두 왔어요'}</p>
     ${got.length ? `<div class="cm-move-got">${got.map((g) => `<span>${g}</span>`).join('')}</div>` : ''}
-    <p class="cm-move-sub">차와 반려동물은 광장 서쪽 <b>🚗 주차 빌딩</b>에 있어요.<br>주차 빌딩을 누르면 바로 출근길로 달릴 수 있어요!</p>
-    <button class="big cm-move-park">🚗 주차장으로 가기</button>
+    <p class="cm-move-sub">차와 반려동물은 광장 <b>주차 빌딩</b>에 있어요. 누르면 바로 출근길로 달려요</p>
+    <button class="big cm-move-park">주차장으로 가기</button>
     <button class="cm-move-later">광장에 있을게요</button>`);
   const ach = () => setTimeout(() => withAch(x.ach), 500); // 이사 창을 닫은 뒤 '🏅 업적 달성!'
   box.querySelector('.cm-move-later').onclick = () => { playUI('click'); moveHide(); ach(); };

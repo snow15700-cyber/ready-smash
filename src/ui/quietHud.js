@@ -13,6 +13,7 @@ import { plazaPlace } from './placeNames.js';
 import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { stepsNow, stepsAct } from './firstSteps.js';
+import { cmLinkDue, openCmLink } from './cmLink.js';
 import { openPlazaMap } from '../games/map/plazaMap.js';
 import { noIcon } from './nearPin.js';
 import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
@@ -134,6 +135,7 @@ const MENU = {
   ...Object.fromEntries(['my', 'info', 'acct'].map((k) => [k, () => { playUI('click'); openPage(k); }])),
   back: () => { playUI('click'); openPage(up(page)); },
   map: () => { openPage(''); openPlazaMap(); },
+  link: () => { playUI('click'); openPage(''); openCmLink(); },
   news: go('btn-updates'), help: go('btn-howto'), install: go('pz-install'), full: go('pz-full'), login: go('btn-logout'),
   feedback: () => { playUI('click'); openPage(''); import('./feedback.js').then((m) => m.openFeedback(inside ? '집 안' : village ? '겨울 마을' : '광장')); },
   sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
@@ -143,7 +145,8 @@ const MENU = {
 };
 const rank = (k) => { openPage(''); press($('me-stats').querySelector(`[data-rank="${k}"]`)); };
 const plain = (s) => s.replace(/[^\p{L}\p{N}\s%/.,~·+-]/gu, '').trim(); // 그림 글자를 뺀 글
-const item = (m, t, v = '', cls = '') => `<button type="button" data-m="${m}"${cls ? ` class="${cls}"` : ''}>${esc(t)}${v ? `<i>${esc(v)}</i>` : ''}</button>`;
+// dot = 글자 오른쪽 위 빛나는 점: 'new' 안 본 소식 · 'red' 할 일(09시 연동) — 안 본 것이 묶음 안에 있으면 묶음에도 (12/27 사용자)
+const item = (m, t, v = '', cls = '', dot = '') => `<button type="button" data-m="${m}"${cls ? ` class="${cls}"` : ''}>${dot ? `<span class="qh-dot ${dot}"${dot === 'new' ? ' title="안 본 소식"' : ''}>${esc(t)}</span>` : esc(t)}${v ? `<i>${esc(v)}</i>` : ''}</button>`;
 
 const missionN = () => $('lb-missions')?.querySelector('.lm-n')?.textContent.trim() || '';
 const GROUP = {
@@ -154,9 +157,10 @@ const GROUP = {
     if (!village && shown(a) && !a.classList.contains('claim')) list.push(item('anniv', '한 달 도장판', /\d+\/\d+/.exec(a.textContent)?.[0] || ''));
     return list;
   },
-  info: () => [...(village ? [] : [item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼')]), item('feedback', '건의·버그 제보')],
+  info: () => [...(village ? [] : [item('news', '업데이트', '', '', newsDot()), item('help', '튜토리얼')]), item('feedback', '건의·버그 제보')],
 };
-const group = (k, t, v) => { const l = GROUP[k](); return l.length > 1 ? item(k, t, v) : l[0]; }; // 하나뿐이면 묶지 않고 바로
+const newsDot = () => (!village && shown($('upd-dot')) ? 'new' : '');
+const group = (k, t, v, dot) => { const l = GROUP[k](); return l.length > 1 ? item(k, t, v, '', dot) : l[0]; }; // 하나뿐이면 묶지 않고 바로
 const up = (p) => { const g = { mission: 'my', record: 'my', acct: 'set' }[p]; return !g || (GROUP[g] && GROUP[g]().length < 2) ? 'main' : g; }; // '뒤로' 갈 쪽
 
 const PAGES = {
@@ -166,6 +170,7 @@ const PAGES = {
     const c = cover(), list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
     const canOut = village && c.classList.contains('can-out') && (!c.classList.contains('walk') || c.classList.contains('in-store'));
     if (!account.loggedIn && !village) list.push(item('login', '로그인', '', 'gold'));
+    if (cmLinkDue()) list.push(item('link', '09시 계정 연동', '', 'red', 'red'));
     if (!inside) list.push(item('map', '지도', QUIET_M ? '' : 'M'));
     if (village) {
       list.push(item('plaza', inside ? leaveTxt('.hm-exit') : '광장으로'));
@@ -173,7 +178,7 @@ const PAGES = {
       if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
       if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
     } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
-    list.push(group('my', '내 기록', missionN() && `미션 ${missionN()}`), group('info', '소식·도움말', !village && shown($('upd-dot')) ? '새 글' : ''), item('set', '설정'));
+    list.push(group('my', '내 기록', missionN() && `미션 ${missionN()}`), group('info', '소식·도움말', '', newsDot()), item('set', '설정'));
     return list.join('');
   },
   my: () => back('내 기록') + GROUP.my().join(''),
@@ -287,7 +292,8 @@ function paint() {
   const g = gifts();
   set(q('.qh-get'), g.length ? `받을 것 <i>${g.length}</i>` : '');
   q('.qh-get').hidden = !g.length;
-  q('.qh-bars').classList.toggle('new', shown($('upd-dot')) && !village);
+  q('.qh-bars').classList.toggle('new', !!newsDot());
+  q('.qh-bars').classList.toggle('red', cmLinkDue());
   const snow = village ? c.querySelector('.hm-fight') : $('btn-xmas-snow'), sb = q('[data-k="snow"]');
   const ride = village && !!c.querySelector('.hm-car.drive, .hm-ride.on');
   sb.hidden = inside || !snow || ride || (village && c.classList.contains('in-store'));

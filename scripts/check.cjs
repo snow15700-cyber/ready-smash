@@ -1717,6 +1717,7 @@ async function sqlCheck() {
     const dev = (n) => String(n).repeat(32).slice(0, 32);
     psql(DB, `select public.pingpong_commute_import_credits('{"snap":[{"d":"${dev('a')}","cr":400,"at":"2026-11-30"}]}'::jsonb);`);
     const data = (d, extra = '') => `'{"d":"${d}","cars":["suv","ufo"],"pets":["cat","dragon"],"names":{"cat":"나비"},"cr":1000${extra}}'::jsonb`;
+    must(json(`public.pingpong_commute_linked(${m1})`).linked === false, '170: 연동 전인데 했다고 나와요');
     const pk = json(`public.pingpong_commute_move(${m1}, 'peek', ${data(dev('a'))})`);
     must(pk.status === 'ok' && pk.credit.give === 200 && JSON.stringify(pk.data.cars) === '["suv"]', '56: 이사 미리 보기가 이상해요: ' + JSON.stringify(pk).slice(0, 300));
     const mv = json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('a'))})`);
@@ -1725,6 +1726,7 @@ async function sqlCheck() {
     const again = json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('a'))})`);
     must(again.status === 'ok' && again.again === true && again.credit.give === 0, '56: 같은 기기 다시 옮기면 크레딧을 또 줬어요: ' + JSON.stringify(again.credit));
     must(json(`public.pingpong_commute_move(${m2}, 'go', ${data(dev('a'))})`).status === 'used', '55: 다른 계정이 같은 기기 데이터를 가져갔어요');
+    must(json(`public.pingpong_commute_linked(${m1})`).linked === true && json(`public.pingpong_commute_linked(${m2})`).linked === false && json(`public.pingpong_commute_linked('x')`).status === 'no_session', '170: 연동했는지가 이상해요');
     for (const d of ['b', 'c']) must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev(d))})`).status === 'ok', '56: 기기 2·3대째 이사 실패');
     must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('d'))})`).status === 'full', '56: 기기 4대째가 막히지 않아요');
     must(json(`public.pingpong_commute_move(${m1}, 'go', '{"d":"xyz"}'::jsonb)`).status === 'bad', '55: 이상한 기기 ID가 통과했어요');

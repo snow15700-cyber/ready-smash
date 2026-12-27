@@ -100,7 +100,9 @@ function markSeen(list) {
   const s = new Set(v.split(',').filter(Boolean).map(Number));
   for (const i of list) s.add(i);
   try { localStorage.setItem(SEEN_KEY, s.size >= CARDS.length ? 'all' : [...s].join(',')); } catch { /* 무시 */ }
+  if (s.size >= CARDS.length) dispatchEvent(new Event('news3:seen')); // 점 끄기 (ui/login.js)
 }
+export const news3Unseen = () => HOME_OPEN && readSeen() !== 'all';
 export function news3Auto() { // → 열었나
   const v = readSeen();
   if (!HOME_OPEN || v === 'all') return false;
@@ -110,8 +112,8 @@ export function news3Auto() { // → 열었나
 }
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
 export const news3Card = () => (HOME_OPEN ? `
-  <section class="upd-xmas-news">
-    <div><b>새해 맞이 대단장</b><p>새 섬부터 자동차 강화까지, 새 소식 ${CARDS.length}가지를 영상으로</p></div>
+  <section class="upd-xmas-news" id="upd-news3">
+    <div><b><span class="nm">새해 맞이 대단장</span></b><p>새 섬부터 자동차 강화까지, 새 소식 ${CARDS.length}가지를 영상으로</p></div>
     <button type="button" data-news="3">다시 보기 →</button>
   </section>` : '');
 openByUrl('news3', () => win.open());

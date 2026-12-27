@@ -1557,6 +1557,7 @@ function localServerCore(fn, a) {
       return fresh;
     };
     if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_commute_linked') out = { status: 'ok', linked: Object.values(db.cmMoves || {}).some((x) => x.pid === p.id) }; // 170
     else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: boostAt(nowMs()) ? CM.CM_DAY_MAX_BOOST : CM.CM_DAY_MAX, player: pj(p), save: save() };
     else if (fn === 'pingpong_commute_start') {
       if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };

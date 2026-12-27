@@ -927,6 +927,11 @@ export async function commuteMove(what, data) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_move', { p_token: token(), p_do: what, p_data: data }));
 }
+// 170: 옛 09시를 한 번이라도 연동했나 { status, linked }
+export async function commuteLinked() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_linked', { p_token: token() });
+}
 export async function commuteFameRename(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });

@@ -15,7 +15,8 @@ import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 import { newsCard, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
-import { news3Card, news3Auto, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
+import { cmLinkDue, openCmLink } from './cmLink.js';
+import { news3Card, news3Auto, news3Unseen, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
 import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -180,30 +181,28 @@ export function updSeen(latest = updMod?.LATEST_UPDATE) {
     return localStorage.getItem(UPD_KEY) === latest;
   } catch { return true; }
 }
-export function refreshUpdDot() {
-  loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE)); }).catch(() => {});
+export function refreshUpdDot() { // 안 본 업데이트 글이 있거나 대단장을 다 안 봄
+  loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE) && (FRESH || !news3Unseen())); }).catch(() => {});
 }
-// 📦 맨 위 이사 카드 (commute.md 7장 ③): 옛 09시로 가서(같은 탭) '코인과 데이터 싸들고 이사하기' · 주차장 바로 가기
-//  · ?smash=<이 주소> → 옛 사이트가 이사 링크를 이 주소로 보냄(옛 사이트 move-out.js가 탁구 주소인지 확인) — test 미리보기에서도 돌아옴
-const UNTIL09_OLD = 'https://until09-5zhx.vercel.app/';
+// 🚗 09시 계정 연동 카드: 누르면 연동 창(ui/cmLink.js). 아직 안 한 사람에겐 빨간 점 (commute/move.md 8장)
 const MOVE_CARD = `
-  <section class="upd-move">
-    <b>📦 옛 '09시까지 출근하세요' 데이터 옮기기</b>
-    <p>09시 게임이 광장 🚗 주차장으로 이사 왔어요! 옛 09시에서 모은 <b>크레딧(→ 탁구 코인)·차·반려동물·기록</b>을 탁구 계정으로 옮길 수 있어요.</p>
-    <p class="upd-move-how">옛 09시에 들어가서 <b>'📦 코인과 데이터 싸들고 이사하기'</b>를 누르면 이 광장으로 돌아와요.</p>
-    <div class="upd-move-btns">
-      <button type="button" data-cm="old">📦 옛 09시에서 이사하기</button>
-      <button type="button" data-cm="park">🚗 주차장 바로 가기</button>
-    </div>
+  <section class="upd-xmas-news" id="upd-link">
+    <div><b><span class="nm">09시 계정 연동</span></b><p>옛 09시에서 모은 차, 반려동물, 크레딧을 이 계정으로 가져와요</p></div>
+    <button type="button" data-cm="link">연동하기</button>
   </section>`;
+const syncUpdDots = () => {
+  $('upd-news3')?.classList.toggle('dot', !FRESH && news3Unseen());
+  $('upd-link')?.classList.toggle('dot', cmLinkDue());
+};
+addEventListener('news3:seen', () => { refreshUpdDot(); syncUpdDots(); });
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(news3Card() + newsCard() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
+  $('upd-list').innerHTML = iconize(news3Card() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
   <section class="upd-day${i === 0 ? ' open' : ''}">
     <button type="button" class="upd-head" aria-expanded="${i === 0}"><span class="upd-date">${u.date}</span>${i === 0 ? '<span class="upd-new">NEW</span>' : ''}${u.tag ? `<span class="upd-tag">${u.tag}</span>` : ''}<span class="upd-arrow">▾</span></button>
     <div class="upd-body">
-    <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
+    ${u.id === '2026-12-15' ? newsCard() : ''}<ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
     ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
     </div>
   </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
@@ -223,9 +222,7 @@ $('upd-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cm]');
   if (!b) return;
   playUI('click');
-  if (b.dataset.cm === 'old') { location.href = UNTIL09_OLD + '?smash=' + encodeURIComponent(location.origin); return; }
-  closeUpdates();
-  if (plazaApi.walkNear) plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
+  closeUpdates(); openCmLink();
 });
 let updProgBar = null, updProgRaf = 0;
 function syncUpdProg() {
@@ -254,13 +251,13 @@ $('btn-updates').addEventListener('click', async () => {
   $('upd-list').scrollTop = 0;
   syncUpdProg();
   $('updates').classList.remove('hidden');
-  $('upd-dot').classList.add('hidden');
   if (!updMod && !updRendered) $('upd-list').innerHTML = '<p class="note">불러오는 중…</p>';
   try {
     const m = await loadUpdates();
     renderUpdates(m);
     syncUpdProg();
     try { localStorage.setItem(UPD_KEY, m.LATEST_UPDATE); } catch { /* 무시 */ }
+    refreshUpdDot(); syncUpdDots();
   } catch {
     if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';
   }
