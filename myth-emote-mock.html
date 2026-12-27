@@ -68,7 +68,7 @@
     <div class="row" id="myth-tabs"></div>
     <div class="row">
       <span class="lbl">모드</span>
-      <button id="m-plaza" class="on">광장 10초 (+여운)</button>
+      <button id="m-plaza" class="on">광장 4.5초</button>
       <button id="m-victory">승리 포즈 4.5초</button>
     </div>
     <div class="row">
@@ -76,6 +76,11 @@
       <button id="bg-day" class="on">☀️ 낮</button>
       <button id="bg-night">🌙 밤</button>
       <button id="btn-sound" class="on">🔊 소리 ON</button>
+    </div>
+    <div class="row" id="saber-row" style="display:none">
+      <span class="lbl">광선검</span>
+      <button id="sb-red" class="on">🔴 진홍</button>
+      <button id="sb-blue">🔵 파랑</button>
     </div>
     <div class="row">
       <span class="lbl">같이 하기</span>
@@ -90,11 +95,11 @@
       <button id="btn-pause">⏸</button>
     </div>
     <div class="bar-wrap">
-      <input id="scrub" type="range" min="0" max="20.6" step="0.05" value="0" />
+      <input id="scrub" type="range" min="0" max="4.5" step="0.05" value="0" />
       <span id="time-txt" style="font-family:monospace;font-size:12px;min-width:44px;text-align:right">0.0s</span>
     </div>
     <div class="phase" id="phase">준비 중…</div>
-    <div class="tip">드래그로 카메라 회전 · 휠로 줌 · 쿨타임 규칙: 200초 공유 (승리 포즈·같이 하기 제외)</div>
+    <div class="tip">드래그로 카메라 회전 · 휠로 줌 · 광장/승리 포즈 모두 4.5초 통일</div>
   </div>
   <script type="module" src="/src/mythEmoteMock.js"></script>
 </body>

@@ -1817,99 +1817,87 @@ export function playEmoteSfx(kind) {
   }
 }
 
-// 🔴 신화급 감정표현 효과음 (docs/dev/emotes-myth.md). 스매시 컷신·마무리 합성음 재료 재사용
+// 🔴 전설·신화급 감정표현 효과음 (4.5초 통일 — 월드 투어 / 히어로 랜딩 / 신사의 매너 / 어둠 속의 검)
 export function playMythEmoteSfx(kind, cue) {
   if (!ctx) return;
   const t = at();
-  const out = chain(t, null, 0.65);
-  out.gain.value = 0.72;
-  if (kind === 'samurai') {
-    if (cue === 'stage') { // 예고·전개: 바람 + 칼 스릉 + 낮은 북
-      hiss(out, t, 1.8, { f: 420, f2: 880, q: 1.1, amp: 0.14, a: 0.25 });
-      mode(out, t + 0.15, 92, 0.32, 0.55, 0.3);
-      mode(out, t + 0.15, 138, 0.16, 0.65);
-      swell(out, t + 0.3, 1800, 0.32, { type: 'sine', amp: 0.045, a: 0.06, f2: 3200 });
-    } else if (cue === 'build') { // 달아오름: 바람 고조 + 눈 번뜩 '칭' + 북 2연타
-      hiss(out, t, 1.5, { f: 650, f2: 1450, q: 1.3, amp: 0.18, a: 0.35 });
-      mode(out, t + 0.1, 4186, 0.12, 0.45); mode(out, t + 0.1, 6272, 0.06, 0.35); // 눈 번뜩
-      mode(out, t + 0.4, 96, 0.26, 0.42, 0.35);
-      mode(out, t + 1.1, 108, 0.32, 0.45, 0.35);
-    } else if (cue === 'leaf') { // 잎이 땅에 톡
-      tick(out, t, 1400, 2.2, 0.14, 0.02);
-    } else if (cue === 'slash') { // 절정: 붓터치 3연베기 '슉·슉·슉 + 칭!'
-      [0, 0.14, 0.28].forEach((d, i) => {
-        const w = t + d;
-        burst(out, w, { type: 'bandpass', f: 2200 + i * 520, f2: 8200, q: 1.15, amp: 0.52, a: 0.003, d: 0.09, sweep: 0.08 });
-        mode(out, w + 0.01, 3520 + i * 420, 0.12, 0.36);
-      });
-      mode(out, t + 0.32, 64, 0.55, 0.28, 0.4); // 낙관 쾅
-    } else if (cue === 'slide') { // 납도 스르륵
-      swell(out, t, 320, 0.65, { type: 'triangle', amp: 0.05, a: 0.12, f2: 680 });
-    } else if (cue === 'click') { // 납도 '찰칵!' + 묵직한 쿵
-      tick(out, t, 3100, 4, 0.55, 0.01);
-      tick(out, t + 0.035, 1850, 4, 0.35, 0.01);
-      mode(out, t, 58, 0.65, 0.28, 0.42);
-      mode(out, t + 0.02, 2637, 0.15, 0.65);
-    } else if (cue === 'extrasHit') { // 조연 지연 베기 + 털썩
-      [0, 0.07, 0.14].forEach((d, i) => {
-        burst(out, t + d, { type: 'bandpass', f: 2600 + i * 400, f2: 7500, q: 1.2, amp: 0.28, a: 0.003, d: 0.06, sweep: 0.06 });
-      });
-      mode(out, t + 0.36, 62, 0.52, 0.14, 0.5); // 단체 털썩
-      tick(out, t + 0.36, 300, 0.9, 0.28, 0.025, 'lowpass');
-    } else if (cue === 'fold') { // 접힘 슈욱
-      hiss(out, t, 0.45, { f: 1800, f2: 360, q: 1.0, amp: 0.14, a: 0.04 });
+  const out = chain(t, null, 0.72);
+  out.gain.value = 0.78;
+  if (kind === 'world_tour') {
+    if (cue === 'stage') { // 마이크 톡톡 + LED 우웅 + 전광판 철컹
+      tick(out, t, 1400, 3, 0.25, 0.012);
+      tick(out, t + 0.14, 1500, 3, 0.28, 0.012);
+      swell(out, t + 0.12, 110, 0.42, { type: 'sawtooth', amp: 0.055, a: 0.08, f2: 340 });
+      tick(out, t + 0.45, 2200, 3.5, 0.45, 0.015);
+      mode(out, t + 0.45, 90, 0.35, 0.14, 0.4);
+    } else if (cue === 'drop') { // 절정 드롭 + 신스 코드 + 함성
+      mode(out, t, 52, 0.9, 0.36, 0.45);
+      burst(out, t, { type: 'lowpass', f: 1400, q: 0.7, amp: 0.55, a: 0.002, d: 0.14 });
+      [261.6, 329.6, 392.0, 523.3, 659.3].forEach((f) => synthNote(out, t, f, { type: 'sawtooth', amp: 0.032, hold: 0.45, rel: 0.8, lp: 2400 }));
+      for (let i = 0; i < 4; i++) mode(out, t + i * 0.42, 62, 0.5, 0.12, 0.5);
+      playCrowd('roar', 0.65, null, 4);
+    } else if (cue === 'finale') { // 색종이 대포 팡! + 함성
+      mode(out, t, 56, 0.8, 0.3, 0.4);
+      burst(out, t, { type: 'highpass', f: 2200, q: 0.6, amp: 0.55, a: 0.002, d: 0.12 });
+      crackle(out, t + 0.04, 24, 0.5, 2400, 8800, 0.25, 'highpass');
+      playCrowd('clap', 0.75);
     }
-  } else if (kind === 'winter') {
-    if (cue === 'stage') { // 예고·빙결: 얼음 쩌저적 + 빙산 가시 빠직 5회
-      hiss(out, t, 1.7, { f: 360, f2: 1350, q: 1.0, amp: 0.13, a: 0.25 });
-      for (let i = 0; i < 6; i++) {
-        const w = t + 0.18 + i * 0.2;
-        tick(out, w, 2500 + i * 260, 3, 0.34, 0.012);
-        mode(out, w, 155 + i * 14, 0.18, 0.07);
-      }
-    } else if (cue === 'build') { // 눈보라 응축: 휘이잉 + 올라가는 얼음 종소리 7음
-      hiss(out, t, 1.55, { f: 800, f2: 2400, q: 1.2, amp: 0.14, a: 0.35 });
-      [1319, 1568, 1760, 2093, 2349, 2637, 3136].forEach((f, i) => mode(out, t + 0.15 + i * 0.18, f, 0.08 + i * 0.01, 0.65));
-      swell(out, t + 0.2, 240, 1.25, { type: 'triangle', amp: 0.06, a: 0.2, f2: 920 });
-    } else if (cue === 'climax') { // 절대영도 폭발 '쨍!!' + 빙결 '꽁!'
-      mode(out, t, 3520, 0.3, 0.65); mode(out, t, 5274, 0.16, 0.52);
-      mode(out, t, 52, 0.78, 0.26, 0.42);
-      burst(out, t, { type: 'highpass', f: 3400, q: 0.7, amp: 0.45, a: 0.002, d: 0.07 });
-      crackle(out, t, 28, 0.35, 3000, 9800, 0.28, 'highpass');
-    } else if (cue === 'shatter') { // 조연 얼음 쩍쩍쩍 → 와장창!
-      [0, 0.14, 0.28].forEach((d, i) => tick(out, t + d, 2900 + i * 380, 3.2, 0.36, 0.012));
-      const w = t + 0.44;
-      burst(out, w, { type: 'highpass', f: 2800, q: 0.65, amp: 0.55, a: 0.002, d: 0.11 });
-      crackle(out, w, 34, 0.42, 2600, 10500, 0.34, 'highpass');
-      mode(out, w, 68, 0.55, 0.18, 0.45);
-    } else if (cue === 'fold') {
-      hiss(out, t, 0.48, { f: 2200, f2: 420, q: 1.0, amp: 0.13, a: 0.05 });
+  } else if (kind === 'hero_landing') {
+    if (cue === 'fall') { // 유성 수직 낙하 휘이이잉
+      hiss(out, t, 0.48, { f: 2600, f2: 360, q: 1.1, amp: 0.28, a: 0.05 });
+      swell(out, t, 880, 0.46, { type: 'sine', amp: 0.08, a: 0.04, f2: 140 });
+    } else if (cue === 'impact') { // 바닥 쾅!! 크랙 + 충격파 + 돌 파편
+      mode(out, t, 42, 0.98, 0.45, 0.5);
+      mode(out, t, 84, 0.55, 0.28, 0.4);
+      burst(out, t, { type: 'lowpass', f: 950, q: 0.6, amp: 0.85, a: 0.002, d: 0.22 });
+      crackle(out, t + 0.04, 26, 0.42, 900, 4800, 0.32, 'bandpass');
+      hiss(out, t + 0.05, 0.55, { f: 650, f2: 180, q: 0.7, amp: 0.28, a: 0.03, type: 'lowpass' });
+    } else if (cue === 'glint') { // 고개 들며 눈빛 '칭!'
+      mode(out, t, 3520, 0.14, 0.55);
+      mode(out, t + 0.02, 5274, 0.08, 0.42);
+      mode(out, t, 96, 0.26, 0.3, 0.3);
     }
-  } else if (kind === 'meteor') {
-    if (cue === 'stage') { // 보라 보석 점화 + 지진 저음
-      mode(out, t, 54, 0.65, 0.55, 0.35);
-      swell(out, t + 0.1, 110, 1.35, { type: 'sawtooth', amp: 0.06, a: 0.3, f2: 220 });
-      mode(out, t + 0.15, 1175, 0.12, 0.5);
-    } else if (cue === 'build') { // 보라 에너지 광선 + 행성 균열 우르르
-      swell(out, t, 180, 1.5, { type: 'triangle', amp: 0.1, a: 0.25, f2: 560 });
-      hiss(out, t, 1.5, { f: 180, f2: 520, q: 0.85, amp: 0.32, a: 0.2, type: 'lowpass' });
-      [0.35, 0.78, 1.18].forEach((d, i) => {
-        mode(out, t + d, 68 - i * 6, 0.45, 0.22, 0.45);
-        tick(out, t + d, 1400 + i * 320, 2.2, 0.28, 0.018);
-      });
-    } else if (cue === 'climax') { // 대기권 화염 운석우 + 대폭발 '콰과광!!'
-      hiss(out, t, 0.55, { f: 2600, f2: 320, q: 0.75, amp: 0.38, a: 0.04 });
-      [0.12, 0.28, 0.46].forEach((d, i) => {
-        const w = t + d;
-        mode(out, w, 48 + i * 6, 0.85, 0.34, 0.45);
-        burst(out, w, { type: 'lowpass', f: 980, q: 0.65, amp: 0.62, a: 0.003, d: 0.18 });
-        crackle(out, w + 0.03, 18, 0.28, 1800, 6800, 0.24, 'bandpass');
-      });
-    } else if (cue === 'aftershock') { // 군림 여진
-      mode(out, t, 56, 0.48, 0.4, 0.35);
-      swell(out, t, 220, 0.9, { type: 'sine', amp: 0.06, a: 0.2, f2: 140 });
-    } else if (cue === 'fold') {
-      hiss(out, t, 0.48, { f: 1400, f2: 240, q: 0.9, amp: 0.16, a: 0.04 });
+  } else if (kind === 'kingsman') {
+    if (cue === 'step') { // 구두 또각 또각
+      tick(out, t, 1800, 2.5, 0.28, 0.014);
+      tick(out, t + 0.36, 1720, 2.5, 0.28, 0.014);
+    } else if (cue === 'lock') { // 자물쇠 철컥·딸깍!
+      tick(out, t, 3200, 4.5, 0.55, 0.01);
+      mode(out, t + 0.01, 420, 0.18, 0.05);
+      tick(out, t + 0.16, 4200, 5, 0.62, 0.008);
+      mode(out, t + 0.17, 680, 0.16, 0.06);
+    } else if (cue === 'button') { // 옷매무새 툭툭
+      burst(out, t, { type: 'bandpass', f: 900, q: 0.9, amp: 0.24, a: 0.005, d: 0.06 });
+      burst(out, t + 0.26, { type: 'bandpass', f: 1100, q: 0.9, amp: 0.26, a: 0.005, d: 0.05 });
+    } else if (cue === 'spin') { // 우산 빙글 휙휙 → 탁!
+      hiss(out, t, 0.32, { f: 700, f2: 2100, q: 1.4, amp: 0.18, a: 0.06 });
+      hiss(out, t + 0.34, 0.28, { f: 900, f2: 2400, q: 1.4, amp: 0.2, a: 0.05 });
+    } else if (cue === 'pub') { // 펍 조명 찰칵! + 낮은 재즈/서스펜스 코드
+      tick(out, t, 2800, 4, 0.52, 0.01);
+      mode(out, t, 58, 0.6, 0.4, 0.3);
+      [146.8, 174.6, 220.0, 261.6, 329.6].forEach((f) => synthNote(out, t + 0.02, f, { type: 'triangle', amp: 0.036, hold: 0.7, rel: 0.9, lp: 1200 }));
+    }
+  } else if (kind === 'lightsaber') {
+    if (cue === 'breath') { // 암전 속 거친 숨소리 (스읍… 하아…)
+      hiss(out, t, 0.52, { f: 900, f2: 1450, q: 2.2, amp: 0.2, a: 0.18 });
+      hiss(out, t + 0.62, 0.52, { f: 1200, f2: 680, q: 2.0, amp: 0.22, a: 0.12 });
+    } else if (cue === 'ignite') { // 부우웅—츠지지직!! + 지속 험(hum)
+      burst(out, t, { type: 'bandpass', f: 2400, f2: 6500, q: 0.9, amp: 0.62, a: 0.004, d: 0.18, sweep: 0.15 });
+      crackle(out, t + 0.02, 22, 0.35, 3200, 9500, 0.28, 'highpass');
+      swell(out, t, 88, 0.38, { type: 'sawtooth', amp: 0.16, a: 0.04, f2: 155 });
+      // 광선검 특유의 묵직한 험(Hum) 2.8초
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+      o1.type = 'sawtooth'; o1.frequency.setValueAtTime(112, t + 0.15);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(115.5, t + 0.15);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460;
+      const g1 = ctx.createGain();
+      g1.gain.setValueAtTime(0.0001, t + 0.15);
+      g1.gain.exponentialRampToValueAtTime(0.14, t + 0.35);
+      g1.gain.setValueAtTime(0.12, t + 2.6);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + 3.15);
+      o1.connect(lp); o2.connect(lp); lp.connect(g1).connect(out);
+      o1.start(t + 0.15); o2.start(t + 0.15);
+      o1.stop(t + 3.2); o2.stop(t + 3.2);
     }
   }
 }
