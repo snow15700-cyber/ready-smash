@@ -126,7 +126,7 @@ export function rideCar(id, lk = 0, ren = null) {
   let S = SEAT[model], low = null, isLow = false, room = null, inn = false, nightK = 0, T = 0, J = -1, side = 1; const mid = (box3.min.y + box3.max.y) / 2; // room = 1인칭에서 보는 차 안
   if (P && !S.open) { const R = new THREE.Raycaster(new THREE.Vector3(S.x, 9, S.z), new THREE.Vector3(0, -1, 0)), h = R.intersectObjects(shell, false)[0]; if (h && h.point.y < S.roof) S = { ...S, roof: h.point.y - 0.03 }; } // 날렵해진 지붕 밑으로 머리
   return {
-    id, lk, lv: P?.lv || 1, dented: !!P?.dented, anchors: A, glassA: B.glassA, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
+    id, lk, lv: P?.lv || 1, dented: !!P?.dented, anchors: A, glassA: B.glassA, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM, shade,
     seats: PALS[model].length,
     seat(h, i = 0) { const b = S.roof - 0.06 - h * DRIVER_K, y = S.open ? Math.max(b, S.y - h * DRIVER_K * 0.55) : b, q = PALS[model][i - 1]; return q ? [q[0], y + (q[2] || 0), S.z + q[1]] : [S.x, y, S.z]; },
     brake(on) { const v = on ? 1 : 0.4; if (lc.getX(2) !== v) { for (const i of [2, 3]) lc.setXYZ(i, v, 0.1 * v, 0.1 * v); lc.needsUpdate = true; } },
