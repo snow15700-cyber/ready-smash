@@ -2818,15 +2818,12 @@ async function browserChecks() {
       await waitFor(b, (pt) => Math.hypot(window.__smash.plaza.pz.myW.to[0] - pt[0], window.__smash.plaza.pz.myW.to[1] - pt[1]) < 0.3 && !window.__smash.plaza.pz.route.length, bHome, JOIN, '원래 자리로');
       await b.waitForTimeout(4000); // 마지막 구간을 다 걸을 때까지
       await waitFor(a, (id) => !window.__smash.fish.others.has(id), bId, JOIN, '광장으로 올라가면 다시 탁구채');
-      // 🪧 낚시 게시판 (계단 옆): 광장 누를 곳에 있고, 창이 3장(낚시 방법·팁·고양이)으로 열림
+      // 📖 낚시 길잡이 책 (계단 옆): 광장 누를 곳에 있고, 팁 창이 탭 4개(초·중·고급·고양이)로 열리고 닫힘
       const fb = await b.evaluate(async () => {
-        const { PLAZA } = await import('/src/arena-plaza.js'), m = await import('/src/games/fishing/board.js');
-        m.openFishBoard(2);
-        const el = document.querySelector('#fish-board'), r = [!!PLAZA.spots.find((x) => x.id === 'fishBoard'), !el.classList.contains('hidden'), el.querySelectorAll('.fb-tabs button').length, el.querySelectorAll('.fb-list li').length > 3];
-        el.querySelector('.fb-close').click();
-        return [...r, el.classList.contains('hidden')];
+        const { PLAZA } = await import('/src/arena-plaza.js'), m = await import('/src/games/tips/tipsWin.js'); m.openTips(document.body, 'fishing', { level: 2 });
+        const el = document.querySelector('.tp'), r = [!!PLAZA.spots.find((x) => x.id === 'fishBoard'), el.querySelectorAll('.tp-tabs button').length, el.querySelectorAll('.tp-list li').length, el.querySelector('.tp-go').textContent]; el.querySelector('.tp-go').click(); return [...r, !document.querySelector('.tp')];
       });
-      must(fb.join() === 'true,true,3,true,true', '낚시 게시판이 이상해요: ' + fb.join());
+      must(fb.join() === 'true,4,3,다 봤어요,true', '낚시 길잡이 책이 이상해요: ' + fb.join());
       await a.bringToFront();
       // 카메라가 건물 바로 앞(클릭 상자 안)에 있어도 바닥을 누르면 바닥, 옆 가게를 누르면 그 가게 (plaza.md 클릭)
       const camPick = await b.evaluate(async () => {

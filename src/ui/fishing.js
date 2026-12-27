@@ -633,8 +633,6 @@ function liftFish(m, now) {
   const g = f.c.group, from = o.from || [g.position.x - Math.sin(g.rotation.y) * 5, g.position.z - Math.cos(g.rotation.y) * 5];
   o.lift = startLift(f.c, plazaApi.view.root, m.item, Number.isFinite(m.cm) ? m.cm : 0, from, now);
 }
-// 🪧 낚시 게시판 (전망대·서쪽 계단 옆): 종이를 누르면 낚시 방법 · 팁 · 고양이 창 (앞까지 걸어간 뒤)
-async function openBoard(n) { if (on) return; (await import('../games/fishing/board.js')).openFishBoard(n); }
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // ── 낚시 안 할 때도 낚시터(계단에 들어선 순간부터 판 위)에서는 기포가 보임 (11/25 사용자: 그래야 자리를 옮겨 다님)
@@ -723,7 +721,6 @@ registerAddon({
   msgKind: 'fish',
   onMsg: onCatchMsg,
   spots: {
-    fishBoard: (sp, at) => { const n = plazaApi.boardNote(at); plazaApi.walkNear(sp.front(plazaApi.boardX[n]), () => openBoard(n)); },
     gearStand: (sp) => plazaApi.walkNear(sp.door, () => openDress('closet', 'rod')), // 🎣 낚싯대 진열대 → 옷장 [낚시] (items.md 5장)
     market: (sp) => plazaApi.walkNear(sp.door, openMarket), // 🍣 횟집·📈 칠판 (14장 1b): 문 앞으로 걸어가서 횟집 창
   },

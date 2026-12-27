@@ -191,9 +191,8 @@ export function clockTower(anim) {
 }
 
 // ── 게시판: 돌 받침 + 나무 기둥 + 작은 기와 지붕 + 코르크판 + 압정 꽂힌 종이 3장 + 위 조명
-//  notes = 종이 3장 [제목, 종이 색, 기울기] — 광장 게시판(기본)과 낚시 게시판(FISH_NOTES)이 같은 모양
+//  notes = 종이 3장 [제목, 종이 색, 기울기]
 export const MAIN_NOTES = [['📣 업데이트', '#fff6c8', -0.05], ['✅ 오늘의 미션', '#d8f5d0', 0.04], ['🏓 치는 방법', '#d7ecff', -0.03]];
-export const FISH_NOTES = [['🎣 낚시 방법', '#d7ecff', -0.04], ['💡 낚시 팁', '#fff6c8', 0.03], ['🐱 고양이', '#ffe1ea', -0.04]];
 export function board(notes = MAIN_NOTES) {
   const g = new THREE.Group();
   box(g, 3.6, 0.3, 0.7, MAT.granite, 0, 0.15, 0, 0.04);

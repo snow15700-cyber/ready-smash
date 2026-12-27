@@ -46,7 +46,7 @@
 | 💬 빠른 채팅(로켓 리그식 숫자 두 번)·콜 단추·가리키기 | `docs/dev/chat.md` |
 | 🚗 09시까지 출근하세요(`public/until09/`)·광장 주차장·❄️ 5번째 코스 '마지막 퇴근길' | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md`(마지막 퇴근길 = 새 방식 `lastride-warm.md`·소리 `lastride-sounds.md` · 지금 게임 `lastride.md`·`lastride-review.md`·`lastride-music-prompts.md`) |
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
-| 📖 팁 구조물(놀이 옆 길잡이 책 + 초·중·고급 팁 창, 시안 `/tips-mock.html`) | `docs/dev/tips.md` |
+| 📖 팁 구조물(놀이 옆 길잡이 책 + 초·중·고급 팁 창) | `docs/dev/tips.md` |
 | 📦 무료 3D 모델(GLB) 쓰기·코드 모형과 비교 | `docs/dev/glb.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
 | 🚪 접속 화면(1안·2안 랜덤, 광장용·집용)·집에서 시작하기 | `docs/dev/entry.md` |

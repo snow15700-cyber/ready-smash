@@ -6,7 +6,8 @@ import { bakeArena } from '../../arena-bake.js';
 import { lightMat, plazaTable } from '../../arena-plaza.js';
 import { buildMainHall } from '../../campusBuilding.js';
 import { closetShop, fameShop, gachaShop } from '../../campusShops.js';
-import { bakery, board, clockTower, deck, FISH_NOTES, foodTruck, fountain, photoZone, vending } from '../../campusProps.js';
+import { book } from '../tips/stand.js';
+import { bakery, board, clockTower, deck, foodTruck, fountain, photoZone, vending } from '../../campusProps.js';
 import { buildUnder } from '../../campusUnder.js';
 import { buildPitch } from '../../campusPitch.js';
 import { buildPierArea } from '../../campusPier.js';
@@ -29,11 +30,11 @@ import { LOOK2, lodge } from './shops2.js';
 export const REAL = {
   gacha: { box: [3, 2.9], tall: 7, shop: 1 }, closet: { box: [3, 2.8], tall: 7, shop: 1 }, fame: { box: [3, 2.8], tall: 7.4, shop: 1 }, bakery: { box: [3, 2.6], tall: 7, shop: 1 },
   clock: { box: [1.4, 1.4], tall: 12 }, museum: { box: [5, 4.3], tall: 9, shop: 1 }, realestate: { box: [2.8, 3.2], tall: 6.4, shop: 1 }, furniture: { box: [4.4, 2.9], tall: 6, shop: 1 },
-  carshow: { box: [4.2, 4], tall: 3.4 }, parking: { box: [8.1, 5.9], tall: 8.6 }, truck: { box: [3, 2.4], tall: 4.4 }, vending: { box: [1.6, 0.7], tall: 3 }, board: { box: [1.8, 0.4], tall: 3.2 }, fishBoard: { box: [1.8, 0.4], tall: 3.2 }, photo: { round: 2.1, tall: 4 },
+  carshow: { box: [4.2, 4], tall: 3.4 }, parking: { box: [8.1, 5.9], tall: 8.6 }, truck: { box: [3, 2.4], tall: 4.4 }, vending: { box: [1.6, 0.7], tall: 3 }, board: { box: [1.8, 0.4], tall: 3.2 }, fishBoard: { box: [1.3, 1], tall: 3.6 }, photo: { round: 2.1, tall: 4 },
 };
 const at0 = (o, x, y, z) => { const g = new THREE.Group(); o.position.set(-x, -y, -z); g.add(o); return g; }; // 제 자리를 스스로 잡는 모형을 가운데로
 const MAKE = {
-  ...(LOOK2 ? Object.fromEntries(['gacha', 'closet', 'fame', 'bakery'].map((k) => [k, (r, anim) => lodge(k, r, anim)])) : { gacha: gachaShop, closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim) }), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), board: () => board(), fishBoard: () => board(FISH_NOTES), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
+  ...(LOOK2 ? Object.fromEntries(['gacha', 'closet', 'fame', 'bakery'].map((k) => [k, (r, anim) => lodge(k, r, anim)])) : { gacha: gachaShop, closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim) }), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), board: () => board(), fishBoard: () => book('bobber'), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
   museum: (r, anim) => { const h = stackHouse({ bake: false }); h.group.add(yard({ bake: false })); anim.push(h.tick); return h.group; },
   parking: () => { const g = buildParkingLot(); g.position.set(0, 0, 0); g.rotation.y = 0; return g; },
   carshow: () => { const t = new THREE.Group(), F = ISLAND_SHOW.floor; buildShowPads(t); const g = at0(t, (F[0] + F[1]) / 2, 0, (F[2] + F[3]) / 2), q = new THREE.Group(); g.rotation.y = -Math.PI / 2; q.add(g); return q; }, // 앞 = +x → +z로

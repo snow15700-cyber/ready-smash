@@ -70,6 +70,7 @@ import { carupDebug, carupPrep } from './games/carup/plazaCarup.js'; // 🚗 섬
 import { rideDebug } from './games/island/plazaRide.js'; // 🚗 새 광장 섬 드라이브 (docs/dev/plaza/redesign.md)
 import './games/home/garageSign.js'; // 🪧 섬 전시대 위 안내 상자 (docs/dev/village.md 26-9)
 import { museumDebug } from './games/museum/plazaMuseum.js'; // 🏛️ 역사관 들어가기 (docs/dev/museum.md)
+import './games/tips/plazaTips.js'; // 📖 길잡이 책 → 팁 창 (docs/dev/tips.md)
 import { nearEDebug } from './ui/plazaNearE.js'; // ⌨️ 광장 E 상호작용 (plaza/basics.md 1-2)
 import { npcDebug } from './games/npc/plazaNpc.js'; // 🧭 숨은 단골들 (docs/dev/npc.md)
 import { furnDebug } from './games/home/plazaFurn.js'; // 🛋️ 서쪽 섬 가구점 → 가구점 창 (docs/dev/home.md 3단계)

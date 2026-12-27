@@ -399,7 +399,7 @@ function stepWalk(from, to, nowMs) {
 }
 // 눌러서 뭔가 되는 곳 (광장 20장 ②)
 //  · 빵집: src/games/props/clockBakery.js (걸어가서 김제빵 대사 · 가끔 빵 건네주기)
-//  · 게시판: 누른 종이로 걸어가서 업데이트 / 오늘의 미션 / 치는 방법 · 낚시 게시판(계단 옆): 낚시 방법 / 팁 / 고양이
+//  · 게시판: 누른 종이로 걸어가서 업데이트 / 오늘의 미션 / 치는 방법
 //  · 시계탑: 쉬는 시간 안내 알림
 function onSpot(sp, at) {
   playUI('click');
