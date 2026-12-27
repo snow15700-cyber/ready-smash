@@ -1,6 +1,6 @@
-// 🌅 새해 맞이 대단장 (docs/dev/xmas.md 9-3장) — 대단장 2(내 집·겨울 마을) + 12/24 뒤 업데이트를 영상 카드로. 카드 24장 = 사용자 확정(12/27, 마을 탁구 쉼터를 빼고 고양이를 넣음)
+// 🌅 새해 맞이 대단장 (docs/dev/xmas.md 9-3장) — 대단장 2(내 집·겨울 마을) + 12/24 뒤 업데이트를 영상 카드로. 카드 24장 = 사용자 확정(12/27, 마을 탁구 쉼터를 빼고 고양이를 넣음) + 9쪽 '09시 새 그래픽' 한 장(크게, 12/27 사용자)
 // - 크리스마스 스위치와 상관없이 뜸 · 🚧 내 집을 닫으면(HOME_SWITCH) 안 뜸 · 시험: ?news3=1
-// - 영상 = 실제 게임 3D → public/news3/<id>.mp4 + 먼저 보이는 그림 <id>.webp. 카드 24장 모두 있음 (다시 찍기 = scripts/news3/)
+// - 영상 = 실제 게임 3D → public/news3/<id>.mp4 + 먼저 보이는 그림 <id>.webp. 카드 25장 모두 있음 (다시 찍기 = scripts/news3/)
 import { createNewsWin, openByUrl } from './newsWin.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { hud } from './hud.js';
@@ -51,8 +51,11 @@ const PAGES = [
     ['mobile', '📱', '휴대폰 화면 새 단장', '자주 쓰는 단추를 엄지가 닿는 아래 한 줄로 모았어요. 눕혀서도 편하게 할 수 있어요.', ''],
     ['entry', '🌅', '새 접속 화면', '탁구공이 통통 튀며 광장을 깨워요. 집이 있으면 그날 첫 접속은 내 집에서 시작해요.', ''],
   ]],
+  ['09시 새 그래픽', [ // 한 장을 한 쪽에 크게. ⚠️ 카드를 더할 땐 맨 뒤에 (본 카드를 번호로 기억함)
+    ['roads', '🛣️', '09시 길이 모두 새로워졌어요', '소풍길, 비 오는 출근길, 노을 진 퇴근길, 그리고 네온 출근길 네 장면까지! 컴퓨터가 느리면 09시 첫 화면 오른쪽 위 [그래픽] 단추로 낮출 수 있어요.', '달리러 가기'],
+  ]],
 ];
-const CARDS = PAGES.flatMap(([, list]) => list).map(([id, ico, t, d, go], i) => ({ id, ico, t, d, go, big: i === 0, ...pics(id) }));
+const CARDS = PAGES.flatMap(([, list]) => list).map(([id, ico, t, d, go], i) => ({ id, ico, t, d, go, big: i === 0, solo: id === 'roads', ...pics(id) }));
 
 // 바로 가기: 카드 id → 할 일
 const toVillage = (msg) => async () => { if (await addon('home')?.toVillage?.()) hud.toast(msg, 3600); };
@@ -63,6 +66,7 @@ const GO = {
   isle: () => {}, // 창만 닫힘
   drive: show, carup: show, carlook: show,
   pet: park('주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요'),
+  roads: park('건물을 누르면 새로워진 길로 출발해요'),
   lastride: park('건물을 누르고, 코스에서 \'마지막 퇴근길\'을 골라요'),
   village: toVillage('겨울 마을에 왔어요 · 가운데 호수와 이웃집을 둘러보세요'),
   rink: toVillage('마을 가운데 호수로 걸어가면 저절로 스케이트를 신어요'),
@@ -90,22 +94,23 @@ const win = createNewsWin({
   head: '<span class="xn-name">새해 맞이 대단장</span><b class="xn-title">광장이 통째로 새로워졌어요</b>',
 });
 export const openNews3 = () => win.open(), news3Open = win.isOpen;
-// 접속할 때마다 저절로 (광장·내 집·마을 어디서든, ui/login.js autoNews). 8쪽(카드 24장)을 다 보면 이 브라우저에선 더 안 뜸 (12/27 사용자 확정, 전의 '하루 5번'은 없앰)
+// 접속할 때마다 저절로 (광장·내 집·마을 어디서든, ui/login.js autoNews). 9쪽(카드 25장)을 다 보면 이 브라우저에선 더 안 뜸 (12/27 사용자 확정, 전의 '하루 5번'은 없앰)
 //  중간에 닫으면 다음엔 아직 안 본 첫 쪽부터. 다시 보기로 넘겨 본 쪽도 같이 셈
-const SEEN_KEY = 'smash-news3-seen'; // 본 카드 번호 '0,1,2' · 'all' = 다 봄
-const readSeen = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return 'all'; } }; // 저장이 막힌 브라우저는 기억할 수 없으니 안 띄움
+const SEEN_KEY = 'smash-news3-seen'; // 본 카드 번호 '0,1,2' · 'all' = 24장일 때 다 봄(→ 새로 생긴 9쪽만 한 번 더) · 'all25' = 다 봄
+const ALL = `all${CARDS.length}`, OLD = Array.from({ length: 24 }, (_, i) => i).join();
+const readSeen = () => { try { const v = localStorage.getItem(SEEN_KEY) || ''; return v === 'all' ? OLD : v; } catch { return ALL; } }; // 저장이 막힌 브라우저는 기억할 수 없으니 안 띄움
 function markSeen(list) {
   const v = readSeen();
-  if (v === 'all') return;
+  if (v === ALL) return;
   const s = new Set(v.split(',').filter(Boolean).map(Number));
   for (const i of list) s.add(i);
-  try { localStorage.setItem(SEEN_KEY, s.size >= CARDS.length ? 'all' : [...s].join(',')); } catch { /* 무시 */ }
+  try { localStorage.setItem(SEEN_KEY, s.size >= CARDS.length ? ALL : [...s].join(',')); } catch { /* 무시 */ }
   if (s.size >= CARDS.length) dispatchEvent(new Event('news3:seen')); // 점 끄기 (ui/login.js)
 }
-export const news3Unseen = () => HOME_OPEN && readSeen() !== 'all';
+export const news3Unseen = () => HOME_OPEN && readSeen() !== ALL;
 export function news3Auto() { // → 열었나
   const v = readSeen();
-  if (!HOME_OPEN || v === 'all') return false;
+  if (!HOME_OPEN || v === ALL) return false;
   const s = new Set(v.split(',').filter(Boolean).map(Number));
   win.open(CARDS.findIndex((_, i) => !s.has(i)));
   return true;
