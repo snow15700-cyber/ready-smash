@@ -2,7 +2,8 @@
 //  자국·눈가루는 '언제 어디서 생겼나'만 한 번 적어 두고 움직임·사라짐은 그래픽 카드가 계산 (매 장면 할 일이 거의 없음, 그리기 최대 2번)
 import * as THREE from 'three';
 
-export const FX_NEW = new URLSearchParams(globalThis.location?.search || '').get('carfx') !== '0'; // 기본 = 새 효과 (12/27 사용자 확정). ?carfx=0 = 예전 모습(내 화면에서 견주기용)
+const ask = new URLSearchParams(globalThis.location?.search || '').get('carfx');
+export const FX_NEW = ask === '0' ? 0 : ask === '3' ? 3 : 2; // 2 = 기본(4·6·7·9·12강, 12/27 사용자 확정) · ?carfx=3 = 10·11·13강 시안까지(사용자가 고르기 전, bigFx.js) · ?carfx=0 = 예전 모습
 // 차마다 은은하게 도는 빛 색 (차 색, 타임 컨트롤러는 옆줄의 하늘색)
 export const GLOW = { roadster: 0xff8a3d, suv: 0x4d9bff, light: 0x35d98f, drift: 0xa66bff, time: 0x3fd8f0 };
 
@@ -56,10 +57,10 @@ function ring(scene, base, n, names, mat, order) { // 자리 = 놓인 묶음(부
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.visible = false; m.renderOrder = order; m.userData.noBake = true; scene.add(m); let head = 0;
   return { m, next() { const i = head; head = (head + 1) % n; return i; }, set(k, i, x, y, z, w) { const a = at[k]; a.setXYZW(i, x, y, z, w); a.addUpdateRange(i * 4, 4); a.needsUpdate = true; }, dispose() { m.removeFromParent(); geo.dispose(); mat.dispose(); } };
 }
-const COMMON = 'uniform float now, night;\n#include <fog_pars_vertex>\n', SNOW = 'vec3 snow(float l){ vec3 d = mix(vec3(0.62, 0.70, 0.84), vec3(0.97, 0.98, 1.0), l), n = mix(vec3(0.085, 0.125, 0.27), vec3(0.34, 0.41, 0.62), l); return mix(d, n, night); }\n';
+export const COMMON = 'uniform float now, night;\n#include <fog_pars_vertex>\n', SNOW = 'vec3 snow(float l){ vec3 d = mix(vec3(0.62, 0.70, 0.84), vec3(0.97, 0.98, 1.0), l), n = mix(vec3(0.085, 0.125, 0.27), vec3(0.34, 0.41, 0.62), l); return mix(d, n, night); }\n';
 // 색 → 화면 색 → 안개 → 미리 곱한 투명도 (g = 빛처럼 더해지는 몫)
-const OUT = 'gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\ngl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - g));';
-const shader = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, ...o, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), now: { value: 0 }, night: { value: 0 }, ...o.uniforms } });
+export const OUT = 'gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\ngl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - g));';
+export const shader = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, ...o, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), now: { value: 0 }, night: { value: 0 }, ...o.uniforms } });
 
 const TRAIL = 0.75, LIFE = 6.5, STEP = 0.3, HALF = 0.125; // 자국이 남는 초 · 한 마디 m · 자국 반폭 m
 
