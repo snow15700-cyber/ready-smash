@@ -15,6 +15,7 @@
 - 쓰는 곳: `scene.js setOutfit`(팔 있는 옷 숨김)·`setHold`·`setOpacity`(탁구채 손 = 탁구채) · `game.js offHandPose`(서브 공 받치기) · `plaza.js`(걷기 `sway`) · `games/props/models.js holdFood`(음식 쥐기, 음식 자리 HOLD.A는 그대로) · `games/fishing/world.js makeRod`의 `grip(hands)`·`ungrip(hands)`(나 `session.js`, 남 `ui/fishing.js otherOf/dropOther`) · `games/cats/plazaCats.js pet·petFrame`(쓰다듬기, `busy`로 빈손 살랑·서브 받치기를 잠깐 멈춤) · `plazaKim.js`·`campusPier.js`(숨김).
 - 시안용 `addHands(char, {size, color})`(손 모양만 바꿔 보기) · `HAND_SIZE`(S 4.5cm · M 5.8cm · L 7.2cm, 머리 16cm) · `HAND_COLOR`(흰색 · 연한 회색 · 옷 색 따라) · `outfitColor(char)`(보이는 가장 큰 옷 부품 색, 그림 재질은 그림 평균색).
 - 시안 `hands.html` + `src/hands-page.js` (주소 `?t=13` 시각 고정 · `?view=front` · `?pick=5` · `?body=bear` · `?big=3`).
+- **✋ 평소 손에 드는 것(12/28 사용자)**: 옷장 [탁구채]·[낚싯대] 칸 위 줄에서 탁구채 / 내 낚싯대(어깨에 멤, 0.62배) / 맨손. `src/carry.js`(이 브라우저 `smash-carry`, 다른 사람에겐 look의 `carry` 칸으로). 탁구대 자리·감정표현·눈싸움·낚시·음식 때는 원래 규칙이 먼저. 보기만 다름, 서버 저장 없음.
 
 ## 3. 단계 (단계마다 멈추고 사용자 테스트)
 1. **시안** ✓(12/1 사용자 1번·숨기기 고름): 크기 3 × 색 3 = 1~9번 (탁구채 + 커피 먹기) · 장면 미리 보기(경기 휘두르기 · 서브 공 띄우기 · 광장 8.5m 거리 걷기) · 몸 8가지 · 팔 있는 옷에서 손 보이기/숨기기.

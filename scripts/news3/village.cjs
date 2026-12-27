@@ -1,11 +1,11 @@
-// ❄️ 겨울 마을에서 찍는 카드 (docs/dev/xmas.md 9-3장): node scripts/news3/village.cjs <임시폴더> village|rink|door|snow|shelter   (npx vite --port 5199 를 켜 둔 채)
+// ❄️ 겨울 마을에서 찍는 카드 (docs/dev/xmas.md 9-3장): node scripts/news3/village.cjs <임시폴더> village|rink|door|snow|shelter|og   (npx vite --port 5199 를 켜 둔 채)
 const R = require('./rig.cjs'), [, , OUT, NAME, EVERY] = process.argv;
 const L = {
   A: { body: 'body_padding', head: 'head_beanie', face: 'face_happy' }, B: { body: 'body_xmas_knit', head: 'head_xmas_muff', face: 'face_blush' }, C: { body: 'body_penguin', face: 'face_happy' }, D: { body: 'body_uniform', head: 'head_band', face: 'face_sparkle' },
   G: { body: 'body_overalls', head: 'head_cat', face: 'face_sparkle' }, H: { body: 'body_bungeo', face: 'face_star' }, M: { body: 'body_boss_market', head: 'head_boss_towel', face: 'face_happy' },
 };
 (async () => {
-  const p = await R.open('/village-mock.html?shot=1&time=night', { w: 320, h: 240 }); await p.waitForFunction(() => window.__village?.world, null, { timeout: 120000 });
+  const p = await R.open('/village-mock.html?shot=1&time=night', { w: 320, h: 240 }); if (process.env.SIZE) await p.evaluate((a) => { window.__size = a; }, process.env.SIZE.split('x').map(Number)); if (process.env.AT) await p.evaluate((a) => { window.__og = a; }, +process.env.AT); await p.waitForFunction(() => window.__village?.world, null, { timeout: 120000 });
   await p.evaluate(() => { window.requestAnimationFrame = () => 0; __freeze(); __step(0); }); // 시안 화면 자기 그리기는 멈춤 (안 멈추면 불러오기가 막힘)
   await p.evaluate(async ([looks, NAME]) => {
     const V = window.__village, { scene, ren, cam, sky, club, world } = V, THREE = await import('/node_modules/.vite/deps/three.js');
@@ -71,16 +71,24 @@ const L = {
         extra = (t) => { run(); a.tickHands?.(3 + t, 1 / 24); b.tickHands?.(3 + t, 1 / 24); };
         const T = parkAt(0, 0.1), c2 = parkAt(2.7, 4.9); C = (k) => { const q = mix(cm, c2, k); return [[q[0], y + 2.15, q[1]], [T[0], y + 0.95, T[1]], 37]; };
       },
+      og() { // 링크 미리보기 (1200×630, scripts/news3/og.cjs): 불 켜진 산장 앞길 + 친구들 + 내 차
+        const A = window.__og ?? 41, q = pol(21.8, A), c = [q[0], 2.5, q[1]], to = pol(42, A); // A = 고리길 각도
+        for (const [l, r, d, em, yaw] of [['H', 32.4, -9.6, 'dance', 0.15], ['A', 32.2, -6.4, 'hello', 0.1], ['C', 32.0, -3.0, 'dance', 0], ['G', 32.2, 0.3, 'hello', -0.1]]) stand(l, ...pol(r, A + d), q, em, 0, yaw);
+        const g = rideCar('roadster'), P = createPose(), seats = ['D', 'M'].map((l, i) => { const c = mk(l), s = createSeat(c); s.on(g, i); return s; }); scene.add(g.g);
+        extra = () => { const a = (A + 6.6) * Math.PI / 180, r = 30.9, st = { x: r * Math.sin(a), z: -r * Math.cos(a), yaw: Math.atan2(Math.cos(a), Math.sin(a)) + 0.25, v: 5, turn: 0.05 }; P.put(g, st, g.axle * 1.24, 1 / 24, 1); g.night(1); g.brake(false); for (const s of seats) { s.steer(-0.1); s.place(P.pitch, st.yaw, P.lean, false); } };
+        C = () => [c, [to[0], 4.0, to[1]], 44];
+      },
     };
     if (window.__cam0) { const [a, b, f] = window.__cam0; C = () => [a, b, f]; }
-    S[NAME](); const cc = cam.clone(); ren.setPixelRatio(1); ren.setSize(960, 720, false);
+    S[NAME](); const cc = cam.clone(); ren.setPixelRatio(1); const [RW, RH] = NAME === 'og' ? [2400, 1260] : window.__size || [960, 720]; ren.setSize(RW, RH, false);
     window.__film = (i, n) => {
       const t = i / 24, k = i / (n - 1), [c, a, f] = C(k); __step(1 / 24); extra(t); for (const m of ppl) m.tick(t);
-      cc.fov = f; cc.aspect = 4 / 3; cc.position.set(...c); cc.lookAt(...a); cc.updateProjectionMatrix(); cc.updateMatrixWorld(true);
-      if (club) { const n = V.now(); club.tick(n.song, 41.5 + t * 2, { seed: 7, dt: 1 / 24, t: 3 + t, night: 1, px: 720 / 750, near: [] }); }
-      world.smoke.tick(30 + t, 720 / 700); sky.tick(1 / 24, 20 + t); scene.children.find((o) => o.isPoints)?.tick?.(20 + t, cc, 720 / 700); if (window.__skip) return ''; ren.render(scene, cc); return __snap(ren.domElement, 0.95);
+      cc.fov = f; cc.aspect = RW / RH; if (NAME === 'og') cc.near = 2.6; cc.position.set(...c); cc.lookAt(...a); cc.updateProjectionMatrix(); cc.updateMatrixWorld(true);
+      if (club) { const n = V.now(); club.tick(n.song, 41.5 + t * 2, { seed: 7, dt: 1 / 24, t: 3 + t, night: 1, px: RH / 750, near: [] }); }
+      world.smoke.tick(30 + t, RH / 700); sky.tick(1 / 24, 20 + t); scene.children.find((o) => o.isPoints)?.tick?.(20 + t, cc, RH / 700); if (window.__skip) return ''; ren.render(scene, cc); return __snap(ren.domElement, 0.95);
     };
   }, [L, NAME]);
   await p.evaluate(() => { window.__skip = false; __film(0, 96); }); await p.waitForTimeout(3000); await p.evaluate(() => { for (let i = 0; i < 45; i++) { window.__skip = i % 5 > 0; __film(0, 96); } window.__skip = false; }); // 불빛이 다 켜질 때까지
+  if (NAME === 'og') { R.dataFile(require('path').join(OUT, 'og.jpg'), await p.evaluate(() => { __film(0, 96); return __film(24, 96); })); return p.shut(); }
   await R.film(p, OUT, NAME, (p, i) => p.evaluate((i) => __film(i, 96), i), { vf: 'scale=800:600,eq=gamma=1.14', every: +EVERY || 1 }); await p.shut();
 })().then(() => process.exit(0)).catch((e) => { console.log('X', NAME, e.message); process.exit(1); });

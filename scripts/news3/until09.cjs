@@ -1,4 +1,4 @@
-// 🛣️ '09시 길 새 그래픽' 카드 (docs/dev/xmas.md 9-3장): node scripts/news3/until09.cjs <임시폴더> [sheet=코스:초,초…]  (서버는 스스로 켬)
+// 🛣️ '09시 길 새 그래픽' 카드 (docs/dev/xmas.md 9-3장): node scripts/news3/until09.cjs <임시폴더> [코스:초,초…]  (서버는 스스로 켬 · PHOTO=1이면 글자 없는 사진, og.cjs용)
 // 소풍길 → 출근길 → 퇴근길 → 네온(터널·고가도로·다리·도심), 모두 그래픽 '높음'. 코스 4개를 동시에 찍고 이름을 새겨 한 영상으로
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), { FPS, join, sheet } = require('./rig.cjs');
 const [, , OUT, SHEET] = process.argv, W = 1280, H = 720, N = 24, ROOT = path.join(__dirname, '../../public');
@@ -22,13 +22,13 @@ async function shoot(b, theme, cuts, save) { // cuts = [[시작 초, 장 수, �
       g.font = '44px PV'; g.fillStyle = '#fff'; g.shadowColor = '#000b'; g.shadowBlur = 14; g.textAlign = 'center'; g.fillText(name, W / 2, 176); g.shadowBlur = 0;
       const f = Math.max(0, 1 - i / 4); if (f > 0) { g.fillStyle = `rgba(255,248,235,${f * 0.6})`; g.fillRect(0, 0, W, H); } return o.toDataURL('image/jpeg', 0.93); };
   }, [theme, W, H]);
-  for (const [t, n, name, k0] of cuts) { await p.evaluate((t) => __to(t), t); for (let i = 0; i < n; i++) save(k0 + i, await p.evaluate(([a, i]) => { const u = __shot(a, i); __run(); return u; }, [name, i])); }
+  for (const [t, n, name, k0] of cuts) { await p.evaluate((t) => __to(t), t); for (let i = 0; i < n; i++) save(k0 + i, await p.evaluate(([a, i]) => { const u = __shot(a, i); __run(); return u; }, [name, process.env.PHOTO ? 9 : i])); }
   await p.close();
 }
 (async () => {
   await new Promise((r) => srv.listen(0, r)); const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }), name = 'roads', d = path.join(OUT, name + '-f'); fs.mkdirSync(d, { recursive: true });
   const put = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
-  if (SHEET) { const [th, ts] = SHEET.split(':'); await shoot(b, th, ts.split(',').map((t, k) => [+t, 1, t + '초', k]), (k, u) => put(path.join(OUT, `t-${th}-${String(k).padStart(2, '0')}.jpg`), u)); }
+  if (SHEET) { const [th, ts] = SHEET.split(':'); await shoot(b, th, ts.split(',').map((t, k) => [+t, 1, process.env.PHOTO ? '' : t + '초', k]), (k, u) => put(path.join(OUT, `t-${th}-${String(k).padStart(2, '0')}.jpg`), u)); }
   else {
     const by = {}; CUT.forEach(([th, t, n], k) => (by[th] = by[th] || []).push([t, N, n, k * N])); await Promise.all(Object.entries(by).map(([th, c]) => shoot(b, th, c, (k, u) => put(path.join(d, String(k).padStart(3, '0') + '.jpg'), u))));
     join(OUT, name, 'scale=1120:630', 32); sheet(OUT, name); console.log(name, CUT.length * N / FPS + '초', Math.round(fs.statSync(path.join(OUT, name + '.mp4')).size / 1024) + 'KB');

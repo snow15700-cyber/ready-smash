@@ -27,6 +27,7 @@ const clock = () => {
   try { localStorage.setItem('smash-howto-seen', '1'); } catch {}
 };
 async function open(url, { w = 960, h = 720, dpr = 1, mobile = false, init, store } = {}) {
+  if (process.env.SIZE && !/mock/.test(url)) [w, h] = process.env.SIZE.split('x').map(Number); // 큰 사진용 (og.cjs)
   const b = await chromium.launch(LAUNCH), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, ...(mobile ? { isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36' } : {}) }), p = await c.newPage();
   p.on('pageerror', (e) => console.log('오류', e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load|WebSocket/.test(m.text())) console.log('콘솔', m.text().slice(0, 300)); });
   await c.route(/fonts\.(googleapis|gstatic)/, (r) => { // 글꼴은 curl로 받아 둠 (브라우저는 프록시를 안 거침)
