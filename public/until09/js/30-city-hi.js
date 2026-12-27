@@ -241,7 +241,7 @@ function carStreaks() {
     m.userData.tick = () => {
         let n = 0; const put = (o, w, l) => {
             if (!o || !o.parent || o.position.y > 1 || o.position.z > 25 || o.position.z < -170 || n > 46) return; const far = 1 - clamp((-o.position.z - 40) / 130);
-            [[1, 5.2, 0.85, 0.07, 0.05, 0.50], [-1, 7.5, 0.80, 0.70, 0.50, 0.26]].forEach(([s, L, r, gg, b, k]) => { d.position.set(o.position.x, 0.035, o.position.z + s * (l / 2 + L / 2 - 0.3)); d.rotation.set(0, s > 0 ? 0 : Math.PI, 0); d.scale.set(w * 1.15, 1, L); d.updateMatrix(); m.setMatrixAt(n, d.matrix); m.setColorAt(n++, col.setRGB(r * k * far, gg * k * far, b * k * far)); });
+            [[1, 5.2, 0.85, 0.07, 0.05, 0.50], [-1, 7.5, 0.80, 0.70, 0.50, 0.26]].forEach(([s, L, r, gg, b, k]) => { d.position.set(o.position.x, 0.055, o.position.z + s * (l / 2 + L / 2 - 0.3)); d.rotation.set(0, s > 0 ? 0 : Math.PI, 0); d.scale.set(w * 1.15, 1, L); d.updateMatrix(); m.setMatrixAt(n, d.matrix); m.setColorAt(n++, col.setRGB(r * k * far, gg * k * far, b * k * far)); });
         };
         put(player.meshGroup, player.width, player.length); enemies.forEach(e => put(e.meshGroup, e.width, e.length));
         m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
@@ -336,7 +336,7 @@ const ENV = {
     evening: d => { const y = d.y, side = Math.abs(d.x), s = Math.pow(Math.max(0, -d.z), 10) * clamp(1 - Math.abs(y - 0.1) * 2); return (y < 0 ? [0.17, 0.12, 0.10] : y < 0.25 + 0.7 * side * side ? [0.36, 0.22, 0.15] : mix([0.85, 0.52, 0.32], [0.45, 0.34, 0.44], y)).map((v, i) => v + s * [0.7, 0.4, 0.15][i]); },
 };
 
-let base = null;
+HiKit.carStreaks = carStreaks;
 function build() {
     const root = new THREE.Group(), P = places(), common = Pile(), dots = [[], []], glows = [];
     const sw = th => (x, z, y, r, a) => { const s = MOOD[th].S, k = th === 'evening' ? 0.8 : 0.35; dots[th === 'evening' ? 1 : 0].push([x - s.x / s.y * y * k, z - s.z / s.y * y * k, r, a]); };
@@ -354,7 +354,7 @@ function build() {
     // 새 것이 대신하는 예전 배경: 신호등(crossings)만 남기고, 횡단보도 줄무늬는 땅 셰이더가 그림
     const old = cityGroup.children.filter(o => !crossings.includes(o) && o !== ginkgoGroup); crossings.forEach(c => c.children.forEach(o => { if (o.material === zebraMat) old.push(o); }));
     return {
-        root, old, tick() { if (streaks.visible) streaks.userData.tick(); },
+        root, old, mats: Object.values(kits).flatMap(k => [k.pm, k.bm, k.gm]), tick() { if (streaks.visible) streaks.userData.tick(); },
         mood(t) {
             const k = kits[t], m = MOOD[t]; Object.entries(kits).forEach(([q, v]) => { v.tr.visible = v.sky.visible = q === t; });
             blocks.material = k.bm; props.material = k.pm; ground.material = k.gm; streaks.visible = !!m.wet; glow.material.uniforms.uC.value.set(...m.glow);

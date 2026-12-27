@@ -183,14 +183,18 @@ function look() {
     if (c && !c.kit) {
         const t0 = performance.now();
         if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); cars = carShade(); cars.visible = false; scene.add(cars); }
-        c.kit = c.build(); c.kit.root.visible = false; scene.add(c.kit.root); c.kit.ms = Math.round(performance.now() - t0);
+        c.kit = c.build(); c.kit.root.visible = false;
+        // 굽은 길(19-curve-road.js curveScene)이 이 재질들을 고치지 않게 표시 (고치면 셰이더 이름표가 같아져 코스끼리 뒤섞임)
+        c.kit.root.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).concat(c.kit.mats || []).forEach(m => { m.userData.curved = true; }); });
+        scene.add(c.kit.root); c.kit.ms = Math.round(performance.now() - t0);
     }
     if (c !== cur) {
-        if (cur) { cur.kit.root.visible = false; cur.kit.old.forEach(o => { o.visible = true; }); scene.environment = null; if (selectedTheme !== 'gaiden') road.visible = markersGroup.visible = true; }
+        if (cur) { cur.kit.root.visible = false; cur.kit.old.forEach(o => { o.visible = true; }); scene.environment = null; if (cur.kit.off) cur.kit.off(); if (selectedTheme !== 'gaiden') road.visible = markersGroup.visible = true; }
         cur = c; if (cars) cars.visible = !!c;
         if (c) { c.kit.root.visible = true; c.kit.old.forEach(o => { o.visible = false; }); }
     }
     if (!c) return;
+    if (c.kit.own) { scene.environment = c.kit.own(); return; }   // 네온 출근길: 안개·빛은 21-gaiden.js가 정함
     road.visible = markersGroup.visible = false;      // 21-gaiden.js applyTheme이 매번 다시 켬
     const m = c.kit.mood(selectedTheme), h = new THREE.Color(...m.fog);
     U.uSh.value = m.shade; scene.background = h; scene.fog = new THREE.Fog(h, tConfig.fogNear, tConfig.fogFar);
@@ -199,7 +203,7 @@ function look() {
 scene.onBeforeRender = (r, s, cam) => {                        // 그리기 직전: 흐른 거리·시간·차 밑 그늘 자리
     if (!cur) return;
     U.uCam.value.setFromMatrixPosition(cam.matrixWorld);   // 땅 재질(Lambert)에는 three.js가 카메라 자리를 안 넘겨줌
-    U.uS.value = ((cur.scroll() % LEN) + LEN) % LEN; U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000;
+    if (!cur.kit.own) U.uS.value = ((cur.scroll() % LEN) + LEN) % LEN; U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000;
     cars.userData.tick(); if (cur.kit.tick) cur.kit.tick();
 };
 window.HiKit = { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };

@@ -187,6 +187,7 @@ function mergeCity() {
     });
     batches.push(MergeKit.scrollBatch(city.roadList, city.root, span));
 }
+window.gaidenParts = () => ({ city, SCENES, sceneAtBeat });   // 32-neon-hi.js
 function tickScenes(dist, beat) {
     if (!SCENES) return;
     const bpm = BPM / 60 / Math.max(60, (roadSpeed || 0) / lapRate);
@@ -194,7 +195,8 @@ function tickScenes(dist, beat) {
         S.update(dist, city.pulse, energySm, beat);
         S.items.forEach(o => { o.visible = sceneAtBeat(beat + (-o.position.z) * bpm) === k; });
     });
-    batches.forEach(b => b.sync());
+    const hi = window.NeonHi && NeonHi.on;   // '높음' 그래픽이면 풍경은 32-neon-hi.js가 그림
+    if (hi) batches[batches.length - 1].sync(); else batches.forEach(b => b.sync());
     // 먼 시내 불빛(다리): 지평선 쪽이 다리일 때 서서히
     const B = SCENES.bridge;
     farK += ((sceneAtBeat(beat + 420 * bpm) === 'bridge' ? 1 : 0) - farK) * 0.03;
@@ -206,6 +208,7 @@ function tickScenes(dist, beat) {
     if (f) { fogCol.lerp(new THREE.Color(f.color), 0.06); fogNF.near += (f.near - fogNF.near) * 0.04; fogNF.far += (f.far - fogNF.far) * 0.04; }
     city.fog.color.lerp(fogCol, fogW);
     city.fog.near = 60 + (fogNF.near - 60) * fogW; city.fog.far = 430 + (fogNF.far - 430) * fogW;
+    if (hi) NeonHi.tick(dist, beat, bpm, city.pulse, energySm, farK);
 }
 
 /* ---- 손맛·속도감·곡 세기 (12/6 사용자 고름: D · E · H) ----

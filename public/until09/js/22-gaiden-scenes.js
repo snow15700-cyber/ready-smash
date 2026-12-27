@@ -223,5 +223,6 @@ function buildGaidenScene(kind, city) {
     return { root: new THREE.Group(), items: city.decoList, update() {} };   // city = 18번 그대로 (빌딩 묶음)
 }
 window.buildGaidenScene = buildGaidenScene;
+window.GAIDEN_SIGNS = { BILLBOARDS, VSIGNS };
 window.GAIDEN_SCENES = [['city', '🌇 노을 고가도로(지금)'], ['tunnel', '🌀 빛 터널'], ['bridge', '🌉 바다 위 다리'], ['downtown', '🏙️ 전광판 도심']];
 })();
