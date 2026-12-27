@@ -67,7 +67,7 @@ function build() {
   });
 }
 function render() {
-  const bag = account.fishBag || [], n = bagCount(bag), fd = account.fishDay, left = fd ? Math.max(0, fd.cap - fd.coins) : Infinity;
+  const bag = account.fishBag || [], n = bagCount(bag), fd = account.fishDay;
   const small = el.querySelector('h3 small');
   small.textContent = `${n}/${BAG_MAX}`; small.classList.toggle('full', n >= BAG_MAX);
   el.querySelector('.hd').innerHTML = n >= BAG_MAX ? '<b>가방이 꽉 찼어요</b> · 더 잡으면 저절로 도매가로 팔려요' : '여기서 바로 팔면 <b>도매가</b> · 늘 같은 값, 별은 안 쳐줘요';
@@ -76,16 +76,16 @@ function render() {
   const body = el.querySelector('.body');
   body.innerHTML = ids.length ? ids.map((id) => {
     const cells = bag.filter((b) => b.id === id), cnt = cells.reduce((a, b) => a + b.n, 0), top = Math.max(...cells.map((b) => b.q ?? 1));
-    const off = busy || left * 10 < wsPrice(id) ? 'disabled' : '';
+    const off = busy || !wsPrice(id) ? 'disabled' : '';
     return `<div class="row"><span class="im" data-im="${id}"></span><div><div class="n">${CATCH[id]?.name || id}<small>×${cnt}</small></div><div class="p">한 마리 🪙 ${coin(wsPrice(id))}${top >= 2 ? ` · <i>${stars(top)}</i>` : ''}</div></div>`
       + (cnt > 1 ? `<button type="button" data-id="${id}" data-n="1" ${off}>1마리</button>` : '<span></span>')
-      + `<button type="button" data-id="${id}" ${off}>${cnt > 1 ? '모두' : '팔기'} +${wsPlan(bag, { id, left }).coins}</button></div>`;
+      + `<button type="button" data-id="${id}" ${off}>${cnt > 1 ? '모두' : '팔기'} +${wsPlan(bag, { id }).coins}</button></div>`;
   }).join('') : '<div class="empty">가방이 비었어요 · 물고기를 낚아 오세요 🎣</div>';
   for (const s of body.querySelectorAll('[data-im]')) { const i = modelImage(s.dataset.im).cloneNode(); i.alt = ''; i.removeAttribute('style'); s.replaceWith(i); }
-  const plan = wsPlan(bag, { left }), all = el.querySelector('.all');
+  const plan = wsPlan(bag), all = el.querySelector('.all');
   all.disabled = busy || !plan.sold.length; all.classList.toggle('sure', !!sure);
-  all.textContent = n && !plan.sold.length ? '오늘은 다 팔았어요' : sure ? `한 번 더 누르면 팔려요 · +${plan.coins}` : `도매로 모두 팔기${n ? ` · +${plan.coins}` : ''}`;
-  el.querySelector('.say').innerHTML = line || (fd ? `오늘 판 코인<br><b>${fd.coins}</b> / ${fd.cap}` : '');
+  all.textContent = sure ? `한 번 더 누르면 팔려요 · +${plan.coins}` : `도매로 모두 팔기${n ? ` · +${plan.coins}` : ''}`;
+  el.querySelector('.say').innerHTML = line || (fd ? `오늘 판 코인<br><b>${fd.coins}</b>` : '');
 }
 async function sell(id, n) {
   clearTimeout(sure); sure = 0;
@@ -93,11 +93,11 @@ async function sell(id, n) {
   const r = await fishWholesale(id, n);
   busy = false;
   if (r.status === 'ok') {
-    line = `🪙 +${r.coins}코인!${r.kept ? `<br>${r.kept}마리는 오늘 한도가 차서 남았어요` : ''}`;
+    line = `🪙 +${r.coins}코인!`;
     playUI('coin');
     opt.onSold?.(r);
     import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
-  } else line = r.status === 'capped' ? '오늘 판매 한도(횟집과 합쳐서)가 다 찼어요' : r.status === 'empty' ? '그 물고기는 이제 가방에 없어요' : '지금은 도매로 못 팔아요 · 횟집에서는 팔 수 있어요';
+  } else line = r.status === 'empty' ? '그 물고기는 이제 가방에 없어요' : '지금은 도매로 못 팔아요 · 횟집에서는 팔 수 있어요';
   render();
 }
 // opt = { onSold(r), onWalk() = 횟집까지 걸어가기 }

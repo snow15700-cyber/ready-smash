@@ -1,7 +1,7 @@
 /* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 랭킹·명예의 전당 · 2-5 이사 링크)
    광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·서버를 부른다.
    (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 = 손님)
-   · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (1.5초에 1, 일반 모드 60초까지 = 최대 40 · 무한모드는 계속, 하루 4000까지 — 147)
+   · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (1.5초에 1, 일반 모드 60초까지 = 최대 40 · 무한모드는 계속)
    · 크레딧은 없앰: 위 알약·뽑기·입양은 탁구 코인. 가진 차·반려동물·이름·함께 달린 시간·입양 조건 기록은 서버(탁구 계정)에
    · 업적(2-3)은 서버가 정함 → 여기는 '🏅 업적 … 달성!' 알림만 · 처음 클리어·무한 신기록 광장 알림은 광장 쪽(plazaCommute.js)이 보냄
    · 손님(로그인 안 함·따로 연 창): 기본 로드스터 + 웰시코기만, 코인·뽑기·입양 없음
@@ -93,7 +93,7 @@
         const m = S.me;
         el.innerHTML = !api ? '🏓 광장 🚗 주차장에서 열면 탁구 계정으로 달려요'
             : !m ? '🏓 손님 · 로그인하면 탁구 코인·뽑기·입양'
-            : `🏓 <b>${esc(m.nick)}</b>${m.day ? ` · 오늘 받은 코인 ${m.day.coins}/${m.day.cap}` : ''}`;
+            : `🏓 <b>${esc(m.nick)}</b>${m.day ? ` · 오늘 받은 코인 ${m.day.coins}` : ''}`;
     }
     S.refresh = async function () {
         S.loadEnds();
@@ -194,12 +194,11 @@
         S.fin = r.p.then(id => (id ? call('finish', id, secs, stat) : null)).catch(() => null);
         S.fin.then(x => {
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
-            if (x.status === 'ok' && x.capped && !x.coins) show(`오늘 한도(${x.day_max})를 다 받았어요`, 'text-amber-300');
-            else show(`+${x.coins} <i class="coin-dot"></i>${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');
+            show(`+${x.coins} <i class="coin-dot"></i>${x.day_coins != null ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins})</span>` : ''}`, 'text-yellow-300');
             const w = x.parts;   // { n 받은 부품, pct 강화 덤 %, day 오늘 받은 것, max 하루 한도 } — 아직 서버에 없으면 '-'
             if (w && !w.n && w.max && w.day >= w.max) showParts(`오늘 한도(${w.max})를 다 받았어요`, 'text-amber-300');
             else if (w) { const more = [w.pct ? `강화 덤 ${w.pct}%` : '', w.max ? `오늘 ${w.day}/${w.max}` : ''].filter(Boolean).join(', '); showParts(`+${w.n}${more ? ` <span class="text-gray-400 font-normal">(${more})</span>` : ''}`, w.n ? 'text-yellow-300' : ''); }
-            if (x.day_max && S.me) S.me.day = { coins: x.day_coins, cap: x.day_max };
+            if (x.day_coins != null && S.me) S.me.day = { coins: x.day_coins };
             pill();
         }).catch(() => show('받지 못했어요 (연결 확인)'));
     };

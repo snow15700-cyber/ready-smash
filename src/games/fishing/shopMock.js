@@ -3,7 +3,7 @@
 import { watchIcons } from '../../emojiIcons.js';
 import { nowMs } from '../../breaks.js';
 import { CATCH, scoreOfCm, sizeTier } from './rules.js';
-import { DAY_CAP, history, nextLabel, periodLabel, priceOf, stars } from './market.js';
+import { history, nextLabel, periodLabel, priceOf, stars } from './market.js';
 import { modelImage } from './dex.js';
 
 const Q = new URLSearchParams(location.search);
@@ -45,7 +45,7 @@ function sell(list) {
   render();
 }
 const frame = (inner, foot) => `<div class="top"><h3>🍣 횟집<small>🪙 ${coins}</small></h3><button class="x">✕</button></div>
-  <div class="sub"><span>📈 ${periodLabel(cur.p)} 쉬는 시간 시세 · 다음 <b>${nextLabel(ms)}</b></span>${cur.news ? `<span class="news">📰 ${cur.news.text}</span>` : ''}<span>오늘 판 코인 <b>${sold}</b> / ${DAY_CAP}</span></div>
+  <div class="sub"><span>📈 ${periodLabel(cur.p)} 쉬는 시간 시세 · 다음 <b>${nextLabel(ms)}</b></span>${cur.news ? `<span class="news">📰 ${cur.news.text}</span>` : ''}<span>오늘 판 코인 <b>${sold}</b></span></div>
   ${inner}<div class="foot"><div class="boss"><span>🧑‍🍳</span><span class="say">${say}</span></div>${foot}</div>`;
 const allBtn = () => `<button class="big" data-all ${bag.length ? '' : 'disabled'}>🍣 모두 팔기 · 🪙 ${Math.floor(bag.reduce((a, f) => a + val(f), 0) / 10)}</button>`;
 

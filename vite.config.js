@@ -64,7 +64,6 @@ export default defineConfig({
         npcMock: fileURLToPath(new URL('./npc-mock.html', import.meta.url)), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
         museumMock: fileURLToPath(new URL('./museum-mock.html', import.meta.url)), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
-        mythEmoteMock: fileURLToPath(new URL('./myth-emote-mock.html', import.meta.url)), // 🔴 신화급 감정표현 시안 (docs/dev/emotes-myth.md)
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다

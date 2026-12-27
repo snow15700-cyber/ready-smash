@@ -144,7 +144,7 @@ function shut(blend = true) { // 창을 닫고 카메라를 나에게
   if (!open) return; open = ''; closeChoice(); panel?.show(false); document.body.classList.remove('trip-on');
   const cam = world.camera, view = plazaApi.view; if (blend && P.shot) view.blendFrom(cam.position, P.look || view.camLook(), cam.fov, 0.9); view.setCamOff(false); P.shot = null;
 }
-const MSG = { no_session: '로그인이 풀렸어요. 다시 로그인해 주세요', not_owned: '아직 없는 차예요', max_lv: '이미 가장 높은 단계예요', bad_protect: `보호는 ${PROTECT_MIN_LV}강부터 할 수 있어요`, no_ticket: '새로고침한 뒤 다시 눌러 주세요', price: '보호 값이 바뀌었어요. 다시 확인해 주세요', no_parts: '부품이 모자라요', shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', protect_limit: '오늘 보호를 다 썼어요. 내일 다시 할 수 있어요', no_coins: '코인이 모자라요', guest: '로그인하면 강화할 수 있어요' };
+const MSG = { no_session: '로그인이 풀렸어요. 다시 로그인해 주세요', not_owned: '아직 없는 차예요', max_lv: '이미 가장 높은 단계예요', bad_protect: `보호는 ${PROTECT_MIN_LV}강부터 할 수 있어요`, no_ticket: '새로고침한 뒤 다시 눌러 주세요', price: '보호 값이 바뀌었어요. 다시 확인해 주세요', no_parts: '부품이 모자라요', shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', no_coins: '코인이 모자라요', guest: '로그인하면 강화할 수 있어요' };
 const oops = (r) => { hud.toast(MSG[r?.status] || '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2400); loadMe(); };
 
 // ── 강화: 서버 판정 → 연출

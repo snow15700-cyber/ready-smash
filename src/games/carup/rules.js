@@ -5,7 +5,6 @@ import { tierOfLevel } from './levels.js';
 export const PART_COST = 5; // ⚙️ 부품 1회 비용
 export const PROTECT_MIN_LV = 5; // 5강에서 도전할 때부터 코인으로 보호
 export const PROTECT_COSTS = [500, 600, 700, 800, 900, 1000, 1100, 1200]; // 지금 단계 5강 … 12강 (서버 supabase/171과 같게)
-export const PROTECT_DAY_MAX = 12; // 하루 보호 번수
 export const TICKET_REFUND = 200; // 옛 보호권 1장 → 코인
 export const DENT_DROP = 3; // 보호 없이 3단계 이상 떨어지면 찌그러짐
 export const ANNOUNCE_START_LV = 11; // 10→11강 이상 시작 시 광장 상단 '도전 예고'

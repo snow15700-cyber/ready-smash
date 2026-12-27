@@ -362,15 +362,11 @@ export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
-// 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 4000, AI_DAY_MAX_BOOST = 4000; // 147: 하루 4000 (이벤트 때도) · 107~146: 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
-account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
   const r = await call('pingpong_ai_rally', { p_token: token(), p_hits: hits });
   if (r.status !== 'ok') return 0;
   account.player = { ...EMPTY_STATS, ...r.player };
-  account.aiCapped = !!r.capped;
   if (r.npc && account.npc?.[r.npc.id]) Object.assign(account.npc[r.npc.id], { n: r.npc.n, goal: r.npc.goal }); // 🧭 김제빵 부탁 진행 (159)
   return r.coins || 0;
 }
@@ -765,9 +761,9 @@ export async function fishBagLoad() {
   setFishDay(r);
   return account.fishBag;
 }
-// 오늘 물고기를 팔아 받은 코인 { coins, cap } (40_fish_price_cap.sql — 147부터 하루 4000까지). null = 모름(40 전 서버 → 한도 글자 숨김)
-function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins, cap: r.day_cap || 4000 }; }
-// id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(한도 때문에 남긴 수), bag }
+// 오늘 물고기를 팔아 받은 코인 { coins } (172부터 하루 한도 없음)
+function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins }; }
+// id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(못 판 수), bag }
 export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_fish_sell', q == null ? { p_token: token(), p_fish: id } : { p_token: token(), p_fish: id, p_q: q });
@@ -858,13 +854,13 @@ export async function getFishRankAll(kind) {
 }
 
 /* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
-// account.cmDay = { coins: 오늘 받은 09시 코인, cap: 하루 상한 }
+// account.cmDay = { coins: 오늘 받은 09시 코인 }
 account.cmDay = null;
 // account.cmSave = { cars, pets, pet, names, time, st } — 09시 차·반려동물 (52)
 account.cmSave = null;
 const takeCm = (r) => {
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
-  if (r.day_max) account.cmDay = { coins: r.day_coins || 0, cap: r.day_max };
+  if (r.day_coins != null) account.cmDay = { coins: r.day_coins };
   if (r.save) account.cmSave = r.save;
   return r;
 };

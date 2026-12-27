@@ -15,14 +15,13 @@
 //  · 🛒 사람들이 판 만큼(13-1 ③, 11/27 사용자 확정 '중간' · 실시간 표시 안 함): 지난 회차에 횟집에서 팔린 마리 수(팔기 + 꽉 찬 가방, 고양이 밥은 빼고)로
 //    이번 회차 값이 움직임. 전체 DEMAND_MIN(10)마리 이상 팔렸을 때만: 2명 이상이 판 물고기 중 가장 많이 팔린 1등 ×0.8 · 2등 ×0.9 · 일반 물고기 중 하나도 안 팔린 것 ×1.1
 //    (같은 수면 id 순서). 서버 44_fish_demand.sql이 회차별 팔린 수를 알려 줌(pingpong_fish_news의 sold — 지난 회차만, 지금 회차는 안 보여 줌) → setSold
-//  · 하루 한도 DAY_CAP(한국 날짜, 11/27 사용자 확정): 팔아서 받는 코인은 하루 4000까지(147, 처음 1000). 비싼 것부터 한도 안에서만 팔리고 나머지는 가방에 (sellPlan)
+//  · 하루 판매 한도는 없음 (172, 12/28 사용자 — 전엔 4000)
 //  · 🎒 도매가(20장 2단계, 12/23 사용자 확정): 가방에서 바로 팔면·가방이 꽉 차 저절로 팔리면 기본값의 60%(일반 3 · 희귀 12 · 전설 24), 늘 같은 값.
-//    별·시세·소식·🛒·간식 보너스 없음, 팔린 수에도 안 셈. 하루 한도는 횟집과 같이 씀. 서버 153_fish_wholesale.sql
+//    별·시세·소식·🛒·간식 보너스 없음, 팔린 수에도 안 셈. 서버 153_fish_wholesale.sql
 import { SPECIES, FISH_COINS, seeded } from './rules.js';
 import { BREAKS } from '../../breaks.js';
 
 export const BAG_MAX = 30;
-export const DAY_CAP = 4000; // 147 (11/27~12/19: 1000)
 export const MARKET_FISH = SPECIES.filter((s) => s.grade === 'common' && s.cond !== 'xmas').map((s) => s.id); // 7종 (rules.js 순서 = 서버 순서) — 🎄 한정 물고기는 시세 없이 고정 가격(XMAS_PRICE)
 export const JACKPOT_X = 2, LOW_X = 0.6, SPAN_X = 0.25;
 export const BIG_FISH = SPECIES.filter((s) => s.grade !== 'common' && s.cond !== 'xmas').map((s) => s.id); // 희귀 8 + 전설 2 (rules.js 순서 = 서버 42 순서)
@@ -175,19 +174,13 @@ export function sellCoins(items, ms) {
   for (const [id, n, q] of items) t10 += priceOf(id, ms, q) * n;
   return Math.floor(t10 / 10);
 }
-// 한도 안에서 팔기 (서버 41 pingpong_fish_sell과 같게): 비싼 것부터(같은 값이면 id 순서, 그다음 별 많은 것), 남은 한도 left코인을 넘지 않게
+// 팔기 (서버 172 pingpong_fish_sell과 같게): 비싼 것부터(같은 값이면 id 순서, 그다음 별 많은 것)
 // items = [[id, 마리, 별?]] → { sold: [[id, 마리, 값, 별]], coins, kept(한도 때문에 남긴 마리 수) }
-export function sellPlan(items, ms, left = Infinity) {
+export function sellPlan(items, ms) {
   const rows = items.map(([id, n, q]) => [id, n, priceOf(id, ms, q), qq(q)]).filter((r) => r[1] > 0 && r[2] > 0)
     .sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) || b[3] - a[3]);
-  const lim = Math.max(0, left) * 10, sold = [];
-  let t10 = 0, kept = 0;
-  for (const [id, n, p, q] of rows) {
-    const k = Math.min(n, Math.floor((lim - t10) / p));
-    if (k > 0) { sold.push([id, k, p, q]); t10 += k * p; }
-    kept += n - Math.max(0, k);
-  }
-  return { sold, coins: Math.floor(t10 / 10), kept };
+  const sold = rows.map(([id, n, p, q]) => [id, n, p, q]);
+  return { sold, coins: Math.floor(sold.reduce((t, r) => t + r[1] * r[2], 0) / 10), kept: 0 };
 }
 // 🎒 도매가(0.1코인 단위) — 서버 153 pingpong__fish_ws와 같게
 export const WS_PCT = 60;
@@ -196,18 +189,16 @@ export function wsPrice(id) {
   return sp ? Math.floor(((sp.cond === 'xmas' ? XMAS_PRICE[sp.grade] : FISH_COINS[sp.grade] * 10) * WS_PCT) / 100) : 0;
 }
 // 도매로 팔기 (서버 153 pingpong_fish_wholesale과 같게): 비싼 종류부터, 같은 종류는 별 적은 것부터. id = 종류(null = 모두) · n = 몇 마리(null = 다)
-export function wsPlan(bag, { id = null, n = null, left = Infinity } = {}) {
+export function wsPlan(bag, { id = null, n = null } = {}) {
   const rows = bag.filter((b) => b.n > 0 && (id == null || b.id === id)).map((b) => [b.id, b.n, wsPrice(b.id), qq(b.q)]).filter((r) => r[2] > 0)
     .sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) || a[3] - b[3]);
-  const lim = Math.max(0, left) * 10, sold = [];
-  let t10 = 0, kept = 0, want = n ?? Infinity;
+  const sold = [];
+  let t10 = 0, want = n ?? Infinity;
   for (const [f, has, p, q] of rows) {
     if (want <= 0) break;
-    const m = Math.min(has, want), k = Math.max(0, Math.min(m, Math.floor((lim - t10) / p)));
-    if (k > 0) { sold.push([f, k, p, q]); t10 += k * p; }
-    kept += m - k; want -= m;
+    const k = Math.min(has, want); sold.push([f, k, p, q]); t10 += k * p; want -= k;
   }
-  return { sold, coins: Math.floor(t10 / 10), kept };
+  return { sold, coins: Math.floor(t10 / 10), kept: 0 };
 }
 export const bagCount = (bag) => bag.reduce((a, b) => a + b.n, 0);
 // 고양이 밥(14-3): 가방에서 지금 가장 싼 칸 { id, q, n } (같은 값이면 id 순서, 그다음 별 적은 것 — 서버 41 pingpong_cat_feed)
