@@ -1,51 +1,12 @@
-/* 29-picnic-hi.js — 소풍길 '높음' 그래픽 시안 (12/27, docs/dev/commute/picnic-hi.md)
-   ?look=hi 로 열 때만 켜짐. 길·차·부딪히는 판정·장애물은 손대지 않고 겉모습만 바꿔 끼움:
+/* 29b-picnic-hi.js — 소풍길 '높음' 그래픽 (12/27, docs/dev/commute/hi-look.md)
    - 나무·꽃·깃발 자리는 지금 배경(natureScrollers)에서 그대로 읽어 옴
    - 땅(잔디·길·모래·강)은 판 한 장 + 셰이더 하나, 물건은 모두 한 덩어리(그리기 1번), 흐르기는 셰이더가 450m마다 되돌림
    - 그늘은 길이 450m짜리 그늘 그림에 미리 칠해 둠 (달리는 중 계산 없음) */
 (function () {
-const Q = new URLSearchParams(location.search);
-if (Q.get('look') !== 'hi' || typeof natureScrollers === 'undefined') return;
-
-const LEN = 450, TOP = -400;                      // 배경은 z -400 ~ 50 을 되풀이 (12-background-update.js 와 같음)
-let seed = 20;
-const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const R = (a, b) => a + rnd() * (b - a);
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const V3 = THREE.Vector3;
+if (!window.HiKit) return;
+const { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3 } = HiKit;
 const SUN = new V3(-50, 40, 24).normalize();      // dirLight(-50,40,10) → 목표(0,0,-14) 와 같은 방향: 차 그림자와 풍경 그늘이 맞음
 const HORIZON = [0.745, 0.880, 0.955], ZENITH = [0.250, 0.560, 0.880];   // 화면 색 그대로
-
-/* ---------- 재료 그림 (켤 때 한 번) ---------- */
-// 되풀이되는 잡음: r 큰 얼룩 · g 중간 얼룩 · b 고운 알갱이 · a 다른 큰 얼룩
-function noiseTex() {
-    const S = 256, d = new Uint8Array(S * S * 4);
-    const layer = (cells) => { const g = Float32Array.from({ length: cells * cells }, rnd); return (x, y) => {
-        const u = x / S * cells, v = y / S * cells, i = Math.floor(u), j = Math.floor(v); let a = u - i, b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-        const q = (m, n) => g[(n % cells) * cells + m % cells];
-        return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }; };
-    const fbm = c => { const L = [layer(c), layer(c * 2), layer(c * 4), layer(c * 8)]; return (x, y) => (L[0](x, y) * 8 + L[1](x, y) * 4 + L[2](x, y) * 2 + L[3](x, y)) / 15; };
-    const A = fbm(4), B = fbm(8), C = fbm(4), D = layer(128);
-    const k = v => clamp((v - 0.5) * 1.7 + 0.5) * 255;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d.set([k(A(x, y)), k(B(x, y)), (D(x, y) * 0.5 + rnd() * 0.5) * 255, k(C(x, y))], (y * S + x) * 4);
-    const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true;
-    return t;
-}
-// 풀결 (탁구 경기장 소풍길 picnic/ground.js 와 같은 그림): r = 밝기, g = 누런 정도
-function bladeTex() {
-    const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), N = 6500;
-    g.fillStyle = 'rgb(82,110,0)'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
-    for (let i = 0; i < N; i++) {
-        const x = rnd() * S, y = rnd() * S, a = -Math.PI / 2 + (rnd() - 0.5) * 2.7, L = 12 + rnd() * 20, dx = Math.cos(a) * L, dy = Math.sin(a) * L, k = 0.35 + 0.65 * (i / N), v = 95 + 130 * k * (0.55 + 0.45 * rnd()), h = 70 + rnd() * 130, w = 1.5 + rnd() * 1.6;
-        for (const ox of [0, x < 34 ? S : x > S - 34 ? -S : 0]) for (const oy of [0, y < 34 ? S : y > S - 34 ? -S : 0]) {
-            g.strokeStyle = `rgb(${v * 0.72 | 0},${h | 0},0)`; g.lineWidth = w; g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + dx * 0.6, y + oy + dy * 0.6); g.stroke();
-            g.strokeStyle = `rgb(${v | 0},${h | 0},0)`; g.lineWidth = w * 0.7; g.beginPath(); g.moveTo(x + ox + dx * 0.45, y + oy + dy * 0.45); g.lineTo(x + ox + dx, y + oy + dy); g.stroke();
-        }
-    }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
-}
 
 /* ---------- 지금 배경에서 자리 읽기 ---------- */
 function readPlaces() {
@@ -58,50 +19,6 @@ function readPlaces() {
         else if (c.material === woodPoleMat) P.flags.push(p.z);
     });
     return P;
-}
-
-/* ---------- 물건 한 덩어리 ----------
-   꼭짓점마다: 자리(물건 기준 z) · 물건의 z(aO, 셰이더가 흐르게 함) · 색 · 종류(aK 0 단단함 1 잎 2 천·꽃) · 흔들림(aW) */
-function Pile() {
-    const pos = [], nor = [], col = [], ex = [], idx = [], v = new V3(), n = new V3(), nm = new THREE.Matrix3();
-    return {
-        // geo를 m 자리에. col(x,y,z,n) → 색(밝기 0~1, 빛 계산용), sway(y) → 흔들림
-        add(geo, m, oz, color, kind = 0, sway = null, normalFn = null) {
-            const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, cnt = I ? I.count : P.count;
-            nm.getNormalMatrix(m);
-            let weld = geo.userData.weld;                 // 같은 점은 한 번만 넣기 (그래픽카드가 계산할 점이 줄어듦)
-            if (!weld) {
-                const seen = new Map(), q = (A, i) => [A.getX(i), A.getY(i), A.getZ(i)].map(x => Math.round(x * 2000)).join();
-                weld = geo.userData.weld = Array.from({ length: cnt }, (_, k) => { const i = I ? I.getX(k) : k, key = q(P, i) + '|' + q(N, i); if (!seen.has(key)) seen.set(key, i); return seen.get(key); });
-            }
-            const at = new Map();
-            for (let k = 0; k < cnt; k++) {
-                const i = weld[k]; if (at.has(i)) { idx.push(at.get(i)); continue; }
-                at.set(i, pos.length / 3); idx.push(pos.length / 3);
-                v.fromBufferAttribute(P, i).applyMatrix4(m); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-                if (normalFn) normalFn(v, n);
-                const c = typeof color === 'function' ? color(v, n) : color;
-                pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(c[0], c[1], c[2]); ex.push(oz, kind, sway ? sway(v) : 0);
-            }
-        },
-        build(mat) {
-            const g = new THREE.BufferGeometry();
-            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-            g.setAttribute('aC', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aE', new THREE.Float32BufferAttribute(ex, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-            const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m;
-        },
-    };
-}
-const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V3(sx, sy, sz));
-// 울퉁불퉁한 공 (잎 뭉치·돌)
-function lump(detail, amp, k) {
-    const g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position, v = new V3();
-    for (let i = 0; i < P.count; i++) {
-        v.fromBufferAttribute(P, i).normalize();
-        const w = Math.sin(v.x * 4.1 + k) * Math.sin(v.y * 3.7 + k * 2.1) * Math.sin(v.z * 4.3 + k * 1.3) + 0.5 * Math.sin(v.x * 8.3 - k) * Math.sin(v.z * 7.7 + v.y * 5 + k);
-        v.multiplyScalar(1 + amp * w); P.setXYZ(i, v.x, v.y, v.z);
-    }
-    return g;
 }
 
 const LEAF = [[0.040, 0.150, 0.028], [0.070, 0.215, 0.034], [0.125, 0.285, 0.040]];
@@ -238,20 +155,7 @@ function buildProps(P, mat) {
     return { mesh: pile.build(mat), dots };
 }
 
-/* 땅 그늘 그림: 450m × 128m 를 한 장에 (r = 해가 드는 정도) */
 const SHX = -60, SHW = 128;
-function shadeTex(dots) {
-    const W = 512, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    const kx = W / SHW, kz = H / LEN, blob = document.createElement('canvas'); blob.width = blob.height = 64; const b = blob.getContext('2d'), gr = b.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,.82)'); gr.addColorStop(0.75, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, 64, 64);
-    dots.forEach(([x, z, r, a]) => { r *= 1.25; const X = (x - SHX) * kx, Z = (((z - TOP) % LEN) + LEN) % LEN * kz; g.globalAlpha = a; for (const o of [0, H, -H]) if (Z + o > -r * kz && Z + o < H + r * kz) g.drawImage(blob, X - r * kx, Z + o - r * kz, 2 * r * kx, 2 * r * kz); });
-    const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapT = THREE.RepeatWrapping; t.wrapS = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return t;
-}
-
-/* ---------- 셰이더 ---------- */
-const U = { uS: { value: 0 }, uR: { value: 0 }, uT: { value: 0 }, uN: { value: null }, uB: { value: null }, uSh: { value: null } };
-const f = x => (+x).toFixed(4), v3 = a => `vec3(${a.map(f).join(',')})`;
-const TONE = `vec3 tone(vec3 c) { c = c * (1.0 + c * 0.10) / (1.0 + c * 0.42); c = pow(max(c, 0.0), vec3(0.4545)); return mix(c, c * c * (3.0 - 2.0 * c), 0.22); }`;
 const SUNC = v3([2.55, 2.28, 1.80]), SKYC = v3([0.50, 0.66, 0.86]), S = v3(SUN.toArray());
 
 function groundMat() {
@@ -259,10 +163,10 @@ function groundMat() {
     m.onBeforeCompile = s => {
         Object.assign(s.uniforms, U);
         s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec3 vW;\n#include <common>').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW; uniform sampler2D uN, uB, uSh; uniform float uS, uT, uR;
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW; uniform sampler2D uN, uB, uSh; uniform float uS, uT, uR; uniform vec3 uCam;
 ${TONE}
 #include <common>`).replace(/vec3 outgoingLight = [^;]+;/, `
-vec2 p = vec2(vW.x, vW.z - uS); vec3 Vd = cameraPosition - vW; float dist = length(Vd); Vd /= dist;
+vec2 p = vec2(vW.x, vW.z - uS); vec3 Vd = uCam - vW; float dist = length(Vd); Vd /= dist;
 vec2 aa = fwidth(vW.xz) + 0.0001; float px = aa.x; float farK = smoothstep(20.0, 120.0, dist);
 vec4 nA = texture2D(uN, p / 90.0), nB = texture2D(uN, p / 22.5), nC = texture2D(uN, p / 6.25);
 float bake = texture2D(uSh, vec2((p.x - ${f(SHX)}) / ${f(SHW)}, (p.y - ${f(TOP)}) / ${f(LEN)})).r;
@@ -320,38 +224,6 @@ vec3 outgoingLight = tone(alb * (${SUNC} * ${f(SUN.y)} * sun + amb) + spec * sun
     m.customProgramCacheKey = () => 'picnic-hi-ground';
     return m;
 }
-function propsMat() {
-    return new THREE.ShaderMaterial({
-        fog: true, side: THREE.DoubleSide,
-        uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), U),
-        vertexShader: `attribute vec3 aC, aE; varying vec3 vC, vN, vL, vP; varying float vK; uniform float uS, uT;
-#include <fog_pars_vertex>
-void main() {
-  float z0 = mod(aE.x + uS - ${f(TOP)}, ${f(LEN)}) + ${f(TOP)}; vec3 q = position; q.z += z0;
-  float ph = uT * 1.7 + aE.x * 0.7 + position.x * 0.35; q.x += aE.z * (sin(ph) + 0.4 * sin(ph * 2.7 + position.y)); q.z += aE.z * 0.6 * cos(ph * 1.3);
-  vC = aC; vN = normal; vL = vec3(position.x, position.y, position.z + aE.x); vP = q; vK = aE.y;
-  vec4 mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}`,
-        fragmentShader: `varying vec3 vC, vN, vL, vP; varying float vK; uniform sampler2D uN, uB;
-#include <fog_pars_fragment>
-${TONE}
-void main() {
-  vec3 n = normalize(vN), V = normalize(cameraPosition - vP); if (vK > 1.5 && dot(n, V) < 0.0) n = -n;
-  float leaf = step(0.5, vK) * step(vK, 1.5), cloth = step(1.5, vK); vec3 alb = vC;
-  vec2 q = abs(n.y) > 0.72 ? vL.xz : abs(n.x) > abs(n.z) ? vL.zy : vL.xy;
-  if (leaf > 0.5) { float b = texture2D(uB, q * 0.42).r, b2 = texture2D(uN, q * 0.16).g; alb *= 0.34 + 2.3 * b * b + 0.5 * b2; n = normalize(n + (b - 0.42) * 0.9 * vec3(0.4, 0.8, 0.3)); }
-  else if (cloth < 0.5) { float g = texture2D(uN, vec2(q.x * 1.6, q.y * 0.16)).b, g2 = texture2D(uN, q * 0.35).g; alb *= 0.66 + 0.42 * g + 0.26 * g2; }
-  float d = dot(n, ${S}), wrap = mix(max(d, 0.0), clamp(d * 0.62 + 0.38, 0.0, 1.0), max(leaf, cloth));
-  vec3 sky = mix(vec3(0.20, 0.25, 0.10), ${SKYC}, n.y * 0.5 + 0.5);
-  float back = pow(clamp(dot(-V, ${S}) * 0.5 + 0.5, 0.0, 1.0), 3.0) * leaf;
-  vec3 c = alb * (${SUNC} * wrap + sky * 1.05 + back * vec3(0.55, 0.60, 0.10));
-  gl_FragColor = vec4(tone(c), 1.0);
-  #include <fog_fragment>
-}`,
-    });
-}
-const NOISE3 = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`;
 function mountains() {
     const src = natureGroup.children.filter(o => o.geometry && o.geometry.type === 'ConeGeometry' && mountainMats.includes(o.material)), pile = [], nn = [], ex = [];
     const add = (x, z, r, h, k) => {
@@ -379,82 +251,25 @@ void main() {
 }` }));
     m.frustumCulled = false; return m;
 }
-function skyMesh() {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uN: U.uN, uT: U.uT },
-        vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-        fragmentShader: `varying vec3 vD; uniform sampler2D uN; uniform float uT;
-void main() {
-  vec3 d = normalize(vD); float y = max(d.y, 0.0); vec3 c = mix(${v3(HORIZON)}, ${v3(ZENITH)}, 1.0 - exp(-y * 2.6));
+const SKY = `c = mix(${v3(HORIZON)}, ${v3(ZENITH)}, 1.0 - exp(-y * 2.6));
   vec2 q = d.xz / (y + 0.16) * 0.085 + vec2(uT * 0.0012, 0.0); float a = texture2D(uN, q).r * 0.62 + texture2D(uN, q * 2.7 + 0.3).g * 0.38, lit = texture2D(uN, q + vec2(0.012, -0.010)).r * 0.62 + texture2D(uN, q * 2.7 + 0.33).g * 0.38;
   float cl = smoothstep(0.50, 0.72, a) * smoothstep(0.03, 0.22, y); c = mix(c, mix(vec3(0.80, 0.87, 0.95), vec3(1.0, 0.995, 0.98), clamp(0.6 + (a - lit) * 5.0, 0.0, 1.0)), cl * 0.88);
   float s = max(dot(d, ${S}), 0.0); c += vec3(1.0, 0.92, 0.72) * (pow(s, 8.0) * 0.16 + pow(s, 900.0));
-  gl_FragColor = vec4(c, 1.0);
-}` }));
-    m.frustumCulled = false; m.renderOrder = 5; return m;
-}
-/* 차 밑 그늘 (바닥에 붙어 보이게): 부드러운 판 여러 장을 한 번에 */
-function carShade() {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), im = g.createImageData(64, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const e = Math.max(Math.abs(x - 31.5), 0) / 32, k = Math.max(Math.abs(y - 31.5), 0) / 32, q = clamp((1 - e) / 0.42) * clamp((1 - k) / 0.26); im.data[(y * 64 + x) * 4 + 3] = q * q * (3 - 2 * q) * 165; }
-    g.putImageData(im, 0, 0);
-    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 24);
-    m.frustumCulled = false; m.count = 0; m.renderOrder = 1; const d = new THREE.Object3D();
-    m.userData.tick = () => {
-        let n = 0; const put = (o, w, l) => { if (n >= 24 || !o || o.position.z > 30) return; const h = Math.max(0, o.position.y); if (h > 3) return; d.position.set(o.position.x, 0.03, o.position.z); d.rotation.y = o.rotation.y; const k = 1 - h / 3; d.scale.set(w * 1.45 * k, 1, l * 1.22 * k); d.updateMatrix(); m.setMatrixAt(n++, d.matrix); };
-        if (player.meshGroup && player.meshGroup.visible && player.meshGroup.parent) put(player.meshGroup, player.width, player.length);
-        enemies.forEach(e => put(e.meshGroup, e.width, e.length));
-        m.count = n; m.instanceMatrix.needsUpdate = true;
-    };
-    return m;
-}
+`;
 
-/* ---------- 켜고 끄기 ---------- */
-let kit = null, want = true, on = false;
-function build() {
-    const t0 = performance.now(), root = new THREE.Group(); root.visible = false; scene.add(root);
-    U.uN.value = noiseTex(); U.uB.value = bladeTex();
-    const props = buildProps(readPlaces(), propsMat()); U.uSh.value = shadeTex(props.dots);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 660), groundMat()); ground.rotation.x = -Math.PI / 2; ground.position.z = -280; ground.receiveShadow = true; ground.renderOrder = 4;   // 나중에 그려서 가린 곳은 계산 안 함
-    ground.onBeforeRender = () => { U.uS.value = ((natureScroll % LEN) + LEN) % LEN; U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000; };
-    props.mesh.onBeforeRender = ground.onBeforeRender;
-    const sky = skyMesh(), cars = carShade(); root.add(props.mesh, ground, mountains(), sky, cars);
-    // 차체에 비칠 하늘 (작게 한 번만 구움)
-    const EW = 128, EH = 64, ed = new Uint8Array(EW * EH * 4), dir = new V3();
-    for (let j = 0; j < EH; j++) for (let i = 0; i < EW; i++) {
-        const th = (j + 0.5) / EH * Math.PI, ph = (i + 0.5) / EW * 6.2832; dir.set(Math.sin(th) * Math.cos(ph), -Math.cos(th), Math.sin(th) * Math.sin(ph));
-        const y = dir.y, glow = Math.pow(Math.max(0, dir.dot(SUN)), 24), hill = 0.16 + 0.06 * Math.sin(ph * 5);
-        let c = y < 0 ? mix([0.20, 0.23, 0.17], [0.13, 0.14, 0.14], clamp(-y * 3)) : y < hill ? [0.26, 0.36, 0.28] : mix([0.60, 0.68, 0.74], [0.24, 0.42, 0.62], clamp(y * 1.5));
-        ed.set([...c.map(v => clamp(v + glow * 0.8) * 255), 255], (j * EW + i) * 4);
-    }
-    const eq = new THREE.DataTexture(ed, EW, EH, THREE.RGBAFormat); eq.mapping = THREE.EquirectangularReflectionMapping; eq.magFilter = eq.minFilter = THREE.LinearFilter; eq.needsUpdate = true;
-    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(eq).texture; pm.dispose(); eq.dispose();
-    kit = { root, cars, env, ms: Math.round(performance.now() - t0) };
-    // 예전 배경 가운데 새 것이 대신하는 것 (이정표·건널목은 그대로 씀)
-    kit.old = natureGroup.children.filter(o => !natureMovers.includes(o)); kit.old.push(road, markersGroup);
-}
-const _applyTheme = applyTheme;
-applyTheme = function () { _applyTheme(); look(); };
-function look() {
-    const go = want && hiMode && selectedTheme === 'night' && !storySel;
-    if (go && !kit) build();
-    if (!kit) return;
-    if (go !== on) { on = go; kit.root.visible = go; kit.old.forEach(o => { if (o !== road && o !== markersGroup) o.visible = !go; }); scene.environment = go ? kit.env : null; if (!go && !(window.gaidenWide && selectedTheme === 'gaiden')) road.visible = markersGroup.visible = true; }
-    if (go) {
-        road.visible = markersGroup.visible = false;   // 21-gaiden.js applyTheme이 매번 다시 켬
-        const h = new THREE.Color(...HORIZON); scene.background = h; scene.fog = new THREE.Fog(h, tConfig.fogNear, tConfig.fogFar);
-        ambientLight.intensity = 0.5; dirLight.color = new THREE.Color(0xfff0d0);
-    }
-}
-scene.onBeforeRender = () => { if (on) kit.cars.userData.tick(); };   // 차 밑 그늘은 그리기 직전 차 자리로
-window.picnicHi = { get on() { return on; }, get kit() { return kit; }, set(v) { want = v; applyTheme(); } };
-
-/* ---------- 시안용: 소풍길 바로 고르기 + 보통/높음 바꿔 보기 ---------- */
-setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = 'night'; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
-const bt = document.createElement('button'); bt.type = 'button';
-bt.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9400;padding:8px 12px;border:1px solid rgba(255,255,255,.35);border-radius:6px;background:rgba(18,22,30,.82);color:#fff;font:600 13px/1.2 sans-serif;cursor:pointer';
-const label = () => { bt.textContent = !hiMode ? '고사양을 켜야 새 그래픽이 보여요' : `그래픽: ${want ? '높음(새 시안)' : '보통(지금)'} · G로 바꾸기`; };
-const flip = () => { window.picnicHi.set(!want); label(); bt.blur(); };
-bt.onclick = flip; addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) flip(); });
-label(); setInterval(label, 1000); document.body.appendChild(bt);
+HiKit.course({
+    themes: ['night'], scroll: () => natureScroll,
+    build() {
+        const root = new THREE.Group(), props = buildProps(readPlaces(), propsMat({ S, SUNC, SKYC }));
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 660), groundMat()); ground.rotation.x = -Math.PI / 2; ground.position.z = -280; ground.receiveShadow = true; ground.renderOrder = 4;   // 나중에 그려서 가린 곳은 계산 안 함
+        root.add(props.mesh, ground, mountains(), skyMesh(SKY));
+        const mood = { fog: HORIZON, amb: 0.5, light: 0xfff0d0, shade: shadeTex(props.dots, SHX, SHW), env: envOf((d, ph) => {
+            const y = d.y, glow = Math.pow(Math.max(0, d.dot(SUN)), 24), hill = 0.16 + 0.06 * Math.sin(ph * 5);
+            const c = y < 0 ? mix([0.20, 0.23, 0.17], [0.13, 0.14, 0.14], clamp(-y * 3)) : y < hill ? [0.26, 0.36, 0.28] : mix([0.60, 0.68, 0.74], [0.24, 0.42, 0.62], clamp(y * 1.5));
+            return c.map(v => v + glow * 0.8);
+        }) };
+        // 새 것이 대신하는 예전 배경 (이정표·건널목은 그대로 씀)
+        return { root, old: natureGroup.children.filter(o => !natureMovers.includes(o)), mood: () => mood };
+    },
+});
 })();
