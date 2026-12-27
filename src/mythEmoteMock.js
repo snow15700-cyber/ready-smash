@@ -208,14 +208,46 @@ scrubEl.oninput = () => {
 };
 
 function phaseLabel(t) {
+  if (currentId === 'winter') {
+    if (mode === 'victory') {
+      if (t < 0.7) return '① 얼음 마법진·빙산 솟구침';
+      if (t < 1.0) return '② 0.3초 정적 (눈보라 정지)';
+      if (t < 2.2) return '③ 💥 "쨍!!" 흑백 임팩트 + 수정 기단 상승';
+      return '④ 수정 기단 위 도도한 마무리 자세';
+    }
+    if (t < 2.0) return '① 예고·빙결 (4m 6각 마법진 + 빙산 12개)';
+    if (t < 3.7) return '② 눈보라 응축 (이중 결정 고리 + 조연 오들오들)';
+    if (t < 4.0) return '③ 0.3초 정적 (얼어붙듯 정지)';
+    if (t < 7.2) return '④ 💥 "쨍!!" 수정 기단 + 조연 8명 얼음 감옥!';
+    if (t < 8.5) return '⑤ "와장창!" 조연 얼음 파열 + 환호';
+    if (t < 10.0) return '⑥ 수정 기단 마무리 자세';
+    if (t < 10.6) return '⑦ 무대 접힘';
+    return '⑧ 10초 여운 (발밑 서리 결정 + 눈송이)';
+  }
+  if (currentId === 'meteor') {
+    if (mode === 'victory') {
+      if (t < 0.7) return '① 붉은 암반 + 거대 3D 위성 강림';
+      if (t < 1.0) return '② 0.3초 정적 (암석 파편 18개 부유)';
+      if (t < 2.0) return '③ 💥 팔 끌어내리기 + 화염 운석우 "콰과광!!"';
+      return '④ 공중 부양 + 암석 공전 군림 자세';
+    }
+    if (t < 2.0) return '① 예고·강림 (4m 균열 암반 + 거대 3D 위성)';
+    if (t < 3.7) return '② 행성 분쇄 (보라 광선 + 파편·조연 무중력 부유!)';
+    if (t < 4.0) return '③ 0.3초 정적 (파편·조연 공중 정지)';
+    if (t < 6.5) return '④ 💥 운석우 "콰과광!!" + 조연 중력 해제 착지';
+    if (t < 8.5) return '⑤ 보라 중력장 공중 부양 군림';
+    if (t < 10.0) return '⑥ 암석 4개 공전 마무리 자세';
+    if (t < 10.6) return '⑦ 무대 접힘';
+    return '⑧ 10초 여운 (보라·용암 균열 + 발목 돌 공전)';
+  }
   if (mode === 'victory') {
-    if (t < 0.7) return '① 보름달·먹물 전개 + 웅크림';
+    if (t < 0.7) return '① 보름달 하늘·먹물 전개 + 웅크림';
     if (t < 1.0) return '② 0.3초 정적 (단풍잎 정지)';
     if (t < 1.8) return '③ 💥 절정! 3연 발도 + 흑백 임팩트';
     if (t < 2.55) return '④ 등 돌린 납도 "찰칵!" + 낙관';
     return '⑤ 어깨 너머 무사 마무리 자세';
   }
-  if (t < 2.0) return '① 예고·전개 (4m 먹물 바닥 + 핏빛 보름달)';
+  if (t < 2.0) return '① 예고·전개 (4m 먹물 바닥 + 핏빛 보름달 하늘)';
   if (t < 3.7) return '② 달아오름 (단풍잎 회오리 + 조연 대치)';
   if (t < 4.0) return '③ 0.3초 정적 (모든 움직임 정지)';
   if (t < 6.0) return '④ 💥 절정! 초대형 3연 검기 + 낙관 "一閃"';
@@ -225,8 +257,12 @@ function phaseLabel(t) {
   return '⑧ 10초 여운 (걸을 때마다 발밑 먹물 파문 + 단풍잎)';
 }
 
-// URL 파라미터로 초기 상태 제어 (?mode=victory&night=1&t=4.2&ex=8)
+// URL 파라미터로 초기 상태 제어 (?id=winter&mode=victory&night=1&t=4.2&ex=8)
 const sp = new URLSearchParams(location.search);
+if (sp.get('id') && MYTH_LIST.some((m) => m.id === sp.get('id'))) {
+  currentId = sp.get('id');
+  tabsEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', MYTH_LIST[i].id === currentId));
+}
 if (sp.get('mode') === 'victory') {
   mode = 'victory';
   document.getElementById('m-victory').classList.add('on');
@@ -282,8 +318,9 @@ function loop(now) {
       activeMyth = null;
     }
   }
-  ground.visible = !fx.bgActive;
-  guide.visible = !fx.bgActive;
+  // 사용자 확정(12/27): 하늘(scene.background)만 교체, 광장 바닥은 그대로 유지!
+  ground.visible = true;
+  guide.visible = mode === 'plaza';
 
   // 광장 10초 여운 데모: 10.6초 이후 원형으로 천천히 걸으며 발자국 흔적 시연
   if (mode === 'plaza' && simT > MYTH_DUR.plaza && afterglow) {

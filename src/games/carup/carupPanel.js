@@ -2,7 +2,7 @@
 //  화면만 그림: 서버 부르기·3D는 plazaCarup.js
 import { CM_GACHA } from '../commute/rules.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
-import { ENHANCE_TABLE, PART_COST, PITY_MAX, PROTECT_MIN_LV, bonusPctForCar, DENT_DROP } from './rules.js';
+import { ENHANCE_TABLE, PART_COST, PROTECT_MIN_LV, bonusPctForCar, DENT_DROP } from './rules.js';
 
 export const SHORT_NAME = { roadster: '로드스터', suv: 'SUV', light: '해치백', drift: '드리프트', time: '타임', sleigh: '눈썰매' };
 const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
@@ -18,6 +18,13 @@ function odds(lv, ok, prot) {
 function groups(odd) {
   const g = (k, list, t) => { if (!list.length) return []; const L = list.map((o) => o.lv), a = Math.min(...L), b = Math.max(...L); return [{ k, p: list.reduce((n, o) => n + o.p, 0), t: t(a === b ? `${a}강` : `${a}~${b}강`) }]; };
   return [...g('ok', odd.filter((o) => o.ok), (n) => `성공 · ${n}`), ...g('keep', odd.filter((o) => o.keep), (n) => `실패 · ${n} 그대로`), ...g('', odd.filter((o) => !o.ok && !o.keep && !o.dent), (n) => `실패 · ${n}으로`), ...g('dent', odd.filter((o) => o.dent), (n) => `크게 실패 · ${n}으로, 찌그러짐`)];
+}
+
+// 코인 보호: 지금 단계에서 드는 값·할 수 있는지 (carup.md 5-8). 값은 서버가 준 것 (없으면 = 서버가 아직 옛 버전)
+export function guardOf(w, lv, coins) {
+  const cost = w?.protect_costs?.[lv - PROTECT_MIN_LV] || 0, left = Math.max(0, (w?.protect_max || 0) - (w?.protect_used || 0));
+  const why = lv < PROTECT_MIN_LV ? `${PROTECT_MIN_LV}강부터 할 수 있어요` : !cost ? '아직 준비 중이에요' : !left ? '오늘은 다 썼어요' : coins < cost ? `코인이 모자라요 (${fmt(cost)}코인 필요)` : '';
+  return { cost, left, why, can: !why };
 }
 
 // ── 고르는 창: 내 차 고르기(타고 다닐 차 = 전시대에 서는 차) + [차 강화하기] / [섬 드라이브](새 광장 섬만, on.ride) / [겨울 마을 출발]
@@ -49,7 +56,7 @@ export function openChoice(on) {
   };
 }
 
-// ── 강화 창 + 연출 글자. on = { close, pick(차), ride(), ticket(), buy(), go() }
+// ── 강화 창 + 연출 글자. on = { close, pick(차), ride(), guard(), go() }
 export function createPanel(on) {
   const el = document.createElement('div'); el.id = 'carup'; el.className = 'cu-root';
   el.innerHTML = `<div class="cu-shade"></div><div class="cu-vig"></div><div class="cu-desat"></div><div class="cu-flash"></div>
@@ -66,17 +73,17 @@ export function createPanel(on) {
   });
   fit(el); document.body.append(el);
 
-  // s = { data: {wallet, cars, recent}|null, coins, car(보고 있는 차), ride(내 차), ticket, busy, playing, fail }
+  // s = { data: {wallet, cars, recent}|null, coins, car(보고 있는 차), ride(내 차), guard, busy, playing, fail }
   function render(s) {
     el.classList.toggle('playing', !!s.playing);
     const w = s.data?.wallet, C = Object.fromEntries((s.data?.cars || []).map((c) => [c.car_id, c]));
-    res.innerHTML = w ? `<span>부품 <b>${fmt(w.parts)}</b></span><span>보호권 <b>${fmt(w.tickets)}</b></span><span>코인 <b>${fmt(s.coins)}</b></span>` : '';
+    res.innerHTML = w ? `<span>부품 <b>${fmt(w.parts)}</b></span><span>코인 <b>${fmt(s.coins)}</b></span>` : '';
     if (!w) { tabs.innerHTML = ''; body.innerHTML = `<p class="cu-dim">${s.fail ? '강화 정보를 불러오지 못했어요.' : '불러오는 중…'}</p>${s.fail ? '<button type="button" class="cu-main" data-do="reload">다시 불러오기</button>' : ''}`; return; }
     tabs.innerHTML = CARUP_CARS.map(({ id }) => { const c = C[id], own = !!c?.owned; return `<button type="button" role="tab" data-car="${id}" aria-selected="${s.car === id}" class="${s.car === id ? 'on' : ''}${c?.dented ? ' dent' : ''}${own ? '' : ' lock'}"${s.busy ? ' disabled' : ''}><span>${SHORT_NAME[id]}</span><b>${own ? `${c.lv}강` : '잠김'}</b></button>`; }).join('');
     const c = C[s.car] || { lv: 1 }, lv = c.lv, L = CARUP_LEVELS[lv], next = lv < MAX_LEVEL ? lv + 1 : 0;
     if (!c.owned) { body.innerHTML = `<div class="cu-row3 one"><div class="cu-info"><h2>아직 없는 차예요</h2><p>09시까지 출근하세요의 차고 뽑기(${CM_GACHA}코인)에서 얻으면 강화할 수 있어요.</p></div></div>`; return; }
-    const row = next ? ENHANCE_TABLE[lv] : null, ok = row ? Math.round(row.rate * 100) : 0, noTk = lv < PROTECT_MIN_LV, prot = !!next && !noTk && s.ticket && w.tickets > 0;
-    const price = w.ticket_prices?.[w.ticket_bought], poor = w.parts < (w.part_cost || PART_COST), odd = next ? odds(lv, ok, prot) : [], dent = odd.some((o) => o.dent);
+    const row = next ? ENHANCE_TABLE[lv] : null, ok = row ? Math.round(row.rate * 100) : 0, g = guardOf(w, lv, s.coins), prot = !!next && s.guard && g.can;
+    const poor = w.parts < (w.part_cost || PART_COST), odd = next ? odds(lv, ok, prot) : [], dent = odd.some((o) => o.dent);
     const b0 = bonusPctForCar(lv, !!c.dented), b1 = next ? bonusPctForCar(next) : b0;
     body.innerHTML = `
       <div class="cu-ladder" aria-hidden="true">${Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, o = odd.find((x) => x.lv === n); return `<div class="${n === lv ? 'now' : n === next ? 'next' : n < lv ? 'past' : ''}${o?.dent ? ' dent' : ''}"><small>${o ? `${o.ok ? '성공' : '실패'} ${pct(o.p)}` : n === lv ? '지금' : ''}</small><u></u><b>${n}${n === lv ? '강' : ''}</b></div>`; }).join('')}</div>
@@ -86,12 +93,10 @@ export function createPanel(on) {
           <p>09시 보너스 ${b1 === b0 ? `<b>+${b0}%</b>` : `+${b0}% → <b class="gold">+${b1}%</b>`}</p>
           ${c.dented ? '<p class="bad">찌그러졌어요. 다음 강화에 성공하면 말끔해져요.</p>' : dent ? '<p class="bad cu-warn">빨간 칸까지 떨어지면 찌그러져요.</p>' : prot ? `<p class="blue cu-warn">실패해도 ${lv}강 그대로예요.</p>` : ''}
           ${s.ride === s.car ? '' : `<button type="button" class="cu-rim cu-ride" data-do="ride"${s.busy ? ' disabled' : ''}>이 차를 내 차로</button>`}</div>
-        ${next ? `<div class="cu-act"><div class="cu-tick"><button type="button" class="cu-check${prot ? ' on' : ''}" aria-pressed="${prot}" data-do="ticket"${noTk || w.tickets < 1 || s.busy ? ' disabled' : ''}><i></i><span><b>보호권 쓰기 · ${fmt(w.tickets)}장</b><small>${noTk ? `${PROTECT_MIN_LV}강부터 쓸 수 있어요` : '실패해도 안 떨어져요'}</small></span></button>
-          <button type="button" class="cu-rim" data-do="buy"${price == null || s.coins < price || s.busy ? ' disabled' : ''}>${price == null ? '오늘은 다 샀어요' : `${price}코인에 사기`}</button></div>
-          <p class="cu-pity">보호권 없이 ${PITY_MAX - w.pity}번 더 강화하면 1장을 받아요</p>
-          <button type="button" class="cu-main cu-go" data-do="go"${s.busy || poor ? ' disabled' : ''}>${s.busy ? '강화 준비 중…' : poor ? `부품이 모자라요 (${w.part_cost || PART_COST}개 필요)` : `${next}강 도전하기<small>부품 ${w.part_cost || PART_COST}개 사용</small>`}</button></div>` : ''}
+        ${next ? `<div class="cu-act"><div class="cu-tick"><button type="button" class="cu-check${prot ? ' on' : ''}" aria-pressed="${prot}" data-do="guard"${!g.can || s.busy ? ' disabled' : ''}><i></i><span><b>코인으로 보호${g.cost ? ` · ${fmt(g.cost)}코인` : ''}</b><small>${g.why || `실패해도 안 떨어져요 · 오늘 ${g.left}번 남음`}</small></span></button></div>
+          <button type="button" class="cu-main cu-go" data-do="go"${s.busy || poor ? ' disabled' : ''}>${s.busy ? '강화 준비 중…' : poor ? `부품이 모자라요 (${w.part_cost || PART_COST}개 필요)` : `${next}강 도전하기<small>부품 ${w.part_cost || PART_COST}개${prot ? ` · ${fmt(g.cost)}코인` : ''} 사용</small>`}</button></div>` : ''}
         <div class="cu-side"><p>09시에서는 다른 게임보다 부품이 <b class="gold">50%</b> 더 모여요.</p><p class="cu-dim">오늘 모은 부품 ${fmt(w.day_parts)}/${fmt(w.day_parts_max)}</p>
-          <div class="cu-log">${(s.data.recent || []).slice(0, 3).map((r) => `<div><span>${SHORT_NAME[r.car_id] || ''} ${r.protected ? `${r.from_lv}강` : `${r.from_lv} → ${r.to_lv}강`}</span><span class="${r.ok ? 'gold' : r.protected ? 'blue' : 'bad'}">${r.ok ? (r.recovered ? '성공 · 복구' : '성공') : r.protected ? '보호권으로 유지' : r.became_dented ? '찌그러짐' : '실패'}</span></div>`).join('')}</div></div>
+          <div class="cu-log">${(s.data.recent || []).slice(0, 3).map((r) => `<div><span>${SHORT_NAME[r.car_id] || ''} ${r.protected ? `${r.from_lv}강` : `${r.from_lv} → ${r.to_lv}강`}</span><span class="${r.ok ? 'gold' : r.protected ? 'blue' : 'bad'}">${r.ok ? (r.recovered ? '성공 · 복구' : '성공') : r.protected ? '코인 보호' : r.became_dented ? '찌그러짐' : '실패'}</span></div>`).join('')}</div></div>
       </div>`;
   }
 

@@ -2141,7 +2141,7 @@ async function sqlCheck() {
     must(cmCap.car_parts === 8 && wCap.day_parts === 300 && wCap.day_other_parts === 137 && wCap.parts === 300,
       '155: 전체 하루 300 상한 오류: ' + JSON.stringify({ got: cmCap.car_parts, wCap }));
 
-    // 5. 강화 판정 · 공용 5회 천장 · 보호권 · 찌그러짐 & 복구
+    // 5. 강화 판정 · 코인 보호(171) · 찌그러짐 & 복구
     psql(DB, `update public.pingpong_carup_wallet set parts = 3, tickets = 0, pity = 0 where player_id = '${pid1}';
       insert into public.pingpong_commute_save(player_id, cars) values ('${pid1}', array['roadster','suv'])
       on conflict (player_id) do update set cars = array['roadster','suv'];
@@ -2155,29 +2155,34 @@ async function sqlCheck() {
         on conflict (player_id, car_id) do update set lv = 1, dented = false;`);
       const er = json(`public.pingpong_carup_enhance(${tk1}, '${car}', false)`);
       must(er.status === 'ok' && er.ok && er.from_lv === 1 && er.to_lv === 2 && er.wallet.parts === 50 - i * 5
-        && er.pity_ticket === (i === 5) && er.wallet.pity === (i === 5 ? 0 : i) && er.wallet.tickets === (i === 5 ? 1 : 0),
-        `155: 공용 5회 천장 오류(${i}회): ` + JSON.stringify(er).slice(0, 300));
+        && !er.pity_ticket && er.wallet.tickets === 0 && er.cost === 0,
+        `171: 보호권이 아직 나오거나 강화 부품이 이상해요(${i}회): ` + JSON.stringify(er).slice(0, 300));
     }
 
-    // 보호권 5강 미만 거절 (보호권 차감 안 됨)
-    psql(DB, `update public.pingpong_carup_cars set lv = 4, dented = false where player_id = '${pid1}' and car_id = 'roadster';`);
-    must(json(`public.pingpong_carup_enhance(${tk1}, 'roadster', true)`).status === 'bad_protect', '155: 4강에서 보호권이 써져요');
-    must(json(`public.pingpong_carup_me(${tk1})`).wallet.tickets === 1, '155: 거절됐는데 보호권이 사라졌어요');
-
-    // 12강 보호권 실패 → 단계 유지 · 천장 그대로 · 보호권 -1
+    // 171 코인 보호: 5강 미만·옛 화면(값 없음)·틀린 값·상점 닫힘·코인 부족·하루 12번 거절 (아무것도 안 줄어듦)
+    const guard = (lv, price, coins = 5000, used = 0) => {
+      psql(DB, `update public.pingpong_carup_cars set lv = ${lv}, dented = false where player_id = '${pid1}' and car_id = 'roadster';
+        update public.pingpong_players set coins = ${coins} where id = '${pid1}';
+        update public.pingpong_carup_wallet set parts = 10, protect_used = ${used}, protect_day = (now() at time zone 'Asia/Seoul')::date where player_id = '${pid1}';`);
+      return json(`public.pingpong_carup_enhance(${tk1}, 'roadster', true${price == null ? '' : `, ${price}`})`);
+    };
+    const bad = [guard(4, 500), guard(5, null), guard(5, 1), guard(12, 500), guard(5, 500, 499), guard(5, 500, 5000, 12)].map((r) => r.status).join();
+    must(bad === 'bad_protect,no_ticket,price,price,no_coins,protect_limit', '171: 보호 거절이 이상해요: ' + bad);
+    psql(DB, `update public.pingpong_config set value = 'true' where key = 'shop_closed';`);
+    must(guard(5, 500).status === 'shop_closed', '171: 상점 닫기인데 보호가 돼요');
+    psql(DB, `update public.pingpong_config set value = 'false' where key = 'shop_closed';`);
+    must(psql(DB, `select p.coins || '|' || w.parts || '|' || w.protect_used from public.pingpong_players p join public.pingpong_carup_wallet w on w.player_id = p.id where p.id = '${pid1}';`).trim() === '5000|10|0', '171: 거절됐는데 코인·부품이 줄었어요');
+    // 단계마다 값 (업적 코인은 빼고) · 실패하면 단계 그대로 · 어제 쓴 번수는 안 셈
     let sawProtFail = false;
-    for (let i = 0; i < 20; i++) {
-      psql(DB, `update public.pingpong_carup_cars set lv = 12, dented = false where player_id = '${pid1}' and car_id = 'roadster';
-        update public.pingpong_carup_wallet set parts = 10, tickets = 1, pity = 2 where player_id = '${pid1}';`);
-      const pr = json(`public.pingpong_carup_enhance(${tk1}, 'roadster', true)`);
-      if (!pr.ok) {
-        must(pr.protected && pr.used_ticket && pr.to_lv === 12 && pr.drop === 0 && !pr.dented
-          && pr.wallet.tickets === 0 && pr.wallet.pity === 2, '155: 보호권 실패 처리 오류: ' + JSON.stringify(pr).slice(0, 300));
-        sawProtFail = true;
-        break;
-      }
+    for (let lv = 5; lv <= 12; lv++) {
+      const g = guard(lv, lv * 100, 5000, 3), ach = (g.new || []).reduce((n, x) => n + x.coins, 0);
+      must(g.status === 'ok' && g.cost === lv * 100 && g.coins === 5000 - lv * 100 + ach && g.wallet.protect_used === 4 && g.wallet.parts === 5
+        && (g.ok ? g.to_lv === lv + 1 : g.protected && g.to_lv === lv && g.drop === 0 && !g.dented), `171: ${lv}강 보호가 이상해요: ` + JSON.stringify(g).slice(0, 300));
+      if (!g.ok) sawProtFail = true;
     }
-    must(sawProtFail, '155: 12강 보호권 실패 확인 실패');
+    must(sawProtFail, '171: 보호 실패 확인 실패');
+    psql(DB, `update public.pingpong_carup_wallet set protect_used = 12, protect_day = (now() at time zone 'Asia/Seoul')::date - 1 where player_id = '${pid1}';`);
+    must(json(`public.pingpong_carup_me(${tk1})`).wallet.protect_used === 0, '171: 어제 보호한 번수가 남아요');
 
     // 10강 보호권 없는 3단계 이상 하락 → 찌그러짐 → 다음 성공 시 복구
     let sawDent = false;
@@ -2235,25 +2240,11 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_carup_cars set lv = 13 where player_id = '${pid1}' and car_id = 'roadster';`);
     must(json(`public.pingpong_carup_enhance(${tk1}, 'roadster', false)`).status === 'max_lv', '155: 13강에서 또 강화돼요');
 
-    // 6. 보호권 코인 구매 (200 · 300 · 500 · 4번째 limit · 상점 닫기 · 코인 기록)
-    psql(DB, `update public.pingpong_players set coins = 100 where id = '${pid1}';
-      update public.pingpong_carup_wallet set tickets = 0, ticket_day = null, ticket_bought = 0 where player_id = '${pid1}';`);
-    const nc = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    must(nc.status === 'no_coins' && nc.price === 200, '155: 코인 부족인데 구매돼요');
-    psql(DB, `update public.pingpong_players set coins = 1200 where id = '${pid1}';`);
-    const b1 = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    const b2 = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    const b3 = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    const b4 = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    must(b1.status === 'ok' && b1.price === 200 && b2.price === 300 && b3.price === 500
-      && b3.coins === 200 && b3.tickets === 3 && b3.bought === 3 && b4.status === 'limit',
-      '155: 보호권 하루 3장 구매 가격/상한 오류: ' + JSON.stringify([b1.price, b2.price, b3.price, b3.coins, b4.status]));
-    must(+psql(DB, `select count(*) from public.pingpong_coin_log where player_id = '${pid1}' and src = 'carup_buy_ticket';`) === 3,
-      '155: 보호권 구매 코인 기록이 안 남았어요');
-    psql(DB, `update public.pingpong_config set value = 'true' where key = 'shop_closed';`);
-    const bClosed = json(`public.pingpong_carup_buy_ticket(${tk1})`);
-    psql(DB, `update public.pingpong_config set value = 'false' where key = 'shop_closed';`);
-    must(bClosed.status === 'shop_closed', '155: 상점 닫기인데 보호권이 사져요');
+    // 6. 171: 보호권은 더 안 팔고, 가진 것은 1장 200코인으로 한 번만
+    must(json(`public.pingpong_carup_buy_ticket(${tk1})`).status === 'limit', '171: 보호권이 아직 사져요');
+    psql(DB, `update public.pingpong_players set coins = 100 where id = '${pid1}'; update public.pingpong_carup_wallet set tickets = 3, pity = 2 where player_id = '${pid1}';`);
+    for (let i = 0; i < 2; i++) psql(DB, fs.readFileSync(path.join(__dirname, '..', 'supabase', '171_carup_coin_guard.sql'), 'utf8'));
+    must(psql(DB, `select p.coins || '|' || w.tickets || '|' || w.pity from public.pingpong_players p join public.pingpong_carup_wallet w on w.player_id = p.id where p.id = '${pid1}';`).trim() === '700|0|0', '171: 보호권 환불이 이상해요');
 
     // 7. 상위 3대 (사람당 최고 1대 · 동률 먼저 달성 우선 · 1강 제외 · 찌그러짐 유지 · 정지 제외)
     const p2 = json(`public.pingpong_signup('점검카업2', '1234')`).player.id;
