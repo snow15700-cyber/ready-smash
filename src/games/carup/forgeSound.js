@@ -6,6 +6,7 @@ import { audioBus, playUI } from '../../audio.js';
 import holyUrl from '../../sounds/holy.mp3?url';
 
 export const HOLY_LV = 5; // 이 단계부터 성공하면 합창을 더함
+const FAN_LV = 8, TOP_LV = 11; // 팡파르(8~10강) · 가장 큰 마무리(11강부터)
 const STEP = 60 / 143.3 / 4; // 비트 한 칸 (원곡 빠르기)
 const TICK = 0.125; // 올라가는 소리의 '틱' 간격 (원곡 그대로)
 
@@ -54,14 +55,31 @@ export function buildUp(b, t, dur, tier, vol = 1) {
   return out;
 }
 
-/** 성공 비트. 2~4강 짧게(한 마디) · 5강부터 세 마디 · 13강은 끝에 '두두둥'까지 */
+/** 성공 비트. 2~4강 짧게(한 마디) · 5~7강 세 마디 · 8~10강 달리는 북 + 나팔 팡파르 · 11강부터 세 마디 + '두두둥' 마무리 */
 export function success(b, t, lv, vol = 1) {
   const out = group(b, vol * 0.72, 0.3), ws = b.ctx.createWaveShaper(), low = b.ctx.createGain(); ws.curve = drive(); low.gain.value = 0.34; ws.connect(low).connect(out);
   const buzz = b.ctx.createBiquadFilter(); buzz.type = 'bandpass'; buzz.frequency.value = 420; buzz.Q.value = 0.5; buzz.connect(out); // 원곡 저음의 거친 결
-  const T = (n) => t + n * STEP, long = lv >= HOLY_LV, top = lv >= 13, C = 65.4, G = 49;
+  const T = (n) => t + n * STEP, long = lv >= HOLY_LV, top = lv >= TOP_LV, fan = lv >= FAN_LV && !top, C = 65.4, G = 49;
   const bass = (n, f, len) => { osc(b, ws, T(n), f, { amp: 0.8, a: 0.002, hold: len * STEP * 0.72, rel: len * STEP * 0.5, f0: f * 3, slide: 0.045 }); osc(b, buzz, T(n), f, { type: 'square', amp: 0.16, a: 0.004, hold: len * STEP * 0.6, rel: len * STEP * 0.5 }); hiss(b, out, T(n), { type: 'lowpass', f: 2600, amp: 0.3, rel: 0.03 }); };
   const snare = (n) => { hiss(b, out, T(n), { type: 'bandpass', f: 2100, q: 0.6, amp: 0.4, rel: 0.17 }); osc(b, out, T(n), 247, { type: 'triangle', amp: 0.16, rel: 0.1, f0: 340, slide: 0.03 }); };
   const bell = (n, f, amp, rel) => { osc(b, out, T(n), f, { type: 'triangle', amp, rel }); osc(b, out, T(n), f * 2.01, { amp: amp * 0.35, rel: rel * 0.6 }); };
+  if (fan) { // 도 → 라 → 솔 → 도: 합창(도미솔)과 어울리는 길
+    const kick = (n) => { osc(b, out, T(n), 48, { amp: 0.42, rel: 0.16, f0: 170, slide: 0.05 }); hiss(b, out, T(n), { type: 'lowpass', f: 3000, amp: 0.16, rel: 0.02 }); };
+    const horn = (n, fs, len, amp) => { // 나팔: 톱니 두 겹이 '빠' 하고 열림
+      const f = b.ctx.createBiquadFilter(), at = T(n), end = at + len * STEP; f.type = 'lowpass'; f.Q.value = 0.8; f.connect(out);
+      f.frequency.setValueAtTime(500, at); f.frequency.exponentialRampToValueAtTime(3400, at + 0.06); f.frequency.exponentialRampToValueAtTime(1300, end + 0.2);
+      for (const hz of fs) for (const d of [0.997, 1.003]) osc(b, f, at, hz * d, { type: 'sawtooth', amp: amp * 1.65, a: 0.018, hold: len * STEP * 0.75, rel: len * STEP * 0.4 + 0.1 });
+    };
+    bass(0, C, 15); bass(16, 55, 8); bass(24, G, 7); bass(32, C, 20);
+    for (let n = 4; n < 32; n += 4) kick(n);
+    for (const n of [4, 12, 20, 28, 29, 30, 31]) snare(n);
+    for (let n = 2; n < 32; n++) if (n % 4) hiss(b, out, T(n), { f: 8200, amp: n % 4 === 2 ? 0.13 : 0.06, rel: 0.035 });
+    hiss(b, out, T(0), { f: 5200, amp: 0.16, rel: 1.1 }); snare(32); hiss(b, out, T(32), { f: 5200, amp: 0.2, rel: 1.8 });
+    horn(0, [392], 2, 0.07); horn(3, [392], 1, 0.06); horn(4, [523.3, 659.3], 8, 0.055); // 빰 · 빠-밤
+    horn(16, [523.3, 659.3], 3, 0.055); horn(20, [659.3, 784], 3, 0.055); horn(24, [587.3, 784], 6, 0.055);
+    horn(32, [523.3, 659.3, 784, 1046.5], 14, 0.05); [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(32 + i, f, 0.05, 1.3));
+    return out;
+  }
   bass(0, C, 16); snare(8);
   if (long) { bass(24, G, 8); bass(32, C, 16); snare(28); snare(40); }
   if (top) { bass(48, C, 4); bass(52, C, 4); bass(56, G, 4); bass(60, C, 18); for (const n of [56, 57, 58, 59, 60]) snare(n); }
