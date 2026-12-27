@@ -110,6 +110,7 @@ export function setEcho(k) {
   revSend.gain.setTargetAtTime(0.22 + k * 0.18, t, 0.1);
 }
 
+export const audioBus = () => (ctx ? { ctx, out: master, rev: revSend, noise: noiseBuf } : null); // 다른 파일에서 소리를 직접 만들 때 (carup/forgeSound.js)
 export const audioNow = () => (ctx ? ctx.currentTime : 0);
 
 // 소리 위치 → 좌우, 거리감

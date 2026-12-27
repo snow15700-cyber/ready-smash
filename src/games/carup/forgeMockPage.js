@@ -13,6 +13,8 @@ import {
 } from './rules.js';
 import { createShowroomStage } from './showroomStage.js';
 import { createForgeFx, getAnimPlan, applyForgeFrame } from './forgeAnim.js';
+import { forgeSound } from './forgeSound.js';
+import { initAudio, playUI } from '../../audio.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('ko-KR');
@@ -490,7 +492,8 @@ function startEnhance({ carId = st.selectedCar, isNpc = false, forceLv = null, f
 
   controls.enabled = false;
   resetOverlays();
-  animating = { plan, t: 0, carId, isNpc, toastDone: false };
+  initAudio();
+  animating = { plan, t: 0, carId, isNpc, toastDone: false, snd: forgeSound(plan) };
   renderUI();
 }
 
@@ -517,6 +520,7 @@ function finalizeAnimation(anim) {
     else addLog(`${tag}${r.becameDented ? ' (찌그러짐)' : ''}`, 'bad');
     refreshTop3();
   }
+  anim.snd.stop();
   animating = null;
   controls.enabled = true;
   fx.reset();
@@ -649,6 +653,8 @@ function loop(now) {
   if (animating) {
     animating.t += dt;
     const frame = applyFrameAt(animating, dt);
+    animating.snd.frame(animating.t);
+    if (frame.hud.impact?.kind === 'fail' || frame.hud.impact?.kind === 'dent') { const k = frame.hud.impact.kind + frame.hud.impact.text; if (animating.said !== k) { animating.said = k; playUI('lose'); } }
     if (frame.done) finalizeAnimation(animating);
   } else {
     if (centerCar) {

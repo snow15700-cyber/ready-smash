@@ -17,6 +17,7 @@ import { farGate } from '../village/farVillage.js';
 import { closeChoice, createPanel, openChoice, SHORT_NAME } from './carupPanel.js';
 import { buildTunedCar } from './carTuner.js';
 import { applyForgeFrame, createForgeFx, getAnimPlan } from './forgeAnim.js';
+import { forgeSound } from './forgeSound.js';
 import { dressLive, idleCar } from './idleCar.js';
 import { CM_GACHA } from '../commute/rules.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
@@ -192,10 +193,10 @@ const best = () => shows.reduce((a, s) => (!a || s.mine || (!a.mine && (s.plan.f
 function begin(s) {
   stopShow(); cur = s; buildFx(); const r = s.plan.res, d0 = r.recovered || (r.protected ? r.dented : r.dented && !r.becameDented);
   s.start ||= live(s.car, r.fromLv, d0); s.end = r.toLv === r.fromLv ? s.start : live(s.car, r.toLv, r.dented);
-  P.fx.reset(); P.fx.root.visible = true; if (s.mine) { s.eng = createEngine(0.8); draw(); }
+  P.fx.reset(); P.fx.root.visible = true; s.snd = forgeSound(s.plan); if (s.mine) { s.eng = createEngine(0.45); draw(); }
 }
 function stopShow() {
-  if (!cur) return; cur.eng?.stop(); cur.start?.dispose(); if (cur.end !== cur.start) cur.end?.dispose(); cur.start = cur.end = cur.eng = null;
+  if (!cur) return; cur.snd?.stop(); cur.eng?.stop(); cur.start?.dispose(); if (cur.end !== cur.start) cur.end?.dispose(); cur.start = cur.end = cur.eng = null;
   P.fx.reset(); P.fx.root.visible = false; P.dark.visible = P.aurora.visible = false; P.cap.on = false; cur = null;
 }
 function finish(s) {
@@ -221,7 +222,8 @@ function showFrame(nowMs, dt, me) {
   P.aurora.visible = a > 0.01 && f.skyTheme === 'platinum'; if (P.aurora.visible) { P.aurora.material.opacity = a * (0.75 + 0.25 * f.skyPulse); P.aurora.material.map.offset.x = nowMs * 0.00001; P.aurora.position.set(world.camera.position.x, 25, world.camera.position.z); }
   if (s.mine) { panel.anim(s.plan, f); s.eng?.set(f.drive ? Math.min(1, t / s.plan.chargeDur) : 0, f.drive ? 0.6 : 0); }
   P.cap.on = !s.mine && far < 45; if (P.cap.on) P.cap.set(`${s.nick} · ${SHORT_NAME[s.car]}`, LINE(s, f.hud), '#ffd48a');
-  if (f.hud.impact && s.said !== f.hud.impact.kind + f.hud.impact.text) { s.said = f.hud.impact.kind + f.hud.impact.text; if (s.mine || far < 12) playUI(s.plan.res.ok ? (s.plan.res.toLv >= 8 ? 'legend' : 'rare') : s.plan.res.protected ? 'point' : 'lose'); }
+  s.snd.frame(t, s.mine ? 1 : off ? 0 : 0.6 * ss((14 - far) / 8)); // 옆 사람 강화는 가까이(14m 안)에서만 작게
+  if (f.hud.impact && s.said !== f.hud.impact.kind + f.hud.impact.text) { s.said = f.hud.impact.kind + f.hud.impact.text; if (!s.plan.res.ok && !s.plan.res.protected && (s.mine || far < 12)) playUI('lose'); } // 성공·보호 소리는 forgeSound.js
   return f;
 }
 
@@ -261,7 +263,7 @@ function frame(_, me) {
   nightFrame(); if (open) camFrame(dt, !!(f && cur?.mine));
 }
 function away() { // 광장이 안 보임 (경기·다른 화면) → 창·연출 정리
-  if (open) shut(false); if (cur || shows.length) { const own = shows.find((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; stopShow(); if (own) { busy = false; giveAch(own.got); } }
+  if (open) shut(false); if (cur || shows.length) { const own = shows.find((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; cur?.snd?.hush(); stopShow(); if (own) { busy = false; giveAch(own.got); } }
 }
 registerAddon({
   id: 'carup', order: 5, msgKind: 'cu', onMsg, frame, hidden: () => { if (P && (open || cur || shows.length)) away(); },
