@@ -2539,9 +2539,9 @@ async function browserChecks() {
     // deviceScaleFactor 0.4: 화면 배치(CSS 1280×720)는 그대로, 3D는 점 개수 약 1/6로 그림 — 그래픽 카드 없는 점검 PC(특히 GitHub)는
     // 화면 1장에 2~3초 걸려 여기저기 시간 초과가 났다 (CLAUDE.md 테스트 요령의 devicePixelRatio 0.4)
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.4 });
-    // 광장에서 저절로 한 번 뜨는 안내 창(❄️ 대단장 xmas/news.js · 🎂 도장판 ui/anniv.js)은 모든 탭에서 본 걸로 — 대단장 창이 떠 있으면 게임이 뒤 3D를 쉬게 해서
+    // 광장에서 저절로 뜨는 안내 창(🌅 새해 대단장 ui/news3.js · 🎂 도장판 ui/anniv.js)은 모든 탭에서 본 걸로 — 대단장 창이 떠 있으면 게임이 뒤 3D를 쉬게 해서
     // 탁구대·배경 바꾸기가 내내 실패했음 (12/23 고침, 게임 고장 아님). 이런 창을 새로 만들면 여기에 그 '봤다' 이름도 넣기
-    await ctx.addInitScript(() => { try { for (const k of ['smash-news3-seen', 'smash-news2-seen', 'smash-xmas-news-seen', 'smash-anniv-intro']) localStorage.setItem(k, '1'); } catch { /* 무시 */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('smash-news3-day', 'off'); localStorage.setItem('smash-anniv-intro', '1'); } catch { /* 무시 */ } });
     // 탁구대·배경이 안 바뀔 때 이유 가르기: 화면을 다 덮는 창이 있으면 main.js 루프가 3D를 쉬게 함
     const covered = () => page.evaluate(() => ['gacha-on', 'cover-on', 'photo-cover', 'news-cover', 'home-on'].filter((c) => document.body.classList.contains(c)).join(', ')).then((c) => (c ? ` — 화면을 덮는 창(${c})이 떠 있어서 3D가 쉬는 중` : ''));
     const errs = [];
@@ -2745,7 +2745,7 @@ async function browserChecks() {
         watch(p, '광장 ' + nick, errs);
         await p.goto(URL + '/?debug=1&intro=0&teaser=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출 · teaser=0: 연말 예고 상자(분수 위)가 명예의 전당 클릭을 가려서 (12/14 9시까지)
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '광장 탭 준비');
-        // 치는 방법 창·업데이트 내역 창(못 본 새 업데이트가 있으면 광장에서 저절로 뜸 — 랭킹 건물 클릭을 가림)은 본 걸로
+        // 치는 방법 창은 본 걸로 (랭킹 건물 클릭을 가림)
         await p.evaluate(async () => { const { LATEST_UPDATE } = await import('/src/updates.js'); try { localStorage.setItem('smash-howto-seen', '1'); localStorage.setItem('smash-updates-seen', LATEST_UPDATE); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
         await p.fill('#login-nick', nick);
         await guestIn(p);

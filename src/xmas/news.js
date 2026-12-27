@@ -55,13 +55,12 @@ const GO = {
   bigfish: () => walk([BF_DOCK[1].x0 + 2, 51.5], '🐋 항구 도착! 배에 올라 친구들과 대어잡이를 시작해요'),
 };
 const win = createNewsWin({
-  id: 'xmas-news', label: '겨울 맞이 대단장', onGo: GO, seenKeys: ['smash-xmas-news-seen'],
+  id: 'xmas-news', label: '겨울 맞이 대단장', onGo: GO,
   head: `<b class="xn-title">❄️ 겨울 맞이 대단장</b><span class="xn-sub">12.14 크리스마스 업데이트 · 바뀐 것 ${NEWS.length}가지</span>`,
   cards: NEWS.map(([ico, t, d, go, id, vid]) => ({ ico, t, d, go, id, pic: PIC(id), vid: vid ? VID(id) : '', over: OVER[id] })),
 });
 
-// 저절로 한 번 (ui/login.js autoUpdates): 연말이 켜진 뒤, 이 브라우저에서 아직 안 본 '원래 하던 사람'만
-export const newsDue = (fresh) => SEASON_XMAS && win.due(fresh);
+// 이제 저절로 안 뜸 (12/27, 접속 때는 새해 맞이 대단장 창 하나만)
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
 export const newsCard = () => (SEASON_XMAS ? `
   <section class="upd-xmas-news">

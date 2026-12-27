@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { ITEM } from '../items.js';
 import { account, myEquip, myTitle } from '../account.js';
 import { pnow, plap } from '../perfProbe.js'; // 🔎 렉 찾기 판(?fps=1) 시간 재기
-import { autoUpdates, openTutorial } from './login.js';
+import { autoNews, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -938,8 +938,8 @@ export function plazaFrame(now) {
   qc.frame(); // 💬 🙋 콜 단추 자리 (있을 때만)
   pins.frame(pz.shown && curScreen === 'lobby'); // 💬 📍 가리키기 (있을 때만)
   pt = pnow();
-  autoUpdates();
-  plap('업데이트 알림', pt);
+  autoNews();
+  plap('새 소식 창', pt);
   sky ||= createPlazaSky(world);
   pt = pnow();
   sky.update(now);

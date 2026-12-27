@@ -7,7 +7,7 @@ import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
 import { openLightbox } from './lightbox.js';
 
-export function createNewsWin({ id, label, head, cards, hero = false, pageNames = null, onGo, seenKeys }) {
+export function createNewsWin({ id, label, head, cards, hero = false, pageNames = null, onGo }) {
   let el = null, page = 0, per = 3;
   const badge = cards.some((c) => c.pic && !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
   const pages = () => Math.ceil(cards.length / per);
@@ -130,23 +130,12 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
     document.body.classList.add('news-cover'); // 창이 떠 있는 동안 광장 3D 쉬기 (main.js 루프, 12/14 약한 노트북)
     layout();
   }
-  // '봤다'는 창을 직접 닫을 때 적음 — 열자마자 게임이 팅기면(3D 못 그림 등) 다음 접속에 다시 뜨게 (사용자 요청 12/14)
   function close() {
-    if (isOpen()) markSeen();
     document.body.classList.remove('news-cover');
     el?.classList.add('hidden');
     el?.querySelectorAll('video').forEach((v) => v.pause());
   }
-  const markSeen = () => { try { for (const k of seenKeys) localStorage.setItem(k, '1'); } catch { /* 무시 */ } };
-  // 저절로 띄울까: 이 브라우저에서 아직 안 본 '원래 하던 사람'만. 처음 하는 사람은 본 걸로 적어 둠(바뀐 것을 알릴 대상이 아님) — 📢 다시 보기로는 볼 수 있음
-  function due(fresh) {
-    try {
-      if (localStorage.getItem(seenKeys[0])) return false;
-      if (fresh) { markSeen(); return false; }
-      return true;
-    } catch { return false; }
-  }
-  return { open, close, isOpen, due };
+  return { open, close, isOpen };
 }
 
 // 시험용 주소 꼬리표(?xmasnews=1 · ?news3=1): 광장(로비)이 보이고 다른 창이 없을 때 한 번

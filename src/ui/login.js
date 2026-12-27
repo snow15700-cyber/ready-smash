@@ -14,8 +14,8 @@ import { iconize } from '../emojiIcons.js';
 import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
-import { newsCard, newsDue, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
-import { news3Card, news3Due, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
+import { newsCard, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
+import { news3Card, news3Auto, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
 import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -164,15 +164,15 @@ const closeHowto = () => {
 $('btn-howto-close').addEventListener('click', () => { playUI('click'); closeHowto(); });
 $('howto').addEventListener('click', (e) => { if (e.target === $('howto')) closeHowto(); });
 
-// 업데이트 내역 창 (src/updates.js). 아직 못 본 최신 업데이트가 있으면 아이콘에 N 표시 + 광장이 보일 때 한 번 저절로 (autoUpdates, design.md 5장)
+// 업데이트 내역 창 (src/updates.js). 아직 못 본 최신 업데이트가 있으면 아이콘에 N 표시만 — 저절로 안 뜸 (design.md 5장)
 const UPD_KEY = 'smash-updates-seen'; // 본 업데이트 id
 let updMod = null, updLoad = null, updRendered = false;
 const loadUpdates = () => (updMod ? Promise.resolve(updMod) : (updLoad ||= import('../updates.js').then((m) => (updMod = m)).catch((e) => { updLoad = null; throw e; })));
-// 처음 해 보는 사람(이 브라우저에서 튜토리얼·업데이트 둘 다 본 적 없음)은 업데이트 창을 저절로 안 띄우고 N 표시도 없음 (xmas.md 9장 0번, 12/13)
-//  → 처음 확인할 때 지금 최신 업데이트를 '본 것'으로 조용히 적어 둠. 다음 새 업데이트부터는 보통 사람처럼 뜸
+// 처음 해 보는 사람(이 브라우저에서 튜토리얼·업데이트 둘 다 본 적 없음)은 새해 맞이 대단장 창을 첫 접속엔 안 띄우고 N 표시도 없음 (xmas.md 9장 0번, 12/13)
+//  → 처음 확인할 때 지금 최신 업데이트를 '본 것'으로 조용히 적어 둠. 다음 새 업데이트부터는 보통 사람처럼 표시
 let updFresh = false;
 try { updFresh = !localStorage.getItem(UPD_KEY) && !localStorage.getItem(HOWTO_KEY); } catch { /* 무시 */ }
-const FRESH = updFresh; // 처음 해 보는 사람 (❄️ 대단장 창도 안 띄움)
+const FRESH = updFresh; // 처음 해 보는 사람 (첫 접속엔 대단장 창도 안 띄움)
 export function updSeen(latest = updMod?.LATEST_UPDATE) {
   if (!latest) return true;
   try {
@@ -265,24 +265,21 @@ $('btn-updates').addEventListener('click', async () => {
     if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';
   }
 });
-// 새 업데이트를 아직 안 봤으면 광장이 보이고 잠깐 뒤 한 번 저절로 (plaza.js 매 프레임) — 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
+// 🌅 접속하고 광장이 보이면 잠깐 뒤 새해 맞이 대단장 창 하나만 저절로, 하루 5번까지 (12/27 사용자 확정, 업데이트 창은 안 띄움) — plaza.js 매 프레임
+//  · 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
-export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 업데이트 창 뒤에 뜨게 (ui/anniv.js)
-export function autoUpdates() {
+export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 대단장 창 뒤에 뜨게 (ui/anniv.js)
+export function autoNews() {
   if (updAutoDone) return;
   if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
-  if (!updMod) { loadUpdates().catch(() => {}); return; }
-  const news = news3Due(FRESH) ? openNews3 : newsDue(FRESH) ? openNews : null; // ❄️ 아직 안 봤으면 업데이트 창 대신 대단장 창 (N 표시는 남음) · 둘 다 안 봤으면 새해 것만
-  if (!news && updSeen(updMod.LATEST_UPDATE)) { updAutoDone = true; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
+  if (FRESH || moving) { updAutoDone = true; return; }
   const now = performance.now();
-  if (moving) { updAutoDone = true; return; } // 이사 링크를 들고 온 탭: 이사 창이 먼저 — 이번엔 안 띄움(N 표시는 남음)
   if (!updAutoAt) { updAutoAt = now; return; }
   if (now - updAutoAt < 1200) return;
   updAutoDone = true;
-  if (news) { news(); return; }
-  $('btn-updates').click();
+  news3Auto();
 }
 const closeUpdates = () => $('updates').classList.add('hidden');
 $('btn-updates-close').addEventListener('click', () => { playUI('click'); closeUpdates(); });

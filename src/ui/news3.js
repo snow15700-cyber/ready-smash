@@ -4,6 +4,7 @@
 import { createNewsWin, openByUrl } from './newsWin.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { hud } from './hud.js';
+import { koreaDay } from '../missions.js';
 import { HOME_OPEN } from '../games/home/rules.js';
 import { KIM_SPOT, PARKING, PIER } from '../campusLayout.js';
 
@@ -81,10 +82,21 @@ const GO = {
 const win = createNewsWin({
   id: 'news3', label: '새해 맞이 대단장', cards: CARDS, hero: true, onGo: GO, pageNames: PAGES.map(([n]) => n),
   head: '<span class="xn-name">새해 맞이 대단장</span><b class="xn-title">광장이 통째로 새로워졌어요</b>',
-  seenKeys: ['smash-news3-seen', 'smash-news2-seen', 'smash-xmas-news-seen'], // 이걸 봤으면 옛 대단장 창은 저절로 안 뜸
 });
 export const openNews3 = win.open, news3Open = win.isOpen;
-export const news3Due = (fresh) => HOME_OPEN && win.due(fresh); // 저절로 한 번 (ui/login.js autoUpdates)
+// 접속할 때마다 저절로, 이 브라우저에서 하루(한국 날짜) 5번까지 (12/27 사용자 확정, ui/login.js autoNews) · 다시 보기로 연 것은 안 셈
+const DAY_KEY = 'smash-news3-day', DAY_MAX = 5; // 값 '2026-12-27:3' · 'off' = 자동 점검용(안 뜸)
+export function news3Auto() { // 오늘 더 띄울 수 있으면 한 번 세고 엶 → 열었나
+  if (!HOME_OPEN) return false;
+  try {
+    const v = localStorage.getItem(DAY_KEY) || '', [d, c] = v.split(':'), day = koreaDay();
+    const n = d === day ? +c || 0 : 0;
+    if (v === 'off' || n >= DAY_MAX) return false;
+    localStorage.setItem(DAY_KEY, `${day}:${n + 1}`);
+  } catch { return false; } // 저장이 막힌 브라우저는 셀 수 없으니 안 띄움
+  win.open();
+  return true;
+}
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
 export const news3Card = () => (HOME_OPEN ? `
   <section class="upd-xmas-news">
