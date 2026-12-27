@@ -69,7 +69,7 @@ function setGfx(v) {
 function cycleGfx() {              // 보통 → 높음 → 낮음 → 보통
     if (gameState !== 'LOBBY') return;
     setGfx((gfxLevel + 1) % 3);
-    showToast(gfxLevel === 2 && selectedTheme === 'gaiden' && !storySel ? '🌆 그래픽 높음 (네온 출근길은 보통과 같아요)' : GFX[gfxLevel][2]);
+    showToast(GFX[gfxLevel][2]);
 }
 
 // 신호등·가로등·해에 빛 번짐 붙이기
