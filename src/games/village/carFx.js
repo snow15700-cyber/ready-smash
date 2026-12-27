@@ -1,4 +1,4 @@
-// 🚗 강화한 차가 달릴 때 남기는 것 (docs/dev/carup.md 5-3): 4강 색 바퀴 자국 · 7강 색 연기(출발·급회전) · 찌그러짐 보닛 연기
+// 🚗 강화한 차가 달릴 때 남기는 것 (docs/dev/carup.md 5-3): 4강 바퀴 자국 · 7강 눈보라(출발·급회전) · 9강 불티 · 12강 빛 꼬리 · 찌그러짐 보닛 연기
 //  알갱이는 모양마다 한 번에 그림(그리기 최대 2번, 아무것도 없으면 0번). 차에 붙은 것(네온·빛 꼬리·문·등장)은 carMesh.js live()
 import * as THREE from 'three';
 import { JUMP, PARK_K as K } from './carMesh.js';
@@ -18,7 +18,7 @@ function pool(scene, geo, n, mat) { // 여러 개를 한 번에 그림, 하나�
   };
 }
 
-// ❄️ 새 효과 (carup.md 3-3, 사용자가 고르는 중): 눌린 눈 타이어 자국 · 눈보라. 찌그러진 연기·점프 김도 같은 눈가루로
+// ❄️ 새 효과 (carup.md 3-3): 눌린 눈 타이어 자국 · 눈보라 · 부스터 불티 · 빛 꼬리. 찌그러진 연기·점프 김도 같은 눈가루로
 function snowFx(scene) {
   let D = null; const memo = new WeakMap(), rnd = () => Math.random() - 0.5, W = (car, x, y, z) => v3.set(x, y, z).applyMatrix4(car.g.matrixWorld);
   function jump(car, m, dt, hex) {
@@ -31,7 +31,7 @@ function snowFx(scene) {
   return {
     car(car, dt, v, turn, go = true) {
       car.live(dt, v); if (!car.lk || car.alpha < 0.6) return; D ||= createDriveFx(scene); D.night(car.nightK);
-      const A = car.anchors, S = Math.abs(v), hex = GLOW[car.id] ?? 0xffffff, yaw = car.g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), f = [-s * Math.sign(v || 1), -c * Math.sign(v || 1)]; let m = memo.get(car); if (!m) memo.set(car, (m = { q: [{}, {}], w: 0, h: 0, v: 0 }));
+      const A = car.anchors, S = Math.abs(v), hex = GLOW[car.id] ?? 0xffffff, yaw = car.g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), f = [-s * Math.sign(v || 1), -c * Math.sign(v || 1)]; let m = memo.get(car); if (!m) memo.set(car, (m = { q: [{}, {}], tr: [{}, {}, {}, {}], w: 0, s: 0, h: 0, v: 0 }));
       jump(car, m, dt, hex); const fly = car.airT >= JUMP.dip, acc = (S - m.v) / Math.max(dt, 1e-3); m.v = S; m.acc = (m.acc || 0) + (acc - (m.acc || 0)) * Math.min(1, dt * 8);
       const slide = Math.min(1, Math.max(0, (Math.abs(turn) * S - 1.3) / 1.4)), burst = S < 8 && S > 0.4 ? Math.min(1, Math.max(0, m.acc - 0.8) / 2.5) : 0, hard = fly ? 0 : Math.max(slide, burst);
       if (car.lv >= 4) for (const i of [0, 1]) { const p = W(car, (i ? 1 : -1) * A.wheelX, 0.045, A.axle); D.mark(m.q[i], p.x, p.y, p.z, c, -s, hex, !fly && S > 0.3, 1 + slide * 0.35); }
@@ -41,6 +41,15 @@ function snowFx(scene) {
           D.puff(p.x, p.y, p.z, f[0] * back + c * out, 0.25 + Math.random() * 0.45 + hard * 0.75, f[1] * back - s * out, { size: 0.4 + Math.random() * 0.25 + hard * 0.3, life: 0.7 + Math.random() * 0.45 + hard * 0.45, a: 0.4 + hard * 0.35, hex, tint: 0.45, floor: y0 });
           if (hard > 0.25 && Math.random() < 0.7) D.puff(p.x, p.y, p.z, f[0] * back + c * out * 2.4 + rnd(), 1.6 + Math.random() * 2, f[1] * back - s * out * 2.4 + rnd(), { size: 0.035 + Math.random() * 0.04, life: 0.75, a: 0.95, tint: 0, floor: y0, flake: true }); }
       } else m.w = 0;
+      if (car.lv >= 12) { // 빛 꼬리: 뒷등에서 (13강은 아래에 가는 줄 둘 더). 점프로 돌면 줄도 같이 감김
+        const a = Math.min(1, Math.max(0, (S - 1.5) / 5)), up = car.boosting ? 1.35 : 1, Q = car.lift.matrixWorld, n = car.lv >= 13 ? 4 : 2;
+        for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1, low = i > 1, p = v3.set(sd * A.bw * (low ? 0.27 : 0.4), low ? A.exhaustY + 0.05 : A.head.y + 0.02, A.rearZ + 0.02).applyMatrix4(Q); D.trail(m.tr[i], p.x, p.y, p.z, low ? 0xbfeaff : hex, (low ? 0.07 : 0.13) * up, low && car.boosting ? 0 : a * (low ? 0.45 : 0.9)); }
+      }
+      if (car.boosting && !car.dented) { // 부스터: 불티 + 불길에 밀려나는 눈
+        m.s += dt * 34; while (m.s > 1) { m.s -= 1; const sd = Math.random() < 0.5 ? -1 : 1, blue = car.lv >= 13, p = v3.set(sd * A.exhaustOffset, A.exhaustY, A.rearZ + 0.5 + Math.random() * 1.4).applyMatrix4(car.lift.matrixWorld).clone(), w = 2 + Math.random() * 3 - S * 0.5;
+          if (Math.random() < 0.6) D.puff(p.x, p.y, p.z, s * w + rnd() * 1.6, 0.3 + Math.random() * 1.3, c * w + rnd() * 1.6, { size: 0.02 + Math.random() * 0.03, life: 0.35 + Math.random() * 0.4, a: 1, hex: blue ? 0x48b4ff : 0xff7a1e, tint: 1, floor: car.g.position.y, spark: true });
+          else if (!fly) D.puff(p.x, car.g.position.y + 0.12, p.z, s * w * 0.5 + c * sd * 1.3, 0.3, c * w * 0.5 - s * sd * 1.3, { size: 0.42, life: 0.8, a: 0.5, hex: blue ? 0x48b4ff : 0xff7a1e, tint: 0.5, floor: car.g.position.y }); }
+      } else m.s = 0;
       const grey = { hex: 0xaab0bc, tint: -1 };
       if (car.dented && car.canBoost && car.boosting) { m.z = (m.z ?? 0) - dt; if (m.z <= 0) { m.z = 0.5; for (let i = 0; i < 6; i++) { const sd = i % 2 ? 1 : -1, p = W(car, sd * A.exhaustOffset, A.exhaustY, A.rearZ + 0.25), w = 1.6 + Math.random() - v * 0.8; D.puff(p.x, p.y, p.z, s * w, 0.3 + Math.random() * 0.4, c * w, { size: 0.4, life: 0.8, a: 0.8, floor: p.y - 0.6, ...grey }); } } } else m.z = 0;
       if (car.dented && go) { m.h += dt; if (m.h > 0.22) { m.h = 0; const p = W(car, rnd() * 0.6, A.hood.y + 0.12, A.hood.z0 + 0.45); D.puff(p.x, p.y, p.z, rnd() * 0.2, 0.8, rnd() * 0.2, { size: 0.34, life: 1.6, a: 0.6, floor: p.y - 0.6, ...grey }); } }

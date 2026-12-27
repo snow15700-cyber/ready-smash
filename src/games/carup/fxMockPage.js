@@ -1,5 +1,5 @@
 // ❄️ 달릴 때 효과 '지금 vs 바꾼 것' (/carfx-mock.html, docs/dev/carup.md 3-3) — 진짜 겨울 마을 길을 진짜 게임 코드로 같은 순간에 달림. 게임과 연결 없음
-//  주소: ?lv=4|6|7|13 · &car=roadster|suv|light|drift|time · &time=day|dusk|night · &view=back|side|front · &slow=1 · &d=1(찌그러짐) · &shot=1(단추 숨김)
+//  주소: ?lv=4|6|7|9|12|13 · &car=roadster|suv|light|drift|time · &time=day|dusk|night · &view=back|side|front · &slow=1 · &d=1(찌그러짐) · &shot=1(단추 숨김)
 import * as THREE from 'three';
 import { buildWinterVillage, snowfall } from '../village/build.js';
 import { makeSky } from '../village/sky.js';
@@ -30,7 +30,7 @@ function step(dt) {
   if (!prev) { prev = p; yaw = Math.atan2(-(b[0] - p[0]), -(b[1] - p[1])); C.set(0, 0, 0); }
   if (v > 0.2) { const y = Math.atan2(-(b[0] - p[0]), -(b[1] - p[1])), d = Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)); yaw = y; turn += (Math.max(-0.5, Math.min(0.5, Math.atan((wb * d) / (v * dt)))) - turn) * Math.min(1, dt * 14); } else turn *= 1 - Math.min(1, dt * 6);
   const s = { x: p[0], z: p[1], yaw, v, turn };
-  for (const S of sides) { S.root.updateMatrixWorld(true); S.P.sway(s, wb, v0, dt); S.P.put(S.car, s, wb, dt, clock); S.car.night(nk()); S.car.brake(t > 9.3 || t < 0.9); S.car.boost(st.lv >= 9 && t > 3.2 && t < 4.6); S.fx.car(S.car, dt, v, turn); S.fx.tick(dt); }
+  for (const S of sides) { S.root.updateMatrixWorld(true); S.P.sway(s, wb, v0, dt); S.P.put(S.car, s, wb, dt, clock); S.car.night(nk()); S.car.brake(t > 9.3 || t < 0.9); S.car.boost(st.lv >= 9 && t > 3 && t < 6.2); S.fx.car(S.car, dt, v, turn); S.fx.tick(dt); }
   v0 = v; prev = p; const g = sides[0].car.g.position, vw = { back: [0.95, 5.2, 2.35, 2.4], side: [3.9, 3.0, 1.5, 0.9], front: [-2.7, -4.6, 1.7, 0] }[st.view], f = [-Math.sin(camYaw(dt)), -Math.cos(camY)], r = [-f[1], f[0]];
   cam.position.set(g.x - f[0] * vw[1] + r[0] * vw[0], g.y + vw[2], g.z - f[1] * vw[1] + r[1] * vw[0]); L.set(g.x - f[0] * vw[3] * (st.view === 'back' ? 0.2 : 1), g.y + 0.45, g.z - f[1] * vw[3] * (st.view === 'back' ? 0.2 : 1)); cam.lookAt(L);
 }
@@ -39,7 +39,7 @@ let camY = 0, camOn = false; const camYaw = (dt) => { const y = Math.PI * 2 - (0
 const NAMES = { day: '낮', dusk: '저녁', night: '밤' }, VIEWS = { back: '뒤', side: '옆', front: '앞' };
 function ui() {
   const bar = $('bar'); bar.textContent = ''; const row = (t, list, key) => { const d = document.createElement('div'), s = document.createElement('span'); s.textContent = t; d.append(s); for (const [k, n] of list) { const b = document.createElement('button'); b.textContent = n; b.className = st[key] === k ? 'on' : ''; b.setAttribute('aria-pressed', st[key] === k); b.onclick = () => { st[key] = k; if (key === 'time') sky.setTime(k); if (key === 'lv' || key === 'car') make(); ui(); }; d.append(b); } bar.append(d); };
-  row('단계', [[4, '4강 바퀴 자국'], [6, '6강 바닥 빛'], [7, '7강 눈보라'], [13, '13강']], 'lv'); row('차', CARUP_CARS.map((c) => [c.id, c.name]), 'car'); row('시간', Object.entries(NAMES), 'time'); row('보는 쪽', Object.entries(VIEWS), 'view'); row('빠르기', [[0, '보통'], [1, '느리게']], 'slow');
+  row('단계', [[4, '4강 바퀴 자국'], [6, '6강 바닥 빛'], [7, '7강 눈보라'], [9, '9강 부스터'], [12, '12강 빛 꼬리'], [13, '13강']], 'lv'); row('차', CARUP_CARS.map((c) => [c.id, c.name]), 'car'); row('시간', Object.entries(NAMES), 'time'); row('보는 쪽', Object.entries(VIEWS), 'view'); row('빠르기', [[0, '보통'], [1, '느리게']], 'slow');
 }
 let last = 0, n = 0, acc = 0; const hold = q.get('hold') === '1'; // hold = 자동 촬영용
 function draw(ms) {

@@ -11,7 +11,7 @@ import { buildRealRoadster } from './realRoadster.js';
 import { buildRealClosed } from './realClosed.js';
 import { realWheel } from './realWheel.js';
 import { sheet } from './bodyLoft.js';
-import { FX_NEW, GLOW, spillGeo, spillMat, spillTex } from './driveFx.js';
+import { FX_NEW, GLOW, createDriveFx, createFlame, rimAt, rimGlow, spillGeo, spillMat, spillTex } from './driveFx.js';
 import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
 // 차종별 부품 앵커 (src/arena-cars.js 치수·캐빈 좌표와 맞춤)
@@ -543,8 +543,9 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   }
 
   // ── Lv 9: 부스터 불꽃 (배기구 뒤 2겹 로우폴리 원뿔 + 빛 번짐)
-  const flameGroups = [];
-  if (lv >= 9) {
+  const flameGroups = [], flame = fx && lv >= 9 ? createFlame(A, lv >= 13) : null; let burn = 0;
+  if (flame) { flame.mesh.position.z = A.rearZ + 0.1; bodyGroup.add(flame.mesh); }
+  if (lv >= 9 && !fx) {
     const outerCol = lv >= 13 ? 0x1ea7ff : 0xff7b1f;
     const innerCol = lv >= 13 ? 0xdcf8ff : 0xfff3a8;
     const outerFlameMat = basicMat(outerCol, { transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -600,12 +601,13 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   }
 
   // ── Lv 12: 빛나는 휠 + 발광 빛 꼬리 리본
-  const tailRibbons = [];
+  const tailRibbons = [], rims = [];
   if (lv >= 12) {
-    const wheelGlowMat1 = basicMat(0x38e8ff);
+    const wheelGlowMat1 = basicMat(fx ? GLOW[carId] ?? meta.color : 0x38e8ff);
     const wheelGlowMat2 = basicMat(meta.color);
     const outerX = (sx) => sx * (A.tireW / 2 + (thin ? 0.004 : 0.045));
     for (const w of wheels) {
+      if (fx) { const m = rimGlow(A, w.sx, GLOW[carId] ?? meta.color); w.g.add(m); rims.push(m); }
       const r1 = new THREE.Mesh(geo(new THREE.TorusGeometry(A.wr * (thin ? 0.7 : 0.72), thin ? 0.012 : 0.044, thin ? 5 : 8, 28)), wheelGlowMat1);
       r1.rotation.y = Math.PI / 2;
       r1.position.x = outerX(w.sx);
@@ -630,7 +632,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
           { x: -A.bw * 0.40, y: A.exhaustY + 0.16, col: 0x38e8ff, h: 0.18 },
           { x: A.bw * 0.40, y: A.exhaustY + 0.16, col: meta.color, h: 0.18 },
         ];
-    for (const rc of ribConfigs) {
+    if (!fx) for (const rc of ribConfigs) {
       const rm = mat(new THREE.MeshBasicMaterial({
         map: ribbonTex(),
         color: rc.col,
@@ -809,7 +811,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   // ── 달리기 연출 풀 (Lv 4 색 바퀴 자국 · Lv 7 색 연기 · Lv 9 찌그러진 푸슉 연기 · Lv 10 점프 링)
   const tracks = [];
   let trackTimer = 0;
-  if (lv >= 4) {
+  if (lv >= 4 && !fx) {
     const trGeo = geo(new THREE.PlaneGeometry(0.30, 0.86));
     for (let i = 0; i < 24; i++) {
       const tm = mat(new THREE.MeshBasicMaterial({
@@ -832,7 +834,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
 
   const smokePuffs = [];
   let smokeTimer = 0;
-  if (lv >= 7) {
+  if (lv >= 7 && !fx) {
     const sfGeo = geo(new THREE.IcosahedronGeometry(0.24, 0));
     for (let i = 0; i < 16; i++) {
       const sm = mat(new THREE.MeshStandardMaterial({
@@ -872,6 +874,20 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     jumpRing.position.y = 0.05;
     jumpRing.visible = false;
     fxGroup.add(jumpRing);
+  }
+
+  // ❄️ 새 효과: 제자리에서 달리는 차라 '흐르는 땅'(flow)에 자국·눈가루·빛 꼬리를 남김 (마을은 carFx.js)
+  const flow = new THREE.Group(), U = 1 / 0.62, hot = GLOW[carId] ?? meta.color, mk = [{}, {}], tq = [{}, {}, {}, {}]; let D = null, scroll = 0, pw = 0, ps = 0, was = false, since = 9;
+  function driveFx(dt, drive, boost, night) {
+    if (!fx || lv < 4) return; if (drive && !D) { D = createDriveFx(flow, U); fxGroup.add(flow); } if (!D) return;
+    const v = drive ? (boost ? 10 : 6.2) : 0, rnd = () => Math.random() - 0.5; since = drive && !was ? 0 : since + dt; was = drive; scroll += v * dt; flow.position.z = scroll; D.night(night); const z0 = -scroll;
+    if (drive) {
+      for (const i of [0, 1]) D.mark(mk[i], (i ? 1 : -1) * A.wheelX, 0.03, A.axle + z0, 1, 0, hot);
+      if (lv >= 7) { const hard = Math.max(0, 1 - since / 1.2); pw += dt * (12 + hard * 40); while (pw > 1) { pw -= 1; const sd = Math.random() < 0.5 ? -1 : 1; D.puff(sd * (A.wheelX + rnd() * 0.4), 0.25, A.axle + 0.5 + Math.random() * 0.4 + z0, sd * (0.4 + Math.random() * 1.2), 0.5 + Math.random() * 0.7 + hard, -v * 0.4, { size: (0.45 + Math.random() * 0.25 + hard * 0.25) * U, life: 0.8 + Math.random() * 0.5, a: 0.5 + hard * 0.25, hex: hot, tint: 0.45, floor: 0.03 }); } }
+      if (lv >= 12) for (let i = 0; i < (lv >= 13 ? 4 : 2); i++) { const low = i > 1; D.trail(tq[i], (i % 2 ? 1 : -1) * A.bw * (low ? 0.27 : 0.4), low ? A.exhaustY + 0.05 : A.head.y + 0.02, A.rearZ + z0, low ? 0xbfeaff : hot, (low ? 0.07 : 0.13) * (boost ? 1.35 : 1), low ? (boost ? 0 : 0.45) : 0.9); }
+      if (boost && lv >= 9 && !dented) { ps += dt * 26; while (ps > 1) { ps -= 1; D.puff((Math.random() < 0.5 ? -1 : 1) * A.exhaustOffset, A.exhaustY, A.rearZ + 0.7 + Math.random() * 1.6 + z0, rnd() * 2.2, 0.4 + Math.random() * 1.8, rnd() * 3, { size: (0.02 + Math.random() * 0.03) * U, life: 0.35 + Math.random() * 0.4, a: 1, hex: lv >= 13 ? 0x48b4ff : 0xff7a1e, tint: 1, floor: 0.03, spark: true }); } }
+    } else for (const q of [...mk, ...tq]) q.p = null;
+    D.tick(dt);
   }
 
   // ── 상태 변수 & update()
@@ -925,6 +941,10 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
       g.scale.x = Math.max(0.001, wingAmt);
     }
     for (const st of transformStrips) st.visible = transforming || wingAmt > 0.25;
+
+    if (flame) { burn = boost && !dented ? Math.min(1, burn + dt / 0.12) : Math.max(0, burn - dt / 0.18); flame.mesh.visible = burn > 0.02; flame.set(burn, t); }
+    for (const m of rims) rimAt(m, drive ? (boost ? 10 : 6.5) : 0, 0.8);
+    driveFx(dt, drive, boost, night);
 
     // 5) Lv 9+ 부스터 불꽃 (찌그러진 상태에선 '푸슉' 연기)
     for (let i = 0; i < flameGroups.length; i++) {
@@ -1118,7 +1138,7 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   }
 
   function dispose() {
-    root.removeFromParent();
+    root.removeFromParent(); D?.dispose(); for (const m of [flame?.mesh, ...rims]) if (m) { m.geometry.dispose(); m.material.dispose(); }
     for (const g of ownGeos) g.dispose();
     for (const m of ownMats) m.dispose();
   }

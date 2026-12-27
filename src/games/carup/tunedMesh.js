@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildTunedCar } from './carTuner.js';
 import { carEnv, piece, shown } from './idleCar.js';
 import { lookOf } from './lookCode.js';
-import { FX_NEW, spillMat } from './driveFx.js';
+import { FX_NEW, GLOW, spillMat } from './driveFx.js';
 
 // surf = [거칠기, 금속, 스스로 빛남(0|1)] · aura(x 온몸이 빛나는 정도, y 훑고 지나가는 빛의 z) = 🪽 13강 변신 때만, 평소 0
 export function surfMat(renderer) {
@@ -44,7 +44,7 @@ export function tunedParts(id, lk, fx = FX_NEW) {
     if (own.has(o) || !o.isMesh || Array.isArray(o.material) || !shown(o, car.root) || !o.geometry.attributes.position) return;
     const m = o.material; if (m.userData.lens) return; if (glassy(m) || m.color?.getHex() === 0x1c2a38) glass.push(bake(o, I)); else if (!m.transparent) body.push(bake(o, I));
   });
-  const out = { lv: level, dented, body: join(body), glass: join(glass), wheels, doors, neon, ribbon, wings, strips, anchors: T.anchors, color: T.color };
+  const out = { lv: level, dented, body: join(body), glass: join(glass), wheels, doors, neon, ribbon, wings, strips, anchors: T.anchors, color: T.color, fx, glow: GLOW[id] ?? T.color };
   car.dispose(); return out;
 }
 // 멀리서 볼 모양: 꼭짓점을 칸(step)에 맞춰 붙이고 납작해지거나 겹친 세모를 버림 (3만 7천 → 몇천 개)
