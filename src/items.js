@@ -219,6 +219,7 @@ export const gearOf = (equip) => { const f = (c) => { const it = equipped(equip,
 
 // 캐릭터에 꾸미기 적용 (scene.js의 makeCharacter). 매 프레임 불려도 바뀐 게 없으면 아무것도 안 한다
 export function applyLook(char, equip) {
+  char.carry = equip?.carry === 'rod' || equip?.carry === 'bare' ? equip.carry : null; // ✋ 평소 손에 드는 것 (carry.js)
   char.gear = gearOf(equip); // 🎣 낚싯대·찌는 여기서 안 만들고 id만 (선착장 낚싯대 ui/fishing.js · '강태공' emotes.js가 씀)
   const b = equipped(equip, 'body');
   if (char.userData?.body !== b.id) {

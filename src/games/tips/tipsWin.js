@@ -1,5 +1,6 @@
 // 📖 팁 창 (docs/dev/tips.md) — 초급·중급·고급 탭, 한 장에 그림 + 제목 + 한 줄 세 개. '조용한 모양'(design.md 0장)
 import './tipsWin.css';
+import { MORE } from './tipsText.js';
 import { FEED_GAP_MS, PER_HEART } from '../cats/rules.js';
 
 const S = (d) => `<svg viewBox="0 0 132 92" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`, bob = (x, y) => `<path d="M${x - 9} ${y}a9 9 0 0 1 18 0z" class="r"/><path d="M${x - 9} ${y}a9 9 0 0 0 18 0M${x} ${y - 9}v-8"/>`, sea = (y) => `<path class="w" d="M8 ${y}q9-7 18 0t18 0 18 0 18 0 18 0 18 0 8-3"/>`;
@@ -27,12 +28,13 @@ export const TIPS = {
       [S('<path d="M10 58h70l-10-16H20zM18 58v22M72 58v22"/><path class="r" d="M34 30a11 11 0 1 1 8-8l8 9-7 7z"/><path d="M92 34l-3-14 10 6h9l10-6-3 14q3 16-12 16t-11-16z"/><path d="M99 35v.1M108 35v.1" stroke-width="4"/><path d="M96 50q-6 16-2 30h19q4-14-2-30"/><path class="g" d="M84 14v.1M124 12v.1M104 8v.1" stroke-width="5"/>'), '하트 다섯이면 탁구 응원', '내가 득점하면 폴짝 뛰며 좋아해요. 하트 여섯이면 우리 집에서 같이 살 수 있어요.'],
     ].map((t) => t.map((x) => x.replace('HOUR', Math.round(FEED_GAP_MS / 3600e3)).replace('HEART', PER_HEART))), true], // true = 단계가 아닌 덤 탭 (오른쪽 끝)
   ] },
+  ...MORE,
 };
 export function openTips(host, id, { level = 0, onClose } = {}) {
   const T = TIPS[id], root = document.createElement('div'); let cur = level; root.className = 'tp'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${T.name} 길잡이`); host.append(root);
   root.innerHTML = `<div class="tp-win"><h2>${T.name} 길잡이</h2><button type="button" class="tp-x" aria-label="닫기">×</button><div class="tp-tabs">${T.levels.map(([n, , more], i) => `<button type="button" data-i="${i}"${more ? ' class="more"' : ''}>${n}</button>`).join('')}</div><ol class="tp-list"></ol><button type="button" class="tp-go"></button></div>`;
   const close = () => { removeEventListener('keydown', key); root.remove(); onClose?.(); }, last = () => !T.levels[cur + 1] || T.levels[cur + 1][2]; // 덤 탭 앞까지가 단계
-  const draw = () => { root.querySelectorAll('.tp-tabs button').forEach((b, i) => { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', i === cur); }); root.querySelector('.tp-list').innerHTML = T.levels[cur][1].map(([p, t, d]) => `<li>${p}<div><b>${t}</b><p>${d}</p></div></li>`).join(''); root.querySelector('.tp-go').textContent = T.levels[cur][2] ? '닫기' : last() ? '다 봤어요' : `${T.levels[cur + 1][0]} 보기`; };
+  const draw = () => { root.querySelectorAll('.tp-tabs button').forEach((b, i) => { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', i === cur); }); root.querySelector('.tp-list').innerHTML = T.levels[cur][1].map(([p, t, d]) => `<li>${p.startsWith('<svg') ? p : S(p)}<div><b>${t}</b><p>${d}</p></div></li>`).join(''); root.querySelector('.tp-go').textContent = T.levels[cur][2] ? '닫기' : last() ? '다 봤어요' : `${T.levels[cur + 1][0]} 보기`; };
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }; addEventListener('keydown', key);
   root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (e.target === root || b?.classList.contains('tp-x')) close(); else if (b?.dataset.i) { cur = +b.dataset.i; draw(); } else if (b) { if (last()) close(); else { cur++; draw(); } } });
   draw(); return { close };

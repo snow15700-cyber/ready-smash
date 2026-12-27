@@ -190,35 +190,6 @@ export function clockTower(anim) {
   return g;
 }
 
-// ── 게시판: 돌 받침 + 나무 기둥 + 작은 기와 지붕 + 코르크판 + 압정 꽂힌 종이 3장 + 위 조명
-//  notes = 종이 3장 [제목, 종이 색, 기울기]
-export const MAIN_NOTES = [['📣 업데이트', '#fff6c8', -0.05], ['✅ 오늘의 미션', '#d8f5d0', 0.04], ['🏓 치는 방법', '#d7ecff', -0.03]];
-export function board(notes = MAIN_NOTES) {
-  const g = new THREE.Group();
-  box(g, 3.6, 0.3, 0.7, MAT.granite, 0, 0.15, 0, 0.04);
-  const post = wood(0x7a5233);
-  for (const sx of [-1, 1]) box(g, 0.16, 2.6, 0.16, post, sx * 1.55, 1.6, 0, 0.03);
-  // 코르크판 + 나무 테두리
-  const cork = canvasTex(256, 128, (c) => { c.fillStyle = '#c99a62'; c.fillRect(0, 0, 256, 128); for (let i = 0; i < 1400; i++) { c.fillStyle = `rgba(${90 + Math.random() * 80},${60 + Math.random() * 50},30,.35)`; c.fillRect(Math.random() * 256, Math.random() * 128, 2, 2); } });
-  box(g, 3.0, 1.6, 0.08, new THREE.MeshStandardMaterial({ map: cork, roughness: 0.9 }), 0, 1.75, 0);
-  for (const [w, h, x, y] of [[3.12, 0.1, 0, 2.58], [3.12, 0.1, 0, 0.92], [0.1, 1.76, -1.53, 1.75], [0.1, 1.76, 1.53, 1.75]]) box(g, w, h, 0.14, post, x, y, 0.02);
-  // 종이 3장 (제목 + 줄) + 압정
-  notes.forEach(([t, bg, rot], i) => {
-    const tex = canvasTex(240, 300, (c) => { c.fillStyle = bg; c.fillRect(0, 0, 240, 300); c.fillStyle = '#2b2a33'; c.font = FONT(36); c.textAlign = 'center'; c.fillText(t, 120, 60); c.fillStyle = 'rgba(43,42,51,.35)'; for (let k = 0; k < 6; k++) c.fillRect(30, 110 + k * 28, 150 + ((k * 37) % 40), 6); });
-    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-    n.position.set(-0.95 + i * 0.95, 1.72, 0.05); n.rotation.z = rot; g.add(n);
-    sphere(g, 0.04, std([0xe0333c, 0x2f6fe0, 0xffb000][i]), -0.95 + i * 0.95, 2.15, 0.07, 8);
-  });
-  // 작은 지붕 (양쪽으로 기운 판 2장, 기와 무늬)
-  const roofM = new THREE.MeshStandardMaterial({ map: withRepeat(shingleTex('#6a7a8a'), 2, 1), roughness: 0.8 });
-  for (const sz of [-1, 1]) { const r = box(g, 3.6, 0.07, 0.6, roofM, 0, 3.0, sz * 0.25); r.rotation.x = sz * 0.5; }
-  box(g, 3.65, 0.08, 0.08, post, 0, 3.15, 0);
-  // 위 조명 (아래를 비춤)
-  const bulb = glow(new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe6a0 }), 0.3, 2.2);
-  for (const x of [-0.8, 0.8]) { box(g, 0.04, 0.04, 0.4, MAT.dark, x, 2.8, 0.2); cyl(g, 0.05, 0.14, 0.12, MAT.dark, x, 2.75, 0.42, 12); sphere(g, 0.05, bulb, x, 2.69, 0.42, 8); }
-  return g;
-}
-
 // 빵 모양들
 function croissant(p, x, y, z, s = 1, rz = 0) {
   const c = new THREE.Mesh(new THREE.TorusGeometry(0.16 * s, 0.075 * s, 8, 14, Math.PI * 1.25), std(0xd9984a, { roughness: 0.6 }));

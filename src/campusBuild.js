@@ -15,7 +15,7 @@ import { buildUnder } from './campusUnder.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { book } from './games/tips/stand.js';
-import { bakery, board, clockTower, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
+import { bakery, clockTower, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
 import { SEASON_WINTER, SEASON_XMAS } from './xmas/flag.js';
 import { stackHouse, yard } from './games/museum/stackHouse.js';
 import { buildXmasLights } from './xmas/plazaDecor.js';
@@ -166,7 +166,6 @@ export function buildCampus({ game = false } = {}) {
   for (const sp of SHOP_SPOTS) shops[sp.id] = place(BUILD[sp.id](rnd), sp);
 
   place(clockTower(anim), SPOTS.clock);
-  place(board(), SPOTS.board);
   place(book('bobber'), SPOTS.fishBoard); // 📖 낚시 길잡이 책 (tips.md)
   // 탁구대 (사람 대결 3대 + 김제빵) — 실제 광장은 arena-plaza.js가 그림
   if (!GAME) { for (const [x, z] of TABLE_SPOTS) root.add(table(x, z, 0x2a5db0)); root.add(table(KIM_SPOT[0], KIM_SPOT[1], 0x2f8a4e)); }

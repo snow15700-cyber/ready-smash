@@ -1032,6 +1032,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     lift(y) { body.position.y += y; }, // 몸 통째로 위아래 (tilt 다음에)
     at(x, y, z) { body.updateMatrix(); return V(x, y, z).applyMatrix4(inv.copy(body.matrix).invert()); }, // 발밑(캐릭터) 기준 자리 → 몸 기준 (몸이 기울어도 바닥을 짚게)
     spin(pos, ang) { // 탁구채를 세워 앞을 보게 하고 가운데(손잡이 끝 ~ 판 끝의 가운데)가 pos에 오게 해서 바람개비처럼 ang만큼 빙글 (사용자 12/3: 세워서)
+      char.spinAt = performance.now() / 1000; // carry.js: 맨손·낚싯대여도 이때는 탁구채
       qA.setFromAxisAngle(Z1, ang).multiply(qB.setFromAxisAngle(Y1, Math.PI)); // 반 바퀴 돌려 빨간 면이 앞
       char.arm.quaternion.slerpQuaternions(save.armQ, qA, clamp01(c.k));
       const b = V(0, 0.114, char.blade.position.z).applyQuaternion(char.arm.quaternion); // arm 안 탁구채 가운데 (setHold면 앞뒤 자리가 다름)

@@ -17,6 +17,7 @@ import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './o
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
 import { countUp, enableWheelX, flipList } from '../util.js';
 import { gearState } from '../games/fishing/gear.js';
+import { CARRY, myCarry, setMyCarry } from '../carry.js';
 import { gearHow, gearNow, myGear } from './gearText.js';
 
 // 뽑기 화면 = 가챠샵 3D (src/gachaShop.js). 꾸미기를 열 때 파일을 불러 두고, 뽑기 탭을 열면 장면을 미리 만들어 둠
@@ -154,6 +155,19 @@ async function freshGear() {
   if (curScreen === 'dress' && JSON.stringify(account.shop?.gear) !== was) renderDress();
 }
 
+// ✋ 평소 손에 드는 것 (carry.js): 옷장 탁구채·낚싯대 칸 맨 위. 이 기기에 저장, 광장·집·마을에서만 보임
+function renderCarry(on) {
+  const el = $('carry-row'); el.classList.toggle('hidden', !on); if (!on) return;
+  const now = myCarry() || 'paddle';
+  el.innerHTML = `<span>평소 손에</span>${Object.entries(CARRY).map(([k, n]) => `<button type="button" data-carry="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}">${n}</button>`).join('')}`;
+}
+$('carry-row').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-carry]'); if (!b) return;
+  playUI('click'); setMyCarry(b.dataset.carry); selId = null; renderDress();
+  setPreview({ look: myEquip() }); // 광장에 선 내 모습으로 바로 보이기
+  setMsg('광장·집·마을에서 이렇게 다녀요. 탁구를 칠 땐 늘 탁구채를 들어요', true);
+});
+
 let lastWallet = null;
 function setWalletNum(el, iconHtml, val, prev) {
   let numEl = el.querySelector('.val-num');
@@ -184,6 +198,7 @@ export function renderDress() {
   $('item-grid').classList.toggle('hidden', g || tt);
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
   renderOutfitSets(dressTab === 'closet');
+  renderCarry(!g && !tt && (closetCat === 'paddle' || closetCat === 'rod'));
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) { renderGacha(); setTimeout(() => { if (dressTab === 'gacha') loadGacha().catch(() => {}); }, 400); }
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }

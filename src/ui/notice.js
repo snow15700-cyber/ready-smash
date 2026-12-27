@@ -18,7 +18,7 @@ const CSS = `
   transform:translateY(-100%);transition:transform .25s ease}
 .sm-notice.show{transform:none}
 .sm-notice.warn{background:rgba(232,120,20,.95)}
-html.has-notice .screen:not(.lobby),html.has-notice .howto-pop{padding-top:calc(max(16px, env(safe-area-inset-top, 0px)) + var(--notice-h, 0px)) !important}
+html.has-notice:not(.quiet-m) .screen:not(.lobby),html.has-notice .screen:not(.lobby, #dress, #rank),html.has-notice .howto-pop{padding-top:calc(max(16px, env(safe-area-inset-top, 0px)) + var(--notice-h, 0px)) !important}
 .sm-notice .t{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}
 .sm-notice .x{all:unset;pointer-events:auto;position:absolute;right:6px;bottom:1px;width:30px;height:26px;border-radius:8px;
   display:flex;align-items:center;justify-content:center;color:#fff;font:700 15px/1 var(--font-ui, sans-serif);cursor:pointer;opacity:.85}

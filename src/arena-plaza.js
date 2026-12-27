@@ -10,7 +10,7 @@ import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
 import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, HALL, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
-import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPAWN_YAW, SPOTS, TABLE_SPOTS, MUSEUM, toWorld } from './campusLayout.js';
+import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPAWN_YAW, SPOTS, TABLE_SPOTS, TIPS, MUSEUM, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { SHOP_D } from './campusShops.js';
@@ -130,8 +130,7 @@ export const PLAZA = {
     ...[[PITCH.z0 + PITCH.line - GOAL.d, PITCH.z0 + PITCH.line], [PITCH.z1 - PITCH.line, PITCH.z1 - PITCH.line + GOAL.d]].map(([z0, z1]) => flat((PITCH.x0 + PITCH.x1 - GOAL.w) / 2, (PITCH.x0 + PITCH.x1 + GOAL.w) / 2, z0, z1)), // ⚽ 축구장 골대 2개
     ...POND_BLOCKS.map((r) => ({ ...flat(...r), north: true })), // 🌿 본관 아래 연못 (나무다리로 건넘) · north = 북쪽으로 갈 때만 길 찾기 모서리로 씀
     box(SPOTS.clock, -1.3, 1.3, -1.3, 1.3),
-    box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
-    box(SPOTS.fishBoard, -1.05, 1.05, -0.7, 0.75), // 📖 낚시 길잡이 책
+    ...[SPOTS.fishBoard, ...TIPS].map((s) => box(s, -1.05, 1.05, -0.7, 0.75)), // 📖 길잡이 책
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
     ...PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 네모 화분 4개 (xmas.md 8-4 ⑤)
     ...(ISLE ? [] : REST_PLANTERS).map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 쉼터 네모 화분 2개
@@ -172,7 +171,7 @@ export const PLAZA = {
     box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.35, { y1: 7 }), // 지붕 위 거대 바게트까지
     box(SPOTS.truck, -2.5, 2.9, -1.05, 1.05, { y1: 3.1 }),
     box(MUSEUM, -3.1, 3.1, -3.1, 3.1, { y1: 5 }), box(MUSEUM, -2.3, 2.4, -2, 1.9, { y0: 5, y1: 8.6 }), box(MUSEUM, 3.1, 4.9, 0.7, 3.5, { y1: 4.9 }), // 🏛️ 역사관
-    box(SPOTS.fishBoard, -1.05, 1.05, -0.7, 0.75, { y1: 2 }), // 📖 낚시 길잡이 책 (계단 가는 길 옆)
+    ...[SPOTS.fishBoard, ...TIPS].map((s) => box(s, -1.05, 1.05, -0.7, 0.75, { y0: s.y || 0, y1: (s.y || 0) + 2 })), // 📖 길잡이 책
     ...[flat(-7.5, -0.5, -28.5, -19.5), flat(10, 16, -24, -16), flat(-34, -30, -27, -21), ...(ISLE ? [flat(31.5, 36.5, -24, -16)] : [])].map(inHall), // 본관 검은 돌 기둥
     { ...flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2), y0: PIER.y, y1: PIER.y + 4.3 }, // 횟집 (낚시 14장 1b, 지붕 위 초밥까지)
     box(PARKING, -7.6, 8.6, -5.4, 3.3, { y1: 9.5 }), // 🚗 2층 주차 빌딩 (광장 서쪽 밖, commute.md 3장)
@@ -183,8 +182,7 @@ export const PLAZA = {
   // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plazaView.js pick → ui/plaza.js onSpot
   spots: [
     { id: 'bakery', ...SPOTS.bakery, box: [-3.7, 3.0, -2.4, 2.9, 6.9] }, // 김제빵 대사 (옆 빵 간판·지붕 바게트까지)
-    { id: 'board', ...SPOTS.board, box: [-1.85, 1.85, -0.5, 0.6, 3.3], front: (lx) => toWorld(SPOTS.board, lx, 1.4) }, // 업데이트·미션·치는 방법
-    { id: 'fishBoard', ...SPOTS.fishBoard, box: [-1.15, 1.15, -0.8, 0.8, 3.5], door: toWorld(SPOTS.fishBoard, 0, 1.55) }, // 📖 낚시 길잡이 책 → 팁 창 (src/games/tips/, tips.md)
+    ...[{ id: 'fishBoard', ...SPOTS.fishBoard }, ...TIPS].map((s) => ({ ...s, box: [-1.15, 1.15, -0.8, 0.8, 3.5], door: toWorld(s, 0, 1.55) })), // 📖 길잡이 책 → 팁 창 (src/games/tips/, tips.md)
     { id: 'clock', ...SPOTS.clock, box: [-1.4, 1.4, -1.4, 1.4, 11.5] }, // 쉬는 시간 안내
     { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
     { id: 'museum', ...MUSEUM, box: [-3.1, 4.9, -3, 3.3, 8.4], door: toWorld(MUSEUM, ...MUSEUM.front) }, // 🏛️ 역사관 → 문 앞으로 걸어가 들어가기 (src/games/museum/plazaMuseum.js)

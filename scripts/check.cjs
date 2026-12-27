@@ -2876,7 +2876,7 @@ async function browserChecks() {
       must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plazaWinCam.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
       await a.evaluate(() => document.querySelector('#btn-rank-back').click());
       await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, JOIN, '랭킹 → 광장 (카메라가 내 뒤로)');
-      // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 게시판 오른쪽 종이 → 치는 방법 창, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이
+      // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이
       const spotOk = await a.evaluate(async () => {
         const { PLAZA } = await import('/src/arena-plaza.js');
         const { boardsDebug } = await import('/src/ui/plazaBoards.js');
@@ -2891,9 +2891,6 @@ async function browserChecks() {
       must(/쉬는 시간|주말|다음|끝/.test(spotOk.toast), '시계탑을 눌렀는데 쉬는 시간 안내가 안 나와요: ' + spotOk.toast);
       must(spotOk.faces === 4 && spotOk.plate && spotOk.board && spotOk.keys, '시계탑·전광판 글자판을 못 찾았거나 안 그려요: ' + JSON.stringify(spotOk));
       must(spotOk.deckH > 0.2 && Math.abs(spotOk.groundH) < 0.2, '전망대 데크 높이가 이상해요');
-      await a.evaluate(async () => { const { PLAZA } = await import('/src/arena-plaza.js'); window.__smash.plaza.spot(PLAZA.spots.find((x) => x.id === 'board'), [1, 1.5, 0.4]); });
-      await waitFor(a, () => !document.querySelector('#howto').classList.contains('hidden'), null, JOIN, '게시판 오른쪽 종이 → 걸어가서 치는 방법 창');
-      await a.evaluate(() => document.querySelector('#btn-howto-close').click());
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
         const { planWalk } = await import('/src/plazaView.js');

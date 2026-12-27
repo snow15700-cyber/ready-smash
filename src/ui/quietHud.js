@@ -93,7 +93,6 @@ function build() {
     e.preventDefault(); e.stopImmediatePropagation();
     if (page && page !== 'main') openPage(up(page)); else { openPage(''); toggleQm(false); }
   }, true);
-  addEventListener('hud:missions', () => openPage('mission')); // 게시판 '오늘의 미션' 종이 (ui/plaza.js)
   new MutationObserver(paintCoins).observe($('me-coins'), { childList: true, characterData: true, subtree: true, attributes: true });
   q('.qh-wal').addEventListener('pointerenter', moreOn);
   q('.qh-wal').addEventListener('pointerleave', () => { moreIn = false; });

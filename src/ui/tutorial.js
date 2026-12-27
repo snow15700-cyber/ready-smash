@@ -1,8 +1,9 @@
 // 📖 튜토리얼 창 (docs/dev/tutorial.md) — 예전 '치는 방법' 창(#howto)을 키움
-//  위에 탭 6개: 🌱 처음 시작 · 🚶 광장 이동 · 🏓 탁구 · 🎣 낚시 · 🐋 대어잡이 · 🚗 09시. 처음 열면 광장 이동(처음 온 사람에게 한 번 저절로 — screen.js HOWTO_KEY)
+//  위에 탭: 처음 시작 · 광장 이동 · 탁구 · 낚시 · 대어잡이 · 09시 · 마을·놀이 · 빈 문서 · 채팅. 놀이 탭은 처음 하는 법만, 초·중·고급 팁은 길잡이 책(book = tipsWin.js TIPS)으로 이어짐. 처음 열면 광장 이동(처음 온 사람에게 한 번 저절로 — screen.js HOWTO_KEY)
 //  휴대폰(IS_MOBILE)은 마우스 대신 손가락 말로. 서버·네트워크 없음
 //  탁구 탭 그림 = CSS 애니메이션 한 개(마우스가 위로 올라가는 중에 딸깍 → 지나간 자리가 글자 고르듯 파랗게)
 import { $, IS_MOBILE, QUIET_M } from './state.js';
+import { openBook } from '../games/tips/plazaTips.js';
 
 const M = IS_MOBILE;
 // 📱 휴대폰 조용한 화면의 채팅은 숫자 대신 글자 탭 (quiet-mobile.md 4장)
@@ -22,13 +23,14 @@ const TABS = [
     pic: '',
     items: [
       '<b>닉네임 + 숫자 4자리 PIN</b>으로 로그인해요. 처음 쓰는 닉네임이면 그대로 가입돼요',
-      '🔒 <b>PIN은 꼭 기억</b>해 두세요. 잊으면 로그인 화면 아래 <b>문의</b>로 알려 주세요',
+      '🔒 <b>PIN은 꼭 기억</b>해 두세요. 가입할 때 나온 <b>복구 코드</b>를 적어 두면 PIN을 잊어도 다시 만들 수 있어요',
       '👤 <b>손님</b>은 닉네임만 쓰고 바로 놀 수 있지만, 전적·코인·물고기가 <b>저장되지 않아요</b>',
       M ? '🏓 휴대폰은 광장의 🍞 <b>김제빵</b>이랑 탁구를 쳐요 (사람 대결은 PC에서)'
         : '🏓 광장의 <b>탁구대 옆에서 E를 눌러(또는 클릭해서) 자리에 서면</b>, 친구가 맞은편에 설 때 경기가 시작돼요. 혼자면 🍞 <b>김제빵</b>, 상대를 찾으려면 오른쪽 아래 <b>⚡ 빠른 매치</b>',
       '🪙 <b>코인</b>은 탁구(이기면 더!)·<b>오늘의 미션</b>(' + (QUIET_M ? '아래 메뉴' : '오른쪽 위 메뉴') + ', 매일 3개)·업적, 그리고 낚은 물고기를 <b>횟집</b>에 팔아서 모아요',
       '🎁 코인으로 <b>뽑기방</b>에서 탁구채·옷·탁구공 등을 뽑고, <b>옷장</b>에서 갈아입어요. 꾸미기는 <b>모습만</b> 바뀌고 실력에는 영향이 없어요',
       '🏆 업적을 깨면 <b>칭호</b>가 생겨서 이름 옆에 달 수 있어요',
+      '📖 놀이하는 곳 옆에는 커다란 <b>길잡이 책</b>이 펼쳐져 있어요. 가까이 가서 ' + (M ? '누르면' : '<b>E</b>를 누르면') + ' 초급·중급·고급 팁을 볼 수 있어요',
     ],
   },
   {
@@ -44,16 +46,17 @@ const TABS = [
     ] : [
       '가고 싶은 <b>바닥을 클릭</b>하면 그곳까지 걸어가요',
       '건물·탁구대·물건 가까이에서 <b>E</b>를 누르면 들어가거나 써요. 멀리서 클릭하면 <b>그 앞까지</b> 걸어가요',
+      '멀리 갈 땐 <b>M</b>을 눌러 지도를 펴고 가고 싶은 곳을 골라요. 알아서 걸어가요',
       '키보드로도 걸어요: <b>W</b> 앞으로 · <b>S</b> 뒤로 · <b>A / D</b> 왼쪽·오른쪽으로 돌기 (방향키도 돼요)',
       '<b>마우스 버튼(왼쪽·오른쪽)을 누른 채 끌면</b> 화면이 빙글 돌아요',
       '<b>마우스 휠</b>을 굴리면 가까이 / 멀리 봐요',
-      '휠을 <b>끝까지 굴려 가까이</b> 가면 <b>👁️ 1인칭</b>(내 눈으로 보기)이 돼요. 반대로 굴리면 다시 3인칭 (위쪽 👁️ 버튼으로도 바꿔요)',
+      '휠을 <b>끝까지 굴려 가까이</b> 가면 <b>👁️ 1인칭</b>(내 눈으로 보기)이 돼요. 반대로 굴리면 다시 3인칭 (메뉴 → 설정 → <b>시점</b>으로도 바꿔요)',
     ],
   },
   {
     tab: '🏓 탁구',
     title: '🏓 치는 방법은 딱 하나!',
-    pic: 'swing',
+    pic: 'swing', book: 'table',
     items: M ? [
       '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>대자마자 위로 쓱</b> 밀어요 → Perfect!',
       QUIET_M ? '미리 대 놓고 나중에 밀면 안 돼요. <b>타이밍에 톡 대면서 바로 위로</b> 밀어요' : '❌ 미리 대 놓고 나중에 밀기 &nbsp;⭕ <b>타이밍에 톡 대면서 바로 위로</b>',
@@ -68,12 +71,13 @@ const TABS = [
       '미는 방향(↖ ↑ ↗)으로 공이 날아가요',
       '서브: <b>한 번 클릭</b>하면 공이 떠요 → 떨어질 때 똑같이',
       '캐릭터는 자동으로 움직여요. 밀지 않고 누르기만 하면 약한 블록',
+      '랠리가 길어지면 <b>찬스볼</b>이 와요. ‘똑똑똑띵’의 <b>띵</b>에 Perfect로 치면 스매시!',
     ],
   },
   {
     tab: '🎣 낚시',
     title: '🎣 이렇게 낚아요',
-    pic: 'fish',
+    pic: 'fish', book: 'fishing',
     items: [
       '광장 어디서든 <b>바다를 톡</b> 누르면 선착장이나 ⚓ 항구까지 걸어가서 낚시를 시작해요',
       `<b>${M ? '화면을 꾹' : '왼쪽 버튼(또는 스페이스바)을 꾹'} 누르면</b> 힘을 모아요. 오래 누를수록 멀리, <b>떼면 누른 쪽으로 던져요</b>`,
@@ -86,7 +90,7 @@ const TABS = [
   {
     tab: '🐋 대어잡이',
     title: '🐋 다 같이 대어잡이',
-    pic: '',
+    pic: '', book: 'bigfish',
     items: [
       `횟집 옆 방파제의 <b>🚢 배를 ${M ? '누르면' : '클릭하면'}</b> 타요. 2~3명이 같이 (빈자리는 횟집 사장님이 채워요)${M ? '' : ' · ⚡ 빠른 매치로도 모여요'}`,
       `가운데가 <b>내 칸</b>. 내 칸에 원이 오면 <b>줄어드는 원이 가운데 원과 겹칠 때</b> ${M ? '톡' : '클릭(또는 스페이스바)'}!`,
@@ -101,14 +105,23 @@ const TABS = [
   {
     tab: '🚗 09시',
     title: '🚗 09시까지 출근하세요',
-    pic: 'car',
+    pic: 'car', book: 'commute',
     items: [
       '광장 서쪽 밖 <b>🚗 주차 빌딩</b>을 누르면 출근길 게임이 열려요',
       M ? '화면 아래 <b>◀ ▶ 버튼</b>으로 차선을 바꿔요' : '<b>← → 방향키</b>로 차선을 바꿔요',
       M ? '<b>JUMP 버튼</b>으로 다른 차를 뛰어넘어요 (한 판에 쓸 수 있는 수가 정해져 있어요)' : '<b>스페이스바</b>로 다른 차를 뛰어넘어요 (한 판에 쓸 수 있는 수가 정해져 있어요)',
       `⏳ 타임 컨트롤러 차는 점프 대신 <b>시간이 느려져요</b>${M ? ' (SLOW 버튼)' : ''}`,
       '다른 차에 부딪히지 않고 끝까지 가면 클리어! 클리어하면 🔁 무한모드가 열려요',
+      '<b>1.5초에 1코인</b>씩, 자동차 강화에 쓰는 부품도 같이 모여요. 코스 두 개를 깨면 네온 출근길이 열려요',
+      '화면이 느리면 로비 오른쪽 위 <b>그래픽</b> 단추로 낮음·보통·높음을 골라요',
     ],
+  },
+  { // 겨울 마을 · 광장의 작은 놀이: 한 줄 + 그 놀이의 길잡이 책
+    tab: '🏘️ 마을·놀이',
+    title: '🏘️ 겨울 마을과 작은 놀이',
+    pic: '',
+    items: [`${M ? '아래 메뉴' : '오른쪽 위 메뉴'}의 <b>내 집으로 · 겨울 마을로</b>를 누르거나, 광장 서쪽 돌다리로 가면 겨울 마을이에요. 집이 없어도 놀 수 있어요`],
+    books: [['carup', '자동차 강화', '부품을 모아 광장 전시대에서 내 차를 13강까지 올려요'], ['snow', '눈싸움', `${M ? '눈싸움 단추로' : 'Q로'} 켜고 꾹 눌러 모았다가 던져요`], ['ice', '얼음 호수', '들어서면 저절로 스케이트를 신어요. 퍽 넣기와 기차놀이도 돼요'], ['sled', '눈썰매', '언덕 위에서 두 대가 나란히 내려와요'], ['snowman', '눈사람 만들기', '눈덩이를 굴려 와서 넷을 쌓으면 완성이에요'], ['shelter', '탁구 쉼터', '마을에서도 사람끼리 탁구를 쳐요']],
   },
   {
     tab: '📝 빈 문서',
@@ -159,6 +172,7 @@ inner.querySelector('.tu-body').innerHTML = `
   <b class="howto-title tu-title"></b>
   <div class="tu-pic"></div>
   <ul class="tu-list"></ul>
+  <div class="tu-books"></div>
   <div class="tu-extra"></div>
   <p class="note tu-ear">${plainM('🎧 ')}이어폰을 끼고 즐겨 보세요</p>`;
 
@@ -175,6 +189,7 @@ export function showTutorialTab(i = 0) {
   box.querySelector('.tu-extra').innerHTML = rest.length
     ? `<details class="tu-more"><summary>자세히·심화 팁 더 보기 (${rest.length}개)</summary><ul>${rest.map((s) => `<li>${plainM(s)}</li>`).join('')}</ul></details>`
     : '';
+  box.querySelector('.tu-books').innerHTML = (t.books || []).map(([id, n, d]) => `<button type="button" data-book="${id}"><b>${n}</b><span>${d}</span><em>길잡이 보기</em></button>`).join('') + (t.book ? `<button type="button" class="one" data-book="${t.book}"><span>더 잘하고 싶다면 초급·중급·고급 팁이 있어요</span><em>길잡이 책 펼치기</em></button>` : '');
   box.querySelector('.tu-ear').classList.toggle('hidden', t.pic !== 'swing');
   box.querySelector('.tu-body').scrollTop = 0;
 }
@@ -182,9 +197,10 @@ box.querySelector('.tu-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) showTutorialTab(+b.dataset.i);
 });
+box.querySelector('.tu-books').addEventListener('click', (e) => { const b = e.target.closest('[data-book]'); if (b) openBook(b.dataset.book, () => !box.classList.contains('hidden')); });
 showTutorialTab(0);
 
-// 튜토리얼 열기 (tab: 0 처음 시작 · 1 광장 이동 · 2 탁구 · 3 낚시 · 4 대어잡이 · 5 09시 · 6 빈 문서 · 7 채팅)
+// 튜토리얼 열기 (tab: 0 처음 시작 · 1 광장 이동 · 2 탁구 · 3 낚시 · 4 대어잡이 · 5 09시 · 6 마을·놀이 · 7 빈 문서 · 8 채팅)
 export function openTutorial(tab = 0) {
   showTutorialTab(tab);
   box.classList.remove('hidden');
