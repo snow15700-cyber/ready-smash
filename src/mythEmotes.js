@@ -106,50 +106,33 @@ function getSamuraiFloorTex() {
   }));
 }
 
-// 핏빛 보름달 + 검은 대나무 실루엣 배경판 (높이 5m 이하)
-function getBloodMoonTex() {
-  return cachedTex('samurai_moon', () => canvasTex(512, 512, (g, w) => {
-    const m = w / 2;
-    // 외곽 핏빛 대기 광채
-    const glow = g.createRadialGradient(m, m, m * 0.36, m, m, m);
-    glow.addColorStop(0, 'rgba(255,60,72,0.52)');
-    glow.addColorStop(0.58, 'rgba(195,20,38,0.22)');
-    glow.addColorStop(1, 'rgba(120,10,20,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, w, w);
-    // 핏빛 보름달 본체
-    const moon = g.createRadialGradient(m - 20, m - 26, 20, m, m, m * 0.54);
-    moon.addColorStop(0, '#ffd4c4');
-    moon.addColorStop(0.32, '#ff4d5a');
-    moon.addColorStop(0.82, '#b81028');
-    moon.addColorStop(1, '#680814');
-    g.fillStyle = moon;
-    g.beginPath(); g.arc(m, m, m * 0.54, 0, Math.PI * 2); g.fill();
-    // 수묵 구름 띠
-    g.fillStyle = 'rgba(18,5,10,0.42)';
-    g.beginPath(); g.ellipse(m - 48, m + 58, 128, 18, -0.06, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(m + 66, m - 42, 92, 13, 0.08, 0, Math.PI * 2); g.fill();
-    // 검은 대나무 줄기·잎 실루엣 (좌우 가장자리)
-    g.strokeStyle = 'rgba(16,4,8,0.88)'; g.lineCap = 'round';
-    const stalks = [
-      [m - 122, w - 34, m - 96, 86, 11],
-      [m - 150, w - 50, m - 134, 148, 7],
-      [m + 128, w - 30, m + 104, 96, 10],
-    ];
-    for (const [x0, y0, x1, y1, lw] of stalks) {
-      g.lineWidth = lw;
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      // 대나무 잎
-      g.fillStyle = 'rgba(16,4,8,0.9)';
-      for (let k = 0; k < 4; k++) {
-        const t = 0.25 + k * 0.18;
-        const bx = x0 + (x1 - x0) * t, by = y0 + (y1 - y0) * t;
-        const dir = x0 < m ? 1 : -1;
-        g.save(); g.translate(bx, by); g.rotate(dir * (0.4 + k * 0.12));
-        g.beginPath(); g.ellipse(dir * 26, 0, 28, 5, 0, 0, Math.PI * 2); g.fill();
-        g.restore();
-      }
-    }
-  }));
+// 기존 스매시 컷신 AI 배경 (/smash-bg/<id>.webp) 공용 로드 + 화면 비율 맞춤(fitBg)
+const bgTexCache = new Map();
+function getSmashBgTex(kind) {
+  if (bgTexCache.has(kind)) return bgTexCache.get(kind);
+  const tex = new THREE.Texture();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const img = new Image();
+  img.onload = () => {
+    tex.image = img;
+    tex.needsUpdate = true;
+    tex.userData.ready = true;
+  };
+  img.src = `/smash-bg/${kind}.webp`;
+  bgTexCache.set(kind, tex);
+  return tex;
+}
+
+function fitBg(tex, camera, zoom = 1.04, px = 0, py = 0) {
+  if (!tex?.userData?.ready) return;
+  const ia = tex.image ? tex.image.width / tex.image.height : 16 / 9;
+  const sa = camera?.aspect || 16 / 9;
+  let rx = 1, ry = 1;
+  if (sa > ia) ry = ia / sa; else rx = sa / ia;
+  rx /= zoom; ry /= zoom;
+  tex.repeat.set(rx, ry);
+  tex.offset.set((1 - rx) / 2 + px * (1 - rx) / 2, (1 - ry) / 2 + py * (1 - ry) / 2);
 }
 
 // 붉은 수묵 낙관 '一閃 · 닉네임' (개인화 텍스처)
@@ -205,7 +188,7 @@ function getGlintTex() {
 }
 
 // ── 1호 ⚔️ 천뢰일섬 (광장 10.6초 / 승리 4.5초)
-function createSamuraiMyth({ char, scene, mode = 'plaza', nick = '플레이어', extras = [], radius = MYTH_RADIUS, sound = true }) {
+function createSamuraiMyth({ char, scene, camera = null, mode = 'plaza', nick = '플레이어', extras = [], radius = MYTH_RADIUS, sound = true }) {
   const isWin = mode === 'victory';
   const dur = isWin ? MYTH_DUR.victory : MYTH_DUR.plaza;
   const R = radius;
@@ -243,13 +226,10 @@ function createSamuraiMyth({ char, scene, mode = 'plaza', nick = '플레이어',
   shockRing.position.y = 0.03;
   root.add(shockRing);
 
-  // 2) 등 뒤 공중 핏빛 보름달 + 대나무 실루엣 (높이 5m 이하)
-  const moonGeo = new THREE.PlaneGeometry(3.6, 3.6);
-  const moonMat = new THREE.MeshBasicMaterial({ map: getBloodMoonTex(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  track(moonGeo, moonMat);
-  const moon = new THREE.Mesh(moonGeo, moonMat);
-  moon.position.set(0, 2.75, 2.55); // 주인공 뒤(+z), 윗변 약 4.55m (5m 제한 준수!)
-  root.add(moon);
+  // 2) 기존 스매시 연출 배경 이미지 (/smash-bg/samurai.webp) — 카메라 구도와 무관하게 화면에 꽉 차게 표시
+  const bgTex = getSmashBgTex('samurai');
+  const prevBg = scene.background;
+  let bgApplied = false;
 
   // 3) 붉은 낙관 '一閃 · 닉네임' (머리 위/보름달 앞 — 승리 카메라는 레터박스 아래로)
   const sealTex = makeSealTex(nick);
@@ -377,16 +357,21 @@ function createSamuraiMyth({ char, scene, mode = 'plaza', nick = '플레이어',
       const foldK = isWin ? 1 : 1 - ease(lin(t, T.fold, dur));
       const freeze = t >= T.freeze && t < T.climax;
 
-      // 1) 바닥 & 보름달
+      // 1) 바닥 & 기존 스매시 배경 (/smash-bg/samurai.webp — 어떤 카메라 구도에서 봐도 화면에 꽉 차게!)
       const openK = easeOut(lin(t, 0, isWin ? 0.5 : 1.5));
       floor.scale.setScalar(Math.max(0.01, openK * (0.2 + 0.8 * foldK)));
       floor.rotation.z = t * 0.18;
       floorMat.opacity = Math.min(1, openK * 1.15) * foldK;
 
-      const moonK = easeOut(lin(t, isWin ? 0.05 : 0.45, isWin ? 0.55 : 1.8));
-      moon.position.y = 2.0 + moonK * 0.85;
-      moon.scale.setScalar(0.65 + 0.35 * moonK);
-      moonMat.opacity = moonK * (freeze ? 0.42 : 0.94) * foldK;
+      const bgActive = foldK > 0.08 && !done;
+      if (bgActive && bgTex.userData.ready) {
+        if (!bgApplied) { scene.background = bgTex; bgApplied = true; }
+        const bgZoom = 1.04 + 0.12 * lin(t, 0, T.fold);
+        fitBg(bgTex, camera, bgZoom, 0.06 * Math.sin(t * 0.55), -0.05);
+      } else if (bgApplied && !bgActive) {
+        scene.background = prevBg;
+        bgApplied = false;
+      }
 
       // 충격파 링 (절정 & 납도 찰칵)
       const r1 = lin(t, T.climax, T.climax + 0.65);
@@ -553,10 +538,11 @@ function createSamuraiMyth({ char, scene, mode = 'plaza', nick = '플레이어',
         : 0;
       const dim = (isWin ? 0.52 : 0.26) * easeOut(lin(t, 0, 0.45)) * foldK * (freeze ? 1.35 : 1);
 
-      return { done, flash, invert, shake, dim, freeze };
+      return { done, flash, invert, shake, dim, freeze, bgActive };
     },
 
     clear() {
+      if (bgApplied) { scene.background = prevBg; bgApplied = false; }
       scene.remove(root);
       char.body.position.copy(basePos);
       char.body.rotation.copy(baseRot);
