@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CARUP_CARS, CARUP_LEVELS, CARUP_TIERS, LINEUP_LEVELS, MAX_LEVEL, tierOfLevel } from './levels.js';
 import { buildTunedCar } from './carTuner.js';
+import { skyEnv } from './skyEnv.js';
 
 const q = new URLSearchParams(location.search);
 const state = {
@@ -16,6 +17,7 @@ const state = {
   boost: q.get('boost') === '1',
   doors: q.get('doors') === '1',
   dented: q.get('dented') === '1',
+  real: q.get('look') === 'new', // '광장 톤의 실차' 시안 (carup.md 3-2, 로드스터만)
 };
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -255,6 +257,7 @@ function addLamp(x, z) {
 }
 for (const [x, z] of [[-12, -16.8], [0, -16.8], [12, -16.8], [-22, -16.8], [22, -16.8]]) addLamp(x, z);
 
+const skyEnvs = {};
 function applyTime(timeKey) {
   const c = LIGHT_CFG[timeKey] || LIGHT_CFG.dusk;
   const g = skyCanvas.getContext('2d');
@@ -266,13 +269,14 @@ function applyTime(timeKey) {
   g.fillRect(0, 0, 4, 256);
   skyTex.needsUpdate = true;
 
-  scene.fog.color.setHex(c.fog);
+  scene.environment = state.real ? (skyEnvs[timeKey] ||= skyEnv(renderer, timeKey)) : envRT.texture;
+  scene.fog.color.setHex(c.fog); renderer.toneMappingExposure = state.real ? 0.92 : 1.15;
   scene.environmentIntensity = c.envI;
   snowGround.material.color.setHex(c.snow);
   roadStrip.material.color.setHex(c.road);
   hemi.color.setHex(c.hemiUp);
   hemi.groundColor.setHex(c.hemiDown);
-  hemi.intensity = c.hemiI;
+  hemi.intensity = c.hemiI * (state.real ? 0.42 : 1); // 새 모습은 하늘 반사가 밝기를 맡음
   sun.color.setHex(c.sunCol);
   sun.intensity = c.sunI;
   sun.position.set(...c.sunPos);
@@ -296,7 +300,7 @@ function clearCars() {
 
 function resetCamera() {
   if (state.mode === 'lineup') {
-    camera.position.set(1.2, 4.4, 21.4);
+    camera.position.set(1.2, state.real ? 3.6 : 4.4, state.real ? 15.5 : 21.4);
     controls.target.set(0, 0.95, -0.2);
   } else if (state.mode === 'dented') {
     camera.position.set(0.6, 2.8, 10.6);
@@ -319,10 +323,10 @@ function rebuildCars(keepCam = false) {
   roadStrip.visible = state.mode === 'single';
 
   if (state.mode === 'lineup') {
-    const spacing = 4.95;
-    LINEUP_LEVELS.forEach((lv, i) => {
-      const car = buildTunedCar(state.car, { level: lv, dented: false });
-      car.root.position.set((i - 2) * spacing, 0, 0);
+    const list = state.real ? [1, 5, 8, 11] : LINEUP_LEVELS, spacing = state.real ? 4.1 : 4.95;
+    list.forEach((lv, i) => {
+      const car = buildTunedCar(state.car, { level: lv, dented: false, real: state.real });
+      car.root.position.set((i - (list.length - 1) / 2) * spacing, 0, 0);
       // 3/4 앞모습이 잘 보이게 살짝 비스듬히 정렬 (v2 참고 그림 1번 느낌)
       car.root.rotation.y = Math.PI - 0.34;
       carRoot.add(car.root);
@@ -330,16 +334,16 @@ function rebuildCars(keepCam = false) {
     });
   } else if (state.mode === 'dented') {
     const lv = Math.max(1, state.lv);
-    const clean = buildTunedCar(state.car, { level: lv, dented: false });
+    const clean = buildTunedCar(state.car, { level: lv, dented: false, real: state.real });
     clean.root.position.set(-2.55, 0, 0);
     clean.root.rotation.y = Math.PI - 0.35;
-    const broken = buildTunedCar(state.car, { level: lv, dented: true });
+    const broken = buildTunedCar(state.car, { level: lv, dented: true, real: state.real });
     broken.root.position.set(2.55, 0, 0);
     broken.root.rotation.y = Math.PI + 0.32;
     carRoot.add(clean.root, broken.root);
     activeCars.push(clean, broken);
   } else {
-    const car = buildTunedCar(state.car, { level: state.lv, dented: state.dented });
+    const car = buildTunedCar(state.car, { level: state.lv, dented: state.dented, real: state.real });
     // 앞모습 촬영 시 바다·나무·가로등이 배경에 보이도록 차를 +z 쪽으로 돌림 (후면 프리셋은 -z 그대로)
     if (q.get('cam') !== 'rear') car.root.rotation.y = Math.PI;
     carRoot.add(car.root);
@@ -402,6 +406,8 @@ function renderUI() {
   for (const [id, label] of [['day', '☀️ 낮'], ['dusk', '🌇 저녁'], ['night', '🌙 밤']]) {
     mkBtn(timeBar, label, state.time === id, () => { state.time = id; applyTime(id); renderUI(); });
   }
+
+  mkBtn(timeBar, state.real ? '✨ 새 모습' : '지금 모습', state.real, () => { state.real = !state.real; if (state.real) state.car = 'roadster'; applyTime(state.time); rebuildCars(true); });
 
   // 하단 단계 설명
   const meta = CARUP_LEVELS[state.lv];

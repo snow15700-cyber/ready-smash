@@ -7,6 +7,7 @@ import { CAR_SPECS, makeCar } from '../../arena-cars.js';
 import { CARUP_CAR_BY_ID } from './levels.js';
 import { buildSculptedRoadster } from './roadsterBodies.js';
 import { buildSculptedSuv, buildSculptedLight } from './suvLightBodies.js';
+import { buildRealRoadster } from './realRoadster.js';
 import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
 // 차종별 부품 앵커 (src/arena-cars.js 치수·캐빈 좌표와 맞춤)
@@ -77,6 +78,9 @@ const CAR_FIT = {
     rearZ: 2.74,
   },
 };
+
+// 🧪 '광장 톤의 실차' 시안(carup.md 3-2): 주소에 ?carreal=1 이면 로드스터 5강~를 새 차체로 (내 화면에서 보기만 다름)
+const REAL_TRY = new URLSearchParams(location.search).get('carreal') === '1';
 
 const PLATINUM_COLOR = 0xf2f6ff;
 const TRACK_PALETTE = [0x22d3ee, 0xff8a3d, 0xf5c542, 0xe879f9];
@@ -164,7 +168,7 @@ function starGeo(rOut = 0.12, rIn = 0.04) {
  * @param {string} carId - 'roadster' | 'suv' | 'light' | 'drift' | 'time'
  * @param {{ level?: number, dented?: boolean }} opts
  */
-export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } = {}) {
+export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, real = REAL_TRY } = {}) {
   const lv = Math.max(1, Math.min(13, level | 0));
   const meta = CARUP_CAR_BY_ID[carId] || CARUP_CAR_BY_ID.roadster;
   const type = meta.model;
@@ -201,8 +205,8 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
     sonata: buildSculptedDrift,
     grandeur: buildSculptedTime,
   };
-  const sculptFn = lv >= 5 ? SCULPT_BUILDERS[type] : null;
-  const sculpted = !!sculptFn;
+  const sculptFn = lv >= 5 ? (real && type === 'roadster' ? buildRealRoadster : SCULPT_BUILDERS[type]) : null;
+  const sculpted = !!sculptFn, thin = sculptFn === buildRealRoadster; // 새 차체는 바퀴 빛 고리를 가늘게
 
   let bodyGroup;
   let wheels = [];
@@ -569,13 +573,13 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false } 
   if (lv >= 12) {
     const wheelGlowMat1 = basicMat(0x38e8ff);
     const wheelGlowMat2 = basicMat(meta.color);
-    const outerX = (sx) => sx * (A.tireW / 2 + 0.045);
+    const outerX = (sx) => sx * (A.tireW / 2 + (thin ? 0.004 : 0.045));
     for (const w of wheels) {
-      const r1 = new THREE.Mesh(geo(new THREE.TorusGeometry(A.wr * 0.72, 0.044, 8, 28)), wheelGlowMat1);
+      const r1 = new THREE.Mesh(geo(new THREE.TorusGeometry(A.wr * (thin ? 0.7 : 0.72), thin ? 0.012 : 0.044, thin ? 5 : 8, 28)), wheelGlowMat1);
       r1.rotation.y = Math.PI / 2;
       r1.position.x = outerX(w.sx);
       w.g.add(r1);
-      const r2 = new THREE.Mesh(geo(new THREE.TorusGeometry(A.wr * 0.54, 0.026, 6, 22)), wheelGlowMat2);
+      const r2 = new THREE.Mesh(geo(new THREE.TorusGeometry(A.wr * (thin ? 0.24 : 0.54), thin ? 0.008 : 0.026, thin ? 5 : 6, 22)), wheelGlowMat2);
       r2.rotation.y = Math.PI / 2;
       r2.position.x = outerX(w.sx) + w.sx * 0.01;
       w.g.add(r2);
