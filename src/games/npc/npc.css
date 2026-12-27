@@ -71,6 +71,11 @@
 .nb-hint h3 { margin-top: 18px; }
 .nb-hint p { margin-top: 10px; max-width: 460px; font-size: 21px; line-height: 1.5; color: #fbf3e2; text-wrap: balance; word-break: keep-all; }
 .nb-hint small { margin-top: 14px; font-size: 16px; color: var(--dim); }
+/* 나눈 이야기 */
+.nb-head > .nq-sub { margin-left: auto; align-self: flex-start; white-space: nowrap; }
+.nb-log section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nb-log h4 { margin-bottom: 8px; font-size: 16px; font-weight: 500; color: var(--dim); }
+.nb-log p { font-size: 19px; line-height: 1.6; color: #fbf3e2; word-break: keep-all; }
 .nb footer { display: flex; gap: 56px; padding: 16px 38px 20px; border-top: 1px solid var(--line); font-size: 16px; color: var(--dim); }
 .nb footer div { display: flex; align-items: baseline; gap: 12px; }
 .nb footer strong { font-weight: 600; color: var(--c); }
