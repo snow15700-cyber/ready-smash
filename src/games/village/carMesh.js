@@ -98,8 +98,8 @@ function stockCar(id) {
 }
 // 강화한 차 → 같은 것 + P(움직이는 부품 모양). 치수는 순정 그대로
 const sizes = new Map(), sizeOf = (id) => { if (!sizes.has(id)) { const c = makeHomeCar(id, { parked: true }); c.updateMatrixWorld(true); sizes.set(id, { box3: new THREE.Box3().setFromObject(c), axle: CAR_SPECS[modelOf(id)].bl * 0.31 }); } return sizes.get(id); };
-function tunedCar(id, lk, ren) {
-  const P = tunedParts(id, lk), paint = surfMat(ren), glassM = new THREE.MeshBasicMaterial({ color: 0x16222f, transparent: true, opacity: 0.6, depthWrite: false }), shell = [new THREE.Mesh(P.body, paint)];
+function tunedCar(id, lk, ren, fx) {
+  const P = tunedParts(id, lk, fx), paint = surfMat(ren), glassM = new THREE.MeshBasicMaterial({ color: 0x16222f, transparent: true, opacity: 0.6, depthWrite: false }), shell = [new THREE.Mesh(P.body, paint)];
   if (P.glass) { const m = new THREE.Mesh(P.glass, glassM); m.renderOrder = 3; shell.push(m); }
   const wheels = P.wheels.map((w) => { const m = new THREE.Mesh(w.geo, paint); m.position.copy(w.p); m.rotation.order = 'YXZ'; return { m, front: w.front }; });
   return { ...sizeOf(id), wr: P.anchors.wr, paint, glowM: null, glassM, glassA: 0.6, shell, wheels, far: () => lumpOf(P, true), P };
@@ -107,9 +107,9 @@ function tunedCar(id, lk, ren) {
 
 // → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h, 자리 0 = 운전석) → [x, 발 높이, z], seats(태울 친구 수), slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), live(dt, v), doors(on), arrive(), dispose }
 export const JUMP = { sec: 1.25, dip: 0.13, high: 1.75, rest: 350 }; // 뛰어서 닿기까지 초 · 움찔하는 초 · 가장 높이 m · 닿은 뒤 다시 뛸 때까지 ms
-export function rideCar(id, lk = 0, ren = null) {
+export function rideCar(id, lk = 0, ren = null, fx = undefined) { // fx = 견주기용 (carfx-mock.html)
   lk = ren && tunable(id) ? cleanLook(lk) : 0;
-  const model = modelOf(id), B = lk ? tunedCar(id, lk, ren) : stockCar(id), { box3, axle, wr, shell, wheels, glassM, P } = B, A = P?.anchors, g = new THREE.Group(), lift = new THREE.Group(), tilt = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(lift); lift.add(tilt); tilt.add(...shell); for (const w of wheels) lift.add(w.m); // lift = 🛹 점프할 때 바퀴까지 통째로 뜨고 도는 것
+  const model = modelOf(id), B = lk ? tunedCar(id, lk, ren, fx) : stockCar(id), { box3, axle, wr, shell, wheels, glassM, P } = B, A = P?.anchors, g = new THREE.Group(), lift = new THREE.Group(), tilt = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(lift); lift.add(tilt); tilt.add(...shell); for (const w of wheels) lift.add(w.m); // lift = 🛹 점프할 때 바퀴까지 통째로 뜨고 도는 것
   // 전조등·뒷등 번짐 (점 4개 = 그리기 1번) + 길에 비친 빛 (진짜 불빛 0개, 5장 규칙)
   const dot = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const hw = A?.head.x ?? (box3.max.x - box3.min.x) / 2 - 0.62, ly = A?.head.y ?? (model === 'sleigh' ? 0.95 : CAR_SPECS[model].cy + 0.08), zf = (A ? A.head.z : box3.min.z) - 0.12, zb = (A ? A.rearZ : box3.max.z) + 0.1, lp = new THREE.BufferGeometry();
@@ -135,7 +135,7 @@ export function rideCar(id, lk = 0, ren = null) {
       for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) if (m !== room?.g) m.visible = (m === low) === on; beam.visible = false; X?.show(!on);
     },
     night(k, off = false) { nightK = k; X?.night(k, this.alpha); lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
-    alpha: 1,
+    alpha: 1, get nightK() { return nightK; },
     fade(a) { // 스르륵 (남의 차). night()은 그 뒤에
       if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = B.glassA * a; X?.night(nightK, a);
       for (const m of [B.paint, B.glowM]) { if (!m) continue; m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
@@ -155,7 +155,7 @@ export function rideCar(id, lk = 0, ren = null) {
     hop(dt) { // 매 장면 (carPose.js) → 지금 돈 각
       if (J < 0) return 0; J += dt; const u = (J - JUMP.dip) / (JUMP.sec - JUMP.dip); if (u >= 1) J = -1;
       const h = J < 0 ? 0 : u < 0 ? -0.07 * Math.sin((J / JUMP.dip) * Math.PI) : (JUMP.high / PARK_K) * 4 * u * (1 - u), r = J < 0 || u < 0 ? 0 : side * Math.PI * 2 * ss((u - 0.1) / 0.78);
-      lift.rotation.z = r; lift.position.set(mid * Math.sin(r), h + mid * (1 - Math.cos(r)), 0); shade.scale.setScalar(1 - 0.35 * Math.max(0, h) * PARK_K / JUMP.high); return r;
+      lift.rotation.z = r; lift.position.set(mid * Math.sin(r), h + mid * (1 - Math.cos(r)), 0); shade.scale.setScalar(1 - 0.35 * Math.max(0, h) * PARK_K / JUMP.high); X?.high(Math.max(0, h) * PARK_K / JUMP.high); return r;
     },
     arrive() { return !!X?.arrive(); }, // 13강 전용 등장
     dispose() { X?.dispose(); if (P) freeParts(P); room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
@@ -224,8 +224,9 @@ function extras(P, g, tilt) {
   const heat = fire && add(g, new THREE.PlaneGeometry(4.2, 5).rotateX(-Math.PI / 2).translate(0, 0.07, A.rearZ + 1.3), glow({ color: P.lv >= 13 ? 0x2f9dff : 0xff7a1e, map: heatMap(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 3); if (fire) { fire.position.z = A.rearZ + 0.16; fire.visible = heat.visible = false; }
   const flare = fire && new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-A.exhaustOffset, A.exhaustY, 0.3, A.exhaustOffset, A.exhaustY, 0.3], 3)), new THREE.PointsMaterial({ size: 1.5, color: P.lv >= 13 ? 0x3aa8ff : 0xff8a2a, map: heatMap(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); if (flare) { flare.renderOrder = 6; flare.position.z = A.rearZ + 0.16; flare.visible = false; tilt.add(flare); }
   const tips = wings.length && !P.dented ? add(tilt, tipGeo(A, P.color), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }), 5) : null; if (tips) { tips.position.set(0, A.sideWing.y, A.sideWing.z + 0.55); tips.visible = false; }
+  let far = 0; // 점프로 뜬 정도 0~1: 바닥 빛이 넓고 옅게 (새 효과만)
   let boost = false, burn = 0, kick = -1, nk = 0, na = 1, vv = 0; // kick = 변신을 시작한 뒤 초
-  const glowUp = () => neon.forEach((m, i) => { m.material.opacity = neonGlow(i, nk) * na * (1 + 0.35 * wing); });
+  const glowUp = () => neon.forEach((m, i) => { m.material.opacity = neonGlow(i, nk) * na * (1 + 0.35 * wing) * (1 - 0.7 * far); if (P.neon[i].spill) m.scale.set(1 + far * 0.45, 1, 1 + far * 0.3); });
   let beam = null, ring = null, up = -1, wing = 0, open = 0, want = 0, tl = 0, on = true, inside = false;
   if (P.lv >= 13) {
     beam = add(g, new THREE.CylinderGeometry(2.1, 2.7, 22, 18, 1, true).translate(0, 11, 0), pillarMat(), 5); ring = add(g, new THREE.RingGeometry(1.95, 2.2, 40).rotateX(-Math.PI / 2).translate(0, 0.1, 0), glow({ color: 0x8fefff, side: THREE.DoubleSide }), 5); beam.visible = ring.visible = false;
@@ -234,7 +235,7 @@ function extras(P, g, tilt) {
   return {
     show(v) { on = v; for (const m of neon) m.visible = true; if (!v) { if (tail) tail.visible = false; if (beam) beam.visible = ring.visible = false; } see(); }, // 멀리 있는 차 = 한 덩어리 + 바닥 네온
     inside(v) { inside = v; see(); },
-    night(k, a) { nk = k; na = a; glowUp(); },
+    night(k, a) { nk = k; na = a; glowUp(); }, high(k) { if (P.neon[0]?.spill && k !== far) { far = k; glowUp(); } },
     doors(v) { want = v ? 1 : 0; },
     boost(v) { if (v && !boost && tips && kick < 0 && wing < 0.3) kick = 0; boost = v; }, get morph() { return wing; }, get boosting() { return boost; },
     arrive() { if (P.lv < 13 || P.dented || up >= 0) return false; up = 0; return true; },

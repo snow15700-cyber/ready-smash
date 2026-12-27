@@ -58,6 +58,7 @@ export default defineConfig({
         songMock: fileURLToPath(new URL('./song-mock.html', import.meta.url)), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
         swordMock: fileURLToPath(new URL('./sword-mock.html', import.meta.url)), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)
         carupMock: fileURLToPath(new URL('./carup-mock.html', import.meta.url)), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
+        carfxMock: fileURLToPath(new URL('./carfx-mock.html', import.meta.url)), // ❄️ 달릴 때 효과 지금 vs 바꾼 것 (docs/dev/carup.md 3-3)
         carupForgeMock: fileURLToPath(new URL('./carup-forge-mock.html', import.meta.url)), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
         mapMock: fileURLToPath(new URL('./map-mock.html', import.meta.url)), // 🗺️ 지도 조감도 시안 (docs/dev/map.md)
         npcMock: fileURLToPath(new URL('./npc-mock.html', import.meta.url)), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)

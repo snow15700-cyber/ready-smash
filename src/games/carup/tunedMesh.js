@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildTunedCar } from './carTuner.js';
 import { carEnv, piece, shown } from './idleCar.js';
 import { lookOf } from './lookCode.js';
+import { FX_NEW, spillMat } from './driveFx.js';
 
 // surf = [거칠기, 금속, 스스로 빛남(0|1)] · aura(x 온몸이 빛나는 정도, y 훑고 지나가는 빛의 z) = 🪽 13강 변신 때만, 평소 0
 export function surfMat(renderer) {
@@ -24,8 +25,8 @@ const join = (list) => { const g = list.length ? mergeGeometries(list) : null; l
 const glassy = (m) => m.transparent && m.blending !== THREE.AdditiveBlending;
 
 /* → { lv, dented, body, glass, wheels[{ geo, p, front }], doors[{ geo, p, sd }], neon[{ geo, mat, y }], ribbon, wings[{ geo, p }], strips, anchors, color } (모양만, 앞 = −z) */
-export function tunedParts(id, lk) {
-  const { level, dented } = lookOf(lk), car = buildTunedCar(id, { level, dented }), T = car.parts, own = new Set(), I = new THREE.Matrix4();
+export function tunedParts(id, lk, fx = FX_NEW) {
+  const { level, dented } = lookOf(lk), car = buildTunedCar(id, { level, dented, fx }), T = car.parts, own = new Set(), I = new THREE.Matrix4();
   car.update(0.016, 0, { night: 0 }); car.root.updateMatrixWorld(true);
   const bake = (o, inv) => { const m = o.material, glow = m.isMeshBasicMaterial; return withSurf(piece(o, m, inv), glow ? 1 : m.roughness ?? 0.75, glow ? 0 : m.metalness ?? 0, glow ? 1 : 0); };
   const under = (top, inv, all = false) => { const l = []; top.traverse((o) => { own.add(o); if (o.isMesh && !Array.isArray(o.material) && (all || (shown(o, top) && !o.material.transparent))) l.push(bake(o, inv)); }); return l; };
@@ -34,7 +35,7 @@ export function tunedParts(id, lk) {
   const doors = T.doors.map(({ piv, sd }) => ({ geo: join(under(piv, inverse(piv))), p: at(piv), sd }));
   const wings = T.wings.map(({ g }) => { g.scale.x = 1; g.updateMatrixWorld(true); return { geo: join(under(g, inverse(g), true)), p: at(g) }; });
   const strips = join(T.strips.map((o) => { own.add(o); return bake(o, I); }));
-  const neon = T.neon.map((o) => { own.add(o); return { geo: o.geometry.clone().applyMatrix4(o.matrixWorld), map: o.material.map, color: o.material.color.clone() }; });
+  const neon = T.neon.map((o) => { own.add(o); return { geo: o.geometry.clone().applyMatrix4(o.matrixWorld), map: o.material.map, color: o.material.color.clone(), spill: fx }; });
   // 빛 꼬리: 줄 2~4개를 한 덩어리로 (색 = 꼭짓점)
   const ribbon = T.ribbons.length ? { map: T.ribbons[0].material.map, geo: join(T.ribbons.map((o) => { own.add(o); const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld), n = g.attributes.position.count, c = o.material.color, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; })) } : null;
   for (const o of T.skip) own.add(o);
@@ -64,6 +65,6 @@ export function lumpOf(P, far = false) {
   for (const q of [...P.wheels, ...P.doors]) if (q.geo) put(q.geo, q.p);
   const g = join(l); return far ? rough(g, 0.1) : g;
 }
-export const neonMat = (n, i) => new THREE.MeshBasicMaterial({ map: n.map, color: n.color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 - i, polygonOffsetUnits: -6 - i * 2 });
+export const neonMat = (n, i) => n.spill ? spillMat(n.map, n.color, i) : new THREE.MeshBasicMaterial({ map: n.map, color: n.color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 - i, polygonOffsetUnits: -6 - i * 2 });
 export const neonGlow = (i, k) => (i ? 0.14 + 0.3 * k : 0.28 + 0.56 * k); // k = 밤 0~1
 export function freeParts(P) { for (const g of [P.body, P.glass, P.strips, P.ribbon?.geo, ...[...P.wheels, ...P.doors, ...P.neon, ...P.wings].map((q) => q.geo)]) g?.dispose(); }

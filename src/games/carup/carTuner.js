@@ -11,6 +11,7 @@ import { buildRealRoadster } from './realRoadster.js';
 import { buildRealClosed } from './realClosed.js';
 import { realWheel } from './realWheel.js';
 import { sheet } from './bodyLoft.js';
+import { FX_NEW, GLOW, spillGeo, spillMat, spillTex } from './driveFx.js';
 import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
 // 차종별 부품 앵커 (src/arena-cars.js 치수·캐빈 좌표와 맞춤)
@@ -171,7 +172,7 @@ function starGeo(rOut = 0.12, rIn = 0.04) {
  * @param {string} carId - 'roadster' | 'suv' | 'light' | 'drift' | 'time'
  * @param {{ level?: number, dented?: boolean }} opts
  */
-export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, real = REAL_ON } = {}) {
+export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, real = REAL_ON, fx = FX_NEW } = {}) {
   const lv = Math.max(1, Math.min(13, level | 0));
   const meta = CARUP_CAR_BY_ID[carId] || CARUP_CAR_BY_ID.roadster;
   const type = meta.model;
@@ -433,7 +434,10 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   // ── Lv 6: 바닥 네온 (진짜 빛 대신 부드러운 빛 그림판)
   let neonPlane = null;
   let neonPlane2 = null;
-  if (lv >= 6) {
+  if (lv >= 6 && fx) { // 차 밑에서 새어 나와 눈에 번지는 빛 한 장 (driveFx.js)
+    neonPlane = new THREE.Mesh(geo(spillGeo(A.bw, A.bl)), mat(spillMat(spillTex(), GLOW[carId] ?? meta.color)));
+    neonPlane.rotation.x = -Math.PI / 2; neonPlane.position.y = 0.035; neonPlane.renderOrder = 1; fxGroup.add(neonPlane);
+  } else if (lv >= 6) {
     const nm = mat(new THREE.MeshBasicMaterial({
       map: neonTex(),
       color: neonHex,
