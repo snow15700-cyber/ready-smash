@@ -50,7 +50,7 @@
                 '끊김   ' + jank + '회 (10초)\n' +
                 (info ? '그리기 ' + info.calls + '  삼각형 ' + (info.triangles / 1000).toFixed(1) + 'k\n' : '') +
                 '상태   ' + st + (Array.isArray(en) ? '  적 ' + en.length : '') + '\n' +
-                '고사양 ' + (g('hiMode') ? 'ON' : 'OFF') + '  해상도 x' + (r ? r.getPixelRatio().toFixed(2) : '-') + '\n' +
+                '그래픽 ' + ['낮음', '보통', '높음'][g('gfxLevel')] + '  해상도 x' + (r ? r.getPixelRatio().toFixed(2) : '-') + '\n' +
                 '지난 판 ' + lastRun;
         }
         requestAnimationFrame(tick);
