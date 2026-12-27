@@ -4,7 +4,7 @@
 //    - 아이폰·아이패드(사파리): 설치 창이 없어서 누르면 '공유 → 홈 화면에 추가' 안내 창
 //    - 이미 설치한 앱 창에서 열었거나, 설치를 끝냈으면 숨김
 //  · 광장에 들어올 때마다(페이지를 열 때마다) 단추 밑에 말풍선 '📲 이 단추로 바탕화면에 설치하면…' 5초 (다른 창이 닫힌 뒤)
-//  · 설치 정보는 public/manifest.webmanifest + public/icons/ (🏓 D안)
+//  · 설치 정보는 public/manifest.webmanifest + public/icons/ ('빠른 매치' 단추 모양, scripts/app-icon.cjs)
 import { $ } from './state.js';
 import { playUI } from '../audio.js';
 import { hud } from './hud.js';
