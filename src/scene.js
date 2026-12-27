@@ -942,6 +942,7 @@ export function createWorld(canvas) {
         }
         return;
       }
+      if (document.body.classList.contains('map-on')) { world.postOn = false; return; } // 🗺️ 지도가 다 덮는 동안은 그리지 않음 (plazaMap.js)
       // 광장 분위기 시안 C·D (src/plazaLook.js): 광장을 그린 프레임에만 plazaSky가 postOn을 켬
       // 🎬 전설 컷신의 전용 무대 (smashCut.js stage): 그 프레임만 무대에 나올 것만 보이고 그림 배경
       const stg = smashCut.stage;

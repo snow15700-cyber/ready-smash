@@ -44,7 +44,7 @@ export async function openPlazaMap() {
   busy = true; const m = await import('./mapView.js').catch(() => null); busy = false;
   if (!m) { hud.toast('지도를 못 불러왔어요. 다시 눌러 주세요', 2200); return; }
   if (map || where() !== at) return;
-  playUI('click');
+  playUI('click'); body.classList.add('map-on'); // 지도가 화면을 다 덮는 동안 뒤 3D는 그리지 않음 (scene.js·homeView.js) — 걷기는 그대로
   map = m.openMap(body, {
     place: at, onClose: closeMap, onGo: (g) => { playUI('click'); closeMap(); go(at, g); }, onCross: (to) => { playUI('click'); closeMap(); cross(to); },
     me: (w) => { if (w !== at) return null; if (w === 'village') return home().pos(); const p = plazaApi.pos(); return [p[0], PLAZA.heightAt(p[0], p[1]), p[1]]; },
@@ -54,7 +54,7 @@ export async function openPlazaMap() {
   setKeyGuard((e) => { if (e.repeat) return; if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); closeMap(); } });
   timer = setInterval(() => { if (where() !== at) closeMap(); }, 300); // 빠른 매치가 잡히는 등 다른 일이 화면을 가져가면 닫힘
 }
-export function closeMap() { if (!map) return; clearInterval(timer); setKeyGuard(null); map.close(); map = null; }
+export function closeMap() { if (!map) return; clearInterval(timer); setKeyGuard(null); map.close(); map = null; body.classList.remove('map-on'); }
 
 function walk(place, id) {
   if (place === 'village') { if (!home()?.go(id === 'myhome' ? null : VILLAGE_AT[id])) hud.toast('이미 그 앞이에요', 1600); return; }
@@ -76,5 +76,12 @@ addEventListener('keydown', (e) => {
   if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]') || body.classList.contains('cover-on') || (where() && covered())) return;
   if (where() || body.classList.contains('home-on')) openPlazaMap();
 });
+// 지도 그림 미리 받기: 걸을 수 있게 되고 8초 뒤 한가할 때, 지금 있는 곳 것만 (열 때 멈칫하지 않게)
+const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)), ready = new Set(); let since = 0, seen = null;
+setInterval(() => {
+  const at = document.hidden ? null : where(); if (at !== seen) { seen = at; since = performance.now(); }
+  if (!at || ready.has(at) || performance.now() - since < 8000) return; ready.add(at);
+  idle(() => import('./mapView.js').then((m) => m.prepMap(at)).catch(() => ready.delete(at)), { timeout: 3000 }); // 느린 PC는 한가한 틈이 없어서 늦어도 3초 안에
+}, 2000);
 registerAddon({ id: 'map', yieldTo: closeMap });
 export const mapDebug = { open: openPlazaMap, where, PLAZA_AT, VILLAGE_AT };

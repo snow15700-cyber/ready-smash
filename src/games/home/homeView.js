@@ -931,6 +931,7 @@ export function createHomeView(canvas, o) {
   let probing = false, fixAt = null; // fixAt = 📍 재는 동안 카메라를 세워 둘 자리 (lookSpots.js)
   const host = { renderer: ren, camera, get scene() { return out ? village.scene : store ? store.scene : scene; }, px: homeRatio, step: homeStep, time: () => village?.sky?.kind || '', fix: (s) => { fixAt = s; } };
   function drawScene(now, dt = 0) {
+    if (document.body.classList.contains('map-on')) return; // 🗺️ 지도가 다 덮는 동안은 그리지 않음 (plazaMap.js)
     if (!probing) return drawAll(now, dt);
     if (probe.panel.beforeRender(performance.now() / 1000)) drawAll(now, dt);
     probe.panel.afterRender();
