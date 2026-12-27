@@ -78,32 +78,52 @@ const TunedCar = (() => {
     }
     function swap() { previewCarKey = ''; if (gameState === 'LOBBY') { refreshLobbyCar(true); updatePreviewCar(); } }
 
-    /* 13강 전용 등장 (출발 3-2-1 동안): 빛기둥 + 바닥 고리 + 옆 날개가 펼쳐졌다 접힘 */
-    const UP = 1.8, ss = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    /* 13강 전용 등장 (출발 3-2-1 동안): 눈바람이 차를 감싸고 돌다가 걷히며 옆 날개가 펼쳐졌다 접힘 (광장의 src/games/carup/bigFx.js createVeil과 같은 모양, r128용) */
+    const UP = 2.3;
     let show = null;
     function showParts() {
         if (show) return show;
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.7, 22, 18, 1, true).translate(0, 11, 0), new THREE.ShaderMaterial({
-            uniforms: { a: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-            vertexShader: 'varying float vH, vE; void main(){ vH = position.y / 11.0; vec4 p = modelViewMatrix * vec4(position, 1.0); vE = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
-            fragmentShader: 'uniform float a; varying float vH, vE; void main(){ gl_FragColor = vec4(vec3(0.45, 0.9, 1.0), a * 0.6 * pow(vE, 1.6) * pow(max(0.0, 1.0 - vH * 0.5), 1.5)); }' }));
-        const ring = new THREE.Mesh(new THREE.RingGeometry(1.95, 2.2, 40).rotateX(-Math.PI / 2).translate(0, 0.1, 0), new THREE.MeshBasicMaterial({ color: 0x8fefff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-        beam.renderOrder = ring.renderOrder = 5;
-        return (show = { beam, ring });
+        const U = { k: { value: 0 }, now: { value: 0 }, day: { value: 1 }, size: { value: 1 }, tone: { value: new THREE.Color() } };
+        const NOISE = `float h3(vec3 p){ return fract(sin(dot(p, vec3(41.3, 289.1, 97.7))) * 43758.5); }
+float ns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+        const wall = (r, layer) => {   // 원통 한 겹 (바깥·안쪽 두 겹)
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r, 2.5, 40, 6, true).translate(0, 1.25, 0), new THREE.ShaderMaterial({
+                uniforms: Object.assign({ layer: { value: layer } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+                vertexShader: 'varying vec3 vP; varying float vF; void main(){ vP = vec3(position.x, uv.y, position.z); vec4 p = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
+                fragmentShader: `uniform float k, now, day, layer; uniform vec3 tone; varying vec3 vP; varying float vF;
+${NOISE}
+void main(){ float y = vP.y, a = atan(vP.x, vP.z) + now * (2.8 + layer * 1.1) + y * 1.5; vec3 q = vec3(cos(a) * 1.7, sin(a) * 1.7, y * 4.6 - now * 0.9 + layer * 9.0);
+  float n = ns(q) * 0.55 + ns(q * 2.3 + 5.0) * 0.3 + ns(vec3(cos(a) * 6.0, sin(a) * 6.0, y * 15.0)) * 0.15, cut = mix(0.25, 1.0, smoothstep(0.38, 0.95, k + y * 0.1)) + 0.34 * smoothstep(0.35, 1.0, y);
+  float w = smoothstep(cut, cut + 0.27, n) * smoothstep(0.0, 0.12, k - y * 0.1) * (1.0 - smoothstep(0.55, 1.0, y)) * smoothstep(0.0, 0.16, y) * smoothstep(0.12, 0.8, vF) * 0.92; if (w < 0.004) discard;
+  vec3 c = mix(vec3(0.66, 0.73, 0.88), vec3(1.0), clamp(0.25 + n + y * 0.2, 0.0, 1.0)) * mix(0.78, 1.0, day); gl_FragColor = vec4(mix(c, tone, (1.0 - smoothstep(0.0, 0.4, y)) * 0.38), w); }`
+            })); m.renderOrder = 5; m.frustumCulled = false; return m;
+        };
+        // 같이 도는 눈 알갱이 (자리는 셰이더가 계산)
+        const N = 70, seed = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) seed[i] = Math.random();
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(seed, 3));
+        const flakes = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+            vertexShader: 'uniform float k, now, size; varying float vA; void main(){ float a = position.x * 6.2832 + now * (2.2 + position.z * 1.6), r = 1.0 + position.z * 0.25 + smoothstep(0.4, 1.0, k) * 0.7; vA = smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.6, 0.97, k)); vec4 p = modelViewMatrix * vec4(sin(a) * r, fract(position.y + now * 0.35) * 2.6, cos(a) * r, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = size * (0.05 + 0.06 * position.z) / max(0.5, -p.z); }',
+            fragmentShader: 'varying float vA; void main(){ float d = distance(gl_PointCoord, vec2(0.5)); gl_FragColor = vec4(vec3(1.0), vA * smoothstep(0.5, 0.2, d)); }' }));
+        flakes.renderOrder = 6; flakes.frustumCulled = false;
+        const root = new THREE.Group(); root.add(wall(1, 0), wall(0.86, 1), flakes); root.position.y = 0.05;
+        return (show = { root, U });
     }
+    // 배경이 밝은가 0~1 (밤 코스에선 눈도 조금 어둡게)
+    const bright = () => { const c = scene.fog && scene.fog.color || scene.background; return c && c.isColor ? Math.min(1, (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * 1.6) : 0.3; };
     function arrive(mesh) {
         stop(); const k = mesh.userData.tuned; if (!k || k.sh.lv < 13 || k.sh.dented) return;
-        const S = showParts(); mesh.add(S.beam, S.ring);
-        const wings = k.wings.map(w => { const q = new THREE.Mesh(w.g, paint); q.position.fromArray(w.at); q.scale.x = 0.001; mesh.add(q); return q; });
-        const strips = k.strips && new THREE.Mesh(k.strips, paint); if (strips) mesh.add(strips);
+        const S = showParts(), b = new THREE.Box3(); k.body.computeBoundingBox(); b.copy(k.body.boundingBox);
+        S.root.scale.set((b.max.x - b.min.x) / 2 + 0.75, 1, (b.max.z - b.min.z) / 2 + 0.6); S.U.k.value = 0; S.U.day.value = bright(); S.U.tone.value.copy(k.neon[0] ? k.neon[0].m.color : new THREE.Color(0xffffff)); mesh.add(S.root);
+        const wings = k.wings.map(w => { const q = new THREE.Mesh(w.g, paint); q.position.fromArray(w.at); q.scale.x = 0.001; q.visible = false; mesh.add(q); return q; });
+        const strips = k.strips && new THREE.Mesh(k.strips, paint); if (strips) { strips.visible = false; mesh.add(strips); }
         live = { mesh, t: 0, w: 0, wings, strips };
     }
-    function stop() { if (!live) return; [show.beam, show.ring, ...live.wings, live.strips].forEach(o => o && o.parent && o.parent.remove(o)); live = null; }
+    function stop() { if (!live) return; [show.root, ...live.wings, live.strips].forEach(o => o && o.parent && o.parent.remove(o)); live = null; }
     function tick(dt) {
-        if (!live) return; const L = live; L.t += dt; const k = L.t / UP, r = Math.max(0, (k - 0.18) / 0.82);
-        if (k >= 1.25) { stop(); return; }
-        L.w += ((L.t < 1.35 ? 1 : 0) - L.w) * (1 - Math.exp(-dt * 8)); L.wings.forEach(m => { m.scale.x = Math.max(0.001, L.w); m.rotation.y = -Math.sign(m.position.x) * 1.4 * (1 - L.w); }); if (L.strips) L.strips.visible = L.w > 0.25;
-        show.beam.material.uniforms.a.value = Math.max(0, (k < 0.25 ? k / 0.25 : 1 - ss((k - 0.25) / 0.75)) * 0.75); show.ring.scale.setScalar(0.7 + r * 2.8); show.ring.material.opacity = r > 0 ? Math.max(0, 1 - r) * 0.9 : 0;
+        if (!live) return; const L = live, U = show.U; L.t += dt; const k = L.t / UP;
+        if (L.t >= 3) { stop(); return; }
+        L.w += ((L.t > 0.95 && L.t < 2.4 ? 1 : 0) - L.w) * (1 - Math.exp(-dt * 8)); L.wings.forEach(m => { m.visible = L.w > 0.02; m.scale.x = Math.max(0.001, L.w); m.rotation.y = -Math.sign(m.position.x) * 1.4 * (1 - L.w); }); if (L.strips) L.strips.visible = L.w > 0.25;
+        show.root.visible = k < 1; U.k.value = Math.min(1, k); U.now.value = L.t; U.size.value = renderer.domElement.height * 0.9;
     }
 
     return {
