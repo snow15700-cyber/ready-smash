@@ -120,6 +120,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const landMat = skin ? skin.mats.land : new THREE.MeshLambertMaterial({ vertexColors: true }), iceMat = skin ? skin.mats.ice : landMat;
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
   const farNight = { value: 0 }; // 밤 정도 0~1 (sky.js가 바꿈: 먼 광장 그림·지붕 열쇠)
+  const kerb = []; // 🚗 찻길 옆에서 차만 막는 것 { x, z, r } (가로등·의자·돌담 — 걷는 사람은 그냥 지나감)
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }
 
   const land = mesh(yield* terrain(), landMat); yield '땅';
@@ -166,10 +167,10 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
 
   // 층 경계 낮은 돌담
   for (const [r, lim, y] of [[55.6, 94, STEP_H], [89, 47, STEP_H * 2]]) { // 비탈 위 난간 돌담 (보도 바깥)
-    const da = 3.2; for (let a = -lim; a < lim; a += da) { const m = a + da / 2, [x, z] = pol(r - 0.9, m); if (Math.abs(m) * r * 0.01745 < 3) continue; const n = nearRoad(x, z); if (n && n.d < 4.9) continue; P.frame(x, groundY(x, z), z, -m * Math.PI / 180); const L = r * da * 0.01745; P.box('civic', L, 0.7, 0.34, C.stone, 0, 0.2, 0); P.box('civic', L + 0.04, 0.15, 0.46, C.bank, 0, 0.6, 0); }
+    const da = 3.2; for (let a = -lim; a < lim; a += da) { const m = a + da / 2, [x, z] = pol(r - 0.9, m); if (Math.abs(m) * r * 0.01745 < 3) continue; const n = nearRoad(x, z); if (n && n.d < 4.9) continue; P.frame(x, groundY(x, z), z, -m * Math.PI / 180); const L = r * da * 0.01745; for (let u = -L / 2; u <= L / 2 + 0.01; u += L / 8) kerb.push({ x: x + Math.cos(m * Math.PI / 180) * u, z: z + Math.sin(m * Math.PI / 180) * u, r: 0.28 }); P.box('civic', L, 0.7, 0.34, C.stone, 0, 0.2, 0); P.box('civic', L + 0.04, 0.15, 0.46, C.bank, 0, 0.6, 0); }
   }
   // 호수 둘레 의자
-  for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); if (skin) { P.put('civic', pillow(1.76, 0.09, 0.17), C.bank, 0, 1.14, -0.28); P.put('civic', pillow(0.75, 0.07, 0.4), C.bank, -0.48, 0.585, -0.02); } for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
+  for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); for (const u of [-0.7, -0.35, 0, 0.35, 0.7]) kerb.push({ x: x + Math.cos(a * Math.PI / 180) * u, z: z + Math.sin(a * Math.PI / 180) * u, r: 0.35 }); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); if (skin) { P.put('civic', pillow(1.76, 0.09, 0.17), C.bank, 0, 1.14, -0.28); P.put('civic', pillow(0.75, 0.07, 0.4), C.bank, -0.48, 0.585, -0.02); } for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
   yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
   yield* buildShops(P, boxes, smokes); for (const o of [shopSigns(), shopKey(farNight)]) { o.matrixAutoUpdate = false; root.add(o); } // 🛋️🏢 가구점·부동산 (shops.js)
   if (skin) { yield '가게 안'; const rooms = shopRooms(P.rooms); skin.rooms(rooms); rooms.matrixAutoUpdate = false; root.add(rooms); } // 유리 너머 방 (그리기 1번)
@@ -195,7 +196,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '나무';
 
   // 🏮 가로등: 기둥·불 = 각각 한 번에 · 바닥 빛 = 더하기 그림 한 덩어리
-  const lamps = [...farLamps]; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); } }
+  const lamps = [...farLamps]; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); kerb.push({ x, z, r: 0.14 }); } }
   { const L = new Pile(); L.cyl('p', 0.06, 0.1, 3.7, C.iron, 0, 1.85, 0, 6); L.cyl('p', 0.42, 0.2, 0.12, C.iron, 0, 4.22, 0, 6); if (skin) L.put('p', cap(0.47, 0.34, 10), C.bank, 0, 4.29, 0); else L.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), C.bank, 0, 4.4, 0); L.cyl('g', 0.22, 0.16, 0.45, 0xffe2a6, 0, 3.94, 0, 6);
     for (const [k, m] of [['p', mat], ['g', glowMat]]) { const o = new THREE.InstancedMesh(mergeGeometries(L.k.get(k)), m, lamps.length); lamps.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); o.castShadow = k === 'p'; o.computeBoundingSphere(); root.add(o); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
@@ -215,7 +216,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   };
   const setBar = (t) => { bar.rotation.z = -1.38 * t * t * (3 - 2 * t); bar.updateMatrix(); bar.matrixWorldNeedsUpdate = true; }; // 🚧 다리 차단기: 0 내려짐 · 1 올라감
   const bake = skin ? (ren, alive, wait) => skin.bake(ren, { all: [land, ice, road, ...solid], ground: [land, ice, road], lamps: lamps.map(([x, , z]) => [x, z]), dots, pools: [...spill, sp] }, alive, wait) : async () => {}; // 🎨 표면 지도: 화면 그림판을 받은 뒤 한 번
-  return { root, skin, mat, bake, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, doors, myLot: mine?.lot ?? null };
+  return { root, skin, mat, bake, bar: setBar, farNight, boxes, kerb, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, doors, myLot: mine?.lot ?? null };
 }
 
 export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게

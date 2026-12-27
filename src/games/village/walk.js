@@ -1,6 +1,8 @@
 // 🚶 겨울 마을 걷기 규칙 (docs/dev/village.md 15장) — three 없음. 자리·높이는 map.js, 막는 곳(boxes)은 build.js가 만든 것
 // 집 안 규칙(homeView.js walkRules)과 같은 이름: ok · nearest · route → 걷기 코드를 그대로 같이 씀
 import { nearRoad, shoreZ, walkY, SPOTS, STEP_H, LAKE_R, ROADS, inShop } from './map.js';
+import { VILLAGE } from './driveStep.js';
+import { makeRoom } from './roadRoom.js';
 
 const R = 0.35, CELL = 0.6, HASH = 8, EDGE = 128; // 몸 반지름 · 길 찾기 칸 · 막는 곳 모음 칸 · 걸을 수 있는 끝(뒷산 앞)
 export const GATE = ROADS.plaza.at(-1); // 광장 가는 길 끝 [x, z]
@@ -9,6 +11,15 @@ export const GATE = ROADS.plaza.at(-1); // 광장 가는 길 끝 [x, z]
 export function gateSpot() {
   const L = ROADS.plaza, d = ([x, z]) => Math.hypot(x, z), [x, z] = L.reduce((a, b) => (Math.abs(d(b) - 38) < Math.abs(d(a) - 38) ? b : a)), r = () => (Math.random() - 0.5) * 4;
   return { x: x + r(), z: z + r(), yaw: Math.atan2(x, z) };
+}
+
+// 🚗 차가 찻길 옆으로 나갈 수 있는 폭 (roadRoom.js): 보도 + 눈 둔덕 위까지. 다리·바다 쪽은 찻길 안만. side = build.js가 준 가로등·의자·돌담
+export function villageRoom(rules, side) {
+  const map = new Map(), key = (x, z) => Math.floor(x / 2) * 1000 + Math.floor(z / 2); for (const s of side) { const k = key(s.x, s.z); map.set(k, [...(map.get(k) || []), s]); }
+  return makeRoom(VILLAGE, () => 2.4, (x, z) => {
+    if (z > shoreZ(x) - 6 || rules.boxAt(x, z, 0)) return true;
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((map.get(key(x + i * 2, z + j * 2)) || []).some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) return true; return false;
+  });
 }
 
 export function villageRules(boxes) {

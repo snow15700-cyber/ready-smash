@@ -20,7 +20,8 @@ import { makeArrive } from './homeArrive.js';
 import { pickSpots, takeShot } from './entryShot.js';
 import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
-import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
+import { openRoom } from '../village/driveStep.js';
+import { villageRoom, villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
 import { createDoorCut } from '../village/doorCut.js';
 import { createShopDoor } from '../village/shopDoor.js';
@@ -559,11 +560,12 @@ export function createHomeView(canvas, o) {
   }
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
   const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
+  const openVillage = () => { const r = villageRules(village.world.boxes); openRoom(villageRoom(r, village.world.kerb)); return r; }; // 걷기 규칙 + 🚗 찻길 옆 폭
   function goOut(at = null) { // at = [x, z] 문 앞 대신 이 자리에 (🏓 쉼터에서 탁구 치고 돌아옴, village.md 31장)
     const G = o.land?.walk && village ? gateSpot() : null; // 🏘️ 집 없이 마을만
     if (out || !(G || canOut())) return false;
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
-    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(G ? G.x : f.x, G ? G.z : f.z);
+    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= openVillage()), p = R2.nearest(G ? G.x : f.x, G ? G.z : f.z);
     if (!p) return false;
     const gp = G ? null : new THREE.Vector3(grX, 0, grZ + 3.6).applyMatrix4(village.world.home); // 차고 앞 차 길 (집 없이 마을만 = 내 차고 없음)
     if (!G) { const id = garage.userData.car.userData.carId; village.setCar?.(id, carLk(id), ren, { night: 1, dusk: 0.55 }[village.sky.kind] || 0); }

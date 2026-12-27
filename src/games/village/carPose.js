@@ -6,7 +6,7 @@ import { fwd } from './roadNet.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function roadFloor(px, pz) { // 바퀴가 딛는 높이: 다리 · 찻길 · 연석 위
   if (pz > BRIDGE[1] - 2 && Math.abs(px) < 6) return bridgeY(pz) + 0.03;
-  const n = nearRoad(px, pz); return n ? n.y + (n.d > 3.05 ? 0.13 : 0.03) : walkY(px, pz);
+  const n = nearRoad(px, pz); return n ? n.y + (n.d > 3.05 ? 0.13 + 0.14 * clamp((n.d - 4.2) / 0.5, 0, 1) /* 보도 끝 눈 둔덕에 한쪽 바퀴를 걸침 */ : 0.03) : walkY(px, pz);
 }
 // s = { x, z(뒷바퀴 가운데), yaw, v, turn } · v0 = 지난 장면의 빠르기
 export function createPose(floor = roadFloor) {

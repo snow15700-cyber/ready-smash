@@ -35,7 +35,8 @@ export function pointAt(id, s, side = 0) {
   const A = q[a], B = q[a + 1], n = l[a + 1] - l[a] || 1, t = (s - l[a]) / n, dx = (B[0] - A[0]) / n, dz = (B[1] - A[1]) / n;
   return { x: A[0] + (B[0] - A[0]) * t - dz * side, z: A[1] + (B[1] - A[1]) * t + dx * side, dx, dz };
 }
-export const WAY = { nearRoad, lines, half: (id) => HALF[id], loop: (id) => id === 'ring' }; // village/driveStep.js에 넘김
+let sideRoom = null; export const openRoom = (f) => { sideRoom = f; }; // 찻길 옆으로 더 나갈 수 있는 폭 (village/roadRoom.js) — 섬을 다 지은 뒤 campus.js가 켬
+export const WAY = { nearRoad, lines, half: (id) => HALF[id], loop: (id) => id === 'ring', room: (n, x, z) => (sideRoom ? sideRoom(n, x, z) : 0) }; // village/driveStep.js에 넘김
 export const CROSS = nearRoad(town[8][0], town[8][1], 'town') && (() => { let b = null; for (let s = 0; s < 20; s += 0.1) { const p = pointAt('town', s), n = nearRoad(p.x, p.z, 'town'); if (!b || n.d < b.d) b = { d: n.d, s }; } return b.s; })(); // town이 서쪽 고리와 만나는 곳 (town 처음부터 m) — 그 서쪽은 마을 다리로 가는 막다른 길
 
 /* 🧭 알아서 한 바퀴: 지금 자리·방향에서 오른쪽 차선 앞쪽 점을 보고 { side(핸들 −1~1), max(이만큼까지만 m/초) } */
