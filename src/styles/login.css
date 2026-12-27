@@ -69,16 +69,6 @@ body > #howto { z-index: 20; }
 .gx .howto b { font-weight: 700; }
 .gx .dirs span { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); font-weight: 700; }
 .gx .dirs small { color: rgba(255,255,255,.7); font-weight: 500; }
-.gx .upd-head { color: #fff; font-weight: 700; }
-.gx .upd-day { background: rgba(255, 255, 255, .06); }
-.gx .upd-day.open { border-color: rgba(250, 185, 91, .7); }
-.gx .upd-arrow { color: rgba(255, 255, 255, .6); }
-.gx .upd-new { background: var(--tt-red-glow); }
-.gx .upd-tag { color: #fff; background: rgba(255,255,255,.16); }
-.gx .upd-big li { background: rgba(255,255,255,.1); }
-.gx .upd-big b { color: #fff; font-weight: 700; }
-.gx .upd-big p, .gx .upd-day details { color: rgba(255,255,255,.75); }
-.gx .upd-day summary { color: rgba(255,255,255,.6); }
 
 /* 대기실: 밝은 경기장 위라 '어두운 유리'. 팀 색 A = 빨강, B = 파랑 */
 .gx .result { color: #fff; background: rgba(255,255,255,.1); font-weight: 700; }

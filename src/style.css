@@ -22,6 +22,7 @@
 @import './styles/quietMove.css'; /* 🌙 집 ↔ 광장 선 그림 · 화면을 덮는 연출의 글자 */
 @import './styles/quietEtc.css'; /* 🌙 사진·도장판 안내·오류·공지·빠른 이동·딱지 */
 @import './styles/quietCarup.css'; /* 🚗 강화 전시대 창 */
+@import './styles/updWin.css'; /* 업데이트 내역 창 (PC·휴대폰) */
 @import './styles/quietMobile.css'; /* 📱 휴대폰 조용한 모양 (html.quiet-m일 때만, docs/dev/quiet-mobile.md) */
 @import './styles/quietMobileWin.css'; /* 📱 휴대폰 창·로그인 (quiet-mobile.md 5장) */
 @import './styles/quietMobileDress.css'; /* 📱 휴대폰 꾸미기·랭킹 (quiet-mobile.md 6장) */

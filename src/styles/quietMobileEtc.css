@@ -142,12 +142,9 @@ html.quiet-m:not(#q) {
   #carup-choice { align-items: flex-end; justify-content: center; padding: 0; background: linear-gradient(#120e2000 40%, #120e2080); }
   #carup-choice .cu-card { position: relative; width: 100%; max-width: 560px; max-height: calc(100% - var(--sa-t) - 48px); overflow-y: auto; scrollbar-width: none; padding: 19px max(18px, var(--sa-r)) calc(16px + var(--sa-b)) max(18px, var(--sa-l)); border-radius: 6px 6px 0 0; box-shadow: none; animation: qmUp .18s ease-out; }
   #carup-choice h2 { padding-right: 44px; font-size: calc(var(--tx) * 1.25); } #carup-choice p { font-size: var(--tx); } #carup-choice p small, #carup-choice p.cu-dim { font-size: var(--t2); } #carup-choice p.cu-dim { margin-bottom: 6px; }
-  #carup-choice .cu-cars button, #carup-choice .cu-cars b { font-size: calc(var(--tx) - 1px); } #carup-choice .cu-cars .lock, #carup .cu-tabs .lock { opacity: .7; }
+  #carup-choice .cu-cars button, #carup-choice .cu-cars b { font-size: calc(var(--tx) - 1px); } #carup-choice .cu-cars .lock { opacity: .7; }
   #carup-choice .cu-card > button { min-height: var(--hit); height: auto; font-size: calc(var(--tx) + .5px); }
   #carup-choice .cu-card > .cu-text { position: absolute; right: 6px; top: 6px; width: 48px; height: 48px; font-size: 0; } #carup-choice .cu-text::before { content: ''; position: absolute; inset: 15px; background: linear-gradient(45deg, #0000 calc(50% - 1.1px), var(--qh-c) calc(50% - .9px) calc(50% + .9px), #0000 calc(50% + 1.1px)), linear-gradient(-45deg, #0000 calc(50% - 1.1px), var(--qh-c) calc(50% - .9px) calc(50% + .9px), #0000 calc(50% + 1.1px)); }
-  #carup .cu-panel { scrollbar-width: none; overscroll-behavior: contain; padding-bottom: calc(14px + var(--sa-b)); } #carup .cu-back { min-height: 44px; margin: 0; padding-right: 14px; font-size: calc(var(--tx) - 1px); }
-  #carup .cu-ride, #carup .cu-row2 button { height: auto; min-height: 44px; font-size: calc(var(--tx) - 1px); }
-  #carup .cu-go { position: sticky; bottom: 0; min-height: 52px; justify-content: center; box-shadow: 0 0 0 8px #1b162b, 0 40px 0 8px #1b162b !important; } #carup .cu-tabs button { min-width: 44px; } #carup .cu-go:disabled { opacity: 1; background: #58505f; color: var(--qh-c2); } /* 비치면 밑의 글과 겹쳐 보여서 */
 }
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) {
   html.quiet-m:not(#q) {
@@ -171,10 +168,6 @@ html.quiet-m:not(#q) {
     #carup-choice { align-items: stretch; justify-content: flex-end; background: linear-gradient(90deg, #120e2000 40%, #120e2080); }
     #carup-choice .cu-card { width: calc(min(400px, 62vw) + var(--sa-r)); max-width: none; max-height: none; flex-flow: row wrap; align-content: safe center; gap: 7px 10px; padding: calc(8px + var(--sa-t)) calc(16px + var(--sa-r)) calc(8px + var(--sa-b)) 16px; border-radius: 0; animation-name: qmSide; }
     #carup-choice .cu-card > :is(h2, p, .cu-cars) { flex: 0 0 100%; box-sizing: border-box; } #carup-choice .cu-cars { gap: 6px; } #carup-choice .cu-cars button { height: 46px; gap: 0; } #carup-choice p.cu-dim { margin-bottom: 0; } #carup-choice .cu-card > button { flex: 1; } #carup-choice .cu-card > .cu-text { top: var(--sa-t); right: calc(4px + var(--sa-r)); height: 44px; }
-    #carup .cu-top { left: calc(var(--sa-l) + 18px); top: calc(var(--sa-t) + 12px); } #carup h1 { font-size: 20px; } #carup .cu-res { gap: 12px; margin-top: 4px; font-size: 13.5px; }
-    #carup .cu-panel { width: calc(min(390px, 56vw) + var(--sa-r)); padding: calc(4px + var(--sa-t)) calc(16px + var(--sa-r)) calc(8px + var(--sa-b)) 56px; } #carup h2 { display: none; }
-    #carup .cu-tabs { min-height: 46px; } #carup .cu-tabs button { min-width: 44px; min-height: 44px; padding: 3px 0 5px; gap: 0; font-size: 12.5px; } #carup .cu-tabs button b { font-size: 13px; }
-    #carup .cu-body p, #carup .cu-row { font-size: 13.5px; } #carup .cu-lv { font-size: 16px; } #carup :is(.cu-lv small, .cu-body p small, .cu-body p.cu-how, .cu-prob small, .cu-pity, .cu-log, .cu-go small) { font-size: 12.5px; } #carup .cu-sec { padding: 9px 0; gap: 4px; } #carup .cu-prob b { font-size: 24px; } #carup .cu-go { margin: 10px 0 8px; padding: 6px 0; min-height: 46px; font-size: 15.5px; }
     #carup .cu-impact { top: calc(var(--sa-t) + 58px); min-width: 0; padding: 8px 40px; } #carup .cu-impact b { font-size: 32px; } #carup .cu-impact span { font-size: 14px; } #carup .cu-roll { bottom: calc(var(--sa-b) + 46px); width: min(420px, 60vw); padding: 7px 10px; } #carup .cu-roll span { padding: 5px 0; font-size: 14px; } #carup .cu-roll small { margin-top: 4px; font-size: 12px; } #carup .cu-strip { bottom: calc(var(--sa-b) + 16px); font-size: 14px; } #carup .cu-strip i { width: 140px; } #carup .cu-strip em { font-size: 13px; }
     #vpick { bottom: calc(var(--sa-b) + 10px); gap: 4px; } #vpick button { min-height: 66px; padding: 5px 4px; } #vpick button .sw { width: 38px; height: 38px; }
   }

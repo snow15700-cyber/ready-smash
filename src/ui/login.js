@@ -13,9 +13,9 @@ import { CM_COURSE_NAME } from '../games/commute/rules.js';
 import { iconize } from '../emojiIcons.js';
 import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
-import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 import { newsCard, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
 import { cmLinkDue, openCmLink } from './cmLink.js';
+import { createUpdWin, updWinTop } from './updWin.js'; // 업데이트 내역 창 모양 (design.md 5장)
 import { news3Card, news3Auto, news3Unseen, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
 import { countUp } from '../util.js';
 
@@ -185,11 +185,7 @@ export function refreshUpdDot() { // 안 본 업데이트 글이 있거나 대�
   loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE) && (FRESH || !news3Unseen())); }).catch(() => {});
 }
 // 🚗 09시 계정 연동 카드: 누르면 연동 창(ui/cmLink.js). 아직 안 한 사람에겐 빨간 점 (commute/move.md 8장)
-const MOVE_CARD = `
-  <section class="upd-xmas-news" id="upd-link">
-    <div><b><span class="nm">09시 계정 연동</span></b><p>옛 09시에서 모은 차, 반려동물, 크레딧을 이 계정으로 가져와요</p></div>
-    <button type="button" data-cm="link">연동하기</button>
-  </section>`;
+const MOVE_CARD = '<button type="button" class="un-link" id="upd-link" data-cm="link"><span class="nm">09시 계정 연동</span></button>';
 const syncUpdDots = () => {
   $('upd-news3')?.classList.toggle('dot', !FRESH && news3Unseen());
   $('upd-link')?.classList.toggle('dot', cmLinkDue());
@@ -198,64 +194,23 @@ addEventListener('news3:seen', () => { refreshUpdDot(); syncUpdDots(); });
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(news3Card() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
-  <section class="upd-day${i === 0 ? ' open' : ''}">
-    <button type="button" class="upd-head" aria-expanded="${i === 0}"><span class="upd-date">${u.date}</span>${i === 0 ? '<span class="upd-new">NEW</span>' : ''}${u.tag ? `<span class="upd-tag">${u.tag}</span>` : ''}<span class="upd-arrow">▾</span></button>
-    <div class="upd-body">
-    ${u.id === '2026-12-15' ? newsCard() : ''}<ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
-    ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
-    </div>
-  </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
-}
-// 날짜별 접기·펴기 (12/13 사용자 요청, 09시 '업데이트 소식'처럼): 처음엔 맨 위(최신)만 펼침 · 하나를 펴면 나머지는 접힘 · 다시 누르면 접힘
-function toggleUpdDay(sec) {
-  const open = !sec.classList.contains('open');
-  for (const d of $('upd-list').querySelectorAll('.upd-day.open')) { d.classList.remove('open'); d.querySelector('.upd-head').setAttribute('aria-expanded', 'false'); }
-  if (open) { sec.classList.add('open'); sec.querySelector('.upd-head').setAttribute('aria-expanded', 'true'); sec.scrollIntoView({ block: 'nearest' }); }
-  syncUpdProg();
+  createUpdWin($('upd-list'), m.UPDATES, { links: news3Card() + MOVE_CARD, extra: (u) => (u.id === '2026-12-15' ? newsCard() : '') });
 }
 $('upd-list').addEventListener('click', (e) => {
   const nw = e.target.closest('[data-news]');
   if (nw) { playUI('click'); closeUpdates(); (nw.dataset.news === '3' ? openNews3 : openNews)(); return; } // ❄️ 대단장 다시 보기
-  const head = e.target.closest('.upd-head');
-  if (head) { playUI('click'); toggleUpdDay(head.parentElement); return; }
-  const b = e.target.closest('[data-cm]');
-  if (!b) return;
+  if (!e.target.closest('[data-cm]')) return;
   playUI('click');
   closeUpdates(); openCmLink();
 });
-let updProgBar = null, updProgRaf = 0;
-function syncUpdProg() {
-  if (!updProgBar) return;
-  const box = $('upd-list');
-  const max = Math.max(0, box.scrollHeight - box.clientHeight);
-  updProgBar.style.transform = `scaleX(${max > 1 ? Math.min(1, Math.max(0, box.scrollTop / max)).toFixed(3) : 0})`;
-}
-function ensureUpdProg() {
-  if (updProgBar) return;
-  const box = $('upd-list');
-  const wrap = document.createElement('div');
-  wrap.className = 'upd-prog';
-  wrap.setAttribute('aria-hidden', 'true');
-  wrap.innerHTML = '<i></i>';
-  box.before(wrap);
-  updProgBar = wrap.firstElementChild;
-  box.addEventListener('scroll', () => {
-    if (updProgRaf) return;
-    updProgRaf = requestAnimationFrame(() => { updProgRaf = 0; syncUpdProg(); });
-  }, { passive: true });
-}
 $('btn-updates').addEventListener('click', async () => {
   playUI('click');
-  ensureUpdProg();
-  $('upd-list').scrollTop = 0;
-  syncUpdProg();
   $('updates').classList.remove('hidden');
   if (!updMod && !updRendered) $('upd-list').innerHTML = '<p class="note">불러오는 중…</p>';
   try {
     const m = await loadUpdates();
     renderUpdates(m);
-    syncUpdProg();
+    updWinTop();
     try { localStorage.setItem(UPD_KEY, m.LATEST_UPDATE); } catch { /* 무시 */ }
     refreshUpdDot(); syncUpdDots();
   } catch {

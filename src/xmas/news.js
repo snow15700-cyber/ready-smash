@@ -62,11 +62,7 @@ const win = createNewsWin({
 
 // 이제 저절로 안 뜸 (12/27, 접속 때는 새해 맞이 대단장 창 하나만)
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
-export const newsCard = () => (SEASON_XMAS ? `
-  <section class="upd-xmas-news">
-    <div><b>❄️ 겨울 맞이 대단장</b><p>크리스마스로 바뀐 ${NEWS.length}가지를 사진과 영상으로 한눈에!</p></div>
-    <button type="button" data-news="1">다시 보기 →</button>
-  </section>` : '');
+export const newsCard = () => (SEASON_XMAS ? '<button type="button" class="un-link" data-news="1"><span class="nm">겨울 맞이 대단장 다시 보기</span></button>' : '');
 
 export const openNews = win.open, close = win.close, newsOpen = win.isOpen;
 openByUrl('xmasnews', win.open);

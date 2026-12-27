@@ -111,10 +111,6 @@ export function news3Auto() { // → 열었나
   return true;
 }
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
-export const news3Card = () => (HOME_OPEN ? `
-  <section class="upd-xmas-news" id="upd-news3">
-    <div><b><span class="nm">새해 맞이 대단장</span></b><p>새 섬부터 자동차 강화까지, 새 소식 ${CARDS.length}가지를 영상으로</p></div>
-    <button type="button" data-news="3">다시 보기 →</button>
-  </section>` : '');
+export const news3Card = () => (HOME_OPEN ? '<button type="button" class="un-link" id="upd-news3" data-news="3"><span class="nm">새해 맞이 대단장 다시 보기</span></button>' : '');
 openByUrl('news3', () => win.open());
 export const news3Debug = { ...win, GO, CARDS };

@@ -71,9 +71,9 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* ì°
 #qh .qh-list i { margin-left: 14px; }
 #qh .qh-list button.red { color: #ff9a86; }
 :is(#qh, #qhm) .qh-dot { position: relative; }
-:is(#qh, #qhm) .qh-dot::after, .upd-xmas-news.dot .nm::after { content: ''; position: absolute; right: -11px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, #ffd48a); box-shadow: 0 0 8px 2px var(--dot, #ffd48a); animation: qhDot 2.2s ease-in-out infinite; }
+:is(#qh, #qhm) .qh-dot::after, .un-link.dot .nm::after { content: ''; position: absolute; right: -11px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, #ffd48a); box-shadow: 0 0 8px 2px var(--dot, #ffd48a); animation: qhDot 2.2s ease-in-out infinite; }
 :is(#qh, #qhm) .qh-dot.red, #upd-link, #qh .qh-bars.red, #qhm .qh-act .red { --dot: #ff6a55; }
-.upd-xmas-news .nm { position: relative; }
+.un-link .nm { position: relative; }
 @keyframes qhDot { 50% { opacity: .45; } }
 #qh .qh-list button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
 #qh .qh-list button.gold { color: var(--qh-gold); }
