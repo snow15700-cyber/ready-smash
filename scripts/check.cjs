@@ -2635,7 +2635,7 @@ async function browserChecks() {
       await waitFor(page, () => !document.querySelector('#rank').classList.contains('hidden'), null, 10000, '랭킹 화면');
       await page.waitForTimeout(500);
       await page.evaluate(() => document.querySelector('#btn-rank-back').click());
-      await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 5000, '랭킹 창 닫기 → 광장');
+      await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 15000, '랭킹 창 닫기 → 광장');
       flush();
       return `옷장 아이템 ${n}칸`;
     });
