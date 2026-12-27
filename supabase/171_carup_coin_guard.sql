@@ -1,14 +1,11 @@
 -- 171 🚗 강화 보호권 → 코인 보호 (docs/dev/carup.md 5-8, 12/27 사용자 확정)
 --  · 보호권·5번마다 1장·하루 3장 사기를 없애고, 5강부터 한 번 누를 때마다 코인을 내면 실패해도 단계가 그대로.
---    값(지금 단계): 5강 500 · 6강 600 · 7강 700 · 8강 800 · 9강 900 · 10강 1000 · 11강 1100 · 12강 1200 · 하루 12번까지 (성공해도 냄)
+--    값(지금 단계): 5강 500 · 6강 600 · 7강 700 · 8강 800 · 9강 900 · 10강 1000 · 11강 1100 · 12강 1200 · 횟수 제한 없음 (성공해도 냄)
 --  · 가진 보호권은 1장에 200코인으로 바꿔 줌 (여러 번 실행해도 한 번만: 바꾼 뒤엔 0장)
 --  · pingpong_carup_enhance에 p_price(화면에 보인 값) 칸이 늘어남. 옛 화면(값을 안 보냄)에서 보호를 켜면 코인을 안 쓰고 거절.
 --  · 확률·부품·찌그러짐·업적은 그대로. 157·158 뒤에 실행 (155·157·158을 다시 실행하면 171도 다시).
 --  · ⚠️ main의 옛 강화 창에서는 보호를 못 쓰게 되므로, 새 화면이 main에 올라갈 때 같이 실행.
 --  · 확인: 마지막 줄 done = 'ok 171'
-
-alter table public.pingpong_carup_wallet add column if not exists protect_day date;
-alter table public.pingpong_carup_wallet add column if not exists protect_used int not null default 0;
 
 create or replace function public.pingpong__carup_state_json(p_player uuid) returns json
 language plpgsql stable security definer set search_path = public, extensions as $$
@@ -82,9 +79,7 @@ begin
       'ticket_bought', 3,
       'ticket_max', 3,
       'ticket_prices', json_build_array(200, 300, 500),
-      'protect_costs', json_build_array(500, 600, 700, 800, 900, 1000, 1100, 1200),   -- 171: 5강 … 12강에서 한 번 보호하는 값
-      'protect_used', case when w.protect_day = today then coalesce(w.protect_used, 0) else 0 end,
-      'protect_max', 12
+      'protect_costs', json_build_array(500, 600, 700, 800, 900, 1000, 1100, 1200)   -- 171: 5강 … 12강에서 한 번 보호하는 값
     ),
     'cars', v_cars,
     'top3', pingpong__carup_top3_json(),
@@ -115,8 +110,6 @@ declare
   v_recovered boolean;
   v_parts int;
   v_cost int := 0;   -- 171: 이번 보호 값
-  v_used int := 0;   -- 171: 오늘 보호한 번수
-  today date := (now() at time zone 'Asia/Seoul')::date;
   v_notify_ok boolean;
   v_notify_fail boolean;
   v_fresh text[]; -- 157: 새로 깬 업적
@@ -146,13 +139,11 @@ begin
   if v_use and c.lv < 5 then
     return json_build_object('status', 'bad_protect');
   end if;
-  v_used := case when w.protect_day = today then w.protect_used else 0 end;
   if v_use then
     if p_price is null then return json_build_object('status', 'no_ticket', 'tickets', 0); end if;   -- 옛 화면: 모르는 사이에 코인이 나가지 않게
     v_cost := (array[500, 600, 700, 800, 900, 1000, 1100, 1200])[c.lv - 4];
     if p_price <> v_cost then return json_build_object('status', 'price', 'price', v_cost); end if;   -- 화면에 보인 값과 다르면 안 함
     if pingpong__shop_closed() then return json_build_object('status', 'shop_closed'); end if;
-    if v_used >= 12 then return json_build_object('status', 'protect_limit', 'max', 12); end if;
   end if;
   if w.parts < 5 then
     return json_build_object('status', 'no_parts', 'need', 5, 'parts', w.parts);
@@ -214,8 +205,6 @@ begin
   end if;
   update pingpong_carup_wallet
      set parts = v_parts,
-         protect_day = case when v_use then today else protect_day end,
-         protect_used = case when v_use then v_used + 1 else protect_used end,
          updated_at = now()
    where player_id = pl.id;
 

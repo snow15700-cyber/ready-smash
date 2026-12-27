@@ -22,9 +22,9 @@ function groups(odd) {
 
 // 코인 보호: 지금 단계에서 드는 값·할 수 있는지 (carup.md 5-8). 값은 서버가 준 것 (없으면 = 서버가 아직 옛 버전)
 export function guardOf(w, lv, coins) {
-  const cost = w?.protect_costs?.[lv - PROTECT_MIN_LV] || 0, left = Math.max(0, (w?.protect_max || 0) - (w?.protect_used || 0));
-  const why = lv < PROTECT_MIN_LV ? `${PROTECT_MIN_LV}강부터 할 수 있어요` : !cost ? '아직 준비 중이에요' : !left ? '오늘은 다 썼어요' : coins < cost ? `코인이 모자라요 (${fmt(cost)}코인 필요)` : '';
-  return { cost, left, why, can: !why };
+  const cost = w?.protect_costs?.[lv - PROTECT_MIN_LV] || 0;
+  const why = lv < PROTECT_MIN_LV ? `${PROTECT_MIN_LV}강부터 할 수 있어요` : !cost ? '아직 준비 중이에요' : coins < cost ? `코인이 모자라요 (${fmt(cost)}코인 필요)` : '';
+  return { cost, why, can: !why };
 }
 
 // ── 고르는 창: 내 차 고르기(타고 다닐 차 = 전시대에 서는 차) + [차 강화하기] / [섬 드라이브](새 광장 섬만, on.ride) / [겨울 마을 출발]
@@ -93,7 +93,7 @@ export function createPanel(on) {
           <p>09시 보너스 ${b1 === b0 ? `<b>+${b0}%</b>` : `+${b0}% → <b class="gold">+${b1}%</b>`}</p>
           ${c.dented ? '<p class="bad">찌그러졌어요. 다음 강화에 성공하면 말끔해져요.</p>' : dent ? '<p class="bad cu-warn">빨간 칸까지 떨어지면 찌그러져요.</p>' : prot ? `<p class="blue cu-warn">실패해도 ${lv}강 그대로예요.</p>` : ''}
           ${s.ride === s.car ? '' : `<button type="button" class="cu-rim cu-ride" data-do="ride"${s.busy ? ' disabled' : ''}>이 차를 내 차로</button>`}</div>
-        ${next ? `<div class="cu-act"><div class="cu-tick"><button type="button" class="cu-check${prot ? ' on' : ''}" aria-pressed="${prot}" data-do="guard"${!g.can || s.busy ? ' disabled' : ''}><i></i><span><b>코인으로 보호${g.cost ? ` · ${fmt(g.cost)}코인` : ''}</b><small>${g.why || `실패해도 안 떨어져요 · 오늘 ${g.left}번 남음`}</small></span></button></div>
+        ${next ? `<div class="cu-act"><div class="cu-tick"><button type="button" class="cu-check${prot ? ' on' : ''}" aria-pressed="${prot}" data-do="guard"${!g.can || s.busy ? ' disabled' : ''}><i></i><span><b>코인으로 보호${g.cost ? ` · ${fmt(g.cost)}코인` : ''}</b><small>${g.why || '실패해도 안 떨어져요'}</small></span></button></div>
           <button type="button" class="cu-main cu-go" data-do="go"${s.busy || poor ? ' disabled' : ''}>${s.busy ? '강화 준비 중…' : poor ? `부품이 모자라요 (${w.part_cost || PART_COST}개 필요)` : `${next}강 도전하기<small>부품 ${w.part_cost || PART_COST}개${prot ? ` · ${fmt(g.cost)}코인` : ''} 사용</small>`}</button></div>` : ''}
         <div class="cu-side"><p>09시에서는 다른 게임보다 부품이 <b class="gold">50%</b> 더 모여요.</p><p class="cu-dim">오늘 모은 부품 ${fmt(w.day_parts)}/${fmt(w.day_parts_max)}</p>
           <div class="cu-log">${(s.data.recent || []).slice(0, 3).map((r) => `<div><span>${SHORT_NAME[r.car_id] || ''} ${r.protected ? `${r.from_lv}강` : `${r.from_lv} → ${r.to_lv}강`}</span><span class="${r.ok ? 'gold' : r.protected ? 'blue' : 'bad'}">${r.ok ? (r.recovered ? '성공 · 복구' : '성공') : r.protected ? '코인 보호' : r.became_dented ? '찌그러짐' : '실패'}</span></div>`).join('')}</div></div>

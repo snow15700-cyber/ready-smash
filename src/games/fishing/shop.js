@@ -155,7 +155,7 @@ function bagFish(bag) {
 let lastSelId = null, lastShopCoins = null, lastShopNick = '';
 function render() {
   const ms = marketNow(), mv = marketView(ms), cur = mv.cur, bag = account.loggedIn ? account.fishBag || [] : [], n = bagCount(bag);
-  const fd = account.fishDay, left = fd ? Math.max(0, fd.cap - fd.coins) : Infinity, dis = busy ? 'disabled' : '';
+  const fd = account.fishDay, dis = busy ? 'disabled' : '';
   const headSmall = el.querySelector('h3 small');
   if (account.loggedIn) {
     const curCoins = account.player?.coins ?? 0, curNick = account.nick || '';
@@ -173,7 +173,7 @@ function render() {
   } else { headSmall.textContent = ''; headSmall.dataset.bag = ''; lastShopCoins = null; lastShopNick = ''; }
   el.querySelector('.when').innerHTML = `📈 ${periodLabel(cur.p)} 쉬는 시간 시세 · 다음 <b>${nextLabel(ms)}</b>`;
   el.querySelector('.news').innerHTML = cur.news ? `📰 ${cur.news.text}` : ''; // 13-1 ④ 소식
-  el.querySelector('.day').innerHTML = fd ? `오늘 판 코인 <b>${fd.coins}</b> / ${fd.cap}` : '';
+  el.querySelector('.day').innerHTML = fd ? `오늘 판 코인 <b>${fd.coins}</b>` : '';
 
   // 종류: 내 가방 물고기(평소보다 비싼 순) → 다른 물고기 시세(🔥 대박 → 일반 → 희귀 → 전설)
   const mineIds = [...new Set(bag.filter((b) => b.n > 0).map((b) => b.id))].filter((id) => cur.list[id] != null).sort((a, b) => mv.pct(b) - mv.pct(a) || order(a) - order(b));
@@ -201,24 +201,24 @@ function render() {
     const { fish, unk } = bagFish(bag.filter((b) => b.id === id));
     fish.sort((a, b) => priceOf(b.id, ms, b.q) - priceOf(a.id, ms, a.q) || b.cm - a.cm);
     const hot = s === 'hi' ? ' hot' : '', total = cnt(id);
-    const plan = sellPlan(bag.filter((b) => b.id === id).map((b) => [b.id, b.n, b.q]), ms, left);
+    const plan = sellPlan(bag.filter((b) => b.id === id).map((b) => [b.id, b.n, b.q]), ms);
     const stAttr = () => (animOne ? ` style="--i:${Math.min(oIdx++, 11)}"` : '');
     const stCls = animOne ? ' stagger-in' : '';
     ones.innerHTML = `<div class="hd"><span>🎒 내 ${name(id)} ${total}마리 · 길이마다 따로</span><span>⭐ 별이 많을수록 비싸요</span></div>`
       + fish.map((f) => { const t = tierOf(f.id, f.cm);
         return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}" type="button" data-one="${f.i}" ${dis}>팔기</button></div>`; }).join('')
       + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>1마리 팔기</button></div>`).join('')
-      + (total > 1 ? `<button class="kind" type="button" data-sell="${id}" ${dis || (left <= 0 ? 'disabled' : '')}>${name(id)} ${total}마리 모두 팔기 · 🪙 약 ${plan.coins}${plan.kept ? ` (${plan.kept}마리는 내일)` : ''}</button>` : '');
+      + (total > 1 ? `<button class="kind" type="button" data-sell="${id}" ${dis}>${name(id)} ${total}마리 모두 팔기 · 🪙 약 ${plan.coins}</button>` : '');
   }
 
-  // 🍣 모두 팔기 (하루 한도 안에서 비싼 것부터, market.js sellPlan = 서버)
-  const all = el.querySelector('.all'), plan = sellPlan(bag.map((b) => [b.id, b.n, b.q]), ms, left);
-  all.dataset.sell = ''; all.disabled = busy || !n || left <= 0;
-  all.textContent = !n ? '🍣 모두 팔기' : left <= 0 ? '🍣 오늘은 다 팔았어요' : `🍣 모두 팔기 · 🪙 약 ${plan.coins}${plan.kept ? ` (${plan.kept}마리는 내일)` : ''}`;
+  // 🍣 모두 팔기 (비싼 것부터, market.js sellPlan = 서버)
+  const all = el.querySelector('.all'), plan = sellPlan(bag.map((b) => [b.id, b.n, b.q]), ms);
+  all.dataset.sell = ''; all.disabled = busy || !n;
+  all.textContent = !n ? '🍣 모두 팔기' : `🍣 모두 팔기 · 🪙 약 ${plan.coins}`;
   el.querySelector('.say').textContent = bossLine;
   selMine = mine.has(selId);
 }
-const failLine = (st) => (st === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 한도)' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
+const failLine = (st) => (st === 'capped' ? '그 물고기는 지금 못 사요 😅' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
 const foodTxt = (r) => (r.food_coins ? `(${FOOD_LABEL[r.food] || '간식'} +${r.food_coins}) ` : ''); // 49 🐟 붕어빵·🥫 캔 효과
 function afterSold(r) {
   playUI('coin'); // 🪙 띠링
