@@ -103,9 +103,11 @@ canvas.addEventListener('wheel', (e) => {
   camDist = Math.max(2.6, Math.min(14, camDist + e.deltaY * 0.004));
 }, { passive: true });
 
+const skyColor = new THREE.Color('#8ec5f8');
 function setDayNight(night) {
-  scene.background.set(night ? '#12182b' : '#8ec5f8');
-  scene.fog.color.set(night ? '#12182b' : '#8ec5f8');
+  skyColor.set(night ? '#12182b' : '#8ec5f8');
+  if (scene.background?.isColor) scene.background.copy(skyColor);
+  scene.fog.color.copy(skyColor);
   hemi.intensity = night ? 0.45 : 0.92;
   sun.intensity = night ? 0.55 : 1.15;
   ground.material.color.set(night ? '#3d4458' : '#c7b89c');
@@ -126,6 +128,7 @@ function totalDur() {
 function restart() {
   if (activeMyth) { activeMyth.clear(); activeMyth = null; }
   if (afterglow) { afterglow.clear(); afterglow = null; }
+  scene.background = skyColor;
   hero.group.position.set(0, 0, 0);
   hero.group.rotation.set(0, 0, 0);
   const extras = syncExtras();
@@ -137,6 +140,7 @@ function restart() {
   activeMyth = playMythEmote(currentId, {
     char: hero,
     scene,
+    camera,
     mode,
     nick: nickEl.value.trim() || '스매시왕',
     extras,
@@ -269,7 +273,7 @@ function loop(now) {
   timeTxtEl.textContent = `${simT.toFixed(1)}s`;
   phaseEl.textContent = phaseLabel(simT);
 
-  let fx = { flash: 0, invert: false, shake: 0, dim: 0 };
+  let fx = { flash: 0, invert: false, shake: 0, dim: 0, bgActive: false };
   if (activeMyth) {
     if (simT <= activeMyth.dur) {
       fx = activeMyth.tick(simT);
@@ -278,6 +282,8 @@ function loop(now) {
       activeMyth = null;
     }
   }
+  ground.visible = !fx.bgActive;
+  guide.visible = !fx.bgActive;
 
   // 광장 10초 여운 데모: 10.6초 이후 원형으로 천천히 걸으며 발자국 흔적 시연
   if (mode === 'plaza' && simT > MYTH_DUR.plaza && afterglow) {
