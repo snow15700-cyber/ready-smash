@@ -21,10 +21,10 @@ export const CARUP_LEVELS = [
   { lv: 7, tier: 'silver', label: '눈보라', desc: '출발하고 급하게 꺾을 때 눈가루가 확 일어남', when: '달릴 때' },
   { lv: 8, tier: 'gold', label: '경주차 차체 + 뒷날개', desc: '넓은 바퀴 집·새 휠·뒷날개, 차마다 다른 경주 장비', when: '늘' },
   { lv: 9, tier: 'gold', label: '부스터 불꽃', desc: '배기구에서 희고 푸른 불꽃이 주황으로 길게 뻗고 불티가 튐', when: '부스터' },
-  { lv: 10, tier: 'gold', label: '하이드로 점프', desc: '제자리 폴짝 점프 + 착지 링', when: '점프' },
-  { lv: 11, tier: 'platinum', label: '진주 흰 차체 + 위로 열리는 문', desc: '흰 차체에 가는 색 줄·빛나는 살 휠·위로 열리는 문', when: '늘·문 열기' },
+  { lv: 10, tier: 'gold', label: '하이드로 점프', desc: '떠올라 한 바퀴 돌고, 내려앉으면 눈이 둥글게 터짐', when: '점프' },
+  { lv: 11, tier: 'platinum', label: '진주 흰 차체 + 위로 열리는 문', desc: '흰 차체에 가는 색 줄·빛나는 살 휠·불이 켜지며 위로 열리는 문', when: '늘·문 열기' },
   { lv: 12, tier: 'platinum', label: '빛 꼬리 + 빛나는 휠', desc: '뒷등 빛이 달린 길을 따라 휘고, 빨리 달리면 휠 빛이 둥글게 이어짐', when: '달릴 때' },
-  { lv: 13, tier: 'platinum', label: '부스터 변신 + 전용 등장', desc: '옆 날개 펼침·온몸 빛·파란 불꽃·하늘 빛기둥 등장', when: '부스터·등장' },
+  { lv: 13, tier: 'platinum', label: '부스터 변신 + 전용 등장', desc: '옆구리에서 얇은 날개가 펼쳐짐·파란 불꽃·눈바람이 걷히며 등장', when: '부스터·등장' },
 ];
 
 export const MAX_LEVEL = 13;

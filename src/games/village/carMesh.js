@@ -127,7 +127,7 @@ export function rideCar(id, lk = 0, ren = null, fx = undefined) { // fx = 견주
   const X = P ? extras(P, g, tilt, wheels) : null, dim = !!P?.dented; if (dim) lc.setXYZ(1, 0, 0, 0); // 찌그러짐 = 한쪽 전조등이 나감
   let S = SEAT[model], low = null, isLow = false, room = null, inn = false, nightK = 0, T = 0, J = -1, side = 1; const mid = (box3.min.y + box3.max.y) / 2; // room = 1인칭에서 보는 차 안
   if (P && !S.open) { const R = new THREE.Raycaster(new THREE.Vector3(S.x, 9, S.z), new THREE.Vector3(0, -1, 0)), h = R.intersectObjects(shell, false)[0]; if (h && h.point.y < S.roof) S = { ...S, roof: h.point.y - 0.03 }; } // 날렵해진 지붕 밑으로 머리
-  // 🛹 새 점프 (bigFx.js 시안): 뜨면 바퀴가 아래로 처지고, 닿으면 차체가 눌렸다 출렁이며 자리 잡음
+  // 🛹 새 점프 (carup.md 3-3): 뜨면 바퀴가 아래로 처지고, 닿으면 차체가 눌렸다 출렁이며 자리 잡음
   let sy = 0, sv = 0, droop = 0; const wy = wheels.map((w) => w.m.position.y);
   function spring(dt, fly) {
     for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) { const d = Math.min(left, 1 / 120); sv += (-230 * sy - 13 * sv) * d; sy += sv * d; } if (Math.abs(sy) < 5e-4 && Math.abs(sv) < 5e-3) sy = sv = 0;

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const ask = new URLSearchParams(globalThis.location?.search || '').get('carfx');
-export const FX_NEW = ask === '0' ? 0 : ask === '3' ? 3 : 2; // 2 = 기본(4·6·7·9·12강, 12/27 사용자 확정) · ?carfx=3 = 10·11·13강 시안까지(사용자가 고르기 전, bigFx.js) · ?carfx=0 = 예전 모습
+export const FX_NEW = ask === '0' ? 0 : ask === '2' ? 2 : 3; // 3 = 기본(4~13강 모두, 12/27 사용자 확정) · 내 화면에서 견주기용: ?carfx=2 = 10·11·13강만 예전 · ?carfx=0 = 모두 예전
 // 차마다 은은하게 도는 빛 색 (차 색, 타임 컨트롤러는 옆줄의 하늘색)
 export const GLOW = { roadster: 0xff8a3d, suv: 0x4d9bff, light: 0x35d98f, drift: 0xa66bff, time: 0x3fd8f0 };
 

@@ -1,4 +1,4 @@
-// ❄️ 10·11·13강 효과 시안 (docs/dev/carup.md 3-3 ③, 주소 ?carfx=3) — 13강 얇은 날개 · 등장 때 차를 감싸는 눈바람 · 11강 문 불빛
+// ❄️ 10·11·13강 효과 (docs/dev/carup.md 3-3) — 13강 얇은 날개 · 등장 때 차를 감싸는 눈바람 · 11강 문 불빛
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OUT, SNOW, shader } from './driveFx.js';
@@ -7,7 +7,7 @@ import { OUT, SNOW, shader } from './driveFx.js';
 // 단면: [앞뒤 0~1, 두께, 검은 아랫면인가]
 const FOIL = [[0, 0, 0], [0.05, 0.42, 0], [0.2, 0.62, 0], [0.5, 0.5, 0], [0.94, 0.12, 0], [0.94, 0.12, 1], [0.94, -0.06, 1], [0.5, -0.3, 1], [0.2, -0.36, 1], [0.05, -0.28, 1], [0, 0, 1]];
 const bladeAt = (B, u) => { const t = Math.max(0, (u - 0.68) / 0.32), chord = B.chord * (1 - 0.58 * u) * (1 - 0.45 * t * t); return { x: B.L * (u - 0.1 * t * t), y: 0.05 * u * B.L + B.lift * t * t, z: -B.chord * 0.42 + B.sweep * u ** 1.25, c: chord, h: B.thick * (1 - 0.72 * u) }; };
-export function bladeGeo(B, sd, hex) {
+export function bladeGeo(B, sd, hex, split = false) { // split = [겉, 빛나는 뒷선, 틈] 따로 (전시대 차는 재질을 나눠 씀)
   const N = 16, make = (pts, color, surf) => {
     const pos = [], col = [], srf = [], idx = [], M = pts(0).length;
     for (let i = 0; i <= N; i++) pts(i / N).forEach(([x, y, z], j) => { pos.push(x * sd, y, z); const q = color(j, i / N); col.push(q.r, q.g, q.b); srf.push(...surf(j)); });
@@ -18,6 +18,7 @@ export function bladeGeo(B, sd, hex) {
   const skin = make((u) => { const s = bladeAt(B, u); return FOIL.map(([k, y]) => [s.x, s.y + y * s.h, s.z + k * s.c]); }, (j, u) => (FOIL[j][2] ? carbon : u > 0.74 ? tip : top), (j) => (FOIL[j][2] ? [0.5, 0.2, 0] : [0.26, 0.2, 0]));
   const edge = make((u) => { const s = bladeAt(B, u), z = s.z + s.c * 0.94, w = 0.05 * (1 - 0.35 * u); return [[s.x, s.y + 0.24 * s.h, z], [s.x, s.y + 0.05 * s.h, z + w], [s.x, s.y - 0.2 * s.h, z], [s.x, s.y + 0.24 * s.h, z]]; }, () => glow, () => [1, 0, 1]); // 뒷선 빛
   const gap = make((u) => { const s = bladeAt(B, 0.06 + u * 0.8), z = s.z + s.c * 0.68, y = s.y + s.h * 0.4; return [[s.x, y, z], [s.x, y + 0.006, z + 0.02], [s.x, y - 0.03 * s.h, z + 0.04]]; }, () => carbon, () => [0.6, 0, 0]); // 움직이는 판의 틈
+  if (split) return [skin, edge, gap];
   const g = mergeGeometries([skin, edge, gap]); for (const q of [skin, edge, gap]) q.dispose(); return g;
 }
 export const bladeTip = (B, sd) => { const s = bladeAt(B, 1); return new THREE.Vector3(s.x * sd, s.y, s.z + s.c); };

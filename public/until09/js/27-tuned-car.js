@@ -102,7 +102,7 @@ const TunedCar = (() => {
     function tick(dt) {
         if (!live) return; const L = live; L.t += dt; const k = L.t / UP, r = Math.max(0, (k - 0.18) / 0.82);
         if (k >= 1.25) { stop(); return; }
-        L.w += ((L.t < 1.35 ? 1 : 0) - L.w) * (1 - Math.exp(-dt * 8)); L.wings.forEach(m => { m.scale.x = Math.max(0.001, L.w); }); if (L.strips) L.strips.visible = L.w > 0.25;
+        L.w += ((L.t < 1.35 ? 1 : 0) - L.w) * (1 - Math.exp(-dt * 8)); L.wings.forEach(m => { m.scale.x = Math.max(0.001, L.w); m.rotation.y = -Math.sign(m.position.x) * 1.4 * (1 - L.w); }); if (L.strips) L.strips.visible = L.w > 0.25;
         show.beam.material.uniforms.a.value = Math.max(0, (k < 0.25 ? k / 0.25 : 1 - ss((k - 0.25) / 0.75)) * 0.75); show.ring.scale.setScalar(0.7 + r * 2.8); show.ring.material.opacity = r > 0 ? Math.max(0, 1 - r) * 0.9 : 0;
     }
 

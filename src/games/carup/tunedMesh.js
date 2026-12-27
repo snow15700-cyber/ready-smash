@@ -33,7 +33,7 @@ export function tunedParts(id, lk, fx = FX_NEW) {
   const inverse = (o) => o.matrixWorld.clone().invert(), at = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
   const wheels = T.wheels.map((w) => ({ geo: join(under(w.g, inverse(w.g))), p: at(w.g), front: w.g.position.z < 0 }));
   const doors = T.doors.map(({ piv, sd }) => ({ geo: join(under(piv, inverse(piv))), p: at(piv), sd }));
-  const wings = T.wings.map(({ g }) => { g.scale.x = 1; g.updateMatrixWorld(true); return { geo: join(under(g, inverse(g), true)), p: at(g) }; });
+  const wings = T.wings.map(({ g }) => { g.scale.x = 1; g.rotation.y = 0; g.updateMatrixWorld(true); return { geo: join(under(g, inverse(g), true)), p: at(g) }; });
   const strips = join(T.strips.map((o) => { own.add(o); return bake(o, I); }));
   const neon = T.neon.map((o) => { own.add(o); return { geo: o.geometry.clone().applyMatrix4(o.matrixWorld), map: o.material.map, color: o.material.color.clone(), spill: fx }; });
   // 빛 꼬리: 줄 2~4개를 한 덩어리로 (색 = 꼭짓점)

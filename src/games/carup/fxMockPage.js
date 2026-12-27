@@ -1,4 +1,4 @@
-// ❄️ 달릴 때 효과 '지금 vs 바꾼 것' (/carfx-mock.html, docs/dev/carup.md 3-3) — 진짜 겨울 마을 길을 진짜 게임 코드로 같은 순간에 달림. 게임과 연결 없음
+// ❄️ 달릴 때 효과 '예전 vs 지금 게임' (/carfx-mock.html, docs/dev/carup.md 3-3) — 진짜 겨울 마을 길을 진짜 게임 코드로 같은 순간에 달림. 게임과 연결 없음
 //  주소: ?lv=4|6|7|9|10|11|12|13 · &car=roadster|suv|light|drift|time · &time=day|dusk|night · &view=back|side|front · &slow=1 · &d=1(찌그러짐) · &shot=1(단추 숨김)
 import * as THREE from 'three';
 import { buildWinterVillage, snowfall } from '../village/build.js';
@@ -20,9 +20,9 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, 0.3, 9
 const CYC = 11.5, SPD = (t) => (st.lv === 11 ? 0 : t < 0.9 ? 0 : t < 3 ? ((t - 0.9) / 2.1) * 8.6 : t < 9.3 ? 8.6 : t < 10.9 ? 8.6 * (1 - (t - 9.3) / 1.6) : 0), LEN = (() => { let s = 0; for (let t = 0; t < CYC; t += 0.005) s += SPD(t) * 0.005; return s; })();
 let world = null, sides = [], clock = 0, dist = 0, v0 = 0; const R0 = RING_R + 1.35, at = (s, w) => { const a = 0.35 + s / R0, r = R0 - 1.35 + 1.35 * Math.cos(w); return [r * Math.sin(a), -r * Math.cos(a)]; }; // w = 좌우로 흔드는 위상
 const wave = (t) => (t < 4.4 ? 0 : t < 8.6 ? ((t - 4.4) / 4.2) * Math.PI * 4 : 0);
-function make() { // 양쪽에 같은 차 한 대씩 (0 = 지금, 1 = 바꾼 것)
+function make() { // 양쪽에 같은 차 한 대씩 (0 = 예전, 1 = 지금 게임)
   for (const s of sides) { s.fx.dispose(); s.car.dispose(); s.root.removeFromParent(); }
-  const S3 = [10, 11, 13].includes(st.lv); $('ta').textContent = S3 ? '지금' : '예전'; $('tb').textContent = S3 ? '바꾼 것' : '지금 게임'; // 10·11·13강 = 고르는 중, 나머지 = 이미 적용
+  const S3 = [10, 11, 13].includes(st.lv); $('ta').textContent = '예전'; $('tb').textContent = '지금 게임';
   sides = (S3 ? [2, 3] : [0, 2]).map((fx) => { const root = new THREE.Group(); scene.add(root); const car = rideCar(st.car, lookCode(st.lv, st.d), ren, fx); root.add(car.g); return { root, car, fx: createCarFx(root, fx), P: createPose() }; }); prev = null;
 }
 let prev = null, yaw = 0, turn = 0; const C = new THREE.Vector3(), L = new THREE.Vector3(), nk = () => (sky.kind === 'night' ? 1 : sky.kind === 'dusk' ? 0.55 : 0);

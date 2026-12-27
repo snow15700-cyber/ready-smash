@@ -11,6 +11,7 @@ import { buildRealRoadster } from './realRoadster.js';
 import { buildRealClosed } from './realClosed.js';
 import { realWheel } from './realWheel.js';
 import { sheet } from './bodyLoft.js';
+import { bladeGeo, bladesOf } from './bigFx.js';
 import { FX_NEW, GLOW, createDriveFx, createFlame, rimAt, rimGlow, spillGeo, spillMat, spillTex } from './driveFx.js';
 import { buildSculptedDrift, buildSculptedTime } from './driftTimeBodies.js';
 
@@ -658,12 +659,13 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
   let arrivalGroup = null;
   if (lv >= 13) {
     const wingBodyMat = mat(new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, metalness: 0.3, roughness: 0.2, clearcoat: 0.9 }));
-    const glowCyanMat = basicMat(0x4bf3ff);
-    const glowAccentMat = basicMat(meta.color);
+    const N3 = fx >= 3, glowCyanMat = basicMat(N3 ? GLOW[carId] ?? meta.color : 0x4bf3ff);
+    const glowAccentMat = basicMat(meta.color), bladeMat = N3 && stdMat(0xffffff, { vertexColors: true, metalness: 0.2, roughness: 0.3 }), gapMat = N3 && basicMat(0x15181d);
     for (const sd of [-1, 1]) {
       const wg = new THREE.Group();
       wg.position.set(sd * (A.bw / 2 + 0.04), A.sideWing.y, A.sideWing.z);
-      if (thin) { // 얇게 휜 날개: 뿌리는 넓고 끝은 좁게 뒤로 젖혀짐
+      if (N3) for (const B of bladesOf(A)) bladeGeo(B, sd, GLOW[carId] ?? meta.color, true).forEach((q, i) => { if (i) q.deleteAttribute('color'); addPart(wg, q, [bladeMat, glowCyanMat, gapMat][i], -sd * 0.16, B.dy, B.dz, i === 0); }); // 마을 차와 같은 날개 (bigFx.js)
+      else if (thin) { // 얇게 휜 날개: 뿌리는 넓고 끝은 좁게 뒤로 젖혀짐
         const n = A.sideWing.span, zf = (u) => -0.32 + 0.3 * u, zb = (u) => 0.3 + 0.1 * u, yy = (u, k) => 0.16 * u * u + 0.02 * k, at = (u, v, k) => new THREE.Vector3(sd * n * u, yy(u, k) + k * 0.05 * (1 - 0.6 * u) * Math.sin(Math.PI * Math.sqrt(v)), zf(u) + (zb(u) - zf(u)) * v);
         for (const k of [1, -1]) addPart(wg, sheet(k * sd > 0 ? (u, v) => at(1 - u, v, k * 0.5) : (u, v) => at(u, v, k * 0.5), 10, 10), wingBodyMat);
         for (const [f, m, w] of [[zf, glowCyanMat, 0.022], [zb, glowAccentMat, 0.016]]) addPart(wg, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.35, 0.7, 1].map((u) => new THREE.Vector3(sd * n * u, yy(u, 0), f(u)))), 12, w, 5), m, 0, 0, 0, false);
@@ -936,7 +938,8 @@ export function buildTunedCar(carId = 'roadster', { level = 1, dented = false, r
     const transforming = lv >= 13 && (boost || (arrivalT >= 0 && arrivalT < 1.35));
     const targetWing = transforming ? 1 : 0;
     wingAmt += (targetWing - wingAmt) * (1 - Math.exp(-dt * 8));
-    for (const { g } of transformWings) {
+    for (const { g, sd } of transformWings) {
+      if (fx >= 3) g.rotation.y = -sd * 1.4 * (1 - wingAmt); // 옆구리를 따라 접혀 있다 펼쳐짐
       g.visible = wingAmt > 0.02;
       g.scale.x = Math.max(0.001, wingAmt);
     }
