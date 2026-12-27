@@ -229,10 +229,12 @@ function showFrame(nowMs, dt, me) {
 
 // ── 강화 창 카메라 (전시대 기준 자리, 시안과 같은 구도: 차는 화면 왼쪽·창은 오른쪽)
 const WIDE = { pos: [-2.4, 5.66, 15.2], target: [2.8, 1.0, -3.4] }, TALL = { pos: [0, 7.4, 17.5], target: [0, -2.4, 0] };
-const baseCam = () => (world.camera.aspect < 1 ? TALL : WIDE);
+const upY = (tall) => (tall ? -2.6 : innerHeight < 560 ? -4 : -2); // 강화 창은 아래에 글이 있어 그만큼 아래를 봄 → 차가 위로
+let lift = 0; // 0 = 고르는 창·연출 중 · 1 = 강화 창
+const baseCam = () => { const tall = world.camera.aspect < 1.1, B = tall ? TALL : WIDE, [x, y, z] = B.target; return { pos: B.pos, target: [x, y + upY(tall) * ss(lift), z] }; };
 const vA = V(), vB = V();
 function camFrame(dt, playing) {
-  const s = P.shot; if (!s) return; s.t = Math.min(1, s.t + dt / 1.0); const cam = world.camera, C = P.cam, B = baseCam(), e = ss(s.t);
+  const s = P.shot; if (!s) return; s.t = Math.min(1, s.t + dt / 1.0); lift = Math.max(0, Math.min(1, lift + (open === 'up' && !playing ? dt : -dt) / 0.6)); const cam = world.camera, C = P.cam, B = baseCam(), e = ss(s.t);
   if (!playing) { C.position.set(...B.pos); C.lookAt(...B.target); }
   P.root.localToWorld(vA.copy(C.position)); C.getWorldDirection(vB).multiplyScalar(16).add(C.position); P.root.localToWorld(vB);
   P.look ||= V(); cam.position.lerpVectors(s.pos, vA, e); P.look.lerpVectors(s.look, vB, e); cam.lookAt(P.look);

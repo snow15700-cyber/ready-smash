@@ -21,28 +21,3 @@ export function teaserLines(now = teaserNow()) {
   const h = Math.floor(min / 60), m = min % 60;
   return ['오늘 오전 9시!', h ? `${h}시간 ${m}분 남았어요` : `${m}분 남았어요`];
 }
-
-// 📢 업데이트 창 맨 위 예고 카드 (ui/login.js renderUpdates)
-const SIL = import.meta.glob('./teaser/*.webp', { eager: true, query: '?no-inline', import: 'default' });
-const sil = (id) => SIL[`./teaser/${id}.webp`] || '';
-export function teaserCard() {
-  if (!XMAS_TEASER) return '';
-  const [big] = teaserLines();
-  const items = ['head_xmas_antler', 'body_xmas_tree', 'paddle_xmas_cane', 'table_xmas_sled']
-    .map((id) => `<span class="xt-sil"><img src="${sil(id)}" alt="" /><i>?</i></span>`).join('');
-  return `
-  <section class="upd-xmas-teaser">
-    <div class="xt-head"><b>🎄 연말 업데이트 예고</b><span class="xt-dday">${big}</span></div>
-    <p class="xt-when">12월 14일(월) 오전 9시에 광장이 겨울 옷을 입어요!</p>
-    <ul>
-      <li>🎄 광장 한가운데 커다란 트리 · 소원을 적어 걸 수 있어요</li>
-      <li>🎁 크리스마스 한정 뽑기 · 이런 그림자들이…?</li>
-    </ul>
-    <div class="xt-sils">${items}</div>
-    <ul>
-      <li>🚗 09시 출근길에 새 탈것이…?</li>
-      <li>🎁 매일 하나씩 열어 보는 선물 상자</li>
-      <li>❄️ 그리고 몇 가지 더! 분수 위 선물 상자를 눌러 보세요</li>
-    </ul>
-  </section>`;
-}

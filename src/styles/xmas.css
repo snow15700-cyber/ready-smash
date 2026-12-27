@@ -360,7 +360,6 @@ html.xmas-theme .gx .gacha-desc em,
 html.xmas-theme .gx .coins-got b {
   color: var(--x-cream);
 }
-html.xmas-theme .gx .upd-big li,
 html.xmas-theme .gx .gacha-desc,
 html.xmas-theme .gx .rank-list li,
 html.xmas-theme .gx .t-now,
@@ -368,11 +367,6 @@ html.xmas-theme .gx .t-list .ach {
   background: rgba(12, 44, 85, .34);
   border-color: var(--x-cream-line-s);
 }
-html.xmas-theme .gx .upd-new {
-  background: var(--x-red);
-  color: var(--x-ink);
-}
-html.xmas-theme .gx .upd-tag,
 html.xmas-theme .tu-tabs button {
   background: rgba(12, 44, 85, .55);
   color: var(--x-cream);
