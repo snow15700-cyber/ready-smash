@@ -13,6 +13,7 @@ import { hud } from './hud.js';
 
 const ACTIONS = [
   { id: 'plaza', label: '광장으로 돌아가기', kw: 'plaza home 로비 광장 닫기', run: () => closeWindow() },
+  { id: 'map', label: '지도 (M)', kw: 'map 지도 이동 걸어가기', run: () => import('../games/map/plazaMap.js').then((m) => m.openPlazaMap()) },
   { id: 'closet', label: '꾸미기 · 옷장', kw: 'dress closet shop 옷장 꾸미기', run: () => openDress('closet') },
   { id: 'gacha', label: '뽑기방', kw: 'gacha draw 뽑기 가챠', run: () => openDress('gacha') },
   { id: 'title', label: '칭호 · 업적', kw: 'title ach 칭호 업적', run: () => openDress('title') },
@@ -24,7 +25,7 @@ const ACTIONS = [
   { id: 'howto', label: '튜토리얼 · 도움말', kw: 'help tutorial guide 튜토리얼 도움말', run: () => document.getElementById('btn-howto')?.click() },
   { id: 'feedback', label: '건의 · 버그 제보', kw: 'feedback bug report 건의 버그 제보 신고 문의 오류', run: () => import('./feedback.js').then((m) => m.openFeedback('빠른 이동')) },
   { id: 'updates', label: '업데이트 내역', kw: 'news update 업데이트 소식', run: () => document.getElementById('btn-updates')?.click() },
-  { id: 'sound', label: '소리 크기 전환 (M)', kw: 'sound mute audio volume 소리 음소거', run: () => { setVolLevel(volLevel() + 1); const L = VOL_LEVELS[volLevel()]; hud.toast(`${L.icon} ${L.label}`, 1200); } },
+  { id: 'sound', label: '소리 크기 전환', kw: 'sound mute audio volume 소리 음소거', run: () => { setVolLevel(volLevel() + 1); const L = VOL_LEVELS[volLevel()]; hud.toast(`${L.icon} ${L.label}`, 1200); } },
 ];
 
 const css = `

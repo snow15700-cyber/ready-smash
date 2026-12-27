@@ -13,6 +13,7 @@ import { plazaPlace } from './placeNames.js';
 import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { stepsNow, stepsAct } from './firstSteps.js';
+import { openPlazaMap } from '../games/map/plazaMap.js';
 import { noIcon } from './nearPin.js';
 import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
 
@@ -132,6 +133,7 @@ const MENU = {
   mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); dispatchEvent(new Event('hud:settings')); },
   ...Object.fromEntries(['my', 'info', 'acct'].map((k) => [k, () => { playUI('click'); openPage(k); }])),
   back: () => { playUI('click'); openPage(up(page)); },
+  map: () => { openPage(''); openPlazaMap(); },
   news: go('btn-updates'), help: go('btn-howto'), install: go('pz-install'), full: go('pz-full'), login: go('btn-logout'),
   feedback: () => { playUI('click'); openPage(''); import('./feedback.js').then((m) => m.openFeedback(inside ? '집 안' : village ? '겨울 마을' : '광장')); },
   sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
@@ -164,6 +166,7 @@ const PAGES = {
     const c = cover(), list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
     const canOut = village && c.classList.contains('can-out') && (!c.classList.contains('walk') || c.classList.contains('in-store'));
     if (!account.loggedIn && !village) list.push(item('login', '로그인', '', 'gold'));
+    if (!inside) list.push(item('map', '지도', QUIET_M ? '' : 'M'));
     if (village) {
       list.push(item('plaza', inside ? leaveTxt('.hm-exit') : '광장으로'));
       if (canOut) list.push(item('house', inside || c.classList.contains('in-store') ? '마을로' : '집으로'));
