@@ -23,7 +23,8 @@ const isPC = () => {
 };
 
 let state = 'narrow';               // narrow · wide · closing
-let glareT = -1, closeTimer = null;
+let glareT = -1, closeTimer = null, openTimer = 0;
+const SHARP = Math.min(1, Math.max(0.4, +new URLSearchParams(location.search).get('sharp') || 1));   // 시험용: ?sharp=0.8 = 넓은 화면만 덜 선명하게
 const glare = document.createElement('div');
 glare.id = 'gaidenGlare';
 glare.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;display:none;' +
@@ -38,7 +39,7 @@ function setGlare(o) {
 /* 넓은 그림판 자리 잡기 (창 크기가 바뀌어도 다시 부름) */
 function layout() {
     const r = container.getBoundingClientRect(), W = document.documentElement.clientWidth, H = r.height;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, hiMode ? 1.25 : 1));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, hiMode ? 1.25 : 1) * SHARP);
     renderer.setSize(W, H);
     const c = renderer.domElement;
     c.style.position = 'fixed'; c.style.left = '0px'; c.style.top = r.top + 'px';
@@ -54,11 +55,14 @@ function open() {
     c.style.transition = `clip-path ${OPEN_MS}ms cubic-bezier(.2,.8,.2,1), filter 0.35s ease`;
     c.style.clipPath = 'inset(0 0px 0 0px)';
     state = 'wide';
+    openTimer = setTimeout(() => { if (state === 'wide') { c.style.transition = ''; c.style.clipPath = ''; } }, OPEN_MS + 60);   // 다 열렸으면 자르기를 끔 (매 프레임 한 번 더 칠하지 않게)
 }
 function close(now) {
     const c = renderer.domElement;
+    clearTimeout(openTimer);
     if (state === 'wide' && !now) {
         const side = (document.documentElement.clientWidth - container.clientWidth) / 2;
+        c.style.clipPath = 'inset(0 0px 0 0px)'; void c.offsetWidth;
         c.style.transition = 'clip-path 500ms ease, filter 0.35s ease';
         c.style.clipPath = `inset(0 ${side}px 0 ${side}px)`;
         state = 'closing';

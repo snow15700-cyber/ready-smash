@@ -172,6 +172,20 @@ const fogCol = new THREE.Color(), fogNF = { near: 60, far: 430 };
 function buildScenes() {
     SCENES = { city: buildGaidenScene('city', city) };
     ['tunnel', 'bridge', 'downtown'].forEach(k => { SCENES[k] = buildGaidenScene(k, city); city.root.add(SCENES[k].root); });
+    mergeCity();
+}
+/* 그리기 횟수 줄이기 (12/27 렉): 모양·움직임·보이는 때는 그대로, 같은 재질끼리 한 번에 그림 (06b-merge.js) */
+let batches = [];
+function mergeCity() {
+    if (!window.MergeKit) return;
+    MergeKit.group(city.laneGroup);   // 차선 점선 324조각 → 9번
+    const span = NEON_KIT.SPAN;
+    Object.values(SCENES).forEach(S => {
+        S.items.filter(o => o.userData.alone).forEach(o => MergeKit.group(o));   // 주탑·표지판 다리: 그 물체 안에서만
+        const list = S.items.filter(o => !o.userData.alone);
+        batches.push(MergeKit.scrollBatch(list, S === SCENES.city ? city.deco : S.root, span));
+    });
+    batches.push(MergeKit.scrollBatch(city.roadList, city.root, span));
 }
 function tickScenes(dist, beat) {
     if (!SCENES) return;
@@ -180,6 +194,7 @@ function tickScenes(dist, beat) {
         S.update(dist, city.pulse, energySm, beat);
         S.items.forEach(o => { o.visible = sceneAtBeat(beat + (-o.position.z) * bpm) === k; });
     });
+    batches.forEach(b => b.sync());
     // 먼 시내 불빛(다리): 지평선 쪽이 다리일 때 서서히
     const B = SCENES.bridge;
     farK += ((sceneAtBeat(beat + 420 * bpm) === 'bridge' ? 1 : 0) - farK) * 0.03;
@@ -325,8 +340,7 @@ function bikeMats() {
     return fxMats;
 }
 function makeBike() {
-    const v = buildGaidenVehicle('bike', { colors: 'neon' });
-    highlightVehicle(v, { floor: false });                     // 테두리만 (바닥 빛은 아래에서 크게)
+    const v = gaidenVehicle('bike', { floor: false });         // 테두리만 (바닥 빛은 아래에서 크게)
     const inner = v.mesh, outer = new THREE.Group(), FM = bikeMats();
     inner.scale.setScalar(BIKE_SCALE);                          // A 1.6배
     outer.add(inner); outer.userData.gaidenOwn = true;
@@ -351,19 +365,17 @@ function makeBike() {
 // 사라질 때 이 차만의 모양 조각 정리 (재질은 같이 쓰므로 그대로 · 빛 번짐 스프라이트는 공용 조각이라 건너뜀)
 const _removeCar = removeCar;
 removeCar = function (mesh) {
-    if (mesh && mesh.userData.gaidenOwn) mesh.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+    if (mesh && mesh.userData.gaidenOwn) mesh.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
     return _removeCar(mesh);
 };
 
 function vehicleCars(kind) {
     if (kind === 'bike') return makeBike();
     if (kind === 'bus') {
-        const v = buildGaidenVehicle(kind, { colors: 'neon' });
-        highlightVehicle(v);                                     // B 테두리 + 바닥 빛 (사용자 확정 12/6)
-        return v;
+        return gaidenVehicle(kind);                              // B 테두리 + 바닥 빛 (사용자 확정 12/6)
     }
     const t = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
-    const c = createCarMesh(t.model, Math.random() * 0xffffff);
+    const c = createEnemyCar(t.model, Math.random() * 0xffffff);
     return { mesh: c.mesh, width: c.width, length: c.length };
 }
 const reserved = (lane, B, w) => RES.some(r => r.lane === lane && Math.abs(r.b - B) < w);
@@ -374,6 +386,7 @@ function addEnemy(kind, lane, B) {
     const v = vehicleCars(kind);
     const e = { meshGroup: v.mesh, width: v.width, length: v.length, passed: false, kind, speed: roadSpeed - APPROACH, v, arr: BEAT0 + B * SPB, beat: B };
     v.mesh.position.set(laneCenters[lane], 0, -APPROACH * (e.arr - songPos) - APPROACH * curDt);   // 이 뒤 원래 코드가 이만큼 옮김
+    curveScene(v.mesh);   // 굽은 길을 나오자마자 붙임 (나중에 붙이면 그래픽 준비를 두 번 함)
     scene.add(v.mesh);
     if (kind === 'bus') e.noJump = true;
     enemies.push(e);
@@ -517,6 +530,21 @@ function tickBikes() {
         fx.trail.geometry.attributes.position.needsUpdate = true;
     });
 }
+
+/* ---- 출발 전에 미리 준비 (12/27 렉): 버스·오토바이·차·입자를 한 번 만들어 두면 달리는 중 처음 나올 때 안 멈칫함 ---- */
+const _prewarm = prewarmFx;
+let warmed = false;
+prewarmFx = function () {
+    if (!isG() || warmed) return _prewarm();
+    warmed = true;
+    const tmp = [gaidenVehicle('bus').mesh, makeBike().mesh, ...BASE_CARS.map(c => createEnemyCar(c.model, 0xffffff).mesh)];
+    tmp.forEach(m => { m.position.set(0, 0, 2000); scene.add(m); });
+    if (hiMode && !fxRoot) makeNeonFx();
+    if (!wheelTrails) { wheelTrails = makeWheelTrails(); wheelTrails.visible = false; }
+    curveScene(scene);
+    _prewarm();
+    tmp.forEach(m => removeCar(m));
+};
 
 /* ---- 음악: 무한모드 60초에 1.1배 빨라지는 것 막기 (박자가 어긋나니까) ---- */
 setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };

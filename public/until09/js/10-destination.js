@@ -496,7 +496,7 @@ function spawnTriple() {
     const step = gapT * roadSpeed;   // 세 대 모두 같은 속도(speed 0)로 와서 오는 동안 시간차가 그대로 유지됨
     lanes.forEach((l, i) => {
         const eType = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
-        const eCar = createCarMesh(eType.model, Math.random() * 0xffffff);
+        const eCar = createEnemyCar(eType.model, Math.random() * 0xffffff);
         eCar.mesh.position.set(laneCenters[l], 0, -200 - i * step);
         scene.add(eCar.mesh);
         enemies.push({ meshGroup: eCar.mesh, width: eCar.width, length: eCar.length, speed: 0, passed: false, kind: 'triple' });
@@ -517,7 +517,7 @@ function spawnEnemies(dt) {
 
         for(let i=0; i<numCars; i++) {
             let eType = BASE_CARS[Math.floor(Math.random()*BASE_CARS.length)];
-            let eCar = createCarMesh(eType.model, Math.random() * 0xffffff);
+            let eCar = createEnemyCar(eType.model, Math.random() * 0xffffff);
             eCar.mesh.position.set(laneCenters[available[i]], 0, -200 - (Math.random()*50));
             scene.add(eCar.mesh);
             enemies.push({ meshGroup: eCar.mesh, width: eCar.width, length: eCar.length, speed: (Math.random()*30) - 15, passed: false, kind: numCars === 2 ? 'pair' : 'single' });
