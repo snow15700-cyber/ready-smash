@@ -1816,3 +1816,49 @@ export function playEmoteSfx(kind) {
     tick(out, t, 320, 0.8, 0.3, 0.025, 'lowpass');
   }
 }
+
+// 🔴 신화급 감정표현 효과음 (docs/dev/emotes-myth.md). 스매시 컷신·마무리 합성음 재료 재사용
+export function playMythEmoteSfx(kind, cue) {
+  if (!ctx) return;
+  const t = at();
+  const out = chain(t, null, 0.65);
+  out.gain.value = 0.72;
+  if (kind === 'samurai') {
+    if (cue === 'stage') { // 예고·전개: 바람 + 칼 스릉 + 낮은 북
+      hiss(out, t, 1.8, { f: 420, f2: 880, q: 1.1, amp: 0.14, a: 0.25 });
+      mode(out, t + 0.15, 92, 0.32, 0.55, 0.3);
+      mode(out, t + 0.15, 138, 0.16, 0.65);
+      swell(out, t + 0.3, 1800, 0.32, { type: 'sine', amp: 0.045, a: 0.06, f2: 3200 });
+    } else if (cue === 'build') { // 달아오름: 바람 고조 + 눈 번뜩 '칭' + 북 2연타
+      hiss(out, t, 1.5, { f: 650, f2: 1450, q: 1.3, amp: 0.18, a: 0.35 });
+      mode(out, t + 0.1, 4186, 0.12, 0.45); mode(out, t + 0.1, 6272, 0.06, 0.35); // 눈 번뜩
+      mode(out, t + 0.4, 96, 0.26, 0.42, 0.35);
+      mode(out, t + 1.1, 108, 0.32, 0.45, 0.35);
+    } else if (cue === 'leaf') { // 잎이 땅에 톡
+      tick(out, t, 1400, 2.2, 0.14, 0.02);
+    } else if (cue === 'slash') { // 절정: 붓터치 3연베기 '슉·슉·슉 + 칭!'
+      [0, 0.14, 0.28].forEach((d, i) => {
+        const w = t + d;
+        burst(out, w, { type: 'bandpass', f: 2200 + i * 520, f2: 8200, q: 1.15, amp: 0.52, a: 0.003, d: 0.09, sweep: 0.08 });
+        mode(out, w + 0.01, 3520 + i * 420, 0.12, 0.36);
+      });
+      mode(out, t + 0.32, 64, 0.55, 0.28, 0.4); // 낙관 쾅
+    } else if (cue === 'slide') { // 납도 스르륵
+      swell(out, t, 320, 0.65, { type: 'triangle', amp: 0.05, a: 0.12, f2: 680 });
+    } else if (cue === 'click') { // 납도 '찰칵!' + 묵직한 쿵
+      tick(out, t, 3100, 4, 0.55, 0.01);
+      tick(out, t + 0.035, 1850, 4, 0.35, 0.01);
+      mode(out, t, 58, 0.65, 0.28, 0.42);
+      mode(out, t + 0.02, 2637, 0.15, 0.65);
+    } else if (cue === 'extrasHit') { // 조연 지연 베기 + 털썩
+      [0, 0.07, 0.14].forEach((d, i) => {
+        burst(out, t + d, { type: 'bandpass', f: 2600 + i * 400, f2: 7500, q: 1.2, amp: 0.28, a: 0.003, d: 0.06, sweep: 0.06 });
+      });
+      mode(out, t + 0.36, 62, 0.52, 0.14, 0.5); // 단체 털썩
+      tick(out, t + 0.36, 300, 0.9, 0.28, 0.025, 'lowpass');
+    } else if (cue === 'fold') { // 접힘 슈욱
+      hiss(out, t, 0.45, { f: 1800, f2: 360, q: 1.0, amp: 0.14, a: 0.04 });
+    }
+  }
+}
+
