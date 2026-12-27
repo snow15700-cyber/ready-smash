@@ -89,6 +89,12 @@ html.lite-glass #cat-pop { backdrop-filter: none; -webkit-backdrop-filter: none;
 `;
 document.head.appendChild(css);
 
+// ⌨️ E로 고양이 보기 (ui/plazaNearE.js): p에서 r(m) 안의 가장 가까운 광장 고양이 { d, go } 또는 null (데리고 다니는 고양이는 늘 옆에 있으니 뺌)
+export function petAt(p, r) {
+  let best = null, bd = r;
+  for (const c of cats || []) { const q = c.g.position, d = Math.hypot(q.x - p[0], q.z - p[1]); if (c.g.visible && d < bd) { bd = d; best = c; } }
+  return best && { d: bd, go: () => openPop(best) };
+}
 function openPop(c) {
   closePop();
   meow(c.id); // 누르면 '냥?'

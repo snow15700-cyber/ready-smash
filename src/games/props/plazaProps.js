@@ -116,6 +116,12 @@ function sitAt(i) {
     send();
   });
 }
+// ⌨️ E로 앉기 (ui/plazaNearE.js): p에서 r(m) 안의 가장 가까운 빈자리 { d, go } 또는 null
+export function seatAt(p, r) {
+  let best = null, bd = r;
+  SEATS.forEach((S, i) => { const d = Math.hypot(S.stand[0] - p[0], S.stand[1] - p[1]); if (d < bd && !seatTaken(i)) { bd = d; best = i; } });
+  return best == null ? null : { d: bd, go: () => sitAt(best) };
+}
 function standUp() {
   if (me.s == null) return;
   me.s = null;
@@ -280,10 +286,11 @@ function pillFrame(on) {
   pillEl.innerHTML = `<img src="${icons[f.id]}" alt="">${foodSummary(f.id)} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 // 판매창 앞에 서는 곳 (탁자와 트럭 사이는 좁아서 운전석 쪽 끝)
-const TRUCK_FRONT = toWorld(T, 1.05, 1.95);
+export const TRUCK_FRONT = toWorld(T, 1.05, 1.95);
 
 // ── 🥤 자판기 ──
-const V = SPOTS.vending, VEND_FRONT = toWorld(V, -0.12, 1.25);
+const V = SPOTS.vending;
+export const VEND_FRONT = toWorld(V, -0.12, 1.25);
 const VEND_CAN = (() => { const [x, z] = toWorld(V, VEND_OUT[0], 0.5); return new THREE.Vector3(x, VEND_OUT[1] - 0.12, z); })();
 function useVending() {
   if (!account.loggedIn) { hud.toast(`🔒 로그인하면 뽑을 수 있어요 (🥫 ${FOOD_FX.can.price}코인 · 5분 동안 ${foodSummary('can')})`, 2400); return; }
@@ -423,6 +430,7 @@ registerAddon({
   key: 'pr', // 광장 상태 칸 (⚠️ 바꾸지 않기) — { h: [음식, 받은 시각 ms, 무늬], s: 앉은 자리 번호 }
   state: myState,
   clean,
+  seated: () => me.s != null,
   face: (p) => (p.pr?.s != null ? SEATS[p.pr.s].yaw : null),
   // 😀 감정표현 못 함 (emotes.md): 음식을 들었거나 앉아 있으면. p = 다른 사람(없으면 나)
   noEmote: (p) => { const v = p ? p.pr : me; return v?.h ? '음식을 들고 있으면 감정표현을 할 수 없어요' : v?.s != null ? '앉아 있을 때는 감정표현을 할 수 없어요' : null; },

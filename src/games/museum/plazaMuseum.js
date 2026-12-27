@@ -81,7 +81,7 @@ registerAddon({
   key: 'mz', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 역사관 안에 있음
   state: () => (view ? 1 : null), clean: (x) => (x === 1 ? 1 : null), away: (p) => p.mz === 1, whoRow: (p) => (p.mz === 1 ? { where: '역사관 구경 중' } : null),
   spots: { museum: () => { load().catch(() => {}); plazaApi.walkNear(FRONT, enter); } },
-  takesOver: () => !!cut, noWalk: () => !!cut,
+  nearE: () => near, takesOver: () => !!cut, noWalk: () => !!cut,
   yieldTo: shut, frame, hidden: () => { offPin(); if (cut) shut(); },
 });
 export const museumDebug = { enter, shut, FRONT, get view() { return view; }, get cut() { return cut; } };

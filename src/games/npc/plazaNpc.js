@@ -91,6 +91,7 @@ function hidden() { nearId = ''; pin?.classList.remove('on'); if (partyOn() || h
 
 registerAddon({
   id: 'npc',
+  nearE: () => !!nearId,
   takesOver: () => !!here() || partyOn(), noWalk: () => !!T.bookNow(),
   camera: () => { if (partyOn()) return partyCam(); const S = SPOT[here()?.id]; return S ? { pos: S.cam[0], look: S.cam[1], dur: 0.6 } : null; },
   yieldTo: quit, // ⚡ 이야기 중에 빠른 매치가 잡힘

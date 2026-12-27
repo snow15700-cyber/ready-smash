@@ -58,7 +58,6 @@ root.innerHTML = `
     <button id="fish-bag" class="hidden" type="button">🎒 가방</button>
     <button id="fish-cats" class="hidden" type="button">🐱</button>
     <button id="fish-snd" class="snd-btn" type="button">🔊</button>
-    <button id="fish-sync" type="button" title="박자 맞추기">🎵</button>
     <button id="fish-dex" type="button">📖 도감</button>
     <button id="fish-stop" type="button">그만하기</button>
   </div>
@@ -67,13 +66,13 @@ root.innerHTML = `
 paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const QH = QUIET; // 🌙 조용한 모양 (design.md 4-3장): 이모지 없이 글자만
 if (QH || QUIET_M) $('fish-start').textContent = '바다를 누르면 낚시해요'; // 광장 선착장에 뜨는 글
-if (QH) { $('fish-cats').textContent = '고양이'; $('fish-sync').textContent = '박자 맞추기'; $('fish-dex').textContent = '도감'; }
+if (QH) { $('fish-cats').textContent = '고양이'; $('fish-dex').textContent = '도감'; }
 if (QUIET_M) { // 📱 (quiet-mobile.md 8장, 모양 styles/quietMobileFish.css): 왼쪽 위 그만하기 · 오른쪽 위 소리 · 나머지는 아래 한 줄. 단추는 그대로, 자리만 옮김
   root.append($('fish-stop'), $('fish-snd'));
   root.insertAdjacentHTML('beforeend', '<div class="fm-dim"></div>');
-  $('fish-bar').prepend($('fish-say')); $('fish-bar').append($('fish-cats'), $('fish-sync'));
+  $('fish-bar').prepend($('fish-say')); $('fish-bar').append($('fish-cats'));
   $('fish-stop').innerHTML = '<svg width="11" height="20" viewBox="0 0 11 20" aria-hidden="true"><path d="M10 1L1.5 10L10 19" fill="none" stroke="currentColor" stroke-width="2"/></svg>그만하기';
-  for (const [id, k, t] of [['fish-say', 'chat', '채팅'], ['fish-bag', 'bag', '가방'], ['fish-dex', 'dex', '도감'], ['fish-cats', 'cat', '고양이'], ['fish-sync', 'beat', '박자']]) $(id).innerHTML = `${qIcon(k, 36)}<em>${t}</em>`;
+  for (const [id, k, t] of [['fish-say', 'chat', '채팅'], ['fish-bag', 'bag', '가방'], ['fish-dex', 'dex', '도감'], ['fish-cats', 'cat', '고양이']]) $(id).innerHTML = `${qIcon(k, 36)}<em>${t}</em>`;
   const dim = root.querySelector('.fm-dim');
   dim.addEventListener('pointerdown', (e) => e.stopPropagation()); dim.addEventListener('click', (e) => { e.stopPropagation(); plazaApi.chat.close(); }); // 채팅 판 바깥 = 닫기만 (던지지 않게)
 }
@@ -111,7 +110,6 @@ const startBtn = $('fish-start');
 $('fish-start').addEventListener('click', (e) => { e.stopPropagation(); start(); });
 $('fish-stop').addEventListener('click', (e) => { e.stopPropagation(); stop(); });
 $('fish-dex').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openDex(); });
-$('fish-sync').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openSyncCal(); }); // 🎵 박자 맞추기 (fishing.md 18장) — 던지기 전·잡은 뒤에 언제든
 // 🎒 가방 (fishing/market.md 7장): 낚시 화면에서는 도매가로만 팔고, 시세로 팔려면 🍣 횟집까지 걸어감. 손님이면 가방을 몰라서 숨김
 let shopMod = null, bagMod = null;
 const saleOpen = () => !!(shopMod?.shopOpen() || bagMod?.bagOpen()); // 횟집·가방 창
@@ -150,7 +148,7 @@ $('fish-cats').addEventListener('click', async (e) => {
   if (F?.busy()) { toastHud.toast('물고기를 다 낚은 뒤에 봐요', 1800); return; }
   (await import('../games/cats/myCats.js')).openMyCats();
 });
-for (const id of ['fish-start', 'fish-say', 'fish-snd', 'fish-stop', 'fish-sync', 'fish-dex', 'fish-bag', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+for (const id of ['fish-start', 'fish-say', 'fish-snd', 'fish-stop', 'fish-dex', 'fish-bag', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
 // ── 시작 · 그만
 // 팔 안쪽 울타리(src/campusPier.js): 내가 낚시하는 동안은 숨김 (카메라·찌를 가리지 않게, 11/28 사용자 요청)
@@ -254,7 +252,7 @@ async function go(plan) {
     if (d < 0.6) { // 이미 그 앞에 서 있음: 그쪽으로 돌아서고 던지는 법을 알려 줌
       goal = null; hideRing();
       if (F.S.mode === 'result') F.toReady();
-      F.turnTo(g.tx, g.tz); F.hint('꾹— 누르고 있다가 떼면 던져요'); return;
+      F.turnTo(g.tx, g.tz); F.hint('꾹 누르고 있다가 떼면 던져요'); return;
     }
     walkOn(); // 낚시 화면 그대로 카메라가 따라감
   } else if (d < 0.6) { plazaApi.walkTo(p, { then: g.fn }); return; } // 이미 그 자리 (앉아 있었으면 일어나기 등은 걷기와 같게)
@@ -315,6 +313,7 @@ function enter() {
 function stop() {
   goal = null; ptr = null; hideRing();
   if (!on) return;
+  mouseOff();
   const wasWalk = walk;
   on = false; walk = false; me.b = null;
   shopMod?.closeShop();
@@ -402,14 +401,58 @@ function onEvent(ev) {
   } else if (ev.k === 'miss' || ev.k === 'ready') { if (me.b) { me.b = null; plazaApi.sendInfo(); } }
 }
 
-// ── 입력 (낚시 중에만): 입질·리듬은 누르는 순간 바로 · 던지기 전·결과 카드·걷는 중에는 꾹 = 힘 모아 던지기, 톡 = 자리 옮기기/걷기, 끌기 = 둘러보기
+// ── 입력 (낚시 중에만): 입질·리듬은 누르는 순간 바로
+//  · 🖱️ PC(12/27 사용자): 왼쪽 = 던지기·챔질·리듬만, 오른쪽을 누른 채 끌기 = 화면 돌리기만 (아래 mouse). 그만하기는 WASD·ESC·단추
+//  · 📱 손가락·펜: 꾹 = 힘 모아 던지기, 톡 = 자리 옮기기/걷기, 끌기 = 둘러보기
 const cv = world.renderer.domElement;
 let ptr = null; // 톡·꾹·끌기 중 무엇인지 보는 중 { id, x, y, x0, y0, moved, hold(기 모으는 중) }
 const winOpen = () => saleOpen() || !!sndBox;
 const idle = () => walk || F.S.mode === 'ready' || F.S.mode === 'result';
-cv.addEventListener('contextmenu', (e) => { if (on) e.preventDefault(); });
+addEventListener('contextmenu', (e) => { if (on && (e.target === cv || performance.now() - lookT < 400)) e.preventDefault(); });
+// 🖱️ 두 단추를 겹쳐 누르면 pointerdown/up은 처음·마지막에만 오고 사이 것은 pointermove로 옴 → e.button(바뀐 단추)·e.buttons(눌린 단추)로 따로 봄
+const L_BTN = 1, R_BTN = 2;
+let mL = null, mR = null, lookT = -9e9; // mL = 왼쪽을 누른 것 { x, y, hold(기 모으는 중), t } · mR = 오른쪽으로 돌리는 중 { x, y } · lookT = 마지막으로 돌린 때
+const canLook = () => idle() || F.S.mode === 'cast' || F.S.mode === 'wait'; // 줄다리기·잡는 장면은 카메라 연출이 있어서 뺌
+function mouse(e) {
+  const down = e.type !== 'pointerup' && e.target === cv && !winOpen();
+  if (mR && !(e.buttons & R_BTN)) { mR = null; F.S.looking = false; lookT = performance.now(); }
+  if (mL && !(e.buttons & L_BTN)) leftUp();
+  if (down && !mR && e.button === 2 && e.buttons & R_BTN) mR = { x: e.clientX, y: e.clientY };
+  if (down && !mL && e.button === 0 && e.buttons & L_BTN) leftDown(e.clientX, e.clientY);
+  if (e.type === 'pointerdown') { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* 시험용 가짜 누름 */ } }
+  if (mR) {
+    F.S.looking = true; lookT = performance.now();
+    if (canLook()) { const inv = camInvert(); F.look((e.clientX - mR.x) * (inv.x ? -1 : 1), (e.clientY - mR.y) * (inv.y ? -1 : 1)); }
+    mR.x = e.clientX; mR.y = e.clientY;
+  } else if (mL) {
+    mL.x = e.clientX; mL.y = e.clientY;
+    if (mL.hold) F.chargeTo(mL.x, mL.y); // 모으는 동안 밀면 그쪽으로
+  } else if (e.type === 'pointermove' && e.target === cv) hover(e.clientX, e.clientY);
+}
+function leftDown(x, y) {
+  mL = { x, y, hold: false, t: 0 };
+  if (!idle()) { F.press({ x, y }); return; }
+  initSound();
+  if (walk) return;
+  if (F.swapPress({ x, y })) return; // 🎒 넣을까요? 단추
+  if (F.canCast() && F.onCard(x, y)) { F.toReady(); return; } // 카드 위 = 카드 닫기
+  if (F.canCast()) mouseHold(mL);
+}
+// 기 모으기 (카메라가 자리 잡는 중이면 끝날 때까지 기다렸다가)
+function mouseHold(m) {
+  if (mL !== m || !on || winOpen()) return;
+  if (camFrom.t < 0.7) { setTimeout(mouseHold, 60, m); return; }
+  if (F.charge(m.x, m.y)) { m.hold = true; m.t = performance.now(); }
+}
+function leftUp() {
+  const m = mL; mL = null;
+  if (m.hold && F.S.charge && performance.now() - m.t < mod.HOLD_MS) { F.cancel(); F.hint('꾹 누르고 있다가 떼면 던져요'); return; } // 톡 눌린 것은 안 던짐
+  F.release();
+}
+function mouseOff() { mL = mR = null; if (F) F.S.looking = false; }
 cv.addEventListener('pointerdown', (e) => {
   if (!on || winOpen()) return;
+  if (e.pointerType === 'mouse') { mouse(e); return; }
   e.preventDefault();
   if (idle()) {
     initSound();
@@ -422,23 +465,24 @@ cv.addEventListener('pointerdown', (e) => {
 });
 addEventListener('pointermove', (e) => {
   if (!on) return;
-  if (!ptr) { if (e.pointerType === 'mouse' && e.target === cv) hover(e.clientX, e.clientY); return; }
-  if (ptr.id !== e.pointerId) return;
+  if (e.pointerType === 'mouse') { mouse(e); return; }
+  if (ptr?.id !== e.pointerId) return;
   if (ptr.hold) { F.chargeTo(e.clientX, e.clientY); return; } // 모으는 동안 밀면 그쪽으로
-  if (Math.hypot(e.clientX - ptr.x0, e.clientY - ptr.y0) > (e.pointerType === 'mouse' ? 6 : 10)) ptr.moved = true;
+  if (Math.hypot(e.clientX - ptr.x0, e.clientY - ptr.y0) > 10) ptr.moved = true;
   if (ptr.moved && idle()) { const inv = camInvert(); F.look((e.clientX - ptr.x) * (inv.x ? -1 : 1), (e.clientY - ptr.y) * (inv.y ? -1 : 1)); }
   ptr.x = e.clientX; ptr.y = e.clientY;
 });
 addEventListener('pointerup', (e) => {
   if (!on) return;
+  if (e.pointerType === 'mouse') { mouse(e); return; }
   const p = ptr;
   if (p && p.id !== e.pointerId) return; // 다른 손가락
   ptr = null;
   F.release();
   if (p && !p.moved && !p.hold && idle()) tap(e.clientX, e.clientY);
 });
-addEventListener('pointercancel', () => { ptr = null; if (on) F.cancel(); });
-addEventListener('blur', () => { ptr = null; if (on) F.cancel(); });
+addEventListener('pointercancel', () => { ptr = null; mouseOff(); if (on) F.cancel(); });
+addEventListener('blur', () => { ptr = null; mouseOff(); if (on) F.cancel(); });
 // 안 움직이고 누르고 있음 → 기 모으기 (카메라가 자리 잡는 중이거나 걸어가는 중이면 끝날 때까지 기다렸다가)
 function holdStart(p) {
   if (ptr !== p || p.moved || !on || winOpen()) return;
@@ -455,12 +499,8 @@ function tap(x, y) {
   if (!h) return; // 하늘
   stop(); plazaApi.view.tap(x, y); // 땅·횟집·고양이 등: 낚시를 그만하고 광장에서 누른 것과 같게
 }
-// 누를 것 위에서는 손가락 커서
-function hover(x, y) {
-  if (!idle() || winOpen()) { cv.style.cursor = ''; return; }
-  const h = plazaApi.view.pick(x, y);
-  cv.style.cursor = h && (!h.ground || seaTap(h.ground)) ? 'pointer' : '';
-}
+// 누르면 닫히는 결과 카드 위에서만 손가락 커서
+function hover(x, y) { cv.style.cursor = !winOpen() && F.S.mode === 'result' && F.onCard(x, y) ? 'pointer' : ''; }
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
 // ⌨️ WASD·방향키 = 그만하고 그대로 걷기 (줄다리기·잡는 중은 무시). capture = 광장 걷기(plazaKeys.js)보다 먼저 받아서 같은 누름으로 바로 걸어가게
