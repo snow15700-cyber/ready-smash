@@ -1859,6 +1859,58 @@ export function playMythEmoteSfx(kind, cue) {
     } else if (cue === 'fold') { // 접힘 슈욱
       hiss(out, t, 0.45, { f: 1800, f2: 360, q: 1.0, amp: 0.14, a: 0.04 });
     }
+  } else if (kind === 'winter') {
+    if (cue === 'stage') { // 예고·빙결: 얼음 쩌저적 + 빙산 가시 빠직 5회
+      hiss(out, t, 1.7, { f: 360, f2: 1350, q: 1.0, amp: 0.13, a: 0.25 });
+      for (let i = 0; i < 6; i++) {
+        const w = t + 0.18 + i * 0.2;
+        tick(out, w, 2500 + i * 260, 3, 0.34, 0.012);
+        mode(out, w, 155 + i * 14, 0.18, 0.07);
+      }
+    } else if (cue === 'build') { // 눈보라 응축: 휘이잉 + 올라가는 얼음 종소리 7음
+      hiss(out, t, 1.55, { f: 800, f2: 2400, q: 1.2, amp: 0.14, a: 0.35 });
+      [1319, 1568, 1760, 2093, 2349, 2637, 3136].forEach((f, i) => mode(out, t + 0.15 + i * 0.18, f, 0.08 + i * 0.01, 0.65));
+      swell(out, t + 0.2, 240, 1.25, { type: 'triangle', amp: 0.06, a: 0.2, f2: 920 });
+    } else if (cue === 'climax') { // 절대영도 폭발 '쨍!!' + 빙결 '꽁!'
+      mode(out, t, 3520, 0.3, 0.65); mode(out, t, 5274, 0.16, 0.52);
+      mode(out, t, 52, 0.78, 0.26, 0.42);
+      burst(out, t, { type: 'highpass', f: 3400, q: 0.7, amp: 0.45, a: 0.002, d: 0.07 });
+      crackle(out, t, 28, 0.35, 3000, 9800, 0.28, 'highpass');
+    } else if (cue === 'shatter') { // 조연 얼음 쩍쩍쩍 → 와장창!
+      [0, 0.14, 0.28].forEach((d, i) => tick(out, t + d, 2900 + i * 380, 3.2, 0.36, 0.012));
+      const w = t + 0.44;
+      burst(out, w, { type: 'highpass', f: 2800, q: 0.65, amp: 0.55, a: 0.002, d: 0.11 });
+      crackle(out, w, 34, 0.42, 2600, 10500, 0.34, 'highpass');
+      mode(out, w, 68, 0.55, 0.18, 0.45);
+    } else if (cue === 'fold') {
+      hiss(out, t, 0.48, { f: 2200, f2: 420, q: 1.0, amp: 0.13, a: 0.05 });
+    }
+  } else if (kind === 'meteor') {
+    if (cue === 'stage') { // 보라 보석 점화 + 지진 저음
+      mode(out, t, 54, 0.65, 0.55, 0.35);
+      swell(out, t + 0.1, 110, 1.35, { type: 'sawtooth', amp: 0.06, a: 0.3, f2: 220 });
+      mode(out, t + 0.15, 1175, 0.12, 0.5);
+    } else if (cue === 'build') { // 보라 에너지 광선 + 행성 균열 우르르
+      swell(out, t, 180, 1.5, { type: 'triangle', amp: 0.1, a: 0.25, f2: 560 });
+      hiss(out, t, 1.5, { f: 180, f2: 520, q: 0.85, amp: 0.32, a: 0.2, type: 'lowpass' });
+      [0.35, 0.78, 1.18].forEach((d, i) => {
+        mode(out, t + d, 68 - i * 6, 0.45, 0.22, 0.45);
+        tick(out, t + d, 1400 + i * 320, 2.2, 0.28, 0.018);
+      });
+    } else if (cue === 'climax') { // 대기권 화염 운석우 + 대폭발 '콰과광!!'
+      hiss(out, t, 0.55, { f: 2600, f2: 320, q: 0.75, amp: 0.38, a: 0.04 });
+      [0.12, 0.28, 0.46].forEach((d, i) => {
+        const w = t + d;
+        mode(out, w, 48 + i * 6, 0.85, 0.34, 0.45);
+        burst(out, w, { type: 'lowpass', f: 980, q: 0.65, amp: 0.62, a: 0.003, d: 0.18 });
+        crackle(out, w + 0.03, 18, 0.28, 1800, 6800, 0.24, 'bandpass');
+      });
+    } else if (cue === 'aftershock') { // 군림 여진
+      mode(out, t, 56, 0.48, 0.4, 0.35);
+      swell(out, t, 220, 0.9, { type: 'sine', amp: 0.06, a: 0.2, f2: 140 });
+    } else if (cue === 'fold') {
+      hiss(out, t, 0.48, { f: 1400, f2: 240, q: 0.9, amp: 0.16, a: 0.04 });
+    }
   }
 }
 
