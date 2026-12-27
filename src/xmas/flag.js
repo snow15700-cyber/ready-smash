@@ -7,7 +7,7 @@
 const Q = new URLSearchParams(location.search);
 
 export const XMAS_OPEN = Date.UTC(2026, 11, 14, 0, 0); // 12/14(월) 09:00 한국 시간
-const XMAS_END = Date.UTC(2026, 11, 31, 15, 0); // 2027/1/1 0시 한국 시간 — 서버 쪽 마지막 날(xmas_end = 2026-12-31)과 같게
+export const XMAS_END = Date.UTC(2026, 11, 31, 15, 0); // 2027/1/1 0시 한국 시간 — 서버 쪽 마지막 날(xmas_end = 2026-12-31)과 같게
 const FAKE = Q.get('teaserAt') ? Date.parse(Q.get('teaserAt') + '+09:00') : NaN;
 const offset = Number.isFinite(FAKE) ? FAKE - Date.now() : 0;
 export const xmasNow = () => Date.now() + offset;

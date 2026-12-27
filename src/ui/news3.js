@@ -4,7 +4,6 @@
 import { createNewsWin, openByUrl } from './newsWin.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { hud } from './hud.js';
-import { koreaDay } from '../missions.js';
 import { HOME_OPEN } from '../games/home/rules.js';
 import { KIM_SPOT, PARKING, PIER } from '../campusLayout.js';
 
@@ -13,7 +12,7 @@ const pics = (id) => ({ pic: `/news3/${id}.webp`, vid: `/news3/${id}.mp4` });
 // 쪽 이름 + 카드 3장씩: [id, 아이콘(사진이 없을 때), 제목, 설명, 바로 가기 글]
 const PAGES = [
   ['새 세상', [
-    ['isle', '🏝️', '광장이 새 섬이 되었어요', '눈 덮인 섬 안으로 잔잔한 바다가 들어와요. 가게와 탁구대, 낚시터가 물가를 따라 모여 있어요. 천천히 한 바퀴 걸어 보세요!', '섬 둘러보기'],
+    ['isle', '🏝️', '광장이 새 섬이 되었어요', '가게와 탁구대, 낚시터가 안쪽 바다를 따라 모여 있어요. 그래픽도 새로 만들어서 빛과 그림자, 눈과 나무까지 더 진짜 같고 보기 좋아졌어요!', '섬 둘러보기'],
     ['drive', '🚗', '섬 드라이브', '내 차로 섬을 한 바퀴! 친구도 태우고, 다리를 건너 겨울 마을까지 가요. 휴대폰은 차가 알아서 돌아요.', '차 타러 가기'],
     ['village', '🏘️', '겨울 마을', '통나무 산장이 모인 눈 마을이에요. 집이 없어도, 손님이어도 놀러 올 수 있어요.', '마을 가기'],
   ]],
@@ -79,22 +78,34 @@ const GO = {
   fish: () => plazaApi.walkNear?.([11, (PIER.z0 + PIER.z1) / 2], () => hud.toast('선착장 도착! 바다를 톡 누르면 낚시해요', 3200)),
 };
 
+// 🏠 내 집·마을에서 누르면: 마을 카드는 그대로, 나머지는 광장으로 나간 뒤 (빈 문서는 새 탭 · 고양이 창은 어디서나)
+const HERE = new Set(['village', 'rink', 'snow', 'door', 'tele', 'cats']);
+const GO_ANY = Object.fromEntries(Object.entries(GO).map(([k, f]) => [k, HERE.has(k) ? f : async () => {
+  if (document.body.classList.contains('home-on')) { await addon('home')?.leave?.(); if (document.body.classList.contains('home-on')) return; }
+  return f();
+}]));
+
 const win = createNewsWin({
-  id: 'news3', label: '새해 맞이 대단장', cards: CARDS, hero: true, onGo: GO, pageNames: PAGES.map(([n]) => n),
+  id: 'news3', label: '새해 맞이 대단장', cards: CARDS, hero: true, onGo: GO_ANY, onSee: markSeen, pageNames: PAGES.map(([n]) => n),
   head: '<span class="xn-name">새해 맞이 대단장</span><b class="xn-title">광장이 통째로 새로워졌어요</b>',
 });
-export const openNews3 = win.open, news3Open = win.isOpen;
-// 접속할 때마다 저절로, 이 브라우저에서 하루(한국 날짜) 5번까지 (12/27 사용자 확정, ui/login.js autoNews) · 다시 보기로 연 것은 안 셈
-const DAY_KEY = 'smash-news3-day', DAY_MAX = 5; // 값 '2026-12-27:3' · 'off' = 자동 점검용(안 뜸)
-export function news3Auto() { // 오늘 더 띄울 수 있으면 한 번 세고 엶 → 열었나
-  if (!HOME_OPEN) return false;
-  try {
-    const v = localStorage.getItem(DAY_KEY) || '', [d, c] = v.split(':'), day = koreaDay();
-    const n = d === day ? +c || 0 : 0;
-    if (v === 'off' || n >= DAY_MAX) return false;
-    localStorage.setItem(DAY_KEY, `${day}:${n + 1}`);
-  } catch { return false; } // 저장이 막힌 브라우저는 셀 수 없으니 안 띄움
-  win.open();
+export const openNews3 = () => win.open(), news3Open = win.isOpen;
+// 접속할 때마다 저절로 (광장·내 집·마을 어디서든, ui/login.js autoNews). 8쪽(카드 24장)을 다 보면 이 브라우저에선 더 안 뜸 (12/27 사용자 확정, 전의 '하루 5번'은 없앰)
+//  중간에 닫으면 다음엔 아직 안 본 첫 쪽부터. 다시 보기로 넘겨 본 쪽도 같이 셈
+const SEEN_KEY = 'smash-news3-seen'; // 본 카드 번호 '0,1,2' · 'all' = 다 봄
+const readSeen = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return 'all'; } }; // 저장이 막힌 브라우저는 기억할 수 없으니 안 띄움
+function markSeen(list) {
+  const v = readSeen();
+  if (v === 'all') return;
+  const s = new Set(v.split(',').filter(Boolean).map(Number));
+  for (const i of list) s.add(i);
+  try { localStorage.setItem(SEEN_KEY, s.size >= CARDS.length ? 'all' : [...s].join(',')); } catch { /* 무시 */ }
+}
+export function news3Auto() { // → 열었나
+  const v = readSeen();
+  if (!HOME_OPEN || v === 'all') return false;
+  const s = new Set(v.split(',').filter(Boolean).map(Number));
+  win.open(CARDS.findIndex((_, i) => !s.has(i)));
   return true;
 }
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
@@ -103,5 +114,5 @@ export const news3Card = () => (HOME_OPEN ? `
     <div><b>새해 맞이 대단장</b><p>새 섬부터 자동차 강화까지, 새 소식 ${CARDS.length}가지를 영상으로</p></div>
     <button type="button" data-news="3">다시 보기 →</button>
   </section>` : '');
-openByUrl('news3', win.open);
+openByUrl('news3', () => win.open());
 export const news3Debug = { ...win, GO, CARDS };

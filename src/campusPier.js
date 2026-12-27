@@ -541,10 +541,10 @@ export function buildPierArea(anim = null) {
     addBox(g, 1.36, 0.05, 0.46, std(0xf3efe6), M.x - 0.2, top + 0.75, z1 - 0.95);
     // 나무 기둥·보 (앞 네 기둥 + 옆 가운데, 문 높이 띠, 그 위 작은 칸 창살)
     const pz = z1 + 0.02;
-    for (const px of [x0 + 0.07, dl - 0.06, dr + 0.06, x1 - 0.07]) addBox(g, 0.14, H, 0.14, beam, px, top + H / 2, pz);
-    for (const sx of [x0 - 0.02, x1 + 0.02]) { addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, M.z); addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, z0 + 0.07); }
+    for (const px of [x0 + 0.055, dl - 0.06, dr + 0.06, x1 - 0.055]) addBox(g, 0.14, H, 0.14, beam, px, top + H / 2, pz);
+    for (const sx of [x0 - 0.02, x1 + 0.02]) { addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, M.z); addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, z0 + 0.055); } // 모서리 기둥은 벽보다 1.5cm 밖으로 (벽과 같은 면이면 깜빡임, 12/27)
     addBox(g, M.w + 0.04, 0.12, 0.16, beam, M.x, top + DH + 0.06, pz); // 문 높이 띠 (앞)
-    for (const sx of [x0 - 0.02, x1 + 0.02]) addBox(g, 0.16, 0.12, M.d, beam, sx, top + DH + 0.06, M.z); // (옆)
+    for (const sx of [x0 - 0.02, x1 + 0.02]) addBox(g, 0.16, 0.12, M.d - 0.04, beam, sx, top + DH + 0.06, M.z); // (옆)
     addBox(g, M.w + 0.04, 0.1, 0.16, beam, M.x, top + H - 0.05, pz);
     for (let x = x0 + 0.45; x < x1 - 0.2; x += 0.42) addBox(g, 0.06, H - DH - 0.2, 0.06, beam, x, top + (DH + H) / 2, pz + 0.04); // 위 작은 칸
     for (const sx of [x0 - 0.04, x1 + 0.04]) for (let z = z0 + 0.45; z < z1 - 0.2; z += 0.42) addBox(g, 0.06, H - DH - 0.2, 0.06, beam, sx, top + (DH + H) / 2, z);

@@ -1020,7 +1020,7 @@ export function createHomeView(canvas, o) {
     if (!held && document.visibilityState === 'visible') homeGuard(now, out ? 'vill' : store ? 'store' : 'home');
   }
   function tickAll(t) {
-    if (held || document.body.classList.contains('photo-cover')) { last = 0; return; } // 📁 사진 앨범이 덮은 동안도 쉼 · 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
+    if (held || document.body.classList.contains('photo-cover') || document.body.classList.contains('news-cover')) { last = 0; return; } // 📁 사진 앨범이 덮은 동안도 쉼 · 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
     fit(); inset();
     const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
     sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;

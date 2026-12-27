@@ -265,13 +265,15 @@ $('btn-updates').addEventListener('click', async () => {
     if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';
   }
 });
-// 🌅 접속하고 광장이 보이면 잠깐 뒤 새해 맞이 대단장 창 하나만 저절로, 하루 5번까지 (12/27 사용자 확정, 업데이트 창은 안 띄움) — plaza.js 매 프레임
+// 🌅 접속하면 잠깐 뒤 새해 맞이 대단장 창 하나만 저절로 — 8쪽을 다 볼 때까지 접속마다 (12/27 사용자 확정, 업데이트 창은 안 띄움)
+//  · 광장에서는 plaza.js가 매 프레임, 🏠 내 집·겨울 마을에서 시작하면 광장이 쉬므로 아래 0.4초 확인이 부름
 //  · 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
 export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 대단장 창 뒤에 뜨게 (ui/anniv.js)
 export function autoNews() {
   if (updAutoDone) return;
-  if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
+  const ok = document.body.classList.contains('home-on') ? !!addon('home')?.calm?.() : !$('lobby').classList.contains('hidden'); // 로그인한 뒤에만
+  if (!ok || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
   if (FRESH || moving) { updAutoDone = true; return; }
@@ -281,6 +283,7 @@ export function autoNews() {
   updAutoDone = true;
   news3Auto();
 }
+const homeNewsT = setInterval(() => { if (updAutoDone) clearInterval(homeNewsT); else if (document.body.classList.contains('home-on')) autoNews(); }, 400);
 const closeUpdates = () => $('updates').classList.add('hidden');
 $('btn-updates-close').addEventListener('click', () => { playUI('click'); closeUpdates(); });
 $('updates').addEventListener('click', (e) => { if (e.target === $('updates')) closeUpdates(); });

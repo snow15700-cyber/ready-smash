@@ -32,7 +32,7 @@ const cover = () => $('home-cover');
 const shown = (b) => !!b && !b.classList.contains('hidden');
 const press = (b) => b?.click();
 const set = (n, html) => { if (n.dataset.h !== html) { n.dataset.h = html; n.innerHTML = html; } };
-const count = (b) => /(\d+)명/.exec(b?.textContent || '')?.[1] || '1';
+const count = (b) => { const t = b?.textContent || ''; return (/전체 (\d+)명/.exec(t) || /(\d+)명/.exec(t))?.[1] || '1'; }; // 광장·마을을 합친 모두 (12/27 사용자: 어디 있든 같은 숫자)
 
 function build() {
   el = document.createElement('div');

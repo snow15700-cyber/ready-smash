@@ -31,6 +31,7 @@ export const GRADES = {
   legend: { name: '전설', rate: 0.05, buy: 5000, pieces: 500, dup: 30 },
   myth: { name: '신화', rate: 0.02, buy: 10000, pieces: 1000, dup: 60 }, // 🔴 12/15 사용자 확정 — 천장은 '전설 이상' 그대로
 };
+export const MYTH_OWNED = 0.005; // 신화를 하나라도 가진 사람의 신화 확률 (서버 131·165, 낚시 신화는 안 셈)
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
 // 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때

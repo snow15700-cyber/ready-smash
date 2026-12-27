@@ -2,8 +2,9 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
+import { xmasLeftText } from '../xmas/ending.js';
 import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, curScreen, show } from './screen.js';
@@ -223,7 +224,7 @@ function renderChips() {
 function withXmasTop(list, card) {
   const x = list.filter((i) => i.pool === 'xmas');
   if (!x.length) return list.map(card).join('');
-  return '<li class="grid-sep xmas">🎄 크리스마스 한정</li>' + x.map(card).join('')
+  return `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('')
     + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas').map(card).join('');
 }
 
@@ -503,13 +504,14 @@ function renderGacha() {
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
-  const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
+  const left = pool === 'xmas' ? xmasLeftText() : '';
+  const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>${left ? `<div class="pity-row"><em>12/31(목) 밤 12시까지 · ${left}</em><small>그 뒤엔 뽑기도, 코인으로 사기도 할 수 없어요. 가진 것은 그대로 남아요</small></div>` : ''}`;
   if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
   const ended = pool === 'xmas' && xmasEnded === true;
   const open = poolOpen(pool) && !ended;
   const pityMax = poolPity(pool);
   if (ended) {
-    $('gacha-desc').innerHTML = `${head}<p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
+    $('gacha-desc').innerHTML = `<b>${headIcon} ${POOLS[pool].name}</b><p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
   } else if (!items.length) {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">곧 열려요! 아직 아이템을 만드는 중이에요 🛠️</p>`;
   } else if (!open) {
@@ -522,9 +524,11 @@ function renderGacha() {
     const used = account.shop?.pity[pool] ?? 0;
     // 🔴 판매 중인 신화가 없으면 그 2%는 일반으로 (서버 126과 같게) → 신화 칸은 안 보임
     const hasMyth = items.some((i) => i.grade === 'myth');
-    const rate = (g) => GRADES[g].rate + (g === 'common' && !hasMyth ? GRADES.myth.rate : 0);
-    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 100)}%</span>`).join('');
-    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>`
+    //    신화를 이미 가졌으면 0.5%, 줄어든 만큼 일반으로 (서버 131·165와 같게) — 12/27 사용자: 화면에도 알림
+    const hadMyth = hasMyth && ITEMS.some((i) => i.grade === 'myth' && i.pool !== 'fish' && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
+    const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
+    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%</span>`).join('');
+    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
         : '<div class="pity-row">전설 아이템은 아직 준비 중이에요</div>')

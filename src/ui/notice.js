@@ -6,9 +6,10 @@
 import { account, getNotice, store } from '../account.js';
 import { watchIcons } from '../emojiIcons.js';
 import { QUIET } from '../quietTag.js';
+import { xmasEndNotice } from '../xmas/ending.js';
 
 const EVERY = 5 * 60 * 1000;
-const HIDE_KEY = 'smash-notice-hidden';
+const HIDE_KEY = 'smash-notice-hidden', HIDE_XMAS = 'smash-notice-xmas'; // 관리자 공지 · 🎄 곧 끝나요(관리자 공지가 없을 때만)
 const CSS = `
 .sm-notice{position:fixed;left:0;right:0;top:0;z-index:99990;display:flex;align-items:center;justify-content:center;gap:8px;
   padding:calc(5px + env(safe-area-inset-top, 0px)) 44px 5px;min-height:28px;box-sizing:border-box;
@@ -26,7 +27,7 @@ html.has-notice .screen:not(.lobby),html.has-notice .howto-pop{padding-top:calc(
 let el = null, cur = null, timer = 0, lastAsk = 0;
 
 const keyOf = (n) => `${n.level}|${n.text}`;
-const hidden = (n) => store.get(HIDE_KEY) === keyOf(n);
+const hidden = (n) => store.get(n.key || HIDE_KEY) === keyOf(n);
 
 function setH(px) {
   document.documentElement.style.setProperty('--notice-h', `${px}px`);
@@ -65,12 +66,13 @@ function remove() {
   setTimeout(() => e.remove(), 300);
 }
 function close() {
-  if (cur) store.set(HIDE_KEY, keyOf(cur));
+  if (cur) store.set(cur.key || HIDE_KEY, keyOf(cur));
   remove();
 }
 function apply(n) {
   const ok = n && typeof n.text === 'string' && n.text.trim() && !(n.until && Date.parse(n.until) <= Date.now());
   cur = ok ? { text: n.text.trim().slice(0, 120), level: n.level === 'warn' ? 'warn' : 'info', until: n.until || null } : null;
+  if (!cur || hidden(cur)) { const x = xmasEndNotice(); cur = x && { ...x, key: HIDE_XMAS }; }
   if (!cur || hidden(cur)) { remove(); return; }
   render(cur);
 }
@@ -78,7 +80,7 @@ function apply(n) {
 async function ask() {
   lastAsk = Date.now();
   const r = await getNotice();
-  if (r?.status !== 'ok') return; // 서버가 안 되면 지금 띠는 그대로
+  if (r?.status !== 'ok') { if (!cur) apply(null); return; } // 서버가 안 되면 지금 띠는 그대로
   account.shopClosed = !!r.shop_closed;
   apply(r.notice);
 }
