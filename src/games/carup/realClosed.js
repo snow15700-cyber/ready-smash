@@ -141,11 +141,11 @@ export function buildRealClosed({ type, lv, carHex: raw, geo, mat, basicMat, den
   if (hatch && race) for (const x of [-0.42, -0.15, 0.15, 0.42]) K.lamp(x, 0.6, 0.1, z0 - 0.075, false, M.black);
   if (hatch && plat) both((sd) => K.lamp(sd * 0.34, 0.6, 0.08, Fz(0.34, 0.6) - 0.05, false));
   const blade = (w, d, y, m = M.carbon) => { const g = sheet((u, v) => { const a = v * Math.PI * 2, c = Math.cos(a), t = Math.sin(a); return V((u * 2 - 1) * w, y + 0.018 * t + 0.03 * (c * 0.5 + 0.5) ** 2, (c * d) / 2); }, 8, 16); put(g, m, wingGroup, 0, 0, 0); both((sd) => { const e0 = put(soft(0.018, 0.17, d + 0.08, 0.007), m, wingGroup, sd * w, y + 0.0, 0); void e0; }); };
-  if (race || (plat && !suv)) {
+  if (race || plat) {
     wingGroup = new THREE.Group(); bodyGroup.add(wingGroup);
     if (hatch || suv) { wingGroup.position.set(0, C.roof - 0.075, C.zC + 0.09); put(sheet((u, v) => { const a = v * Math.PI * 2, x = u * 2 - 1; return V(x * C.w1 * 0.88, 0.02 * Math.sin(a) + 0.045 * (Math.cos(a) * 0.5 + 0.5) - 0.05 * Math.abs(x) ** 4, 0.17 * Math.cos(a) + 0.05); }, 14, 14), plat ? M.body : M.carbon, wingGroup); }
-    else if (coupe && race) { wingGroup.position.set(0, S.deck[0], z1 - 0.2); blade(1.04, 0.36, 0.42); both((sd) => { const q = put(soft(0.022, 0.46, 0.13, 0.009), M.black, wingGroup, sd * 0.55, 0.2, -0.03); q.rotation.x = 0.14; put(new THREE.BoxGeometry(0.022, 0.03, 0.38), M.line, wingGroup, sd * 1.04, 0.49, 0, false); }); }
-    else { wingGroup.position.set(0, S.deck[0] - 0.055, z1 - 0.17); put(sheet((u, v) => { const a = v * Math.PI * 2, x = u * 2 - 1; return V(x * S.W * 0.84, 0.03 + 0.02 * Math.sin(a) + 0.05 * (Math.cos(a) * 0.5 + 0.5), 0.1 * Math.cos(a) - 0.12 * x ** 4); }, 16, 14), plat ? M.body : sedan ? M.body : M.carbon, wingGroup); if (sedan || plat) put(tube(Array.from({ length: 9 }, (_, i) => { const x = i / 4 - 1; return V(x * S.W * 0.82, 0.088, 0.1 - 0.12 * x ** 4); }), 0.008, { seg: 20, round: 4 }), M.line, wingGroup, 0, 0, 0, false); }
+    else if (coupe) { wingGroup.position.set(0, S.deck[0], z1 - 0.2); blade(1.04, 0.36, 0.42, plat ? M.body : M.carbon); both((sd) => { const q = put(soft(0.022, 0.46, 0.13, 0.009), M.black, wingGroup, sd * 0.55, 0.2, -0.03); q.rotation.x = 0.14; put(new THREE.BoxGeometry(0.022, 0.03, 0.38), M.line, wingGroup, sd * 1.04, 0.49, 0, false); }); }
+    else { wingGroup.position.set(0, S.deck[0] - 0.055, z1 - 0.17); put(sheet((u, v) => { const a = v * Math.PI * 2, x = u * 2 - 1; return V(x * S.W * 0.84, 0.03 + 0.02 * Math.sin(a) + 0.05 * (Math.cos(a) * 0.5 + 0.5), 0.1 * Math.cos(a) - 0.12 * x ** 4); }, 16, 14), M.body, wingGroup); put(tube(Array.from({ length: 9 }, (_, i) => { const x = i / 4 - 1; return V(x * S.W * 0.82, 0.088, 0.1 - 0.12 * x ** 4); }), 0.008, { seg: 20, round: 4 }), M.line, wingGroup, 0, 0, 0, false); }
   }
 
   if (plat) K.scissor({ dz0: d0, dz1: d1, y0: dy, y1: dt, line: chip });

@@ -118,9 +118,12 @@ export function buildRealRoadster({ lv, carHex: rawHex, geo, mat, basicMat, dent
   if (race) { // 롤바 · 날개
     const hoop = [V(-0.68, 0.7, 0.98), V(-0.67, 1.15, 0.98), V(-0.6, 1.34, 0.98), V(-0.42, 1.4, 0.98), V(0.42, 1.4, 0.98), V(0.6, 1.34, 0.98), V(0.67, 1.15, 0.98), V(0.68, 0.7, 0.98)]; put(tube(hoop, 0.03, { seg: 44, round: 8 }), M.black);
     put(tube([V(-0.66, 1.12, 0.98), V(0.66, 1.12, 0.98)], 0.022, { seg: 2, round: 7 }), M.black); for (const sd of [1, -1]) put(tube([V(sd * 0.56, 1.33, 0.99), V(sd * 0.6, 0.93, 1.5)], 0.024, { seg: 2, round: 7 }), M.black);
+  }
+  if (race || plat) { // 큰 뒷날개 (8강에 얻어 끝까지)
+    const wm = plat ? M.body : M.carbon;
     wingGroup = new THREE.Group(); wingGroup.position.set(0, 0.86, 1.9); bodyGroup.add(wingGroup); const foil = new THREE.Shape(); foil.moveTo(-0.17, 0); foil.quadraticCurveTo(-0.16, 0.035, -0.04, 0.034); foil.quadraticCurveTo(0.1, 0.03, 0.18, 0.055); foil.quadraticCurveTo(0.08, 0.005, -0.04, -0.008); foil.quadraticCurveTo(-0.15, -0.018, -0.17, 0);
-    const fg = new THREE.ExtrudeGeometry(foil, { depth: 1.84, bevelEnabled: false, curveSegments: 6 }); fg.translate(0, 0, -0.92); fg.rotateY(-Math.PI / 2); put(fg, M.carbon, wingGroup, 0, 0.36, 0.05);
-    for (const sd of [1, -1]) { put(soft(0.016, 0.17, 0.4, 0.007, 1), M.carbon, wingGroup, sd * 0.925, 0.35, 0.07); const st = put(soft(0.02, 0.38, 0.11, 0.009, 1), M.black, wingGroup, sd * 0.5, 0.18, 0.01); st.rotation.x = 0.12; put(new THREE.BoxGeometry(0.018, 0.03, 0.34), M.line, wingGroup, sd * 0.927, 0.42, 0.07, false); }
+    const fg = new THREE.ExtrudeGeometry(foil, { depth: 1.84, bevelEnabled: false, curveSegments: 6 }); fg.translate(0, 0, -0.92); fg.rotateY(-Math.PI / 2); put(fg, wm, wingGroup, 0, 0.36, 0.05);
+    for (const sd of [1, -1]) { put(soft(0.016, 0.17, 0.4, 0.007, 1), wm, wingGroup, sd * 0.925, 0.35, 0.07); const st = put(soft(0.02, 0.38, 0.11, 0.009, 1), M.black, wingGroup, sd * 0.5, 0.18, 0.01); st.rotation.x = 0.12; put(new THREE.BoxGeometry(0.018, 0.03, 0.34), M.line, wingGroup, sd * 0.927, 0.42, 0.07, false); }
   }
 
   if (plat) K.scissor({ dz0, dz1, y0: 0.35, y1: 0.835, line: 0.69 });

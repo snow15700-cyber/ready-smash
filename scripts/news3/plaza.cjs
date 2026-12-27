@@ -28,7 +28,7 @@ const SHOTS = {
   },
   async drive() {
     const p = await R.plaza('&xmas=0&winter=1&sky=sunset&carlv=8'); await quiet(p);
-    await p.evaluate(async () => { const P = __smash.plaza; __crowd([]); P.walkTo([-40, 2]); await __smash.ride.go(); });
+    await p.evaluate(async () => { (await import('/src/scene.js')).setNameTagsHidden(true); const P = __smash.plaza; __crowd([]); P.walkTo([-40, 2]); await __smash.ride.go(); });
     await p.waitForFunction(() => __smash.ride.drv?.on, null, { timeout: 30000 });
     await p.evaluate((look) => { __crowd([{ id: 'n1', look, from: [-40, 2], more: { iride: 1, dv: { c: __smash.plaza.myId, s: 1 } } }]); }, L.c); await p.waitForTimeout(3000);
     await p.evaluate(() => { __freeze(); __hideText(); window.__hideMe = 0; __smash.ride.drv.lap(); });

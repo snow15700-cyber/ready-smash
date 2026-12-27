@@ -413,7 +413,7 @@ function renderUI() {
   const meta = CARUP_LEVELS[state.lv];
   const tier = tierOfLevel(state.lv);
   if (state.mode === 'lineup') {
-    lvInfo.innerHTML = `<span class="tier-badge" style="background:${CARUP_TIERS.gold.color}">진화</span> <b>1강(순정) · 5강(은·튜닝카) · 8강(금·스포츠카) · 11강(백금·하이퍼카) · 13강(변신)</b> 나란히 보기`;
+    lvInfo.innerHTML = `<span class="tier-badge" style="background:${CARUP_TIERS.gold.color}">진화</span> <b>1강(순정) · 5강(은·진짜 차체) · 8강(금·경주차) · 11강(백금·진주 흰색) · 13강(변신)</b> 나란히 보기`;
   } else if (state.mode === 'dented') {
     lvInfo.innerHTML = `<span class="tier-badge" style="background:#ef4444;color:#fff">찌그러짐</span> 왼쪽: 멀쩡한 <b>${state.lv}강</b> · 오른쪽: 3단계 이상 떨어져 찌그러진 내 차`;
   } else {

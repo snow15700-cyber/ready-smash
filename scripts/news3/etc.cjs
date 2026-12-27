@@ -1,6 +1,7 @@
 // 🎬 시안·전용 화면에서 찍는 카드 (docs/dev/xmas.md 9-3장): node scripts/news3/etc.cjs <임시폴더> <이름>   (npx vite --port 5199 를 켜 둔 채)
 const R = require('./rig.cjs'), [, , OUT, NAME, EVERY] = process.argv, O = { every: +EVERY || 1 };
 const ease = '(t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }';
+const CAR2 = process.env.CAR2 || 'light'; // pet 두 번째 차
 const SHOTS = {
   // ✨ 1강 → 5강 → 9강 부스터 → 10강 점프 → 13강 날개
   async carlook() {
@@ -97,7 +98,7 @@ const SHOTS = {
       const f = document.createElement('iframe'); f.src = '/until09/'; f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'; document.body.append(f);
     }, { body: 'body_padding', head: 'head_beanie', face: 'face_happy' });
     await p.waitForTimeout(6000); const f = p.frames().find((q) => /until09/.test(q.url()));
-    await f.evaluate(() => { userData.pet = 'corgi'; userData.ownedCars = CAR_DB.map((c) => c.id); currentCarIndex = CAR_DB.findIndex((c) => c.id === 'light'); refreshLobbyCar(true); }); await p.waitForTimeout(1500); await f.evaluate(() => { currentCarIndex = 0; refreshLobbyCar(true); }); await p.waitForTimeout(2500);
+    await f.evaluate((c2) => { userData.pet = 'corgi'; userData.ownedCars = CAR_DB.map((c) => c.id); currentCarIndex = CAR_DB.findIndex((c) => c.id === c2); refreshLobbyCar(true); }, CAR2); await p.waitForTimeout(1500); await f.evaluate(() => { currentCarIndex = 0; refreshLobbyCar(true); }); await p.waitForTimeout(2500);
     await f.evaluate(() => {
       const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden!important}canvas.keep3d{visibility:visible!important}'; document.head.append(st); renderer.domElement.classList.add('keep3d');
       for (let e = renderer.domElement; e && e !== document.body; e = e.parentElement) e.style.cssText += ';position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;transform:none!important;border:0!important;border-radius:0!important'; dispatchEvent(new Event('resize')); renderer.setPixelRatio(1); renderer.setSize(960, 720, false);
@@ -106,7 +107,7 @@ const SHOTS = {
     });
     const X = await f.evaluate(() => laneCenters[1]);
     await R.film(p, OUT, 'pet', async (p, i) => {
-      const B = 50, two = i >= B, k = two ? (i - B) / 45 : i / 49, a = two ? 1.25 - k * 0.35 : 0.75 - k * 0.4, d = two ? 5 - k * 0.5 : 6.3 - k * 0.8, l = two ? [X + 0.5, 1.15, -0.1] : [X, 0.75, -0.2]; if (i === B) await f.evaluate(() => __go('light'));
+      const B = 50, two = i >= B, k = two ? (i - B) / 45 : i / 49, a = two ? 1.25 - k * 0.35 : 0.75 - k * 0.4, d = two ? 5 - k * 0.5 : 6.3 - k * 0.8, l = two ? [X + 0.5, 1.15, -0.1] : [X, 0.75, -0.2]; if (i === B) await f.evaluate((c) => __go(c), CAR2);
       await f.evaluate((o) => { window.__skip = o.skip; window.__c = o.c; __step(1 / 24); }, { skip: i % O.every !== 0, c: { p: [X + Math.sin(a) * d, two ? 1.75 : 2.05, -Math.cos(a) * d], l, f: 42 } });
       return i % O.every ? '' : p.screenshot({ type: 'jpeg', quality: 92 });
     }, O); await p.shut();

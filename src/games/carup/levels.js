@@ -13,17 +13,17 @@ export const CARUP_TIERS = {
 export const CARUP_LEVELS = [
   null,
   { lv: 1, tier: 'basic', label: '순정', desc: '원래 09시 차 모습', when: '늘' },
-  { lv: 2, tier: 'basic', label: '번쩍이는 새 휠', desc: '멀티스포크 + 반짝이는 림', when: '늘' },
-  { lv: 3, tier: 'bronze', label: '차체 낮추기 + 경주 줄무늬', desc: '스탠스 다운 + 2줄 줄무늬 + 동빛 포인트', when: '늘' },
+  { lv: 2, tier: 'basic', label: '번쩍이는 새 휠', desc: '진짜 고무 타이어 + 살 있는 휠', when: '늘' },
+  { lv: 3, tier: 'bronze', label: '차체 낮추기 + 경주 줄무늬', desc: '낮아진 차체 + 2줄 줄무늬 + 도장 광택', when: '늘' },
   { lv: 4, tier: 'bronze', label: '색 바퀴 자국', desc: '달릴 때 눈길에 색 타이어 자국', when: '달릴 때' },
-  { lv: 5, tier: 'silver', label: '둥근 스포츠 차체 + 에어로·틴팅', desc: '곡선 휠 아치·브레이크 캘리퍼·LED 등·에어로·짙은 유리', when: '늘' },
+  { lv: 5, tier: 'silver', label: '진짜 차 같은 새 차체', desc: '이어진 철판 차체·유리 램프·차 안 의자와 운전대', when: '늘' },
   { lv: 6, tier: 'silver', label: '바닥 네온', desc: '차 밑 은은한 네온 빛 번짐(밤에 돋보임)', when: '늘' },
   { lv: 7, tier: 'silver', label: '색 연기', desc: '달릴 때 알록달록 뭉게 연기', when: '달릴 때' },
-  { lv: 8, tier: 'gold', label: '와이드 스포츠카 차체 + GT 윙', desc: '쐐기형 와이드바디·보닛 덕트·스완넥 윙·버킷 시트', when: '늘' },
+  { lv: 8, tier: 'gold', label: '경주차 차체 + 뒷날개', desc: '넓은 바퀴 집·새 휠·뒷날개, 차마다 다른 경주 장비', when: '늘' },
   { lv: 9, tier: 'gold', label: '부스터 불꽃', desc: '배기구에서 주황·금빛 부스터 불꽃', when: '부스터' },
   { lv: 10, tier: 'gold', label: '하이드로 점프', desc: '제자리 폴짝 점프 + 착지 링', when: '점프' },
-  { lv: 11, tier: 'platinum', label: '하이퍼카 차체 + 시저 도어', desc: '펄 백금 하이퍼카·투명 엔진·코어룸·일자 테일바·시저 도어', when: '늘·문 열기' },
-  { lv: 12, tier: 'platinum', label: '빛 꼬리 + 빛나는 휠', desc: '달릴 때 발광 리본 꼬리 + 네온 휠 링', when: '달릴 때' },
+  { lv: 11, tier: 'platinum', label: '진주 흰 차체 + 위로 열리는 문', desc: '흰 차체에 가는 색 줄·빛나는 살 휠·위로 열리는 문', when: '늘·문 열기' },
+  { lv: 12, tier: 'platinum', label: '빛 꼬리 + 빛나는 휠', desc: '달릴 때 빛 꼬리 + 휠에 빛 고리', when: '달릴 때' },
   { lv: 13, tier: 'platinum', label: '부스터 변신 + 전용 등장', desc: '옆 날개 펼침·온몸 빛·파란 불꽃·하늘 빛기둥 등장', when: '부스터·등장' },
 ];
 
