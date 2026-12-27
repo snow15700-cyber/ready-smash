@@ -1,11 +1,24 @@
 // 🗺️ 지도 조감도 (docs/dev/map.md) — 미리 찍은 그림(scripts/map-pics.cjs) + 오려 낸 건물 조각. 3D를 그리지 않아 가벼움
 // PC: 마우스를 대면 솟아오름 → 누르면 onGo · 휴대폰: 한 번 누르면 솟아오르고 한 번 더 누르면 onGo
 import './map.css';
+import { BIG } from './big.js';
 
 const DIR = '/map/', TIME = 'sunset';
-const BIG = { fame: 1.3, museum: 1.2, closet: 1.3, gacha: 1.3, realestate: 1.35, furniture: 1.35, carshow: 1.25, market: 1.3, bigfish: 1.12, furn: 1.25, real: 1.35, view: 1.3 }; // 눈에 잘 띄게 늘 이만큼 크게
 const WIDE = new Set(['fishing', 'lake', 'tables', 'pitch', 'sled', 'parking']); // 넓은 곳은 덜 커짐
 const ROAD = { plaza: ['겨울 마을로', 8, 43.5], village: ['광장으로', 33, 91] }, NAME = { plaza: '광장', village: '겨울 마을' };
+
+// 미리 받아 두기 (plazaMap.js가 한가할 때 부름): 자리표 + 그림을 풀어서 들고 있음 → 지도를 열 때 기다리지 않음. 바탕은 화면 크기에 맞는 것 하나만
+const got = {}, pic = (w, id) => `${DIR}${w}-${TIME}-${id}.webp`;
+const basePic = (w) => pic(w, Math.max(innerWidth, (innerHeight * 16) / 9) * Math.min(2, devicePixelRatio || 1) > 1760 ? 2560 : 1600);
+export function prepMap(w) {
+  const base = basePic(w); if (got[w]?.base === base) return got[w].wait;
+  const g = (got[w] = { base, pics: [] });
+  g.wait = (async () => {
+    const r = await fetch(`${DIR}${w}.json`); if (!r.ok) throw new Error('map'); const J = await r.json(), load = (src) => { const i = new Image(); i.src = src; g.pics.push(i); return i.decode().catch(() => {}); };
+    await Promise.all([base, ...J.pins.filter((p) => p.box && !p.deco).map((p) => pic(w, p.id))].map(load)); return J;
+  })();
+  g.wait.catch(() => { if (got[w] === g) delete got[w]; }); return g.wait; // 못 받았으면 다음에 다시
+}
 
 // 그림 속 자리: 찍은 카메라(json의 cam)로 [x, y, z] → [x%, y%]
 function project({ p, l, fov }, q) {
@@ -31,14 +44,14 @@ export function openMap(host, { place = 'plaza', onGo, onCross, onClose, me = ()
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   const light = (id) => { if (on === id) return; on = id; stage.classList.toggle('any', !!id); for (const e of stage.querySelectorAll('[data-id]')) e.classList.toggle('on', e.dataset.id === id); };
   async function show(w) {
-    now = w; const k = ++no, J = await (await fetch(`${DIR}${w}.json`)).json(); if (k !== no) return; const pins = J.pins; cam = J.cam; on = null; stage.classList.remove('any');
+    now = w; const k = ++no, J = await prepMap(w).catch(() => null); if (k !== no) return; if (!J) { say.textContent = '지도를 못 불러왔어요. 닫고 다시 열어 주세요'; return; } const pins = J.pins; cam = J.cam; on = null; stage.classList.remove('any');
     for (const b of root.querySelectorAll('.mp-top button')) b.classList.toggle('on', b.dataset.w === w);
     if (coarse) say.textContent = '가고 싶은 곳을 누르면 떠올라요, 한 번 더 누르면 걸어가요'; else hint();
-    stage.innerHTML = `<img class="mp-base" alt="" draggable="false" src="${DIR}${w}-${TIME}.webp"><div class="mp-air ${w}"></div>`;
+    stage.innerHTML = `<img class="mp-base" alt="" draggable="false" src="${got[w].base}"><i class="mp-dim"></i>`;
     for (const p of pins) {
-      if (!p.box) continue; const [x, y, W, H] = p.box; if (p.deco) { stage.insertAdjacentHTML('beforeend', `<img class="mp-base" alt="" draggable="false" src="${DIR}${w}-${TIME}-${p.id}.webp" style="inset:auto;left:${x}%;top:${y}%;width:${W}%;height:${H}%">`); continue; } // 본관 = 보기만 (하늘빛 위에)
+      if (!p.box || p.deco) continue; const [x, y, W, H] = p.box; // 본관(deco) = 바탕 그림에 들어 있음
       const g = BIG[p.id] || 1, wide = WIDE.has(p.id), b = document.createElement('button'), n = document.createElement('span');
-      b.type = 'button'; b.className = 'mp-spot'; b.dataset.id = n.dataset.id = p.id; b.setAttribute('aria-label', p.name); b.style.cssText = `left:${x}%;top:${y}%;width:${W}%;height:${H}%;z-index:${wide ? 1 : Math.round(y + H) + 10};--g:${g};--up:${wide ? 1.07 : 1.4}`; b.innerHTML = `<img alt="" draggable="false" src="${DIR}${w}-${TIME}-${p.id}.webp">`;
+      b.type = 'button'; b.className = 'mp-spot'; b.dataset.id = n.dataset.id = p.id; b.setAttribute('aria-label', p.name); b.style.cssText = `left:${x}%;top:${y}%;width:${W}%;height:${H}%;z-index:${wide ? 1 : Math.round(y + H) + 10};--g:${g};--up:${wide ? 1.07 : 1.4}`; b.innerHTML = `<img alt="" draggable="false" src="${pic(w, p.id)}">`;
       n.className = 'mp-name'; n.textContent = p.name; n.dataset.far = far(w, p.id) || '걸어가기'; const top = y + H * 0.94 - H * 0.94 * g; const [ox, oy] = p.off || [0, 0]; n.style.left = `${x + W / 2 + ox}%`; n.style.top = `${(wide && p.id !== 'parking' ? p.foot[1] : top - 0.3) + oy}%`; n.style.setProperty('--rise', wide ? 0 : (H * (0.94 * g * 0.4 + 0.05)).toFixed(2));
       b.onpointerenter = (e) => { if (e.pointerType === 'mouse') light(p.id); }; b.onpointerleave = (e) => { if (e.pointerType === 'mouse') light(null); }; b.onfocus = () => { if (b.matches(':focus-visible')) light(p.id); };
       b.onclick = (e) => { e.stopPropagation(); if (e.pointerType === 'touch' && !b.classList.contains('ok')) { stage.querySelector('.ok')?.classList.remove('ok'); b.classList.add('ok'); light(p.id); return; } onGo?.({ place: w, id: p.id, name: p.name }); };
