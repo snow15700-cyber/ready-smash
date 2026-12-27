@@ -35,7 +35,6 @@ import { BEAT } from './beat.js';
 import { makeBeatFx } from './beatFx.js';
 
 export { TUNE, openDex, dexOpen, initSound };
-export { openSyncCal } from './syncCal.js';
 
 export const HOLD_MS = 200; // 이보다 오래 누르고 있으면 '꾹'(기 모으기), 짧으면 '톡'
 export function createFishing(opt) {
@@ -211,7 +210,7 @@ export function createFishing(opt) {
   const hint = (txt) => { S.hint = { txt, t: 0 }; }; // 아래 안내 글을 잠깐 바꿈
   // 결과 카드 위를 눌렀나 (화면 좌표, hud.js가 자리를 적어 둠)
   const onCard = (x, y) => { const c = S.mode === 'result' && S.result?.card; return !!c && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h; };
-  // 끌어서 둘러보기 (던지기 전·결과 카드·걷는 중, 광장처럼 화면을 잡아끄는 방향): 던지면 저절로 바다 쪽으로 돌아옴
+  // 끌어서 둘러보기 (던지기 전·결과 카드·걷는 중, 광장처럼 화면을 잡아끄는 방향): 던지면 저절로 바다 쪽으로 돌아옴 (PC에서 오른쪽을 누르고 있는 동안 S.looking = 안 돌아옴)
   function look(dx, dy) { S.cam.yaw = wrap(S.cam.yaw + dx * 0.006); S.cam.pitch = clamp(S.cam.pitch - dy * 0.004, -0.3, 0.9); }
 
   // ── 던지기 전부터 흐르는 박자: 누르는 순간이 첫 박. 기 모으기·던지기·입질 기다리는 동안 드럼·베이스만 가볍게.
@@ -770,7 +769,7 @@ export function createFishing(opt) {
   function placeCamera(rdt) {
     const C = S.cam, still = S.mode === 'ready' || S.mode === 'result';
     C.h += wrap((S.follow ? S.follow.h : dir()) - C.h) * (1 - Math.exp(-rdt * (S.follow ? 3 : 5)));
-    if (!still) { const q = Math.exp(-rdt * 4); C.yaw *= q; C.pitch *= q; }
+    if (!still && !(S.looking && (S.mode === 'cast' || S.mode === 'wait'))) { const q = Math.exp(-rdt * 4); C.yaw *= q; C.pitch *= q; }
     const pull = S.mode === 'land' && S.land ? S.land.pull * clamp(S.t / 0.8, 0, 1) : 0; // 큰 놈을 낚으면 카메라가 물러남
     const h = C.h + C.yaw, far = (3.0 + pull) * Math.cos(C.pitch), [bx, back] = at(-(0.95 + pull * 0.3), -far, h), cz = Math.max(PIER.z0 + 0.4, back); // 판 뒤쪽에 서면 카메라가 절벽 안으로 안 가게 (대신 조금 높이)
     camera.position.set(bx, DECK + 2.15 + pull * 0.55 + (cz - back) * 0.7 + Math.sin(C.pitch) * 3, cz);

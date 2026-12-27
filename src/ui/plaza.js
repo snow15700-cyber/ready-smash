@@ -352,11 +352,12 @@ function onMsg(link, m) {
 // ───── 걷기 ─────
 bubbleHooks.walk = (pt) => walkTo(pt, { keepSeat: true });
 // ⌨️ WASD 걷기 (ui/plazaKeys.js, plaza/basics.md 1-1): 클릭 걷기가 되는 때만, 걷기 시작은 walkTo와 같은 준비
+const canWalk = () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game && !addons().some((a) => a.noWalk?.());
 const keys = initKeys({
   pz, view, myId, myFig, sendInfo, bubbleClip, bubbleLeave,
   // 12/13 사용자: 매칭 잡힌 때 ~ 경기 끝날 때까지는 클릭 막기처럼 WASD도 막음
   //  (경기 채널로 가는 중에 WASD를 누르면 unseat → leaveRoom 돼서 선수가 탁구대를 떠나 관전자처럼 돌아다니던 문제)
-  canMove: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game && !addons().some((a) => a.noWalk?.()),
+  canMove: canWalk,
   start: () => { if (bubbleSeated()) setSeated(false); unseat(); pz.route = []; pz.pending = null; closePhrases(); },
   speed: () => walkMul(),
 });
@@ -822,7 +823,7 @@ const qc = initQuickChat({
 matchChatHooks.heard = (p, c, v) => qc.heard(p, c, v, 0);
 const closePhrases = () => qc.close();
 
-$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';
+$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭·WASD: 걷기 · 가까이에서 E: 들어가기·탁구대에 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';
 
 // 👥 경기 중인 탁구 선수 (plaza/basics.md 5장): 'go'부터 광장 채널 밖이라, 방장이 로비 채널에 올린 선수 명단으로 센다.
 // 김제빵·나·광장 명단에 이미 있는 사람은 빼고, 한 사람은 한 번만. { id, nick, t(탁구대 번호|null), vs(상대 이름들) }
@@ -977,6 +978,7 @@ Object.assign(plazaApi, {
   boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
   kim: onKim,
+  onSpot, onTable, canWalk, // ⌨️ E 상호작용 (ui/plazaNearE.js)
   // 🏓 겨울 마을 쉼터 탁구대 (games/village/shelterPlay.js): 자리에 서기 · 광장 3D가 쉬는 동안의 자리 판·준비·자리 비움 · 경기 뒤 광장 채널 다시 붙기
   sitNear: (t, p) => sitNear(t, p, PARK_SEATS), sitAt: onSeat, room: () => room,
   tableTick: () => {

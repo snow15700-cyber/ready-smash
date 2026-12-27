@@ -82,7 +82,7 @@ function bellHeads(on, rt) {
 
 // ── 🥖 빵집 ──
 const FZ = SHOP_D / 2, B = SPOTS.bakery;
-const BAKERY_FRONT = toWorld(B, -1.55, FZ + 2.3); // 문(doorX −1.55) 앞 — 김제빵이 나와서 서는 곳(kimHome)보다 1.1m 앞
+export const BAKERY_FRONT = toWorld(B, -1.55, FZ + 2.3); // 문(doorX −1.55) 앞 — 김제빵이 나와서 서는 곳(kimHome)보다 1.1m 앞
 const DOOR_IN = toWorld(B, -1.55, FZ - 0.3);
 const GIFT = { chance: 0.35, every: 90e3 }; // 빵 건네줄 확률 · 최소 간격(ms)
 let lastLine = '', lastGift = 0, gift = null; // gift = { c, t0(초), said }

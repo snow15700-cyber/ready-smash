@@ -338,14 +338,15 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
 
   // 안내 문구 (아래)
   const E = S.ev;
+  const PC = !M && matchMedia('(pointer: fine)').matches; // 🖱️ 왼쪽 = 던지기, 오른쪽 = 돌리기 (ui/fishing.js)
   const hints = {
     ready: S.follow ? '' : S.charge ? (S.power >= 1 ? '최대! 놓으면 던져요' : S.charge.key ? '꾹… 오래 누를수록 멀리 · ←→ 방향' : '꾹… 오래 누를수록 멀리 · 누른 쪽으로')
-      : S.hint?.txt || '꾹 눌러 힘 모으기 → 떼면 던지기 · 끌면 둘러보기',
+      : S.hint?.txt || (PC ? '왼쪽을 꾹 눌러 힘 모으기 → 떼면 던지기 · 오른쪽을 누른 채 끌면 둘러보기' : '꾹 눌러 힘 모으기 → 떼면 던지기 · 끌면 둘러보기'),
     cast: '',
     wait: S.alertT >= 0 ? '지금!' : E || S.evI >= 0 ? "참기… '!'가 뜨면 누르기" : "기다려요… '!'가 뜨면 누르기",
     fight: S.R && (S.R.rt ?? 0) > S.R.t0 - 2 * S.R.spb ? '원이 닿을 때 누르기 · 박자에 맞춰' : '',
     land: '',
-    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '꾹 눌러 다시 던지기 · 땅을 톡 누르면 걸어가요') : '',
+    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : PC ? '왼쪽을 꾹 눌러 다시 던지기 · WASD로 걸어 나가기' : '꾹 눌러 다시 던지기 · 땅을 톡 누르면 걸어가요') : '',
   };
   const R0 = S.result?.card;
   const hint = M && S.result?.swap && S.result.swap.state !== 'done' ? '' : hints[S.mode]; // 📱 넣을지 묻는 카드엔 단추가 있어서 안내 글이 필요 없음

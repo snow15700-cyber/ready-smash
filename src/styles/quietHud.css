@@ -80,7 +80,7 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* �
 /* 설정 = 예전 톱니바퀴 메뉴(#me-menu)를 글 목록 모양으로 */
 #qh .qh-set { display: none; }
 #qh:is([data-page='set'], [data-page='acct']) .qh-set { display: block; }
-#qh[data-page='set']:not(.vil) #me-menu > :is(#btn-pin, #btn-rec, #btn-logout, #btn-logout-all, .me-legal), #qh[data-page='acct'] #me-menu > :is(#btn-sync, .me-cam, .me-qual) { display: none !important; }
+#qh[data-page='set']:not(.vil) #me-menu > :is(#btn-pin, #btn-rec, #btn-logout, #btn-logout-all, .me-legal), #qh[data-page='acct'] #me-menu > :is(.me-cam, .me-qual) { display: none !important; }
 #qh #me-menu { all: unset; display: flex !important; flex-direction: column; align-items: flex-end; }
 #qh #me-menu > button.hidden { display: none; }
 #qh #me-menu :is(button, .me-legal) { all: unset; cursor: pointer; pointer-events: auto; font: 400 23px/46px var(--font-ui); color: var(--qh-c); text-shadow: var(--qh-sh); white-space: nowrap; }
@@ -97,7 +97,7 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* �
 #qh #me-menu .me-qual-btns { padding: 0; gap: 28px; }
 #qh #me-menu .me-qual-btns button { flex: none; opacity: .65; }
 #qh #me-menu .me-qual-btns button.on { opacity: 1; color: var(--qh-gold); }
-#qh.vil #me-menu > :is(#btn-pin, #btn-rec, #btn-sync, #btn-logout, #btn-logout-all) { display: none; } /* 그 창들은 광장에서 */
+#qh.vil #me-menu > :is(#btn-pin, #btn-rec, #btn-logout, #btn-logout-all) { display: none; } /* 그 창들은 광장에서 */
 
 /* ── 예전 자리 숨기기 (단추는 살아 있어서 새 화면이 대신 누름) ── */
 html.quiet-hud #lobby :is(.lb-me, .lb-free, .lb-bottom, #pz-xmas-gift), html.quiet-hud #lobby .pz-top { display: none; }

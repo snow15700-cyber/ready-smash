@@ -8,7 +8,6 @@ import { makeWorld } from './world.js';
 import { SA, drawHud } from './hud.js';
 import { initSound, setSoundOn } from '../fishing/sound.js';
 import { TUNE as FISH_TUNE } from '../fishing/data.js';
-import { openSyncCal } from '../fishing/syncCal.js';
 import { hasVoice } from './sound.js';
 import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
@@ -662,7 +661,6 @@ $('copyUrl').addEventListener('click', async () => {
   const url = location.origin + location.pathname + (toUrl() ? '?' + toUrl() : '');
   try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요 — 이 숫자 그대로 열려요'); } catch { prompt('이 주소를 복사하세요', url); }
 });
-$('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCal(); else toast('판이 끝난 뒤에 열 수 있어요'); });
 $('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
 let toastT = 0;
 function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = quiet() ? plain(msg) : msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }

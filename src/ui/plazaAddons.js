@@ -15,6 +15,7 @@
 //   ground([x, z])  광장 바닥(바다 포함)을 눌렀을 때 — true를 돌려주면 그쪽으로 걷지 않음 (🎣 바다 톡 = 낚시하러 가기) · hot([x, z]) = 거기서 손가락 커서
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음) · showMe() = 그래도 내 캐릭터는 보이게 (🎣 걸어서 자리 옮기는 중)
 //   noWalk()      true면 ⌨️ WASD 걷기만 막음 (화면·캐릭터는 그대로) — 매칭 성공 ~ 경기·출항 끝날 때까지 (클릭 막기 덮개와 같은 동안)
+//   nearE()       true면 이 콘텐츠의 'E ~하기' 안내가 떠 있음 → 광장 공용 E 안내(ui/plazaNearE.js)가 비킴 · seated() = 앉아 있음(안내 안 띄움)
 //   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)
@@ -40,4 +41,5 @@ export const addon = (id) => list.find((a) => a.id === id) || null;
 
 // 콘텐츠가 쓰는 광장 정보·기능 — ui/plaza.js가 불러올 때 채운다
 //   view · people() · seat() · myId() · send(m) · sendInfo() · raining() · walkTo(pt, {then}) · pos() · walkNear(pt, f) · boardNote(at)
+//   onSpot(sp, at) · onTable(t) · goShop(id) · kim() = 그것을 마우스로 누른 것과 같음 · canWalk() = 지금 걸을 수 있는 때
 export const plazaApi = {};

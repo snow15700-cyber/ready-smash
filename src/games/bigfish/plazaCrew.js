@@ -29,7 +29,7 @@ import { makeSign, drawSign as drawPlate } from '../../plazaSigns.js';
 import { guardFrame } from '../../ui/frameGuard.js'; // 🚪 덮개가 안 열릴 때 빠져나오기 (HANDOVER E-06)
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
-const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
+export const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
 const me = { s: null, t: 0, o: 0, d: 0, c: null, auto: null }; // 내 자리 · 탄 시각 · 0 배 위 / 1 출항 준비 / 2 바다 / 3 돌아옴(덮개) · 출항한 때 · 우리 팀 방 코드
 const MAX_SEA = 3; // 🚤 바다에 같이 나갈 수 있는 팀 수 (12/13 제안)
 const CODE_RE = /^[A-Z0-9]{4}$/;

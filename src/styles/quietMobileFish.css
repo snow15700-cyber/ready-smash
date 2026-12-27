@@ -33,19 +33,18 @@ html.quiet-m:not(#q) {
   &.qh-fish #toast { top: calc(var(--sa-t) + 112px * var(--m)); }
   &.qh-fish #food-pill { zoom: 1; left: calc(var(--sa-l) + var(--edge)) !important; right: auto !important; top: calc(var(--sa-t) + 58px) !important; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; color: var(--qh-c2); font: 400 var(--t2)/1.4 var(--font-ui); text-shadow: var(--qh-sh); }
 
-  /* ── 창: 도감·가방·횟집·내 고양이·박자 맞추기 = 아래에서 올라오는 판 한 장 ── */
-  :is(#dex, #fbag, #fshop, #mycats, .fsync) { zoom: 1; align-items: flex-end; background: #120e2073; backdrop-filter: none; font-family: var(--font-ui); }
-  :is(#dex, #fbag, #fshop, #mycats, .fsync) .box { box-sizing: border-box; position: relative; width: 100%; max-width: 560px; height: calc(100% - var(--sa-t) - 60px); max-height: none; margin: 0; padding: 6px max(18px, var(--sa-r)) calc(12px + var(--sa-b)) max(18px, var(--sa-l)); border: 0; border-radius: 6px 6px 0 0; background: var(--qw); box-shadow: none; backdrop-filter: none; color: var(--qh-c); animation: qmUp .18s ease-out; }
-  .fsync .box { height: auto; }
-  :is(#dex, #fbag, #fshop, #mycats, .fsync) .box * { font-family: var(--font-ui); }
-  :is(#dex, #fbag, #fshop, #mycats, .fsync) .ic { display: none; } :is(#fbag, #fshop) :is(h3 small, .p, .st, .coin) .ic { display: inline-block; } #mycats :is(.ht, .duty .h, .where) .ic { display: inline-block; }
+  /* ── 창: 도감·가방·횟집·내 고양이 = 아래에서 올라오는 판 한 장 ── */
+  :is(#dex, #fbag, #fshop, #mycats) { zoom: 1; align-items: flex-end; background: #120e2073; backdrop-filter: none; font-family: var(--font-ui); }
+  :is(#dex, #fbag, #fshop, #mycats) .box { box-sizing: border-box; position: relative; width: 100%; max-width: 560px; height: calc(100% - var(--sa-t) - 60px); max-height: none; margin: 0; padding: 6px max(18px, var(--sa-r)) calc(12px + var(--sa-b)) max(18px, var(--sa-l)); border: 0; border-radius: 6px 6px 0 0; background: var(--qw); box-shadow: none; backdrop-filter: none; color: var(--qh-c); animation: qmUp .18s ease-out; }
+  :is(#dex, #fbag, #fshop, #mycats) .box * { font-family: var(--font-ui); }
+  :is(#dex, #fbag, #fshop, #mycats) .ic { display: none; } :is(#fbag, #fshop) :is(h3 small, .p, .st, .coin) .ic { display: inline-block; } #mycats :is(.ht, .duty .h, .where) .ic { display: inline-block; }
   :is(#dex, #fbag, #fshop, #mycats) .top { flex: none; min-height: 52px; padding: 0 48px 0 0; gap: 10px; }
-  :is(#dex, #fbag, #fshop, #mycats, .fsync) h3:not(#q) { margin: 0; font: 700 calc(var(--tx) * 1.25)/1.3 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); text-align: left; }
+  :is(#dex, #fbag, #fshop, #mycats) h3:not(#q) { margin: 0; font: 700 calc(var(--tx) * 1.25)/1.3 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); text-align: left; }
   :is(#dex, #fbag, #fshop) h3 small { margin-left: 10px; font: 400 var(--t2)/1.3 var(--font-ui); color: var(--qw-dim); font-variant-numeric: tabular-nums; letter-spacing: 0; } #fbag h3 small.full { color: var(--qh-gold); }
   :is(#dex, #fbag, #fshop, #mycats) .x { all: unset; box-sizing: border-box; position: absolute; z-index: 2; right: 6px; top: 6px; width: 48px; height: 48px; font-size: 0; cursor: pointer; }
   :is(#dex, #fbag, #fshop, #mycats) .x::before { content: ''; position: absolute; inset: 15px; background: linear-gradient(45deg, #0000 calc(50% - 1.1px), var(--qh-c) calc(50% - .9px) calc(50% + .9px), #0000 calc(50% + 1.1px)), linear-gradient(-45deg, #0000 calc(50% - 1.1px), var(--qh-c) calc(50% - .9px) calc(50% + .9px), #0000 calc(50% + 1.1px)); }
-  :is(#fbag, #fshop, #mycats, .fsync) button:not(.x) { min-height: 44px; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 calc(var(--tx) - 1px)/1.25 var(--font-ui); }
-  :is(#fbag .all, #fshop .all, .fsync [data-a='close']):not(#q) { min-height: var(--hit); background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; }
+  :is(#fbag, #fshop, #mycats) button:not(.x) { min-height: 44px; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 calc(var(--tx) - 1px)/1.25 var(--font-ui); }
+  :is(#fbag .all, #fshop .all):not(#q) { min-height: var(--hit); background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; }
 
   /* 도감 */
   #dex .top { flex-wrap: wrap; padding: 0; gap: 0; } #dex .top h3 { flex: 1 0 100%; line-height: 52px; }
@@ -91,19 +90,15 @@ html.quiet-m:not(#q) {
   #mycats .nav { flex: none; gap: 4px; margin: 0 -18px; padding: 6px 12px 0; border-top: 1px solid var(--qw-line); } #mycats .nav .ar { width: 56px; height: 48px; background: none; box-shadow: none; font-size: 17px; color: var(--qh-gold); }
   #mycats .dots { gap: 0; pointer-events: none; } #mycats .dots button, #mycats .dots button.on { position: relative; width: 26px; height: 44px; background: none; box-shadow: none; } #mycats .dots button::after { content: ''; position: absolute; inset: 18px 9px; border-radius: 50%; background: #efe0c247; } #mycats .dots button.on::after { background: var(--qh-gold); } #mycats .pg { font: 400 var(--t2)/1 var(--font-ui); color: var(--qw-dim); } #mycats .tip { display: none; }
 
-  /* 박자 맞추기 */
-  .fsync h3:not(#q) { padding: 13px 0 6px; } .fsync .sub { text-align: left; font: 400 var(--tx)/1.55 var(--font-ui); color: var(--qh-c2); } .fsync canvas { margin: 10px auto; } .fsync .val { font: 600 calc(var(--tx) * 1.15)/1.3 var(--font-ui); color: var(--qh-gold); font-variant-numeric: tabular-nums; } .fsync .hint { font-size: var(--t2); color: var(--qw-dim); word-break: keep-all; }
-  .fsync .rowb button { flex: 1; height: var(--hit); } .fsync button.sq { font-size: 24px; }
 }
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) { /* 눕힘: 오른쪽에서 나오는 판 */
   html.quiet-m:not(#q) {
-    :is(#dex, #fbag, #fshop, #mycats, .fsync) { justify-content: flex-end; }
-    :is(#dex, #fbag, #fshop, #mycats, .fsync) .box { width: calc(min(420px, 66vw) + var(--sa-r)); height: 100%; margin: 0; padding: calc(2px + var(--sa-t)) calc(16px + var(--sa-r)) calc(6px + var(--sa-b)) 16px; border-radius: 0; animation-name: qmSide; }
+    :is(#dex, #fbag, #fshop, #mycats) { justify-content: flex-end; }
+    :is(#dex, #fbag, #fshop, #mycats) .box { width: calc(min(420px, 66vw) + var(--sa-r)); height: 100%; margin: 0; padding: calc(2px + var(--sa-t)) calc(16px + var(--sa-r)) calc(6px + var(--sa-b)) 16px; border-radius: 0; animation-name: qmSide; }
     :is(#dex, #fbag, #fshop, #mycats) .x { top: var(--sa-t); right: calc(4px + var(--sa-r)); height: 44px; } :is(#dex, #fbag, #fshop, #mycats) .x::before { inset: 14px 16px; }
     :is(#dex, #fbag, #fshop, #mycats) .top { min-height: 44px; } #dex .top h3 { flex: 0 1 auto; line-height: 44px; margin-right: 20px; } #dex .tabs { order: 0; flex: 1; margin: 0; padding: 0 0 0 22px; border: 0; } #dex .tabs button:not(#q) { height: 44px; }
     #dex .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--qw-line); }
     #fshop .body { display: flex; flex-direction: column; } #fshop .body :is(.chart, .ticks, .ones) { flex: none; } #fshop .bwrap { display: contents; } #fshop .chart { order: 1; margin-top: 10px; } /* 낮은 화면은 고르기·팔기 먼저, 그래프는 아래 */ #fshop :is(.boss, .all) { flex: 1 1 0; } #fshop .foot { flex-wrap: nowrap; } #fshop .boss .say { max-height: 3em; overflow: hidden; }
-    .fsync .box { display: grid; grid-template-columns: 140px 1fr; column-gap: 16px; align-content: center; } .fsync .box > :is(h3, .sub) { grid-column: 1 / -1; } .fsync canvas { grid-row: 3 / 7; width: 130px; height: 130px; margin: 0; } .fsync .rowb { margin-bottom: 8px; }
   }
 }
 @media (min-width: 700px) and (min-height: 700px) { html.quiet-m:not(#q) #dex .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
