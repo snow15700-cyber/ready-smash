@@ -2294,7 +2294,7 @@ async function sqlCheck() {
     must(!json(`public.pingpong_npc_meet(${t8}, 'late')`).got && purse()[0] === c0 + 100, '159: 찾음 코인을 두 번 받아요');
     must(!json(`public.pingpong_npc_meet(${t8}, 'baker')`).got, '159: 김제빵은 찾음 코인이 없어야 해요');
     must(!rally(50).npc, '159: 부탁을 받기 전 랠리를 세요');
-    const GOAL = { baker: [100, 500, 60, 2000, 150], late: [60, 10, 60, 40, 164], angler: [10, 8, 3, 3, 1], butler: [3, 10, 30, 80, 2], penguin: [60, 10, 1, 80, 4], snowkid: [3, 2, 3, 8, 5], star: [5, 3, 20, 5, 3] }, COIN = [200, 500, 1000, 1600, 2800], FREE = [0, 3, 5, 7, 15];
+    const GOAL = { baker: [100, 500, 60, 2000, 150], late: [60, 10, 60, 40, 164], angler: [10, 8, 3, 3, 1], butler: [3, 10, 30, 80, 2], penguin: [60, 10, 1, 80, 4], snowkid: [3, 2, 3, 8, 5], star: [5, 3, 20, 5, 3] }, COIN = [300, 700, 1000, 1400, 2200], FREE = [0, 3, 5, 7, 10]; // 168
     const DO = {
       baker: [() => { rally(60); must(rally(39).npc.n === 99, '159: 랠리 합이 이상해요'); rally(5); }, () => rally(500), () => { rally(59); must(rally(30).npc.n === 59, '159: 한 랠리 부탁이 더해져요'); rally(60); }, () => { rally(1500); rally(700); }, () => rally(150)],
       late: [() => { run('evening', 60); run('morning', 59.9); must(row(json(`public.pingpong_npc_me(${t8})`), 'late').n === 59, '159: 출근길 초가 이상해요'); run('morning', 60); },

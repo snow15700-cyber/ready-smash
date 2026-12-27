@@ -2,7 +2,7 @@
 import { ISLE } from '../island/flag.js';
 // quests[i] = [수첩에 적는 부탁, 목표 숫자, 세는 말, 부탁하는 말, 다 했을 때 말]
 export const REWARDS = [ // ①~⑤
-  { coins: 200 }, { coins: 500, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1600, free: 7, item: 'title' }, { coins: 2800, free: 15, item: 'body' }, // 12/25 사용자 확정
+  { coins: 300 }, { coins: 700, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1400, free: 7, item: 'title' }, { coins: 2200, free: 10, item: 'body' }, // 12/27 사용자 확정 (서버 168)
 ];
 export const FOUND = { coins: 100 };
 // 모두의 ③ = 겨울 잔치 · 모두의 ⑤ = 완전 정복: 코인 대신 특별한 칭호 (12/25 사용자 확정 — 이름·모양도: 눈 쌓인 글자 · 별자리). 서버 164와 같게
