@@ -28,8 +28,8 @@ import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, PARTIES as N
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 import {
-  CARUP_CARS, MAX_LV as CARUP_MAX_LV, PART_COST as CARUP_PART_COST, PITY_MAX as CARUP_PITY_MAX,
-  TICKET_PRICES as CARUP_TICKET_PRICES, TICKET_DAY_MAX as CARUP_TICKET_DAY_MAX,
+  CARUP_CARS, MAX_LV as CARUP_MAX_LV, PART_COST as CARUP_PART_COST, PROTECT_COSTS as CARUP_PROTECT_COSTS,
+  PROTECT_DAY_MAX as CARUP_PROTECT_DAY_MAX, TICKET_REFUND as CARUP_TICKET_REFUND,
   PROTECT_MIN_LV as CARUP_PROTECT_MIN_LV, DENT_DROP as CARUP_DENT_DROP,
   NOTIFY_SUCCESS_LV as CARUP_NOTIFY_SUCCESS_LV, NOTIFY_FAIL_MIN_LV as CARUP_NOTIFY_FAIL_MIN_LV,
   DAY_PARTS_MAX as CARUP_DAY_PARTS_MAX,
@@ -44,7 +44,9 @@ const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at
 
 // 155 🚗 자동차 강화 로컬 상태 도우미 (supabase/155_carup.sql과 같은 규칙)
 function carupEnsure(p) {
-  return (p.carup ||= { parts: 0, tickets: 0, pity: 0, day: null, dayParts: 0, dayOtherParts: 0, ticketDay: null, ticketBought: 0, cars: {}, log: [], logSeq: 0 });
+  const w = (p.carup ||= { parts: 0, day: null, dayParts: 0, dayOtherParts: 0, protectDay: null, protectUsed: 0, cars: {}, log: [], logSeq: 0 });
+  if (w.tickets) p.coins = (p.coins || 0) + w.tickets * CARUP_TICKET_REFUND; // 171: 옛 보호권 → 코인
+  w.tickets = 0; return w;
 }
 function carupBonusPct(p, carId) {
   if (!CARUP_CARS.includes(carId)) return 0;
@@ -87,23 +89,20 @@ function carupTop3(db, now) {
   return best.slice(0, 3).map(({ nick, car_id, lv, dented, at }) => ({ nick, car_id, lv, dented, achieved_at: new Date(at).toISOString() }));
 }
 function carupStateJson(p, db, now) {
-  const w = p.carup || {};
+  const w = carupEnsure(p);
   const today = koreaDay(now);
   const ownedList = p.cm?.cars || ['roadster'];
   return {
     wallet: {
       parts: w.parts || 0,
-      tickets: w.tickets || 0,
-      pity: w.pity || 0,
-      pity_max: CARUP_PITY_MAX,
       part_cost: CARUP_PART_COST,
       day_parts: w.day === today ? w.dayParts || 0 : 0,
       day_parts_max: CARUP_DAY_PARTS_MAX,
       day_other_parts: w.day === today ? w.dayOtherParts || 0 : 0,
       day_other_max: CARUP_DAY_PARTS_MAX,
-      ticket_bought: w.ticketDay === today ? w.ticketBought || 0 : 0,
-      ticket_max: CARUP_TICKET_DAY_MAX,
-      ticket_prices: [...CARUP_TICKET_PRICES],
+      protect_costs: [...CARUP_PROTECT_COSTS],
+      protect_used: w.protectDay === today ? w.protectUsed || 0 : 0,
+      protect_max: CARUP_PROTECT_DAY_MAX,
     },
     cars: CARUP_CARS.map((carId) => {
       const c = w.cars?.[carId];
@@ -2299,27 +2298,8 @@ function localServerCore(fn, a) {
     out = { status: 'ok', rows: carupTop3(db, now) };
   } else if (fn === 'pingpong_carup_me') { // 155 🚗 내 자동차 강화 상태
     const p = me();
+    if (p) carupEnsure(p);
     out = p ? { status: 'ok', coins: p.coins || 0, ...carupStateJson(p, db, now) } : { status: 'no_session' };
-  } else if (fn === 'pingpong_carup_buy_ticket') { // 155 🚗 보호권 코인 구매 (하루 3장: 200·300·500)
-    const p = me();
-    if (!p) out = { status: 'no_session' };
-    else if (db.shopClosed) out = { status: 'shop_closed' };
-    else {
-      const w = carupEnsure(p), today = koreaDay(now);
-      const bought = w.ticketDay === today ? w.ticketBought || 0 : 0;
-      if (bought >= CARUP_TICKET_DAY_MAX) out = { status: 'limit', bought, max: CARUP_TICKET_DAY_MAX };
-      else {
-        const price = CARUP_TICKET_PRICES[bought];
-        if ((p.coins || 0) < price) out = { status: 'no_coins', price, coins: p.coins || 0 };
-        else {
-          p.coins = (p.coins || 0) - price;
-          w.tickets = (w.tickets || 0) + 1;
-          w.ticketDay = today;
-          w.ticketBought = bought + 1;
-          out = { status: 'ok', price, bought: bought + 1, max: CARUP_TICKET_DAY_MAX, tickets: w.tickets, coins: p.coins, player: pj(p), ...carupStateJson(p, db, now) };
-        }
-      }
-    }
   } else if (fn === 'pingpong_carup_enhance') { // 155 🚗 강화 판정
     const p = me(), carId = a.p_car, useTicket = !!a.p_use_ticket;
     if (!p) out = { status: 'no_session' };
@@ -2328,22 +2308,22 @@ function localServerCore(fn, a) {
     else {
       const w = carupEnsure(p);
       const c = (w.cars[carId] ||= { lv: 1, dented: false, achievedAt: now });
+      const today = koreaDay(now), used = w.protectDay === today ? w.protectUsed || 0 : 0, cost = useTicket ? CARUP_PROTECT_COSTS[c.lv - CARUP_PROTECT_MIN_LV] : 0; // 171 코인 보호
       if (c.lv >= CARUP_MAX_LV) out = { status: 'max_lv', lv: c.lv };
       else if (useTicket && c.lv < CARUP_PROTECT_MIN_LV) out = { status: 'bad_protect' };
-      else if (useTicket && (w.tickets || 0) < 1) out = { status: 'no_ticket', tickets: w.tickets || 0 };
+      else if (useTicket && a.p_price == null) out = { status: 'no_ticket', tickets: 0 };
+      else if (useTicket && a.p_price !== cost) out = { status: 'price', price: cost };
+      else if (useTicket && db.shopClosed) out = { status: 'shop_closed' };
+      else if (useTicket && used >= CARUP_PROTECT_DAY_MAX) out = { status: 'protect_limit', max: CARUP_PROTECT_DAY_MAX };
       else if ((w.parts || 0) < CARUP_PART_COST) out = { status: 'no_parts', need: CARUP_PART_COST, parts: w.parts || 0 };
+      else if (useTicket && (p.coins || 0) < cost) out = { status: 'no_coins', price: cost, coins: p.coins || 0 };
       else {
         const res = carupRollEnhance({ lv: c.lv, dented: !!c.dented, useTicket });
         c.lv = res.toLv;
         c.dented = res.dented;
         if (res.toLv !== res.fromLv) c.achievedAt = now;
         w.parts = (w.parts || 0) - CARUP_PART_COST;
-        w.tickets = (w.tickets || 0) - (useTicket ? 1 : 0);
-        let pityTicket = false;
-        if (!useTicket) {
-          w.pity = (w.pity || 0) + 1;
-          if (w.pity >= CARUP_PITY_MAX) { w.pity = 0; w.tickets += 1; pityTicket = true; }
-        }
+        if (useTicket) { p.coins -= cost; w.protectDay = today; w.protectUsed = used + 1; }
         w.log ||= [];
         w.logSeq = (w.logSeq || 0) + 1;
         w.log.unshift({
@@ -2360,7 +2340,7 @@ function localServerCore(fn, a) {
           status: 'ok', car_id: carId, ok: res.ok, from_lv: res.fromLv, to_lv: res.toLv,
           drop: res.drop, protected: res.protected, used_ticket: useTicket,
           dented: res.dented, became_dented: res.becameDented, recovered: res.recovered,
-          pity_ticket: pityTicket, notify_success: notifyOk, notify_fail: notifyFail,
+          cost, notify_success: notifyOk, notify_fail: notifyFail,
           coins: p.coins || 0, player: pj(p), new: fresh, ...carupStateJson(p, db, now),
         };
       }

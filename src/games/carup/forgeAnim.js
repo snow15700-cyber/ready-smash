@@ -236,7 +236,7 @@ export function createForgeFx(scene, padCenter) {
     rings.push({ mesh, mat: rm, baseTiltX: rc.tiltX });
   }
 
-  // 3) 보호권 반투명 돔 방패 (NormalBlending으로 낮·저녁에도 선명한 하늘색)
+  // 3) 보호 반투명 돔 방패 (NormalBlending으로 낮·저녁에도 선명한 하늘색)
   const shieldGroup = new THREE.Group();
   shieldGroup.position.y = 1.2;
   const shieldShellMat = mat(new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
@@ -622,7 +622,7 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
         sub: res.recovered ? '복구 완료' : `${res.toLv}강`,
       };
     } else if (res.protected) {
-      // [보호권 방어]: 부드러운 암전 해제(0.6s) + 하늘색 방패 + 20파편 튕김 + 수평 셰이크 180ms
+      // [보호 방어]: 부드러운 암전 해제(0.6s) + 하늘색 방패 + 20파편 튕김 + 수평 셰이크 180ms
       swapLv = fromLv;
       swapDented = Boolean(res.dented);
       crowdMood = 'watch';
@@ -671,7 +671,7 @@ export function applyForgeFrame({ fx, carObj, padCenter, camera, baseCam, specta
         sub: `${fromLv}강 유지`,
       };
     } else {
-      // [보호권 없는 실패]
+      // [보호 없는 실패]
       fx.shieldGroup.visible = false;
       const shockEnd = shockDur;
       const rollEnd = shockDur + rollDur;

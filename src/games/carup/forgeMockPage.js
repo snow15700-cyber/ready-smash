@@ -7,10 +7,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
 import { buildTunedCar } from './carTuner.js';
 import {
-  PART_COST, PITY_MAX, TICKET_PRICES, PROTECT_MIN_LV, DENT_DROP,
+  PART_COST, PROTECT_MIN_LV, DENT_DROP,
   ANNOUNCE_START_LV, NOTIFY_SUCCESS_LV, NOTIFY_FAIL_MIN_LV,
   ENHANCE_TABLE, bonusPctForCar, failSummary, rollEnhance, computeTop3,
 } from './rules.js';
+const PITY_MAX = 5, TICKET_PRICES = [200, 300, 500]; // 옛 보호권 규칙 (시안 화면에만 남음, 지금은 코인 보호 = carup.md 5-8)
 import { createShowroomStage } from './showroomStage.js';
 import { createForgeFx, getAnimPlan, applyForgeFrame } from './forgeAnim.js';
 import { forgeSound } from './forgeSound.js';
