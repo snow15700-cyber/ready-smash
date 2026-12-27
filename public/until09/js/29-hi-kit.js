@@ -1,10 +1,10 @@
 /* 29-hi-kit.js — '높음' 그래픽 공용 도구 + 켜고 끄기 (docs/dev/commute/hi-look.md)
-   ?look=hi 로 열 때만 켜짐. 길·차·부딪히는 판정·장애물은 손대지 않고 겉모습만 바꿔 끼움.
-   코스마다 HiKit.course({ themes, build }) 로 등록 → 그 코스를 처음 고를 때 한 번 만들고, 고사양 ON일 때만 보임.
+   로비 '그래픽' 단추가 높음(gfxLevel 2, 11-effects.js)일 때만 켜짐. 길·차·부딪히는 판정·장애물은 손대지 않고 겉모습만 바꿔 끼움.
+   코스마다 HiKit.course({ themes, build }) 로 등록 → 그 코스를 처음 고를 때 한 번 만들고, 높음일 때만 보임.
      29b-picnic-hi.js 소풍길 · 30-city-hi.js 출근길·퇴근길 */
 (function () {
 const Q = new URLSearchParams(location.search);
-if (Q.get('look') !== 'hi' || typeof natureScrollers === 'undefined') return;
+if (typeof natureScrollers === 'undefined') return;
 
 const LEN = 450, TOP = -400;                      // 배경은 z -400 ~ 50 을 되풀이 (12-background-update.js 와 같음)
 let seed = 20;
@@ -175,11 +175,11 @@ function skyMesh(body) {
 
 /* ---------- 켜고 끄기 ---------- */
 const courses = [];
-let want = true, cur = null, cars = null;
+let cur = null, cars = null;
 const _applyTheme = applyTheme;
 applyTheme = function () { _applyTheme(); look(); };
 function look() {
-    const c = want && hiMode && !storySel && courses.find(k => k.themes.includes(selectedTheme)) || null;
+    const c = gfxLevel === 2 && !storySel && courses.find(k => k.themes.includes(selectedTheme)) || null;
     if (c && !c.kit) {
         const t0 = performance.now();
         if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); cars = carShade(); cars.visible = false; scene.add(cars); }
@@ -187,7 +187,7 @@ function look() {
     }
     if (c !== cur) {
         if (cur) { cur.kit.root.visible = false; cur.kit.old.forEach(o => { o.visible = true; }); scene.environment = null; if (selectedTheme !== 'gaiden') road.visible = markersGroup.visible = true; }
-        cur = c; cars.visible = !!c;
+        cur = c; if (cars) cars.visible = !!c;
         if (c) { c.kit.root.visible = true; c.kit.old.forEach(o => { o.visible = false; }); }
     }
     if (!c) return;
@@ -203,16 +203,11 @@ scene.onBeforeRender = (r, s, cam) => {                        // 그리기 직�
     cars.userData.tick(); if (cur.kit.tick) cur.kit.tick();
 };
 window.HiKit = { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };
-window.hiLook = { get on() { return !!cur; }, get kit() { return cur && cur.kit; }, set(v) { want = v; applyTheme(); } };
+window.hiLook = { get on() { return !!cur; }, get kit() { return cur && cur.kit; }, set(v) { gfxLevel = v ? 2 : 1; hiMode = true; applyTheme(); applyHiMode(); } };
 
-/* ---------- 시안용: 보통/높음 바꿔 보기 (G) · ?course=morning|evening|night ---------- */
-const go = Q.get('course');
-if (THEME_DB[go]) setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = go; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
-else setTimeout(() => { if (gameState === 'LOBBY') applyTheme(); }, 300);
-const bt = document.createElement('button'); bt.type = 'button';
-bt.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9400;padding:8px 12px;border:1px solid rgba(255,255,255,.35);border-radius:6px;background:rgba(18,22,30,.82);color:#fff;font:600 13px/1.2 sans-serif;cursor:pointer';
-const label = () => { bt.textContent = !hiMode ? '고사양을 켜야 새 그래픽이 보여요' : `그래픽: ${want ? '높음(새 시안)' : '보통(지금)'} · G로 바꾸기`; };
-const flip = () => { hiLook.set(!want); label(); bt.blur(); };
-bt.onclick = flip; addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) flip(); });
-label(); setInterval(label, 1000); document.body.appendChild(bt);
+/* ---------- 시험용: ?course=morning|evening|night 바로 고르기 · ?look=hi 면 높음으로 시작 + G로 보통/높음 비교 ---------- */
+const go = Q.get('course'), test = Q.get('look') === 'hi';
+if (test) { gfxLevel = 2; hiMode = true; applyHiMode(); }
+setTimeout(() => { if (gameState !== 'LOBBY') return; if (THEME_DB[go]) { selectedTheme = go; defaultEndless(true); } applyTheme(); updateLobbyUI(); }, 300);
+if (test) addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { hiLook.set(gfxLevel < 2); showToast('그래픽 ' + GFX[gfxLevel][0]); } });
 })();
