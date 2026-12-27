@@ -39,5 +39,7 @@ export function createTraffic(starts) {
   }
   /* 부딪혀 밀림 (village/carBump.js push): dx·dz = 밀린 m · v = 새 빠르기 */
   function push(c, dx, dz, v) { c.s = (((c.s + (dx * c.dx + dz * c.dz) * c.dir) % L) + L) % L; c.side = clamp(c.side + (dx * -c.dz + dz * c.dx) * c.dir, -EDGE, EDGE); c.v = clamp(v, 0, RUN * 1.2); place(c); }
-  return { list, tick, push, ahead: (s, o, dir) => ahead(s, o, dir) };
+  /* 🌉 마을 다리로 나감·들어옴 (gateCars.js) */
+  const drop = (c) => { const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); }, add = (s, dir, v) => { const c = { s: ((s % L) + L) % L, side: LANE * dir, dir, v, wait: 0, slip: 0, x: 0, z: 0, dx: 0, dz: 1 }; place(c); list.push(c); return c; };
+  return { L, list, drop, add, tick, push, ahead: (s, o, dir) => ahead(s, o, dir) };
 }

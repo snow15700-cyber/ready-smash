@@ -2,6 +2,7 @@
 import { CAR, driveStep } from '../village/driveStep.js';
 import { CROSS, LANE, WAY, createTour, lengthOf, nearRoad, pointAt } from './roads.js';
 import { HALF, NOSE, createTraffic } from './traffic.js';
+import { createGateCars } from './gateCars.js';
 import { cleanCar, cleanStand, createCarSender, packStand, rollCar, startCar } from '../village/carLink.js';
 import { createClock } from '../village/skateLink.js';
 import { ISLE_WAY, tourKeys } from './rideWay.js';
@@ -25,6 +26,18 @@ for (const [name, id, s0, back] of [['전시대 앞 서쪽 보고', 'town', 17, 
     const T = createTraffic(S), O = sides.map((sd, i) => { const p = pointAt('ring', 120 + i * 45, sd); return { x: p.x, z: p.z, half: man ? 0.28 : HALF, nose: man ? 0.28 : NOSE, man: !!man }; }); let min = 99, cars = 99, odo = T.list.map(() => 0), still = 0;
     for (let t = 0; t < 180; t += dt) { T.tick(dt, O); T.list.forEach((c, i) => { odo[i] += c.v * dt; if (c.v < 0.1) still = Math.max(still, (c.q = (c.q || 0) + dt)); else c.q = 0; for (const o of O) { const n = nearRoad(o.x, o.z, 'town'), a = Math.abs(((c.s - n.s + lengthOf('ring') * 1.5) % lengthOf('ring')) - lengthOf('ring') / 2); if (a < o.nose + NOSE) min = Math.min(min, Math.abs(c.side - n.side) - o.half - HALF); } for (const q of T.list) if (q !== c && far(q, c) < 2.4) cars = Math.min(cars, Math.abs(q.side - c.side) - HALF * 2); }); }
     ok(Math.min(...odo) > 500 && min > 0 && cars > -0.02 && still < 14, `${name}: 3분 동안 가장 적게 간 차 ${Math.min(...odo).toFixed(0)}m · 옆 틈 ${min > 9 ? '-' : min.toFixed(2)}m · 차끼리 틈 ${cars > 9 ? '-' : cars.toFixed(2)}m · 가장 오래 선 ${still.toFixed(1)}초`);
+  }
+}
+{ // 🌉 보기용 차가 마을 다리로 나가고 들어옴
+  let sd = 7; const own = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // 다른 점검의 무작위 순서를 안 바꾸게 따로
+  for (const [name, man] of [['빈 다리', 0], ['다리 앞길에 사람이 섬', 1]]) {
+    const T = createTraffic([[0, 1], [0.36, 1], [0.2, -1], [0.7, -1]]), N = createGateCars(T, undefined, 4, own), O = man ? [{ x: -56, z: 1.7, half: 0.28, nose: 0.28, man: true }] : []; let out = 0, come = 0, stuck = 0, low = 4, off = 0, cars = 99, jump = 0, slow = 0; const dt = 1 / 30;
+    for (let t = 0; t < 3600; t += dt) {
+      const was = N.car && [N.car.x, N.car.z]; T.tick(dt, [...O, ...N.block()]); N.tick(dt, O); const c = N.car; low = Math.min(low, T.list.length); for (const q of T.list) slow = Math.max(slow, (q.q = q.v < 0.1 ? (q.q || 0) + dt : 0));
+      if (c) { if (was) jump = Math.max(jump, Math.hypot(c.x - was[0], c.z - was[1])); const r = nearRoad(c.x, c.z); if (c.x > -57) off = Math.max(off, r.d - WAY.half(r.id) + 0.59); else off = Math.max(off, Math.abs(c.z - 2.4) - 0.71); for (const q of T.list) if (Math.hypot(q.x - c.x, q.z - c.z) < 1.35) cars = Math.min(cars, 0); if (c.stuck > 12) { stuck++; N.clear(); continue; } }
+      const r = N.done(); if (r === 'gone') out++; else if (r) { come++; const d = Math.hypot(r.x - c.x, r.z - c.z); jump = Math.max(jump, d); }
+    }
+    ok(out > 20 && Math.abs(out - come) < 6 + stuck && low === 3 && jump < 0.4 && off < 1 && cars > 0 && slow < 14 && (man || !stuck), /* 앞길 한복판에 계속 서 있으면 몇 대는 12초 뒤 사라지는 것이 맞음 (뒤차가 안 밀림) */ `${name} 1시간: 나감 ${out} · 들어옴 ${come} · 막혀서 사라짐 ${stuck} · 고리 차 적어도 ${low} · 길 밖 ${off.toFixed(2)}m(모퉁이는 1m까지) · 이어질 때 ${jump.toFixed(2)}m · 겹침 ${cars ? '없음' : '있음'} · 고리 차가 가장 오래 선 ${slow.toFixed(1)}초`);
   }
 }
 { // 서로 보이기: 보내는 화면 → (늦게) → 받는 화면 (village/checkDrive.mjs와 같은 방법)
