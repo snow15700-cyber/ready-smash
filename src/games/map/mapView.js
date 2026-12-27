@@ -21,11 +21,19 @@ export function openMap(host, { place = 'plaza', onGo, onCross, onClose, me = ()
   root.innerHTML = `<div class="mp-view"><div class="mp-stage"></div></div><div class="mp-top">${Object.entries(NAME).map(([k, t]) => `<button type="button" data-w="${k}">${t}</button>`).join('')}</div><button type="button" class="mp-x">${coarse ? '' : '<i>M</i>'}닫기</button><div class="mp-say"></div>`;
   const view = root.querySelector('.mp-view'), stage = root.querySelector('.mp-stage'), say = root.querySelector('.mp-say'); let now = '', on = null, no = 0, cam = null, meT = 0;
   const fit = () => { const w = Math.max(root.clientWidth, (root.clientHeight * 16) / 9); stage.style.width = `${w}px`; stage.style.height = `${(w * 9) / 16}px`; stage.style.setProperty('--h', `${(w * 9) / 16}px`); view.scrollLeft = (w - root.clientWidth) / 2; view.scrollTop = ((w * 9) / 16 - root.clientHeight) / 2; root.style.setProperty('--s', Math.max(0.68, Math.min(1.25, root.clientWidth / 1600, root.clientHeight / 900)).toFixed(3)); };
+  // 창이 좁거나 납작해 지도가 넘칠 때: 우클릭으로 끌어서 옮기기 (휴대폰은 원래 손가락으로 밀기)
+  const over = () => view.scrollWidth > view.clientWidth + 2 || view.scrollHeight > view.clientHeight + 2; let drag = null;
+  const hint = () => { if (!coarse) say.textContent = `가고 싶은 곳을 누르면 걸어가요${over() ? ' · 우클릭으로 끌면 지도가 움직여요' : ''}`; };
+  view.addEventListener('pointerdown', (e) => { if (e.button !== 2 || e.pointerType === 'touch') return; e.preventDefault(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop }; view.setPointerCapture(e.pointerId); view.classList.add('drag'); light(null); });
+  view.addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; if (!(e.buttons & 2)) { drop(); return; } view.scrollLeft = drag.l - (e.clientX - drag.x); view.scrollTop = drag.t - (e.clientY - drag.y); });
+  const drop = () => { drag = null; view.classList.remove('drag'); };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(t, drop);
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
   const light = (id) => { if (on === id) return; on = id; stage.classList.toggle('any', !!id); for (const e of stage.querySelectorAll('[data-id]')) e.classList.toggle('on', e.dataset.id === id); };
   async function show(w) {
     now = w; const k = ++no, J = await (await fetch(`${DIR}${w}.json`)).json(); if (k !== no) return; const pins = J.pins; cam = J.cam; on = null; stage.classList.remove('any');
     for (const b of root.querySelectorAll('.mp-top button')) b.classList.toggle('on', b.dataset.w === w);
-    say.textContent = coarse ? '가고 싶은 곳을 누르면 떠올라요, 한 번 더 누르면 걸어가요' : '가고 싶은 곳을 누르면 걸어가요';
+    if (coarse) say.textContent = '가고 싶은 곳을 누르면 떠올라요, 한 번 더 누르면 걸어가요'; else hint();
     stage.innerHTML = `<img class="mp-base" alt="" draggable="false" src="${DIR}${w}-${TIME}.webp"><div class="mp-air ${w}"></div>`;
     for (const p of pins) {
       if (!p.box) continue; const [x, y, W, H] = p.box; if (p.deco) { stage.insertAdjacentHTML('beforeend', `<img class="mp-base" alt="" draggable="false" src="${DIR}${w}-${TIME}-${p.id}.webp" style="inset:auto;left:${x}%;top:${y}%;width:${W}%;height:${H}%">`); continue; } // 본관 = 보기만 (하늘빛 위에)
@@ -44,6 +52,6 @@ export function openMap(host, { place = 'plaza', onGo, onCross, onClose, me = ()
   function paintMe() { const d = stage.querySelector('.mp-me'), m = cam && me(now); if (!d) return; d.hidden = !m; if (m) { const [x, y] = project(cam, m); d.style.left = `${x}%`; d.style.top = `${y}%`; } }
   meT = setInterval(paintMe, 200); // 걷는 동안 열어 두면 따라 움직임
   root.addEventListener('click', (e) => { const b = e.target.closest('.mp-top button'); if (b) show(b.dataset.w); else if (e.target.closest('.mp-x')) onClose?.(); else if (coarse) { stage.querySelector('.ok')?.classList.remove('ok'); light(null); } });
-  const ro = new ResizeObserver(fit); ro.observe(root); fit(); show(place);
+  const ro = new ResizeObserver(() => { fit(); hint(); }); ro.observe(root); fit(); show(place);
   return { root, show, say: (t) => { say.textContent = t; }, close() { clearInterval(meT); ro.disconnect(); root.remove(); }, get place() { return now; } };
 }

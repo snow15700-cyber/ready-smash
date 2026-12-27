@@ -20,7 +20,7 @@ import { disposeTree, shared } from './util.js';
 import { camInvert } from './camPrefs.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
-const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사람이 많을 때 가볍게)
+const NEAR_TAG = 40; // 카메라에서 이 거리(m)보다 먼 사람은 이름표 생략 (12/27 사용자 요청 16 → 40: 카메라가 내 뒤 8~15m라 16이면 바로 옆 사람만 보였음)
 const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
