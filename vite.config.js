@@ -68,6 +68,7 @@ const devMockInputs = {
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
+  emotesNewMock: page('emotes-new-mock.html'), // 🏆 신규 전설·신화 감정표현 시안 (docs/dev/emotes-new-spec.md)
 };
 
 export default defineConfig({

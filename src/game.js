@@ -784,7 +784,7 @@ export class Game {
 
     if (this.vic) {
       tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
-      if (this.vic.dur != null && !this.vic.told) { this.vic.told = true; if (!this.spectator) this.hud.resultTime(this.vic.dur, this.vic.line); }
+      if (this.vic.dur != null && !this.vic.told) { this.vic.told = true; if (!this.spectator) this.hud.resultTime(this.vic.dur, this.vic.line, this.vic.hideResult ? { myth: true, showAt: this.vic.resultShowAt } : null); }
     }
     if (!this.spectator) syncVictoryPick(this); // 🙋 이긴 사람: 포즈 고르기 단추
 

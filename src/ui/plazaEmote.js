@@ -9,11 +9,15 @@ import { ic } from '../icons.js';
 import { hud } from './hud.js';
 import { addons, plazaApi, registerAddon } from './plazaAddons.js';
 import { esc } from './state.js';
+import { MYTH_PLAZA_COOLDOWN, MYTH_PLAZA_RADIUS } from '../emoteCinema.js';
+import { EMOTES_NEW } from '../emotesNew.js';
 
 const GAP = 1.5; // 한 사람 1.5초에 한 번 (보내는 쪽·받는 쪽 같이)
-const SOUND_NEAR = 7; // 남의 감정표현 효과음은 이 거리(m) 안에서만
+const SOUND_NEAR = 7; // 남의 일반·고급·전설 감정표현 효과음은 이 거리(m) 안에서만
 let lastSend = -9;
+let lastMythSend = -999;
 const lastGot = new Map();
+const lastMythGot = new Map();
 
 // 못 쓰는 이유 (p = 다른 사람, 없으면 나). 콘텐츠마다 noEmote(p)가 글 또는 true를 줌
 function blocked(p = null) {
@@ -42,8 +46,14 @@ export function doEmote(key) {
   if (why) { hud.toast(why === true ? '지금은 감정표현을 할 수 없어요' : why, 2000); return false; }
   const now = performance.now() / 1000;
   if (now - lastSend < GAP) return false;
+  const isMyth = !!EMOTES_NEW[key]?.hasCutscene || ITEM['emote_' + key]?.grade === 'myth';
+  if (isMyth) {
+    const wait = MYTH_PLAZA_COOLDOWN - (now - lastMythSend);
+    if (wait > 0) { hud.toast(`신화 감정표현은 ${Math.ceil(wait)}초 뒤에 다시 쓸 수 있어요`, 2000); return false; }
+    lastMythSend = now;
+  }
   lastSend = now;
-  if (!addons().some((a) => a.playMine?.(key))) plazaApi.view.emote(plazaApi.myId(), key, { sound: true });
+  if (!addons().some((a) => a.playMine?.(key))) plazaApi.view.emote(plazaApi.myId(), key, { sound: true, viewMode: 'plaza_self' });
   plazaApi.send({ k: 'emo', e: key });
   return true;
 }
@@ -54,11 +64,18 @@ function onEmo(m, p) {
   if (!emoteSlots(p.look).includes('emote_' + m.e)) return; // 그 사람이 고른 4칸에 있는 것만
   if (blocked(p)) return; // 음식·의자·물고기를 들어 올리는 사람은 안 함 (그 사람 화면과 같게)
   const now = performance.now() / 1000;
+  const isMyth = !!EMOTES_NEW[m.e]?.hasCutscene || ITEM['emote_' + m.e]?.grade === 'myth';
+  if (isMyth) {
+    if (now - (lastMythGot.get(p.id) ?? -999) < MYTH_PLAZA_COOLDOWN * 0.9) return;
+    lastMythGot.set(p.id, now);
+  }
   if (now - (lastGot.get(p.id) ?? -9) < GAP * 0.9) return;
   lastGot.set(p.id, now);
+  const range = isMyth ? MYTH_PLAZA_RADIUS : SOUND_NEAR;
   let near = false;
-  if (p.w) { const a = posAt(p.w, Date.now()), b = plazaApi.pos(); near = Math.hypot(a[0] - b[0], a[1] - b[1]) < SOUND_NEAR; }
-  plazaApi.view.emote(p.id, m.e, { sound: near });
+  if (p.w) { const a = posAt(p.w, Date.now()), b = plazaApi.pos(); near = Math.hypot(a[0] - b[0], a[1] - b[1]) < range; }
+  // 주변 12~15m 플레이어는 3D 거대 무대·조명·BGM만 공유 (카메라 강제 고정·2D 컷인 제외)
+  plazaApi.view.emote(p.id, m.e, { sound: near, viewMode: isMyth ? 'plaza_near' : undefined });
 }
 
 registerAddon({ id: 'emote', msgKind: 'emo', onMsg: onEmo });

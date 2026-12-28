@@ -179,10 +179,17 @@ export const hud = {
     }
   },
   // 결과 화면 길이(dur초)·띠가 위로 올라가는 시각(upAt초, null이면 안 올라감) — 둘 다 gameOver부터 셈. 끝나면 광장으로
-  resultTime(dur, upAt = null) {
+  // opts.myth = true면 컷신 동안 결과 띠를 숨겼다가 opts.showAt초(마지막 ~2초)에 작게 재노출
+  resultTime(dur, upAt = null, opts = null) {
     const el = $('result'), past = (performance.now() - resultAt) / 1000;
     clearTimeout(resultUp); clearTimeout(resultTimer); clearTimeout(resultBack);
-    if (upAt != null) resultUp = setTimeout(() => el.classList.add('up'), Math.max(0, upAt - past) * 1000);
+    if (opts?.myth) {
+      el.classList.add('hidden');
+      const showMs = Math.max(0, (opts.showAt ?? Math.max(0, dur - 2)) - past) * 1000;
+      resultUp = setTimeout(() => { el.classList.remove('hidden'); el.classList.add('up'); }, showMs);
+    } else if (upAt != null) {
+      resultUp = setTimeout(() => el.classList.add('up'), Math.max(0, upAt - past) * 1000);
+    }
     resultTimer = setTimeout(() => { el.classList.add('hidden'); $('hud').classList.remove('over'); clearInterval(resultTick); }, Math.max(0, dur - past) * 1000 - 100);
     const r0 = room;
     if (r0) resultBack = setTimeout(() => { if (room === r0 && room.inGame) backToRoom(); }, Math.max(0, dur - past) * 1000);

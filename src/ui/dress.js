@@ -90,6 +90,27 @@ const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.sma
 // 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
 //   (gachaShop.js cutScene이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
 async function mythCut(it, hide) {
+  if (it?.cat === 'emote' && it?.emote) {
+    const { EMOTES_NEW, playNewEmote } = await import('../emotesNew.js');
+    const def = EMOTES_NEW[it.emote];
+    if (!def) return;
+    const c = world.myChar;
+    if (!c) return;
+    hide();
+    const play = playNewEmote(c, it.emote, { viewMode: 'gacha', camera: world.camera, renderer: world.renderer, sound: true });
+    if (!play) return;
+    await new Promise((ok) => {
+      const t0 = performance.now();
+      const step = () => {
+        const a = (performance.now() - t0) / 1000;
+        if (a >= def.len) { play.clear(); ok(); return; }
+        play.tick(a);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    return;
+  }
   if (!it?.fx || !dressHooks.smashDemo) return;
   const old = preview;
   setPreview({ look: { ...myEquip(), smash: it.id }, arena: true });
