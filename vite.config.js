@@ -11,6 +11,7 @@ const until09Dev = {
     server.middlewares.use((req, res, next) => {
       const [path, qs] = req.url.split('?');
       if (path === '/until09') { res.statusCode = 302; res.setHeader('Location', '/until09/' + (qs ? '?' + qs : '')); return res.end(); }
+      if (path === '/until09-direct.js') req.url = '/src/games/commute/direct.js'; // 09시를 바로 열 때 서버 잇기 (commute/launch.md)
       if (path === '/until09/') req.url = '/until09/index.html' + (qs ? '?' + qs : '');
       next();
     });
@@ -36,6 +37,7 @@ const prodInputs = {
   main: page('index.html'),
   bigfish: page('bigfish.html'),
   memo: page('memo.html'), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
+  'until09-direct': page('src/games/commute/direct.js'), // 09시 주소로 바로 열 때 서버 잇기 → /until09-direct.js (아래 entryFileNames)
   admin: page('admin.html'), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
 };
 
@@ -81,6 +83,8 @@ export default defineConfig({
       input: hideMocks ? prodInputs : { ...prodInputs, ...devMockInputs },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다
       output: {
+        // 09시(public/)가 늘 같은 이름으로 부르므로 이것만 이름 고정 (assets/ 밖 = 오래 저장 안 함)
+        entryFileNames: (c) => (c.name === 'until09-direct' ? 'until09-direct.js' : 'assets/[name]-[hash].js'),
         manualChunks(id) { if (id.includes('node_modules/three/')) return 'three'; },
       },
     },

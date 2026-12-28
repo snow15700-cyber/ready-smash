@@ -74,11 +74,9 @@ const rpc = (fn, args) => /^admin_/.test(fn) ? sb('rpc/' + fn, { body: args }) :
    판 시작·끝은 Smash.start·Smash.finish가 탁구 서버에 알림 → 서버가 판 시간을 확인해서
    TOP 10·코스별 최고 기록·명예의 전당 무한 기록을 저절로 고침 (브라우저 숫자는 안 믿음).
    여기서는 정산(Smash.fin)이 끝나길 기다렸다가 코스 하나의 TOP 10·명예의 전당·내 순위(board)를 불러와 보여 주기만.
-   명예의 전당 이름 남기기·바꾸기만 따로 부름. 손님은 보기만, /until09/를 따로 열면 못 봄. */
-const inPlaza = () => !!(window.Smash && Smash.inPlaza);
+   명예의 전당 이름 남기기·바꾸기만 따로 부름. 손님은 보기만. */
 const isAcct = () => !!(window.Smash && Smash.acct);
 async function fetchBoard(course) {
-    if (!inPlaza()) { const e = new Error('standalone'); e.standalone = true; throw e; }
     const b = await Smash.board(course);
     if (!b) throw new Error('board');
     userData.fameDone[course] = !!b.me_fame;
@@ -127,8 +125,6 @@ function fameListHtml(rows) {
     }).join('') + '</ol>';
 }
 const errorHtml = '<p class="text-red-300 text-sm py-2 text-center">랭킹을 불러올 수 없어요.<br><span class="text-xs text-gray-400">인터넷 연결을 확인해 주세요.</span></p>';
-const standaloneHtml = '<p class="text-gray-400 text-sm py-2 text-center">🏓 광장 🚗 주차장에서 열면<br>랭킹·명예의 전당을 볼 수 있어요.</p>';
-const failHtml = e => (e && e.standalone ? standaloneHtml : errorHtml);
 const loadingHtml = '<p class="text-gray-400 text-sm py-2 text-center">불러오는 중…</p>';
 const guestFameNote = '<p class="text-xs text-gray-400 mb-2 text-center">🏓 탁구에 로그인하면 명예의 전당에 이름을 남길 수 있어요.</p>';
 
@@ -148,7 +144,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
         box.innerHTML = fameHead + `<p id="fameNote" class="text-xs text-gray-300 mb-2 text-center">기록을 확인하는 중…</p><div id="fameMini" class="max-h-40 overflow-y-auto">${loadingHtml}</div>`;
         let b;
         try { await afterFinish(); b = await fetchBoard(course); }
-        catch (e) { setHtml('fameNote', '', token); setHtml('fameMini', failHtml(e), token); return; }
+        catch (e) { setHtml('fameNote', '', token); setHtml('fameMini', errorHtml, token); return; }
         if (token !== resultToken) return;
         if (b.me_fame || !isAcct() || !b.cleared) {   // 이미 이름이 있음 · 손님 · 서버가 확인 못 한 판 → 목록만
             const mine = b.fame.find(r => r.me);
@@ -175,7 +171,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
         setHtml('topMini', topListHtml(b.top), token);
         setHtml('rankMini', myRankHtml(b) + (lost ? '<p class="text-xs text-gray-500 text-center mt-1">인터넷이 끊겨서 이번 기록은 랭킹에 올리지 못했어요.</p>' : ''), token);
     } catch (e) {
-        setHtml('topMini', failHtml(e), token);
+        setHtml('topMini', errorHtml, token);
     }
 }
 async function submitFame() {
@@ -238,8 +234,8 @@ async function renderEndlessOnline(secs, isRecord) {
             <button id="renameFameBtn" onclick="renameFame()" class="gm-go px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">변경</button></div>
             <p id="renameFameMsg" class="text-xs mb-2 h-4 text-red-300"></p>`, token);
     } catch (e) {
-        setHtml('endlessNote', e && e.standalone ? '' : '기록을 불러오지 못했어요.', token);
-        setHtml('fameMini', failHtml(e), token);
+        setHtml('endlessNote', '기록을 불러오지 못했어요.', token);
+        setHtml('fameMini', errorHtml, token);
     }
 }
 async function renameFame() {
@@ -286,7 +282,7 @@ async function loadRankingTab() {
     let b = null, err = null;
     try { b = await fetchBoard(course); } catch (e) { err = e; }
     if (course !== rankCourse) return; // 탭을 바꾼 사이 도착한 응답은 버림
-    if (!b) { fameEl.innerHTML = failHtml(err); topEl.innerHTML = err && err.standalone ? '' : errorHtml; return; }
+    if (!b) { fameEl.innerHTML = errorHtml; topEl.innerHTML = errorHtml; return; }
     fameEl.innerHTML = fameListHtml(b.fame);
     topEl.innerHTML = topListHtml(b.top);
     meEl.innerHTML = myRankHtml(b);
