@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>09시 새로 짜기 시안</title>
+<!-- 시안 전용 페이지. 진짜 게임(public/until09/)과 이어져 있지 않음. 배경은 진짜 게임에서 찍은 장면.
+     주소: ?v=a|b|c (안) &s=lobby|drive|late|ok (화면). 정한 것은 docs/dev/commute/rework.md -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Pen+Script&family=DotGothic16&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#26292c;overflow:hidden}
+body{font-family:'Pretendard Variable',Pretendard,sans-serif;color:#15181a;-webkit-font-smoothing:antialiased;word-break:keep-all}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+#fit{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:0 0;overflow:hidden;background:#000}
+.scr{position:absolute;inset:0;display:none;overflow:hidden}
+.scr.on{display:block}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.abs{position:absolute}
+.num{font-variant-numeric:tabular-nums}
+#nav{position:fixed;left:20px;top:20px;display:flex;flex-direction:column;gap:6px;color:#cfd3d6;font-size:14px}
+#nav a{color:inherit;text-decoration:none;padding:5px 0;opacity:.6}#nav a.on{opacity:1;font-weight:700}
+#nav i{height:10px}
+@media(max-width:700px){#nav{display:none}}
+
+/* 밀기 */
+.slide{position:absolute;touch-action:none;cursor:grab;user-select:none}
+.slide .knob{position:absolute;left:0;top:0;height:100%}
+
+/* ───────── A 잠금화면 ───────── */
+.a .day{right:26px;top:46px;font-size:18px;font-weight:600;color:#1b2125}
+.a .clock{right:22px;top:58px;font-size:104px;line-height:1.05;font-weight:650;letter-spacing:-.055em;color:#1b2125}
+.a .noti{left:12px;right:12px;background:#f7f8f8;border-radius:20px;padding:12px 16px 13px}
+.a .noti .h{display:flex;justify-content:space-between;font-size:13px;color:#697076;margin-bottom:3px}
+.a .noti b{font-size:16px;font-weight:650;margin-right:8px}
+.a .noti p{font-size:16px;line-height:1.38}.a .noti{box-shadow:0 1px 5px #0002}
+.a .slide{left:20px;right:20px;top:682px;height:62px;border-radius:31px;background:#0e1113b8;color:#fff;font-size:18px;font-weight:600;text-align:center;line-height:62px;padding-left:40px}
+.a .slide .knob{width:62px;border-radius:31px;background:#fff;display:grid;place-items:center}
+.a .dock{left:20px;right:20px;top:762px;display:flex;justify-content:space-between}
+.a .app{width:58px;text-align:center;font-size:12px;color:#fff;font-weight:500}
+.a .app span{display:block;width:50px;height:50px;border-radius:15px;margin:0 auto 5px;overflow:hidden;font-weight:800;line-height:50px;font-size:17px;letter-spacing:-.04em}
+.a .hclock{left:0;right:0;top:38px;text-align:center;color:#fff;font-size:74px;line-height:1;font-weight:650;letter-spacing:-.05em;text-shadow:0 1px 14px #1a222a99}
+.a .route{left:34px;right:34px;top:130px;height:5px;border-radius:3px;background:#ffffff70}
+.a .route i{position:absolute;left:0;top:0;bottom:0;width:54%;background:#fff;border-radius:3px}
+.a .route u{position:absolute;left:54%;top:-6px;width:30px;height:17px;margin-left:-15px;border-radius:4px 6px 6px 4px;background:#f59a13;box-shadow:inset 9px 0 0 #f59a13,inset 20px 0 0 #1f2a30}.a .route:after{content:"";position:absolute;right:-2px;top:-12px;width:14px;height:17px;background:#dfe6ea;border-radius:1px}
+.a .left{left:0;right:0;top:146px;text-align:center;color:#fff;font-size:27px;font-weight:700;letter-spacing:-.02em;text-shadow:0 1px 10px #1a222a}
+.a .left small{font-size:16px;font-weight:600;margin-right:7px}
+.a .call{left:12px;right:12px;top:196px;height:68px;border-radius:34px;background:#16191b;color:#fff;display:flex;align-items:center;padding:0 9px 0 22px;gap:9px}
+.a .call div{flex:1;font-size:18px;font-weight:650;line-height:1.25}.a .call small{display:block;font-size:13px;font-weight:450;color:#adb4b9}
+.a .call i{width:50px;height:50px;border-radius:50%;display:grid;place-items:center}
+.a .pad{border-radius:50%;background:#0e111399;display:grid;place-items:center;color:#fff}
+.a .rep{left:0;right:0;top:296px;bottom:0;background:#fff;padding:22px 24px}
+.a .rep h2{font-size:17px;font-weight:650}
+.a .rep .t{font-size:58px;line-height:1.1;font-weight:700;letter-spacing:-.045em;margin:2px 0 8px}
+.a .rows{border-top:1px solid #15181a}
+.a .rows div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #e3e6e8;font-size:16px}
+.a .rows span{color:#697076}.a .rows b{font-weight:650}
+.a .stamp{position:absolute;right:26px;top:18px;width:106px;height:106px;border:4px solid;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:33px;transform:rotate(-13deg);letter-spacing:.02em;mix-blend-mode:multiply;line-height:1.08;text-align:center}
+.red{color:#d3271c}.blue{color:#1a4fb4}
+.a .wk{display:flex;margin:14px 0 14px}.a .wk div{flex:1;text-align:center;font-size:13px;color:#697076;line-height:1.5}
+.a .wk b{display:block;font-size:15px;color:#15181a;font-weight:650}
+.a .wk .red b,.a .wk .red{color:#d3271c}.a .wk .no b{color:#b6bcc0}
+.a .main{display:block;width:100%;height:56px;border-radius:8px;background:#15181a;color:#fff;text-align:center;font-size:18px;font-weight:650}
+.a .sub{display:flex;justify-content:space-around;margin-top:4px}.a .sub button{padding:13px 10px;font-size:16px;font-weight:550}
+.a .osd{left:14px;font:15px/1.3 'DotGothic16',monospace;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+
+/* ───────── B 운전석 ───────── */
+.b .phone{left:18px;top:92px;width:252px;height:520px;background:#0b0c0d;border-radius:30px;padding:9px;transform:rotate(-2.2deg);box-shadow:0 18px 26px #0007,inset 0 0 0 1.5px #3b3f43}
+.b .glass{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;background:#d9e1e2;display:flex;flex-direction:column}
+.b .top{padding:15px 14px 9px;font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.b .top small{font-weight:500;font-size:12px;color:#5d686b}
+.b .msgs{flex:1;padding:2px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;overflow:hidden}
+.b .m{max-width:172px;font-size:15px;line-height:1.35;padding:7px 11px;background:#fff;border-radius:3px 13px 13px 13px;align-self:flex-start;position:relative}
+.b .m.me{align-self:flex-end;background:#cfe59a;border-radius:13px 3px 13px 13px}
+.b .m time{position:absolute;bottom:2px;left:calc(100% + 5px);font-size:11px;color:#66706f;white-space:nowrap}
+.b .m.me time{left:auto;right:calc(100% + 5px)}
+.b .slide{position:relative;margin:10px 8px 8px;height:52px;background:#fff;border-radius:15px;line-height:52px;text-align:center;font-size:16px;font-weight:650;padding-left:34px;flex:none}
+.b .slide .knob{width:56px;border-radius:15px;background:#22282b;display:grid;place-items:center;color:#fff}
+.b .post{font-family:'Nanum Pen Script';font-size:23px;line-height:1.02;padding:13px 10px 9px;width:96px;min-height:80px;box-shadow:0 5px 7px #0005;color:#23262a}
+.b .lcd{left:26px;top:706px;background:#0b0f0c;border:3px solid #10151a;border-radius:5px;padding:7px 13px 6px;color:#ff9b38;font:41px/1 'DotGothic16',monospace;letter-spacing:.02em}
+.b .badge{right:22px;top:0;width:86px}
+.b .badge .str{width:3px;height:92px;margin:0 auto;background:#27466f;transform:rotate(3deg);transform-origin:top}
+.b .badge .card{height:118px;background:#fff;border-radius:6px;box-shadow:0 7px 9px #0005;transform:rotate(3deg);padding:8px;text-align:center;font-size:12px;overflow:hidden}
+.b .badge .ph{height:52px;margin:5px 6px 5px;background:#a9c0cf;border-radius:2px;overflow:hidden}
+.b .badge b{font-size:15px;display:block;font-weight:700}
+#b-late,#b-ok{background:#33363b}.b svg.wall{filter:drop-shadow(0 6px 7px #0006)}
+.b .odo{left:50%;top:176px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;background:#17191a;border-radius:5px;padding:5px 9px 5px 6px;color:#f4f4ee;font-size:15px;font-weight:650}
+.b .odo i{font-style:normal;font-size:27px;line-height:35px;width:24px;height:35px;text-align:center;font-weight:700;background:linear-gradient(#050505,#383a3a 45%,#383a3a 55%,#050505);border-radius:2px}
+.b .odo i.d{background:linear-gradient(#a9a9a2,#f2f2ea 45%,#f2f2ea 55%,#a9a9a2);color:#c32018;margin-right:4px}
+.b .odo s{text-decoration:none;font-size:27px;line-height:35px;width:5px;text-align:center}
+.b .ring{right:-62px;top:214px;width:128px;height:214px;border-radius:20px;background:#0b0c0d;padding:6px;transform:rotate(-14deg);box-shadow:0 12px 16px #0007}
+.b .ring div{height:100%;border-radius:15px;background:#2f3b40;color:#fff;padding:26px 0 0 13px;font-size:17px;font-weight:700;line-height:1.35}.b .ring small{display:block;font-size:13px;font-weight:500;opacity:.8}
+.b .ped{background:#1c1e1f;color:#e9e9e3;display:grid;place-items:center;box-shadow:inset 0 2px 0 #56595a,0 5px 0 #0b0c0c,0 11px 12px #0006}
+.b .tc{left:16px;right:16px;top:206px;height:680px;background:#dce6d3;transform:rotate(-1.3deg);box-shadow:0 -4px 20px #0008;color:#22553f;padding:16px 16px;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%,0 22px)}
+.b .tc h2{font-size:23px;font-weight:800;letter-spacing:.42em;text-align:center;margin-bottom:9px;padding-left:.42em}
+.b .who{display:flex;font-size:13px;border:1.5px solid;border-bottom:0}.b .who span{padding:6px 9px;border-right:1.5px solid}.b .who b{padding:6px 9px;flex:1;color:#1c2430;font-weight:600}
+.b table{width:100%;border-collapse:collapse;font-size:14px;border:1.5px solid}
+.b td,.b th{border:1px solid;height:45px;padding:0 7px;text-align:center;font-weight:600}.b th{height:27px;font-size:13px}
+.b td.p{font:18px 'DotGothic16',monospace;color:#4a2f86;text-align:left;padding-left:11px;letter-spacing:.02em}
+.b td.p.r{color:#c5271d}
+.b .rub{position:absolute;border:5px double;border-radius:9px;padding:5px 15px 6px;font-size:44px;font-weight:900;letter-spacing:.05em;mix-blend-mode:multiply;opacity:.88;-webkit-mask:radial-gradient(circle at 20% 30%,#0009 0 6px,#000 14px),#000;line-height:1.1}
+.b .pen{font-family:'Nanum Pen Script';color:#c5271d;font-size:29px;line-height:1}
+.b .main{position:absolute;left:16px;right:16px;bottom:58px;height:56px;background:#ffe26b;color:#17201c;font-size:18px;font-weight:700;text-align:center;border-radius:3px}
+.b .sub{position:absolute;left:0;right:0;bottom:0;height:58px;height:130px;padding-top:74px;align-items:center;display:flex;justify-content:space-around;background:#1c2421;color:#e8ece6;font-size:16px;font-weight:650}
+.b .sub button{padding:0 14px}
+
+/* ───────── C 도로 ───────── */
+.c{font-family:'Black Han Sans','Pretendard Variable',sans-serif}
+.c .huge{left:-10px;top:66px;width:410px;text-align:center;font-size:206px;line-height:1;color:#ffd11a;letter-spacing:-.06em;transform:scaleY(2.25);transform-origin:top;text-indent:-.05em}
+.c .vms{background:#0c0d0c;color:#ffae1c;border:3px solid #2b2e2f;font-family:'Pretendard Variable',sans-serif;font-weight:800;position:absolute}
+.c .vms:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#0c0d0c66 2px 3px),repeating-linear-gradient(90deg,#0000 0 2px,#0c0d0c66 2px 3px)}
+.c .slide{left:0;right:0;top:694px;height:74px;background:#191b1c;color:#fff;font-size:27px;line-height:74px;text-align:center;padding-left:70px;border-top:4px solid #fff;border-bottom:4px solid #fff;line-height:66px}
+.c .slide:before{content:'';position:absolute;left:92px;right:0;bottom:5px;height:4px;background:repeating-linear-gradient(90deg,#ffd11a 0 26px,#0000 26px 46px)}
+.c .slide .knob{width:84px;background:#ffd11a;color:#191b1c;display:grid;place-items:center}
+.c .signs{left:0;right:0;bottom:0;height:76px;background:#0b5c3b;display:flex;color:#fff}
+.c .signs button{flex:1;text-align:center;font-size:22px;padding-bottom:8px}
+.c .signs button+button{box-shadow:-2px 0 0 #ffffff55}
+.c .hc{left:0;right:0;top:40px;text-align:center;font-size:104px;line-height:1;color:#ffd11a;letter-spacing:-.02em;text-shadow:0 3px 0 #15181a}
+.c .hc span{display:inline-block;width:.545em;text-align:center}.c .hc span.k{width:.27em}
+.c .paint{left:85px;top:352px;width:200px;height:170px;perspective:190px;perspective-origin:50% 0}
+.c .paint div{position:absolute;left:0;right:0;bottom:0;color:#eef0f0;opacity:.88;text-align:center;transform:rotateX(52deg) scaleY(3.4);transform-origin:50% 100%;font-size:46px;line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.c .paint b{font-size:92px;font-weight:400;display:block;letter-spacing:-.03em}
+.c .ar{position:absolute;color:#fff;filter:drop-shadow(0 2px 2px #0009)}
+.c .big{white-space:nowrap;line-height:1;mix-blend-mode:normal}
+.c .tb{left:0;right:0;bottom:0;background:#ffd11a;color:#15181a;padding:18px 20px 0}
+.c .tb .r1{display:flex;justify-content:space-between;align-items:flex-end;font-size:44px;line-height:1;letter-spacing:-.01em}
+.c .tb .r1 small{font-size:21px;letter-spacing:0}
+.c .tb .r2{font:600 16px/1.5 'Pretendard Variable',sans-serif;margin-top:8px;display:flex;justify-content:space-between}
+.c .wk{display:flex;margin:14px -20px 0;border-top:4px solid #15181a;border-bottom:4px solid #15181a}
+.c .wk div{flex:1;height:82px;text-align:center;font-size:27px;padding-top:9px;line-height:1.05}.c .wk div+div{border-left:4px solid #15181a}
+.c .wk small{display:block;font:700 14px/1.3 'Pretendard Variable',sans-serif;margin-top:5px}
+.c .wk .x{background:#d8281a;color:#fff}.c .wk .d{background:#15181a;color:#ffd11a}
+.c .main{display:block;margin:14px 0 0;width:100%;height:64px;background:#15181a;color:#fff;text-align:center;font-size:29px}
+.c .sub{display:flex;justify-content:space-around;font:700 16px 'Pretendard Variable',sans-serif}.c .sub button{padding:17px 12px 20px}
+</style></head><body>
+<div id="nav"></div>
+<div id="fit">
+
+<!-- A -->
+<section class="scr a" id="a-lobby"><img class="bg" src="until09-mock/lock.jpg">
+  <div class="abs day">수요일, 비</div><div class="abs clock num">8:59</div>
+  <div class="abs noti" style="top:184px"><div class="h"><span>메시지</span><span>지금</span></div><p><b>김부장</b>어디야</p><p style="color:#4b5257">9시 회의인 거 알지? 다들 앉아 있어</p></div>
+  <div class="abs noti" style="top:283px"><div class="h"><span>시계</span><span>19분 전</span></div><p>놓친 알람 6개</p></div>
+  <div class="abs noti" style="top:360px"><div class="h"><span>급여통장</span><span>어제</span></div><p>입금 48코인, 잔액 1,240코인</p></div>
+  <div class="slide">밀어서 출근<div class="knob"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#15181a" stroke-width="3.4"><path d="M9 4l9 9-9 9"/></svg></div></div>
+  <div class="abs dock">
+    <button class="app"><span style="background:#fff;color:#d3271c">수</span>달력</button>
+    <button class="app"><span style="background:#ff6b1a;color:#fff"><svg width="50" height="50" viewBox="0 0 50 50"><path d="M9 32v-7l6-2 5-8h13l6 8 3 2v7h-4a4.500 4.500 0 0 0-9 0h-7a4.500 4.500 0 0 0-9 0z" fill="#fff"/><circle cx="17.500" cy="33" r="3.200" fill="#fff"/><circle cx="33.500" cy="33" r="3.200" fill="#fff"/></svg></span>헌차</button>
+    <button class="app"><span style="background:url(until09-mock/lock.jpg) -134px -368px/327px auto"></span>코기</button>
+    <button class="app"><span style="background:#12386f;color:#fff;font-size:22px">09</span>근태</button>
+    <button class="app"><span style="background:#d5d9dc"><svg width="50" height="50" viewBox="0 0 50 50" stroke="#30363a" stroke-width="3"><path d="M13 19h24M13 31h24"/><circle cx="30" cy="19" r="4.500" fill="#d5d9dc"/><circle cx="20" cy="31" r="4.500" fill="#d5d9dc"/></svg></span>설정</button>
+  </div>
+</section>
+<section class="scr a" id="a-drive"><img class="bg" src="until09-mock/drive.jpg">
+  <div class="abs hclock num">8:59:37</div>
+  <div class="abs route"><i></i><u></u></div><div class="abs left num"><small>회사까지</small>1.4km</div>
+  <div class="abs call"><div><small>휴대전화</small>김부장</div><i style="background:#e2362b"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 15c5-6 15-6 20 0l-2 3-5-1.500v-3c-2-.7-4-.7-6 0v3L5 18z" fill="#fff"/></svg></i><i style="background:#1fa455"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M8 4l3 5-2.200 2c1 2.600 2.700 4.300 5.200 5.200l2-2.200 5 3-1 4C12 22 4 14 4 5z" fill="#fff"/></svg></i></div>
+  <div class="abs pad" style="left:18px;bottom:26px;width:112px;height:112px"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.200"><path d="M17 4l-9 9 9 9"/></svg></div>
+  <div class="abs pad" style="left:153px;bottom:26px;width:84px;height:84px;font-size:20px;font-weight:700">점프</div>
+  <div class="abs pad" style="right:18px;bottom:26px;width:112px;height:112px"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.200"><path d="M9 4l9 9-9 9"/></svg></div>
+</section>
+<section class="scr a" id="a-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-392px">
+  <div class="abs osd" style="top:14px">전방 08:59:34 188km/h</div>
+  <div class="abs rep"><h2>수요일 출근길</h2><div class="t num">8:59:34</div><div class="stamp red">지각</div>
+    <div class="rows"><div><span>남은 거리</span><b>1.5km</b></div><div><span>이번 주 지각</span><b>8번</b></div><div><span>오늘 일당</span><b>27코인</b></div><div><span>전 직원 중</span><b>14번째</b></div><div><span>사유 (앞차가 갑자기)</span><b class="red">김부장 반려</b></div></div>
+    <div class="wk"><div><b>월</b>정상</div><div><b>화</b>정상</div><div class="red"><b>수</b>지각 3</div><div class="no"><b>목</b></div><div class="no"><b>금</b></div><div class="no"><b>토</b></div></div>
+    <button class="main" data-go="drive">다시 출근</button><div class="sub"><button>기록 보내기</button><button data-go="lobby">폰으로</button></div></div>
+</section>
+<section class="scr a" id="a-ok"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-168px">
+  <div class="abs osd" style="top:14px">전방 09:00:00 240km/h</div>
+  <div class="abs rep"><h2>수요일 출근길</h2><div class="t num">9:00:00</div><div class="stamp blue" style="font-size:28px">정상<br>출근</div>
+    <div class="rows"><div><span>남은 거리</span><b>0km</b></div><div><span>지각</span><b>3번 하고 도착</b></div><div><span>오늘 일당</span><b>48코인</b></div><div><span>전 직원 중</span><b>6번째</b></div><div><span>김부장</span><b>커피는?</b></div></div>
+    <div class="wk"><div><b>월</b>정상</div><div><b>화</b>정상</div><div><b>수</b>정상</div><div class="no"><b>목</b></div><div class="no"><b>금</b></div><div class="no"><b>토</b></div></div>
+    <button class="main" data-go="lobby">목요일로</button><div class="sub"><button>연장근무</button><button>기록 보내기</button></div></div>
+</section>
+
+<!-- B -->
+<section class="scr b" id="b-lobby"><img class="bg" src="until09-mock/seat.jpg">
+  <button class="abs badge"><div class="str"></div><div class="card">09주식회사<div class="ph"><svg width="58" height="52" viewBox="0 0 58 52"><path d="M5 52c1-14 10-17 24-17s23 3 24 17z" fill="#2b3a55"/><path d="M24 34h10l-5 14z" fill="#fff"/><path d="M29 37l2.500 9-2.500 6-2.500-6z" fill="#c5271d"/><circle cx="29" cy="21" r="12" fill="#f0c9a4"/><path d="M16 21c-2-20 28-20 26 0-3-7-6-8-13-8s-10 1-13 8z" fill="#2a211c"/></svg></div><b>정대리</b>전체 14번째</div></button>
+  <button class="abs post" style="right:12px;top:226px;background:#ffe26b;transform:rotate(3deg)">수요일!<br>이번 주<br>2/6</button>
+  <button class="abs post" style="right:18px;top:326px;background:#ff9fb0;transform:rotate(-4deg)">헌차 매물<br>보러 가기</button>
+  <button class="abs" style="right:12px;top:428px;width:92px;height:108px;background:#fafaf7;padding:7px 7px 0;transform:rotate(2deg);box-shadow:0 5px 7px #0005;font:21px/1 'Nanum Pen Script';text-align:center"><div style="height:74px;margin-bottom:5px;background:url(until09-mock/lock.jpg) -240px -667px/585px auto"></div>코기</button><svg class="abs" style="left:96px;top:596px" width="110" height="80" viewBox="0 0 110 80"><path d="M36 0h30l8 46H28z" fill="#17191b"/><ellipse cx="52" cy="58" rx="47" ry="17" fill="#0d0f10"/><ellipse cx="52" cy="53" rx="44" ry="14" fill="#25282b"/></svg>
+  <div class="abs phone"><div class="glass"><div class="top">김부장<small>부재중 전화 3</small></div>
+    <div class="msgs"><div class="m">내일 9시 회의 자료 챙겨<time>어제</time></div><div class="m me">넵<time>어제</time></div><div class="m">정대리 출발했나<time>8:31</time></div><div class="m me">네 거의 다 왔습니다<time>8:32</time></div><div class="m">어디쯤<time>8:47</time></div><div class="m me">거의 다 왔습니다<time>8:48</time></div><div class="m">아까도 거의라며<time>8:58</time></div><div class="m">9시 회의야</div><div class="m">어디야<time>8:59</time></div></div>
+    <div class="slide">밀어서 출근<div class="knob"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.400"><path d="M9 4l9 9-9 9"/></svg></div></div></div></div>
+  <div class="abs lcd">8:59</div>
+</section>
+<section class="scr b" id="b-drive"><img class="bg" src="until09-mock/drive.jpg">
+  <div id="wall"></div>
+  <div class="abs odo num">회사까지 <i>1</i><s>.</s><i class="d">4</i>km</div>
+  <div class="abs ring"><div>김부장<small>전화 옴</small><i style="display:block;width:42px;height:42px;border-radius:50%;background:#1fa455;margin-top:52px"></i></div></div>
+  <div class="abs ped" style="left:16px;bottom:30px;width:112px;height:104px;border-radius:16px 30px 16px 16px"><svg width="46" height="46" viewBox="0 0 26 26"><path d="M19 3v20L5 13z" fill="#e9e9e3"/></svg></div>
+  <div class="abs ped" style="left:148px;bottom:30px;width:94px;height:84px;border-radius:12px;font-size:21px;font-weight:750;background:repeating-linear-gradient(#1c1e1f 0 9px,#2b2e2f 9px 14px)">점프</div>
+  <div class="abs ped" style="right:16px;bottom:30px;width:112px;height:104px;border-radius:30px 16px 16px 16px"><svg width="46" height="46" viewBox="0 0 26 26"><path d="M7 3v20l14-10z" fill="#e9e9e3"/></svg></div>
+</section>
+<section class="scr b" id="b-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-398px">
+  <div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">소속</span><b>09주식회사</b></div>
+  <table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr>
+  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>소풍길</td><td></td><td></td></tr></table>
+  <div class="rub red" style="right:30px;top:226px;transform:rotate(-11deg);font-size:38px;padding:3px 11px 4px">지각</div>
+  <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div>
+  <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 27코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
+  <button class="main" data-go="drive" style="z-index:2">다시 출근</button><div class="sub"><button>카드 보내기</button><button data-go="lobby">차로 돌아가기</button></div>
+</section>
+<section class="scr b" id="b-ok"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-196px">
+  <div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">소속</span><b>09주식회사</b></div>
+  <table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr>
+  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p">09:00:00</td><td class="p">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>소풍길</td><td></td><td></td></tr></table>
+  <div class="rub blue" style="right:24px;top:232px;transform:rotate(-8deg);font-size:25px;padding:4px 7px 5px">정상 출근</div>
+  <div class="pen" style="margin:12px 0 0 4px">1초만 늦었어 봐</div>
+  <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 48코인</span><span>전체 6번째</span></div></div>
+  <button class="main" data-go="lobby" style="z-index:2">목요일로</button><div class="sub"><button>연장근무</button><button>카드 보내기</button></div>
+</section>
+
+<!-- C -->
+<section class="scr c" id="c-lobby"><img class="bg" src="until09-mock/nose.jpg" style="top:-96px">
+  <div class="abs huge">8:59</div><img class="bg" src="until09-mock/nose-car.png" style="top:-96px">
+  <div class="vms" style="left:16px;right:16px;top:34px;height:62px;font-size:27px;line-height:55px;padding:0 13px;display:flex;justify-content:space-between"><span>김부장</span><span style="color:#ff4a30">어디야</span></div>
+  <div class="slide">밀어서 출근<div class="knob"><svg width="46" height="34" viewBox="0 0 46 34"><path d="M0 13h25V2l21 15-21 15V21H0z" fill="#191b1c"/></svg></div></div>
+  <div class="abs signs"><button>달력</button><button>헌차</button><button>코기</button><button>명단</button></div>
+</section>
+<section class="scr c" id="c-drive"><img class="bg" src="until09-mock/drive.jpg">
+  <div class="abs hc" id="hc"></div>
+  <div class="vms" style="left:84px;width:222px;top:150px;height:46px;font-size:25px;line-height:40px;text-align:center">김부장 전화 3통</div>
+  <div class="abs paint"><div>1.4km</div></div>
+  <svg class="ar" style="left:20px;bottom:34px" width="110" height="96" viewBox="0 0 110 96"><path d="M0 48L52 2v28h58v36H52v28z" fill="#fff"/></svg>
+  <svg class="ar" style="left:155px;bottom:30px" width="80" height="106" viewBox="0 0 80 106"><path d="M40 0l40 48H57v58H23V48H0z" fill="#ffd11a"/></svg>
+  <svg class="ar" style="right:20px;bottom:34px" width="110" height="96" viewBox="0 0 110 96"><path d="M110 48L58 2v28H0v36h58v28z" fill="#fff"/></svg>
+</section>
+<section class="scr c" id="c-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-300px">
+  <div class="abs big" style="left:6px;top:58px;font-size:206px;color:#d8281a;transform:rotate(-7deg);letter-spacing:-.04em">지각</div>
+  <div class="abs tb"><div class="r1 num"><span>8:59:34</span><small>1.5km 남기고</small></div><div class="r2"><span>이번 주 지각 8번</span><span>일당 27코인</span><span>전체 14번째</span></div>
+  <div class="wk"><div class="d">월<small>정상</small></div><div class="d">화<small>정상</small></div><div class="x">수<small>지각 3</small></div><div>목</div><div>금</div><div>토</div></div>
+  <button class="main" data-go="drive">다시 출근</button><div class="sub"><button>기록 보내기</button><button data-go="lobby">처음으로</button></div></div>
+</section>
+<section class="scr c" id="c-ok"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-120px">
+  <div class="abs big" style="left:0;right:0;text-align:center;top:44px;font-size:98px;color:#fff;letter-spacing:-.03em;text-shadow:0 4px 0 #15181a">정상 출근</div>
+  <div class="abs tb"><div class="r1 num"><span>9:00:00</span><small>지각 3번 하고 도착</small></div><div class="r2"><span>일당 48코인</span><span>전체 6번째</span></div>
+  <div class="wk"><div class="d">월<small>정상</small></div><div class="d">화<small>정상</small></div><div class="d">수<small>정상</small></div><div>목</div><div>금</div><div>토</div></div>
+  <button class="main" data-go="lobby">목요일로</button><div class="sub"><button>연장근무</button><button>기록 보내기</button></div></div>
+</section>
+</div>
+<script>
+const q=new URLSearchParams(location.search);let v=q.get('v')||'a',s=q.get('s')||'lobby',visits=0;
+const V={a:'A 잠금화면',b:'B 운전석',c:'C 도로 표지판'},SS={lobby:'로비',drive:'달리는 중',late:'지각',ok:'정상 출근'};
+function show(nv,ns){v=nv;s=ns;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===v+'-'+s));
+ history.replaceState(0,'','?v='+v+'&s='+s);
+ nav.innerHTML=Object.keys(V).map(k=>`<a href="#" data-v="${k}" class="${k===v?'on':''}">${V[k]}</a>`).join('')+'<i></i>'+Object.keys(SS).map(k=>`<a href="#" data-s="${k}" class="${k===s?'on':''}">${SS[k]}</a>`).join('');}
+const nav=document.getElementById('nav');
+nav.onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();show(a.dataset.v||v,a.dataset.s||s)};
+function fit(){const k=Math.min(innerWidth/390,innerHeight/844);const f=document.getElementById('fit');f.style.transform=`scale(${k}) translate(-50%,-50%)`}
+addEventListener('resize',fit);fit();
+// 달리는 화면을 누르면: 첫 판은 지각, 다음 판은 정상 출근
+document.querySelectorAll('[id$="-drive"]').forEach(e=>e.onclick=()=>show(v,(visits++%2)?'ok':'late'));
+document.querySelectorAll('[data-go]').forEach(e=>e.onclick=()=>show(v,e.dataset.go));
+// 밀어서 출근
+document.querySelectorAll('.slide').forEach(t=>{const k=t.querySelector('.knob');let x0=null,dx=0;const sc=()=>t.getBoundingClientRect().width/t.offsetWidth;
+ t.onpointerdown=e=>{x0=e.clientX;t.setPointerCapture(e.pointerId);k.style.transition=''};
+ t.onpointermove=e=>{if(x0===null)return;const m=t.offsetWidth-k.offsetWidth;dx=Math.max(0,Math.min(m,(e.clientX-x0)/sc()));k.style.transform=`translateX(${dx}px)`};
+ t.onpointerup=t.onpointercancel=()=>{if(x0===null)return;const ok=dx>(t.offsetWidth-k.offsetWidth)*.7;x0=null;dx=0;k.style.transition='transform .18s';k.style.transform='';if(ok)show(v,'drive')}});
+// 벽시계: 초침 한 바퀴 = 한 판
+(()=>{let t='';for(let i=0;i<60;i++){const a=i*Math.PI/30,r=i%5?57:53;t+=`<path d="M${70+61*Math.sin(a)} ${70-61*Math.cos(a)}L${70+r*Math.sin(a)} ${70-r*Math.cos(a)}" stroke="#15181a" stroke-width="${i%5?1.2:3}"/>`}
+ for(let i=1;i<=12;i++){const a=i*Math.PI/6;t+=`<text x="${70+42*Math.sin(a)}" y="${70-42*Math.cos(a)+5.500}" font-size="15" font-weight="700" text-anchor="middle">${i}</text>`}
+ const h=(d,l,w,c,b=0)=>{const a=d*Math.PI/180;return `<path d="M${70-b*Math.sin(a)} ${70+b*Math.cos(a)}L${70+l*Math.sin(a)} ${70-l*Math.cos(a)}" stroke="${c}" stroke-width="${w}"/>`};
+ document.getElementById('wall').innerHTML=`<svg class="abs wall" style="left:50%;top:22px;margin-left:-73px" width="146" height="146" viewBox="0 0 140 140"><circle cx="70" cy="70" r="66" fill="#fbfbf8" stroke="#24282a" stroke-width="6"/>${t}${h(269.5,29,6,'#15181a',5)}${h(357.500,46,4,'#15181a',6)}${h(222,58,2.600,'#d3271c',14)}<circle cx="70" cy="70" r="5" fill="#d3271c"/></svg>`})();
+document.getElementById('hc').innerHTML=[...'8:59:37'].map(c=>`<span class="${c===':'?'k':''}">${c}</span>`).join('');
+show(v,s);
+</script></body></html>
