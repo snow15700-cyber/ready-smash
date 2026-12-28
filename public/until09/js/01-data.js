@@ -88,6 +88,8 @@ function loadData() {
         else pendingNotice = 'patch';                                                    // 기존: 진행 상황 그대로 + 패치노트 1회
         userData.dataVersion = DATA_VERSION;
     }
+    // 바로 연 창에서 손님으로 이미 본 사람이 방금 가입·로그인한 것이면 '어서 오세요'를 또 띄우지 않음 (33-account.js)
+    try { if (!hadSaved && window.Smash && Smash.api && Smash.acct && localStorage.getItem('racingGameData')) pendingNotice = null; } catch (e) {}
     // 새 패치노트: 기존 플레이어가 아직 확인 안 한 버전이면 1번 자동으로 (닫으면 확인한 것으로 기록)
     if (hadSaved && !pendingNotice && userData.patchSeen !== PATCH_VERSION) pendingNotice = 'patch';
     if (!hadSaved) userData.patchSeen = PATCH_VERSION;   // 신규 플레이어는 '어서 오세요' 창만 (새 소식 반짝임 없음)

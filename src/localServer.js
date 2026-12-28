@@ -1534,6 +1534,28 @@ function localServerCore(fn, a) {
         me_fame: mf ? { fame_name: mf.name, endless_best: mf.eb, rename: mf.renameUntil > now } : null,
         cleared: !!sv?.clears?.includes(c) };
     }
+  } else if (fn.startsWith('pingpong_commute_guest_')) { // 177 손님의 방금 한 판 → 가입하면 올리기
+    const g = (db.cmGuest ||= {}), r = g[a.p_run], p = me();
+    if (fn === 'pingpong_commute_guest_start') {
+      if (!['morning', 'evening', 'night'].includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode)) out = { status: 'bad' };
+      else {
+        for (const x of Object.values(g)) if (!x.by && now - x.at > 864e5) delete g[x.id];
+        const id = Math.random().toString(36).slice(2) + now.toString(36);
+        g[id] = { id, course: a.p_course, mode: a.p_mode, at: now };
+        out = { status: 'ok', run: id };
+      }
+    } else if (fn === 'pingpong_commute_guest_finish') {
+      if (!r || r.by) out = { status: 'none' };
+      else if (r.fin) out = { status: 'done', secs: r.secs };
+      else { r.fin = now; r.secs = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10; out = { status: 'ok', secs: r.secs }; }
+    } else if (!p) out = { status: 'no_session' };
+    else if (Object.values(g).some((x) => x.by === p.id)) out = { status: 'used' };
+    else if (!r || r.by || !r.fin || now - r.fin > 30 * 60e3) out = { status: 'none' };
+    else {
+      r.by = p.id; (db.cmRuns ||= {})[r.id] = { id: r.id, pid: p.id, course: r.course, mode: r.mode, car: 'roadster', pet: null, at: now - r.secs * 1000 };
+      save();
+      return localServerCore('pingpong_commute_finish', { p_token: a.p_token, p_run: r.id, p_secs: r.secs, p_stat: {} });
+    }
   } else if (fn.startsWith('pingpong_commute_')) { // 51·52·53 🚗 09시 → 코인 · 차·반려동물 · 업적
     const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
     const sv = p && (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });

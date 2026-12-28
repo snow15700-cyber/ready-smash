@@ -75,7 +75,7 @@ function renderLobbyPanel() {
             if (!own) return `<div class="lb-card locked" aria-disabled="true"><i class="sw" style="background:${hex6(c.color)}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${esc(c.name)}</b><span>${c.seasonal === 'xmas' ? '🎄 크리스마스 이벤트로 얻을 수 있어요' : '뽑기로 얻을 수 있어요'}</span></div>`;
             return `<button type="button" class="lb-card ${i === currentCarIndex ? 'sel' : ''}" onclick="selectCar(${i})"><i class="sw" style="background:${hex6(c.color)}"></i><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`;
         }).join('') + `<button type="button" class="lb-gacha" onclick="rollGacha()"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기 (<i class="coin-dot"></i> <span id="gachaCostLabel">${GACHA_COST}</span>)</button>` +
-            `<p class="lb-note">기본 차량 ${baseOwned}/${BASE_CARS.length} · 중복이면 <i class="coin-dot"></i> ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ' · 🏓 탁구에 로그인하면 뽑을 수 있어요'}</p></div>`;
+            `<p class="lb-note">기본 차량 ${baseOwned}/${BASE_CARS.length} · 중복이면 <i class="coin-dot"></i> ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ` · ${loginWord()} 뽑을 수 있어요`}</p></div>`;
     } else {
         const visiblePets = PET_INFO.filter(p => !p.seasonal || userData.pets.includes(p.id) || (p.seasonal === 'xmas' && window.XMAS_ON));
         html = '<div class="lb-grid">' + visiblePets.map(p => {

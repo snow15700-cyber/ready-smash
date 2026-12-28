@@ -2471,6 +2471,22 @@ async function sqlCheck() {
     const c1 = json('public.pingpong_museum_counts()'); must(c1.games === c0.games + 1 && c1.fish === c0.fish + 5, '167: 세는 규칙이 틀려요 ' + JSON.stringify([c0, c1]));
     psql(DB, `delete from public.pingpong_matches where id in ('00000000-0000-4000-8000-000000000167', '00000000-0000-4000-8000-000000000168'); delete from public.pingpong_players where id = ${id};`);
   }
+  { // 177 🚗 손님의 방금 한 판: 서버가 잰 초까지만 · 가입하면 한 번만 · 30분 안 · 표 잠금은 E-05가 봄
+    const G = (f, args) => json(`public.pingpong_commute_guest_${f}(${args})`), st = (m = 'normal', c = 'morning') => G('start', `'${c}', '${m}'`).run;
+    const back = (r, col, sec) => psql(DB, `update public.pingpong_commute_guest_runs set ${col} = now() - interval '${sec} seconds' where id = '${r}';`);
+    must(G('start', "'gaiden', 'endless'").status === 'bad' && G('start', "'morning', 'x'").status === 'bad' && G('start', 'null, null').status === 'bad', '177: 이상한 손님 판이 시작돼요');
+    const r1 = st(); must(G('finish', `'${r1}', 50`).secs <= 3, '177: 흐른 시간보다 긴 손님 기록이 통과했어요');
+    const r2 = st(); back(r2, 'started_at', 45); must(G('finish', `'${r2}', 42.37`).secs === 42.3 && G('finish', `'${r2}', 59`).secs === 42.3, '177: 손님 판 끝이 이상해요');
+    const A = json(`public.pingpong_signup('손님점검', '1234')`), t = `'${A.token}'`, r0 = st();
+    must(G('claim', `'nope', '${r2}'`).status === 'no_session' && G('claim', `${t}, '${r0}'`).status === 'none', '177: 안 끝난 판·로그인 없이 올라가요');
+    back(r1, 'finished_at', 1900); must(G('claim', `${t}, '${r1}'`).status === 'none', '177: 30분 지난 판이 올라가요');
+    const c = G('claim', `${t}, '${r2}'`); must(c.status === 'ok' && c.secs === 42.3 && c.coins > 0 && c.top_new === true && c.save.best.morning === 42.3, '177: 손님 판 올리기 실패 ' + JSON.stringify(c).slice(0, 300));
+    must(json(`public.pingpong_commute_board(${t}, 'morning')`).me_top.secs === 42.3, '177: 랭킹에 안 보여요');
+    const r3 = st('endless'); back(r3, 'started_at', 90); G('finish', `'${r3}', 80`); must(G('claim', `${t}, '${r3}'`).status === 'used', '177: 한 계정에 두 번 올라가요');
+    const B = json(`public.pingpong_signup('손님점검둘', '1234')`); must(G('claim', `'${B.token}', '${r2}'`).status === 'none', '177: 남이 올린 판을 또 올려요');
+    const e = G('claim', `'${B.token}', '${r3}'`); must(e.first_clear === true && e.rec === true && json(`public.pingpong_commute_fame_join('${B.token}', 'morning', '손님점검둘')`).status === 'ok', '177: 60초 넘긴 손님 판 ' + JSON.stringify(e).slice(0, 300));
+    psql(DB, `delete from public.pingpong_players where id in ('${A.player.id}', '${B.player.id}'); delete from public.pingpong_commute_guest_runs;`);
+  }
   { // 175 📖 공부 시간: 앉기 → 확인(55분부터) → 90분 넘으면 그 구간만 버림 → 일어나기 · 자정 나누기 · 일 바꾸기 · 표 잠금 · 계정 지우면 같이 지움
     const A = json(`public.pingpong_signup('공부점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, F = (f, more = '', tk = t) => json(`public.pingpong_study_${f}(${tk}${more})`), start = (k, l) => F('start', `, '${k}', '${l}'`);
     const back = (m) => psql(DB, `update public.pingpong_study_now set ok_at = ok_at - interval '${m} minutes', start_at = start_at - interval '${m} minutes' where player_id = ${id};`), near = (a, b) => Math.abs(a - b) <= 3;

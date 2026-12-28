@@ -451,6 +451,7 @@ function resultSpaceRetry(e) {
     if (gameState !== 'GAMEOVER' && gameState !== 'WIN') return false;
     const end = document.getElementById('endScreen');
     if (!end || end.classList.contains('hidden')) return false;
+    if (window.Smash && Smash.hold) return false;   // 가입·로그인 창(33-account.js)이 위에 떠 있음
     e.preventDefault();   // 결과 화면이 스크롤되거나, 포커스된 버튼이 함께 눌리지 않게
     if (e.repeat || performance.now() - resultShownAt < 600) return true;
     if (RESULT_MODALS.some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden'); })) return true;

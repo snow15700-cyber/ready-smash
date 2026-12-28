@@ -74,7 +74,7 @@ function renderOwned(highlightIdx) {
 
 function rollGacha() {
     if (gachaBusy || fading) return;
-    if (!window.Smash || !Smash.acct) { showToast('🏓 탁구에 로그인하면 차를 뽑을 수 있어요'); return; }   // 손님은 기본 로드스터만
+    if (!window.Smash || !Smash.acct) { if (window.Account && Account.on) Account.open('signup', '가입하면 코인을 모아 차를 뽑을 수 있어요'); else showToast('🏓 탁구에 로그인하면 차를 뽑을 수 있어요'); return; }   // 손님은 기본 로드스터만
     if (BASE_CARS.every(c => userData.ownedCars.includes(c.id))) { showToast('🏆 모든 차량을 모았어요!'); return; }
     if (userData.credits < GACHA_COST) { showToast(`코인이 부족해요! (🪙 ${GACHA_COST} 필요)`); return; }
     gachaBusy = true;

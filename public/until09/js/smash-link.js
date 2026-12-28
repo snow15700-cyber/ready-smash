@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'gacha', 'adopt', 'pet', 'board', 'fameJoin', 'fameRename'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'gacha', 'adopt', 'pet', 'board', 'fameJoin', 'fameRename', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();
@@ -36,6 +36,8 @@
     window.SLEIGH_PREVIEW = q.get('sleigh') === '1';   // 🎄 시승 스위치(?sleigh=1): 미보유여도 루돌프 썰매·루돌프 시승
     const first = api && api.who();
     const S = window.Smash = { inPlaza: !api.direct, acct: first ? first.id : null, run: null, me: first || null, st: null, serverCars: null, serverPets: null };
+    S.api = api.direct ? api : null;   // 바로 연 창에서만: 가입·로그인 창(33-account.js)이 씀
+    S.guest = null;                    // 손님의 방금 한 판 { id, secs, course } — 가입하면 랭킹에 올림 (SQL 177)
     // 🎬 광장 '지각이다!' 연출(src/games/commute/lateCut.js)에 알림: 첫 그림 3장을 그리면 warm = 준비 끝 → 줄무늬가 걷힘 (14-race-intro.js gameLoop)
     let drawn = 0;
     S.drew = function () { if (!S.warm && ++drawn > 3 && (drawn > 90 || !TunedCar.busy)) S.warm = true; };   // 강화한 내 차 모양을 받는 중이면 조금 더
@@ -116,9 +118,11 @@
         // 바로 연 창: 달리는 중엔 묻지 않고 로비로 돌아오면 (판이 끊기거나 그 판 계정이 바뀌지 않게)
         const busy = () => api.direct && typeof gameState === 'string' && gameState !== 'LOBBY';
         const later = () => { clearTimeout(S.again); S.again = setTimeout(S.refresh, 1500); };
+        if (S.hold) return;            // 가입·로그인 창이 열려 있음(33-account.js) — 닫으면 다시 물어봄
         if (busy()) { later(); return; }
         let m = null;
         try { m = await api.me(); } catch (e) { m = S.me; }
+        if (S.hold) return;
         // 다른 계정으로 바뀌었으면(광장에서 로그아웃·로그인) 처음부터 다시
         if ((m ? m.id : null) !== S.acct) { if (busy()) later(); else if (!api.direct || (api.who() || { id: null }).id !== S.acct) location.reload(); return; }
         S.me = m; pill();
@@ -185,6 +189,11 @@
         const previewOnly = window.SLEIGH_PREVIEW && S.serverCars && !S.serverCars.includes(car);
         const r = { id: null, p: null, preview: previewOnly, j: st.jumps || 0, sl: st.slows || 0, q: (st.quotes || []).length };
         S.run = r;
+        S.guest = null;
+        if (api.direct && !S.acct) {   // 손님: 서버가 시간만 재 둠 (네온 출근길은 계정에서만)
+            if (course !== 'gaiden') r.p = api.guestStart(course, mode).then(x => (x && x.status === 'ok' ? x.run : null)).catch(() => null);
+            return;
+        }
         if (!api || !S.acct || previewOnly) return;
         r.p = Promise.resolve(api.start(course, mode, car, pet || null)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
     };
@@ -203,7 +212,17 @@
         const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } showParts('-'); };
         const pRow = document.getElementById('smashParts');   // ⚙️ 강화 부품 (155 · 얼마를 줄지는 서버가 정함)
         const showParts = (h, cls) => { if (pRow) { pRow.innerHTML = h; pRow.className = 'font-bold ' + (cls || 'text-gray-400'); } };
-        if (!S.acct) { show('로그인하면 받아요'); return; }
+        if (!S.acct) {
+            show('로그인하면 받아요');
+            if (window.Account) Account.offer(null);
+            if (r && r.p && secs >= 1) (async () => {
+                const id = await r.p, x = id && await api.guestFinish(id, secs);
+                if (!x || x.status !== 'ok' || S.run) return;   // 서버가 못 잰 판·벌써 다음 판이면 권하지 않음
+                S.guest = { id, secs: x.secs };
+                if (window.Account) Account.offer(S.guest);
+            })().catch(() => {});
+            return;
+        }
         if (r && r.preview) { show('🎄 시승 모드 (미보유 차량)'); return; }
         if (!r || !r.p) { show('인터넷 연결을 확인해 주세요'); return; }
         const st = userData.stats || {};

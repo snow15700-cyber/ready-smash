@@ -106,7 +106,7 @@ function topListHtml(rows) {
     }).join('') + '</ol>';
 }
 function myRankHtml(b) {
-    if (!isAcct()) return '<p class="text-xs text-gray-400 mt-2 text-center">🏓 탁구에 로그인하면 랭킹에 이름이 올라가요.</p>';
+    if (!isAcct()) return `<p class="text-xs text-gray-400 mt-2 text-center">${loginWord()} 랭킹에 이름이 올라가요.</p>`;
     const mr = b && b.me_top;
     if (!mr) return '<p class="text-xs text-gray-400 mt-2 text-center">아직 이 코스에 등록된 내 기록이 없어요.</p>';
     return `<p class="text-sm text-center mt-2 text-gray-300">내 순위 <b class="text-yellow-300">${mr.rank}위</b> / ${b.top_total}명 · 최고 ${fmtTime(mr.secs)}</p>`;
@@ -126,7 +126,8 @@ function fameListHtml(rows) {
 }
 const errorHtml = '<p class="text-red-300 text-sm py-2 text-center">랭킹을 불러올 수 없어요.<br><span class="text-xs text-gray-400">인터넷 연결을 확인해 주세요.</span></p>';
 const loadingHtml = '<p class="text-gray-400 text-sm py-2 text-center">불러오는 중…</p>';
-const guestFameNote = '<p class="text-xs text-gray-400 mb-2 text-center">🏓 탁구에 로그인하면 명예의 전당에 이름을 남길 수 있어요.</p>';
+const loginWord = () => (window.Account && Account.on ? '로그인하면' : '🏓 탁구에 로그인하면');
+const guestFameNote = () => `<p class="text-xs text-gray-400 mb-2 text-center">${loginWord()} 명예의 전당에 이름을 남길 수 있어요.</p>`;
 
 // ---- 결과 화면 온라인 영역 ----
 let resultToken = 0;
@@ -148,7 +149,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
         if (token !== resultToken) return;
         if (b.me_fame || !isAcct() || !b.cleared) {   // 이미 이름이 있음 · 손님 · 서버가 확인 못 한 판 → 목록만
             const mine = b.fame.find(r => r.me);
-            setHtml('fameNote', !isAcct() ? guestFameNote
+            setHtml('fameNote', !isAcct() ? guestFameNote()
                 : !b.me_fame ? '<span class="text-gray-400">이 판은 서버에서 확인되지 않아 등록할 수 없어요. 인터넷 연결을 확인하고 다시 60초를 버텨 주세요.</span>'
                 : (justRegistered === 'ok' ? '등록 완료! ' : '') + (mine ? `명예의 전당 <b class="text-yellow-300">${mine.rank}위</b> · ` : '')
                   + (COURSE_INFO[course].endlessOnly ? '' : '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드가 열렸어요!'), token);
@@ -292,8 +293,9 @@ async function loadRankingTab() {
 // ---- 닉네임 ----
 // 🏓 2-4: 랭킹 이름은 탁구 닉네임(계정) → 계정이면 바꾸는 창 대신 안내 · 손님은 처음에 묻지 않음(랭킹에 안 올라가서)
 function openNickname(first) {
-    if (isAcct()) { if (!first) showToast('🏓 랭킹에는 탁구 닉네임으로 올라가요'); return; }
+    if (isAcct()) { if (!first && window.Account && Account.on) Account.open('me'); else if (!first) showToast('🏓 랭킹에는 탁구 닉네임으로 올라가요'); return; }
     if (first) return;
+    if (window.Account && Account.on) { Account.open('signup'); return; }   // 바로 연 창: 닉네임만 정하는 대신 가입·로그인 (33-account.js)
     const m = document.getElementById('nickModal');
     document.getElementById('nickInput').value = userData.nickname || '';
     document.getElementById('nickMsg').textContent = '';
@@ -311,6 +313,7 @@ function saveNickname() {
 }
 function updateNickUI() {
     const el = document.getElementById('nickLabel');
+    if (el && !isAcct() && window.Account && Account.on) { el.textContent = '로그인'; return; }
     if (el && isAcct() && Smash.me) { el.textContent = Smash.me.nick; return; }   // 탁구 닉네임 (태그 없음)
     if (el) el.innerHTML = userData.nickname ? `${esc(userData.nickname)}<span class="text-gray-400 text-xs">#${userData.tag}</span>` : '닉네임 설정';
 }

@@ -18,7 +18,8 @@ async function call(fn, args) {
 const saved = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 let tok = null; // 이 창이 쓰는 열쇠 — me()가 확인한 것만 (판 도중 다른 탭이 로그인을 바꿔도 그 판은 처음 계정으로)
 const withAch = (list) => (list || []).filter((n) => ACH[n.id]).map((n) => ({ ...n, name: ACH[n.id].name, title: ACH[n.id].title, grade: ACH[n.id].grade }));
-const mine = (fn, args = {}) => (tok ? call(fn, { p_token: tok, ...args }) : Promise.resolve({ status: 'guest' }));
+const key = () => (tok ||= saved()); // 연 직후 me()가 끝나기 전에 출발·랭킹을 눌러도 내 계정으로
+const mine = (fn, args = {}) => (key() ? call(fn, { p_token: tok, ...args }) : Promise.resolve({ status: 'guest' }));
 
 // 지금 로그인한 사람 (없으면 null). 서버에 못 물어보면 오류를 던짐 = 부르는 쪽이 알던 사람 그대로 둠
 async function me() {
@@ -47,8 +48,39 @@ async function gacha() { const r = await mine('pingpong_commute_gacha'); return 
 async function adopt(pet) { const r = await mine('pingpong_commute_adopt', { p_pet: pet }); return { ...r, ach: withAch(r.ach) }; }
 const pet = (what, id, name) => mine('pingpong_commute_pet', { p_do: what, p_pet: id ?? null, p_name: name ?? null });
 // 🏆 손님도 보기는 됨
-async function board(course) { const r = await call('pingpong_commute_board', { p_token: tok, p_course: course }); return r.status === 'ok' ? r : null; }
+async function board(course) { const r = await call('pingpong_commute_board', { p_token: key(), p_course: course }); return r.status === 'ok' ? r : null; }
 const fameJoin = (course, name) => mine('pingpong_commute_fame_join', { p_course: course, p_name: name });
 const fameRename = (course, name) => mine('pingpong_commute_fame_rename', { p_course: course, p_name: name });
 
-window.smashDirect = { me, start, finish, gacha, adopt, pet, board, fameJoin, fameRename };
+// 🔑 2단계: 09시 안에서 가입·로그인·PIN 찾기 (규칙·결과 이름은 account.js와 같음, 화면 = public/until09/js/33-account.js)
+const cleanNick = (s) => String(s || '').trim().slice(0, 10);
+function enter(r) {
+  tok = r.token;
+  try { localStorage.setItem(TOKEN_KEY, r.token); localStorage.setItem('smash-nick', r.player.nick); } catch { return { ...r, status: 'no_store' }; } // 저장이 막힌 브라우저 = 다시 열면 로그인이 풀림
+  return r;
+}
+const login = async (nick, pin) => { const r = await call('pingpong_login', { p_nick: cleanNick(nick), p_pin: pin }); return r.status === 'ok' ? enter(r) : r; };
+// 가입하면 복구 코드도 같이 (한 번만 보여 줌). 코드를 못 만들어도 가입은 된 것
+async function signup(nick, pin) {
+  const r = await call('pingpong_signup', { p_nick: cleanNick(nick), p_pin: pin });
+  if (r.status !== 'ok') return r;
+  const e = enter(r), c = await mine('pingpong_recover_code', { p_pin: pin }).catch(() => null);
+  return { ...e, code: c?.status === 'ok' ? c.code : null };
+}
+const recover = async (nick, code, pin) => { const r = await call('pingpong_recover', { p_nick: cleanNick(nick), p_code: code, p_new_pin: pin }); return r.status === 'ok' ? enter(r) : r; };
+async function logout() {
+  const t = tok || saved(); tok = null;
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* 무시 */ }
+  if (t) await call('pingpong_logout', { p_token: t }).catch(() => {});
+}
+// 177 손님의 방금 한 판: 시작·끝은 이름 없이 서버에 재 두고, 가입·로그인하면 그 계정에 올림 (계정마다 한 번)
+const guestStart = (course, mode) => call('pingpong_commute_guest_start', { p_course: course, p_mode: mode });
+const guestFinish = (run, secs) => call('pingpong_commute_guest_finish', { p_run: run, p_secs: Math.floor(secs * 10) / 10 });
+async function claim(run) {
+  const r = await mine('pingpong_commute_guest_claim', { p_run: run });
+  // 60초를 넘긴 판은 TOP 10이 아니라 명예의 전당이라 이름이 있어야 보임 → 닉네임으로 (30분 안엔 새 기록 때 바꿀 수 있음)
+  if (r.status === 'ok' && r.secs >= 60 && r.player) r.fame = (await fameJoin(r.course, r.player.nick.replace(/[^0-9A-Za-z가-힣]/g, '')).catch(() => null))?.status === 'ok';
+  return r;
+}
+
+window.smashDirect = { me, start, finish, gacha, adopt, pet, board, fameJoin, fameRename, login, signup, recover, logout, guestStart, guestFinish, claim };

@@ -182,7 +182,7 @@ function petDisplayName(id) { const p = PET_INFO.find(x => x.id === id); return 
 function adoptPet(id) {
     const p = PET_INFO.find(x => x.id === id);
     if (!p || userData.pets.includes(id)) return;
-    if (!window.Smash || !Smash.acct) { showToast('🏓 탁구에 로그인하면 입양할 수 있어요'); return; }   // 손님은 웰시코기만
+    if (!window.Smash || !Smash.acct) { if (window.Account && Account.on) Account.open('signup', '가입하면 반려동물을 입양할 수 있어요'); else showToast('🏓 탁구에 로그인하면 입양할 수 있어요'); return; }   // 손님은 웰시코기만
     const price = p.met() ? p.price : p.direct;
     if (userData.credits < price) { showToast(`코인이 부족해요! (🪙 ${price} 필요)`); return; }
     if (adoptArm !== id) {                 // 실수로 누르지 않도록 한 번 더 확인
