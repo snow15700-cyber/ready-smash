@@ -1,6 +1,6 @@
 # 📖 독서실 — AI 참고 그림 프롬프트
 
-> `study.md`의 독서실 모습 목표 그림. **1~3번을 먼저** 뽑아 방의 주인공을 고르고, 4·5번은 고른 뒤에.
+> `study.md`의 독서실 모습 목표 그림. **1~3번을 먼저** 뽑아 방의 주인공을 고르고, 4·5번은 고른 뒤에. → **방은 1번 책 벽으로 확정**(12/28, `ref/study/1-book-wall.jpg`), 남은 그림 = 6번 카페(있으면 좋은 것 4·5번).
 
 ## 쓰는 법
 1. 칸을 **통째로 복사**해서 그림 AI에 붙여넣기(꼬리말까지 들어 있음). **같은 대화창에서 이어서** 뽑으면 그림체가 맞음.
@@ -33,4 +33,10 @@ In the same room as the attached image, a close three-quarter front view of one 
 고른 그림을 같이 붙이고:
 ```
 The exact same room and camera angle as the attached image, but in the early afternoon: bright soft winter sunlight coming through the tall windows and falling in long shapes across the tables and floor, clear blue sky and sunny snowy plaza outside, desk lamps off. cozy low-poly 3D game art, soft rounded chunky shapes, smooth flat-shaded toy-like materials, clean simple geometry, readable silhouettes, calm and inviting mood, no text, no logos, 16:9
+```
+
+## 6. 옆 카페
+1번 책 벽 그림을 같이 붙이고:
+```
+A bright cozy cafe lounge right next to the library room in the attached image, on the same upper floor, separated from it by a full glass wall with a glass door on the right side, the dark walnut library with warm desk lamps and bookshelves clearly visible through the glass. The left wall is the same floor-to-ceiling window looking down onto the snowy village plaza and the calm sea inlet with colorful rowing boats. Light oak wood coffee bar with a shiny espresso machine, small cake display and hanging pendant lamps, soft cream sofas and round low tables, high stools along the window, many green potted plants and hanging vines. A few chubby round-headed toy figure characters chatting with mugs in front of them. Purple and pink dusk outside, brighter and more cheerful light than the library. cozy low-poly 3D game art, soft rounded chunky shapes, smooth flat-shaded toy-like materials, clean simple geometry, readable silhouettes, calm and inviting mood, no text, no logos, 16:9
 ```
