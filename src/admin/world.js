@@ -1,7 +1,8 @@
 // 🌍 광장·마을 운영 & 이상 징후 탭 (renderWorld) + 사람 자세히 활동 카드 (playerWorldHtml / fillPlayerWorld)
 // 통계·강화·집·낚시·단골·미니게임 현황과 24시간 이상 징후(코인 급증·누적 신고·분쟁 경기)를 한눈에 본다.
-import { api } from './api.js';
+import { api, getClient } from './api.js';
 import { esc, kst, num, pill } from './ui.js';
+import { liveCardHtml, bindLive } from './live.js';
 
 let days = 14;
 
@@ -299,6 +300,7 @@ function activitySection(fishing, npc, minigames) {
 
 function worldHtml(r) {
   return `
+    ${liveCardHtml()}
     <section class="adm-card">
       <div class="adm-head">
         <h2>🌍 광장·마을 모니터링</h2>
@@ -313,15 +315,18 @@ function worldHtml(r) {
 }
 
 export async function renderWorld(box, ctx) {
-  box.innerHTML = '<p class="adm-loading">불러오는 중…</p>';
+  box.innerHTML = `${liveCardHtml()}<p class="adm-loading">불러오는 중…</p>`;
+  bindLive(box, getClient);
   const r = await api.world(days);
   if (r.status === 'no_admin') return ctx.kick();
   if (location.hash.slice(1).split('/')[0] !== 'world') return; // 기다리는 동안 탭을 옮겼으면 그리지 않기
   if (r.status !== 'ok') {
-    box.innerHTML = '<section class="adm-card"><p class="adm-bad">광장·마을 현황을 불러오지 못했어요. 잠시 뒤 ↻ 새로고침해 주세요.</p></section>';
+    box.innerHTML = `${liveCardHtml()}<section class="adm-card"><p class="adm-bad">광장·마을 현황을 불러오지 못했어요. 잠시 뒤 ↻ 새로고침해 주세요.</p></section>`;
+    bindLive(box, getClient);
     return;
   }
   box.innerHTML = worldHtml(r);
+  bindLive(box, getClient);
   box.querySelectorAll('[name=wd-days]').forEach((el) => {
     el.onchange = () => { days = +el.value; renderWorld(box, ctx); };
   });

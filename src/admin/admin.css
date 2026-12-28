@@ -259,3 +259,8 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-gacha-flags .adm-pill { margin-right: 3px; }
 .adm-gacha-cars { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .adm-subhead { margin: 16px 0 8px; font-size: 14.5px; font-weight: 700; opacity: .92; }
+
+/* ── 🟢 실시간 접속 (live.js) ── */
+.adm-live-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+.adm-live-chip { cursor: default; }
+.adm-chip .adm-pill.half { color: #1b1208; }

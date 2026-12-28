@@ -16,6 +16,7 @@ import { loadNotice, noticeCardHtml, bindNotice, noticeLogVal, noticeUndoPlan } 
 import { renderItems, loadItems, itemLogVal, itemLogName, itemUndoPlan } from './items.js';
 import { renderGachaFeed } from './gacha.js';
 import { renderWorld } from './world.js';
+import { stopLive } from './live.js';
 
 const app = document.getElementById('adm-app');
 
@@ -142,7 +143,7 @@ const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gac
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
-function kick(msg = '로그인이 끝났어요. 다시 로그인해 주세요.') { session.set(null); showLogin(msg); }
+function kick(msg = '로그인이 끝났어요. 다시 로그인해 주세요.') { stopLive(); session.set(null); showLogin(msg); }
 
 function frame() {
   if (document.getElementById('adm-tab')) {
@@ -185,6 +186,7 @@ const ctx = { kick, after: (r, okText) => after(r, okText) };
 async function showBoard() {
   if (!session.get()?.token) return showLogin();
   readTab();
+  if (tab !== 'world') stopLive();
   const box = frame();
   if (tab !== 'reports') refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab !== 'feedbacks') refreshFeedbackCount(); // 📮 옆 안 본 제보 수
