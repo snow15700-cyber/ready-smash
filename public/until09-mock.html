@@ -4,9 +4,9 @@
 <meta name="robots" content="noindex">
 <title>09시 새로 짜기 시안</title>
 <!-- 시안 전용 페이지. 진짜 게임(public/until09/)과 이어져 있지 않음. 배경은 진짜 게임에서 찍은 장면.
-     주소: ?v=a|b|c (안) &s=lobby|drive|late|ok (화면) · 2차 = ?v=e&s=lobby|drive1|drive2|drive3|late|ok. 정한 것은 docs/dev/commute/rework.md -->
+     주소: ?v=a|b|c (안) &s=lobby|drive|late|ok (화면) · 3차 = ?v=f&s=lobby1~3|late1~3|ok1~3 · 2차 = ?v=e&s=lobby|drive1|drive2|drive3|late|ok. 정한 것은 docs/dev/commute/rework.md -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Pen+Script&family=DotGothic16&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Pen+Script&family=DotGothic16&family=Gaegu:wght@700&display=block">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#26292c;overflow:hidden}
@@ -159,6 +159,36 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 @keyframes slam{0%{transform:rotate(-6deg) scale(2.6);opacity:0}70%{transform:rotate(-6deg) scale(.94);opacity:1}100%{transform:rotate(-6deg) scale(1)}}
 @keyframes up{from{transform:translateY(620px)}}
 @media(prefers-reduced-motion:reduce){.scr.on.play *{animation:none!important}}
+
+/* ───────── 3차: 금 아침 출근 → 금 저녁 퇴근 → 토 낮 소풍길, 잠금화면 3장 + 종이 3장 ───────── */
+.f .paper{position:absolute;left:0;right:0;top:268px;height:480px}
+.scr.on.play .paper{animation:up .34s .95s cubic-bezier(.2,.8,.2,1) both}
+.f .bg.pan{height:auto}
+.scr.on.play .bg.pan{animation:pan .34s .95s cubic-bezier(.2,.8,.2,1) both}
+.f .tc{top:0;height:480px}
+.f .word{left:0;right:0;top:22px;text-align:center;font:182px/1 'Black Han Sans';letter-spacing:-.03em;white-space:nowrap}.f .word span{display:inline-block;transform:rotate(-6deg)}.f td{height:43px!important}.f .word.w3{font-size:134px;top:20px}.f .word.w4{font-size:104px;top:42px}
+.f .word.ok{color:#1a4fb4;-webkit-text-stroke:10px #fff;paint-order:stroke fill}
+.f .word.no{color:#d8281a}
+#f-late2 .word.no,#f-late3 .word.no{-webkit-text-stroke:9px #fff;paint-order:stroke fill}
+.f .st{font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between}
+.f .fridge{background:#d5dcdd;box-shadow:0 -4px 20px #0007,inset 0 3px 0 #f4f7f7}
+.f .fridge:before{content:'';position:absolute;right:16px;top:34px;width:15px;height:470px;border-radius:7px;background:#aab4b7;box-shadow:-3px 5px 5px #0003,inset 3px 0 0 #eef2f2}
+.f .note{position:absolute;left:14px;top:24px;width:186px;height:252px;background:#fdf3a9;transform:rotate(-2deg);padding:34px 15px;font:31px/1.16 'Nanum Pen Script';color:#2a2d3a;box-shadow:0 5px 8px #0003}
+.f .mag{position:absolute;width:24px;height:24px;border-radius:50%;box-shadow:0 3px 3px #0005,inset 3px 3px 0 #ffffff55}
+.f .kid{position:absolute;left:206px;top:30px;width:140px;height:158px;background:#fff;transform:rotate(4deg);box-shadow:0 5px 8px #0003}
+.f .slip{position:absolute;left:180px;top:226px;width:168px;background:#fff;transform:rotate(-1.500deg);padding:28px 14px 13px;box-shadow:0 5px 8px #0003;font-size:15px;font-weight:550;line-height:1.62}
+.f .slip b{display:block;font:29px/1.15 'DotGothic16',monospace;margin-bottom:4px}.f .slip div{display:flex;justify-content:space-between}
+.f .ad{position:absolute;left:28px;top:312px;width:126px;height:84px;background:#d8382b;color:#fff;border-radius:7px;transform:rotate(3deg);text-align:center;font:33px/1 'Black Han Sans';padding-top:17px;box-shadow:0 3px 4px #0004}.f .ad small{display:block;font:600 14px/1.5 'Pretendard Variable',sans-serif;margin-top:5px}
+.f .slip:after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(135deg,#fff 4px,#0000 0),linear-gradient(-135deg,#fff 4px,#0000 0);background-size:8px 8px}
+.f .pass{position:absolute;left:18px;right:18px;top:10px;height:500px;transform:rotate(1.200deg);filter:drop-shadow(0 -3px 9px #0006);color:#12283f}
+.f .pass .p1{background:#fff;border-radius:12px 12px 0 0;overflow:hidden;height:284px;-webkit-mask:radial-gradient(circle 11px at 0 100%,#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 11px at 100% 100%,#0000 98%,#000) 100% 0/51% 100% no-repeat}
+.f .pass .p2{background:#fff;height:210px;border-top:2px dashed #a9b6c2;padding:15px 20px;-webkit-mask:radial-gradient(circle 11px at 0 0,#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 11px at 100% 0,#0000 98%,#000) 100% 0/51% 100% no-repeat}
+.f .pass .hd{background:#0d6fc4;color:#fff;display:flex;justify-content:space-between;padding:10px 20px;font-size:17px;font-weight:750}
+.f .pass .fr{display:flex;justify-content:space-between;align-items:center;padding:11px 20px 7px;font-size:49px;font-weight:800;letter-spacing:-.04em;line-height:1.1}
+.f .pass .g{display:grid;grid-template-columns:1.300fr 1fr .8fr;gap:11px 8px;padding:6px 20px}
+.f .pass .g div,.f .pass .p2 .g2 div{font-size:20px;font-weight:700;line-height:1.25}.f .pass small{display:block;font-size:13px;font-weight:500;color:#5d7081}
+.f .pass .p2 .g2 div{font-size:17px!important;letter-spacing:-.02em}.f .pass .g2{display:flex;justify-content:space-between}
+.f .crayon{position:absolute;font:700 31px/1.05 'Gaegu';color:#e23b2e;transform:rotate(-7deg);white-space:nowrap}
 </style></head><body>
 <div id="nav"></div>
 <div id="fit">
@@ -189,7 +219,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 <section class="scr a" id="a-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-392px">
   <div class="abs osd" style="top:14px">전방 08:59:34 188km/h</div>
   <div class="abs rep"><h2>수요일 출근길</h2><div class="t num">8:59:34</div><div class="stamp red">지각</div>
-    <div class="rows"><div><span>남은 거리</span><b>1.5km</b></div><div><span>이번 주 지각</span><b>8번</b></div><div><span>오늘 일당</span><b>27코인</b></div><div><span>전 직원 중</span><b>14번째</b></div><div><span>사유 (앞차가 갑자기)</span><b class="red">김부장 반려</b></div></div>
+    <div class="rows"><div><span>남은 거리</span><b>1.5km</b></div><div><span>이번 주 지각</span><b>8번</b></div><div><span>오늘 일당</span><b>26코인</b></div><div><span>전 직원 중</span><b>14번째</b></div><div><span>사유 (앞차가 갑자기)</span><b class="red">김부장 반려</b></div></div>
     <div class="wk"><div><b>월</b>정상</div><div><b>화</b>정상</div><div class="red"><b>수</b>지각 3</div><div class="no"><b>목</b></div><div class="no"><b>금</b></div><div class="no"><b>토</b></div></div>
     <button class="main" data-go="drive">다시 출근</button><div class="sub"><button>기록 보내기</button><button data-go="lobby">폰으로</button></div></div>
 </section>
@@ -226,7 +256,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
   <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>소풍길</td><td></td><td></td></tr></table>
   <div class="rub red" style="right:30px;top:226px;transform:rotate(-11deg);font-size:38px;padding:3px 11px 4px">지각</div>
   <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div>
-  <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 27코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
+  <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 26코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
   <button class="main" data-go="drive" style="z-index:2">다시 출근</button><div class="sub"><button>카드 보내기</button><button data-go="lobby">차로 돌아가기</button></div>
 </section>
 <section class="scr b" id="b-ok"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-196px">
@@ -256,7 +286,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 </section>
 <section class="scr c" id="c-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-300px">
   <div class="abs big" style="left:6px;top:58px;font-size:206px;color:#d8281a;transform:rotate(-7deg);letter-spacing:-.04em">지각</div>
-  <div class="abs tb"><div class="r1 num"><span>8:59:34</span><small>1.5km 남기고</small></div><div class="r2"><span>이번 주 지각 8번</span><span>일당 27코인</span><span>전체 14번째</span></div>
+  <div class="abs tb"><div class="r1 num"><span>8:59:34</span><small>1.5km 남기고</small></div><div class="r2"><span>이번 주 지각 8번</span><span>일당 26코인</span><span>전체 14번째</span></div>
   <div class="wk"><div class="d">월<small>정상</small></div><div class="d">화<small>정상</small></div><div class="x">수<small>지각 3</small></div><div>목</div><div>금</div><div>토</div></div>
   <button class="main" data-go="drive">다시 출근</button><div class="sub"><button>기록 보내기</button><button data-go="lobby">처음으로</button></div></div>
 </section>
@@ -284,7 +314,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 </section>
 <section class="scr e b" id="e-late" style="background:#33363b"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-330px"><div class="abs word" style="color:#d8281a"><span>지각</span></div>
   <div class="abs tc"><h2>출근카드</h2><table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr><tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td class="p"></td><td class="p"></td></tr><tr><td>금</td><td>네온</td><td class="p"></td><td class="p"></td></tr><tr><td>토</td><td>소풍길</td><td class="p"></td><td class="p"></td></tr></table>
-  <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div><div style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 27코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
+  <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div><div style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 26코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
   <div class="foot"><div class="sub"><button>카드 보내기</button><button data-go="lobby">폰으로</button></div><button class="main" data-go="drive">다시 출근</button></div>
 </section>
 <section class="scr e b" id="e-ok" style="background:#33363b"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-70px"><div class="abs word" style="color:#1a4fb4;font-size:104px;top:36px;-webkit-text-stroke:10px #fff;paint-order:stroke fill"><span>정상 출근</span></div>
@@ -292,15 +322,70 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
   <div class="pen" style="margin:12px 0 0 4px">1초만 늦었어 봐</div><div style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 48코인</span><span>전체 6번째</span></div></div>
   <div class="foot"><div class="sub"><button>연장근무</button><button>카드 보내기</button></div><button class="main" data-go="lobby">목요일로</button></div>
 </section>
+<!-- 3차 -->
+<section class="scr a" id="f-lobby1"><img class="bg" src="until09-mock/lock.jpg">
+  <div class="abs day" style="color:#1b2125">금요일, 비</div><div class="abs clock num" style="color:#1b2125">8:59</div>
+  <div class="abs noti" style="top:184px"><div class="h"><span>메시지</span><span>지금</span></div><p><b>김부장</b>어디야</p><p style="color:#4b5257">9시 회의인 거 알지? 다들 앉아 있어</p></div>
+  <div class="abs noti" style="top:283px"><div class="h"><span>시계</span><span>19분 전</span></div><p>놓친 알람 6개</p></div>
+  <div class="abs noti" style="top:360px"><div class="h"><span>09항공</span><span>어제</span></div><p>내일 12:00 제주, 3명 예약됨</p></div>
+  <div class="slide">밀어서 출근<div class="knob"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#15181a" stroke-width="3.4"><path d="M9 4l9 9-9 9"/></svg></div></div>
+  <div class="abs dock">
+    <button class="app"><span style="background:#fff;color:#d3271c">금</span>달력</button>
+    <button class="app"><span style="background:#ff6b1a;color:#fff"><svg width="50" height="50" viewBox="0 0 50 50"><path d="M9 32v-7l6-2 5-8h13l6 8 3 2v7h-4a4.500 4.500 0 0 0-9 0h-7a4.500 4.500 0 0 0-9 0z" fill="#fff"/><circle cx="17.500" cy="33" r="3.200" fill="#fff"/><circle cx="33.500" cy="33" r="3.200" fill="#fff"/></svg></span>헌차</button>
+    <button class="app"><span style="background:url(until09-mock/lock.jpg) -134px -368px/327px auto"></span>코기</button>
+    <button class="app"><span style="background:#12386f;color:#fff;font-size:22px">09</span>근태</button>
+    <button class="app"><span style="background:#d5d9dc"><svg width="50" height="50" viewBox="0 0 50 50" stroke="#30363a" stroke-width="3"><path d="M13 19h24M13 31h24"/><circle cx="30" cy="19" r="4.500" fill="#d5d9dc"/><circle cx="20" cy="31" r="4.500" fill="#d5d9dc"/></svg></span>설정</button>
+  </div>
+</section>
+<section class="scr a" id="f-lobby2"><img class="bg" src="until09-mock/lock2.jpg">
+  <div class="abs day" style="color:#2b1510">금요일, 맑음</div><div class="abs clock num" style="font-size:88px;top:70px;color:#2b1510">17:59</div>
+  <div class="abs noti" style="top:184px"><div class="h"><span>메시지</span><span>지금</span></div><p><b>와이프</b>출발했어?</p><p style="color:#4b5257">오늘은 진짜 일찍 온다며. 짐 싸야지</p></div>
+  <div class="abs noti" style="top:283px"><div class="h"><span>메시지</span><span>2분 전</span></div><p><b>김부장</b>정대리 잠깐 나 좀</p></div>
+  <div class="abs noti" style="top:360px"><div class="h"><span>09항공</span><span>오후 3:00</span></div><p>내일 12:00 제주, 체크인 완료</p></div>
+  <div class="slide">밀어서 퇴근<div class="knob"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#15181a" stroke-width="3.4"><path d="M9 4l9 9-9 9"/></svg></div></div>
+  <div class="abs dock">
+    <button class="app"><span style="background:#fff;color:#d3271c">금</span>달력</button>
+    <button class="app"><span style="background:#ff6b1a;color:#fff"><svg width="50" height="50" viewBox="0 0 50 50"><path d="M9 32v-7l6-2 5-8h13l6 8 3 2v7h-4a4.500 4.500 0 0 0-9 0h-7a4.500 4.500 0 0 0-9 0z" fill="#fff"/><circle cx="17.500" cy="33" r="3.200" fill="#fff"/><circle cx="33.500" cy="33" r="3.200" fill="#fff"/></svg></span>헌차</button>
+    <button class="app"><span style="background:url(until09-mock/lock.jpg) -134px -368px/327px auto"></span>코기</button>
+    <button class="app"><span style="background:#12386f;color:#fff;font-size:22px">09</span>근태</button>
+    <button class="app"><span style="background:#d5d9dc"><svg width="50" height="50" viewBox="0 0 50 50" stroke="#30363a" stroke-width="3"><path d="M13 19h24M13 31h24"/><circle cx="30" cy="19" r="4.500" fill="#d5d9dc"/><circle cx="20" cy="31" r="4.500" fill="#d5d9dc"/></svg></span>설정</button>
+  </div>
+</section>
+<section class="scr a" id="f-lobby3"><img class="bg" src="until09-mock/lock3.jpg">
+  <div class="abs day" style="color:#10263c">토요일, 맑음</div><div class="abs clock num" style="font-size:88px;top:70px;color:#10263c">11:59</div>
+  <div class="abs noti" style="top:184px"><div class="h"><span>메시지</span><span>지금</span></div><p><b>우리 아이</b>아빠 비행기 가버려</p><p style="color:#4b5257">나 화장실도 가야 돼</p></div>
+  <div class="abs noti" style="top:283px"><div class="h"><span>09항공</span><span>방금</span></div><p>12:00 제주, 곧 탑승 마감</p></div>
+  <div class="abs noti" style="top:360px"><div class="h"><span>메시지</span><span>5분 전</span></div><p><b>김부장</b>토요일에 미안한데</p></div>
+  <div class="slide">밀어서 출발<div class="knob"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#15181a" stroke-width="3.4"><path d="M9 4l9 9-9 9"/></svg></div></div>
+  <div class="abs dock">
+    <button class="app"><span style="background:#fff;color:#d3271c">토</span>달력</button>
+    <button class="app"><span style="background:#ff6b1a;color:#fff"><svg width="50" height="50" viewBox="0 0 50 50"><path d="M9 32v-7l6-2 5-8h13l6 8 3 2v7h-4a4.500 4.500 0 0 0-9 0h-7a4.500 4.500 0 0 0-9 0z" fill="#fff"/><circle cx="17.500" cy="33" r="3.200" fill="#fff"/><circle cx="33.500" cy="33" r="3.200" fill="#fff"/></svg></span>헌차</button>
+    <button class="app"><span style="background:url(until09-mock/lock.jpg) -134px -368px/327px auto"></span>코기</button>
+    <button class="app"><span style="background:#12386f;color:#fff;font-size:22px">09</span>근태</button>
+    <button class="app"><span style="background:#d5d9dc"><svg width="50" height="50" viewBox="0 0 50 50" stroke="#30363a" stroke-width="3"><path d="M13 19h24M13 31h24"/><circle cx="30" cy="19" r="4.500" fill="#d5d9dc"/><circle cx="20" cy="31" r="4.500" fill="#d5d9dc"/></svg></span>설정</button>
+  </div>
+</section>
+<section class="scr f b" id="f-late1" style="background:#33363b"><img class="bg pan" src="until09-mock/crash.jpg" style="top:-330px;--y:330px"><div class="abs word no"><span>지각</span></div>
+<div class="paper"><div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">날짜</span><b>금요일</b></div><table><tr><th style="width:52px">번째</th><th>찍은 시각</th><th style="width:118px">회사까지</th></tr><tr><td>1</td><td class="p r">08:59:12</td><td class="p r">2.6km</td></tr><tr><td>2</td><td class="p r">08:59:41</td><td class="p r">1.2km</td></tr><tr><td>3</td><td class="p r">08:59:34</td><td class="p r">1.5km</td></tr><tr><td>4</td><td class="p"></td><td class="p"></td></tr><tr><td>5</td><td class="p"></td><td class="p"></td></tr></table><div class="pen" style="margin:14px 0 0 4px">아까보다 더 늦네?</div><div class="st"><span>일당 26코인</span><span>전체 14번째</span></div></div></div><div class="foot"><div class="sub"><button>카드 보내기</button><button data-go="lobby1">폰으로</button></div><button class="main" data-go="ok1">다시 출근</button></div></section>
+<section class="scr f b" id="f-ok1" style="background:#33363b"><img class="bg pan" src="until09-mock/win.jpg" style="top:-70px;--y:70px"><div class="abs word ok w4"><span>정상 출근</span></div>
+<div class="paper"><div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">날짜</span><b>금요일</b></div><table><tr><th style="width:52px">번째</th><th>찍은 시각</th><th style="width:118px">회사까지</th></tr><tr><td>1</td><td class="p r">08:59:12</td><td class="p r">2.6km</td></tr><tr><td>2</td><td class="p r">08:59:41</td><td class="p r">1.2km</td></tr><tr><td>3</td><td class="p r">08:59:34</td><td class="p r">1.5km</td></tr><tr><td>4</td><td class="p">09:00:00</td><td class="p">도착</td></tr><tr><td>5</td><td class="p"></td><td class="p"></td></tr></table><div class="pen" style="margin:14px 0 0 4px">1초만 늦었어 봐</div><div class="st"><span>일당 48코인</span><span>전체 6번째</span></div></div></div><div class="foot"><div class="sub"><button>연장근무</button><button>카드 보내기</button></div><button class="main" data-go="lobby2">퇴근하기</button></div></section>
+<section class="scr f b" id="f-late2" style="background:#33363b"><img class="bg pan" src="until09-mock/crash2.jpg" style="top:-330px;--y:330px"><div class="abs word no w4"><span>또 늦음</span></div>
+<div class="paper"><div class="paper fridge" style="top:0"><div class="kid"><svg width="140" height="158" viewBox="0 0 140 158" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"><circle cx="112" cy="30" r="11" stroke="#f2a01d"/><path d="M112 10v-3M130 18l4-3M94 18l-4-4M132 34l3 1" stroke="#f2a01d"/><path d="M18 74c18-18 66-24 92-10 8 5 3 13-8 14-32 5-62 6-84-4zM20 72L10 50l12 1 13 13M58 78l-12 24 13-1 24-24" stroke="#2f7fd0"/><path d="M50 67h1M66 65h1M82 65h1" stroke="#e23b2e" stroke-width="7"/><path d="M14 146c10-10 20-10 30 0M46 146c10-10 20-10 30 0M80 146c10-10 20-10 30 0" stroke="#39a35c"/><circle cx="34" cy="118" r="6" stroke="#e23b2e"/><circle cx="58" cy="115" r="7" stroke="#e23b2e"/><circle cx="82" cy="121" r="4.500" stroke="#e23b2e"/></svg></div><i class="mag" style="left:264px;top:22px;background:#2f9e5b"></i><div class="note">먼저 먹었어<br>찌개 데워 먹어<br>짐은 내가<br>다 쌌다<br>내일 12시야!!</div><i class="mag" style="left:94px;top:14px;background:#d8382b"></i><div class="ad">09치킨<small>9시까지 배달</small></div><div class="slip"><b>17:59:34</b><div><span>집까지</span><span>1.8km</span></div><div><span>늦은 횟수</span><span>2번</span></div><div><span>일당</span><span>26코인</span></div><div><span>전체</span><span>9번째</span></div></div><i class="mag" style="left:252px;top:218px;background:#2a5fc0"></i></div></div><div class="foot"><div class="sub"><button>메모 보내기</button><button data-go="lobby2">폰으로</button></div><button class="main" data-go="ok2">다시 퇴근</button></div></section>
+<section class="scr f b" id="f-ok2" style="background:#33363b"><img class="bg pan" src="until09-mock/win2.jpg" style="top:-110px;--y:110px"><div class="abs word ok w3"><span>칼퇴</span></div>
+<div class="paper"><div class="paper fridge" style="top:0"><div class="kid"><svg width="140" height="158" viewBox="0 0 140 158" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"><circle cx="112" cy="30" r="11" stroke="#f2a01d"/><path d="M112 10v-3M130 18l4-3M94 18l-4-4M132 34l3 1" stroke="#f2a01d"/><path d="M18 74c18-18 66-24 92-10 8 5 3 13-8 14-32 5-62 6-84-4zM20 72L10 50l12 1 13 13M58 78l-12 24 13-1 24-24" stroke="#2f7fd0"/><path d="M50 67h1M66 65h1M82 65h1" stroke="#e23b2e" stroke-width="7"/><path d="M14 146c10-10 20-10 30 0M46 146c10-10 20-10 30 0M80 146c10-10 20-10 30 0" stroke="#39a35c"/><circle cx="34" cy="118" r="6" stroke="#e23b2e"/><circle cx="58" cy="115" r="7" stroke="#e23b2e"/><circle cx="82" cy="121" r="4.500" stroke="#e23b2e"/></svg></div><i class="mag" style="left:264px;top:22px;background:#2f9e5b"></i><div class="note">웬일이래<br>찌개 해놨어<br>먹고 같이<br>짐 싸자<br>내일 12시!</div><i class="mag" style="left:94px;top:14px;background:#d8382b"></i><div class="ad">09치킨<small>9시까지 배달</small></div><div class="slip"><b>18:00:00</b><div><span>집까지</span><span>도착</span></div><div><span>늦은 횟수</span><span>2번</span></div><div><span>일당</span><span>48코인</span></div><div><span>전체</span><span>4번째</span></div></div><i class="mag" style="left:252px;top:218px;background:#2a5fc0"></i></div></div><div class="foot"><div class="sub"><button>연장근무</button><button>메모 보내기</button></div><button class="main" data-go="lobby3">토요일로</button></div></section>
+<section class="scr f b" id="f-late3" style="background:#33363b"><img class="bg pan" src="until09-mock/crash3.jpg" style="top:-330px;--y:330px"><div class="abs word no"><span>놓침</span></div>
+<div class="paper"><div class="pass"><div class="p1"><div class="hd"><span>09항공</span><span>탑승권</span></div><div class="fr"><span>김포</span><svg width="58" height="40" viewBox="0 0 58 40"><path d="M2 20l6-2 5 0-6-8 5 0 12 8h16c8 0 14 1 14 3s-6 3-14 3H28L18 38h-6l7-14h-7l-5 3H3z" fill="#0d6fc4"/></svg><span>제주</span></div><div class="g"><div><small>이름</small>정대리 외 2명</div><div><small>날짜</small>토요일</div><div><small>출발</small>12:00</div><div><small>좌석</small>14A 14B 14C</div><div><small>탑승구</small>9</div></div></div><div class="p2"><div class="g2"><div><small>멈춤</small>11:59:34</div><div><small>공항까지</small>2.6km</div><div><small>놓침</small>5번</div><div><small>일당</small>26코인</div><div><small>전체</small>11번째</div></div><svg style="margin-top:12px" width="314" height="46" viewBox="0 0 300 46" preserveAspectRatio="none" fill="#12283f"><rect x="0" width="3" height="46"/><rect x="5" width="2" height="46"/><rect x="12" width="2" height="46"/><rect x="18" width="3" height="46"/><rect x="24" width="6" height="46"/><rect x="32" width="4" height="46"/><rect x="38" width="5" height="46"/><rect x="48" width="2" height="46"/><rect x="54" width="2" height="46"/><rect x="59" width="2" height="46"/><rect x="63" width="3" height="46"/><rect x="68" width="6" height="46"/><rect x="79" width="4" height="46"/><rect x="87" width="5" height="46"/><rect x="95" width="2" height="46"/><rect x="99" width="2" height="46"/><rect x="103" width="2" height="46"/><rect x="110" width="3" height="46"/><rect x="117" width="6" height="46"/><rect x="126" width="4" height="46"/><rect x="132" width="5" height="46"/><rect x="139" width="2" height="46"/><rect x="146" width="2" height="46"/><rect x="152" width="2" height="46"/><rect x="157" width="3" height="46"/><rect x="162" width="6" height="46"/><rect x="170" width="4" height="46"/><rect x="179" width="5" height="46"/><rect x="188" width="2" height="46"/><rect x="193" width="2" height="46"/><rect x="197" width="2" height="46"/><rect x="201" width="3" height="46"/><rect x="209" width="6" height="46"/><rect x="219" width="4" height="46"/><rect x="226" width="5" height="46"/><rect x="233" width="2" height="46"/><rect x="237" width="2" height="46"/><rect x="244" width="2" height="46"/><rect x="250" width="3" height="46"/><rect x="256" width="6" height="46"/><rect x="264" width="4" height="46"/><rect x="270" width="5" height="46"/><rect x="280" width="2" height="46"/><rect x="286" width="2" height="46"/><rect x="291" width="2" height="46"/></svg></div><div class="crayon" style="left:176px;top:212px">아빠 때문이야</div></div></div><div class="foot"><div class="sub"><button>탑승권 보내기</button><button data-go="lobby3">폰으로</button></div><button class="main" data-go="ok3">다시 공항으로</button></div></section>
+<section class="scr f b" id="f-ok3" style="background:#33363b"><img class="bg pan" src="until09-mock/win3.jpg" style="top:-90px;--y:90px"><div class="abs word ok w3"><span>탑승</span></div>
+<div class="paper"><div class="pass"><div class="p1"><div class="hd"><span>09항공</span><span>탑승권</span></div><div class="fr"><span>김포</span><svg width="58" height="40" viewBox="0 0 58 40"><path d="M2 20l6-2 5 0-6-8 5 0 12 8h16c8 0 14 1 14 3s-6 3-14 3H28L18 38h-6l7-14h-7l-5 3H3z" fill="#0d6fc4"/></svg><span>제주</span></div><div class="g"><div><small>이름</small>정대리 외 2명</div><div><small>날짜</small>토요일</div><div><small>출발</small>12:00</div><div><small>좌석</small>14A 14B 14C</div><div><small>탑승구</small>9</div></div></div><div class="p2"><div class="g2"><div><small>도착</small>12:00:00</div><div><small>놓침</small>5번</div><div><small>일당</small>48코인</div><div><small>전체</small>3번째</div></div><svg style="margin-top:12px" width="314" height="46" viewBox="0 0 300 46" preserveAspectRatio="none" fill="#12283f"><rect x="0" width="3" height="46"/><rect x="5" width="2" height="46"/><rect x="12" width="2" height="46"/><rect x="18" width="3" height="46"/><rect x="24" width="6" height="46"/><rect x="32" width="4" height="46"/><rect x="38" width="5" height="46"/><rect x="48" width="2" height="46"/><rect x="54" width="2" height="46"/><rect x="59" width="2" height="46"/><rect x="63" width="3" height="46"/><rect x="68" width="6" height="46"/><rect x="79" width="4" height="46"/><rect x="87" width="5" height="46"/><rect x="95" width="2" height="46"/><rect x="99" width="2" height="46"/><rect x="103" width="2" height="46"/><rect x="110" width="3" height="46"/><rect x="117" width="6" height="46"/><rect x="126" width="4" height="46"/><rect x="132" width="5" height="46"/><rect x="139" width="2" height="46"/><rect x="146" width="2" height="46"/><rect x="152" width="2" height="46"/><rect x="157" width="3" height="46"/><rect x="162" width="6" height="46"/><rect x="170" width="4" height="46"/><rect x="179" width="5" height="46"/><rect x="188" width="2" height="46"/><rect x="193" width="2" height="46"/><rect x="197" width="2" height="46"/><rect x="201" width="3" height="46"/><rect x="209" width="6" height="46"/><rect x="219" width="4" height="46"/><rect x="226" width="5" height="46"/><rect x="233" width="2" height="46"/><rect x="237" width="2" height="46"/><rect x="244" width="2" height="46"/><rect x="250" width="3" height="46"/><rect x="256" width="6" height="46"/><rect x="264" width="4" height="46"/><rect x="270" width="5" height="46"/><rect x="280" width="2" height="46"/><rect x="286" width="2" height="46"/><rect x="291" width="2" height="46"/></svg></div><div class="crayon" style="left:184px;top:212px;color:#1f74d6">창가 내 자리!</div></div></div><div class="foot"><div class="sub"><button>연장근무</button><button>탑승권 보내기</button></div><button class="main" data-go="lobby1">비행기 타기</button></div></section>
 </div>
 <script>
-const q=new URLSearchParams(location.search);let v=q.get('v')||'e',s=q.get('s')||'lobby',visits=0;
-const V={e:'2차 (로비 A 확정)',a:'A 잠금화면',b:'B 운전석',c:'C 도로 표지판'},SS={lobby:'로비',drive:'달리는 중',late:'지각',ok:'정상 출근'},S2={lobby:'로비',drive1:'달리기 1 길바닥 거리',drive2:'달리기 2 벽시계',drive3:'달리기 3 도로 표지판',late:'지각',ok:'정상 출근'};
+const q=new URLSearchParams(location.search);let v=q.get('v')||'f',s=q.get('s')||'lobby',visits=0;
+const V={f:'3차 (금 아침, 금 저녁, 토 낮)',e:'2차 (로비 A 확정)',a:'A 잠금화면',b:'B 운전석',c:'C 도로 표지판'},SS={lobby:'로비',drive:'달리는 중',late:'지각',ok:'정상 출근'},S3={lobby1:'금 아침 잠금화면',late1:'출근길 지각',ok1:'출근길 도착',lobby2:'금 저녁 잠금화면',late2:'퇴근길 늦음',ok2:'퇴근길 도착',lobby3:'토 낮 잠금화면',late3:'소풍길 놓침',ok3:'소풍길 도착'},S2={lobby:'로비',drive1:'달리기 1 길바닥 거리',drive2:'달리기 2 벽시계',drive3:'달리기 3 도로 표지판',late:'지각',ok:'정상 출근'};
 let lastDrive='drive1';
-function show(nv,ns){v=nv;s=ns;if(v==='e'&&s==='drive')s=lastDrive;if(v!=='e'&&s.startsWith('drive'))s='drive';if(v==='e'&&s.startsWith('drive'))lastDrive=s;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===(v==='e'&&s==='lobby'?'a':v)+'-'+s));
+function show(nv,ns){v=nv;s=ns;if(v==='f'&&!S3[s])s='lobby1';if(v!=='f'&&S3[s])s=s.replace(/\d/,'');if(v==='e'&&s==='drive')s=lastDrive;if(v!=='e'&&s.startsWith('drive'))s='drive';if(v==='e'&&s.startsWith('drive'))lastDrive=s;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===(v==='e'&&s==='lobby'?'a':v)+'-'+s));
  document.querySelectorAll('.scr').forEach(e=>{e.classList.remove('play');if(!q.has('still')&&e.classList.contains('on')){void e.offsetWidth;e.classList.add('play')}});
  history.replaceState(0,'','?v='+v+'&s='+s);
- nav.innerHTML=Object.keys(V).map(k=>`<a href="#" data-v="${k}" class="${k===v?'on':''}">${V[k]}</a>`).join('')+'<i></i>'+Object.entries(v==='e'?S2:SS).map(([k,n])=>`<a href="#" data-s="${k}" class="${k===s?'on':''}">${n}</a>`).join('');}
+ nav.innerHTML=Object.keys(V).map(k=>`<a href="#" data-v="${k}" class="${k===v?'on':''}">${V[k]}</a>`).join('')+'<i></i>'+Object.entries(v==='f'?S3:v==='e'?S2:SS).map(([k,n])=>`<a href="#" data-s="${k}" class="${k===s?'on':''}">${n}</a>`).join('');}
 const nav=document.getElementById('nav');
 nav.onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();show(a.dataset.v||v,a.dataset.s||s)};
 function fit(){const k=Math.min(innerWidth/390,innerHeight/844);const f=document.getElementById('fit');f.style.transform=`scale(${k}) translate(-50%,-50%)`}
@@ -312,7 +397,7 @@ document.querySelectorAll('[data-go]').forEach(e=>e.onclick=()=>show(v,e.dataset
 document.querySelectorAll('.slide').forEach(t=>{const k=t.querySelector('.knob');let x0=null,dx=0;const sc=()=>t.getBoundingClientRect().width/t.offsetWidth;
  t.onpointerdown=e=>{x0=e.clientX;t.setPointerCapture(e.pointerId);k.style.transition=''};
  t.onpointermove=e=>{if(x0===null)return;const m=t.offsetWidth-k.offsetWidth;dx=Math.max(0,Math.min(m,(e.clientX-x0)/sc()));k.style.transform=`translateX(${dx}px)`};
- t.onpointerup=t.onpointercancel=()=>{if(x0===null)return;const ok=dx>(t.offsetWidth-k.offsetWidth)*.7;x0=null;dx=0;k.style.transition='transform .18s';k.style.transform='';if(ok)show(v,'drive')}});
+ t.onpointerup=t.onpointercancel=()=>{if(x0===null)return;const ok=dx>(t.offsetWidth-k.offsetWidth)*.7;x0=null;dx=0;k.style.transition='transform .18s';k.style.transform='';if(ok)show(v,v==='f'?s.replace('lobby','late'):'drive')}});
 // 벽시계: 초침 한 바퀴 = 한 판
 (()=>{let t='';for(let i=0;i<60;i++){const a=i*Math.PI/30,r=i%5?57:53;t+=`<path d="M${70+61*Math.sin(a)} ${70-61*Math.cos(a)}L${70+r*Math.sin(a)} ${70-r*Math.cos(a)}" stroke="#15181a" stroke-width="${i%5?1.2:3}"/>`}
  for(let i=1;i<=12;i++){const a=i*Math.PI/6;t+=`<text x="${70+42*Math.sin(a)}" y="${70-42*Math.cos(a)+5.500}" font-size="15" font-weight="700" text-anchor="middle">${i}</text>`}
