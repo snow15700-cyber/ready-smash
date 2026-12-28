@@ -43,8 +43,8 @@
     <!-- 게임 폰트: 제목용(Jua) + 본문용(Pretendard). 화면에 쓰인 글자 조각만 받아서 가벼움 -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-    <!-- 길바닥 글씨: 쓰는 글자만 -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&text=0123456789.%3A%2Bkm%EC%B5%9C%EA%B3%A0%EC%B4%88&display=swap">
+    <!-- 길바닥 글씨 · 결과 큰 글자: 쓰는 글자만 -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&text=%20%2B.0123456789%3Akm%EA%B0%81%EA%B3%A0%EA%B7%BC%EB%86%93%EB%8A%A6%EB%98%90%EC%83%81%EC%8A%B9%EC%9D%8C%EC%A0%95%EC%A7%80%EC%B4%88%EC%B5%9C%EC%B6%9C%EC%B9%98%EC%B9%A8%EC%B9%BC%ED%82%A8%ED%83%91%ED%87%B4&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="css/game.css">
 
@@ -52,6 +52,7 @@
     <link rel="stylesheet" href="css/glass-ui.css">
     <link rel="stylesheet" href="css/lock.css">
     <link rel="stylesheet" href="css/drive.css">
+    <link rel="stylesheet" href="css/result.css">
     <script>/* 09시 재디자인: 광장 같은 유리 UI (?ui=0 = 옛 모습, commute/redesign.md) */
     (function () { if (new URLSearchParams(location.search).get('ui') === '0') return;
       var h = document.documentElement; h.classList.add('ui-g');
@@ -92,7 +93,7 @@
 (function () {
     var fill = document.getElementById('spFill'), tipEl = document.getElementById('spTip');
     var tips = ['60초 동안 버티면 탁구 코인이 쌓여요', '탁구 코인으로 새 차를 뽑을 수 있어요', '펫을 입양하면 차 지붕 위에 같이 타요',
-                '코스를 클리어하면 무한모드가 열려요', '출근길 · 퇴근길 · 여행길, 어디로 갈까요?'];
+                '도착한 길에서는 연장근무를 할 수 있어요', '출근길 · 퇴근길 · 여행길, 어디로 갈까요?'];
     var p = 0, ti = Math.floor(Math.random() * tips.length), start = Date.now(), done = false;
     // 진행률: 준비될 때까지 90%까지 천천히 차오름
     var bar = setInterval(function () { p += (90 - p) * 0.06; fill.style.width = p + '%'; }, 120);
@@ -210,50 +211,31 @@
         <button id="rightBtn" aria-label="오른쪽"><svg viewBox="0 0 30 54"><path d="M3 3L26 27L3 51"/></svg></button>
     </div>
 
-    <!-- 4. 결과 화면 -->
-    <div id="endScreen" class="gm-end absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
-        <h1 id="endTitle" class="text-4xl font-black text-white mb-4 text-center drop-shadow-2xl">게임 오버</h1>
-
-        <div class="gm-box bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
-            <p id="finalCourse" class="text-gray-400 text-sm font-bold mb-1">버틴 시간</p>
-            <p id="finalTime" class="text-6xl font-mono font-black text-yellow-400 mb-1 drop-shadow-md">0.0s</p>
-            <p id="finalBest" class="text-sm text-gray-300 mb-4">내 최고 기록 0.0s</p>
-            <p id="challengeResult" class="sh-result hidden"></p>
-
-            <span id="earnedCredit" class="hidden"></span>
-            <div class="flex justify-between text-sm text-gray-300 border-t border-gray-700 pt-3">
-                <span>🏓 탁구 코인:</span>
-                <span id="smashCoin" class="font-bold text-gray-400">-</span>
+    <!-- 4. 결과 화면 (10c-result.js, css/result.css) -->
+    <div id="endScreen" class="hidden">
+        <div id="resWord" class="rs-word"><span></span></div>
+        <div id="resPaper" class="rs-paper"></div>
+        <div id="resFoot" class="rs-foot">
+            <div class="rs-line">
+                <div id="fameAsk" class="hidden"><span>회사 명단에 이름을 올릴 수 있어요</span><button type="button" onclick="Result.list()">이름 적기</button></div>
+                <div id="challengeResult" class="hidden"></div>
+                <div id="joinOffer" class="hidden"></div>
             </div>
-            <div class="flex justify-between text-sm text-gray-300 pt-2">
-                <span>⚙️ 강화 부품:</span>
-                <span id="smashParts" class="font-bold text-gray-400">-</span>
-            </div>
+            <button type="button" id="resMain" class="rs-main" onclick="Result.main()"></button>
+            <div class="rs-sub"><button type="button" id="resSubA"></button><button type="button" id="resSubB"></button></div>
         </div>
-
-        <!-- 손님: 가입하면 이 기록이 랭킹에 (33-account.js, 광장 없이 바로 연 창만) -->
-        <div id="joinOffer" class="hidden gm-box w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2 text-center"></div>
-
-        <!-- 온라인 랭킹 / 명예의 전당 -->
-        <div class="gm-box w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
-            <div id="onlinePanel" class="text-sm"></div>
-        </div>
-        <button onclick="openRanking()" class="gm-link w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
-
-        <div class="flex flex-col gap-2 w-10/12 max-w-sm">
-            <button onclick="startRace()" class="gm-go w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
-                <svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> 다시 시도하기<kbd class="kbd-hint">Space</kbd>
-            </button>
-            <button onclick="sendChallenge()" class="sh-kakao w-full py-3 rounded-lg shadow-lg flex justify-center items-center gap-1 text-base">
-                <svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg> <span id="challengeBtnText">카톡으로 도전장 보내기</span>
-            </button>
-            <div class="flex gap-2">
-                <button onclick="shareScreenshot()" class="gm-blue flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
-                    <svg class="ic" aria-hidden="true"><use href="#i-image-down"/></svg> 기록 카드 저장
-                </button>
-                <button onclick="backToLobby()" class="gm-sub flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
-                    <svg class="ic" aria-hidden="true"><use href="#i-house"/></svg> 로비로 이동
-                </button>
+        <div id="resSheet" class="rs-sheet hidden">
+            <div class="out" onclick="Result.closeSheet()"></div>
+            <div class="in" role="dialog" aria-labelledby="resSheetT">
+                <div class="rs-bar"><b id="resSheetT"></b><button type="button" onclick="Result.closeSheet()">닫기</button></div>
+                <div class="rs-body">
+                    <div id="onlinePanel"></div>
+                    <p id="payDay" class="hidden"></p>
+                    <div id="resSend" class="hidden">
+                        <button type="button" class="rs-row" onclick="sendChallenge()"><span id="challengeBtnText">도전장 보내기</span><small>링크를 누르면 같은 길에서 붙어요</small></button>
+                        <button type="button" class="rs-row" onclick="shareScreenshot()">사진으로 보내기<small>기록이 찍힌 그림 한 장</small></button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -292,7 +274,7 @@
                 <button id="rtab-gaiden" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300 whitespace-nowrap" onclick="rankCourse='gaiden';loadRankingTab()">네온 출근길</button>
             </div>
             <div class="overflow-y-auto min-h-0 flex-1 text-sm">
-                <h3 class="text-yellow-300 font-bold mb-1 flex justify-between"><span><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> 명예의 전당 <span class="text-xs text-gray-400 font-normal">60초 클리어 · <svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드 기록 순</span></span><span id="rankFameCount" class="text-xs text-gray-400"></span></h3>
+                <h3 class="text-yellow-300 font-bold mb-1 flex justify-between"><span><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> 명예의 전당 <span class="text-xs text-gray-400 font-normal">도착한 사람, 연장근무 기록 순</span></span><span id="rankFameCount" class="text-xs text-gray-400"></span></h3>
                 <div id="rankFame" class="mb-4"></div>
                 <h3 class="text-white font-bold mb-1">😭 아깝게 놓친 TOP 10 <span class="text-xs text-gray-400 font-normal">60초 직전까지 버틴 기록</span></h3>
                 <div id="rankTop"></div>
@@ -370,6 +352,7 @@
 <script src="js/09-game-state.js"></script>
 <script src="js/10-destination.js"></script>
 <script src="js/10b-drive.js"></script>
+<script src="js/10c-result.js"></script>
 <script src="js/11-effects.js"></script>
 <script src="js/12-background-update.js"></script>
 <script src="js/13-lobby-cinema.js"></script>

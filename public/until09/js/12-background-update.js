@@ -87,34 +87,7 @@ function update(realDt) {
     if (gameState === 'LOBBY') { updateLobby(realDt); return; }
     if (gameState === 'COUNTDOWN') { if (intro) updateIntro(realDt); updateCountdown(realDt); return; }
     if (gameState === 'CRASH' && crash) { updateCrash(realDt); return; }
-    if (gameState === 'ENDING' && ending) { updateEnding(realDt); return; }
-    if (gameState === 'SUCCESS_ANIM') {
-        successAnimTimer += realDt;
-
-        // 환경 이동 (속도 유지)
-        roadOffset += roadSpeed * realDt;
-        markersGroup.position.z = roadOffset % 15;
-        scrollEnvironment(roadSpeed * realDt);
-
-        // 목적지 다가오기
-        if (destinationMesh) {
-            destinationMesh.position.z += roadSpeed * realDt;
-            // 플레이어 차량과 목적지 충돌 시 클리어 처리
-            if (destinationMesh.position.z > -5) { startEnding(); return; }
-        }
-
-        // 플레이어를 중앙으로 서서히 이동
-        player.meshGroup.position.x = THREE.MathUtils.lerp(player.meshGroup.position.x, 0, 5 * realDt);
-        player.meshGroup.rotation.z = player.meshGroup.position.x * 0.1;
-
-        // 충돌 직전 카메라 줌인 연출 (시점이 차를 똑바로 보도록)
-        camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 2 * realDt);
-        camera.position.z = THREE.MathUtils.lerp(camera.position.z, player.meshGroup.position.z + 8, 2 * realDt);
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 5, 2 * realDt);
-        camera.lookAt(0, 0, -20);
-
-        return;
-    }
+    if (gameState === 'SUCCESS_ANIM') { updateArrive(realDt); return; }
 
     if (gameState !== 'PLAYING') return;
 
@@ -134,7 +107,6 @@ function update(realDt) {
         hideRaceNotices();
         petSay('win', true);
         setClock(COURSE_INFO[selectedTheme].startH + 1, 0, 0, false);
-        successAnimTimer = 0;
 
         // 남은 적 모두 제거
         enemies.forEach(e => removeCar(e.meshGroup));

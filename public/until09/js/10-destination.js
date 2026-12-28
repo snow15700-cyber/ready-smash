@@ -336,7 +336,6 @@ function initGame(opts = {}) {
     prewarmFx();
     camera.clearViewOffset(); camera.aspect = container.clientWidth / container.clientHeight;
     camera.fov = BASE_FOV; camera.updateProjectionMatrix();
-    successAnimTimer = 0;
     resetRaceClock();
     hidePetBubble();
 
@@ -427,7 +426,7 @@ document.getElementById('jumpBtn').addEventListener('mouseup', () => { jumpHeld 
 document.getElementById('jumpBtn').addEventListener('mouseleave', () => { jumpHeld = false; });
 document.getElementById('skillBtn').addEventListener('mousedown', useSkill);
 
-// 결과 화면에서 스페이스바 = '다시 시도하기' (PC)
+// 결과 화면에서 스페이스바 = 노란 단추 (PC)
 //  · 부딪히는 순간 누르고 있던 스페이스바로 바로 재시작되지 않게: 꾹 누름(repeat) 무시 + 결과가 뜨고 0.6초 뒤부터
 //  · 팝업(닉네임 · 랭킹 · 도전장 등)이 열려 있을 땐 무시
 let resultShownAt = 0;
@@ -437,10 +436,11 @@ function resultSpaceRetry(e) {
     const end = document.getElementById('endScreen');
     if (!end || end.classList.contains('hidden')) return false;
     if (window.Smash && Smash.hold) return false;   // 가입·로그인 창(33-account.js)이 위에 떠 있음
+    if (Result.sheetOpen()) return false;   // 명단·보내기 창에서는 고른 단추 그대로
     e.preventDefault();   // 결과 화면이 스크롤되거나, 포커스된 버튼이 함께 눌리지 않게
     if (e.repeat || performance.now() - resultShownAt < 600) return true;
     if (RESULT_MODALS.some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden'); })) return true;
-    startRace();
+    Result.main();   // 노란 단추와 같음: 늦었으면 다시, 도착했으면 다음 날
     return true;
 }
 window.addEventListener('keydown', (e) => {
@@ -539,22 +539,9 @@ function onGameOver(isWin = false) {
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('controls').classList.add('hidden');
 
-    const titleEl = document.getElementById('endTitle');
-    if (isWin) {
-        titleEl.textContent = "목적지 도착! 🎉";
-        titleEl.className = "text-4xl font-black text-emerald-400 mb-4 text-center drop-shadow-2xl";
-    } else {
-        titleEl.textContent = "게임 오버 💥";
-        titleEl.className = "text-4xl font-black text-red-500 mb-4 text-center drop-shadow-2xl";
-    }
-
     // 무한모드: 60초를 넘긴 시간 그대로 (일반 모드 기록·TOP 10에는 반영 안 함)
     const GOAL_S = (tConfig && tConfig.goalSecs) || 60;   // 일반 모드 기록 상한(코스가 goalSecs로 바꿀 수 있음)
     const secs = runEndless ? Math.floor(gameTime * 10) / 10 : isWin ? GOAL_S : Math.floor(Math.min(gameTime, GOAL_S - 0.1) * 10) / 10;
-    if (runEndless) {
-        titleEl.textContent = COURSE_INFO[selectedTheme].endlessOnly ? "네온 질주 끝! 🌃" : secs >= 60 ? "지각 버티기 끝! ⏰" : "게임 오버 💥";
-        titleEl.className = "text-4xl font-black text-red-500 mb-4 text-center drop-shadow-2xl";
-    }
     hideRaceNotices();
     const metBefore = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met()).map(p => p.id);
     userData.stats.runs++;
@@ -590,21 +577,13 @@ function onGameOver(isWin = false) {
     // 개발자용 플레이 기록 (서버 함수가 60초까지만 받을 수 있어 무한모드는 60초로 맞춰 보냄)
     logPlay(runEndless ? secs >= 60 : isWin, Math.min(secs, 60));
     const newlyMet = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met() && !metBefore.includes(p.id));
-    if (newlyMet.length) setTimeout(() => showToast(`🐾 ${newlyMet.map(p => p.species).join(', ')} 입양 조건 달성! 할인가로 입양할 수 있어요`), 900);
+    if (newlyMet.length) setTimeout(() => showToast(`${newlyMet.map(p => p.species).join(', ')} 입양 조건을 채웠어요. 할인가로 데려올 수 있어요`), 900);
 
-    document.getElementById('endScreen').classList.remove('hidden');
     resultShownAt = performance.now();
-    document.getElementById('endScreen').scrollTop = 0;
-    document.getElementById('finalCourse').innerHTML = `${COURSE_NAMES[selectedTheme]}${runEndless ? ' <svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : ''} · 버틴 시간`;
-    document.getElementById('finalTime').textContent = secs.toFixed(1) + 's';
     const bestNow = runEndless ? (userData.endlessBest[selectedTheme] || 0) : (userData.best[selectedTheme] || 0);
-    document.getElementById('finalBest').innerHTML = isRecord && prevBest > 0
-        ? `<span class="text-emerald-300 font-bold">🎉 신기록!</span> (이전 ${prevBest.toFixed(1)}s)`
-        : isRecord && runEndless ? `<span class="text-emerald-300 font-bold">🎉 첫 무한모드 기록!</span>`
-        : `내 ${runEndless ? '무한모드 ' : ''}최고 기록 ${bestNow.toFixed(1)}s`;
-    document.getElementById('earnedCredit').textContent = `+${creditEarned} C`;
+    Result.show({ course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: Math.max(secs, bestNow), win: !!isWin });   // 큰 글자 → 종이 (10c-result.js)
     if (window.Smash) Smash.finish(secs);   // 🏓 탁구 코인 정산 (서버가 계산, smash-link.js)
-    window.lastResult = { course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: bestNow, credit: creditEarned, win: !!isWin, title: titleEl.textContent };   // 기록 카드·도전장용
+    window.lastResult = { course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: bestNow, credit: creditEarned, win: !!isWin, title: Result.word() };   // 기록 카드·도전장용
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
     if (runEndless) renderEndlessOnline(secs, isRecord);
     else renderResultOnline(isWin, secs);

@@ -72,6 +72,7 @@ const Drive = (function () {
 
     return {
         tick, pool: POOL,
+        km(t) { const L = left(t); return fixed() ? kmText(Math.max(gone, 0) / KM) : L < 0 ? '+' + kmText(-L / KM) : kmText(L / KM); },   // t초에 멈췄을 때 남은 거리(정각 뒤엔 지나친 거리, 네온은 달린 거리)
         nag(name, text) { who = name; missed++; show(`<b>${esc(name)}</b> ${esc(text)}`, 4000); },
         say(name, text) { show(`<b>${esc(name)}</b> ${esc(text)}`, 2600); },
         late(text) { show(esc(text), 1800, true); },

@@ -126,8 +126,8 @@ function fameListHtml(rows) {
 }
 const errorHtml = '<p class="text-red-300 text-sm py-2 text-center">랭킹을 불러올 수 없어요.<br><span class="text-xs text-gray-400">인터넷 연결을 확인해 주세요.</span></p>';
 const loadingHtml = '<p class="text-gray-400 text-sm py-2 text-center">불러오는 중…</p>';
-const loginWord = () => (window.Account && Account.on ? '로그인하면' : '🏓 탁구에 로그인하면');
-const guestFameNote = () => `<p class="text-xs text-gray-400 mb-2 text-center">${loginWord()} 명예의 전당에 이름을 남길 수 있어요.</p>`;
+const loginWord = () => (window.Account && Account.on ? '로그인하면' : '탁구에 로그인하면');
+const guestFameNote = () => `<p class="text-xs text-gray-400 mb-2 text-center">${loginWord()} 명단에 이름이 남아요.</p>`;
 
 // ---- 결과 화면 온라인 영역 ----
 let resultToken = 0;
@@ -136,67 +136,69 @@ function setHtml(id, html, token) {
     if (token !== resultToken) return;
     const el = document.getElementById(id); if (el) el.innerHTML = html;
 }
+// 결과 화면의 '회사 명단' 창(#onlinePanel, 10c-result.js) — 종이에는 순위 한 줄만, 자세한 것은 창에
+const MORE = '<button type="button" class="rs-more" onclick="openRanking()">다른 길 명단</button>';
+const nameForm = (id, btn, fn, label, val) => `<div class="ask"><input id="${id}" maxlength="10" placeholder="2~10자" aria-label="이름" value="${esc(val || '')}"><button type="button" id="${btn}" onclick="${fn}()">${label}</button></div>`;
+const okRank = (token, n, ask) => { if (token === resultToken) Result.rank(n, ask); };
 async function renderResultOnline(isWin, seconds, justRegistered) {
     const token = ++resultToken;
     const box = document.getElementById('onlinePanel');
     const course = selectedTheme, cname = COURSE_NAMES[course];
-    const fameHead = `<h3 class="text-yellow-300 text-sm font-bold mb-2"><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> ${cname} 명예의 전당</h3>`;
     if (isWin) {
-        box.innerHTML = fameHead + `<p id="fameNote" class="text-xs text-gray-300 mb-2 text-center">기록을 확인하는 중…</p><div id="fameMini" class="max-h-40 overflow-y-auto">${loadingHtml}</div>`;
+        const head = `<h3>${cname}, 제시간에 온 사람</h3>`;
+        box.innerHTML = head + `<p id="fameNote"></p><div id="fameMini">${loadingHtml}</div>${MORE}`;
         let b;
         try { await afterFinish(); b = await fetchBoard(course); }
-        catch (e) { setHtml('fameNote', '', token); setHtml('fameMini', errorHtml, token); return; }
+        catch (e) { setHtml('fameNote', '', token); setHtml('fameMini', errorHtml, token); okRank(token, 0); return; }
         if (token !== resultToken) return;
+        const mine = b.fame.find(r => r.me);
         if (b.me_fame || !isAcct() || !b.cleared) {   // 이미 이름이 있음 · 손님 · 서버가 확인 못 한 판 → 목록만
-            const mine = b.fame.find(r => r.me);
             setHtml('fameNote', !isAcct() ? guestFameNote()
-                : !b.me_fame ? '<span class="text-gray-400">이 판은 서버에서 확인되지 않아 등록할 수 없어요. 인터넷 연결을 확인하고 다시 60초를 버텨 주세요.</span>'
-                : (justRegistered === 'ok' ? '등록 완료! ' : '') + (mine ? `명예의 전당 <b class="text-yellow-300">${mine.rank}위</b> · ` : '')
-                  + (COURSE_INFO[course].endlessOnly ? '' : '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드가 열렸어요!'), token);
+                : !b.me_fame ? '이번 판은 서버가 확인하지 못해 이름을 올릴 수 없어요. 연결을 보고 다시 달려 주세요.'
+                : justRegistered === 'ok' ? '이름을 올렸어요' : '', token);
             setHtml('fameMini', fameListHtml(b.fame), token);
+            okRank(token, mine && mine.rank);
             return;
         }
-        box.innerHTML = `<h3 class="text-yellow-300 text-sm font-bold mb-1"><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> ${cname} 명예의 전당 등록</h3>
-            <p class="text-xs text-gray-300 mb-2">60초를 버텼어요! 명예의 전당에 남길 이름을 적어주세요. (코스당 1번)</p>
-            <div class="flex gap-2"><input id="fameName" maxlength="10" placeholder="이름 (2~10자)" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 text-white text-sm focus:outline-none focus:border-yellow-400" value="${esc(userData.nickname || '')}">
-            <button id="fameBtn" onclick="submitFame()" class="gm-go px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">등록</button></div>
-            <p id="fameMsg" class="text-xs mt-1 h-4 text-red-300"></p>`;
+        box.innerHTML = head + `<p>명단에 남길 이름을 적어 주세요. 길마다 한 번이에요.</p>${nameForm('fameName', 'fameBtn', 'submitFame', '올리기', userData.nickname || (Smash.me && Smash.me.nick || '').slice(0, 10))}<p id="fameMsg" class="err"></p>${fameListHtml(b.fame)}${MORE}`;
+        okRank(token, 0, true);
         return;
     }
-    // 게임 오버: 서버가 판을 확인하면 TOP 10에 저절로 올라감 → 순위 표시
-    box.innerHTML = `<h3 class="text-white text-sm font-bold mb-2">😭 ${cname} 아깝게 놓친 TOP 10 <span class="text-xs text-gray-400 font-normal">60초 직전까지 버틴 기록</span></h3><div id="topMini">${loadingHtml}</div><div id="rankMini"></div>`;
+    // 늦음: 서버가 판을 확인하면 TOP 10에 저절로 올라감 → 순위 표시
+    box.innerHTML = `<h3>${cname}, 아깝게 늦은 사람</h3><div id="topMini">${loadingHtml}</div><div id="rankMini"></div>${MORE}`;
     try {
         const fin = await afterFinish();
         const b = await fetchBoard(course);
         const lost = isAcct() && seconds >= 0.1 && !fin;
         setHtml('topMini', topListHtml(b.top), token);
-        setHtml('rankMini', myRankHtml(b) + (lost ? '<p class="text-xs text-gray-500 text-center mt-1">인터넷이 끊겨서 이번 기록은 랭킹에 올리지 못했어요.</p>' : ''), token);
+        setHtml('rankMini', myRankHtml(b) + (lost ? '<p>연결이 끊겨서 이번 기록은 못 올렸어요.</p>' : ''), token);
+        okRank(token, b.me_top && b.me_top.rank);
     } catch (e) {
-        setHtml('topMini', errorHtml, token);
+        setHtml('topMini', errorHtml, token); okRank(token, 0);
     }
 }
 async function submitFame() {
     const input = document.getElementById('fameName'), msg = document.getElementById('fameMsg'), btn = document.getElementById('fameBtn');
     const c = checkName(input.value);
     if (!c.ok) { msg.textContent = c.msg; return; }
-    btn.disabled = true; btn.textContent = '등록 중'; msg.textContent = '';
+    btn.disabled = true; btn.textContent = '올리는 중'; msg.textContent = '';
     const course = selectedTheme;
     try {
         const r = await Smash.fameJoin(course, c.name);
         const st = r && r.status;
-        if (st === 'bad_name') { btn.disabled = false; btn.textContent = '등록'; msg.textContent = '사용할 수 없는 이름이에요.'; return; }
-        if (st === 'not_cleared') { btn.disabled = false; btn.textContent = '등록'; msg.textContent = '이 판은 서버에서 확인되지 않아 등록할 수 없어요.'; return; }
+        if (st === 'bad_name') { btn.disabled = false; btn.textContent = '올리기'; msg.textContent = '쓸 수 없는 이름이에요.'; return; }
+        if (st === 'not_cleared') { btn.disabled = false; btn.textContent = '올리기'; msg.textContent = '이번 판은 서버가 확인하지 못해 올릴 수 없어요.'; return; }
         if (st !== 'ok' && st !== 'exists') throw new Error(st || 'error');
         userData.fameDone[course] = true;
         if (st === 'ok') userData.fameNames[course] = r.name || c.name;
         saveData();
-        showToast(st === 'exists' ? '이미 명예의 전당에 등록되어 있어요' : `👑 명예의 전당에 "${r.name || c.name}" 등록 완료!`);
+        showToast(st === 'exists' ? '이미 이름이 올라가 있어요' : `명단에 ${r.name || c.name} 이름을 올렸어요`);
         if (lastEndless) renderEndlessOnline(lastEndless.secs, lastEndless.isRecord);   // 무한모드 기록이 있으면 서버가 이미 함께 올림
         else renderResultOnline(true, 60, st);
     } catch (e) {
         if (!document.body.contains(btn)) return;
-        btn.disabled = false; btn.textContent = '등록';
-        msg.textContent = '등록하지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.';
+        btn.disabled = false; btn.textContent = '올리기';
+        msg.textContent = '못 올렸어요. 연결을 보고 다시 눌러 주세요.';
     }
 }
 
@@ -206,60 +208,50 @@ async function renderEndlessOnline(secs, isRecord) {
     const token = ++resultToken;
     const box = document.getElementById('onlinePanel');
     const course = selectedTheme, cname = COURSE_NAMES[course];
-    const head = `<h3 class="text-yellow-300 text-sm font-bold mb-2"><svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${cname} 무한모드 · 명예의 전당</h3>`;
-    if (secs < 60 && COURSE_INFO[course].endlessOnly) return renderResultOnline(false, secs);   // 네온 출근길: 60초 전이면 😭 아깝게 놓친 TOP 10 (서버 75)
-    if (secs < 60) {
-        box.innerHTML = head + `<p class="text-xs text-gray-300 text-center">60초를 넘겨야 무한모드 기록이 남아요.<br><span class="text-gray-400">지각 시계가 돌기 시작하면 그때부터 기록이에요!</span></p>`;
-        return;
-    }
-    box.innerHTML = head + `<p id="endlessNote" class="text-xs text-gray-300 mb-2 text-center">기록을 올리는 중…</p><div id="endlessRename"></div><div id="fameMini" class="max-h-40 overflow-y-auto">${loadingHtml}</div>`;
+    const head = `<h3>${cname}, 연장근무</h3>`;
+    if (secs < 60 && COURSE_INFO[course].endlessOnly) return renderResultOnline(false, secs);   // 네온 출근길: 60초 전이면 아깝게 놓친 TOP 10 (서버 75)
+    box.innerHTML = head + `<p id="endlessNote"></p><div id="endlessRename"></div><div id="fameMini">${loadingHtml}</div>${MORE}`;
     try {
         const fin = await afterFinish();
         const b = await fetchBoard(course);
         if (token !== resultToken) return;
-        if (isAcct() && !b.me_fame && b.cleared) { renderResultOnline(true, 60); return; }   // 명예의 전당 이름부터 (등록하면 이 기록도 함께 올라감)
+        if (secs >= 60 && isAcct() && !b.me_fame && b.cleared) { renderResultOnline(true, 60); return; }   // 이름부터 (올리면 이 기록도 함께 올라감)
         setHtml('fameMini', fameListHtml(b.fame), token);
         const mine = b.fame.find(r => r.me);
+        okRank(token, mine && mine.rank);
+        if (secs < 60) { setHtml('endlessNote', '정각을 넘겨야 연장근무 기록이 남아요.', token); return; }
         if (mine && mine.fame_name) { userData.fameNames[course] = mine.fame_name; saveData(); }
         const rec = fin ? !!fin.rec : isRecord;
-        if (!isAcct()) { setHtml('endlessNote', `내 무한 기록 <b class="text-yellow-300">${fmtTime(secs)}</b>` + guestFameNote, token); return; }
-        if (isRecord && !fin) {   // 서버에 판 끝을 못 알림: 명예의 전당엔 못 올림
-            setHtml('endlessNote', `🎉 무한 기록 <b class="text-yellow-300">${fmtTime(secs)}</b><br><span class="text-gray-500">인터넷이 끊겨서 명예의 전당엔 올리지 못했어요.</span>`, token);
-            return;
-        }
-        setHtml('endlessNote', rec
-            ? `🎉 무한 기록 갱신! <b class="text-yellow-300">${fmtTime(secs)}</b>` + (mine ? ` · 명예의 전당 <b class="text-yellow-300">${mine.rank}위</b>` : '')
-            : `내 무한 기록 <b class="text-yellow-300">${fmtTime(mine && mine.endless_best != null ? mine.endless_best : userData.endlessBest[course])}</b>` + (mine ? ` · ${mine.rank}위` : ''), token);
-        if (rec && mine && b.me_fame && b.me_fame.rename) setHtml('endlessRename', `<p class="text-xs text-gray-400 mb-1">기록을 세웠으니 명예의 전당 이름을 바꿀 수 있어요 (선택)</p>
-            <div class="flex gap-2 mb-1"><input id="renameFameInput" maxlength="10" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 text-white text-sm focus:outline-none focus:border-yellow-400" value="${esc(mine.fame_name)}">
-            <button id="renameFameBtn" onclick="renameFame()" class="gm-go px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">변경</button></div>
-            <p id="renameFameMsg" class="text-xs mb-2 h-4 text-red-300"></p>`, token);
+        if (!isAcct()) { setHtml('endlessNote', guestFameNote(), token); return; }
+        if (isRecord && !fin) { setHtml('endlessNote', '연결이 끊겨서 이번 기록은 못 올렸어요.', token); return; }   // 서버에 판 끝을 못 알림
+        setHtml('endlessNote', rec ? `최고 기록 ${fmtTime(secs)}` : `내 최고 ${fmtTime(mine && mine.endless_best != null ? mine.endless_best : userData.endlessBest[course])}`, token);
+        if (rec && mine && b.me_fame && b.me_fame.rename) setHtml('endlessRename', `<p>기록을 세웠으니 명단 이름을 바꿀 수 있어요.</p>${nameForm('renameFameInput', 'renameFameBtn', 'renameFame', '바꾸기', mine.fame_name)}<p id="renameFameMsg" class="err"></p>`, token);
     } catch (e) {
-        setHtml('endlessNote', '기록을 불러오지 못했어요.', token);
-        setHtml('fameMini', errorHtml, token);
+        setHtml('endlessNote', '', token);
+        setHtml('fameMini', errorHtml, token); okRank(token, 0);
     }
 }
 async function renameFame() {
     const input = document.getElementById('renameFameInput'), msg = document.getElementById('renameFameMsg'), btn = document.getElementById('renameFameBtn');
     const c = checkName(input.value);
     if (!c.ok) { msg.textContent = c.msg; return; }
-    btn.disabled = true; btn.textContent = '변경 중'; msg.textContent = '';
+    btn.disabled = true; btn.textContent = '바꾸는 중'; msg.textContent = '';
     try {
         const r = await Smash.fameRename(selectedTheme, c.name);
         if (r && r.status === 'ok') {
             userData.fameNames[selectedTheme] = r.name || c.name; saveData();
-            showToast(`👑 명예의 전당 이름을 "${r.name || c.name}"(으)로 바꿨어요`);
+            showToast(`명단 이름을 ${r.name || c.name}(으)로 바꿨어요`);
             const b = await fetchBoard(selectedTheme);
             const el = document.getElementById('fameMini'); if (el) el.innerHTML = fameListHtml(b.fame);
             btn.textContent = '완료';
         } else {
-            btn.disabled = false; btn.textContent = '변경';
-            msg.textContent = r && r.status === 'bad_name' ? '사용할 수 없는 이름이에요.' : '기록을 세운 직후(30분 안)에만 바꿀 수 있어요.';
+            btn.disabled = false; btn.textContent = '바꾸기';
+            msg.textContent = r && r.status === 'bad_name' ? '쓸 수 없는 이름이에요.' : '기록을 세운 직후(30분 안)에만 바꿀 수 있어요.';
         }
     } catch (e) {
         if (!document.body.contains(btn)) return;
-        btn.disabled = false; btn.textContent = '변경';
-        msg.textContent = '바꾸지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.';
+        btn.disabled = false; btn.textContent = '바꾸기';
+        msg.textContent = '못 바꿨어요. 연결을 보고 다시 눌러 주세요.';
     }
 }
 

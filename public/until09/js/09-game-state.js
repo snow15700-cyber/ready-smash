@@ -56,7 +56,6 @@ let tConfig;
 
 // 플레이어 상태
 let destinationMesh = null;
-let successAnimTimer = 0;
 let nextPopupTime = 0;
 
 let player = {

@@ -141,6 +141,7 @@ function gameLoop() {
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
     // 연출 갱신 (충돌 중엔 파편도 슬로모션)
     Drive.tick();
+    Result.tick(dt);
     updateFx(dt * (gameState === 'CRASH' && crash ? crash.fxSlow || 0.25 : 1));
     const worldSpeed = gameState === 'LOBBY' ? LOBBY_SPEED : (gameState === 'COUNTDOWN' && intro) ? intro.speed : (gameState === 'PLAYING' || gameState === 'SUCCESS_ANIM') ? roadSpeed * (gameState === 'PLAYING' ? player.timeScale : 1) : 0;
     if (typeof animateSleigh === 'function') animateSleigh(player.meshGroup, petTime, worldSpeed, player.isJumping, player.isGliding);

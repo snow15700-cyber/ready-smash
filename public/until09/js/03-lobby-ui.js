@@ -93,7 +93,7 @@ function defaultEndless(force) {
 }
 function setEndless(v) {
     if (v && !endlessUnlocked(selectedTheme)) { showToast(`${COURSE_NAMES[selectedTheme]}에 도착하면 열려요`); return; }
-    if (!v && COURSE_INFO[selectedTheme] && COURSE_INFO[selectedTheme].endlessOnly) { showToast(`♾️ ${COURSE_NAMES[selectedTheme]}은 무한모드만 있어요`); return; }
+    if (!v && COURSE_INFO[selectedTheme] && COURSE_INFO[selectedTheme].endlessOnly) { showToast(`${COURSE_NAMES[selectedTheme]}은 끝이 없어요`); return; }
     if (endlessMode === v) return;
     endlessMode = v; updateLobbyUI();
     if (v) showToast('연장근무: 시간이 지나도 계속 달려요');

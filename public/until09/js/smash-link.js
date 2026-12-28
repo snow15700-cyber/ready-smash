@@ -209,11 +209,10 @@
         const r = S.run; S.run = null;
         S.fin = Promise.resolve(null);
         const row = document.getElementById('smashCoin');
-        const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } showParts('-'); };
-        const pRow = document.getElementById('smashParts');   // ⚙️ 강화 부품 (155 · 얼마를 줄지는 서버가 정함)
-        const showParts = (h, cls) => { if (pRow) { pRow.innerHTML = h; pRow.className = 'font-bold ' + (cls || 'text-gray-400'); } };
+        const pRow = document.getElementById('smashParts');   // 강화 부품 (155 · 얼마를 줄지는 서버가 정함). 받은 게 없으면 칸을 숨김
+        const show = h => { if (row) row.textContent = h; }, showParts = h => { if (pRow) pRow.textContent = h; };
         if (!S.acct) {
-            show('로그인하면 받아요');
+            show('로그인 전');
             if (window.Account) Account.offer(null);
             if (r && r.p && secs >= 1) (async () => {
                 const id = await r.p, x = id && await api.guestFinish(id, secs);
@@ -223,21 +222,21 @@
             })().catch(() => {});
             return;
         }
-        if (r && r.preview) { show('🎄 시승 모드 (미보유 차량)'); return; }
-        if (!r || !r.p) { show('인터넷 연결을 확인해 주세요'); return; }
+        if (r && r.preview) { show('시승 중'); return; }
+        if (!r || !r.p) { show('연결 끊김'); return; }
         const st = userData.stats || {};
         const stat = { j: Math.max(0, (st.jumps || 0) - r.j), sl: Math.max(0, (st.slows || 0) - r.sl), q: Math.max(0, (st.quotes || []).length - r.q) };
-        show('계산 중…');
+        show('세는 중');
         S.fin = r.p.then(id => (id ? call('finish', id, secs, stat) : null)).catch(() => null);
         S.fin.then(x => {
-            if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
-            show(`+${x.coins} <i class="coin-dot"></i>${x.day_coins != null ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins})</span>` : ''}`, 'text-yellow-300');
+            if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('못 받음'); return; }
+            show(`${x.coins}코인`);
             const w = x.parts;   // { n 받은 부품, pct 강화 덤 %, day 오늘 받은 것, max 하루 한도 } — 아직 서버에 없으면 '-'
-            if (w && !w.n && w.max && w.day >= w.max) showParts(`오늘 한도(${w.max})를 다 받았어요`, 'text-amber-300');
-            else if (w) { const more = [w.pct ? `강화 덤 ${w.pct}%` : '', w.max ? `오늘 ${w.day}/${w.max}` : ''].filter(Boolean).join(', '); showParts(`+${w.n}${more ? ` <span class="text-gray-400 font-normal">(${more})</span>` : ''}`, w.n ? 'text-yellow-300' : ''); }
+            if (w) showParts(!w.n && w.max && w.day >= w.max ? '오늘은 끝' : w.n ? `${w.n}개` : '');
+            Result.pay(x);
             if (x.day_coins != null && S.me) S.me.day = { coins: x.day_coins };
             pill();
-        }).catch(() => show('받지 못했어요 (연결 확인)'));
+        }).catch(() => show('못 받음'));
     };
 
     // 📦 옛 09시에서 이사 확인 창은 광장에서 (plazaCommute.js moveAsk, commute.md 7장 ①)

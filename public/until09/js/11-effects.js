@@ -557,7 +557,6 @@ function thump(dur, fFrom, fTo, vol) {
     o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.05);
 }
 function playCrashSound() { noiseBurst(0.55, 5000, 300, 0.7); thump(0.35, 140, 45, 0.8); }
-function playBoomSound() { noiseBurst(1.8, 2400, 80, 0.9); thump(1.2, 90, 28, 1.0); setTimeout(() => noiseBurst(0.9, 1500, 120, 0.4), 180); }
 
 // ---------- 충돌 연출: 슬로모션 + 파편 + 흔들림 ----------
 let crash = null;
@@ -609,95 +608,57 @@ function updateCrash(realDt) {
     const eg = crash.enemy.meshGroup;
     eg.rotation.y += crash.spinE * dt; eg.position.z -= 10 * dt; eg.position.y = Math.max(0, Math.sin(Math.min(1, crash.t / 0.9) * Math.PI) * 0.9);
     crash.fxSlow = slow;
+    if (crash.t > 0.8 && !crash.word) { crash.word = true; Result.slam(false); }   // 파편이 나는 동안 큰 글자가 쾅
     if (crash.t > 1.35) { crash = null; onGameOver(false); }
 }
 
-// ---------- 엔딩: 목적지에 부딪히며 만화풍 대폭발 ----------
+// ---------- 도착: 폭발 없이 목적지 앞에서 미끄러지며 멈춤 (12/28 사용자 확정, rework.md 3-4장) ----------
+// 60초가 되면 12-background-update.js가 SUCCESS_ANIM으로 바꾸고 매 프레임 updateArrive를 부름
+const STOP_Z = { morning: -64, evening: -52, night: -58 };   // 멈췄을 때 목적지 자리
 let ending = null;
-function makeBoomTexture(text) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-    const g = c.getContext('2d');
-    // 만화 폭발 말풍선 (뾰족뾰족)
-    g.translate(256, 128); g.beginPath();
-    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r = i % 2 ? 92 : 128; g.lineTo(Math.cos(a) * r * 1.7, Math.sin(a) * r * 0.9); }
-    g.closePath(); g.fillStyle = '#ffde3b'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#d6281b'; g.stroke();
-    g.font = "900 120px var(--fb),'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 16; g.strokeStyle = '#7a1208'; g.strokeText(text, 0, 8); g.fillStyle = '#ff3b1f'; g.fillText(text, 0, 8);
-    return new THREE.CanvasTexture(c);
+function playBrakeSound(dur) {   // 끼이익: 음이 떨리며 내려가는 좁은 소음
+    if (!actx || isMuted) return;
+    const t = actx.currentTime, n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.12); g.gain.setValueAtTime(0.5, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    [[1150, 760], [2300, 1500]].forEach(([a, b]) => { const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 14; f.frequency.setValueAtTime(a, t); f.frequency.linearRampToValueAtTime(b, t + dur); src.connect(f); f.connect(g); });
+    g.connect(masterGain); src.start(t);
 }
-function startEnding() {
-    gameState = 'ENDING';
-    ending = { t: 0 };
-    const center = new THREE.Vector3(0, 7, destinationMesh.position.z - 10);   // 조각이 흩어지는 기준점
-    const front = new THREE.Vector3(0, 6, destinationMesh.position.z + 1);    // 불길이 터지는 곳 (건물 정면)
-    // 1) 목적지를 조각내서 사방으로 날림
-    destinationMesh.updateMatrixWorld(true);
-    const meshes = []; destinationMesh.traverse(o => { if (o.isMesh) meshes.push(o); });
-    const tmp = new THREE.Vector3();
-    meshes.forEach(m => {
-        scene.attach(m);
-        m.getWorldPosition(tmp);
-        const dir = tmp.clone().sub(center); dir.y = Math.abs(dir.y) * 0.5 + 2;
-        dir.z = -Math.abs(dir.z) - 0.6;          // 카메라 쪽으로 날아오지 않게 뒤·옆으로
-        dir.normalize();
-        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        const radius = m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z);
-        if (tmp.y < 0.8 && radius > 6) { addPart(m, { life: 3.2, floor: false, dest: true }); return; }   // 바닥·잔디·활주로는 그대로
-        if (radius > 9) {                                                                     // 큰 덩어리(타워 등)는 뒤로 무너짐
-            addPart(m, { life: 3.2, gravity: 5, floor: false, dest: true, vel: new THREE.Vector3(dir.x * 3, -1.5, -6), spin: new THREE.Vector3(-0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4) });
-            return;
-        }
-        const power = (14 + Math.random() * 26) / (1 + radius / 5);   // 큰 조각은 느리게
-        addPart(m, { life: 3.2, gravity: 26, drag: 0.15, dest: true, vel: dir.multiplyScalar(power).add(new THREE.Vector3(0, 8 + Math.random() * 14, 0)), spin: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6) });
+const SMOKE = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(236,238,240,.9)'); r.addColorStop(1, 'rgba(236,238,240,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function tireSmoke(k) {
+    const pg = player.meshGroup;
+    [-1, 1].forEach(sd => {
+        const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: SMOKE, transparent: true, opacity: k, depthWrite: false }));
+        m.userData.base = 0.9 + Math.random() * 0.5; m.scale.setScalar(m.userData.base);
+        m.position.set(sd * player.width * 0.4, 0.3, player.length * 0.38).applyAxisAngle(THREE.Object3D.DefaultUp, pg.rotation.y).add(pg.position);
+        addPart(m, { ownMat: true, life: 0.55, grow: 1.6, growTime: 0.55, fadeFrom: 0.05, baseOpacity: k, floor: false, vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0.7, 4 + Math.random() * 3) });
     });
-    destinationMesh.children.forEach(c => c.visible = false);
-    // 2) 불덩어리 (노랑 → 주황 → 빨강, 커지며 사라짐)
-    const fireCols = [0xfff6c2, 0xffd23d, 0xff9a1f, 0xff5a1f, 0xe8341c];
-    for (let i = 0; i < 22; i++) {
-        const m = new THREE.Mesh(FX_BALL, new THREE.MeshBasicMaterial({ color: fireCols[i % 5], transparent: true, opacity: 0.95 }));
-        m.userData.base = 0.9 + Math.random() * 1.1;
-        m.scale.setScalar(m.userData.base);
-        m.position.copy(front).add(new THREE.Vector3((Math.random() - 0.5) * 22, (Math.random() - 0.2) * 12, -Math.random() * 6));
-        addPart(m, { ownMat: true, life: 1.1 + Math.random() * 0.6, grow: 1.6 + Math.random() * 1.4, growTime: 0.45, fadeFrom: 0.35, baseOpacity: 0.95, floor: false, vel: new THREE.Vector3(0, 4 + Math.random() * 6, 0) });
-    }
-    // 3) 연기 (회색 구름이 피어오름)
-    for (let i = 0; i < 14; i++) {
-        const m = new THREE.Mesh(FX_BALL, new THREE.MeshStandardMaterial({ color: [0x6b6b6b, 0x8a8a8a, 0x4b4b4b][i % 3], transparent: true, opacity: 0.85, roughness: 1, flatShading: true }));
-        m.userData.base = 1.4 + Math.random() * 1.2;
-        m.scale.setScalar(m.userData.base);
-        m.position.copy(front).add(new THREE.Vector3((Math.random() - 0.5) * 20, 2 + Math.random() * 6, -1 - Math.random() * 5));
-        addPart(m, { ownMat: true, life: 3, grow: 1.2, growTime: 2.5, fadeFrom: 1.2, baseOpacity: 0.85, floor: false, vel: new THREE.Vector3((Math.random() - 0.5) * 3, 5 + Math.random() * 4, 0) });
-    }
-    // 4) 땅에 퍼지는 충격파 링
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(front.x, 0.3, front.z); ring.userData.base = 2;
-    addPart(ring, { ownMat: true, life: 0.9, grow: 30, growTime: 0.9, fadeFrom: 0.1, baseOpacity: 0.9, floor: false });
-    // 5) 만화 "쾅!!" 글자
-    const boom = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeBoomTexture('쾅!!'), transparent: true, depthTest: false, fog: false }));
-    boom.position.copy(front).add(new THREE.Vector3(0, 7, 3)); boom.userData.base = 1; boom.scale.set(15, 7.5, 1);
-    boom.renderOrder = 999;
-    scene.add(boom); ending.boom = boom;
-    // 6) 내 차도 뒤로 튕겨남
-    ending.carVel = new THREE.Vector3(0, 9, 16);
-    shake = 2.2;
-    flashScreen('#ffffff', 1, 0.7);
-    playBoomSound();
-    if (navigator.vibrate) try { navigator.vibrate([120, 60, 260]); } catch (er) {}
 }
-function updateEnding(dt) {
-    ending.t += dt;
-    // "쾅!!" 팝업: 커졌다가 살짝 줄어든 뒤 사라짐
-    const b = ending.boom, k = ending.t < 0.18 ? ending.t / 0.18 * 1.25 : ending.t < 0.4 ? 1.25 - (ending.t - 0.18) * 1.1 : 1;
-    b.scale.set(15 * k, 7.5 * k, 1);
-    b.material.opacity = ending.t > 1.4 ? Math.max(0, 1 - (ending.t - 1.4) / 0.5) : 1;
-    // 내 차 튕겨남
-    const pg = player.meshGroup, v = ending.carVel;
-    v.y -= 24 * dt; pg.position.addScaledVector(v, dt); pg.rotation.x -= 3 * dt;
-    if (pg.position.y < 0) { pg.position.y = 0; v.set(0, 0, v.z * 0.5); }
-    // 카메라: 조금 뒤로 물러나며 폭발을 바라봄
-    camera.position.lerp(new THREE.Vector3(0, 13, 30), Math.min(1, dt * 2.5));
-    camera.lookAt(0, 9, -18);
-    if (ending.t > 2.6) { scene.remove(b); b.material.map.dispose(); b.material.dispose(); ending = null; onGameOver(true); }
+function updateArrive(dt) {
+    const pg = player.meshGroup, D = destinationMesh, stop = STOP_Z[selectedTheme] || -56;
+    if (!ending) {
+        const v = roadSpeed, d = stop - D.position.z;
+        ending = { v0: v, a: v * v / (2 * d), smoke: 0, side: pg.position.x > 0 ? 1 : -1, t: 0, hold: 0 };
+        playBrakeSound(2 * d / v);
+    }
+    const E = ending; E.t += dt;
+    if (!E.hold) {
+        const left = stop - D.position.z;
+        roadSpeed = Math.max(4, Math.sqrt(Math.max(0, 2 * E.a * left)));
+        const step = Math.min(left, roadSpeed * dt);
+        roadOffset += step; markersGroup.position.z = roadOffset % 15; scrollEnvironment(step); D.position.z += step;
+        E.smoke -= dt; if (E.smoke <= 0) { E.smoke = 0.05; tireSmoke(0.5 * Math.min(1, E.t * 4)); }
+        if (step >= left - 0.02) { E.hold = 0.0001; roadSpeed = 0; Result.slam(true); }
+    } else E.hold += dt;
+    // 차: 가운데로 오면서 뒤가 살짝 돌아가고, 멈추면 앞으로 한 번 꾸벅
+    const q = 1 - roadSpeed / E.v0, rock = E.hold ? Math.sin(E.hold * 16) * Math.exp(-E.hold * 7) : 0;
+    pg.position.x = THREE.MathUtils.lerp(pg.position.x, 0, Math.min(1, 4 * dt));
+    pg.rotation.y = E.side * 0.62 * q * q; pg.rotation.z = E.side * 0.04 * q * (E.hold ? 0 : 1);
+    pg.rotation.x = E.hold ? 0.05 * rock : -0.035 * q;
+    camera.position.lerp(E.cam || (E.cam = new THREE.Vector3(0, 4.6, pg.position.z + 10.5)), Math.min(1, 2.6 * dt));
+    camera.lookAt(0, 0.8 + 2.6 * q, -20);
+    if (E.hold > 0.55) { ending = null; onGameOver(true); }
 }
 
 // 바닥·건물이 그림자를 받도록
