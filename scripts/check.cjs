@@ -2222,6 +2222,16 @@ async function sqlCheck() {
     for (let i = 0; i < 2; i++) psql(DB, fs.readFileSync(path.join(__dirname, '..', 'supabase', '171_carup_coin_guard.sql'), 'utf8'));
     must(psql(DB, `select p.coins || '|' || w.tickets || '|' || w.pity from public.pingpong_players p join public.pingpong_carup_wallet w on w.player_id = p.id where p.id = '${pid1}';`).trim() === '700|0|0', '171: 보호권 환불이 이상해요');
 
+    // 6-1. 173: 선물은 한 번만 더해지고, 알림도 계정마다 한 번만
+    {
+      const file = fs.readFileSync(path.join(__dirname, '..', 'supabase', '173_carup_gift.sql'), 'utf8'), have = () => +psql(DB, `select parts from public.pingpong_carup_wallet where player_id = '${pid1}';`).trim();
+      psql(DB, `delete from public.pingpong_carup_gift;`); const before = have(); psql(DB, file); const once = have(); psql(DB, file);
+      must(once - before >= 40 && once - before <= 200 && have() === once, `173: 선물이 이상해요 (${before} → ${once} → ${have()})`);
+      const a = json(`public.pingpong_carup_gift(${tk1})`), b = json(`public.pingpong_carup_gift(${tk1})`);
+      must(a.status === 'ok' && a.parts === once - before && b.parts === 0, '173: 알림이 한 번이 아니에요: ' + JSON.stringify([a, b]));
+      must(json(`public.pingpong_carup_gift('')`).status === 'no_session', '173: 손님이 선물 알림을 불러요');
+    }
+
     // 7. 상위 3대 (사람당 최고 1대 · 동률 먼저 달성 우선 · 1강 제외 · 찌그러짐 유지 · 정지 제외)
     const p2 = json(`public.pingpong_signup('점검카업2', '1234')`).player.id;
     const p3 = json(`public.pingpong_signup('점검카업3', '1234')`).player.id;

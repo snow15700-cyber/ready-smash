@@ -64,8 +64,9 @@ export function createPanel(on) {
   <div class="cu-tabs" role="tablist"></div><div class="cu-body"></div></div>
   <div class="cu-impact" hidden><b></b><span></span></div>
   <div class="cu-roll" hidden><div></div><small></small></div>
-  <div class="cu-strip" hidden><b></b><i><u></u></i><em>보호</em></div>`;
-  const q = (s) => el.querySelector(s), body = q('.cu-body'), tabs = q('.cu-tabs'), res = q('.cu-res'), vig = q('.cu-vig'), des = q('.cu-desat'), fl = q('.cu-flash'), imp = q('.cu-impact'), roll = q('.cu-roll'), strip = q('.cu-strip');
+  <div class="cu-strip" hidden><b></b><i><u></u></i><em>보호</em></div>
+  <div class="cu-gift" hidden><div class="cu-giftcard" role="dialog" aria-modal="true" aria-labelledby="cu-gift-t"><h2 id="cu-gift-t">강화 부품 선물</h2><p>플레이 횟수에 비례해서<br>강화 부품 <b class="gold"></b>를 선물로 넣어드렸어요.</p><button type="button" class="cu-main" data-do="gift">확인</button></div></div>`;
+  const q = (s) => el.querySelector(s), body = q('.cu-body'), tabs = q('.cu-tabs'), res = q('.cu-res'), vig = q('.cu-vig'), des = q('.cu-desat'), fl = q('.cu-flash'), imp = q('.cu-impact'), roll = q('.cu-roll'), strip = q('.cu-strip'), gift = q('.cu-gift');
   let rKey = '', iKey = '', cells = [];
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -114,5 +115,7 @@ export function createPanel(on) {
     imp.hidden = !h.impact;
     if (h.impact) { const k = h.impact.kind + h.impact.text; if (k !== iKey) { iKey = k; imp.className = `cu-impact ${h.impact.kind}`; imp.children[0].textContent = h.impact.text; imp.children[1].textContent = h.impact.text.includes(h.impact.sub) ? '' : h.impact.sub; void imp.offsetWidth; imp.classList.add('pop'); } } else iKey = '';
   }
-  return { el, render, anim, show(v) { el.classList.toggle('on', v); if (!v) anim(null, null); } };
+  const giftOff = () => { if (gift.hidden) return false; gift.hidden = true; q('.cu-panel').inert = false; return true; };
+  on.gift = giftOff;
+  return { el, render, anim, giftOff, giftOn(n) { gift.querySelector('b').textContent = `${fmt(n)}개`; gift.hidden = false; q('.cu-panel').inert = true; gift.querySelector('button').focus({ preventScroll: true }); }, show(v) { el.classList.toggle('on', v); if (!v) anim(null, null); } };
 }

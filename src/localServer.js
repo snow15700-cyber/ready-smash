@@ -2285,8 +2285,12 @@ function localServerCore(fn, a) {
     out = { status: 'ok', rows: carupTop3(db, now) };
   } else if (fn === 'pingpong_carup_me') { // 155 🚗 내 자동차 강화 상태
     const p = me();
-    if (p) carupEnsure(p);
+    if (p) { const w = carupEnsure(p); if (!w.gift) { w.gift = { n: 40, seen: false }; w.parts += 40; } } // 173: 로컬은 선물을 기본 40개로
     out = p ? { status: 'ok', coins: p.coins || 0, ...carupStateJson(p, db, now) } : { status: 'no_session' };
+  } else if (fn === 'pingpong_carup_gift') { // 173 🎁 부품 선물 알림 (한 번만)
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else { const w = carupEnsure(p), n = w.gift && !w.gift.seen ? w.gift.n : 0; if (w.gift) w.gift.seen = true; out = { status: 'ok', parts: n }; }
   } else if (fn === 'pingpong_carup_enhance') { // 155 🚗 강화 판정
     const p = me(), carId = a.p_car, useTicket = !!a.p_use_ticket;
     if (!p) out = { status: 'no_session' };

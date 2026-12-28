@@ -1037,6 +1037,10 @@ export async function carupMe() {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCarup(await call('pingpong_carup_me', { p_token: token() }));
 }
+export async function carupGift() { // 173: 🎁 부품 선물 알림 — 서버가 계정마다 딱 한 번만 개수를 줌 (그 뒤엔 0)
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_carup_gift', { p_token: token() });
+}
 export async function carupEnhance(car, price = 0) { // price = 화면에 보인 보호 값(0 = 보호 안 함, 171)
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: price > 0, ...(price > 0 ? { p_price: price } : {}) });

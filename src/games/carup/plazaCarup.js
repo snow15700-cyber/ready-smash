@@ -2,7 +2,7 @@
 //  · 판정은 서버(account.carupEnhance)가 하고, 받은 결과로 연출(forgeAnim.js)만 돌림 → 다른 사람에겐 'cu' 메시지로 같은 연출
 //  · 바닥·자리는 plazaStage.js(광장에 합침), 세워 둔 차는 idleCar.js(합친 차), 연출 중인 차만 진짜 튜닝카
 import * as THREE from 'three';
-import { account, carupAchDone, carupEnhance, carupMe, carupTop3, commuteMe, loadHome, saveHomeCar } from '../../account.js';
+import { account, carupAchDone, carupEnhance, carupGift, carupMe, carupTop3, commuteMe, loadHome, saveHomeCar } from '../../account.js';
 import { createEngine, initAudio, playUI } from '../../audio.js';
 import { islandGarage } from '../../campusIsland.js';
 import { ISLAND_SHOW } from '../../campusLayout.js';
@@ -138,10 +138,18 @@ function openUp() { // 고르는 창 → 강화 창
   closeChoice(); playUI('click'); open = 'up'; failed = false;
   panel ||= createPanel({ close: () => { if (!busy) { playUI('click'); shut(); } }, pick: (id) => { sel = id; guard = false; playUI('click'); draw(); }, ride: () => pickCar(sel), guard: () => { guard = !guard; playUI('click'); draw(); }, go: enhance, reload: loadMe });
   const h = homeCar(); sel = IDS.includes(h) ? h : 'roadster'; guard = false;
-  loadMe(); draw(); panel.show(true);
+  loadMe(); draw(); panel.show(true); askGift();
 }
+// 🎁 부품 선물 알림 (173): 강화 창을 처음 열 때 딱 한 번 — 한 번만은 서버가 지킴. 받아 온 사이 창을 닫았거나 연출 중이면 다음에 보여 줌
+let gift = { of: null, n: 0, wait: false };
+async function askGift() {
+  const who = account.player?.id; if (gift.of === who) { showGift(); return; } if (gift.wait) return; gift.wait = true;
+  const r = await carupGift().catch(() => null); gift.wait = false; if (r?.status !== 'ok') return; // 안 되면 다음에 열 때 다시
+  gift.of = who; gift.n = r.parts | 0; if (gift.n > 0 && account.player?.id === who) loadMe(); showGift();
+}
+function showGift() { if (!(gift.n > 0) || gift.of !== account.player?.id || open !== 'up' || busy) return; playUI('click'); panel.giftOn(gift.n); gift.n = 0; }
 function shut(blend = true) { // 창을 닫고 카메라를 나에게
-  if (!open) return; open = ''; closeChoice(); panel?.show(false); document.body.classList.remove('trip-on');
+  if (!open) return; open = ''; closeChoice(); panel?.giftOff(); panel?.show(false); document.body.classList.remove('trip-on');
   const cam = world.camera, view = plazaApi.view; if (blend && P.shot) view.blendFrom(cam.position, P.look || view.camLook(), cam.fov, 0.9); view.setCamOff(false); P.shot = null;
 }
 const MSG = { no_session: '로그인이 풀렸어요. 다시 로그인해 주세요', not_owned: '아직 없는 차예요', max_lv: '이미 가장 높은 단계예요', bad_protect: `보호는 ${PROTECT_MIN_LV}강부터 할 수 있어요`, no_ticket: '새로고침한 뒤 다시 눌러 주세요', price: '보호 값이 바뀌었어요. 다시 확인해 주세요', no_parts: '부품이 모자라요', shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', no_coins: '코인이 모자라요', guest: '로그인하면 강화할 수 있어요' };
@@ -197,7 +205,7 @@ function stopShow() {
 function finish(s) {
   const own = s.mine; stopShow(); topAt = performance.now() - TOP_EVERY + (own ? 0 : 1500 + Math.random() * 3000); // 뒤 3대 다시 읽기 (여럿이 한꺼번에 안 부르게 조금씩 늦춰서)
   if (!own) return; busy = false; panel?.anim(null, null); giveAch(s.got);
-  if (!guardOf(mine()?.wallet, carOf(s.car)?.lv || 1, account.player?.coins || 0).can) guard = false; draw();
+  if (!guardOf(mine()?.wallet, carOf(s.car)?.lv || 1, account.player?.coins || 0).can) guard = false; draw(); showGift();
 }
 const LINE = (s, h) => { const r = s.plan.res, i = h.impact; return !i || i.text === '실패' ? `${r.fromLv} → ${r.fromLv + 1}강 도전${r.usedProtection ? ' · 코인 보호' : ''}` : r.ok ? `${r.toLv}강 성공${r.recovered ? ' · 복구' : ''}` : r.protected ? `코인 보호으로 ${r.fromLv}강 유지` : `${r.fromLv} → ${r.toLv}강${r.becameDented ? ' · 찌그러짐' : ''}`; };
 function showFrame(nowMs, dt, me) {
@@ -269,6 +277,6 @@ registerAddon({
 });
 addEventListener('keydown', (e) => { // 이 창이 떠 있을 때는 Esc를 먼저 받음 (빠른 채팅 줄·메뉴가 가로채지 않게)
   if (e.key !== 'Escape' || !open) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (!busy) shut();
+  e.preventDefault(); e.stopImmediatePropagation(); if (panel?.giftOff()) return; if (!busy) shut();
 }, true);
 export const carupDebug = { get P() { return P; }, get cur() { return cur; }, shows, midSlot, openUp, closeUp: shut, openShowChoice, pickCar, enhance, onMsg, get top() { return top; }, state: () => ({ open, sel, guard, busy }), levels: CARUP_LEVELS };
