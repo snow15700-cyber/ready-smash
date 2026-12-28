@@ -410,6 +410,7 @@ function updateScreenFx() {
 function updateSkillUI() {
     // 감속 중: 남은 초 / 평소: 남은 횟수 / 다 쓰면 흐리게
     setText('slowLeft', player.slowTimer > 0 ? player.slowTimer.toFixed(1) : String(player.slowLeft));
+    document.getElementById('skillBtn').style.setProperty('--n', player.slowLeft);
     document.getElementById('skillBtn').classList.toggle('none', !(player.slowTimer > 0 || player.slowLeft > 0));
 }
 
@@ -463,6 +464,7 @@ window.addEventListener('blur', () => { jumpHeld = false; });
 function updateJumpUI() {
     if (player.ability === 'TIME_SLOW') { updateSkillUI(); return; }
     setText('jumpLeft', String(player.jumpsLeft));
+    document.getElementById('jumpBtn').style.setProperty('--n', player.jumpsLeft);
     document.getElementById('jumpBtn').classList.toggle('none', player.jumpsLeft < 1);
 }
 
