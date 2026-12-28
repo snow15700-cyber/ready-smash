@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const KIND = { plain: 0, woodX: 1, woodY: 2, woodZ: 3, floor: 4, glow: 5, leaf: 6, cloth: 7, metal: 8 };
+export const KIND = { plain: 0, woodX: 1, woodY: 2, woodZ: 3, floor: 4, glow: 5, leaf: 6, cloth: 7, metal: 8, steel: 9 };
 const M = new THREE.Matrix4(), EU = new THREE.Euler(), C = new THREE.Color();
 
 export class Bag {
@@ -27,6 +27,9 @@ export class Bag {
 
 // 빛을 쏘아 볼 방향 (위쪽 반구, 코사인 비율로 고르게)
 const RAYS = []; { const n = 56, ga = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < n; i++) { const r = Math.sqrt((i + 0.5) / n), a = i * ga; RAYS.push([r * Math.cos(a), Math.sqrt(1 - r * r), r * Math.sin(a)]); } }
+
+// 긴 일을 잘게 나눔: work ms 일하고 한 번 쉼. 화면 한 장이 오래 걸리는 컴퓨터에서는 그만큼 더 일함(안 그러면 준비가 한없이 밀림)
+export function resting(work = 7) { let at = performance.now(), big = work; return async () => { const t = performance.now(); if (t - at < big) return; await new Promise((r) => setTimeout(r)); at = performance.now(); big = Math.min(150, Math.max(work, (at - t) * 0.7)); }; }
 
 // 상자(가리는 것)에 막히나. far = 거기까지만
 function blocked(B, ox, oy, oz, dx, dy, dz, far) {
@@ -87,6 +90,9 @@ const LIGHT = /* glsl */`
 uniform vec3 uLamp,uSky,uAmb,uSun,uSunD,uSunW,uHor,uTop,uGround; uniform float uLampK,uGlow,uExp; uniform vec4 uFrame;
 varying vec3 vP,vN,vC,vL,vS;
 uniform sampler2D uNoise;
+#ifdef CAB
+uniform vec2 uPass;
+#endif
 float h1(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float noi(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 r=textureLod(uNoise,(i.yz+vec2(37.,17.)*i.x+f.yz+.5)/256.,0.).yx;return mix(r.x,r.y,f.x);} // 무늬 그림 한 번 읽기 (예전 = 그 자리에서 8번 계산)
 // 창틀 사이로 보이나: 창 자리(x,y), 흐린 정도 b
@@ -118,15 +124,26 @@ void main(){
   vec3 L=lit(n,1.),o=c*L;
   if(k==6)o+=c*vec3(.7,.9,.35)*(uSky*vL.y+uLamp*vL.x*uLampK*.3)*.35;
   if(k==8){o+=vec3(.5,.42,.32)*pow(max(0.,1.-abs(dot(n,v))),2.)*(uLamp*vL.x*uLampK+uSky*vL.y);}
+#ifdef CAB
+  { // 엘리베이터 안: 반사 = 줄이 네모난 방 어디에 닿나 계산
+    vec3 r=reflect(-v,n);float f=pow(1.-max(0.,dot(n,v)),4.);if(k==9)r=normalize(r+vec3(0.,(noi(vec3(vP.z*160.,vP.y*3.,vP.x))-.5)*.1,(noi(vec3(vP.z*160.,vP.y*3.,5.))-.5)*.05));
+    vec3 lo=vec3(35.1,0.,-8.58),hi=vec3(38.3,2.85,-6.22),t3=(mix(lo,hi,step(0.,r))-vP)/(sign(r)*max(abs(r),1e-4));float t=min(t3.x,min(t3.y,t3.z));vec3 h=vP+r*max(0.,t);
+    float w=smoothstep(.2,2.7,h.y);vec3 e=vec3(.36,.22,.13)*(.35+.9*w);if(h.y<.02)e=vec3(.145,.088,.052);if(h.y>2.8){vec2 q=abs(h.xz-vec2(36.71,-7.4));float b=.02+t*.05;e=mix(vec3(.5,.4,.28),vec3(2.1,1.75,1.25),smoothstep(b,-b,q.x-.55)*smoothstep(b,-b,q.y-.5));}
+    if(k==8)o=c*(L*.35+e*(1.05+f));if(k==9)o=c*(L*.42+e*.72)+e*f*.3;if(k==4)o+=e*(.05+.5*f)*(.4+.6*vL.z);if(k>=1&&k<=3)o+=e*(.025+.22*f);
+    float d=vP.x-35.1,y=abs(fract(vP.y/3.4+uPass.x)-.5)*3.4;o+=c*vec3(1.2,.8,.42)*uPass.y*smoothstep(.62,.0,y)*exp(-d*1.1)*max(0.,.35-n.x*.65)*.5; // 문 유리로 지나가는 층 불빛
+  }
+#else
   if(gloss>0.){ // 바닥·책상에 비친 창과 하늘 (반사 그림 없이 계산으로)
     vec3 r=reflect(-v,n);float f=.03+.62*pow(1.-max(0.,dot(n,v)),4.);
     if(r.z>.02){float t=-vP.z/r.z;vec2 q=vP.xy+r.xy*t;float in1=step(0.,q.y)*step(q.y,uFrame.w);vec3 s=mix(uGround,mix(uHor,uTop,smoothstep(.05,.7,r.y)),smoothstep(.015,.07,r.y));o+=s*pane(q,.03+t*.035)*in1*f*gloss*(.35+.65*vL.z)*(.8+.4*noi(vec3(vP.x*1.5,vP.z*9.,1.)));}
     o+=uLamp*vL.x*uLampK*f*gloss*.12;
   }
+#endif
   gl_FragColor=vec4(tone(o),1.);
 #include <colorspace_fragment>
 }`;
-export const bakedMat = () => new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
+export const bakedMat = (cab = false, uniforms = U) => new THREE.ShaderMaterial({ uniforms, defines: cab ? { CAB: 1 } : {}, // cab = 엘리베이터 안 (lift.js)
+  side: THREE.DoubleSide,
   vertexShader: 'attribute vec3 color,aL,aS;attribute float aK;varying vec3 vP,vN,vC,vL,vS;varying float vK;void main(){vP=position;vN=normal;vC=color;vL=aL;vS=aS;vK=aK;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: LIGHT + FRAG });
 
 /* 책: 한 권 = 상자 하나를 되풀이해서 그림. list = [{ p: 책등 아래 가운데, s: [폭, 높이, 깊이], d: 책등이 보는 쪽 각도, lean, c: 색, L: [등불, 창빛, 그늘], S: 햇빛 3 }] */

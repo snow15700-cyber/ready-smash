@@ -3,7 +3,7 @@
 // 독서실 ↔ 카페 벽은 한쪽으로만 보임: 카페에서는 유리 너머 독서실, 독서실에서는 책장 벽 (see(카메라 x)가 바꿔 줌)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Bag, KIND, sampler, bakeLight, bakedMat, booksMesh, glowPoints, FEW, U } from './bake.js';
+import { Bag, KIND, sampler, bakeLight, bakedMat, booksMesh, glowPoints, resting, FEW, U } from './bake.js';
 
 export const SIZE = { split: 21, end: 35, deep: 11, top: 7.4, cafeTop: 5.5, gallery: 3.3 };
 const C = { walnut: '#6b4a34', shelf: '#5f402c', deep: '#3d291d', floor: '#8f6546', ceil: '#efe7da', frame: '#2b2a31', brass: '#b98a45', shade: '#ffd7a0', oak: '#cfa271', oak2: '#b58658', cream: '#eadfcd', cushion: '#d8b48c', plaster: '#eee2d0', pot: '#d9d2c6', clay: '#b9694a', green: '#4d8a45', green2: '#6ba24d', dark: '#2f6b3f', steel: '#b9bcc2', black: '#29272b' };
@@ -14,7 +14,7 @@ export const DOOR = { z: -8.6, w: 1.6, h: 2.6 };
 
 // 한 번에 지으면 1초 남짓 멈추므로, 빛 계산은 조금씩 나눠서 함 (엘리베이터가 끊기지 않게)
 export async function buildRoom(suns) {
-  let turnAt = performance.now(); const rest = async () => { if (performance.now() - turnAt < 7) return; await new Promise((r) => setTimeout(r)); turnAt = performance.now(); };
+  const rest = resting();
   let s = 41; const rnd = () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xfffffff) / 0x10000000; }, pick = (a) => a[Math.floor(rnd() * a.length)];
   const root = new THREE.Group(), boxes = [], lamps = [], halos = [[], []], books = [[], []], seats = [], rooms = [{ x0: 0, x1: SIZE.split, top: SIZE.top }, { x0: SIZE.split, x1: SIZE.end, top: SIZE.cafeTop }];
   const hide = (x0, y0, z0, x1, y1, z1) => boxes.push([x0, y0, z0, x1, y1, z1]);
@@ -84,7 +84,7 @@ export async function buildRoom(suns) {
 
   /* ── ☕ 카페 ── */
   shell(cafe, 21, 35, SIZE.cafeTop); const R = (b, w, h, d, r, c, x, y, z, k = KIND.cloth) => b.put(new RoundedBoxGeometry(w, h, d, 4, r), c, k, x, y, z);
-  cafe.box(14, 0.1, 11, C.ceil, 28, SIZE.cafeTop + 0.15, -5.5, { step: 0.5 }); cafe.box(14, 5.6, 0.1, C.plaster, 28, 2.8, -11.05, { step: 0.4 }); cafe.box(14, 1.05, 0.06, C.oak, 28, 0.52, -10.98, { k: 'wood', step: 0.4 }); cafe.box(14, 0.06, 0.1, C.oak2, 28, 1.07, -10.96, { k: 'wood', step: 0.5 }); cafe.box(0.1, 5.6, 11, C.plaster, 35.05, 2.8, -5.5, { step: 0.4 });
+  cafe.box(14, 0.1, 11, C.ceil, 28, SIZE.cafeTop + 0.15, -5.5, { step: 0.5 }); cafe.box(14, 5.6, 0.1, C.plaster, 28, 2.8, -11.05, { step: 0.4 }); cafe.box(14, 1.05, 0.06, C.oak, 28, 0.52, -10.98, { k: 'wood', step: 0.4 }); cafe.box(14, 0.06, 0.1, C.oak2, 28, 1.07, -10.96, { k: 'wood', step: 0.5 }); for (const [h, l, y, z] of [[5.6, 2.85, 2.8, -9.575], [5.6, 6.65, 2.8, -3.325], [3.38, 1.5, 3.91, -7.4]]) cafe.box(0.1, h, l, C.plaster, 35.05, y, z, { step: 0.4 }); // 엘리베이터 자리(lift.js)만 비움
   for (const z of [-2.6, -6.2, -9.4]) cafe.box(14, 0.24, 0.24, C.walnut, 28, SIZE.cafeTop - 0.02, z, { k: 'wood', step: 0.4 }); for (const x of [25.2, 30]) cafe.box(0.2, 0.18, 10.9, C.walnut, x, SIZE.cafeTop + 0.03, -5.5, { k: 'wood', step: 0.4 });
   // 유리벽 (카페 쪽에서 본 모습)
   { const b = glassSide, x = 21, F = (h, d, y, z) => b.box(0.09, h, d, C.frame, x, y, z); b.box(0.12, 7.7, 2.6, C.plaster, x, 3.85, -1.3, { step: 0.4 }); b.box(0.12, 2.2, 11, C.plaster, x, 6.6, -5.5, { step: 0.5 }); b.box(0.14, 0.95, 5.0, C.plaster, x, 0.475, -5.1, { step: 0.4 });
@@ -116,7 +116,7 @@ export async function buildRoom(suns) {
   hang(cafe, 24.6, 3.75, -2.2, 1.45, 12, 1.5); hang(cafe, 22.2, 3.3, -1.5, 1.1, 10, 1.1); hang(cafe, 26.6, 4.05, -8.6, 1.5, 12, 1.4); hang(cafe, 31.6, 4.1, -2.3, 1.3, 11, 1.3);
   for (const [y, zz] of [[1.75, -1.35], [2.5, -1.5]]) { glassSide.box(0.24, 0.04, 1.5, C.oak2, 21.2, y, zz, { k: 'wood' }); for (const k of [-0.55, 0.55]) glassSide.box(0.2, 0.12, 0.03, C.oak2, 21.17, y - 0.08, zz + k, { k: KIND.woodX }); for (let i = 0; i < 3; i++) bush(glassSide, 21.2, y + 0.02, zz - 0.55 + i * 0.52, 0.4 + rnd() * 0.12, 12, i % 2 ? 'wide' : 'blade', i % 2 ? C.pot : C.clay); }
   // 엘리베이터 · 칠판
-  { cafe.frame(35, 0, -7.4, -HALF); cafe.box(1.9, 2.7, 0.1, C.walnut, 0, 1.35, 0.03, { k: 'wood', step: 0.4 }); for (const k of [-1, 1]) cafe.box(0.71, 2.35, 0.06, '#c9bfae', k * 0.36, 1.18, 0.09, { k: KIND.metal, step: 0.4 }); cafe.box(0.34, 0.12, 0.03, C.shade, 0, 2.5, 0.09, { k: KIND.glow }); cafe.box(0.1, 0.2, 0.03, C.brass, 1.12, 1.15, 0.02, { k: KIND.metal }); cafe.frame(); }
+  { cafe.frame(35, 0, -7.4, -HALF); for (const k of [-1, 1]) { cafe.box(0.2, 2.42, 0.2, C.walnut, k * 0.84, 1.21, 0.02, { k: 'wood', step: 0.3 }); cafe.box(0.03, 2.22, 0.03, C.brass, k * 0.755, 1.11, 0.12, { k: KIND.metal, step: 0.4 }); } cafe.box(1.88, 0.34, 0.2, C.walnut, 0, 2.39, 0.02, { k: 'wood', step: 0.3 }); cafe.box(1.54, 0.03, 0.03, C.brass, 0, 2.225, 0.12, { k: KIND.metal }); cafe.box(0.4, 0.12, 0.03, C.shade, 0, 2.4, 0.125, { k: KIND.glow }); cafe.box(0.1, 0.2, 0.03, C.brass, 1.12, 1.15, 0.02, { k: KIND.metal }); cafe.frame(); }
   // 꼬마전구 줄
   const string = (a, b, sag, n) => { let q = null; for (let i = 0; i <= n; i++) { const t = i / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; if (q) { const d = new THREE.Vector3(p[0] - q[0], p[1] - q[1], p[2] - q[2]), l = d.length(), g = new THREE.CylinderGeometry(0.006, 0.006, l, 4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); cafe.put(g, C.black, 0, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); } if (i && i < n) { cafe.put(new THREE.SphereGeometry(0.036, 8, 6), '#ffe0a6', KIND.glow, p[0], p[1] - 0.05, p[2]); halos[1].push({ p: [p[0], p[1] - 0.05, p[2]], size: 0.42 }); } q = p; } };
   string([21.1, 5.1, -0.35], [28, 5.35, -0.35], 0.5, 18); string([28, 5.35, -0.35], [34.9, 5.1, -0.35], 0.5, 18); string([21.15, 4.95, -0.4], [21.15, 4.3, -2.6], 0.3, 7); lamps.push({ p: [24.5, 4.7, -0.7], i: 0.5, r: 5, room: 1 }, { p: [31.5, 4.7, -0.7], i: 0.5, r: 5, room: 1 }); lamps.push({ p: [28.5, 3.9, -5.6], i: 2.6, r: 12, room: 1 }); /* 벽·천장에서 되비치는 빛 */ lamp(30.2, 3.3, -9.6, 1.4, 7, true, 1.4, 1); cafe.cyl(0.008, 0.008, 2.1, C.black, 30.2, 4.5, -9.6); cafe.put(new THREE.SphereGeometry(0.22, 20, 8, 0, 6.2832, 0, 1.35), C.shade, KIND.glow, 30.2, 3.3, -9.6);

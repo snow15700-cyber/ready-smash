@@ -9,6 +9,7 @@ import { sitPose } from '../props/models.js';
 import { buildRoom, lightAt, SIZE, DOOR } from './room.js';
 import { makeOutside } from './outside.js';
 import { islandShot } from './islandShot.js';
+import { createLift } from './lift.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), pick = (k, L, d) => (L.includes(Q.get(k)) ? Q.get(k) : d), shot = Q.get('shot') === '1'; if (shot) document.body.classList.add('shot');
 const cv = $('cv'), stage = $('stage'), ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: shot }), small = matchMedia('(pointer:coarse)').matches; let PR = shot ? devicePixelRatio : Math.min(devicePixelRatio, 1.5); ren.setPixelRatio(PR); ren.info.autoReset = false; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
@@ -58,6 +59,7 @@ const groups = [], group = (name, items, on, f) => { const g = document.createEl
 group('', [['study', '독서실'], ['gallery', '위 통로에서'], ['cafe', '카페'], ['window', '창가'], ['seat', '공부 중'], ['walk', '걸어 보기']], () => st.view, (k) => { st.view = k; look.a = look.b = 0; });
 group('시각', [['day', '낮'], ['dusk', '노을'], ['night', '밤']], () => st.time, (k) => setSky(k, st.wx)); group('날씨', [['clear', '맑음'], ['snow', '눈'], ['rain', '비']], () => st.wx, (k) => setSky(st.time, k));
 group('', [['on', '휴대폰 세로']], () => (st.phone ? 'on' : ''), () => { st.phone = !st.phone; });
+const paint = () => { ren.autoClear = false; ren.clear(); out.back(cam); ren.render(scene, cam); ren.autoClear = true; };
 let from = st.time, k = 1; function setSky(t, wx) { if (!room || (t === st.time && wx === st.wx)) return; const was = st.time; st.time = t; st.wx = wx; out.change(t, wx, () => { from = was; k = was === t ? 1 : 0; lightAt(from, t, k, SUNS, wx); tint(); }); } // 새 풍경을 다 찍은 뒤 방 안 빛도 같이 바뀜
 const TINT = { day: ['#fff8ee', '#c9ab90', 2.7, '#fff2dc', 1.1], dusk: ['#ffe2c6', '#a8796a', 2.5, '#ffc48e', 1.0], night: ['#ffdcb4', '#8a6450', 2.3, '#ffc88e', 0.85] }; const tint = () => { const [a, b, i, c, j] = TINT[st.time]; hemi.color.set(a); hemi.groundColor.set(b); hemi.intensity = i; key.color.set(c); key.intensity = j; };
 function ui() { for (const [b, f] of groups) b.classList.toggle('on', f()); document.body.classList.toggle('phone', st.phone); $('hud').hidden = st.view !== 'seat'; $('pad').hidden = st.view !== 'walk' || matchMedia('(pointer:fine)').matches; $('hint').textContent = st.view === 'walk' ? 'WASD로 걷기 · 끌어서 둘러보기' : st.view === 'seat' ? '마우스를 움직이면 순위와 일어나기가 나타남' : '끌어서 둘러보기'; }
@@ -75,7 +77,7 @@ function frame(ms) {
   if (st.view === 'walk') { cam.fov = 58; stepWalk(dt); } else { stepView(); me.group.visible = false; } cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   if (k < 1) { k = Math.min(1, k + dt / 2.4); lightAt(from, st.time, k, SUNS, st.wx); }
   const seat = st.view === 'seat'; meSit.c.group.visible = st.view !== 'walk'; for (const p of people) { p.pose.tick(t + p.i, p.study ? -0.2 + Math.sin(t * 0.7 + p.i * 1.7) * 0.02 : Math.sin(t * 0.9 + p.i) * 0.03); if (p.study) { const wr = Math.sin(t * 0.33 + p.i * 2.1) > -0.35; p.c.arm.position.x = 0.12 + (wr ? Math.sin(t * 9 + p.i) * 0.012 + Math.sin(t * 0.8 + p.i) * 0.03 : 0); p.c.arm.position.z = -0.06 + (wr ? Math.cos(t * 11 + p.i) * 0.008 : 0); } }
-  out.tick(cam, t, dt, PR * (h / 700)); room.see(cam.position.x); for (const p of room.halos) p.material.uniforms.px.value = (h * PR) / (2 * Math.tan((cam.fov * Math.PI) / 360)); ren.info.reset(); ren.render(scene, cam);
+  out.tick(cam, t, dt, PR * (h / 700)); room.see(cam.position.x); for (const p of room.halos) p.material.uniforms.px.value = (h * PR) / (2 * Math.tan((cam.fov * Math.PI) / 360)); ren.info.reset(); paint();
   const info = `그리기 ${ren.info.render.calls}번 · 삼각형 ${(ren.info.render.triangles / 10000).toFixed(1)}만\n창밖 ${out.busy ? '새로 찍는 중' : '찍어 둔 풍경'} (지금까지 ${out.shots / 15}번 찍음)`;
   if (seat) { sec += dt; const s = Math.floor(sec); $('clock').textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; const near = people.filter((p) => p.who).sort((a, b) => Math.hypot(a.x - cam.position.x, a.z - cam.position.z) - Math.hypot(b.x - cam.position.x, b.z - cam.position.z)), used = []; for (const p of near) { if (!p.el) { p.el = document.createElement('b'); p.el.textContent = `${p.who[0]} · ${p.who[1]} ${p.who[2]}`; $('tags').append(p.el); } A.set(p.x, 1.86, p.z).project(cam); const ok = A.z < 1 && Math.abs(A.x) < 0.93 && Math.abs(A.y) < 0.95 && !used.some(([x, y]) => Math.abs(x - A.x) * w < 230 && Math.abs(y - A.y) * h < 60); /* 겹치면 가까운 사람 것만 */ if (ok) used.push([A.x, A.y]); p.el.hidden = !ok; if (ok) p.el.style.transform = `translate(${((A.x + 1) / 2) * w}px,${((1 - A.y) / 2) * h}px) translate(-50%,-100%)`; } }
   if (++fr && acc > 700) { const f = (fr * 1000) / acc; if (f < 40 && !shot && !out.busy && PR > 1 && ++slow > 2) { PR = 1; slow = 0; } /* 느리면 선명함을 한 단계 낮춤 */ $('stat').innerText = `${Math.round(f)}fps\n${info}`; fr = 0; acc = 0; } document.body.dataset.info = info;
@@ -83,11 +85,11 @@ function frame(ms) {
 // 화면을 열기 전에 구도마다 한 번씩 진짜로 그려 봄 → 처음 보는 물건 때문에 버벅이는 일을 불러오는 화면 뒤에서 끝냄
 async function warm() {
   me.group.visible = true; await ren.compileAsync(scene, cam); const gl = ren.getContext(), px = new Uint8Array(4), cull = []; scene.traverse((o) => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
-  for (const x of [30, 21, 15]) { cam.position.set(x, 2, -6); cam.lookAt(x - 3, 1.5, 0); cam.updateMatrixWorld(); out.tick(cam, 0, 0, 1); room.see(x); for (const o of out.falls) o.visible = true; ren.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise((r) => setTimeout(r)); }
+  for (const x of [30, 21, 15]) { cam.position.set(x, 2, -6); cam.lookAt(x - 3, 1.5, 0); cam.updateMatrixWorld(); out.tick(cam, 0, 0, 1); room.see(x); for (const o of out.falls) o.visible = true; paint(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise((r) => setTimeout(r)); }
   cull.forEach((o) => { o.frustumCulled = true; }); out.falling();
 }
 ui(); setTimeout(async () => {
   const t0 = performance.now(); room = await buildRoom(SUNS); scene.add(room.root); crowd(); lightAt(st.time, st.time, 1, SUNS, st.wx); tint(); const t1 = performance.now(); $('load').textContent = '창밖 풍경을 찍는 중'; await new Promise((r) => setTimeout(r, 30));
-  out = makeOutside(ren, islandShot(ren), small); scene.add(out.group); await out.first(st.time, st.wx); await warm(); const t2 = performance.now(); // 처음 그릴 때 버벅이지 않게 준비를 모두 끝낸 뒤에 화면을 엶
+  { const cab = await createLift({}); cab.off(); cab.look(30); scene.add(cab.root); } out = makeOutside(ren, islandShot(ren), small); scene.add(out.group); await out.first(st.time, st.wx); await warm(); const t2 = performance.now(); // 처음 그릴 때 버벅이지 않게 준비를 모두 끝낸 뒤에 화면을 엶
   window.__study = { frame, fast() { out.settle(); k = 1; lightAt(st.time, st.time, 1, SUNS, st.wx); tint(); this.t += 50; frame(this.t); }, st, cam, room, out, walk, VIEWS, look, keys, ms: [t1 - t0, t2 - t1].map(Math.round) }; $('load').hidden = true; document.body.dataset.ready = '1'; if (!shot) requestAnimationFrame(frame);
 }, 30);

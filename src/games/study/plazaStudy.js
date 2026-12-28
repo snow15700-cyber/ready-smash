@@ -48,7 +48,7 @@ async function enter() {
 }
 async function inside(my) {
   stop(); view = lib.createStudy({ world, look: myEquip(), light: glow, onOut: outside, onState: () => plazaApi.sendInfo?.() }); document.body.append(view.el); document.body.classList.add('cover-on', 'study-on'); paintKeep(); plazaApi.sendInfo?.();
-  const run = view.run(); await wait(90); if (my === no) glow(false, 380); await run;
+  const run = view.run(); run.catch(() => {}); for (let i = 0; i < 80 && my === no && !view.painted; i++) await wait(40); if (my === no) glow(false, 380); await run;
 }
 async function resume() { // 하던 자리로 바로
   if (!free()) { hud.toast('지금 하던 것을 마치고 눌러 주세요', 2000); return; } const my = ++no;

@@ -40,7 +40,7 @@ export function makeOutside(ren, src, small = false) {
     u.a.value = face.texture; u.z.value = face.depthTexture; u.ax.value.set(...dir); const vr = cam.matrixWorldInverse.clone().setPosition(0, 0, 0); u.m.value.multiplyMatrices(cam.projectionMatrix, vr);
     for (const k of ['c', 'd']) { u.dist.value = k === 'd' ? 1 : 0; ren.setRenderTarget(P[k]); if (!f) ren.clear(); ren.render(qs, qc); } ren.setRenderTarget(null); ren.autoClear = auto; shots++;
   }
-  function done(soft) { old?.forEach((p) => { p.c.dispose(); p.d.dispose(); }); old = now; now = next; next = [null, null, null]; fade = soft ? 0 : 1; if (!soft) drop(); face.dispose(); face.depthTexture.dispose(); face = null; bind(); } // 찍을 때만 쓰는 큰 판은 바로 비움
+  function done(soft) { shooting = false; old?.forEach((p) => { p.c.dispose(); p.d.dispose(); }); old = now; now = next; next = [null, null, null]; fade = U.k.value = soft ? 0 : 1; if (!soft) drop(); face.dispose(); face.depthTexture.dispose(); face = null; bind(); } // 찍을 때만 쓰는 큰 판은 바로 비움
   function drop() { old?.forEach((p) => { p.c.dispose(); p.d.dispose(); }); old = null; }
 
   /* 창 = 사진을 보여 주는 판 (방 안 물건 뒤에 그려서 가려진 곳은 계산 안 함) */
@@ -58,14 +58,17 @@ export function makeOutside(ren, src, small = false) {
   const bind = () => { const i = Math.min(1, Math.floor(at)), f = at - i, pair = f > 0.999 ? [i + 1, i + 1] : [i, i + 1]; U.side.value = f > 0.999 ? 0 : f; pair.forEach((q, j) => { U['a' + j].value = now[q].c.texture; U['d' + j].value = now[q].d.texture; U['b' + j].value = (old || now)[q].c.texture; U['p' + j].value = PROBE[q]; }); }; bind();
   const group = new THREE.Group(), win = (x0, x1, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, h).translate((x0 + x1) / 2, h / 2, 0), mat); m.renderOrder = 1; group.add(m); return m; }, wins = [win(0, SIZE.split, SIZE.top), win(SIZE.split, SIZE.end, SIZE.cafeTop)], snow = falling(false, small ? 500 : 1100), rain = falling(true, small ? 450 : 1000); group.add(snow, rain);
 
-  const steps = (time, w) => [() => { src.begin?.(); src.set(time, w, PROBE[1].clone().add(AT)); wx = w; }, ...N.flatMap((i) => FACES.map((_, f) => () => shoot(i, f))), () => src.end?.()];
+  // 그리는 순서: 사진 → 창 앞의 진짜 모형 → (깊이 지우고) 방
+  const front = new THREE.Scene(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), all = new THREE.Box3(new THREE.Vector3(0, 0, -0.05), new THREE.Vector3(SIZE.end, SIZE.top, 0.05)); front.add(...wins);
+  let shooting = false; const steps = (time, w) => [() => { shooting = true; src.begin?.(); src.set(time, w, PROBE[1].clone().add(AT)); wx = w; }, ...N.flatMap((i) => FACES.map((_, f) => () => shoot(i, f))), () => src.end?.()];
   const visible = () => { const few = wx !== 'snow' && src.flurry; snow.visible = wx === 'snow' || (few && wx !== 'rain'); snow.geometry.setDrawRange(0, few ? 220 : Infinity); rain.visible = wx === 'rain'; }; // 겨울엔 맑아도 눈이 조금 흩날림(광장과 같게)
   return {
     group, falls: [snow, rain], falling: visible, get shots() { return shots; }, get busy() { return queue.length > 0; },
     // 처음: 준비가 끝날 때까지 기다렸다가 한 번에 (불러오는 화면 뒤에서)
     async first(time, w) { await src.ready?.(cam); for (const f of steps(time, w)) { if (dead) return; f(); await new Promise((r) => setTimeout(r, 4)); } if (dead) return; done(false); visible(); },
     change(time, w, then) { if (queue.length) src.end?.(); queue = steps(time, w); next.forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); next = [null, null, null]; queue.push(() => { done(true); visible(); then?.(); }); },
-    dispose() { if (dead) return; dead = true; if (queue.length || face) src.end?.(); queue = []; drop(); [...now, ...next].forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); face?.depthTexture?.dispose(); face?.dispose(); for (const o of [snow, rain]) { o.geometry.dispose(); o.material.dispose(); } wins.forEach((m) => m.geometry.dispose()); mat.dispose(); lay.dispose(); quad.geometry.dispose(); group.removeFromParent(); },
+    dispose() { if (dead) return; dead = true; if (queue.length || face) src.end?.(); queue = []; drop(); [...now, ...next].forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); face?.depthTexture?.dispose(); face?.dispose(); for (const o of [snow, rain]) { o.geometry.dispose(); o.material.dispose(); } wins.forEach((m) => m.geometry.dispose()); mat.dispose(); lay.dispose(); quad.geometry.dispose(); group.removeFromParent(); front.clear(); src.dispose?.(); },
+    back(eye) { if (!fr.setFromProjectionMatrix(pm.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)).intersectsBox(all)) return; ren.render(front, eye); if (src.near) { src.tone(shooting ? 0 : U.k.value); src.near.draw(ren, eye); src.untone(); } ren.clearDepth(); },
     settle() { while (queue.length) queue.shift()(); fade = 1; U.k.value = 1; if (old) { drop(); bind(); } },
     tick(eye, t, dt, px) {
       if (queue.length && (turn = !turn)) queue.shift()(); /* 두 화면에 한 장면씩 = 바뀔 때 안 끊기게 */ if (fade < 1) { fade = Math.min(1, fade + dt / FADE); if (fade === 1) { drop(); bind(); } } U.k.value = fade * fade * (3 - 2 * fade); U.t.value = t; { const x = eye.position.x, c = (v) => Math.min(1, Math.max(0, v)); const v = c((x - 9.5) / 2) + c((x - 20.6) / 0.9); if (v !== at) { at = v; bind(); } } /* 자리 사이를 지날 때만 잠깐 겹침 */ ; wins[1].visible = eye.position.x > SIZE.split;
