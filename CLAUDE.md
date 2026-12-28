@@ -30,7 +30,7 @@
 | ⚽ 몸 축구(로켓 리그식, 1대1~4대4) | `docs/dev/soccer.md` |
 | 🚗 '강화하시고, 출발!' 자동차 강화(13강·피파온라인 확률, 옛 검 강화를 바꾼 것) | `docs/dev/carup.md` · 그림 프롬프트 `carup-prompts.md` · 옛 검 강화 기획·코드 설명 `docs/dev/sword.md` |
 | 🎼 심해 합주(가제, 셋이 드럼·베이스·멜로디로 노래 한 곡 완성하는 리듬게임, 12/23 기획 — 대어잡이와 따로 추천 · 1단계 노래 시안 `/song-mock.html` A 오케스트라 록·B 네온 신스 test, 사용자가 들어 보기 전) | `docs/dev/bigfish-song.md` |
-| 📖 '집중하시고, 스터디!' 독서실(본관 위층, 열품타식 같이 공부하기 + 나중에 키우기 — 12/28 기획) | `docs/dev/study.md`(시안 `/study-mock.html`) · 그림 프롬프트 `study-prompts.md` |
+| 📖 '집중하시고, 스터디!' 독서실(본관 위층, 열품타식 같이 공부하기 + 나중에 키우기 — 12/28 기획) | `docs/dev/study.md`(코드 `src/games/study/`, 시안 `/study-mock.html`) · 그림 프롬프트 `study-prompts.md` |
 | 고양이 친구 | `docs/dev/cats.md` |
 | 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
 | 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 광장 시계탑 뒤, 코드 `src/games/museum/`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |

@@ -66,9 +66,9 @@ export function sampler(env) {
   };
 }
 
-export function bakeLight(g, sample) {
+export async function bakeLight(g, sample, rest) {
   const p = g.attributes.position.array, n = g.attributes.normal.array, N = p.length / 3, L = new Float32Array(N * 3), S = new Float32Array(N * 3), o = [];
-  for (let i = 0; i < N; i++) { const j = i * 3; sample(p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2], o); L.set(o.slice(0, 3), j); S.set(o.slice(3, 6), j); }
+  for (let i = 0; i < N; i++) { if (!(i % 60)) await rest(); const j = i * 3; sample(p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2], o); L.set(o.slice(0, 3), j); S.set(o.slice(3, 6), j); }
   g.setAttribute('aL', new THREE.BufferAttribute(L, 3)); g.setAttribute('aS', new THREE.BufferAttribute(S, 3)); return g;
 }
 export const FEW = RAYS.filter((_, i) => i % 3 === 0); // 책처럼 많은 것은 듬성듬성

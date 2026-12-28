@@ -40,6 +40,8 @@ export const PARKING = { ...pick({ x: -28.6, z: 25, gate: [-21.1, 23.3] }, { x: 
 // 네모 잔디밭 [x0, z0, x1, z1] · 분수에서 뻗는 길(색 다른 돌, 보기만 — 걷기는 그대로) [x0, z0, x1, z1]
 // 🏛️ 역사관 (docs/dev/museum.md, 12/26 사용자 확정 자리: 시계탑 뒤 쉼터). 문 = 남쪽(+z) · 차고 = 서쪽 · 바깥 계단 = 동쪽. 안쪽 좌표: 문턱 [0.35, 2.8] · yard = 둘레 땅
 export const MUSEUM = { ...pick({ x: 20.45, z: -5.5, yaw: 0 }, put('museum')), door: [0.35, 2.8], front: [0.35, 4.75], yard: [-3.95, 5.8, -4.2, 4.6] };
+// 📖 독서실 입구 = 본관 1층 유리 로비 (docs/dev/study.md, campusBuilding.js core lobby). x·z·y = 문턱 가운데, front = 문 앞에 서는 곳
+export const STUDY = { x: -4 + HALL[0], z: -19.5 + HALL[1], y: HALL[2], yaw: 0, front: [0, 1.85] };
 export const inMuseumYard = (x, z) => x > MUSEUM.x + MUSEUM.yard[0] && x < MUSEUM.x + MUSEUM.yard[1] && z > MUSEUM.z + MUSEUM.yard[2] && z < MUSEUM.z + MUSEUM.yard[3];
 export const LAWNS = [[-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
 export const PATHS = [

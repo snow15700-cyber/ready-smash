@@ -337,6 +337,9 @@ export function createPlazaSky(world) {
 
   return {
     state,
+    snap() { jump = true; }, // 다음 update에서 지금 시각·날씨로 바로 (📖 독서실 창밖 사진 games/study/plazaShot.js)
+    get look() { return cur.look; },
+    falls: [WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj, xmasSnow?.root, dust?.root].filter(Boolean), // 내리는 것·먼지 (사진에는 안 넣음)
     update(now) {
       const dt = Math.min(0.1, now - (last || now));
       last = now;

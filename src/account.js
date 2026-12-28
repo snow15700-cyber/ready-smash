@@ -1064,3 +1064,6 @@ export async function carupTop3() {
 
 // 🏛️ 역사관 6번 방 숫자 (167, 손님도 됨): { status, games, fish }
 export const museumCounts = () => call('pingpong_museum_counts', {});
+
+// 📖 공부 시간 (175, 회원만, docs/dev/study.md): what 'me' · 'start'(kind, label) · 'check' · 'stop' → { status, now, run, today, week, … }. 시간은 서버 시계로만 셈
+export const studyCall = (what, kind, label) => (token() ? call(`pingpong_study_${what}`, { p_token: token(), ...(what === 'start' ? { p_kind: kind, p_label: label } : {}) }) : Promise.resolve({ status: 'guest' }));

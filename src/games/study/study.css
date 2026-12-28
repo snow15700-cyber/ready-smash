@@ -1,0 +1,49 @@
+/* 📖 독서실 (docs/dev/study.md) — 모양 기준 design.md 0장: 떠 있는 것은 글자만, 창은 짙은 보라 한 장. --s = 화면 크기 배수 */
+body.study-on #c { z-index: 199; filter: none !important; }
+#study-cover { --c: #efe0c2; --c2: #eadfca; --dim: #c9bda9; --gold: #ffd48a; --win: #1e182df5; --rim: #efe0c255; --m: max(.86, var(--s, 1)); --ink: 0 0 2px #181226, 0 1px 3px #181226, 0 0 12px #181226cc; position: fixed; inset: 0; z-index: 200; color: var(--c); font-family: 'Pretendard Variable', Pretendard, sans-serif; user-select: none; -webkit-user-select: none; word-break: keep-all; }
+#study-cover [hidden] { display: none !important; }
+#study-cover .sd-pad { position: absolute; inset: 0; touch-action: none; }
+#study-cover .sd-top { position: absolute; left: calc(40px * var(--s) + env(safe-area-inset-left, 0px)); top: calc(32px * var(--s) + var(--sa-t, 0px)); pointer-events: none; text-shadow: var(--ink); }
+#study-cover .sd-top small { display: block; font-size: max(13px, calc(18px * var(--s))); color: var(--c2); }
+#study-cover .sd-top b { display: block; margin-top: 4px; font: 700 max(20px, calc(32px * var(--s)))/1.35 'Gowun Batang', serif; }
+#study-cover .sd-links { position: absolute; right: calc(40px * var(--s) + env(safe-area-inset-right, 0px)); top: calc(30px * var(--s) + var(--sa-t, 0px)); display: flex; gap: calc(30px * var(--s)); }
+#study-cover .sd-links button { all: unset; min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: max(15px, calc(21px * var(--s))); text-shadow: var(--ink); }
+#study-cover button:focus-visible, #study-cover label:focus-within { outline: 2px solid var(--c); outline-offset: 3px; }
+#study-cover :is(.sd-top, .sd-links) { visibility: hidden; } #study-cover.in :is(.sd-top, .sd-links) { visibility: visible; }
+#study-cover .sd-pin { position: absolute; }
+#study-cover .sd-help { position: absolute; left: 0; right: 0; bottom: calc(48px * var(--s) + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 0 24px; text-align: center; pointer-events: none; font-weight: 500; font-size: max(15px, calc(21px * var(--s))); line-height: 1.5; text-shadow: var(--ink); transition: opacity .3s; }
+#study-cover .sd-help:is(.off, :empty) { opacity: 0; }
+#study-cover :is(.sd-main, .sd-line) { all: unset; box-sizing: border-box; min-height: 46px; padding: 0 20px; border-radius: 5px; cursor: pointer; text-align: center; font-weight: 700; font-size: 16px; } #study-cover .sd-main { background: var(--c); color: #3a2c3f; } #study-cover .sd-line { box-shadow: inset 0 0 0 1px var(--rim); font-weight: 600; color: var(--c2); }
+#study-cover .sd-main:hover { background: #fff3d8; } #study-cover .sd-line:hover { color: #fff3d8; }
+/* 공부하는 동안: 시간과 할 일만. 건드리면 기록과 단추 */
+#study-cover .sd-now { position: absolute; left: calc(44px * var(--s) + env(safe-area-inset-left, 0px)); bottom: calc(46px * var(--s) + env(safe-area-inset-bottom, 0px)); pointer-events: none; text-shadow: var(--ink); }
+#study-cover .sd-now b { display: block; font: 600 calc(52px * var(--m))/1 'Pretendard Variable', Pretendard, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; } #study-cover .sd-now span { display: block; margin-top: 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(19px * var(--m)); color: var(--c2); }
+#study-cover .sd-more { position: absolute; right: calc(40px * var(--s) + env(safe-area-inset-right, 0px)); bottom: calc(42px * var(--s) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; width: 284px; padding: 20px 22px 22px; background: var(--win); border-radius: 5px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .15s, transform .15s; }
+#study-cover.sitting .sd-top, #study-cover.sitting .sd-links { opacity: 0; pointer-events: none; transition: opacity .15s; } #study-cover.sitting .sd-quick { display: none; } #study-cover.sitting.touch :is(.sd-top, .sd-links) { opacity: 1; } #study-cover.sitting.touch .sd-links { pointer-events: auto; }
+#study-cover.touch .sd-more { opacity: 1; transform: none; pointer-events: auto; }
+#study-cover h2 { margin: 0 0 10px; color: var(--c); letter-spacing: normal; text-shadow: none; font: 700 20px/1.35 'Gowun Batang', serif; }
+#study-cover .sd-more p { display: flex; justify-content: space-between; margin: 0; padding: 9px 0; border-top: 1px solid #eadfca22; font-size: 15px; color: var(--c2); } #study-cover .sd-more p b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gold); }
+#study-cover .sd-week { display: flex; gap: 6px; height: 74px; margin: 8px 0 16px; } #study-cover .sd-week i { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; font: 500 12px/1 'Pretendard Variable', Pretendard, sans-serif; color: var(--dim); } #study-cover .sd-week u { width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; background: #efe0c252; } #study-cover .sd-week .on { color: var(--gold); } #study-cover .sd-week .on u { background: var(--gold); }
+#study-cover .sd-guest { display: block; margin: 0 0 12px; font-size: 13px; color: var(--dim); } #study-cover .sd-more button { width: 100%; line-height: 46px; } #study-cover .sd-more .sd-line { margin-top: 8px; }
+#study-cover.guest .sd-more :is(p, .sd-week) { display: none; } #study-cover .sd-guest { line-height: 1.5; }
+/* 창 */
+#study-cover :is(.sd-pick, .sd-ask) { position: absolute; left: 50%; box-sizing: border-box; width: min(430px, calc(100vw - 28px)); padding: 24px 26px 26px; background: var(--win); border-radius: 5px; transform: translateX(-50%); }
+#study-cover .sd-pick { top: 50%; transform: translate(-50%, -50%); } #study-cover .sd-ask { bottom: calc(60px * var(--s) + env(safe-area-inset-bottom, 0px)); text-align: center; }
+#study-cover .sd-ask b { font: 700 22px/1.4 'Gowun Batang', serif; } #study-cover .sd-ask p { margin: 8px 0 18px; font-size: 15px; line-height: 1.55; color: var(--c2); } #study-cover .sd-ask button { width: 100%; line-height: 46px; }
+#study-cover .sd-kinds { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 4px 0 14px; } #study-cover .sd-kinds label { position: relative; cursor: pointer; } #study-cover .sd-kinds input { position: absolute; opacity: 0; inset: 0; margin: 0; } #study-cover .sd-kinds span { display: flex; align-items: center; min-height: 42px; font-weight: 600; font-size: 16px; color: var(--dim); border-bottom: 2px solid transparent; } #study-cover .sd-kinds :checked + span { color: var(--gold); border-color: var(--gold); }
+#study-cover .sd-label { box-sizing: border-box; width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 5px; outline: 0; background: #efe0c214; box-shadow: inset 0 0 0 1px var(--rim); color: #fff3d8; font: 500 16px 'Pretendard Variable', Pretendard, sans-serif; user-select: text; -webkit-user-select: text; } #study-cover .sd-label:focus { box-shadow: inset 0 0 0 2px var(--c); } #study-cover .sd-label::placeholder { color: var(--dim); }
+#study-cover .sd-note { min-height: 20px; margin: 10px 0 14px; font-size: 14px; line-height: 1.45; color: var(--c2); } #study-cover .sd-acts { display: flex; gap: 10px; } #study-cover .sd-acts button { line-height: 46px; } #study-cover .sd-acts .sd-main { flex: 1; }
+#study-cover.leaving > :not(.sd-pad) { opacity: 0; pointer-events: none; }
+#study-cover.sitting:has(.sd-ask:not([hidden])) .sd-help { opacity: 0; }
+body.study-on #qm:not(:has(.mine, .joined)) { display: none; } /* 빠른 매치: 내가 모집·참가 중일 때만 보임 */
+/* 광장: 공부 시간을 재는 중인데 독서실 밖일 때 */
+.sd-keep { position: fixed; z-index: 5; left: 50%; top: calc(96px + var(--sa-t, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 5px; background: #1e182df5; color: #efe0c2; font: 500 15px/1.4 'Pretendard Variable', Pretendard, sans-serif; } .sd-keep b { font-weight: 600; font-variant-numeric: tabular-nums; color: #ffd48a; } .sd-keep button { all: unset; min-height: 36px; cursor: pointer; font-weight: 700; } .sd-keep button + button { font-weight: 500; color: #c9bda9; } .sd-keep button:focus-visible { outline: 2px solid #efe0c2; outline-offset: 3px; }
+body:is(.cover-on, .trip-on, .home-on, .fishing-on, .photo-on, .intro) .sd-keep { display: none; }
+@media (max-width: 640px) {
+  #study-cover .sd-more { left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: auto; padding: 16px 18px 18px; } #study-cover.touch .sd-now { bottom: auto; top: calc(96px + var(--sa-t, 0px)); left: 24px; } #study-cover .sd-now { left: 24px; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+  #study-cover .sd-links { gap: 18px; } #study-cover.sitting .sd-help { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } #study-cover .sd-week { height: 56px; }
+}
+@media (max-height: 560px) and (min-width: 641px) { #study-cover .sd-week { display: none; } #study-cover .sd-more { padding: 14px 18px 16px; } #study-cover .sd-more p { padding: 6px 0; } #study-cover .sd-more .sd-up { margin-top: 10px; } }
+@media (prefers-reduced-motion: reduce) { #study-cover * { transition: none !important; } }
+.sd-light { position: fixed; inset: 0; z-index: 259; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(circle at 50% 46%, #fde6b6 0, #fbdca2 45%, #f3c986 100%); }
+.sd-light.on { opacity: 1; }

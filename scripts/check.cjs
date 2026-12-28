@@ -2471,6 +2471,21 @@ async function sqlCheck() {
     const c1 = json('public.pingpong_museum_counts()'); must(c1.games === c0.games + 1 && c1.fish === c0.fish + 5, '167: 세는 규칙이 틀려요 ' + JSON.stringify([c0, c1]));
     psql(DB, `delete from public.pingpong_matches where id in ('00000000-0000-4000-8000-000000000167', '00000000-0000-4000-8000-000000000168'); delete from public.pingpong_players where id = ${id};`);
   }
+  { // 175 📖 공부 시간: 앉기 → 확인(55분부터) → 90분 넘으면 그 구간만 버림 → 일어나기 · 자정 나누기 · 일 바꾸기 · 표 잠금 · 계정 지우면 같이 지움
+    const A = json(`public.pingpong_signup('공부점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, F = (f, more = '', tk = t) => json(`public.pingpong_study_${f}(${tk}${more})`), start = (k, l) => F('start', `, '${k}', '${l}'`);
+    const back = (m) => psql(DB, `update public.pingpong_study_now set ok_at = ok_at - interval '${m} minutes', start_at = start_at - interval '${m} minutes' where player_id = ${id};`), near = (a, b) => Math.abs(a - b) <= 3;
+    must(['me', 'check', 'stop'].every((f) => F(f, '', `'nope'`).status === 'no_session') && start('hack', '').status === 'bad' && start('task', '가'.repeat(31)).status === 'bad', '175: 이상한 부름이 통과했어요');
+    const e = F('me'); must(e.status === 'ok' && e.run === null && e.today === 0 && e.week.length === 7 && e.total === 0 && e.days === 0 && !e.lost, '175: 빈 기록이 이상해요 ' + JSON.stringify(e));
+    must(start('task', ' 보고서 ').run.label === '보고서' && F('stop').got === 0 && F('me').total === 0, '175: 1분이 안 됐는데 쌓였어요');
+    start('cert', '필기'); back(30); must(near(F('check').run.secs, 0) && start('cert', '필기').run.secs === 0, '175: 55분 전에 확인이 받아져요'); // 다시 앉아도 이어짐
+    back(31); const c = F('check'); must(near(c.run.secs, 3660) && near(c.total, 3660) && c.last.kind === 'cert' && c.days >= 1, '175: 확인한 구간이 안 쌓여요 ' + JSON.stringify(c));
+    back(91); const l = F('me'); must(l.lost === true && l.run === null && near(l.total, 3660) && F('check').run === null, '175: 놓친 구간 처리가 이상해요 ' + JSON.stringify(l));
+    start('task', '가'); back(10); must(near(start('review', '나').run.secs, 600), '175: 일을 바꿀 때 앞 구간이 안 쌓여요'); back(80); const s = F('stop'); must(near(s.got, 5400) && near(s.total, 9060) && s.run === null && F('stop').got === 0, '175: 일어나기가 이상해요 ' + JSON.stringify(s));
+    psql(DB, `delete from public.pingpong_study_log where player_id = ${id}; select public.pingpong__study_add(${id}, 'etc', '', '2026-12-01 14:30+00', '2026-12-01 15:20+00');`);
+    must(psql(DB, `select string_agg(day_kst || ':' || secs, ',' order by id) from public.pingpong_study_log where player_id = ${id};`).trim() === '2026-12-01:1800,2026-12-02:1200', '175: 자정에 안 나눠져요');
+    for (const x of ['select 1 from public.pingpong_study_log', 'select 1 from public.pingpong_study_now', `select public.pingpong__study_add(${id}, 'etc', '', now(), now())`]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '175: 브라우저가 직접 돼요: ' + x); }
+    psql(DB, `delete from public.pingpong_players where id = ${id};`); must(psql(DB, `select count(*) from public.pingpong_study_log where player_id = ${id};`).trim() === '0', '175: 계정을 지웠는데 기록이 남아요');
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

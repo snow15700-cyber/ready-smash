@@ -1,15 +1,13 @@
 // 🪟 창밖 풍경 (docs/dev/study.md 2-1): 광장을 매번 그리지 않음 — 들어올 때 넓은 풍경 사진(색 + 거리)을 한 번 찍고, 시각·날씨가 바뀔 때만 다시 찍음(사용자 확정 12/28)
 // 걸을 때는 그 사진을 '거리'만큼 밀어 보여 줌 → 광장을 안 그려도 가까운 집과 먼 바다가 다르게 움직임. 사람·차 없음
+// 무엇을 찍나 = src: 게임은 진짜 광장(plazaShot.js), 시안 페이지는 따로 지은 섬(islandShot.js) → { scene, enc 화면과 같은 색으로 나오나, ready(), begin(), set(시각, 날씨), on()·off() 한 장면 앞뒤, end() }
 // 찍는 자리 3곳(독서실 2·카페 1), 한 번에 한 장면씩 나눠 찍고(안 끊기게) 다 되면 천천히 겹쳐 바꿈
 import * as THREE from 'three';
-import { makeSky } from '../village/sky.js';
-import { buildIsland } from '../island/build.js';
-import { bakeSnow } from '../island/real.js';
 import { SIZE } from './room.js';
 
-const FADE = 2.4, SEA = -1.2;
+const FADE = 2.4;
 export const AT = new THREE.Vector3(1, 10.9, -34.9); // 방의 (0, 0, 0)이 섬에서 있는 곳 = 본관 오른쪽 유리 건물 앞면
-const PROBE = [new THREE.Vector3(5, 2.6, -4.2), new THREE.Vector3(16, 2.6, -4.2), new THREE.Vector3(28, 2.3, -4.2)], N = [0, 1, 2]; // 창 안쪽 건물은 안 찍히므로 방 가운데에서 찍어도 됨
+const PROBE = [5, 16, 28].map((x) => new THREE.Vector3(x, 2.5, 0.7)), N = [0, 1, 2]; // 유리 바로 바깥 (본관 건물이 안 찍힘)
 const FACES = [[[0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 1, 0]], [[0, -1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, -1]]];
 // 사진 펴는 법: 가로 = 좌우 각도 180° · 세로 = 위아래 −80°~+65°
 const MAP = 'const float E0=-1.3963,E1=1.1345;vec2 toUv(vec3 d){return vec2(atan(d.x,d.z)/3.14159+.5,(atan(d.y,length(d.xz))-E0)/(E1-E0));}vec3 toDir(vec2 u){float a=(u.x-.5)*3.14159,e=mix(E0,E1,u.y);return vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e));}';
@@ -24,25 +22,21 @@ function falling(rain, n) {
   const o = rain ? new THREE.LineSegments(g, m) : new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 2; return o;
 }
 
-export function makeOutside(ren, small = false) {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(90, 1, 0.5, 1100), sky = makeSky(scene, 'dusk'), W = small ? 1536 : 3072, H = small ? 1024 : 2048, F = small ? 1024 : 2048;
-  Object.assign(sky.sun.shadow.camera, { left: -82, right: 82, top: 70, bottom: -74 }); sky.sun.shadow.camera.updateProjectionMatrix(); sky.sun.target.position.set(0, 0, 0); sky.sun.shadow.mapSize.set(2048, 2048);
-  const world = buildIsland(scene, 'winter'); world.root.updateMatrixWorld(true); bakeSnow(ren, scene, world.real); sky.bind(Object.create(world, { skin: { value: null } })); world.cars.group.visible = false;
-  const dome = scene.children.find((o) => o.name === 'vill-sky' && o.material?.vertexColors), clip = [new THREE.Plane(new THREE.Vector3(0, 0, 1), 34.55)]; // 창 안쪽(본관 건물)은 안 찍음
-  const domeSky = dome.material, domeFlat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
-  let wx = 'clear', base = null, night = 0, fade = 1, shots = 0, queue = [], face = null, turn = false;
+export function makeOutside(ren, src, small = false) {
+  const scene = src.scene, FAR = 700, NEAR = 0.4, cam = new THREE.PerspectiveCamera(90, 1, NEAR, FAR), W = small ? 1536 : 3072, H = small ? 1024 : 2048, F = small ? 1024 : 2048;
+  let wx = 'clear', fade = 1, shots = 0, queue = [], face = null, turn = false, dead = false;
 
   /* 사진 두 벌(지금 · 바뀌기 전) × 자리 3곳: 색 + 1/거리(부드럽게 뭉갠 것을 읽음 → 나무·지붕이 조각나지 않음) */
   const pic = () => ({ c: new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }), d: new THREE.WebGLRenderTarget(W / 2, H / 2, { depthBuffer: false, type: THREE.HalfFloatType, format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) });
   let now = [pic(), pic(), pic()], next = [null, null, null], old = null;
-  const lay = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: null }, z: { value: null }, m: { value: new THREE.Matrix4() }, ax: { value: new THREE.Vector3() }, dist: { value: 0 } },
+  const lay = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: null }, z: { value: null }, m: { value: new THREE.Matrix4() }, ax: { value: new THREE.Vector3() }, dist: { value: 0 }, enc: { value: src.enc ? 1 : 0 } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 u;uniform sampler2D a,z;uniform mat4 m;uniform vec3 ax;uniform float dist;${MAP}void main(){vec3 d=toDir(u),q=abs(d);float w=dot(d,ax);if(w<max(q.x,max(q.y,q.z))-1e-5)discard;vec4 p=m*vec4(d,1.);vec2 s=p.xy/p.w*.5+.5;if(dist<.5){gl_FragColor=vec4(texture2D(a,s).rgb,1.);return;}float n=texture2D(z,s).r;float v=.5*1100./(1100.-n*(1100.-.5));gl_FragColor=vec4(1./min(900.,v/w),0.,0.,1.);}` });
+    fragmentShader: `varying vec2 u;uniform sampler2D a,z;uniform mat4 m;uniform vec3 ax;uniform float dist,enc;${MAP}void main(){vec3 d=toDir(u),q=abs(d);float w=dot(d,ax);if(w<max(q.x,max(q.y,q.z))-1e-5)discard;vec4 p=m*vec4(d,1.);vec2 s=p.xy/p.w*.5+.5;if(dist<.5){vec3 c=texture2D(a,s).rgb;if(enc>.5)c=mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,step(c,vec3(.04045)));gl_FragColor=vec4(c,1.);return;}float n=texture2D(z,s).r;float v=${NEAR}*${FAR}./(${FAR}.-n*(${FAR}.-${NEAR}));gl_FragColor=vec4(1./min(900.,v/w),0.,0.,1.);}` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lay), qs = new THREE.Scene(), qc = new THREE.Camera(); quad.frustumCulled = false; qs.add(quad);
   function shoot(i, f) {
-    if (!face) { face = new THREE.WebGLRenderTarget(F, F, { type: THREE.HalfFloatType, samples: 4 }); face.depthTexture = new THREE.DepthTexture(F, F, THREE.UnsignedIntType); }
+    if (!face) { face = new THREE.WebGLRenderTarget(F, F, src.enc ? { samples: 4, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' } : { type: THREE.HalfFloatType, samples: 4 }); if (src.enc) face.isXRRenderTarget = true; /* 화면에 그릴 때와 같은 프로그램·색감을 씀 → 새로 준비할 것이 없음 */ face.depthTexture = new THREE.DepthTexture(F, F, THREE.UnsignedIntType); }
     const [dir, up] = FACES[f], P = next[i] ||= pic(), auto = ren.autoClear, u = lay.uniforms; ren.autoClear = false; cam.position.copy(PROBE[i]).add(AT); cam.up.set(...up); cam.lookAt(cam.position.x + dir[0], cam.position.y + dir[1], cam.position.z + dir[2]); cam.updateMatrixWorld();
-    ren.clippingPlanes = clip; ren.setRenderTarget(face); ren.clear(); ren.render(scene, cam); ren.clippingPlanes = [];
+    ren.setRenderTarget(face); ren.clear(); src.on?.(); ren.render(scene, cam); src.off?.();
     u.a.value = face.texture; u.z.value = face.depthTexture; u.ax.value.set(...dir); const vr = cam.matrixWorldInverse.clone().setPosition(0, 0, 0); u.m.value.multiplyMatrices(cam.projectionMatrix, vr);
     for (const k of ['c', 'd']) { u.dist.value = k === 'd' ? 1 : 0; ren.setRenderTarget(P[k]); if (!f) ren.clear(); ren.render(qs, qc); } ren.setRenderTarget(null); ren.autoClear = auto; shots++;
   }
@@ -50,7 +44,7 @@ export function makeOutside(ren, small = false) {
   function drop() { old?.forEach((p) => { p.c.dispose(); p.d.dispose(); }); old = null; }
 
   /* 창 = 사진을 보여 주는 판 (방 안 물건 뒤에 그려서 가려진 곳은 계산 안 함) */
-  const U = { ...Object.fromEntries([0, 1].flatMap((i) => ['a', 'b', 'd', 'p'].map((q) => [q + i, { value: null }]))), side: { value: 0 }, k: { value: 1 }, t: { value: 0 }, sea: { value: SEA - AT.y } };
+  const U = { ...Object.fromEntries([0, 1].flatMap((i) => ['a', 'b', 'd', 'p'].map((q) => [q + i, { value: null }]))), side: { value: 0 }, k: { value: 1 }, t: { value: 0 }, sea: { value: src.sea - AT.y } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 p;uniform sampler2D a0,d0,a1,d1,b0,b1;uniform vec3 p0,p1;uniform float side,k,t,sea;${MAP}
       // 눈에서 나간 줄이 사진 속 풍경과 만나는 곳을 거리 그림으로 찾음
@@ -64,19 +58,14 @@ export function makeOutside(ren, small = false) {
   const bind = () => { const i = Math.min(1, Math.floor(at)), f = at - i, pair = f > 0.999 ? [i + 1, i + 1] : [i, i + 1]; U.side.value = f > 0.999 ? 0 : f; pair.forEach((q, j) => { U['a' + j].value = now[q].c.texture; U['d' + j].value = now[q].d.texture; U['b' + j].value = (old || now)[q].c.texture; U['p' + j].value = PROBE[q]; }); }; bind();
   const group = new THREE.Group(), win = (x0, x1, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, h).translate((x0 + x1) / 2, h / 2, 0), mat); m.renderOrder = 1; group.add(m); return m; }, wins = [win(0, SIZE.split, SIZE.top), win(SIZE.split, SIZE.end, SIZE.cafeTop)], snow = falling(false, small ? 500 : 1100), rain = falling(true, small ? 450 : 1000); group.add(snow, rain);
 
-  function weather() { // 하늘·빛 숫자에 날씨를 얹음
-    sky.sun.intensity = base.sun; sky.hemi.intensity = base.hemi; scene.fog.color.copy(base.fog); scene.fog.near = base.near; scene.fog.far = base.far; for (const o of scene.children) if (o.name === 'vill-sky' && o !== dome) o.visible = wx === 'clear' && sky.kind === 'night';
-    if (wx !== 'clear') { const g = scene.fog.color, l = g.r * 0.3 + g.g * 0.5 + g.b * 0.2, k = wx === 'snow' ? 0.92 : 0.7; sky.sun.intensity *= wx === 'snow' ? 0.35 : 0.12; sky.hemi.intensity *= wx === 'snow' ? 1 : 0.82; g.lerp(new THREE.Color(l * 0.96, l, l * 1.07), 0.75).multiplyScalar(k); scene.fog.near *= 0.3; scene.fog.far *= wx === 'snow' ? 0.42 : 0.5; }
-    dome.material = wx === 'clear' ? domeSky : domeFlat; domeFlat.color.copy(scene.fog.color); scene.background.copy(scene.fog.color);
-  }
-  function set(time, w) { sky.setTime(time, true); base = { sun: sky.sun.intensity, hemi: sky.hemi.intensity, fog: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far }; wx = w; weather(); night = world.halo.visible ? Math.min(1, world.halo.material.opacity * 1.15) : 0; world.real.night(night); world.farPic?.userData.nightFx(night); world.real.tick(3, cam); world.water.tick(3, night); world.smoke.tick(3, F / 700); sky.sun.shadow.needsUpdate = true; }
-  const steps = (time, w) => [() => set(time, w), ...N.flatMap((i) => FACES.map((_, f) => () => shoot(i, f)))];
-  const visible = () => { snow.visible = wx === 'snow'; rain.visible = wx === 'rain'; };
+  const steps = (time, w) => [() => { src.begin?.(); src.set(time, w, PROBE[1].clone().add(AT)); wx = w; }, ...N.flatMap((i) => FACES.map((_, f) => () => shoot(i, f))), () => src.end?.()];
+  const visible = () => { const few = wx !== 'snow' && src.flurry; snow.visible = wx === 'snow' || (few && wx !== 'rain'); snow.geometry.setDrawRange(0, few ? 220 : Infinity); rain.visible = wx === 'rain'; }; // 겨울엔 맑아도 눈이 조금 흩날림(광장과 같게)
   return {
-    group, world, falls: [snow, rain], falling: visible, get shots() { return shots; }, get busy() { return queue.length > 0; },
+    group, falls: [snow, rain], falling: visible, get shots() { return shots; }, get busy() { return queue.length > 0; },
     // 처음: 준비가 끝날 때까지 기다렸다가 한 번에 (불러오는 화면 뒤에서)
-    async first(time, w) { await world.real.ready; set(time, w); const sk = scene.children.filter((o) => o.name === 'vill-sky'), vis = sk.map((o) => o.visible); sk.forEach((o) => { o.visible = true; }); ren.clippingPlanes = clip; await ren.compileAsync(scene, cam); ren.clippingPlanes = []; sk.forEach((o, i) => { o.visible = vis[i]; }); for (const f of steps(time, w).slice(1)) { f(); await new Promise((r) => setTimeout(r)); } done(false); visible(); },
-    change(time, w, then) { queue = steps(time, w); next.forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); next = [null, null, null]; queue.push(() => { done(true); visible(); then?.(); }); },
+    async first(time, w) { await src.ready?.(cam); for (const f of steps(time, w)) { if (dead) return; f(); await new Promise((r) => setTimeout(r, 4)); } if (dead) return; done(false); visible(); },
+    change(time, w, then) { if (queue.length) src.end?.(); queue = steps(time, w); next.forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); next = [null, null, null]; queue.push(() => { done(true); visible(); then?.(); }); },
+    dispose() { if (dead) return; dead = true; if (queue.length || face) src.end?.(); queue = []; drop(); [...now, ...next].forEach((p) => { p?.c.dispose(); p?.d.dispose(); }); face?.depthTexture?.dispose(); face?.dispose(); for (const o of [snow, rain]) { o.geometry.dispose(); o.material.dispose(); } wins.forEach((m) => m.geometry.dispose()); mat.dispose(); lay.dispose(); quad.geometry.dispose(); group.removeFromParent(); },
     settle() { while (queue.length) queue.shift()(); fade = 1; U.k.value = 1; if (old) { drop(); bind(); } },
     tick(eye, t, dt, px) {
       if (queue.length && (turn = !turn)) queue.shift()(); /* 두 화면에 한 장면씩 = 바뀔 때 안 끊기게 */ if (fade < 1) { fade = Math.min(1, fade + dt / FADE); if (fade === 1) { drop(); bind(); } } U.k.value = fade * fade * (3 - 2 * fade); U.t.value = t; { const x = eye.position.x, c = (v) => Math.min(1, Math.max(0, v)); const v = c((x - 9.5) / 2) + c((x - 20.6) / 0.9); if (v !== at) { at = v; bind(); } } /* 자리 사이를 지날 때만 잠깐 겹침 */ ; wins[1].visible = eye.position.x > SIZE.split;

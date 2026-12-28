@@ -8,6 +8,7 @@ import { hidePaddle } from '../fishing/world.js';
 import { sitPose } from '../props/models.js';
 import { buildRoom, lightAt, SIZE, DOOR } from './room.js';
 import { makeOutside } from './outside.js';
+import { islandShot } from './islandShot.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), pick = (k, L, d) => (L.includes(Q.get(k)) ? Q.get(k) : d), shot = Q.get('shot') === '1'; if (shot) document.body.classList.add('shot');
 const cv = $('cv'), stage = $('stage'), ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: shot }), small = matchMedia('(pointer:coarse)').matches; let PR = shot ? devicePixelRatio : Math.min(devicePixelRatio, 1.5); ren.setPixelRatio(PR); ren.info.autoReset = false; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
@@ -86,7 +87,7 @@ async function warm() {
   cull.forEach((o) => { o.frustumCulled = true; }); out.falling();
 }
 ui(); setTimeout(async () => {
-  const t0 = performance.now(); room = buildRoom(SUNS); scene.add(room.root); crowd(); lightAt(st.time, st.time, 1, SUNS, st.wx); tint(); const t1 = performance.now(); $('load').textContent = '창밖 풍경을 찍는 중'; await new Promise((r) => setTimeout(r, 30));
-  out = makeOutside(ren, small); scene.add(out.group); await out.first(st.time, st.wx); await warm(); const t2 = performance.now(); // 처음 그릴 때 버벅이지 않게 준비를 모두 끝낸 뒤에 화면을 엶
+  const t0 = performance.now(); room = await buildRoom(SUNS); scene.add(room.root); crowd(); lightAt(st.time, st.time, 1, SUNS, st.wx); tint(); const t1 = performance.now(); $('load').textContent = '창밖 풍경을 찍는 중'; await new Promise((r) => setTimeout(r, 30));
+  out = makeOutside(ren, islandShot(ren), small); scene.add(out.group); await out.first(st.time, st.wx); await warm(); const t2 = performance.now(); // 처음 그릴 때 버벅이지 않게 준비를 모두 끝낸 뒤에 화면을 엶
   window.__study = { frame, fast() { out.settle(); k = 1; lightAt(st.time, st.time, 1, SUNS, st.wx); tint(); this.t += 50; frame(this.t); }, st, cam, room, out, walk, VIEWS, look, keys, ms: [t1 - t0, t2 - t1].map(Math.round) }; $('load').hidden = true; document.body.dataset.ready = '1'; if (!shot) requestAnimationFrame(frame);
 }, 30);

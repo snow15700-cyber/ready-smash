@@ -12,7 +12,9 @@ const HALF = Math.PI / 2;
 export const TABLES = [3.9, 8.1, 12.3, 16.5].map((x) => ({ x, z: -4.35, w: 1.5, l: 4.9 }));
 export const DOOR = { z: -8.6, w: 1.6, h: 2.6 };
 
-export function buildRoom(suns) {
+// 한 번에 지으면 1초 남짓 멈추므로, 빛 계산은 조금씩 나눠서 함 (엘리베이터가 끊기지 않게)
+export async function buildRoom(suns) {
+  let turnAt = performance.now(); const rest = async () => { if (performance.now() - turnAt < 7) return; await new Promise((r) => setTimeout(r)); turnAt = performance.now(); };
   let s = 41; const rnd = () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xfffffff) / 0x10000000; }, pick = (a) => a[Math.floor(rnd() * a.length)];
   const root = new THREE.Group(), boxes = [], lamps = [], halos = [[], []], books = [[], []], seats = [], rooms = [{ x0: 0, x1: SIZE.split, top: SIZE.top }, { x0: SIZE.split, x1: SIZE.end, top: SIZE.cafeTop }];
   const hide = (x0, y0, z0, x1, y1, z1) => boxes.push([x0, y0, z0, x1, y1, z1]);
@@ -120,9 +122,9 @@ export function buildRoom(suns) {
   string([21.1, 5.1, -0.35], [28, 5.35, -0.35], 0.5, 18); string([28, 5.35, -0.35], [34.9, 5.1, -0.35], 0.5, 18); string([21.15, 4.95, -0.4], [21.15, 4.3, -2.6], 0.3, 7); lamps.push({ p: [24.5, 4.7, -0.7], i: 0.5, r: 5, room: 1 }, { p: [31.5, 4.7, -0.7], i: 0.5, r: 5, room: 1 }); lamps.push({ p: [28.5, 3.9, -5.6], i: 2.6, r: 12, room: 1 }); /* 벽·천장에서 되비치는 빛 */ lamp(30.2, 3.3, -9.6, 1.4, 7, true, 1.4, 1); cafe.cyl(0.008, 0.008, 2.1, C.black, 30.2, 4.5, -9.6); cafe.put(new THREE.SphereGeometry(0.22, 20, 8, 0, 6.2832, 0, 1.35), C.shade, KIND.glow, 30.2, 3.3, -9.6);
 
   /* ── 빛 굽기 ── */
-  const sample = sampler({ boxes, lamps, rooms, suns }), mat = bakedMat(), make = (b) => { const m = new THREE.Mesh(bakeLight(b.merge(), sample), mat); m.frustumCulled = false; root.add(m); return m; };
-  const mMain = make(main), mSide = make(side), mCafe = make(cafe), mGlass = make(glassSide), o = []; void mMain;
-  for (const L of books) for (const b of L) { sample(b.p[0], b.p[1] + b.s[1] / 2, b.p[2], ...b.n, o, FEW); b.L = o.slice(0, 3); b.S = o.slice(3, 6); }
+  const sample = sampler({ boxes, lamps, rooms, suns }), mat = bakedMat(), make = async (b) => { await rest(); const m = new THREE.Mesh(await bakeLight(b.merge(), sample, rest), mat); m.frustumCulled = false; root.add(m); return m; };
+  const mMain = await make(main), mSide = await make(side), mCafe = await make(cafe), mGlass = await make(glassSide), o = []; void mMain;
+  let nth = 0; for (const L of books) for (const b of L) { if (!(++nth % 60)) await rest(); sample(b.p[0], b.p[1] + b.s[1] / 2, b.p[2], ...b.n, o, FEW); b.L = o.slice(0, 3); b.S = o.slice(3, 6); }
   const [bMain, bSide] = books.map((L) => { const m = booksMesh(L); root.add(m); return m; }); void bMain;
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 5.4).rotateY(HALF).translate(21, 2.75, -6.8), new THREE.MeshBasicMaterial({ color: '#fff3de', transparent: true, opacity: 0.045, depthWrite: false })); pane.renderOrder = 3; root.add(pane);
   const [h0, h1] = halos.map((L) => { const p = glowPoints(L); root.add(p); return p; });

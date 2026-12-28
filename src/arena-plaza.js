@@ -10,7 +10,7 @@ import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
 import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, HALL, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
-import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPAWN_YAW, SPOTS, TABLE_SPOTS, TIPS, MUSEUM, toWorld } from './campusLayout.js';
+import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPAWN_YAW, SPOTS, STUDY, TABLE_SPOTS, TIPS, MUSEUM, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { SHOP_D } from './campusShops.js';
@@ -186,6 +186,7 @@ export const PLAZA = {
     { id: 'clock', ...SPOTS.clock, box: [-1.4, 1.4, -1.4, 1.4, 11.5] }, // 쉬는 시간 안내
     { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
     { id: 'museum', ...MUSEUM, box: [-3.1, 4.9, -3, 3.3, 8.4], door: toWorld(MUSEUM, ...MUSEUM.front) }, // 🏛️ 역사관 → 문 앞으로 걸어가 들어가기 (src/games/museum/plazaMuseum.js)
+    { id: 'study', ...STUDY, box: [-3.4, 3.4, -0.2, 1.6, 5.4], door: toWorld(STUDY, ...STUDY.front) }, // 📖 본관 1층 유리 로비 → 독서실 (src/games/study/plazaStudy.js)
     { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
     { id: 'parking', ...PARKING, box: [-PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2, 9.5] }, // 🚗 주차장 → '09시까지 출근하세요' (src/games/commute/plazaCommute.js)
     SEASON_XMAS

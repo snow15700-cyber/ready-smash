@@ -11,6 +11,7 @@ const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.o
 function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
+import { studyLocal } from './games/study/rules.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
 import { SET_CATS, SET_ICONS, lookOf } from './outfitSets.js';
@@ -2350,6 +2351,7 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_museum_counts') { // 167 🏛️ 역사관 숫자: 결과가 난 경기 수 · 모두가 낚은 물고기 수(잡동사니 빼고)
     out = { status: 'ok', games: Object.values(db.matches || {}).filter((m) => !m.kim && Object.values(m.players || {}).some((y) => y.won != null)).length,
       fish: Object.values(db.players).reduce((s, q) => s + Object.entries(q.fishDex || {}).reduce((k, [id, e]) => k + (FR.CATCH[id]?.kind === 'fish' ? e.n || 0 : 0), 0), 0) };
+  } else if (fn.startsWith('pingpong_study_')) { out = studyLocal(fn, a, me(), now); // 175 📖 공부 시간 (games/study/rules.js, supabase/175와 같은 규칙)
   } else if (fn === 'pingpong_feedback') { // 166 📮 건의·버그 제보 (supabase/166과 같은 규칙: 로그인만, 2~500자, 같은 글 하루 1번, 하루 10개)
     const p = me(), tx = String(a.p_text || '').trim(), day = koreaDay(now);
     const mine = (db.feedbacks ||= []).filter((r) => r.from === p?.id && r.day === day);

@@ -47,6 +47,15 @@ const officePic = () => pic(168, 336, (c, w, h) => {
   c.fillStyle = '#8a5f3a'; c.fillRect(119, 166, 3, 22); c.fillStyle = '#fff3c8'; c.beginPath(); c.moveTo(109, 168); c.lineTo(132, 168); c.lineTo(127, 150); c.lineTo(114, 150); c.fill();
   const glow = c.createRadialGradient(120, 162, 4, 104, 150, 150); glow.addColorStop(0, 'rgba(255,255,232,.95)'); glow.addColorStop(0.2, 'rgba(255,244,200,.55)'); glow.addColorStop(1, 'rgba(255,236,180,0)'); c.fillStyle = glow; c.fillRect(0, 0, w, h);
 });
+// 문 너머: 본관 1층 로비 (나무 벽 · 쇠문 엘리베이터 · 층 불빛)
+const hallPic = () => pic(230, 336, (c, w, h) => {
+  const wall = c.createLinearGradient(0, 0, 0, h); wall.addColorStop(0, '#f6dcae'); wall.addColorStop(1, '#d9ac74'); c.fillStyle = wall; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#b98a5c'; c.beginPath(); c.moveTo(0, h); c.lineTo(0, 292); c.lineTo(30, 256); c.lineTo(200, 256); c.lineTo(w, 292); c.lineTo(w, h); c.fill(); c.fillStyle = 'rgba(255,232,186,.5)'; c.beginPath(); c.moveTo(82, 256); c.lineTo(148, 256); c.lineTo(178, h); c.lineTo(52, h); c.fill();
+  c.fillStyle = '#8a5f41'; c.beginPath(); c.moveTo(0, 0); c.lineTo(30, 36); c.lineTo(30, 256); c.lineTo(0, 292); c.fill(); c.beginPath(); c.moveTo(w, 0); c.lineTo(200, 36); c.lineTo(200, 256); c.lineTo(w, 292); c.fill(); c.fillStyle = '#9c6f4c'; c.fillRect(30, 36, 170, 220); c.fillStyle = 'rgba(60,34,20,.22)'; for (let x = 38; x < 200; x += 9) c.fillRect(x, 36, 1.5, 220);
+  c.fillStyle = '#c49a56'; c.fillRect(70, 96, 90, 160); c.fillStyle = '#d5cbbb'; c.fillRect(74, 100, 82, 156); const s = c.createLinearGradient(74, 0, 156, 0); s.addColorStop(0, 'rgba(90,76,66,.35)'); s.addColorStop(0.5, 'rgba(255,255,255,.35)'); s.addColorStop(1, 'rgba(90,76,66,.35)'); c.fillStyle = s; c.fillRect(74, 100, 82, 156); c.fillStyle = '#5b4a40'; c.fillRect(114, 100, 2, 156);
+  c.fillStyle = '#1c1512'; c.fillRect(97, 76, 36, 14); c.fillStyle = '#ffca78'; c.font = '700 13px sans-serif'; c.textAlign = 'center'; c.fillText('1', 115, 88); c.fillStyle = '#efe3cd'; c.beginPath(); c.arc(171, 178, 3.4, 0, 7); c.fill();
+  const g = c.createRadialGradient(115, 40, 4, 115, 90, 210); g.addColorStop(0, 'rgba(255,248,222,.95)'); g.addColorStop(0.25, 'rgba(255,236,190,.42)'); g.addColorStop(1, 'rgba(255,226,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+});
 const spillPic = () => pic(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 
 /* 문 한 벌. in = 가게 안쪽 유리문(store.js와 같은 크기·색) · out = 가게 바깥 민트 문(shops.js furnShop과 같은 크기·색) */
@@ -66,6 +75,10 @@ const SPEC = {
   muse: { outside: true, step: 0.42, edge: 1.0, w: 0.79, h: 1.84, y: 0.42, z: 0.32, wall: 0.255, max: 1.7, pic: homePic, spill: 0xffd48a, spillY: 0.06,
     leaf: (s) => [box(0.78, 1.84, 0.06, 0xcf5626, -s * 0.39, 0.92, 0), box(0.12, 1.84, 0.03, 0xe56a35, -s * 0.07, 0.92, 0.035), box(0.12, 1.84, 0.03, 0xe56a35, -s * 0.71, 0.92, 0.035), ...[[0.09, 0.18], [0.8, 0.13], [1.75, 0.17]].map(([y, h]) => box(0.78, h, 0.03, 0xe56a35, -s * 0.39, y, 0.035)), box(0.03, 0.82, 0.02, 0xe56a35, -s * 0.39, 1.26, 0.05), box(0.05, 0.3, 0.06, 0xd9b46a, -s * 0.69, 0.88, 0.075)], pane: [0.54, 0.82, 1.26], glass: 0xffd58c, clear: 0.9,
     jamb: () => [box(0.14, 1.98, 0.22, 0xe56a35, -0.87, 1.36, 0.17), box(0.14, 1.98, 0.22, 0xe56a35, 0.87, 1.36, 0.17), box(1.88, 0.14, 0.22, 0xe56a35, 0, 2.36, 0.17)] },
+  // 📖 본관 1층 유리 로비의 미닫이문 두 짝 (campusBuilding.js core) → 엘리베이터 → 독서실 (games/study/plazaStudy.js)
+  hall: { outside: true, slide: 0.7, step: 0.18, edge: 1.0, w: 0.73, h: 2.12, y: 0.18, z: 0.31, wall: 0.265, max: 0, pic: hallPic, spill: 0xffd48a, spillY: 0.04,
+    leaf: (s) => [[0.06, 2.12, 0.03, 1.06], [0.06, 2.12, 0.69, 1.06], [0.72, 0.07, 0.36, 2.085], [0.72, 0.12, 0.36, 0.06]].map(([w, h, x, y]) => box(w, h, 0.05, 0xc9cfd2, -s * x, y, 0)).concat(box(0.03, 0.5, 0.06, 0x4a4f55, -s * 0.62, 1.05, 0.03)), pane: [0.6, 1.93, 1.08], glass: 0xcfe9ec, clear: 0.3,
+    jamb: () => [box(1.62, 0.16, 0.2, 0x2a2d31, 0, 2.39, 0.28)] },
   isleReal: { outside: true, sides: [1], w: 0.445, h: 2.12, y: 0, z: 0.18, wall: 0.14, max: 1.75, pic: officePic, spill: 0xffd48a, spillY: -0.26, toon: true, // 섬 부동산 (homeBuild.js wall의 문)
     leaf: () => [box(0.89, 2.12, 0.07, 0x8fbcd8, -0.445, 1.06, 0), box(0.59, 0.62, 0.02, 0x86b2ce, -0.445, 0.55, 0.045), box(0.59, 0.62, 0.02, 0x86b2ce, -0.445, 1.45, 0.045), box(0.09, 0.09, 0.09, 0xf2c14e, -0.76, 1, 0.07)] },
   isleFurn: { outside: true, bell: true, w: 0.6, h: 2.15, y: 0, z: 0.14, wall: 0.1, max: 1.7, pic: shopPic, spill: 0xffd48a, spillY: -0.14, toon: true, // 섬 가구점 유리 문 두 짝 (plazaBuildings.js)
@@ -88,7 +101,7 @@ export function makeDoor(kind, opt) {
   return {
     g, back, S,
     fade(k) { for (const [m, a] of mats) m.opacity = a * k; }, // 문짝만 흐리게 (앞벽이 투명할 때 톡 나타나고 사라지지 않게)
-    set(k) { for (const [h, s] of leaves) h.rotation.y = s * S.max * k; spill.material.opacity = 0.5 * clamp(k, 0, 1); }, // k = 0 닫힘 ~ 1 활짝 (바깥쪽으로 열림)
+    set(k) { for (const [h, s] of leaves) { h.rotation.y = s * S.max * k; if (S.slide) h.position.x = s * (S.w + S.slide * clamp(k, 0, 1)); } spill.material.opacity = 0.5 * clamp(k, 0, 1); }, // k = 0 닫힘 ~ 1 활짝 (바깥쪽으로 열림)
     dispose() { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }
