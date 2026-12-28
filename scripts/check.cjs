@@ -9,18 +9,24 @@
 //                   광장 탁구대 1대1(서기→준비→경기→한 판 더, 탭 두 개)·관전, 배경 9종, 시안 페이지를 돌려 보고 오류가 없는지
 //
 // 옵션: --no-sql (DB 점검 건너뛰기) --no-browser (화면 점검 건너뛰기)
+//       --part=sql|screen1|screen2 (나눠 돌리기 — GitHub는 세 묶음을 컴퓨터 세 대에서 동시에. 안 쓰면 전부 차례로)
 //       --only=글자 (이름에 그 글자가 있는 화면 점검만 — 첫 화면은 늘 엶. 고치는 동안 그 점검만 빨리 다시 돌릴 때)
 // DB: 환경 변수 CHECK_PG(예: postgres://postgres:postgres@localhost:5432)가 있으면 그것, 없으면 이 PC의 PostgreSQL(su postgres).
 //     둘 다 없으면 2번은 건너뛰고 3번은 SQL 파일을 직접 읽어서 비교한다.
 // 화면 점검은 진짜 Supabase를 절대 쓰지 않는다(VITE_SUPABASE_URL을 비워서 로컬 가짜 서버·탭끼리 연결로만).
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const args = new Set(process.argv.slice(2));
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
-const PORT = 5197;
+// 점검 묶음: 점검마다 step(이름, 묶음, 할 일)로 어느 묶음인지 꼭 적는다. 'screen'은 두 화면 묶음 모두(첫 화면 = 뒤 점검의 준비)
+const PARTS = ['sql', 'screen1', 'screen2'];
+const PART = process.argv.find((a) => a.startsWith('--part='))?.slice(7);
+if (PART != null && !PARTS.includes(PART)) { console.error(`--part는 ${PARTS.join('·')} 중 하나여야 해요: ${PART}`); process.exit(1); }
+const PORT = PART === 'screen2' ? 5198 : 5197; // 한 PC에서 두 묶음을 같이 돌려도 안 겹치게
 const results = [];
 let failed = 0;
 
@@ -28,7 +34,9 @@ const say = (s) => process.stdout.write(s + '\n');
 // 🧪 '탭 두 개' 점검 2개(광장·1대1)는 GitHub 점검 PC(그래픽 카드 없음·CPU 4개)에서 너무 느려 거의 매번 시간 초과(게임 고장 아님, 12/10 사용자 결정 A안)
 //   → GitHub(CI)에서는 건너뛰고 Claude가 로컬에서 돌려 확인. GitHub에서도 돌리려면 환경 변수 CHECK_TABS=1
 const SKIP_TABS = !!process.env.CI && !process.env.CHECK_TABS;
-async function step(name, fn) {
+async function step(name, part, fn) {
+  if (part !== 'screen' && !PARTS.includes(part)) throw new Error(`점검 '${name}'의 묶음이 이상해요: ${part}`); // 묶음을 잘못 적어 GitHub에서 조용히 빠지는 일 막기
+  if (PART && PART !== part && !(part === 'screen' && PART.startsWith('screen'))) return;
   if (ONLY && !name.includes(ONLY) && !/첫 화면/.test(name)) return;
   const t0 = Date.now();
   try {
@@ -57,6 +65,50 @@ function build() {
 /* ───────── 2. 서버 SQL ───────── */
 const SQL_FILES = fs.readdirSync(path.join(ROOT, 'supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)); // 숫자 순(100이 11보다 뒤)
 let psql = null; // (db, sql) => 출력 (실패하면 throw)
+// 연결을 켜 둔 채 계속 쓰는 psql: 점검 한 번에 5,600번쯤 부르는데 매번 새로 켜면 켜고 끄는 데만 2분 가까이 들었다 (12/28)
+//  부를 때마다 앞에서 바꾼 것(역할·설정·임시 표·안 끝난 트랜잭션)을 지워 '새 연결'과 똑같이 시작하고, 오류가 나면 연결을 버리고 다음에 새로 켠다.
+//  명령은 파일(\i)로, 답은 이름 붙은 통로(FIFO)로 주고받아 지금처럼 차례대로(동기) 돈다
+function keepPsql(cmdOf) { // cmdOf(db) => 셸 명령 (psql …)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smash-check-')); fs.chmodSync(dir, 0o755); // postgres 사용자도 읽게
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  const live = new Map(), buf = Buffer.alloc(1 << 16);
+  let seq = 0;
+  const open = (db) => {
+    const id = ++seq, f = (x) => path.join(dir, `${id}.${x}`);
+    const mk = spawnSync('mkfifo', [f('in'), f('out')], { encoding: 'utf8' });
+    if (mk.status !== 0) throw new Error('mkfifo 실패: ' + mk.stderr);
+    spawn('sh', ['-c', `${cmdOf(db)} <'${f('in')}' >'${f('out')}' 2>'${f('err')}'`], { stdio: 'ignore' }).unref();
+    const s = { in: fs.openSync(f('in'), 'w'), out: fs.openSync(f('out'), 'r'), err: f('err'), sql: f('sql') };
+    live.set(db, s);
+    return s;
+  };
+  const read = (s, mark) => { // mark가 나올 때까지(없으면 psql이 끝날 때까지) 읽기
+    const got = []; let tail = '';
+    for (;;) {
+      const n = fs.readSync(s.out, buf, 0, buf.length, null);
+      if (!n) return { done: false, text: Buffer.concat(got).toString('utf8') };
+      got.push(Buffer.from(buf.subarray(0, n)));
+      tail = (tail + buf.toString('latin1', 0, n)).slice(-mark.length - 2);
+      if (mark && tail.endsWith(mark + '\n')) return { done: true, text: Buffer.concat(got).toString('utf8').slice(0, -mark.length - 1) };
+    }
+  };
+  const close = (db) => { const s = live.get(db); if (!s) return; live.delete(db); fs.closeSync(s.in); try { read(s, ''); } finally { fs.closeSync(s.out); } };
+  return (db, sql) => {
+    if (db === 'postgres') for (const k of [...live.keys()]) close(k); // DB를 만들고 지우려면 그 DB에 붙은 연결이 없어야 함
+    const s = live.get(db) || open(db), mark = `__smash_end_${++seq}__`; // 영문만(글자 수 = 바이트 수)
+    const from = fs.existsSync(s.err) ? fs.statSync(s.err).size : 0;
+    fs.writeFileSync(s.sql, sql);
+    let r;
+    try {
+      fs.writeSync(s.in, `rollback;\ndiscard all;\n\\i '${s.sql}'\n\\echo ${mark}\n`);
+      r = read(s, mark);
+    } catch (e) { if (e.code !== 'EPIPE') throw e; r = { done: false }; }
+    if (r.done) return r.text.trim();
+    close(db); // ON_ERROR_STOP: 오류가 나면 psql이 스스로 끝난다
+    const err = fs.readFileSync(s.err).subarray(from).toString('utf8');
+    throw new Error(err.split('\n').filter((l) => !/NOTICE|no transaction in progress/.test(l)).join('\n').trim().slice(0, 1500) || 'psql 실패');
+  };
+}
 function findPostgres() {
   const run = (cmd, argv, input) => {
     const r = spawnSync(cmd, argv, { input, encoding: 'utf8' });
@@ -64,21 +116,17 @@ function findPostgres() {
     return r.stdout.trim();
   };
   const base = process.env.CHECK_PG;
-  if (base) return (db, sql) => run('psql', [`${base.replace(/\/+$/, '')}/${db}`, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], sql);
+  if (base) return keepPsql((db) => `exec psql '${base.replace(/\/+$/, '')}/${db}' -X -q -At -v ON_ERROR_STOP=1`);
   if (spawnSync('which', ['psql']).status !== 0 || process.getuid?.() !== 0) return null;
-  const local = (db, sql) => run('su', ['postgres', '-c', `psql -d ${db} -X -q -At -v ON_ERROR_STOP=1`], sql);
-  try { local('postgres', 'select 1'); return local; } catch { /* 꺼져 있으면 켜 본다 */ }
+  const local = (db, sql) => run('su', ['postgres', '-c', `psql -d ${db} -X -q -At -v ON_ERROR_STOP=1`], sql); // 켜져 있는지 볼 때만
+  const keep = () => keepPsql((db) => `exec su postgres -c 'psql -d ${db} -X -q -At -v ON_ERROR_STOP=1'`);
+  try { local('postgres', 'select 1'); return keep(); } catch { /* 꺼져 있으면 켜 본다 */ }
   spawnSync('service', ['postgresql', 'start'], { stdio: 'ignore' });
-  for (let i = 0; i < 10; i++) { try { local('postgres', 'select 1'); return local; } catch { spawnSync('sleep', ['1']); } }
+  for (let i = 0; i < 10; i++) { try { local('postgres', 'select 1'); return keep(); } catch { spawnSync('sleep', ['1']); } }
   return null;
 }
-const DB = 'smash_check';
-async function sqlCheck() {
-  if (args.has('--no-sql')) return 'skip';
-  // P-06: 옛 SQL 파일 머리 '현행 아님 → NN번' 표시가 최신인지 (새 SQL 만든 뒤 node scripts/sql-superseded.cjs)
-  { const r = spawnSync('node', [path.join(ROOT, 'scripts', 'sql-superseded.cjs'), '--check'], { encoding: 'utf8' }); must(r.status === 0, (r.stderr || r.stdout).trim()); }
-  psql = findPostgres();
-  if (!psql) { say('   (PostgreSQL이 없어 DB 점검은 건너뛰고, 목록 맞추기는 SQL 파일을 직접 읽어요)'); return 'skip'; }
+const DB = PART === 'screen2' ? 'smash_check_lists' : 'smash_check';
+function makeDb() {
   psql('postgres', `drop database if exists ${DB};`);
   psql('postgres', `create database ${DB};`);
   // Supabase 흉내: extensions 스키마(pgcrypto), anon·authenticated 역할
@@ -88,6 +136,14 @@ async function sqlCheck() {
       if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
     end $$;
     grant usage on schema public, extensions to anon, authenticated;`);
+}
+async function sqlCheck() {
+  if (args.has('--no-sql')) return 'skip';
+  // P-06: 옛 SQL 파일 머리 '현행 아님 → NN번' 표시가 최신인지 (새 SQL 만든 뒤 node scripts/sql-superseded.cjs)
+  { const r = spawnSync('node', [path.join(ROOT, 'scripts', 'sql-superseded.cjs'), '--check'], { encoding: 'utf8' }); must(r.status === 0, (r.stderr || r.stdout).trim()); }
+  psql = findPostgres();
+  if (!psql) { say('   (PostgreSQL이 없어 DB 점검은 건너뛰고, 목록 맞추기는 SQL 파일을 직접 읽어요)'); return 'skip'; }
+  makeDb();
   for (const round of [1, 2]) for (const f of SQL_FILES) {
     try { psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8')); }
     catch (e) { throw new Error(`${f} (${round}번째 실행)에서 오류:\n${e.message}`); }
@@ -2504,11 +2560,11 @@ async function startVite() {
 }
 
 async function browserChecks() {
-  if (args.has('--no-browser')) { await step('화면 점검', () => 'skip'); return; }
+  if (args.has('--no-browser')) { await step('화면 점검', 'screen', () => 'skip'); return; }
   let chromium;
-  try { ({ chromium } = require('playwright')); } catch { await step('화면 점검', () => { throw new Error('playwright가 없어요 (npm i --no-save playwright 후 npx playwright install chromium)'); }); return; }
+  try { ({ chromium } = require('playwright')); } catch { await step('화면 점검', 'screen', () => { throw new Error('playwright가 없어요 (npm i --no-save playwright 후 npx playwright install chromium)'); }); return; }
   let vite;
-  try { vite = await startVite(); } catch (e) { await step('화면 점검', () => { throw e; }); return; }
+  try { vite = await startVite(); } catch (e) { await step('화면 점검', 'screen', () => { throw e; }); return; }
   // GPU 없는 컴퓨터(GitHub 점검 서버)에서도 WebGL이 되게 소프트웨어 그리기
   // 뒤 탭 절전 끄기 3개 (CLAUDE.md 테스트 요령): 탭 여럿이 서로 신호를 주고받는 점검(광장·1대1)에서 GitHub 브라우저가 뒤 탭을 재워
   // 한 탭만 다른 탭 신호를 못 듣는 일이 있었음 (12/10)
@@ -2528,7 +2584,7 @@ async function browserChecks() {
     watch(page, '게임', errs);
     const flush = () => { const e = [...new Set(errs.splice(0))]; must(!e.length, '브라우저 오류:\n' + e.slice(0, 6).join('\n')); };
 
-    await step('화면: 첫 화면 열기', async () => {
+    await step('화면: 첫 화면 열기', 'screen', async () => {
       const t0 = Date.now();
       await page.goto(URL + '/?debug=1&intro=0'); // 86: window.__smash는 ?debug일 때만 노출
       await waitFor(page, () => window.__smash?.world, null, 60000, '게임 준비');
@@ -2543,7 +2599,12 @@ async function browserChecks() {
     });
 
     // 1. 화면 목록 ↔ 서버 목록
-    await step('목록 맞추기: 아이템·업적 (화면 ↔ 서버)', async () => {
+    await step('목록 맞추기: 아이템·업적 (화면 ↔ 서버)', 'screen2', async () => {
+      if (PART === 'screen2' && !args.has('--no-sql') && (psql = findPostgres())) { // 나눠 돌릴 때: 서버 SQL 점검은 다른 컴퓨터에서 도니 여기서 목록용 DB를 만든다
+        makeDb();
+        for (const f of SQL_FILES) psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8'));
+      }
+      must(psql || !process.env.CHECK_PG || args.has('--no-sql'), 'CHECK_PG가 있는데 DB를 못 열었어요');
       const { items, achs, from } = sqlLists();
       const web = await page.evaluate(async () => {
         const I = await import('/src/items.js');
@@ -2577,7 +2638,7 @@ async function browserChecks() {
     });
 
     // 휴대폰(?mobile=1)과 쉬는 시간 알림(?clock=시각): 113(12/14) 쉬는 시간 +50% 폐기 → 쉬는 시간이어도 띠가 안 뜸
-    await step('화면: 휴대폰 로비 · 쉬는 시간 알림', async () => {
+    await step('화면: 휴대폰 로비 · 쉬는 시간 알림', 'screen1', async () => {
       await page.evaluate(() => { window.__smashPause = true; }); // 앞 탭은 쉬게 — 느린 PC에서 두 탭이 같이 광장을 그리느라 로그인 화면이 60초를 넘겼음 (12/23)
       const p = await ctx.newPage();
       watch(p, '휴대폰', errs);
@@ -2616,7 +2677,7 @@ async function browserChecks() {
 
     // (12/13 사용자 요청) '손님으로 들어가서 혼자 하기 (김제빵 탁구대)' 화면 점검은 뺐다 — 느린 GitHub 점검 컴퓨터에서 걸어가는 시간이 20초를 넘겨 계속 빨간불(로컬에선 4초에 시작됨)
 
-    await step('화면: 로그인(가짜 서버) → 꾸미기·랭킹', async () => {
+    await step('화면: 로그인(가짜 서버) → 꾸미기·랭킹', 'screen1', async () => {
       await page.evaluate(() => document.querySelector('#btn-me-menu')?.click());
       await page.evaluate(() => document.querySelector('#btn-logout')?.click());
       await waitFor(page, () => !document.querySelector('#login').classList.contains('hidden'), null, 10000, '로그인 화면');
@@ -2651,7 +2712,7 @@ async function browserChecks() {
     });
 
     // 화면 파일(src/ui/)마다 버튼이 제대로 연결됐는지: 뽑기·장착·칭호, 업데이트·치는 방법 창, PIN 바꾸기, 랭킹 탭
-    await step('화면: 뽑기·장착·칭호·알림 창·PIN 화면', async () => {
+    await step('화면: 뽑기·장착·칭호·알림 창·PIN 화면', 'screen1', async () => {
       const vis = (sel) => page.evaluate((s) => !document.querySelector(s).classList.contains('hidden'), sel);
       const click = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
       await click('#btn-updates');
@@ -2714,7 +2775,7 @@ async function browserChecks() {
     });
 
     // 광장 로비 (docs/dev/plaza.md ①·③): 들어가면 광장, 탭 두 개가 서로 보임, 걷기(클릭 한 번 = 정보 한 번), 정해진 채팅, 가게 → 화면, 김제빵 도전 중, 40명 제한
-    await step('화면: 광장 (탭 두 개) 걷기·채팅·가게', async () => {
+    await step('화면: 광장 (탭 두 개) 걷기·채팅·가게', 'screen1', async () => {
       if (SKIP_TABS) { say('   (GitHub에서는 건너뜀 — 로컬에서 확인, safety.md 화면 점검 상태)'); return 'skip'; }
       await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 앞 단계 탭은 쉬게 (광장 20장이 무거워져 헤드리스에서 다른 탭이 멈춤)
       const opened = [];
@@ -2993,7 +3054,7 @@ async function browserChecks() {
 
     // 광장 탁구대 (docs/dev/plaza.md ②): 자리에 서기 → 준비 → VS 소개 → 경기(광장 채널에서 빠짐) → 관전 → 끝나면 광장 + '한 판 더' → 다시 시작
     // 같은 칸 다툼(먼저 선 사람), 자리 비움(1분)도
-    await step('화면: 광장 탁구대 1대1 (탭 두 개) 서기 → 준비 → 경기 → 한 판 더 · 경기장 거품 관전', async () => {
+    await step('화면: 광장 탁구대 1대1 (탭 두 개) 서기 → 준비 → 경기 → 한 판 더 · 경기장 거품 관전', 'screen1', async () => {
       if (SKIP_TABS) { say('   (GitHub에서는 건너뜀 — 로컬에서 확인, safety.md 화면 점검 상태)'); return 'skip'; }
       await page.evaluate(() => { window.__smashPause = false; }); // 이 단계는 앞 단계 탭이 방장
       const guest = await ctx.newPage();
@@ -3120,7 +3181,7 @@ async function browserChecks() {
       return '서기·같은 칸 다툼·준비·WebRTC 직접 연결·경기 중 광장에서 빠짐·경기장 거품 관전·응원·관중석에 앉기·한 판 더·자리 비움';
     });
 
-    await step('화면: 탁구대 19종 짓기·바꾸기 (튀기·득점 연출)', async () => {
+    await step('화면: 탁구대 19종 짓기·바꾸기 (튀기·득점 연출)', 'screen2', async () => {
       await page.evaluate(() => { window.__smashPause = false; });
       const r = await page.evaluate(async () => {
         const w = window.__smash.world, out = [];
@@ -3148,7 +3209,7 @@ async function browserChecks() {
       return `${r.out.length}종`;
     });
 
-    await step('화면: 배경 9종 짓기·바꾸기', async () => {
+    await step('화면: 배경 9종 짓기·바꾸기', 'screen2', async () => {
       const r = await page.evaluate(async () => {
         const w = window.__smash.world, out = [];
         const orig = w.setArena; let want = 'gym';
@@ -3175,7 +3236,7 @@ async function browserChecks() {
 
     await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 시안 페이지를 여는 동안 앞 탭은 쉬게 (헤드리스는 그래픽 카드 없이 그려서 광장 탭이 다른 탭을 느리게 함)
     for (const [file, ready] of [['outfits.html', '몸 꾸미기 시안'], ['fishing.html', '낚시 손맛 시안']]) {
-      await step(`화면: ${ready} 페이지 (${file})`, async () => {
+      await step(`화면: ${ready} 페이지 (${file})`, 'screen2', async () => {
         const p = await ctx.newPage();
         watch(p, file, errs);
         await p.goto(`${URL}/${file}`, { timeout: LOAD }); // 시안 페이지는 3D 모형을 많이 지어서 느린 PC(CI)에선 오래 걸린다
@@ -3244,9 +3305,9 @@ async function browserChecks() {
 
 (async () => {
   say('🏓 자동 점검 시작\n');
-  await step('빌드', build);
-  await step('서버 SQL (빈 DB에 두 번 실행 + anon으로 기능 확인)', sqlCheck);
-  await step('서버 함수: /api/turn 서울 중계 출입증 (설정 없으면 503 → 게임은 중계 없이)', async () => {
+  await step('빌드', 'sql', build);
+  await step('서버 SQL (빈 DB에 두 번 실행 + anon으로 기능 확인)', 'sql', sqlCheck);
+  await step('서버 함수: /api/turn 서울 중계 출입증 (설정 없으면 503 → 게임은 중계 없이)', 'sql', async () => {
     const { default: h } = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, '..', 'api', 'turn.js')).href);
     const saved = [process.env.CF_TURN_KEY_ID, process.env.CF_TURN_API_TOKEN];
     delete process.env.CF_TURN_KEY_ID; delete process.env.CF_TURN_API_TOKEN;
@@ -3255,7 +3316,7 @@ async function browserChecks() {
     must(res.code === 503 && res.body?.error === 'not_configured', '설정이 없을 때 503이 아니에요: ' + JSON.stringify(res));
     return '설정 없음 → 503';
   });
-  await browserChecks();
+  if (PART !== 'sql') await browserChecks();
   if (psql) try { psql('postgres', `drop database if exists ${DB};`); } catch { /* 정리 실패는 무시 */ }
   say(`\n${failed ? `❌ ${failed}개 실패` : '✅ 모두 통과'} (${results.filter((r) => r[0] === '✓').length}개 통과, ${results.filter((r) => r[0] === '–').length}개 건너뜀)`);
   process.exit(failed ? 1 : 0);
