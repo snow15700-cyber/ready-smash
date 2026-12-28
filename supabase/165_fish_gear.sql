@@ -1,4 +1,5 @@
 -- 165 🎣 낚시 아이템(낚싯대 10 · 찌 8) 해금 + 구매 (docs/dev/fishing/items.md 5·7장, 12/26 사용자 확정)
+-- ⚠️ 현행 아님(P-06): pingpong_gacha → 174번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 131·158 뒤.
 --  · 낚시 아이템은 뽑기에 안 나옴(pool 'fish'). 해금 조건을 채우면 '살 수 있게' 되고, 코인이나 조각으로 삼 (값은 등급대로 — 다른 아이템과 같음)
 --  · 해금 조건 = 표 pingpong_gear_unlock: fish(낚은 물고기 누적) · combo(한 마리 줄다리기 Perfect 연속) · home3(대어잡이 3막 귀항 번) · ach(업적)
