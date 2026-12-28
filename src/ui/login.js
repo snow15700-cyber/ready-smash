@@ -13,9 +13,10 @@ import { CM_COURSE_NAME } from '../games/commute/rules.js';
 import { iconize } from '../emojiIcons.js';
 import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
-import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 import { newsCard, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
-import { news3Card, news3Auto, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
+import { cmLinkDue, openCmLink } from './cmLink.js';
+import { createUpdWin, updWinTop } from './updWin.js'; // 업데이트 내역 창 모양 (design.md 5장)
+import { news3Card, news3Auto, news3Unseen, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
 import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -180,98 +181,51 @@ export function updSeen(latest = updMod?.LATEST_UPDATE) {
     return localStorage.getItem(UPD_KEY) === latest;
   } catch { return true; }
 }
-export function refreshUpdDot() {
-  loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE)); }).catch(() => {});
+export function refreshUpdDot() { // 안 본 업데이트 글이 있거나 대단장을 다 안 봄
+  loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE) && (FRESH || !news3Unseen())); }).catch(() => {});
 }
-// 📦 맨 위 이사 카드 (commute.md 7장 ③): 옛 09시로 가서(같은 탭) '코인과 데이터 싸들고 이사하기' · 주차장 바로 가기
-//  · ?smash=<이 주소> → 옛 사이트가 이사 링크를 이 주소로 보냄(옛 사이트 move-out.js가 탁구 주소인지 확인) — test 미리보기에서도 돌아옴
-const UNTIL09_OLD = 'https://until09-5zhx.vercel.app/';
-const MOVE_CARD = `
-  <section class="upd-move">
-    <b>📦 옛 '09시까지 출근하세요' 데이터 옮기기</b>
-    <p>09시 게임이 광장 🚗 주차장으로 이사 왔어요! 옛 09시에서 모은 <b>크레딧(→ 탁구 코인)·차·반려동물·기록</b>을 탁구 계정으로 옮길 수 있어요.</p>
-    <p class="upd-move-how">옛 09시에 들어가서 <b>'📦 코인과 데이터 싸들고 이사하기'</b>를 누르면 이 광장으로 돌아와요.</p>
-    <div class="upd-move-btns">
-      <button type="button" data-cm="old">📦 옛 09시에서 이사하기</button>
-      <button type="button" data-cm="park">🚗 주차장 바로 가기</button>
-    </div>
-  </section>`;
+// 🚗 09시 계정 연동 카드: 누르면 연동 창(ui/cmLink.js). 아직 안 한 사람에겐 빨간 점 (commute/move.md 8장)
+const MOVE_CARD = '<button type="button" class="un-link" id="upd-link" data-cm="link"><span class="nm">09시 계정 연동</span></button>';
+const syncUpdDots = () => {
+  $('upd-news3')?.classList.toggle('dot', !FRESH && news3Unseen());
+  $('upd-link')?.classList.toggle('dot', cmLinkDue());
+};
+addEventListener('news3:seen', () => { refreshUpdDot(); syncUpdDots(); });
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(news3Card() + newsCard() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
-  <section class="upd-day${i === 0 ? ' open' : ''}">
-    <button type="button" class="upd-head" aria-expanded="${i === 0}"><span class="upd-date">${u.date}</span>${i === 0 ? '<span class="upd-new">NEW</span>' : ''}${u.tag ? `<span class="upd-tag">${u.tag}</span>` : ''}<span class="upd-arrow">▾</span></button>
-    <div class="upd-body">
-    <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
-    ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
-    </div>
-  </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
-}
-// 날짜별 접기·펴기 (12/13 사용자 요청, 09시 '업데이트 소식'처럼): 처음엔 맨 위(최신)만 펼침 · 하나를 펴면 나머지는 접힘 · 다시 누르면 접힘
-function toggleUpdDay(sec) {
-  const open = !sec.classList.contains('open');
-  for (const d of $('upd-list').querySelectorAll('.upd-day.open')) { d.classList.remove('open'); d.querySelector('.upd-head').setAttribute('aria-expanded', 'false'); }
-  if (open) { sec.classList.add('open'); sec.querySelector('.upd-head').setAttribute('aria-expanded', 'true'); sec.scrollIntoView({ block: 'nearest' }); }
-  syncUpdProg();
+  createUpdWin($('upd-list'), m.UPDATES, { links: news3Card() + MOVE_CARD, extra: (u) => (u.id === '2026-12-15' ? newsCard() : '') });
 }
 $('upd-list').addEventListener('click', (e) => {
   const nw = e.target.closest('[data-news]');
   if (nw) { playUI('click'); closeUpdates(); (nw.dataset.news === '3' ? openNews3 : openNews)(); return; } // ❄️ 대단장 다시 보기
-  const head = e.target.closest('.upd-head');
-  if (head) { playUI('click'); toggleUpdDay(head.parentElement); return; }
-  const b = e.target.closest('[data-cm]');
-  if (!b) return;
+  if (!e.target.closest('[data-cm]')) return;
   playUI('click');
-  if (b.dataset.cm === 'old') { location.href = UNTIL09_OLD + '?smash=' + encodeURIComponent(location.origin); return; }
-  closeUpdates();
-  if (plazaApi.walkNear) plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
+  closeUpdates(); openCmLink();
 });
-let updProgBar = null, updProgRaf = 0;
-function syncUpdProg() {
-  if (!updProgBar) return;
-  const box = $('upd-list');
-  const max = Math.max(0, box.scrollHeight - box.clientHeight);
-  updProgBar.style.transform = `scaleX(${max > 1 ? Math.min(1, Math.max(0, box.scrollTop / max)).toFixed(3) : 0})`;
-}
-function ensureUpdProg() {
-  if (updProgBar) return;
-  const box = $('upd-list');
-  const wrap = document.createElement('div');
-  wrap.className = 'upd-prog';
-  wrap.setAttribute('aria-hidden', 'true');
-  wrap.innerHTML = '<i></i>';
-  box.before(wrap);
-  updProgBar = wrap.firstElementChild;
-  box.addEventListener('scroll', () => {
-    if (updProgRaf) return;
-    updProgRaf = requestAnimationFrame(() => { updProgRaf = 0; syncUpdProg(); });
-  }, { passive: true });
-}
 $('btn-updates').addEventListener('click', async () => {
   playUI('click');
-  ensureUpdProg();
-  $('upd-list').scrollTop = 0;
-  syncUpdProg();
   $('updates').classList.remove('hidden');
-  $('upd-dot').classList.add('hidden');
   if (!updMod && !updRendered) $('upd-list').innerHTML = '<p class="note">불러오는 중…</p>';
   try {
     const m = await loadUpdates();
     renderUpdates(m);
-    syncUpdProg();
+    updWinTop();
     try { localStorage.setItem(UPD_KEY, m.LATEST_UPDATE); } catch { /* 무시 */ }
+    refreshUpdDot(); syncUpdDots();
   } catch {
     if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';
   }
 });
-// 🌅 접속하고 광장이 보이면 잠깐 뒤 새해 맞이 대단장 창 하나만 저절로, 하루 5번까지 (12/27 사용자 확정, 업데이트 창은 안 띄움) — plaza.js 매 프레임
+// 🌅 접속하면 잠깐 뒤 새해 맞이 대단장 창 하나만 저절로 — 8쪽을 다 볼 때까지 접속마다 (12/27 사용자 확정, 업데이트 창은 안 띄움)
+//  · 광장에서는 plaza.js가 매 프레임, 🏠 내 집·겨울 마을에서 시작하면 광장이 쉬므로 아래 0.4초 확인이 부름
 //  · 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
 export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 대단장 창 뒤에 뜨게 (ui/anniv.js)
 export function autoNews() {
   if (updAutoDone) return;
-  if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
+  const ok = document.body.classList.contains('home-on') ? !!addon('home')?.calm?.() : !$('lobby').classList.contains('hidden'); // 로그인한 뒤에만
+  if (!ok || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
   if (FRESH || moving) { updAutoDone = true; return; }
@@ -281,6 +235,7 @@ export function autoNews() {
   updAutoDone = true;
   news3Auto();
 }
+const homeNewsT = setInterval(() => { if (updAutoDone) clearInterval(homeNewsT); else if (document.body.classList.contains('home-on')) autoNews(); }, 400);
 const closeUpdates = () => $('updates').classList.add('hidden');
 $('btn-updates-close').addEventListener('click', () => { playUI('click'); closeUpdates(); });
 $('updates').addEventListener('click', (e) => { if (e.target === $('updates')) closeUpdates(); });
@@ -393,6 +348,23 @@ async function doGuest() {
   showLobby();
 }
 
+// 🏘️ 겨울 마을·집에서도 계정 메뉴를 씀 (12/28): PIN·복구 코드 창은 마을 화면 위에 띄우고, 로그인 화면은 광장으로 나간 뒤에
+const atHome = () => document.body.classList.contains('home-on');
+function closePin() {
+  const p = $('pin-change');
+  if (!p.classList.contains('over-home')) { showLobby(); return; }
+  p.classList.add('hidden'); p.classList.remove('over-home');
+}
+async function toPlaza() { // 광장에 있으면 true (못 나갔으면 false)
+  if ($('pin-change').classList.contains('over-home')) closePin();
+  if (atHome()) await addon('home')?.leave?.();
+  return !atHome();
+}
+async function sessionLost() { if (await toPlaza()) showLogin(SESSION_LOST_MSG); }
+addEventListener('keydown', (e) => { // 창 뒤의 마을이 글쇠(E·G·M·걷기)를 받지 않게
+  if ($('pin-change').classList.contains('over-home') && e.target?.tagName !== 'INPUT') e.stopImmediatePropagation();
+}, true);
+
 async function doChangePin() {
   if (busy) return;
   playUI('click');
@@ -404,8 +376,8 @@ async function doChangePin() {
   msg.textContent = '바꾸는 중…';
   const r = await changePin(a, old);
   busy = false;
-  if (r.status === 'ok') { showLobby(); hud.toast('PIN을 바꿨어요'); return; }
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'ok') { closePin(); hud.toast('PIN을 바꿨어요'); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   if (r.status === 'wrong_pin') { msg.textContent = '현재 PIN이 틀렸어요'; $('pin-old').value = ''; $('pin-old').focus(); return; }
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
@@ -421,6 +393,7 @@ $('btn-signup-cancel').addEventListener('click', () => { playUI('click'); showLo
 $('btn-guest').addEventListener('click', doGuest);
 $('btn-logout').addEventListener('click', async () => {
   playUI('click');
+  if (!(await toPlaza())) return;
   if (!account.guest) { await logout(); showLogin('로그아웃했어요'); }
   else showLogin();
 });
@@ -435,6 +408,7 @@ logoutAllBtn.addEventListener('click', async () => {
   playUI('click');
   $('me-menu').classList.add('hidden');
   if (!confirm('다른 휴대폰·컴퓨터에 켜져 있는 로그인까지 모두 풀려요. 이 기기도 로그아웃돼요. 할까요?')) return;
+  if (!(await toPlaza())) return;
   busy = true;
   const r = await logoutAll();
   busy = false;
@@ -454,7 +428,7 @@ $('btn-pin-go').addEventListener('click', doChangePin);
 $('pin-old').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new').focus(); });
 $('pin-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new2').focus(); });
 $('pin-new2').addEventListener('keydown', (e) => { if (e.key === 'Enter') doChangePin(); });
-$('btn-pin-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+$('btn-pin-cancel').addEventListener('click', () => { playUI('click'); closePin(); });
 
 /* ───────── 🔑 복구 코드 · PIN을 잊었어요 (서버 89·95, HANDOVER N-04·L-19, docs/dev/accounts.md 1-1) ───────── */
 // 복구 코드 칸: 영어·숫자만, 대문자, 4글자 뒤 '-' (붙여 넣어도 정리됨)
@@ -516,7 +490,7 @@ function pinPanel(which) {
   $('pin-panel').classList.toggle('hidden', which !== 'pin');
   $('rec-make').classList.toggle('hidden', which !== 'make');
   $('rec-show').classList.toggle('hidden', which !== 'show');
-  show('pin-change');
+  if (atHome()) { $('pin-change').classList.add('over-home'); $('pin-change').classList.remove('hidden'); } else show('pin-change');
 }
 
 // ⚙️ 메뉴 → 🔑 복구 코드: 현재 PIN 확인 뒤 만들기 / 새로 만들기
@@ -530,7 +504,7 @@ async function openRecMake() {
   pinPanel('make');
   $('rec-pin').focus();
   const r = await recoverInfo();
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   const has = r.status === 'ok' && r.has;
   $('btn-rec-go').textContent = has ? '새로 만들기' : '만들기';
   $('rec-make-sub').textContent = has
@@ -548,7 +522,7 @@ async function doRecMake() {
   busy = false;
   $('rec-pin').value = '';
   if (r.status === 'ok') { msg.textContent = ''; showRecCode(r.code, 'make'); return; }
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   if (r.status === 'wrong_pin') msg.textContent = `현재 PIN이 틀렸어요 (${r.left}번 더 틀리면 잠겨요)`;
   else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`;
   else msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
@@ -557,7 +531,7 @@ async function doRecMake() {
 $('btn-rec').addEventListener('click', openRecMake);
 $('btn-rec-go').addEventListener('click', doRecMake);
 $('rec-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') doRecMake(); });
-$('btn-rec-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+$('btn-rec-cancel').addEventListener('click', () => { playUI('click'); closePin(); });
 
 // 코드 보여 주기 — '적어 뒀어요'를 눌러야 확인 버튼이 켜짐. why: 'signup' | 'reset' | 'make'
 export function showRecCode(code, why = 'make') {
@@ -581,7 +555,7 @@ $('btn-rec-copy').addEventListener('click', async () => {
 $('btn-rec-done').addEventListener('click', () => {
   playUI('click');
   $('rec-code').textContent = ''; // 화면에 남겨 두지 않기
-  showLobby();
+  closePin();
   hud.toast('🔑 복구 코드를 잘 보관해 주세요', 2400);
 });
 

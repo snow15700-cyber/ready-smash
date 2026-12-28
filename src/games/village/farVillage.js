@@ -5,27 +5,27 @@ import * as THREE from 'three';
 import { dotTex } from '../../arena-kit.js';
 import { SEA_Y, ISLAND } from '../../campusLayout.js';
 import { farFog, farPicture } from './farPic.js';
-import { buildFarLights } from './farLights.js';
+import { FAR_EYE, FAR_PIC, buildFarLights } from './farLights.js';
 import { HOME_OPEN } from '../home/rules.js';
 
-const FAR = { x: -300, z: -8, w: 420 }; // 그림 자리·폭(m)
+const K = 0.7, FAR = { x: -300, z: -8, w: FAR_EYE.w * K }; // 그림 크기 배수 · 자리·폭(m)
 export const FAR_ON = HOME_OPEN && (typeof location === 'undefined' || new URLSearchParams(location.search).get('farvill') !== '0'); // 내 집이 닫혀 있으면(본 서비스) 마을도 안 보임
 export const FAR_ROAD = { z: 2.4, half: 2.1 }; // 섬 서쪽 끝 다리 입구 (울타리를 트는 자리, campusIsland.js)
 export const hidesHill = (x, z) => FAR_ON && x < -70 && z > -48; // 마을을 가리는 초록 언덕은 뺌
 
 const HAZE = 'clamp(0.34 + 0.4 * (200.0 - fogFar) / 100.0, 0.34, 0.74)';
-const SHORE = 0.2; // 그림에서 물가 높이(아래에서) → 광장 바다 끝에 맞춤
+const SHORE = 0.04; // 그림에서 물가 높이(아래에서) → 광장 바다 끝에 맞춤
 
 // 🚧 섬 쪽 차단기: farGate.set(0 내려짐 ~ 1 올라감) · night.value = 광장 밤 정도
 export const farGate = { bar: null, night: { value: 0 }, set(t) { if (this.bar) this.bar.rotation.x = 1.38 * t * t * (3 - 2 * t); } };
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const X0 = ISLAND.x0 + 0.5, X1 = FAR.x + 0.6;
 // 다리 가운데 선: 섬에서 t(0 섬 ~ 1 마을)만큼 간 곳의 [x, 길 높이, z, 폭 배수]
-const line = (t) => [X0 + (X1 - X0) * t, 0.03 - 2.2 * ss(t * 4) + 1.3 * ss((t - 0.55) / 0.45), FAR_ROAD.z + (FAR.z - FAR_ROAD.z) * ss(t), 1 + 1.9 * t];
+const line = (t) => [X0 + (X1 - X0) * t, 0.03 - 2.2 * ss(t * 4) + 1.3 * ss((t - 0.55) / 0.45), FAR_ROAD.z + (FAR.z - FAR_ROAD.z) * ss(t), 1 + 1.2 * t];
 export const farBridgeAt = (x) => line(Math.min(1, Math.max(0, (x - X0) / (X1 - X0))));
 
 export function buildFarVillage() {
-  const h = FAR.w / 5, night = farGate.night, o = farPicture('day', 'night', { w: FAR.w, h, night, haze: HAZE, shore: SHORE, ends: 0.22 });
+  const h = (FAR.w * FAR_PIC[1]) / FAR_PIC[0], night = farGate.night, o = farPicture('day', 'night', { w: FAR.w, h, night, haze: HAZE, shore: null, ends: 0 });
   o.name = 'farVillage'; o.rotation.y = Math.PI / 2; o.position.set(FAR.x, SEA_Y + h * (0.5 - SHORE), FAR.z);
   o.renderOrder = -7; o.userData.noBake = true; o.userData.nightFx = (k) => { night.value = k; };
   const li = buildFarLights(FAR.w, h, night, HAZE); if (li) { o.add(li); o.userData.tick = li.userData.tick; } // 🏠✨ 접속한 사람 집 불빛

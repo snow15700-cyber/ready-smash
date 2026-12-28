@@ -1,4 +1,5 @@
 -- 157 🚗 강화하시고, 출발! — 자동차 강화 업적 11개 (docs/dev/carup.md 5-5)
+-- ⚠️ 현행 아님(P-06): pingpong_carup_enhance → 171번 (고칠 땐 그 번호 파일을)
 --  · 업적 11개 (보상 ★20 / ★★50 / ★★★150코인, pingpong__ach_grant):
 --      cu_lv5 ★ 5강 · cu_lv8 ★★ 8강 · cu_lv11 ★★★ 11강 · cu_lv13 ★★★ 13강 · cu_try100 ★★ 강화 100번
 --      cu_streak5 ★★ 같은 차로 5번 연달아 성공 · cu_all5 ★★ 차 5대 모두 5강 이상 · cu_guard10 ★★ 보호권으로 10번 막기

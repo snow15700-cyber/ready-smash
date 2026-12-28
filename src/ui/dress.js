@@ -2,8 +2,9 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
+import { xmasLeftText } from '../xmas/ending.js';
 import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, curScreen, show } from './screen.js';
@@ -16,6 +17,7 @@ import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './o
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
 import { countUp, enableWheelX, flipList } from '../util.js';
 import { gearState } from '../games/fishing/gear.js';
+import { CARRY, myCarry, setMyCarry } from '../carry.js';
 import { gearHow, gearNow, myGear } from './gearText.js';
 
 // 뽑기 화면 = 가챠샵 3D (src/gachaShop.js). 꾸미기를 열 때 파일을 불러 두고, 뽑기 탭을 열면 장면을 미리 만들어 둠
@@ -153,6 +155,19 @@ async function freshGear() {
   if (curScreen === 'dress' && JSON.stringify(account.shop?.gear) !== was) renderDress();
 }
 
+// ✋ 평소 손에 드는 것 (carry.js): 옷장 탁구채·낚싯대 칸 맨 위. 이 기기에 저장, 광장·집·마을에서만 보임
+function renderCarry(on) {
+  const el = $('carry-row'); el.classList.toggle('hidden', !on); if (!on) return;
+  const now = myCarry() || 'paddle';
+  el.innerHTML = `<span>평소 손에</span>${Object.entries(CARRY).map(([k, n]) => `<button type="button" data-carry="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}">${n}</button>`).join('')}`;
+}
+$('carry-row').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-carry]'); if (!b) return;
+  playUI('click'); setMyCarry(b.dataset.carry); selId = null; renderDress();
+  setPreview({ look: myEquip() }); // 광장에 선 내 모습으로 바로 보이기
+  setMsg('광장·집·마을에서 이렇게 다녀요. 탁구를 칠 땐 늘 탁구채를 들어요', true);
+});
+
 let lastWallet = null;
 function setWalletNum(el, iconHtml, val, prev) {
   let numEl = el.querySelector('.val-num');
@@ -183,6 +198,7 @@ export function renderDress() {
   $('item-grid').classList.toggle('hidden', g || tt);
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
   renderOutfitSets(dressTab === 'closet');
+  renderCarry(!g && !tt && (closetCat === 'paddle' || closetCat === 'rod'));
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) { renderGacha(); setTimeout(() => { if (dressTab === 'gacha') loadGacha().catch(() => {}); }, 400); }
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
@@ -197,6 +213,9 @@ const GROUPS = {
   fish: { name: '낚시', icon: '🎣', cats: ['rod', 'bob'] }, // 해금 → 구매 (fishing/items.md 5장)
 };
 const groupOf = (cat) => Object.keys(GROUPS).find((g) => GROUPS[g].cats.includes(cat)) || 'pong';
+// 🎣 낚싯대·찌 칸: 0 가진 것 · 1 해금됐고 아직 안 산 것(지금 살 수 있음) · 2 잠긴 것(판매 중지 포함)
+const gearKind = (it) => (owns(it.id) ? 0 : !gearLocked(it) && !SALE_OFF.has(it.id) ? 1 : 2);
+const GEAR_SEP = ['가지고 있어요', '지금 살 수 있어요', '아직 잠겨 있어요'];
 const gearLocked = (it) => !!it.gear && !owns(it.id) && !gearState(it.gear, myGear()).open;
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
@@ -223,14 +242,14 @@ function renderChips() {
 function withXmasTop(list, card) {
   const x = list.filter((i) => i.pool === 'xmas');
   if (!x.length) return list.map(card).join('');
-  return '<li class="grid-sep xmas">🎄 크리스마스 한정</li>' + x.map(card).join('')
+  return `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('')
     + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas').map(card).join('');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 let lastGridKey = '';
 const cardRevHtml = (it, have, isOn) => {
-  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : gearLocked(it) ? gearNow(it.gear, myGear()) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
+  const txt = isOn ? '장착 중' : have || (it.gear && gearKind(it) === 1) ? gradeName(it.grade) : gearLocked(it) ? gearNow(it.gear, myGear()) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
   return `<span class="card-rev">${esc(txt)}</span>`;
 };
 const skelCardsHtml = (n = 8) => Array.from({ length: n }, () => '<li class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></li>').join('');
@@ -245,17 +264,20 @@ function renderGrid() {
   const anim = gridKey !== lastGridKey;
   lastGridKey = gridKey;
   const on = equipped(myEquip(), closetCat)?.id;
-  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (gearLocked(a) - gearLocked(b)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
+  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (closetGroup === 'fish' ? gearKind(a) - gearKind(b) : 0) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
   let idx = 0;
   const grid = $('item-grid');
+  let sep = -1; // 🎣 지금까지 제목을 붙인 칸 (items.md 5장)
   const write = () => {
     grid.innerHTML = list.length ? withXmasTop(list, (it) => {
       const have = owns(it.id), isOn = it.id === on;
-      const open = !!it.gear && !have && !gearLocked(it); // 🎣 해금은 됐고 아직 안 산 것: 자물쇠 없이 또렷하게
+      const kind = closetGroup === 'fish' ? gearKind(it) : -1, open = kind === 1; // 🎣 해금은 됐고 아직 안 산 것: 자물쇠 없이 또렷하게 + 값
+      const head = kind > sep ? `<li class="grid-sep">${GEAR_SEP[sep = kind]}</li>` : '';
+      const price = open ? `<span class="card-price"><i class="coin-dot"></i>${GRADES[it.grade].buy.toLocaleString()}</span>` : '';
       const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have || open ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
       const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have || open ? '' : `<span class="corner">${ic('lock')}</span>`;
-      return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+      return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span>${price}<i class="bar"></i></li>`;
     }) : '<li class="empty-msg">곧 열려요!</li>';
   };
   if (anim) write();
@@ -503,13 +525,14 @@ function renderGacha() {
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
-  const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
+  const left = pool === 'xmas' ? xmasLeftText() : '';
+  const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>${left ? `<div class="pity-row"><em>12/31(목) 밤 12시까지 · ${left}</em><small>그 뒤엔 뽑기도, 코인으로 사기도 할 수 없어요. 가진 것은 그대로 남아요</small></div>` : ''}`;
   if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
   const ended = pool === 'xmas' && xmasEnded === true;
   const open = poolOpen(pool) && !ended;
   const pityMax = poolPity(pool);
   if (ended) {
-    $('gacha-desc').innerHTML = `${head}<p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
+    $('gacha-desc').innerHTML = `<b>${headIcon} ${POOLS[pool].name}</b><p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
   } else if (!items.length) {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">곧 열려요! 아직 아이템을 만드는 중이에요 🛠️</p>`;
   } else if (!open) {
@@ -522,9 +545,11 @@ function renderGacha() {
     const used = account.shop?.pity[pool] ?? 0;
     // 🔴 판매 중인 신화가 없으면 그 2%는 일반으로 (서버 126과 같게) → 신화 칸은 안 보임
     const hasMyth = items.some((i) => i.grade === 'myth');
-    const rate = (g) => GRADES[g].rate + (g === 'common' && !hasMyth ? GRADES.myth.rate : 0);
-    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 100)}%</span>`).join('');
-    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>`
+    //    신화를 이미 가졌으면 0.5%, 줄어든 만큼 일반으로 (서버 131·165와 같게) — 12/27 사용자: 화면에도 알림
+    const hadMyth = hasMyth && ITEMS.some((i) => i.grade === 'myth' && i.pool !== 'fish' && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
+    const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
+    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%</span>`).join('');
+    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
         : '<div class="pity-row">전설 아이템은 아직 준비 중이에요</div>')
@@ -564,7 +589,7 @@ async function doGacha(count) {
     lastPull = null;
     // 광장: 카메라가 뽑기방 문으로 들어감 (plaza.md 7장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
-    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
+    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) >= count || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
     if (canPay) await (dressHooks.gachaIntro?.() || null);
     let gs;
     try { gs = await gachaP; } catch {

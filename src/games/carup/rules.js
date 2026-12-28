@@ -3,13 +3,13 @@
 import { tierOfLevel } from './levels.js';
 
 export const PART_COST = 5; // ⚙️ 부품 1회 비용
-export const PITY_MAX = 5; // 차 5종 합산 · 보호권 없이 5번마다 🎟️ 1장 (1→2 포함)
-export const TICKET_PRICES = [200, 300, 500]; // 하루 최대 3장 코인 구매 가격
-export const PROTECT_MIN_LV = 5; // 5→6강부터 보호권 사용 가능
-export const DENT_DROP = 3; // 보호권 없이 3단계 이상 떨어지면 찌그러짐
+export const PROTECT_MIN_LV = 5; // 5강에서 도전할 때부터 코인으로 보호
+export const PROTECT_COSTS = [500, 600, 700, 800, 900, 1000, 1100, 1200]; // 지금 단계 5강 … 12강 (서버 supabase/171과 같게)
+export const TICKET_REFUND = 200; // 옛 보호권 1장 → 코인
+export const DENT_DROP = 3; // 보호 없이 3단계 이상 떨어지면 찌그러짐
 export const ANNOUNCE_START_LV = 11; // 10→11강 이상 시작 시 광장 상단 '도전 예고'
 export const NOTIFY_SUCCESS_LV = 8; // 8강 이상 성공 시 광장 상단 알림
-export const NOTIFY_FAIL_MIN_LV = 6; // 보호권 없이 6강 이상에서 3단계 이상 하락 시 광장 알림
+export const NOTIFY_FAIL_MIN_LV = 6; // 보호 없이 6강 이상에서 3단계 이상 하락 시 광장 알림
 export const BONUS_BY_TIER = { basic: 0, bronze: 5, silver: 10, gold: 15, platinum: 20 };
 export const CARUP_CARS = ['roadster', 'suv', 'light', 'drift', 'time']; // 눈썰매('sleigh') 제외
 export const MAX_LV = 13;
@@ -21,7 +21,6 @@ export const MATCH_PARTS = 50;
 export const FISH_PARTS = 7;
 export const BIGFISH_PARTS_HOME = [30, 50, 70]; // 1·2·3막 귀항
 export const carupLostParts = (secs) => Math.max(10, Math.min(60, Math.floor(secs / 6))); // 대어잡이 줄이 끊겨도 배를 탄 시간만큼 1분에 10개
-export const TICKET_DAY_MAX = 3;
 
 export function carupCommuteParts(secs, bonusPct = 0, endless = false) {
   const s = Math.max(0, Number(secs) || 0), base = Math.min(Math.floor((endless ? s : Math.min(s, 60)) / SEC_PER_PART), COMMUTE_PARTS_RUN_MAX);

@@ -2,7 +2,7 @@
 // 위가 북쪽(−z). 단위 m. yaw = 그 물건 그룹의 rotation.y (그룹의 +z가 앞)
 // 🏗️ ISLE = 새 광장 섬(docs/dev/plaza/redesign.md, 숫자 = games/island/layouts.js). 이 파일 숫자를 쓰는 것은 모두 같이 옮겨 감
 import { ISLE } from './games/island/flag.js';
-import { LAYOUT as IL, SEA as ISLE_SEA } from './games/island/layouts.js';
+import { LAYOUT as IL, PIER_Y, SEA as ISLE_SEA } from './games/island/layouts.js';
 import { groundY } from './games/island/ground.js';
 const pick = (now, isle) => (ISLE ? isle : now);
 const put = (k) => { const [x, z, tx, tz] = IL.put[k]; return { x, z, yaw: Math.atan2(tx - x, tz - z) }; }; // 새 섬 건물 자리 + 바라보는 쪽
@@ -18,7 +18,6 @@ export const SHOP_SPOTS = [
 ];
 export const SPOTS = {
   clock: pick({ x: 13.5, z: -6.5, yaw: -0.5 }, put('clock')),
-  board: pick({ x: 5, z: 9.6, yaw: -0.35 }, put('board')),
   bakery: pick({ x: -18.5, z: 0.6, yaw: E }, put('bakery')), // 골목 서쪽 줄 (뽑기방 남쪽)
   photo: pick({ x: 5, z: 24, yaw: -0.5 }, put('photo')), // 경기 구역 사이 빈 곳 (불꽃 원 밖)
   truck: pick({ x: 18.6, z: 4.2, yaw: W }, put('truck')), // 동쪽 쉼터 (시계탑 아래)
@@ -26,6 +25,7 @@ export const SPOTS = {
   deck: { x: 11, z: 35.65, yaw: 0 }, // 절벽 끝까지 (낚시 12장: 광장 끝 z 32.3 ~ 절벽 39)
   fishBoard: pick({ x: -2.6, z: 35.4, yaw: Math.PI }, put('fishBoard')), // 낚시 게시판: 서쪽 계단으로 가는 길 바로 서쪽 잔디, 광장 쪽(북쪽)을 봄 (12/1 사용자: 90도 돌려 광장을 보게 — 길을 안 막게 서쪽으로 조금) (11/26 사용자: 전망대·계단 옆, 광장 게시판과 같은 모양)
 };
+export const TIPS = ISLE ? Object.entries(IL.tips).map(([id, [x, z, tx, tz]]) => ({ id, x, z, yaw: Math.atan2(tx - x, tz - z), y: id === 'tipBoat' ? PIER_Y : 0 })) : []; // 📖 길잡이 책 (새 섬에만, tips.md)
 // 탁구대: 사람 대결 1·2·3번 + 김제빵 (사용자 확정 11/28: 분수 남쪽 경기 구역. 3번은 불꽃 원이 낚시터 서쪽 계단 길(x 0.5~3.7)에 안 닿게 왼쪽으로.
 // 김제빵 탁구대는 빵집과 같이 상점 골목 남쪽 끝)
 export const TABLE_SPOTS = pick([[-14, 15], [14, 15], [-7, 28.5]], IL.tables);

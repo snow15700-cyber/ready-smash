@@ -56,8 +56,8 @@ function addGlows(root, list) {   // 라이트에 빛 번짐 (07-car-models.js �
 function blinkers(root, box, pairs) {
     const L = [], R = [];
     pairs.forEach(([w, h, d, x, y, z, parent]) => {
-        const m = box(w, h, d, M.blinkOff, x, y, z, parent || root);
-        const sp = glowSprite(0xffa020, 2.2); sp.position.set(x, y, z + (z > 0 ? 0.2 : -0.2)); sp.visible = false; (parent || root).add(sp);
+        const m = box(w, h, d, M.blinkOff, x, y, z, parent || root); m.userData.keep = true; m.userData.blink = x < 0 ? -1 : 1;
+        const sp = glowSprite(0xffa020, 2.2); sp.position.set(x, y, z + (z > 0 ? 0.2 : -0.2)); sp.visible = false; sp.userData.blink = x < 0 ? -1 : 1; (parent || root).add(sp);
         (x < 0 ? L : R).push([m, sp]);
     });
     return (dir, on) => [[L, -1], [R, 1]].forEach(([arr, d]) => arr.forEach(([m, sp]) => { const lit = on && dir === d; m.material = lit ? M.blinkOn : M.blinkOff; sp.visible = lit; }));
@@ -174,6 +174,24 @@ function highlightVehicle(v, { outline = true, floor = true } = {}) {
     }
     return v;
 }
+/* 게임용: 테두리까지 붙인 틀을 한 번만 만들어 재질별로 합쳐 두고, 차마다 복사 (모양 조각은 같이 씀) */
+const ready = {};
+window.gaidenVehicle = (kind, hl) => {
+    let t = ready[kind];
+    if (!t) {
+        t = ready[kind] = highlightVehicle(window.buildGaidenVehicle(kind, { colors: 'neon' }), hl);
+        MergeKit.group(t.mesh);
+        t.mesh.userData.gaidenOwn = false;
+        t.mesh.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; });
+    }
+    const mesh = t.mesh.clone(), lamps = [];
+    mesh.traverse(o => { if (o.userData.blink) lamps.push(o); });
+    const setBlink = (dir, on) => lamps.forEach(o => {
+        const lit = !!on && dir === o.userData.blink;
+        if (o.isSprite) o.visible = lit; else o.material = lit ? M.blinkOn : M.blinkOff;
+    });
+    return { mesh, width: t.width, length: t.length, height: t.height, setBlink, tick() {} };
+};
 window.highlightVehicle = highlightVehicle;
 window.gaidenFloorTex = ensureFloorTex;
 window.buildGaidenVehicle = (kind, opts) => kind === 'bus' ? buildBus(opts) : buildBike(opts);

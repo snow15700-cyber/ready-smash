@@ -11,6 +11,7 @@ import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
 import { QUIET, drawQuietSpot } from './quietTag.js';
 import { applyLook } from './items.js';
+import { tickCarry } from './carry.js';
 import { stopEmote, tickEmote } from './emotes.js';
 import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
@@ -428,6 +429,7 @@ export function createPlazaView(world, handlers) {
     if (!f) { f = make(!!p.me); figs.set(p.id, f); }
     f.me = !!p.me;
     f.face = typeof p.face === 'number' ? p.face : null;
+    f.seat = p.seat ?? f.face != null; // 탁구대 자리 (옷장에서 돌아서 있는 것과 구별 — carry.js)
     const key = JSON.stringify([p.nick, p.title, p.look, !!p.guest]);
     if (f.key !== key) {
       f.key = key;
@@ -880,6 +882,7 @@ export function createPlazaView(world, handlers) {
         f.c.body.rotation.x += ((moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
+        tickCarry(f.c, { seat: f.seat, emo: !!f.emo, now, walk: walkK, phase: f.phase }); // ✋ 평소 손에 드는 것
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
         if (f.emo) tickEmote(f, now, playEmoteSfx);
       }

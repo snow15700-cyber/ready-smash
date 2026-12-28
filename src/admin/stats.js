@@ -3,6 +3,7 @@
 // ⚠️ 코인·접속 기록은 97을 실행한 때부터 쌓임 (그 전 날은 0으로 보임).
 import { api } from './api.js';
 import { esc, num } from './ui.js';
+import { EXTRA_SRC_NAME } from './world.js';
 
 let days = 14;
 
@@ -10,7 +11,7 @@ let days = 14;
 export const SRC_NAME = {
   sql: 'SQL 직접 고침',
   gacha: '뽑기', buy: '아이템 사기', plaza_buy: '광장 음식·물건 사기', home_buy: '🏢 집 사기·이사', furn_buy: '🛋️ 가구 사기',
-  fish_sell: '물고기 판매', fish_finish: '낚시', fish_finish_ws: '낚시', fish_finish_c: '낚시', fish_cast: '낚시 던지기', fish_swap: '낚시 가방 바꾸기',
+  fish_sell: '물고기 판매', fish_sell_one: '물고기 한 마리 판매', fish_finish: '낚시', fish_finish_ws: '낚시', fish_finish_c: '낚시', fish_cast: '낚시 던지기', fish_swap: '낚시 가방 바꾸기',
   match_result: '경기', finish_match: '경기 끝', match_finish: '경기 끝', record_match: '경기 기록', record_rally: '랠리 기록',
   match_kim: '김제빵 경기', ai_start: '김제빵 경기 시작', ai_rally: '김제빵 랠리', ai_ach: '김제빵 업적',
   achievements: '업적', ach_match: '업적(경기)', match_ach: '업적(경기)',
@@ -23,6 +24,7 @@ export const SRC_NAME = {
   commute_adopt: '09시 반려동물 입양', commute_pet: '09시 반려동물', commute_move: '09시 이사', commute_start: '09시 출발',
   bf_home: '대어잡이 보상', bf_clear: '대어잡이 끝', bf_join: '대어잡이 참가',
   xmas_gift_open: '🎄 선물 상자', xmas_wish_save: '🎄 소원', xmas_wish_like: '🎄 소원 공감',
+  ...EXTRA_SRC_NAME,
 };
 export const srcName = (s) => SRC_NAME[s] || s;
 

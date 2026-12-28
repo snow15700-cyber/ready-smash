@@ -8,6 +8,7 @@ import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.j
 import { liteHouse, readPlan, GARAGE_DX } from '../village/liteHouse.js';
 import { parkedCar } from '../village/carMesh.js';
 import { createClubLive } from '../village/clubLive.js';
+import { buildTipBooks } from '../village/tipBooks.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
@@ -44,7 +45,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     await new Promise((f) => setTimeout(f, 0)); // rAF가 아니라서 창이 가려져 있어도 계속 지음
     if (!alive()) return null;
   }
-  const world = r.value; if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
+  const world = r.value, books = buildTipBooks(world.boxes); scene.add(books.root); if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
   const fine = () => world.skin?.fine(homeStep() < 3), offFine = onHomeStep(fine); fine(); // 가볍게 3단계↑ = 결·반짝임 끔
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
   if (mine) { const P = new Pile(!!world.skin, LOOK); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
@@ -88,7 +89,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   return {
     scene, world, sky, club, shell, setCar, showCar, setHomes, plates, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
-    tick(now, dt, me = null, near = [], h = 700, heat = 0) { sky.tick(dt, now); club.tick(dt, me, near, world.halo.visible ? world.halo.material.opacity : 0, h / 700, heat); }, // me = 밖에 있는 나 · near = 펭귄이 피할 것
+    tick(now, dt, me = null, near = [], h = 700, heat = 0) { sky.tick(dt, now); books.night(world.halo.visible ? world.halo.material.opacity : 0); club.tick(dt, me, near, world.halo.visible ? world.halo.material.opacity : 0, h / 700, heat); }, // me = 밖에 있는 나 · near = 펭귄이 피할 것
     draw(ren, camera, now) {
       camera.updateMatrixWorld();
       cam.matrixWorld.multiplyMatrices(toVillage, camera.matrixWorld); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();

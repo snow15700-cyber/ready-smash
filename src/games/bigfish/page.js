@@ -366,7 +366,6 @@ function showCoins() {
     const p = payRes.pay;
     const why = p.kind === 'lost' ? '출항 참여' : `${p.act}막 귀항 ${p.base}` + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
     h = `💰 <b>+${p.coins}코인</b> <small>(${why})</small>`
-      + (p.cut ? `<br><small>오늘 대어잡이 코인 ${p.day_cap}까지 다 차서 ${p.coins}만 받았어요</small>` : '')
       + (payRes.new || []).map((n) => (ACH[n.id] ? `<br>🏆 업적 「${esc(ACH[n.id].name)}」 +${n.coins}코인 · 칭호 [${esc(ACH[n.id].title)}]` : '')).join(''); // 106
   } else if (payRes?.status === 'alone') h = '<small>사람 2명 이상 탄 배만 코인이 나와요</small>';
   else if (payRes === 'wait') h = '<small>💰 코인 확인 중…</small>';

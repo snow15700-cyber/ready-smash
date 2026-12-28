@@ -123,7 +123,7 @@ function buildBridge(city) {
             g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cableMat));
         });
         [20, 52].forEach(y => { const beam = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 9, 1.6, 2.4), towerMat); beam.position.set(0, y, 0); g.add(beam); const s = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 9, 0.2, 0.2), capMat); s.position.set(0, y - 0.9, 1.25); g.add(s); });
-        g.position.z = Z_NEAR - 60 - k * SPAN / 2; root.add(g); sc.add(g);
+        g.position.z = Z_NEAR - 60 - k * SPAN / 2; g.userData.alone = true; root.add(g); sc.add(g);
     }
     // 난간 가로등 (30m마다, 주황·분홍 번갈아) + 바다에 비친 빛
     const glowT = glowTex(), poleMat = new THREE.MeshLambertMaterial({ color: 0x2a2460 });
@@ -197,7 +197,7 @@ function buildDowntown(city) {
             const p = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 3), m); p.position.set((i ? 1 : -1) * 5.6, SIGN_Y, 0.5); g.add(p);
         });
         g.position.z = Z_NEAR - 40 - k * SPAN / 4; root.add(g); sc.add(g);
-        gantries.push({ g, mats, alpha: 1 });
+        g.userData.alone = true; gantries.push({ g, mats, alpha: 1 });
     }
     function fadeGantry(t) {
         const z = t.g.position.z, a = z < -40 ? 1 : z > -14 ? 0.35 : 1 - 0.65 * (z + 40) / 26;
@@ -223,5 +223,6 @@ function buildGaidenScene(kind, city) {
     return { root: new THREE.Group(), items: city.decoList, update() {} };   // city = 18번 그대로 (빌딩 묶음)
 }
 window.buildGaidenScene = buildGaidenScene;
+window.GAIDEN_SIGNS = { BILLBOARDS, VSIGNS };
 window.GAIDEN_SCENES = [['city', '🌇 노을 고가도로(지금)'], ['tunnel', '🌀 빛 터널'], ['bridge', '🌉 바다 위 다리'], ['downtown', '🏙️ 전광판 도심']];
 })();

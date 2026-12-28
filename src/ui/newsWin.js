@@ -2,12 +2,15 @@
 // - PC 한 쪽에 카드 3장 / 폰(좁은 화면) 1장 · 좌우 ◀ ▶ · 아래 점 · 키보드 ←→ · 밀어 넘기기
 // cards = [{ ico, t, d, go(바로 가기 글), id, pic, vid?, picW?, vidW?(PC의 큰 첫 쪽에서만 쓰는 가로 사진·영상), over?, big?(주황 큰 단추) }]
 // pic이 비면 아이콘 자리 그림만 · pageNames = PC 쪽 이름들(아래 '3 / 8 · 새 놀거리', 폰은 카드 번호로)
-// hero = true면 PC 첫 쪽은 1번 카드를 크게 + 2·3번을 오른쪽에 작게
+// onSee(보이는 카드 번호들) = 쪽이 보일 때마다
+// hero = true면 PC 첫 쪽은 1·2번 카드를 나란히 크게 + 3번
 import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
 import { openLightbox } from './lightbox.js';
 
-export function createNewsWin({ id, label, head, cards, hero = false, pageNames = null, onGo }) {
+const atHome = () => document.body.classList.contains('home-on'); // 🏠 내 집·겨울 마을 화면
+
+export function createNewsWin({ id, label, head, cards, hero = false, pageNames = null, onGo, onSee = null }) {
   let el = null, page = 0, per = 3;
   const badge = cards.some((c) => c.pic && !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
   const pages = () => Math.ceil(cards.length / per);
@@ -76,7 +79,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
       if (e.key === 'ArrowRight') go(page + 1);
       else if (e.key === 'ArrowLeft') go(page - 1);
       else if (e.key === 'Escape') close();
-      else return;
+      else { if (atHome() && !document.querySelector('#lightbox.open')) e.stopPropagation(); return; } // 🏠 집·마을에서 떴을 때 글쇠가 뒤 화면으로 안 새게
       e.preventDefault(); e.stopPropagation();
     }, true); // 광장 키(←→ 걷기)보다 먼저
     window.addEventListener('resize', () => { if (!el.classList.contains('hidden')) layout(); });
@@ -109,6 +112,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
     el.querySelector('.prev').disabled = page === 0;
     el.querySelector('.next').disabled = page === pages() - 1;
     el.querySelector('.xn-done').classList.toggle('last', page === pages() - 1);
+    onSee?.(cards.map((_, i) => i).filter((i) => i >= page * per && i < (page + 1) * per));
     // 보이는 쪽(+다음 쪽) 사진만 그때 불러오기 · 영상은 보이는 쪽에서만 재생 (노트북 저사양 규칙)
     el.querySelectorAll('.xn-card').forEach((c, i) => {
       const vis = i >= page * per && i < (page + 1) * per, m = media(i), img = c.querySelector('img'), v = c.querySelector('video');
@@ -123,9 +127,11 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
   }
 
   const isOpen = () => !!el && !el.classList.contains('hidden');
-  function open(startPage = 0) {
+  function open(startCard = 0) { // 그 카드가 있는 쪽부터
     if (!el) build();
-    page = startPage;
+    page = Math.floor((+startCard || 0) / per);
+    el.querySelector('.xn-done').textContent = atHome() ? '닫기' : '광장으로 가기';
+    el.style.zIndex = atHome() ? 62 : ''; // 집·마을 화면(15) 위
     el.classList.remove('hidden');
     document.body.classList.add('news-cover'); // 창이 떠 있는 동안 광장 3D 쉬기 (main.js 루프, 12/14 약한 노트북)
     layout();

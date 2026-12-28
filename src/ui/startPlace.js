@@ -7,19 +7,21 @@ import { HOME_OPEN } from '../games/home/rules.js';
 const Q = new URLSearchParams(location.search);
 const KEY = 'smash-start' + (Q.get('acct') ? `-${Q.get('acct')}` : ''), TOKEN = 'smash-token' + (Q.get('acct') ? `-${Q.get('acct')}` : '');
 const FORCE = Q.get('start'); // 시험용: ?start=home | plaza
+// 📦 09시 연동 링크로 막 돌아온 탭: 확인 창이 광장에서 뜨므로 광장에서 시작 (games/commute/plazaCommute.js)
+const linking = () => { try { return Q.has('cm_move') || !!sessionStorage.getItem('smash-cm-move'); } catch { return false; } };
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const read = (nick) => { try { const r = JSON.parse(store.get(KEY)); return r && r.nick === nick ? r : null; } catch { return null; } };
 function write(p) { if (account.loggedIn) store.set(KEY, JSON.stringify({ ...(read(account.nick) || { day: '', home: false, vil: false }), ...p, nick: account.nick })); }
 
 // 로그인 전: 지난번 기록으로 짐작
 export function guessStart() {
-  if (!HOME_OPEN || FORCE === 'plaza' || !store.get(TOKEN)) return 'plaza';
+  if (!HOME_OPEN || FORCE === 'plaza' || linking() || !store.get(TOKEN)) return 'plaza';
   const r = read(lastNick());
   return r?.home && (FORCE === 'home' || r.vil || r.day !== today()) ? 'home' : 'plaza';
 }
 // 로그인 뒤: 집이 있다면 집에서 시작할 차례인가 (집이 있는지는 서버에 물어봄)
 export function homeDue() {
-  if (!HOME_OPEN || !account.loggedIn || FORCE === 'plaza') return false;
+  if (!HOME_OPEN || !account.loggedIn || FORCE === 'plaza' || linking()) return false;
   const r = read(account.nick);
   return FORCE === 'home' || !r || r.vil || r.day !== today();
 }

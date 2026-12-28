@@ -40,6 +40,6 @@ export const addons = () => list;
 export const addon = (id) => list.find((a) => a.id === id) || null;
 
 // 콘텐츠가 쓰는 광장 정보·기능 — ui/plaza.js가 불러올 때 채운다
-//   view · people() · seat() · myId() · send(m) · sendInfo() · raining() · walkTo(pt, {then}) · pos() · walkNear(pt, f) · boardNote(at)
+//   view · people() · seat() · myId() · send(m) · sendInfo() · raining() · walkTo(pt, {then}) · pos() · walkNear(pt, f)
 //   onSpot(sp, at) · onTable(t) · goShop(id) · kim() = 그것을 마우스로 누른 것과 같음 · canWalk() = 지금 걸을 수 있는 때
 export const plazaApi = {};

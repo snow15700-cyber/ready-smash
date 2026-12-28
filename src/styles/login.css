@@ -69,16 +69,6 @@ body > #howto { z-index: 20; }
 .gx .howto b { font-weight: 700; }
 .gx .dirs span { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); font-weight: 700; }
 .gx .dirs small { color: rgba(255,255,255,.7); font-weight: 500; }
-.gx .upd-head { color: #fff; font-weight: 700; }
-.gx .upd-day { background: rgba(255, 255, 255, .06); }
-.gx .upd-day.open { border-color: rgba(250, 185, 91, .7); }
-.gx .upd-arrow { color: rgba(255, 255, 255, .6); }
-.gx .upd-new { background: var(--tt-red-glow); }
-.gx .upd-tag { color: #fff; background: rgba(255,255,255,.16); }
-.gx .upd-big li { background: rgba(255,255,255,.1); }
-.gx .upd-big b { color: #fff; font-weight: 700; }
-.gx .upd-big p, .gx .upd-day details { color: rgba(255,255,255,.75); }
-.gx .upd-day summary { color: rgba(255,255,255,.6); }
 
 /* 대기실: 밝은 경기장 위라 '어두운 유리'. 팀 색 A = 빨강, B = 파랑 */
 .gx .result { color: #fff; background: rgba(255,255,255,.1); font-weight: 700; }
@@ -235,3 +225,5 @@ html.lite-glass .gx.howto-pop, html.lite-glass .gx.screen { backdrop-filter: non
 .rec-tips b { color: #fff; }
 .rec-check { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; color: #fff; cursor: pointer; }
 .rec-check input { width: 18px; height: 18px; accent-color: var(--tt-red-hi); }
+/* 🏘️ 겨울 마을·집에서 연 PIN·복구 코드 창: 마을 화면(z 15)과 빠른 매치(z 62) 위로 (login.js pinPanel) */
+#pin-change.over-home { z-index: 63; }

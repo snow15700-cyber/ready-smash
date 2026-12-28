@@ -1816,3 +1816,4 @@ export function playEmoteSfx(kind) {
     tick(out, t, 320, 0.8, 0.3, 0.025, 'lowpass');
   }
 }
+

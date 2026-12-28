@@ -31,6 +31,7 @@ export const GRADES = {
   legend: { name: '전설', rate: 0.05, buy: 5000, pieces: 500, dup: 30 },
   myth: { name: '신화', rate: 0.02, buy: 10000, pieces: 1000, dup: 60 }, // 🔴 12/15 사용자 확정 — 천장은 '전설 이상' 그대로
 };
+export const MYTH_OWNED = 0.005; // 신화를 하나라도 가진 사람의 신화 확률 (서버 131·165, 낚시 신화는 안 셈)
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
 // 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때
@@ -218,6 +219,7 @@ export const gearOf = (equip) => { const f = (c) => { const it = equipped(equip,
 
 // 캐릭터에 꾸미기 적용 (scene.js의 makeCharacter). 매 프레임 불려도 바뀐 게 없으면 아무것도 안 한다
 export function applyLook(char, equip) {
+  char.carry = equip?.carry === 'rod' || equip?.carry === 'bare' ? equip.carry : null; // ✋ 평소 손에 드는 것 (carry.js)
   char.gear = gearOf(equip); // 🎣 낚싯대·찌는 여기서 안 만들고 id만 (선착장 낚싯대 ui/fishing.js · '강태공' emotes.js가 씀)
   const b = equipped(equip, 'body');
   if (char.userData?.body !== b.id) {

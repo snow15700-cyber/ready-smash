@@ -247,3 +247,20 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-fb-info { white-space: normal; min-width: 12em; max-width: 22em; font-size: 13px; }
 .adm-fb-more summary { cursor: pointer; opacity: .8; }
 .adm-fb-more :is(code, pre) { display: block; margin: 4px 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; opacity: .8; }
+
+/* ── 🎰 뽑기 · 보유 아이템 · 🌍 광장·마을 (SQL 174) ── */
+.adm-pill.adm-gp-myth { background: #c81e2b; color: #fff; }
+.adm-pill.adm-gp-legend { background: #f59e0b; color: #1b1208; }
+.adm-pill.adm-gp-rare { background: #2f6fe0; color: #fff; }
+.adm-pill.adm-gp-car { background: #0e9f6e; color: #fff; }
+.adm-gacha-tbl tr.adm-gr-myth td { background: rgba(215, 38, 46, .12); }
+.adm-gacha-tbl tr.adm-gr-legend td { background: rgba(255, 193, 7, .08); }
+.adm-gacha-flags { white-space: nowrap; }
+.adm-gacha-flags .adm-pill { margin-right: 3px; }
+.adm-gacha-cars { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.adm-subhead { margin: 16px 0 8px; font-size: 14.5px; font-weight: 700; opacity: .92; }
+
+/* ── 🟢 실시간 접속 (live.js) ── */
+.adm-live-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+.adm-live-chip { cursor: default; }
+.adm-chip .adm-pill.half { color: #1b1208; }

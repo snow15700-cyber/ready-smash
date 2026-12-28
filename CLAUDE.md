@@ -1,6 +1,6 @@
 # 준비하시고, 스매시! — 개발 안내 (Claude용)
 
-교육생(10~20명)이 쉬는 시간에 하는 웹 3D 탁구 게임 + 걸어 다니는 광장 + 낚시. 교육은 1월 말까지지만 **서버는 그 뒤에도 유지**(12/28 사용자). 처음 기획은 `docs/기획서.md`(필요한 장만).
+교육생(10~20명)이 쉬는 시간에 하는 웹 3D 탁구 게임 + 걸어 다니는 광장 + 낚시. 계속 운영(공개 배포 고려 중). 처음 기획은 `docs/기획서.md`(필요한 장만).
 이 파일은 대화마다 통째로 읽히므로 **짧게 유지**(15KB 이하)한다. **진행 상황·날짜·단계·커밋 이야기는 여기 적지 않는다** → `docs/dev/status.md`의 그 주제 칸(지금 상태만), 자세한 결정은 주제 문서. 이 파일은 규칙·문서 지도가 바뀔 때만 고친다.
 
 ## 사용자와 일하는 방식
@@ -47,6 +47,7 @@
 | 💬 빠른 채팅(로켓 리그식 숫자 두 번)·콜 단추·가리키기 | `docs/dev/chat.md` |
 | 🚗 09시까지 출근하세요(`public/until09/`)·광장 주차장·❄️ 5번째 코스 '마지막 퇴근길' | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md`(마지막 퇴근길 = 새 방식 `lastride-warm.md`·소리 `lastride-sounds.md` · 지금 게임 `lastride.md`·`lastride-review.md`·`lastride-music-prompts.md`) |
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
+| 📖 팁 구조물(놀이 옆 길잡이 책 + 초·중·고급 팁 창) | `docs/dev/tips.md` |
 | 📦 무료 3D 모델(GLB) 쓰기·코드 모형과 비교 | `docs/dev/glb.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
 | 🚪 접속 화면(1안·2안 랜덤, 광장용·집용)·집에서 시작하기 | `docs/dev/entry.md` |
@@ -85,11 +86,11 @@
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). 사용자는 **자기 PC로 받아서**(GitHub Desktop → `게임 켜기.bat`, `docs/dev/local.md`) 테스트.
 - **`main`에는 사용자가 그 대화에서 직접 요청할 때만 Claude가 올린다**(12/23 사용자 확정). 요청이 없으면 `test`까지만. 문서에 적힌 'main에 올림(사용자 요청)'은 지난 기록일 뿐 허락이 아님.
 - 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
-- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`는 지금 Vercel에도 올라감**(12/27 사용자가 웹 링크로도 테스트, `vercel.json`의 `test: true`, 무료 하루 100번 한도 — 테스트가 끝나면 사용자에게 묻고 `false`로).
+- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`는 Vercel에 올리지 않음**(사용자 확정, `vercel.json`의 `test: false` — 사용자가 웹 링크로 보고 싶다고 할 때만 `true`).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령
-- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 2분, **통과 전엔 사용자에게 SQL 넘기지 않기**), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
+- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(1분 안, **통과 전엔 사용자에게 SQL 넘기지 않기**), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
 - `npm run dev`(또는 `npm run build` 뒤 `vite preview`) 후 Playwright. 헤드리스는 매우 느려 타이밍이 흔들림 → 판정은 페이지 안에서 `PointerEvent`를 직접 쏘기.
 - **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: 첫 화면 인트로는 `?intro=0`으로 건너뛰기 · `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
 - 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}` — 86부터 `?debug=1`(또는 `npm run dev`)일 때만 있음.

@@ -1,0 +1,57 @@
+/* 업데이트 내역 창 (docs/dev/design.md 5장, src/ui/updWin.js) — '조용한 모양'. PC·휴대폰 공용, 좁은 화면은 아래 @media에서 한 줄로
+   #updates#updates = 창마다 따로 적힌 옛 모양·겨울 테마보다 세게 하려고 두 번 적음 */
+#updates#updates { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qw-line: #efe0c226; --qw-rim: #efe0c25c; --qw-dim: #c9bda9; --t: 16px; --pad: 34px; }
+#updates#updates > .howto.upd { box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: 0; width: min(1060px, 100%); height: min(740px, 100%); max-height: none; padding: 0; overflow: hidden; word-break: keep-all; text-align: left; }
+#updates#updates .howto-title { flex: none; padding: 24px var(--pad) 16px; border-bottom: 1px solid var(--qw-line); }
+#updates#updates .howto-title .ic { display: none; }
+#updates#updates .upd-list { flex: 1; min-height: 0; display: grid; grid-template: auto 1fr / 300px 1fr; font: 400 var(--t)/1.5 var(--font-ui); color: var(--qh-c2); font-variant-numeric: tabular-nums; }
+#updates#updates .upd-list > .note { grid-column: 1 / -1; padding: 24px var(--pad); }
+#updates#updates :where(.upd-list) button { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; text-shadow: none; transform: none; cursor: pointer; }
+#updates#updates .upd-list button:focus-visible { outline: 2px solid #fff3d8; outline-offset: -3px; }
+#updates#updates .un-links { grid-area: 1 / 1; margin: 10px 0 0 var(--pad); padding: 0 22px 8px 0; border-bottom: 1px solid var(--qw-line); }
+#updates#updates .un-link { padding: 9px 0; color: var(--qh-c); }
+#updates#updates .un-link::after { content: '›'; float: right; color: var(--qw-dim); }
+#updates#updates .un-link:hover, #updates#updates .un-more:hover, #updates#updates button.un-it:hover b { color: #fff3d8; background: none; }
+#updates#updates .un-days { grid-area: 2 / 1; padding: 8px 0 14px; }
+#updates#updates :is(.un-days, .un-page) { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #efe0c240 transparent; }
+#updates#updates .un-days button { padding: 10px 22px 10px var(--pad); }
+#updates#updates .un-days button:hover, #updates#updates .un-days .on { background: #efe0c212; }
+#updates#updates .un-days .on { box-shadow: inset 3px 0 var(--qh-gold); }
+#updates#updates .un-days small { display: block; font-size: calc(var(--t) - 2px); color: var(--qw-dim); }
+#updates#updates .un-days .on small { color: var(--qh-gold); }
+#updates#updates .un-days span { display: block; line-height: 1.4; }
+#updates#updates .un-more { display: none; }
+#updates#updates .un-page { grid-area: 1 / 2 / 3; padding: 24px var(--pad) 28px 36px; border-left: 1px solid var(--qw-line); }
+#updates#updates .un-page h3 { margin: 0; font: 700 calc(var(--t) * 1.56)/1.35 var(--qw-serif, 'Gowun Batang', serif); color: var(--qh-c); }
+#updates#updates .un-when { margin: 2px 0 8px; color: var(--qw-dim); }
+#updates#updates .un-page > .un-link { border-bottom: 1px solid var(--qw-line); padding: 12px 0; }
+#updates#updates .un-it { box-sizing: border-box; display: grid; grid-template-columns: 200px 1fr 16px; column-gap: 18px; align-items: start; padding: 13px 0; border-bottom: 1px solid var(--qw-line); }
+#updates#updates .un-it b { font-weight: 600; font-size: calc(var(--t) + 1px); color: var(--qh-c); }
+#updates#updates .un-it p { margin: 0; line-height: 1.6; color: var(--qh-c2); }
+#updates#updates button.un-it::after { content: ''; grid-area: 1 / 3; width: 6px; height: 6px; margin: 7px 0 0 4px; border: solid var(--qw-dim); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#updates#updates button.un-it.open::after { margin-top: 11px; transform: rotate(225deg); }
+#updates#updates .un-it :is(.s, .d) { grid-area: 1 / 2; } #updates#updates .un-it .s { color: var(--qw-dim); }
+#updates#updates .un-it.open .s, #updates#updates .un-it:not(.open) .d { display: none; }
+#updates#updates .un-small { margin: 0; padding: 14px 0 0; color: var(--qh-c2); font-size: inherit; }
+#updates#updates .un-small summary { padding: 4px 0; color: var(--qw-dim); cursor: pointer; }
+#updates#updates .un-small ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.7; }
+html:not(.quiet-m) #updates#updates #btn-updates-close { position: absolute; right: 20px; top: 20px; min-width: 0; width: 44px; height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; border: 0; border-radius: 5px; color: var(--qw-dim); font: 400 28px/44px var(--font-ui); }
+html:not(.quiet-m) #updates#updates #btn-updates-close:hover { color: #fff3d8; background: #efe0c21f; }
+
+/* 휴대폰 · 화면을 반으로 나눈 좁은 창: 한 장씩 */
+html.quiet-m #updates#updates { --t: var(--tx); --pad: max(18px, var(--sa-l)); }
+html.quiet-m #updates#updates > .howto.upd { width: 100%; max-width: 560px; height: calc(100% - var(--sa-t) - 72px); padding-bottom: var(--sa-b); }
+html.quiet-m #updates#updates .howto-title { padding: 18px 60px 13px var(--pad); }
+@media (max-aspect-ratio: 11/10), (max-width: 760px) { html:not(.quiet-m) #updates#updates { --ui-scale: 1 !important; --pad: 26px; } }
+@media (max-aspect-ratio: 11/10), (max-width: 760px), (max-height: 560px) {
+  html:not(.quiet-m) #updates#updates > .howto.upd { height: 100%; }
+  #updates#updates .upd-list { display: flex; flex-direction: column; }
+  #updates#updates .un-links { flex: none; display: flex; gap: 10px; margin: 0; padding: 12px var(--pad) 10px; border: 0; }
+  #updates#updates .un-link { flex: 1; min-height: 44px; padding: 6px 10px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--qw-rim); text-align: center; line-height: 1.3; font-size: calc(var(--t) - 1px); } #updates#updates .un-link::after { display: none; }
+  #updates#updates .un-page > .un-link { margin: 6px 0; }
+  #updates#updates .un-more { flex: none; display: block; width: auto; align-self: flex-start; min-height: 44px; padding: 0 var(--pad); color: var(--qh-gold); }
+  #updates#updates .upd-list :is(.un-days, .un-page) { flex: 1; border: 0; padding: 0 var(--pad) 24px; } #updates#updates .un-days button { min-height: 44px; padding: 9px 0; border-bottom: 1px solid var(--qw-line); } #updates#updates .un-days button.on { background: none; box-shadow: none; }
+  #updates#updates .upd-list:not(.pick) .un-days, #updates#updates .upd-list.pick .un-page { display: none; }
+  #updates#updates .un-it { grid-template-columns: 1fr 16px; row-gap: 3px; } #updates#updates .un-it :is(.s, .d), #updates#updates div.un-it p { grid-area: 2 / 1 / auto / 3; } #updates#updates button.un-it::after { grid-area: 1 / 2; }
+}
+@media (orientation: landscape) and (max-height: 560px) { html.quiet-m #updates#updates > .howto.upd { height: 100%; padding-top: var(--sa-t); } html.quiet-m #updates#updates .howto-title { padding: 12px 60px 8px var(--pad); } }

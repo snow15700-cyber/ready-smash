@@ -11,6 +11,7 @@
 
 ## 2. 만드는 법 (게임 중엔 그림만 띄움 → 3D 렉 없음)
 - `scripts/map-pics.cjs plaza|village`(개발 서버가 떠 있어야 함, `BASE`로 주소) = 진짜 3D를 조감도로 찍고 건물 조각을 투명 그림으로 오려 `public/map/`에. **건물 모양·자리를 바꾸면 다시 찍기.** `RAW=1` = 바탕만 빨리.
+- **렉 줄이기(12/28)**: ① 색·하늘빛·본관·건물 그림자를 바탕 그림에 미리 입힘(`scripts/map-bake.cjs`, map-pics가 끝에 저절로 부름) → 게임에서 효과 계산은 솟은 건물 하나만 ② 바탕은 1600·2560 두 크기 중 화면에 맞는 것 하나 ③ 걸을 수 있게 되고 8초 뒤 지금 있는 곳(광장/마을) 그림만 미리 받아 풀어 둠(`prepMap`) ④ 열린 동안 뒤 3D는 안 그림(`body.map-on` → `scene.js`·`homeView.js`, 걷기·알림은 그대로). 늘 크게 보이는 배율은 `map/big.js`(그림자가 구워져 있어 바꾸면 다시 찍기).
 - 장소·카메라 = `scripts/map-spots.json`(`off` = 이름 자리 옮기기 %, `solo` = 앞 건물에 가려져 따로 찍음, `deco` = 보기만).
 - 화면 = `src/games/map/mapView.js`·`map.css` · 게임 연결·서는 자리 = `plazaMap.js`(`PLAZA_AT`·`VILLAGE_AT`) · 마을 쪽 = `plazaHome.js`의 `homeMap`. 시안 `/map-mock.html?w=plaza|village`.
 

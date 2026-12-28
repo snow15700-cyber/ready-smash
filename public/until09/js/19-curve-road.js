@@ -136,5 +136,6 @@ window.curveScene = curveScene;
 window.curveTick = curveTick;
 window.CURVE_LEVELS = CURVE_LEVELS;
 window.CURVE_U = U;
+window.CURVE_GLSL = BEND;   // 자기 셰이더를 쓰는 물체용: curveWorld(세계 자리)
 window.CURVE_SPRITES_ON = false;   // 네온 출근길일 때만 켬 (21-gaiden.js)
 })();

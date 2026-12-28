@@ -26,6 +26,13 @@ const SHOTS = {
     await run(p, 0.6);
     await R.film(p, OUT, 'isle', go({ p: [22, 4.3, 24.4], l: [5.4, 2.0, -9], fov: 44 }, { p: [16, 3.7, 24.6], l: [4.8, 2.1, -9], fov: 44 }), { vf: 'scale=1120:700', crf: 27, every: +EVERY || 1 }); await p.shut();
   },
+  // 홍보 사진 (og.cjs): 안쪽 바다 건너 가게 거리
+  async photo() {
+    const p = await R.plaza('&xmas=0&winter=1&sky=night'); await quiet(p); const E = (n, d) => (process.env[n] ? process.env[n].split(',').map(Number) : d);
+    await p.evaluate((l) => { __freeze(); __hideText(); __crowd(l); }, [W('n1', 'a', [9.4, 13.4], [4, 13.6]), W('n2', 'c', [10.4, 14.2], [5, 14.4]), W('n3', 'd', [-1, 12.6], [3, 12.8]), W('n5', 'f', [12, -23], [2, -21.6]), W('n6', 'e', [24, -20], [30, -17])]);
+    await run(p, 0.8); const v = { p: E('CAM', [9, 3.1, 19.5]), l: E('LOOK', [3.2, -2.1, -9]), fov: 44 };
+    await R.film(p, OUT, 'photo', go(v, v), { every: 95 }); await p.shut();
+  },
   async drive() {
     const p = await R.plaza('&xmas=0&winter=1&sky=sunset&carlv=8'); await quiet(p);
     await p.evaluate(async () => { (await import('/src/scene.js')).setNameTagsHidden(true); const P = __smash.plaza; __crowd([]); P.walkTo([-40, 2]); await __smash.ride.go(); });
@@ -45,6 +52,22 @@ const SHOTS = {
     const T0 = +process.env.AT || 5.3; await run(p, T0, 40);
     const st = await p.evaluate(() => { const g = __smash.carup.P.root, V = g.position.constructor, f = (a) => g.localToWorld(new V(...a)).toArray(); g.updateMatrixWorld(true); return [f([-7, 3.6, 13.5]), f([0.2, 1.5, 0]), f([-4, 3, 11.8])]; }); console.log(JSON.stringify(st));
     await R.film(p, OUT, 'carup', go({ p: st[0], l: st[1], fov: 46 }, { p: st[2], l: st[1], fov: 42 }), { every: +EVERY || 1 }); await p.shut();
+  },
+  // 📖 길잡이 책: 탁구대 옆 책으로 다가가기
+  async tips() {
+    const p = await R.plaza('&xmas=0&winter=1&sky=sunset'); await quiet(p);
+    await p.evaluate((l) => { __freeze(); __hideText(); __crowd(l); }, [W('n1', 'c', [14.4, 15.9], [14.4, 15.9]), W('n2', 'a', [22, 15.4], [16.6, 15.8]), W('n3', 'b', [8, 18], [9.4, 18.6])]);
+    await run(p, 0.6);
+    await R.film(p, OUT, 'tips', go({ p: [11.6, 2.9, 11.2], l: [15.3, 1.55, 17.7], fov: 46 }, { p: [13.2, 2.45, 12.9], l: [15.4, 1.6, 17.7], fov: 42 }), { every: +EVERY || 1 }); await p.shut();
+  },
+  // ✋ 평소 손에 드는 것: 낚싯대 메고·맨손·탁구채로 나란히 걷기
+  async carry() {
+    const p = await R.plaza('&xmas=0&winter=1&sky=sunset'); await quiet(p);
+    const C = (id, look, carry, x, more) => ({ id, look: { ...L[look], ...more, ...(carry ? { carry } : {}) }, from: [x + 9, 12.4], to: [x - 9.4, 13.2], delay: 0 });
+    const P = [C('n1', 'c', 'rod', 12.9, { rod: 'rod_guitar' }), C('n2', 'a', 'bare', 11.9), C('n3', 'f', 'rod', 11.0, { rod: 'rod_scallion' }), C('n4', 'b', '', 14.8)]; P.forEach((q, i) => { q.from[1] += [0, 1.5, 0.3, 1.9][i]; q.to[1] += [0, 1.5, 0.3, 1.9][i]; });
+    await p.evaluate((l) => { __freeze(); __hideText(); __crowd(l); }, P);
+    await run(p, 1.4, 24);
+    await R.film(p, OUT, 'carry', (p, i) => p.evaluate((i) => { const F = [...__smash.plaza.view.figs.values()].filter((f) => !f.me && f.disp), m = [0, 1].map((k) => F.reduce((s, f) => s + f.disp[k], 0) / F.length); window.__cam = { p: [m[0] - 4.6, 2.0, m[1] - 3.4], l: [m[0], 1.05, m[1]], fov: 42 }; __step(1 / 24); return __snap(__smash.world.renderer.domElement); }, i), { every: +EVERY || 1 }); await p.shut();
   },
 };
 SHOTS[NAME]().then(() => process.exit(0)).catch((e) => { console.log('X', NAME, e.message); process.exit(1); });

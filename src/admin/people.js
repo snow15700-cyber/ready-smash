@@ -5,6 +5,8 @@ import { coinLogHtml, loadCoinLog } from './coinLog.js';
 import { esc, kst, num, pill } from './ui.js';
 import { openChange } from './change.js';
 import { isBadNick } from '../nickRules.js'; // 130 ✏️ 닉네임 바꾸기 미리 검사 (서버 86과 같은 목록)
+import { playerItemsAndGachaHtml, fillPlayerItemsAndGacha } from './gacha.js';
+import { playerWorldHtml, fillPlayerWorld } from './world.js';
 
 export const KIND = { swear: '욕설', spam: '도배', fake: '사칭', etc: '기타' };
 
@@ -116,9 +118,20 @@ async function renderPerson(box, ctx, id) {
           <td>${x.status === 'open' ? '<span class="adm-pill half">안 봄</span>' : pill(false, '', '처리함')}</td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="adm-dim">신고가 없어요.</p>'}
     </section>
+    ${playerWorldHtml()}
+    ${playerItemsAndGachaHtml()}
     ${coinLogHtml()}`;
   wireActions(box, ctx, p);
   loadCoinLog(box, ctx, id); // 💰 코인 기록 (SQL 97) — 따로 불러와서 채움
+  loadPlayerExtra(box, ctx, id); // 🌍 광장·마을 + 🎒 보유 아이템·뽑기 기록 (SQL 174)
+}
+
+async function loadPlayerExtra(box, ctx, id) {
+  const r = await api.playerExtra(id);
+  if (r.status === 'no_admin') return ctx.kick();
+  if (decodeURIComponent(location.hash.split('/')[1] || '') !== id || !box.isConnected) return;
+  fillPlayerWorld(box, r);
+  fillPlayerItemsAndGacha(box, r);
 }
 
 // ───────── 2단계: 바꾸기 (코인 · 정지/풀기 · 임시 PIN · ✏️ 닉네임 · 계정 지우기) ─────────

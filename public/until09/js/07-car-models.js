@@ -544,9 +544,19 @@ function removeCar(mesh) {
     (mesh.userData.ownMats || []).forEach(m => m.dispose());
     mesh.userData.ownMats = [];
 }
-function createCarMesh(type, colorHex) {
-    if (!carTemplates[type]) carTemplates[type] = buildCarTemplate(type);
-    const tpl = carTemplates[type];
+// 상대 차: 같은 모양을 재질별로 합친 틀 (그리기 35~51번 → 15번 안팎). 내 차는 캐릭터·반려동물이 타서 원래 틀 그대로
+const enemyTemplates = {};
+function createEnemyCar(type, colorHex) {
+    if (!window.MergeKit) return createCarMesh(type, colorHex);
+    if (!enemyTemplates[type]) {
+        const t = buildCarTemplate(type);
+        enemyTemplates[type] = { mesh: MergeKit.group(t.mesh), width: t.width, length: t.length };
+    }
+    return createCarMesh(type, colorHex, enemyTemplates[type]);
+}
+function createCarMesh(type, colorHex, ready) {
+    if (!ready && !carTemplates[type]) carTemplates[type] = buildCarTemplate(type);
+    const tpl = ready || carTemplates[type];
     const paintMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.35, roughness: 0.3 });
     const accentMat = new THREE.MeshStandardMaterial({ color: (ACCENT_COLOR[type] !== undefined ? ACCENT_COLOR[type] : 0xffffff), metalness: 0.3, roughness: 0.4 });
     const mesh = tpl.mesh.clone(); // 지오메트리 공유

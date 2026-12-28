@@ -18,7 +18,6 @@ import { IS_MOBILE, world } from './state.js';
 
 const { hypot, max, min } = Math;
 const SHOP_TXT = { shop: '뽑기방 들어가기', closet: '옷장 열기', rank: '명예의 전당 보기' };
-const NOTE_TXT = { board: ['업데이트 보기', '오늘의 미션 보기', '치는 방법 보기'], fishBoard: ['낚시 방법 보기', '낚시 팁 보기', '고양이 이야기 보기'] };
 // 물건 id → [서는 곳, 이만큼(m) 안, 글]
 const SPOT = {
   bakery: [() => BAKERY_FRONT, 1.7, '김제빵에게 말 걸기'],
@@ -26,6 +25,7 @@ const SPOT = {
   vending: [() => VEND_FRONT, 1.3, `음료 뽑기 · ${FOOD_FX.can.price}코인`],
   parking: [() => PARKING.gate, 2.4, '09시까지 출근하기'],
   market: [(sp) => sp.door, 1.9, '횟집 들어가기'],
+  ...Object.fromEntries(Object.entries({ fishBoard: '낚시', tipTable: '탁구', tipBoat: '대어잡이', tipCommute: '09시', tipCarup: '자동차 강화', tipSnow: '눈싸움' }).map(([k, t]) => [k, [(sp) => sp.door, 1.5, `${t} 길잡이 보기`]])), // 📖
   gearStand: [(sp) => sp.door, 1.3, '낚싯대 보기'],
   bfboat: [() => DOCK_AT, 1.8, '대어잡이 배 타기'],
   furniture: [() => FURN_FRONT, 1.9, '가구점 들어가기'],
@@ -42,9 +42,8 @@ function build() {
   for (const s of PLAZA.shops) if (SHOP_TXT[s.id]) at(s.id, s.door, 1.8, SHOP_TXT[s.id], () => plazaApi.goShop(s.id));
   const seen = new Set();
   for (const sp of PLAZA.spots) {
-    const go = (x = 0) => plazaApi.onSpot(sp, [x, 0, 0]);
-    if (NOTE_TXT[sp.id]) plazaApi.boardX.forEach((x, n) => at(`${sp.id}${n}`, sp.front(x), 1.2, NOTE_TXT[sp.id][n], () => go(x)));
-    else if (sp.id === 'xmas_tree' || sp.id === 'fountain') list.push({ id: sp.id, r: 1.5, txt: sp.id === 'fountain' ? `동전 던지기 · ${PLAZA_USE.coin.price}코인` : '소원 달기', d: (p) => out(hypot(p[0] - FOUNTAIN[0], p[1] - FOUNTAIN[1]) - 4.1), go });
+    const go = () => plazaApi.onSpot(sp, [0, 0, 0]);
+    if (sp.id === 'xmas_tree' || sp.id === 'fountain') list.push({ id: sp.id, r: 1.5, txt: sp.id === 'fountain' ? `동전 던지기 · ${PLAZA_USE.coin.price}코인` : '소원 달기', d: (p) => out(hypot(p[0] - FOUNTAIN[0], p[1] - FOUNTAIN[1]) - 4.1), go });
     else if (sp.id === 'clock') list.push({ id: 'clock', r: 1.5, txt: '쉬는 시간 보기', d: (p) => out(hypot(p[0] - sp.x, p[1] - sp.z) - 1.7), go });
     else if (SPOT[sp.id]) {
       const [f, r, txt] = SPOT[sp.id], q = f(sp), key = `${sp.id}:${q}`;

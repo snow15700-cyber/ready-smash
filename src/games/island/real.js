@@ -6,7 +6,8 @@ import { bakeArena } from '../../arena-bake.js';
 import { lightMat, plazaTable } from '../../arena-plaza.js';
 import { buildMainHall } from '../../campusBuilding.js';
 import { closetShop, fameShop, gachaShop } from '../../campusShops.js';
-import { bakery, board, clockTower, deck, FISH_NOTES, foodTruck, fountain, photoZone, vending } from '../../campusProps.js';
+import { book } from '../tips/stand.js';
+import { bakery, clockTower, deck, foodTruck, fountain, photoZone, vending } from '../../campusProps.js';
 import { buildUnder } from '../../campusUnder.js';
 import { buildPitch } from '../../campusPitch.js';
 import { buildPierArea } from '../../campusPier.js';
@@ -20,7 +21,7 @@ import { makeFishingBoat } from '../bigfish/boat.js';
 import { buildXmasCozy, CAMPFIRE } from '../../xmas/cozy.js';
 import { SEASON_WINTER } from '../../xmas/flag.js';
 import { ISLE_SNOW } from './snowMap.js';
-import { SEA } from './layouts.js';
+import { PIER_Y, SEA } from './layouts.js';
 import { SKIN } from './skin.js';
 import { shopRooms } from './shopDeco.js';
 import { LOOK2, lodge } from './shops2.js';
@@ -29,11 +30,11 @@ import { LOOK2, lodge } from './shops2.js';
 export const REAL = {
   gacha: { box: [3, 2.9], tall: 7, shop: 1 }, closet: { box: [3, 2.8], tall: 7, shop: 1 }, fame: { box: [3, 2.8], tall: 7.4, shop: 1 }, bakery: { box: [3, 2.6], tall: 7, shop: 1 },
   clock: { box: [1.4, 1.4], tall: 12 }, museum: { box: [5, 4.3], tall: 9, shop: 1 }, realestate: { box: [2.8, 3.2], tall: 6.4, shop: 1 }, furniture: { box: [4.4, 2.9], tall: 6, shop: 1 },
-  carshow: { box: [4.2, 4], tall: 3.4 }, parking: { box: [8.1, 5.9], tall: 8.6 }, truck: { box: [3, 2.4], tall: 4.4 }, vending: { box: [1.6, 0.7], tall: 3 }, board: { box: [1.8, 0.4], tall: 3.2 }, fishBoard: { box: [1.8, 0.4], tall: 3.2 }, photo: { round: 2.1, tall: 4 },
+  carshow: { box: [4.2, 4], tall: 3.4 }, parking: { box: [8.1, 5.9], tall: 8.6 }, truck: { box: [3, 2.4], tall: 4.4 }, vending: { box: [1.6, 0.7], tall: 3 }, fishBoard: { box: [1.3, 1], tall: 3.6 }, photo: { round: 2.1, tall: 4 },
 };
 const at0 = (o, x, y, z) => { const g = new THREE.Group(); o.position.set(-x, -y, -z); g.add(o); return g; }; // 제 자리를 스스로 잡는 모형을 가운데로
 const MAKE = {
-  ...(LOOK2 ? Object.fromEntries(['gacha', 'closet', 'fame', 'bakery'].map((k) => [k, (r, anim) => lodge(k, r, anim)])) : { gacha: gachaShop, closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim) }), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), board: () => board(), fishBoard: () => board(FISH_NOTES), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
+  ...(LOOK2 ? Object.fromEntries(['gacha', 'closet', 'fame', 'bakery'].map((k) => [k, (r, anim) => lodge(k, r, anim)])) : { gacha: gachaShop, closet: closetShop, fame: fameShop, bakery: (r, anim) => bakery(anim) }), clock: (r, anim) => clockTower(anim), photo: () => photoZone(), truck: () => foodTruck(), vending: () => vending(), fishBoard: () => book('bobber'), realestate: () => buildRealEstate(), furniture: () => buildFurnitureShop(),
   museum: (r, anim) => { const h = stackHouse({ bake: false }); h.group.add(yard({ bake: false })); anim.push(h.tick); return h.group; },
   parking: () => { const g = buildParkingLot(); g.position.set(0, 0, 0); g.rotation.y = 0; return g; },
   carshow: () => { const t = new THREE.Group(), F = ISLAND_SHOW.floor; buildShowPads(t); const g = at0(t, (F[0] + F[1]) / 2, 0, (F[2] + F[3]) / 2), q = new THREE.Group(); g.rotation.y = -Math.PI / 2; q.add(g); return q; }, // 앞 = +x → +z로
@@ -49,12 +50,14 @@ function pier(anim) { // 선착장·횟집·등대·고양이 쉼터: 지금 모
   g.position.y = SEA - SEA_Y; return g;
 }
 
+const TIP_LOOK = { tipTable: 'paddle', tipBoat: 'fish', tipCommute: 'wheel', tipCarup: 'car', tipSnow: 'snow' };
 export function buildReal(L, land, winter, game = null) {
   const root = new THREE.Group(), anim = game?.anim || [], rnd = seeded(2511); root.name = 'real';
   const bare = new THREE.Group(); bare.name = 'bare'; // 눈이 안 쌓이는 것 (치우고 쓰는 탁구대·축구장·배)
   const put = (o, x, z, yaw = 0, y = land.Y(x, z), to = root) => { const g = new THREE.Group(); g.add(o); g.position.set(x, y + 0.02, z); g.rotation.y = yaw; to.add(g); return g; };
   const shops = [];
-  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (game && k === 'carshow') buildShowPads(root); else shops.push([k, put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z))]);
+  for (const [k, [x, z, tx, tz]] of Object.entries(L.put)) if (L.empty === k) continue; /* 자리만 비움 (팁 구조물 시안) */ else if (game && k === 'carshow') buildShowPads(root); else shops.push([k, put(MAKE[k](rnd, anim), x, z, Math.atan2(tx - x, tz - z))]);
+  if (L.tips) for (const [k, [x, z, tx, tz]] of Object.entries(L.tips)) put(book(TIP_LOOK[k]), x, z, Math.atan2(tx - x, tz - z), k === 'tipBoat' ? PIER_Y : undefined); // 📖 길잡이 책 (tips.md)
   put(mainHall(rnd), L.hall[0], L.hall[1], 0, L.hall[2]); if (!game?.noFountain) put(fountain(anim), L.plaza[0], L.plaza[1]);
   if (!game) L.tables.forEach(([x, z]) => put(plazaTable({ x: 0, z: 0 }, 0x2a5db0), x, z, 0, land.Y(x, z), bare)); if (!game) put(plazaTable({ x: 0, z: 0 }, 0x2f8a4e), ...L.kim, 0, land.Y(...L.kim), bare); // 실제 광장 탁구대는 arena-plaza.js
   put(at0(buildPitch(), (PITCH.x0 + PITCH.x1) / 2, 0, (PITCH.z0 + PITCH.z1) / 2), L.pitch[0], L.pitch[1], (L.pitch[2] * Math.PI) / 180, land.Y(L.pitch[0], L.pitch[1]) + 0.06, game ? root : bare);

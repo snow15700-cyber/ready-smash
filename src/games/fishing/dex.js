@@ -8,6 +8,7 @@ import { COND, JUNK, SPECIES } from './rules.js';
 import { scoreOfCm, sizeTier } from './rules.js';
 import { makeModel } from './models.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
+import { xmasLeftText } from '../../xmas/ending.js';
 import { BIG_FISH, bfTierOfCm } from '../bigfish/fish.js';
 import { makeBigFish } from '../bigfish/models.js';
 
@@ -250,7 +251,7 @@ function render() {
   let idx = 0;
   // 줄 나누기 (옷장처럼): 🎄 크리스마스 한정 맨 위 → 기본 → 🐋 대어잡이
   if (xmas.length) {
-    sep(g, '🎄 크리스마스 한정', 'xmas first');
+    sep(g, `🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지만 잡혀요 (${xmasLeftText()})` : ''}`, 'xmas first');
     for (const s of xmas) g.appendChild(card(s, anim, idx++));
   }
   if (xmas.length || big.length) sep(g, tab === 'fish' ? '🐟 기본 물고기' : '🥾 기본 잡동사니', xmas.length ? '' : 'first');

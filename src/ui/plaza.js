@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { ITEM } from '../items.js';
 import { account, myEquip, myTitle } from '../account.js';
 import { pnow, plap } from '../perfProbe.js'; // 🔎 렉 찾기 판(?fps=1) 시간 재기
-import { autoNews, openTutorial } from './login.js';
+import { autoNews } from './login.js';
+import { withCarry } from '../carry.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -25,7 +26,7 @@ import { boardsFrame } from './plazaBoards.js';
 import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
 import { windowFrame, winFresh } from './plazaWinCam.js';
 import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/xmas.md 7-2)
-import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
+import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, goPerson, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
@@ -123,7 +124,7 @@ const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 // 명단(presence)에는 잘 안 바뀌는 것만 (Supabase는 track을 자주 하면 채널을 끊는다, net.js TRACK_MIN)
 // kim: 김제빵 탁구대에서 혼자 하기 중 (③) — 다른 사람 화면에선 내 캐릭터 대신 '🔥 N명 도전 중'
 const inAI = () => game?.mode === 'ai';
-const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: myEquip(), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
+const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: withCarry(myEquip()), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
 // 자주 바뀌는 것은 메시지로: 걷기·탁구대 자리·준비·경기 채널 코드·연승·선수 번호
 const myState = () => ({ k: 'st', id: myId, w: keys.outW(), seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
 // 광장에 붙는 콘텐츠(낚시 등)는 ui/plazaAddons.js의 콘센트로 (cleanup.md 12번). 광장은 이름을 모르고 돌면서 부름
@@ -135,8 +136,8 @@ function addonCam() { for (const a of addons()) { const f = a.camera?.(); if (f)
 function addonFace(p) { for (const a of addons()) { const f = a.face?.(p); if (f != null) return f; } return null; }
 const tagOf = (nick, rdy) => (rdy ? `${nick} ✅` : nick);
 // 꾸미기 창에서 입어 보는 중이면 그 모습 (내 화면에서만, 다른 사람에겐 장착한 것)
-const myLook = () => (curScreen === 'dress' && preview ? preview.look : myEquip());
-const myFig = () => ({ id: myId, nick: tagOf(myNick(), pz.seat && pz.rdy), title: titleText(myTitle(), myNemesis()), look: myLook(), guest: !account.loggedIn, w: pz.myW, me: true, face: pz.seat ? faceOf(pz.seat) : pz.face });
+const myLook = () => (curScreen === 'dress' && preview ? withCarry(preview.look) : withCarry(myEquip()));
+const myFig = () => ({ id: myId, nick: tagOf(myNick(), pz.seat && pz.rdy), title: titleText(myTitle(), myNemesis()), look: myLook(), guest: !account.loggedIn, w: pz.myW, me: true, seat: !!pz.seat, face: pz.seat ? faceOf(pz.seat) : pz.face });
 const figOf = (p) => ({ ...p, nick: tagOf(p.nick, p.seat && p.rdy), face: p.seat ? faceOf(p.seat) : addonFace(p) }); // 콘텐츠가 정한 방향 (낚시 중이면 바다 쪽)
 
 // 내 상태 보내기 (걷기·자리·준비가 바뀔 때만). 너무 잦으면 마지막 것만 조금 뒤에
@@ -203,7 +204,7 @@ function disconnect() {
   view.sync([myFig()]);
   renderCount();
 }
-const infoKey = () => JSON.stringify([myNick(), myTitle(), myNemesis(), myEquip(), myStreak(), inAI()]);
+const infoKey = () => JSON.stringify([myNick(), myTitle(), myNemesis(), withCarry(myEquip()), myStreak(), inAI()]);
 
 // 받은 명단 다듬기 (다른 PC가 보낸 것은 믿지 않고 모양·길이를 확인)
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -399,38 +400,19 @@ function stepWalk(from, to, nowMs) {
 }
 // 눌러서 뭔가 되는 곳 (광장 20장 ②)
 //  · 빵집: src/games/props/clockBakery.js (걸어가서 김제빵 대사 · 가끔 빵 건네주기)
-//  · 게시판: 누른 종이로 걸어가서 업데이트 / 오늘의 미션 / 치는 방법 · 낚시 게시판(계단 옆): 낚시 방법 / 팁 / 고양이
 //  · 시계탑: 쉬는 시간 안내 알림
 function onSpot(sp, at) {
   playUI('click');
   for (const a of addons()) { const f = a.spots?.[sp.id]; if (f) { f(sp, at); return; } }
-  if (sp.id === 'board') {
-    const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
-    walkNear(sp.front(BOARD_X[note]), () => {
-      if (note === 0) $('btn-updates').click();
-      else if (note === 2) openTutorial(2); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭 (0 = 🌱 처음 시작, E-07)
-      else showMissions();
-    });
-  } else if (sp.id === 'clock') {
+  if (sp.id === 'clock') {
     hud.toast(breakLines().join(' · '), 2600);
   }
 }
-// 게시판(종이 3장): 누른 곳 → 몇 번째 종이 · 그 종이 앞 자리
-const boardNote = (at) => (at[0] < -0.48 ? 0 : at[0] < 0.48 ? 1 : 2);
-const BOARD_X = [-0.95, 0, 0.95];
 // pt 가까이(1.6m) 있으면 바로, 아니면 걸어가서 f()
 function walkNear(pt, f) {
   const p = posAt(pz.myW, Date.now());
   if (Math.hypot(p[0] - pt[0], p[1] - pt[1]) < 1.6) f();
   else walkTo(pt, { then: f });
-}
-// 오늘의 미션 카드: 접혀 있으면 펼치고 반짝
-function showMissions() {
-  if (/\bquiet-(hud|m)\b/.test(document.documentElement.className)) { dispatchEvent(new Event('hud:missions')); return; } // 🌙 조용한 HUD: 메뉴의 미션 쪽을 엶
-  const el = $('lb-missions');
-  if (!el || el.classList.contains('hidden')) { hud.toast('오늘의 미션은 오른쪽 위 내 카드에 있어요', 2200); return; }
-  if (el.classList.contains('folded')) el.querySelector('.lm-head')?.click();
-  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 // 가게: 문 앞으로 걸어가서, 도착하면 그 화면을 연다 (이미 문 앞이면 바로)
 function goShop(s) {
@@ -966,16 +948,15 @@ dressHooks.gachaIntro = () => (plazaShown() ? gachaIntro() : null);
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)
 Object.assign(plazaApi, {
   view, people: () => pz.people, online: () => new Set([...pz.people.values(), ...pz.kimPpl, ...pz.playing].filter((p) => p.nick && !p.guest).map((p) => p.nick)), // 접속한 회원 닉네임 (경기·김제빵 중도)
-  who: whoList, // 👥 나 말고 접속한 모든 사람과 지금 있는 곳 (🏘️ 마을의 사람 목록)
+  goPerson, who: whoList, // 👥 나 말고 접속한 모든 사람과 지금 있는 곳 (🏘️ 마을의 사람 목록)
   seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집·🎣 낚시가 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo, say,
   sky: () => sky?.label?.() || '', // '☀️ 한낮 · 맑음 · …' (🌙 조용한 HUD의 '한낮, 12명')
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
-  walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote,
+  walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear,
   // 지금 걸어가서 할 일(walkTo의 then) · 남은 길(m) — 🎣 걸어가서 던지기가 끝까지 가는지, 언제 카메라를 이어갈지
   pending: () => pz.pending,
   left: () => { let a = posAt(pz.myW, Date.now()), d = 0; for (const b of [pz.myW.to, ...pz.route]) { d += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } return d; },
-  boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
   kim: onKim,
   onSpot, onTable, canWalk, // ⌨️ E 상호작용 (ui/plazaNearE.js)

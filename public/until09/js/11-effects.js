@@ -30,6 +30,10 @@ function glowSprite(color, size, opts) {
 // ---------- 고사양 모드 ----------
 let hiMode = true;
 try { const v = localStorage.getItem('racingHiMode'); if (v !== null) hiMode = v === '1'; } catch (e) {}
+// 그래픽 3단계: 0 낮음(그림자·빛·날씨 없음) · 1 보통 · 2 높음(처음 값, 새 그래픽 29-hi-kit.js). hiMode = 보통 이상. 단추는 로비에만 있어 달리는 중엔 못 바꿈
+const GFX = [['낮음', 'i-zap', '⚡ 그래픽 낮음: 그림자·빛·날씨를 끄고 가볍게'], ['보통', 'i-sparkles', '✨ 그래픽 보통: 그림자·빛 번짐·날씨'], ['높음', 'i-crown', '🌆 그래픽 높음: 거리·나무·하늘까지 새 그래픽']];
+let gfxLevel = hiMode ? 2 : 0;   // 직접 낮음·보통을 골라 둔 사람은 그대로
+try { if (hiMode && localStorage.getItem('racingGfx') === '1') gfxLevel = 1; } catch (e) {}
 // 그림자 설정 (플레이어 주변만 선명하게)
 dirLight.shadow.mapSize.set(1024, 1024);
 Object.assign(dirLight.shadow.camera, { left: -22, right: 22, top: 34, bottom: -34, near: 1, far: 220 });
@@ -53,15 +57,19 @@ function applyHiMode() {
     weatherGroup.visible = hiMode;
     const btn = document.getElementById('hiModeBtn');
     if (btn) {
-        btn.innerHTML = hiMode ? '<svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> <span class="lb-hi-t">고사양 </span>ON' : '<svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> <span class="lb-hi-t">고사양 </span>OFF';   // 좁은 폰에선 '고사양' 글자를 숨김
+        btn.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${GFX[gfxLevel][1]}"/></svg> <span class="lb-hi-t">그래픽 </span>${GFX[gfxLevel][0]}`;   // 좁은 폰에선 '그래픽' 글자를 숨김
         btn.className = 'lb-pill lb-hi ' + (hiMode ? 'on' : 'off');
     }
 }
-function toggleHiMode() {
-    hiMode = !hiMode;
-    try { localStorage.setItem('racingHiMode', hiMode ? '1' : '0'); } catch (e) {}
-    applyHiMode();
-    showToast(hiMode ? '✨ 고사양 모드: 그림자·빛 번짐·날씨 켜짐' : '⚡ 고사양 모드 꺼짐 (가볍게 실행)');
+function setGfx(v) {
+    gfxLevel = v; hiMode = v > 0;
+    try { localStorage.setItem('racingHiMode', hiMode ? '1' : '0'); localStorage.setItem('racingGfx', String(v)); } catch (e) {}
+    applyTheme(); applyHiMode();   // 풍경을 먼저 바꾼 뒤 그림자·선명도
+}
+function cycleGfx() {              // 높음 → 낮음 → 보통 → 높음
+    if (gameState !== 'LOBBY') return;
+    setGfx((gfxLevel + 1) % 3);
+    showToast(GFX[gfxLevel][2]);
 }
 
 // 신호등·가로등·해에 빛 번짐 붙이기

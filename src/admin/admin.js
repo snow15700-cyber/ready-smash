@@ -14,6 +14,9 @@ import { renderStats } from './stats.js';
 import { shopCardHtml, bindShop, shopLogVal, shopUndoPlan } from './shop.js';
 import { loadNotice, noticeCardHtml, bindNotice, noticeLogVal, noticeUndoPlan } from './notice.js';
 import { renderItems, loadItems, itemLogVal, itemLogName, itemUndoPlan } from './items.js';
+import { renderGachaFeed } from './gacha.js';
+import { renderWorld } from './world.js';
+import { stopLive } from './live.js';
 
 const app = document.getElementById('adm-app');
 
@@ -135,12 +138,12 @@ function boardHtml(s, n) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #feedbacks · #wishes · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+// ── 틀: 머리줄 + 탭 (주소 #ops · #world · #gacha · #items · #people · #reports · #feedbacks · #wishes · #disputes · #stats 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gacha', '🎰 뽑기'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
-function kick(msg = '로그인이 끝났어요. 다시 로그인해 주세요.') { session.set(null); showLogin(msg); }
+function kick(msg = '로그인이 끝났어요. 다시 로그인해 주세요.') { stopLive(); session.set(null); showLogin(msg); }
 
 function frame() {
   if (document.getElementById('adm-tab')) {
@@ -183,9 +186,12 @@ const ctx = { kick, after: (r, okText) => after(r, okText) };
 async function showBoard() {
   if (!session.get()?.token) return showLogin();
   readTab();
+  if (tab !== 'world') stopLive();
   const box = frame();
   if (tab !== 'reports') refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab !== 'feedbacks') refreshFeedbackCount(); // 📮 옆 안 본 제보 수
+  if (tab === 'world') return renderWorld(box, ctx);
+  if (tab === 'gacha') return renderGachaFeed(box, ctx);
   if (tab === 'reports') return renderReports(box, ctx);
   if (tab === 'feedbacks') return renderFeedbacks(box, ctx);
   if (tab === 'people') return renderPeople(box, ctx);

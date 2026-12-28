@@ -2,7 +2,7 @@
 // 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/map-pics.cjs plaza|village [때=sunset]  → public/map/<이름>-<때>.webp + 건물 조각 + <이름>.json(자리)
 //   광장·마을 모양을 바꾸면 다시 찍기 · RAW=1 = 바탕만 빨리(카메라 시험)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT || path.join(__dirname, '../public/map/'), [what = 'plaza', time = 'sunset'] = process.argv.slice(2), RAW = process.env.RAW === '1';
+const BASE = process.env.BASE || 'http://localhost:5199', FIN = process.env.OUT || path.join(__dirname, '../public/map/'), OUT = fs.mkdtempSync(path.join(require('os').tmpdir(), 'map-raw-')) + '/', [what = 'plaza', time = 'sunset'] = process.argv.slice(2), RAW = process.env.RAW === '1';
 const S = JSON.parse(JSON.stringify(require('./map-spots.json')[what])), W = 1600, H = 900, K = RAW ? 1 : 2; // K = 몇 배로 크게 찍나
 if (process.env.CAM) { const a = process.env.CAM.split(',').map(Number); S.cam = { p: a.slice(0, 3), l: a.slice(3, 6), fov: a[6] }; }
 const cut = ({ S, W, H, K, RAW, what }) => { // 페이지 안: shoot(cam) → 캔버스, scene, ren
@@ -60,5 +60,6 @@ const cut = ({ S, W, H, K, RAW, what }) => { // 페이지 안: shoot(cam) → �
   const CAM_USED = S.cam;
   const r = await p.evaluate(cut, { S, W, H, K, RAW, what }), put = (n, u) => { fs.writeFileSync(OUT + n, Buffer.from(u.split(',')[1], 'base64')); console.log(n, Math.round(fs.statSync(OUT + n).size / 1024) + 'KB'); };
   put(`${what}-${time}.webp`, r.pic); if (!RAW) { for (const q of r.pins) if (q.pic) { put(`${what}-${time}-${q.id}.webp`, q.pic); delete q.pic; } else console.log('조각 없음', q.id); fs.writeFileSync(OUT + what + '.json', JSON.stringify({ cam: CAM_USED, pins: r.pins })); }
+  if (RAW) console.log('바탕만:', OUT); else { fs.mkdirSync(FIN, { recursive: true }); await require('./map-bake.cjs').bake(b, what, time, OUT, FIN); fs.rmSync(OUT, { recursive: true }); } // 색·하늘빛·그림자를 미리 입혀 public/map/에
   await b.close();
 })().catch((e) => { console.log(e.message); process.exit(1); });

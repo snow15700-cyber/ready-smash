@@ -60,20 +60,8 @@ body > .howto-pop.xn-pop { zoom: 1; } /* 큰 소식 창은 80% 줄임(uiScale.cs
 .xn-coins { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; gap: 6px; justify-content: center; }
 .xn-coins i { font-style: normal; display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; max-width: 120px; padding: 6px 4px 5px; border-radius: 12px; background: rgba(12, 44, 85, .82); color: #EAE0CF; font-size: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
 .xn-coins b { font-size: 22px; line-height: 1.1; color: #FAB95B; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
-/* 📢 업데이트 창 맨 위 '❄️ 겨울 맞이 대단장 다시 보기' 배너 (news.js newsCard · news3.js news3Card) */
-.upd-xmas-news { position: relative; margin-top: 6px; display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; background: radial-gradient(120% 120% at 0% 0%, #3B5A78, #213448 70%); border: 2px solid #EAE0CF; color: #fff6e6; }
-.upd-xmas-news > div { flex: 1; min-width: 0; }
-/* ✨ 은은한 노란 빛 — 📢 업데이트 버튼 깜빡임(ui/glow.js)과 같은 색·속도, 창이 떠 있는 동안 계속 (사용자 요청 12/14) */
-.upd-xmas-news::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(255, 214, 120, .75), 0 0 16px 3px rgba(255, 196, 90, .55); opacity: 0; animation: pz-glow 2.4s ease-in-out infinite; }
-@keyframes pz-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .upd-xmas-news::after { animation: none; opacity: .7; } }
-.upd-xmas-news b { font-size: 17px; color: #FAB95B; }
-.upd-xmas-news p { margin: 2px 0 0; font-size: 13px; color: #EAE0CF; }
-.upd-xmas-news button { flex: none; font-size: 15px; padding: 9px 14px; background: #FAB95B; color: #0C2C55; box-shadow: 0 3px 0 #b9832f; }
-.upd-xmas-news + .upd-xmas-news::after { animation: none; } /* 배너가 둘이면 맨 위(새 것)만 반짝 */
 
-/* ── 첫 쪽을 크게 (hero, 2탄 = 12/24 사용자 확정 'B 마을 크게'): 왼쪽 큰 카드 + 오른쪽 작은 카드 둘. 좁은 화면(.xn-one)은 한 장씩 ── */
+/* ── 큰 첫 쪽이 있는 창 (hero = 새해 맞이 대단장). 좁은 화면(.xn-one)은 한 장씩 ── */
 .xn-hero .xn-name { font-size: 20px; color: #EAE0CF; } /* 이름은 작게, 무엇이 생겼는지를 크게 */
 .xn-hero .xn-title { font-size: clamp(26px, 3.4vw, 44px); line-height: 1.15; word-break: keep-all; }
 .xn-hero .xn-txt p { word-break: keep-all; }
@@ -85,20 +73,14 @@ body > .howto-pop.xn-pop { zoom: 1; } /* 큰 소식 창은 80% 줄임(uiScale.cs
 .xn-hero:not(.xn-one) .xn-track > .xn-card .xn-pic { aspect-ratio: auto; flex: 1 1 0; min-height: 0; }
 .xn-hero:not(.xn-one) .xn-track > .xn-card .xn-txt { flex: none; min-height: 158px; }
 .xn-hero:not(.xn-one) .xn-track > .xn-card .xn-go { margin-top: auto; }
+/* 첫 쪽 = 광장·09시를 나란히 크게 + 경기장 (12/28 사용자: 09시 그래픽을 광장과 한 쪽에) */
+.xn-hero:not(.xn-one) .xn-first { grid-column: span 3; min-height: 0; display: grid; grid-template-columns: 1.32fr 1.32fr 1fr; }
+.xn-hero:not(.xn-one) .xn-first .xn-pic { aspect-ratio: auto; flex: 1 1 0; min-height: 0; }
+.xn-hero:not(.xn-one) .xn-first .xn-txt { flex: none; min-height: 158px; }
+.xn-hero:not(.xn-one) .xn-first .xn-go { margin-top: auto; }
+.xn-hero:not(.xn-one) .xn-first .xn-cta { font-size: 15px; padding: 8px 14px; }
 .xn-hero.xn-one .xn-first { display: contents; }
 .xn-hero.xn-one .xn-cta { align-self: stretch; }
-.xn-hero:not(.xn-one) .xn-first { grid-column: span 3; margin: 0 8px; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card { margin: 0; }
-.xn-hero:not(.xn-one) .xn-first .xn-pic { aspect-ratio: auto; flex: 1 1 0; min-height: 0; }
-.xn-hero:not(.xn-one) .xn-first .xn-card:first-child { grid-row: 1 / 3; }
-.xn-hero:not(.xn-one) .xn-first .xn-card:first-child :is(img, video) { object-position: 50% 80%; }
-.xn-hero:not(.xn-one) .xn-first .xn-card:first-child .xn-txt { flex: none; min-height: 0; padding-bottom: 20px; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 20px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card:first-child .xn-txt b { flex: 1 0 100%; font-size: 27px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card:first-child .xn-txt p { flex: 1 1 320px; font-size: 17px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card + .xn-card .xn-txt { flex: none; min-height: 0; padding: 11px 14px 13px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 10px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card + .xn-card .xn-txt b { font-size: 20px; }
-.xn-hero:not(.xn-one) .xn-first .xn-card + .xn-card .xn-txt p { grid-area: 2 / 1 / 3 / 3; font-size: 15px; line-height: 1.45; }
-.xn-hero:not(.xn-one) .xn-first .xn-card + .xn-card .xn-go { margin: 0 0 3px; font-size: 14px; padding: 7px 12px; }
 @media (max-width: 759px) { .xn-hero .xn-name { font-size: 16px; } .xn-hero .xn-title { font-size: 23px; } }
 /* 쪽 이름 (새해 맞이 대단장): '3 / 8 · 새 놀거리' · 폰은 24장이라 점 대신 이것만 */
 .xn-sec { position: absolute; left: 0; font-size: 15px; color: #c9bda9; font-variant-numeric: tabular-nums; }

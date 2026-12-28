@@ -5,13 +5,11 @@
 .mp-view { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; } .mp-view::-webkit-scrollbar { display: none; }
 .mp-view.drag, .mp-view.drag * { cursor: grabbing !important; }
 .mp-stage { position: relative; overflow: hidden; }
-.mp-base { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(.8) brightness(.9); }
-.mp-air { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#ffc9a0b8, #f5a98a55 9%, transparent 26%), radial-gradient(60% 46% at 74% -6%, #fff1cfcc, #ffd9a455 45%, transparent 75%), linear-gradient(transparent 82%, #15102566); }
-.mp-air.plaza { background: radial-gradient(46% 30% at 76% -4%, #ffe9c0, #ffc78a88 45%, transparent 78%), linear-gradient(#ffb98e, #e59a92 6%, #b27f9ccc 13%, #6f639d88 21%, transparent 31%), linear-gradient(transparent 82%, #15102566); mask: none; }
-.mp-spot { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 94%; --tf: scale(var(--g)); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), filter .15s; filter: brightness(1.1) saturate(1.1) drop-shadow(0 .15vw .3vw #1a132899); }
+.mp-base { position: absolute; inset: 0; width: 100%; height: 100%; } /* 색·하늘빛·건물 그림자는 그림에 미리 입혀 둠 (scripts/map-bake.cjs) */
+.mp-dim { position: absolute; inset: 0; z-index: 450; background: #171226; opacity: 0; transition: opacity .15s; pointer-events: none; } .mp-stage.any .mp-dim { opacity: .13; }
+.mp-spot { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 94%; --tf: scale(var(--g)); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
 .mp-spot img { display: block; width: 100%; height: 100%; pointer-events: none; }
-.mp-stage.any .mp-spot:not(.on) { filter: brightness(.86) saturate(.85); }
-.mp-spot.on { z-index: 500 !important; --tf: translateY(-5%) scale(calc(var(--g) * var(--up))); filter: brightness(1.22) saturate(1.15) drop-shadow(0 0 .22vw #fff3d0) drop-shadow(0 0 .9vw #ffcf7a) drop-shadow(0 .9vw .7vw #1a132899); }
+.mp-spot.on { z-index: 500 !important; --tf: translateY(-5%) scale(calc(var(--g) * var(--up))); filter: brightness(1.1) drop-shadow(0 0 .22vw #fff3d0) drop-shadow(0 0 .9vw #ffcf7a) drop-shadow(0 .9vw .7vw #1a132899); }
 .mp-spot:focus-visible { outline: none; }
 .mp-name { position: absolute; z-index: 600; transform: translate(-50%, -100%); font-weight: 700; font-size: calc(17px * var(--s)); white-space: nowrap; pointer-events: none; transition: opacity .15s, translate .2s; text-shadow: 0 0 3px #1a1328, 0 1px 3px #1a1328, 0 0 8px #1a1328, 0 0 2px #1a1328; }
 .mp-stage.any .mp-name:not(.on) { opacity: .45; } .mp-name.on { z-index: 601; margin-top: calc(var(--rise) * var(--h) / -100); color: #ffd48a; font: 700 calc(27px * var(--s)) 'Gowun Batang', serif; }

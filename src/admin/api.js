@@ -8,7 +8,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const ONLINE = !!(URL && KEY);
 
 let client = null;
-const getClient = () => (client ||= createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } }));
+export const getClient = () => (ONLINE ? (client ||= createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } })) : null);
 
 const TOKEN_KEY = 'smash-admin-token';
 export const session = {
@@ -74,4 +74,8 @@ export const api = {
   wishPhotoDelete: (id, reason) => call('pingpong_admin_wish_photo_delete', { p_token: tok(), p_id: id, p_reason: reason }),
   wishDelete: (id, reason) => call('pingpong_admin_wish_delete', { p_token: tok(), p_id: id, p_reason: reason }),
   adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
+  // 🎰 뽑기 기록 · 🌍 광장·마을 현황 · 👤 사람 추가 정보 (SQL 174, 보기만)
+  playerExtra: (id) => call('pingpong_admin_player_extra', { p_token: tok(), p_id: id }),
+  gachaFeed: (grade, limit) => call('pingpong_admin_gacha_feed', { p_token: tok(), p_grade: grade, p_limit: limit }),
+  world: (days) => call('pingpong_admin_world', { p_token: tok(), p_days: days }),
 };

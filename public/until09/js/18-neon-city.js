@@ -117,6 +117,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const p = NEON_PALETTES[palKey] || NEON_PALETTES[1];
     const root = new THREE.Group(); scene.add(root);
     const scrollers = [];          // { obj, z0 } — 매 프레임 +z로 흐르고 SPAN마다 되돌아감
+    const old = [];                // '높음' 그래픽(32-neon-hi.js)이 대신하는 것: 도로 면·벽·산·해·광택
     const pulseMats = [];          // 박자에 맞춰 밝아지는 재질 { mat, base, amp }
     const r = seeded(12345);
     let into = root;   // 빌딩 쪽은 deco 묶음에 넣음 → 장면(F)이 바뀔 때 통째로 숨김
@@ -137,7 +138,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const ridge = [];
     for (let i = 0; i <= 24; i++) ridge.push([-700 + i * 60, 30 + r() * 70 + (i % 3 === 0 ? 40 : 0)]);
     const sh = new THREE.Shape(); sh.moveTo(-700, -20); ridge.forEach(([x, y]) => sh.lineTo(x, y)); sh.lineTo(740, -20);
-    const mtn = new THREE.Mesh(new THREE.ShapeGeometry(sh), mtnMat); mtn.position.set(0, -25, -540); root.add(mtn);
+    const mtn = new THREE.Mesh(new THREE.ShapeGeometry(sh), mtnMat); mtn.position.set(0, -25, -540); root.add(mtn); old.push(mtn);
     const edgePts = ridge.map(([x, y]) => new THREE.Vector3(x, y, 0.5));
     const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(edgePts), (() => { const m = new THREE.LineBasicMaterial({ color: NEON.violet, fog: false }); m.userData.curved = true; return m; })());
     mtn.add(edge);
@@ -150,21 +151,21 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         });
         const sun = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ map: sunT, transparent: true, fog: false, depthWrite: false }));
         sun.material.userData.curved = true;
-        sun.position.set(52, 34, -555); root.add(sun); sun.renderOrder = -1;
+        sun.position.set(52, 34, -555); root.add(sun); old.push(sun); sun.renderOrder = -1;
     }
 
     // ---- 고가도로 (상판 + 밑 기둥 + 양쪽 낮은 벽) ----
     // 도로 면은 빛을 안 받는 색(Basic) → 조명이 세도 바닥이 하얗게 뜨지 않고 네온 선이 또렷함. 옆면은 조명 받음
     const deckMat = new THREE.MeshLambertMaterial({ color: p.under }), topMat = basic(opts.wet ? new THREE.Color(p.deck).multiplyScalar(0.72) : p.deck);   // 젖은 길은 조금 어둡게 → 반사가 돋보임
     const deck = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 3, 1.6, 900, 1, 1, 150), [deckMat, deckMat, topMat, deckMat, deckMat, deckMat]);
-    deck.position.set(0, -0.8, -300); root.add(deck);
+    deck.position.set(0, -0.8, -300); root.add(deck); old.push(deck);
     const underMat = new THREE.MeshLambertMaterial({ color: p.under });
     for (let z = Z_NEAR; z > Z_NEAR - SPAN; z -= 40) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(6, 30, 3), underMat); pil.position.set(0, -16.6, z); add(pil, true);
     }
     const wallMat = new THREE.MeshLambertMaterial({ color: p.under });
     [-1, 1].forEach(sd => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 900, 1, 1, 150), wallMat); w.position.set(sd * (ROAD_W / 2 + 1.1), 0.5, -300); root.add(w);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 900, 1, 1, 150), wallMat); w.position.set(sd * (ROAD_W / 2 + 1.1), 0.5, -300); root.add(w); old.push(w);
         // 벽 위 네온 띠 (하늘색)
         const stripM = basic(NEON.cyan); pulseMats.push({ mat: stripM, kind: 'color', base: new THREE.Color(NEON.cyan), amp: 0.5 });
         const s = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, 900, 1, 1, 150), stripM); s.position.set(sd * (ROAD_W / 2 + 1.1), 1.05, -300); root.add(s);
@@ -177,12 +178,12 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const dashCols = [NEON.pink, NEON.violet, NEON.pink];
     for (let l = 1; l <= 3; l++) {
         const x = l * LANE_W - ROAD_W / 2, col = dashCols[l - 1];
-        const core = basic(0xffffff), glow = additive(col, 0.55, bandTex());
+        const core = basic(0xffffff), tintMat = basic(col), glow = additive(col, 0.55, bandTex());
         pulseMats.push({ mat: glow, kind: 'opacity', base: 0.55, amp: 0.45 });
         for (let i = 0; i < 36; i++) {
             const c = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 6), core); c.rotation.x = -Math.PI / 2; c.position.set(x, 0.04, -i * 15); laneGroup.add(c);
             const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 6.6), glow); gl.rotation.x = -Math.PI / 2; gl.position.set(x, 0.03, -i * 15); laneGroup.add(gl);
-            const tint = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 6.2), basic(col)); tint.rotation.x = -Math.PI / 2; tint.position.set(x, 0.035, -i * 15); laneGroup.add(tint);
+            const tint = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 6.2), tintMat); tint.rotation.x = -Math.PI / 2; tint.position.set(x, 0.035, -i * 15); laneGroup.add(tint);
         }
     }
     [-1, 1].forEach(sd => {
@@ -234,8 +235,9 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     if (opts.wet) {   // 먼 도로 광택: 젖은 길은 멀리 볼수록 하늘이 강하게 비침 (흐르지 않음 = 하늘이라서)
         const sheenT = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
         const sheen = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 400, 1, 50), additive(p.sky[0], 0.22, sheenT)); sheen.material.userData.k = 0.6;
-        sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.02, -40 - 200); root.add(sheen); wetMats.push(sheen.material);
+        sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.02, -40 - 200); root.add(sheen); old.push(sheen); wetMats.push(sheen.material);
     }
+    const dotMats = {};   // 옥상 점: 같은 색끼리 재질을 같이 씀 (합쳐 그리기)
     function building(sd, x, z, w, d, top) {
         const h = top - GROUND_Y;
         if (opts.wet && (sd < 0 ? Math.abs(x) < ROAD_W / 2 + 40 : top > 0) && rw() < 0.8) reflect(sd, z, top);
@@ -250,7 +252,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
             const col = [NEON.pink, NEON.cyan, NEON.violet][Math.floor(r() * 3)];
             const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
             s.scale.set(6, 6, 1); s.position.set(x, top + 4, z); add(s, true);
-            const dot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.4), basic(col)); dot.position.set(x, top + 4, z); add(dot, true);
+            const dot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.4), dotMats[col] || (dotMats[col] = basic(col))); dot.position.set(x, top + 4, z); add(dot, true);
         }
     }
     // 왼쪽: 도로 바로 옆 앞줄(높음) + 뒷줄(더 높음)
@@ -318,7 +320,8 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     }
     function dispose() { scene.remove(root); }
     const decoList = scrollers.filter(t => t.obj.parent === deco).map(t => t.obj);   // 장면(F)이 하나씩 숨기는 물체
-    return { root, deco, decoList, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
+    const roadList = scrollers.filter(t => t.obj.parent === root).map(t => t.obj);   // 늘 보이는 것(고가 기둥)
+    return { root, old, hemi, deco, decoList, roadList, laneGroup, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;

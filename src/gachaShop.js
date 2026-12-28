@@ -61,7 +61,7 @@ function setButtons(kind) { // start 처음 | again 끝난 뒤 | ten 쟁반 | ''
 function renderTop() {
   const c = cfg.coins?.(), f = cfg.free?.() ?? 0;
   el.coins.innerHTML = c == null || c === Infinity ? '' : `<i class="gp-coin"></i>${c.toLocaleString()}${f > 0 ? `<span>무료 ${f}회</span>` : ''}`;
-  el.sub.textContent = [POOLS[cfg.pool]?.name || '', pity ? `전설 보장까지 ${pity.max - pity.used}번` : ''].filter(Boolean).join(' · ');
+  el.sub.textContent = [POOLS[cfg.pool]?.name || '', pity ? `전설 보장까지 ${Math.max(0, pity.max - pity.used)}번` : ''].filter(Boolean).join(' · ');
 }
 const gotText = (r) => (r.dup ? `이미 있어서 조각 +${r.pieces}` : '새로 얻어서 옷장에 넣었어요');
 function showRes(r) {

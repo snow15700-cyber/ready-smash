@@ -362,15 +362,11 @@ export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
-// 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 4000, AI_DAY_MAX_BOOST = 4000; // 147: 하루 4000 (이벤트 때도) · 107~146: 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
-account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
   const r = await call('pingpong_ai_rally', { p_token: token(), p_hits: hits });
   if (r.status !== 'ok') return 0;
   account.player = { ...EMPTY_STATS, ...r.player };
-  account.aiCapped = !!r.capped;
   if (r.npc && account.npc?.[r.npc.id]) Object.assign(account.npc[r.npc.id], { n: r.npc.n, goal: r.npc.goal }); // 🧭 김제빵 부탁 진행 (159)
   return r.coins || 0;
 }
@@ -765,9 +761,9 @@ export async function fishBagLoad() {
   setFishDay(r);
   return account.fishBag;
 }
-// 오늘 물고기를 팔아 받은 코인 { coins, cap } (40_fish_price_cap.sql — 147부터 하루 4000까지). null = 모름(40 전 서버 → 한도 글자 숨김)
-function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins, cap: r.day_cap || 4000 }; }
-// id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(한도 때문에 남긴 수), bag }
+// 오늘 물고기를 팔아 받은 코인 { coins } (172부터 하루 한도 없음)
+function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins }; }
+// id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(못 판 수), bag }
 export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_fish_sell', q == null ? { p_token: token(), p_fish: id } : { p_token: token(), p_fish: id, p_q: q });
@@ -858,13 +854,13 @@ export async function getFishRankAll(kind) {
 }
 
 /* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
-// account.cmDay = { coins: 오늘 받은 09시 코인, cap: 하루 상한 }
+// account.cmDay = { coins: 오늘 받은 09시 코인 }
 account.cmDay = null;
 // account.cmSave = { cars, pets, pet, names, time, st } — 09시 차·반려동물 (52)
 account.cmSave = null;
 const takeCm = (r) => {
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
-  if (r.day_max) account.cmDay = { coins: r.day_coins || 0, cap: r.day_max };
+  if (r.day_coins != null) account.cmDay = { coins: r.day_coins };
   if (r.save) account.cmSave = r.save;
   return r;
 };
@@ -926,6 +922,11 @@ export async function commuteFameJoin(course, name) {
 export async function commuteMove(what, data) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_move', { p_token: token(), p_do: what, p_data: data }));
+}
+// 170: 옛 09시를 한 번이라도 연동했나 { status, linked }
+export async function commuteLinked() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_linked', { p_token: token() });
 }
 export async function commuteFameRename(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
@@ -1036,10 +1037,16 @@ export async function carupMe() {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCarup(await call('pingpong_carup_me', { p_token: token() }));
 }
-export async function carupEnhance(car, useTicket = false) {
+export async function carupGift() { // 173: 🎁 부품 선물 알림 — 서버가 계정마다 딱 한 번만 개수를 줌 (그 뒤엔 0)
   if (!account.loggedIn) return { status: 'guest' };
-  const r = await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: !!useTicket });
-  const { player, ...rest } = r || {}; takeCarup(rest); // 157: 업적 코인은 연출이 끝난 뒤(carupAchDone)에 — 결과가 먼저 새지 않게
+  return call('pingpong_carup_gift', { p_token: token() });
+}
+export async function carupEnhance(car, price = 0) { // price = 화면에 보인 보호 값(0 = 보호 안 함, 171)
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: price > 0, ...(price > 0 ? { p_price: price } : {}) });
+  const { player, ...rest } = r || {}; takeCarup(rest);
+  if (rest.cost && account.player) account.player = { ...account.player, coins: rest.coins - (rest.new || []).reduce((n, x) => n + (x.coins || 0), 0) }; // 보호 값은 바로
+  // 157: 업적 코인은 연출이 끝난 뒤(carupAchDone)에 — 결과가 먼저 새지 않게
   return r;
 }
 // 157: 강화 업적을 내 기록·코인에 넣기 (연출이 끝난 뒤 부름)
@@ -1048,10 +1055,6 @@ export function carupAchDone(r) {
   if (r.player) account.player = { ...account.player, coins: r.player.coins };
   if (account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
   return true;
-}
-export async function carupBuyTicket() {
-  if (!account.loggedIn) return { status: 'guest' };
-  return takeCarup(await call('pingpong_carup_buy_ticket', { p_token: token() }));
 }
 // 뒤 상위 3대 (손님도 조회 가능) → rows | null
 export async function carupTop3() {

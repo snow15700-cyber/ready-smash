@@ -51,6 +51,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
   pathMat.userData.noSnow = true; const real = buildReal(L, land, winter, game); root.add(real.root); const solids = [];
   const tag = (kind, x, z, h, y = land.Y(x, z)) => labels.push({ kind, x, y: y + h, z });
   for (const [kind, [x, z, tx, tz]] of Object.entries(L.put)) { const R = REAL[kind]; if (R.round) boxes.push({ x, z, r: R.round }); else boxes.push({ x, z, rot: Math.atan2(tx - x, tz - z), w: R.box[0], d: R.box[1] }); tag(kind, x, z, R.tall); }
+  for (const [x, z, tx, tz, w, d] of L.clear || []) boxes.push({ x, z, rot: Math.atan2(tx - x, tz - z), w, d });
   boxes.push({ x: L.plaza[0], z: L.plaza[1], r: 4.05 }); tag('fountain', L.plaza[0], L.plaza[1], 5.6); [...L.tables, L.kim].forEach(([x, z], i) => { boxes.push({ x, z, rot: 0, w: 1.5, d: 0.9 }); tag(i === L.tables.length ? 'kim' : 'table' + (i + 1), x, z, 2); });
   boxes.push({ x: L.fire[0], z: L.fire[1], r: 2.4 }); tag('fire', ...L.fire, 2); tag('pitch', L.pitch[0], L.pitch[1], 1.6);
   const [hx, hz, hy] = L.hall; labels.push({ kind: 'hall', x: hx - 4, y: hy + 27.4, z: hz - 20 }); const pillars = [[-4, -24, 3.5, 4.5], [13, -20, 3, 4], [-32, -24, 2, 3], [34, -20, 2.5, 4]]; pillars.forEach(([x, z, w, d]) => boxes.push({ x: x + hx, z: z + hz, rot: 0, w, d })); boxes.push({ x: hx - 18.4, z: hz - 23.6, r: 5 });
@@ -93,6 +94,7 @@ export function buildIsland(scene, season = 'winter', game = null) {
   // 자리가 정해진 나무: 난수를 안 쓰고 세움(다른 나무 자리가 안 바뀌게), 겹치는 나무·덤불은 치움
   for (const [x, z, k, s] of L.keep) { const R = k === 'pine' ? 1.8 : 3; for (const q of ['pine', 'a', 'b', 'bush']) sets[q] = sets[q].filter((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) > R); for (let i = solids.length; i--;) if (Math.hypot(solids[i].x - x, solids[i].z - z) <= R) solids.splice(i, 1); }
   { const q = spline(L.tunnel.pts, false, 0), near = (x, z) => q.some((a) => Math.hypot(a[0] - x, a[1] - z) < L.tunnel.w / 2 + 1.3); for (const k of ['pine', 'a', 'b', 'bush']) sets[k] = sets[k].filter((m) => !near(m.elements[12], m.elements[14])); for (let i = solids.length; i--;) if (near(solids[i].x, solids[i].z)) solids.splice(i, 1); }
+  for (const [x, z] of Object.values(L.tips || {})) { const near = (a, b) => Math.hypot(a - x, b - z) < 3.4; for (const k of ['pine', 'a', 'b', 'bush']) sets[k] = sets[k].filter((m) => !near(m.elements[12], m.elements[14])); for (let i = solids.length; i--;) if (near(solids[i].x, solids[i].z)) solids.splice(i, 1); } // 📖 길잡이 책 자리의 나무·덤불만 치움
   for (const [x, z, k, s] of L.keep) { sets[k].push(M.compose(V.set(x, land.Y(x, z) - 0.08, z), Q.setFromAxisAngle(UP, 0.4), Sc.set(s, s, s)).clone()); solids.push({ x, z, r: k === 'pine' ? 0.6 : 0.36 }); }
   { const [x, y, z, s] = L.ledge; sets.rock.push(M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, 0.7), Sc.set(s, s, s)).clone()); }
   if (!winter) for (let i = 0, n = 0; i < 6000 && n < 260; i++) { const x = -54 + r() * 108, z = -56 + r() * 94; if (land.near(x, z).d < 1.2 || land.Y(x, z) < -0.3 || !clearSee(x, z, 0.2)) continue; if (nearPath(x, z) > 1.6 && r() > 0.3) continue; add('flower', x, z, 0.9 + r() * 0.5); n++; }

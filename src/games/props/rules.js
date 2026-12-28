@@ -1,6 +1,6 @@
 // 광장 음식 효과 규칙 (docs/dev/plaza.md 10장 ②-2, 사용자 확정 11/28 '싸게 · 쓴 만큼 이득') — three 없이 (자동 점검이 Node에서 불러 서버와 비교)
 // ⚠️ 서버 supabase/49_plaza_food.sql(pingpong_plaza_buy · pingpong__food_pct)과 같게. 로컬 가짜 서버(src/localServer.js)도 이걸 씀
-//  · 효과는 한 번에 하나 (새로 사면 바뀜). 경기·혼자 하기·횟집 판매 코인에만. 하루 한도(혼자 250·낚시 1000) 그대로
+//  · 효과는 한 번에 하나 (새로 사면 바뀜). 경기·혼자 하기·횟집 판매 코인에만.
 //  · 쉬는 시간 +50%·세트와는 더하기 (같은 코인에 각각 붙음)
 export const FOOD_FX = {
   coffee: { price: 10, min: 10, match: 30 },

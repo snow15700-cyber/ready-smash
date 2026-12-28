@@ -29,9 +29,9 @@ html.quiet-hud:not(#q) {
   .gx button, #pz-who button, #pz-table button, .pz-pop button, .pz-bub button, :is(#mycats, #realty, #furnshop, #fshop, #fbag) button, :is(.xw-sort, .xw-rep-acts) button, .xw-rep, .xw-like {
     color: var(--qh-c); background: none; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--qw-rim); font-family: var(--font-ui); font-weight: 500; text-shadow: none; }
   .gx button:hover:not(:disabled), #pz-who button:hover:not(:disabled), #pz-table button:hover:not(:disabled), .pz-pop button:hover:not(:disabled), .pz-bub button:hover:not(:disabled), #mycats button:hover:not(:disabled), #realty button:hover:not(:disabled), #furnshop button:hover:not(:disabled), #fshop button:hover:not(:disabled), #fbag button:hover:not(:disabled) { background: #efe0c21f; transform: none; }
-  .gx button.big, .gx .spot-acts button.primary, .gx .t-list button.primary, .gx .os-acts > button.primary, .gx .upd-move-btns button[data-cm='old'], .gx .upd-xmas-news button, #pz-table button.big:not(.on), .pz-pop button.big, .xw-primary, .xw-body button.big, #anniv .an-qbar button, #goal-gift .primary, #cat-pop button:not(.x, .my, .pet), #realty .buy button, #fshop .all {
+  .gx button.big, .gx .spot-acts button.primary, .gx .t-list button.primary, .gx .os-acts > button.primary, #pz-table button.big:not(.on), .pz-pop button.big, .xw-primary, .xw-body button.big, #anniv .an-qbar button, #goal-gift .primary, #cat-pop button:not(.x, .my, .pet), #realty .buy button, #fshop .all {
     color: var(--qw-ink); background: var(--qh-c); border: 0; border-radius: 5px; box-shadow: none; font-family: var(--font-ui); font-weight: 700; text-shadow: none; }
-  .gx button.big:hover:not(:disabled), .gx .spot-acts button.primary:hover:not(:disabled), .gx .t-list button.primary:hover:not(:disabled), .gx .os-acts > button.primary:hover:not(:disabled), .gx .upd-move-btns button[data-cm='old']:hover:not(:disabled), .gx .upd-xmas-news button:hover:not(:disabled), #pz-table button.big:not(.on):hover:not(:disabled), .pz-pop button.big:hover:not(:disabled), .xw-primary:hover:not(:disabled), .xw-body button.big:hover:not(:disabled), #cat-pop button:not(.x, .my, .pet):hover:not(:disabled), #realty .buy button:hover:not(:disabled), #fshop .all:hover:not(:disabled) { background: #fff3d8; }
+  .gx button.big:hover:not(:disabled), .gx .spot-acts button.primary:hover:not(:disabled), .gx .t-list button.primary:hover:not(:disabled), .gx .os-acts > button.primary:hover:not(:disabled), #pz-table button.big:not(.on):hover:not(:disabled), .pz-pop button.big:hover:not(:disabled), .xw-primary:hover:not(:disabled), .xw-body button.big:hover:not(:disabled), #cat-pop button:not(.x, .my, .pet):hover:not(:disabled), #realty .buy button:hover:not(:disabled), #fshop .all:hover:not(:disabled) { background: #fff3d8; }
   .gx button:focus-visible, #pz-who button:focus-visible, #pz-table button:focus-visible, .pz-pop button:focus-visible, #mycats button:focus-visible, #realty button:focus-visible, #furnshop button:focus-visible, #fshop button:focus-visible, #fbag button:focus-visible, #cat-pop button:focus-visible, .xw-card button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
   .gx button:disabled, #lobby button:disabled:not(.qh-coins) { opacity: .45; }
   .gx button.ghost, .gx button.link-btn, .gx button.guide-link { background: none; box-shadow: none; color: var(--qw-dim); }
@@ -155,7 +155,6 @@ html.quiet-hud:not(#q) {
 
   /* ── 가운데 창: 업데이트 · 튜토리얼 · 안내 ── */
   .gx .howto { width: min(560px, 100%); padding: 30px 36px 28px; gap: 12px; color: var(--qh-c); font-size: 17px; }
-  .gx .howto.upd { width: min(680px, 100%); }
   .gx .howto.tu { width: min(640px, 100%); }
   .gx .howto :is(ul, p) { color: var(--qh-c2); }
   .gx .howto b { font-weight: 600; }
@@ -165,23 +164,6 @@ html.quiet-hud:not(#q) {
   .gx .tu-list b { color: var(--qh-c); }
   .gx .howto :is(details, summary) { border: 0; border-radius: 0; background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
   .gx .dirs span { border: 0; border-radius: 4px; background: #efe0c212; color: var(--qh-c); }
-  .gx .upd-prog { background: #efe0c21f; border-radius: 0; } .gx .upd-prog i { background: var(--qh-gold); }
-  .gx .upd-list { gap: 0; }
-  .gx .upd-day, .gx .upd-day.open { background: none; border: 0; border-bottom: 1px solid var(--qw-line); border-radius: 0; }
-  .gx .upd-head { justify-content: flex-start; padding: 14px 0; box-shadow: none; }
-  .gx .upd-head:hover:not(:disabled) { background: none; }
-  .gx .upd-date { font-size: 20px; font-weight: 600; }
-  .gx .upd-tag { padding: 0; background: none; color: var(--qw-dim); font-size: 16px; font-weight: 400; }
-  .gx .upd-new { border-radius: 3px; background: var(--qh-gold); color: var(--qw-ink); }
-  .gx .upd-body { padding: 0 0 14px; }
-  .gx .upd-big li { padding: 8px 0; background: none; border: 0; }
-  .gx .upd-big b { font-size: 18px; color: var(--qh-c); } .gx .upd-big p { font-size: 16px; color: var(--qh-c2); }
-  .gx .upd-big i { font-size: 20px; color: var(--qh-gold); }
-  .gx :is(.upd-move, .upd-xmas-news, .upd-xmas-teaser) { padding: 14px 0; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--qw-line); border-radius: 0; box-shadow: none; color: var(--qh-c); }
-  .gx .upd-xmas-news::after { display: none; }
-  .gx .upd-xmas-news > :is(.ic, [data-emoji]) { display: none; }
-  .gx :is(.upd-move > b, .upd-xmas-news b) { color: var(--qh-c); font-size: 19px; } .gx .upd-move b .ic, .gx .upd-xmas-news b .ic { display: none; }
-  .gx :is(.upd-move p, .upd-xmas-news p) { color: var(--qh-c2); font-size: 16px; }
 
   /* ── 큰 소식 창 ('겨울 맞이 대단장') ── */
   .xn-pop .xn-win { background: var(--qw); border: 0; border-radius: 6px; } .xn-pop .xn-win::before { display: none; }
