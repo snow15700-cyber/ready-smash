@@ -46,6 +46,9 @@
 .card .sw.img { width: 58px; height: 58px; display: block; margin: 0 auto; }
 .card .sw:not(.img) { margin: 6px auto; }
 .card .nm { display: block; font-size: 13px; margin: 4px 0 6px; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 🎣 해금됐지만 아직 안 산 낚싯대·찌의 값 */
+.card .card-price { display: block; margin: -2px 0 6px; font: 500 13px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--qh-gold, #ffd48a); }
+.card .card-price .coin-dot { margin-right: 3px; }
 .card .bar { display: block; height: 5px; background: var(--g); }
 .card.g-legend { background: linear-gradient(#fff, #fff4d6); }
 .card.g-myth { background: linear-gradient(#fff, #ffe0e3); box-shadow: inset 0 0 0 1.5px rgba(212,20,46,.55); } /* 🔴 신화 (진홍) */
