@@ -48,6 +48,7 @@
 
     <link rel="stylesheet" href="css/ui-polish.css">
     <link rel="stylesheet" href="css/glass-ui.css">
+    <link rel="stylesheet" href="css/lock.css">
     <script>/* 09시 재디자인: 광장 같은 유리 UI (?ui=0 = 옛 모습, commute/redesign.md) */
     (function () { if (new URLSearchParams(location.search).get('ui') === '0') return;
       var h = document.documentElement; h.classList.add('ui-g');
@@ -140,26 +141,24 @@
 
     <!-- 1. 로비 화면 (시네마틱: 3D 장면이 배경, 위엔 상단 바, 아래엔 접이식 패널) -->
     <div id="lobbyScreen">
-        <div class="lb-top">
-            <span class="lb-pill"><i class="coin-dot" aria-hidden="true"></i> <b id="lobbyCredit">0</b></span>
-            <button type="button" onclick="openNickname(false)" class="lb-pill lb-nick"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> <span id="nickLabel">닉네임 설정</span></button>
-            <span class="lb-spacer"></span>
-            <button type="button" id="hiModeBtn" onclick="cycleGfx()" class="lb-pill lb-hi on" title="누를 때마다 높음 → 낮음 → 보통"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> 그래픽 높음</button>
-            <button type="button" id="newsBtn" onclick="openUpdates()" class="lb-pill lb-news" aria-label="업데이트 소식"><svg class="ic big" aria-hidden="true"><use href="#i-scroll-text"/></svg><i class="lb-newtag">NEW</i></button>
-            <button type="button" onclick="openRanking()" class="lb-pill lb-rank" aria-label="랭킹"><svg class="ic big" aria-hidden="true"><use href="#i-trophy"/></svg></button>
-        </div>
-        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small id="lobbyPetTime" class="lb-pettime"></small></div>
-        <a href="/" class="lb-back" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; } try { if (window.opener && window.opener.smashCommute) { window.close(); return false; } } catch (e) {}"><span aria-hidden="true">←</span> 🏓 광장으로</a>
+        <a href="/" class="lk-back" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; } try { if (window.opener && window.opener.smashCommute) { window.close(); return false; } } catch (e) {}"><span aria-hidden="true">‹</span> 광장</a>
         <div class="lb-fade" id="lobbyFade"></div>
-        <div class="lb-sheet open" id="lobbySheet">
-            <button type="button" class="lb-handle" id="lobbyHandle" onclick="toggleLobbySheet()" aria-label="패널 접기/펼치기" aria-expanded="true"><span></span></button>
-            <div class="lb-tabs" role="tablist">
-                <button type="button" class="lb-tab sel" id="ltab-course" role="tab" onclick="setLobbyTab('course')">코스<small id="lsub-course">출근길</small></button>
-                <button type="button" class="lb-tab" id="ltab-car" role="tab" onclick="setLobbyTab('car')">차량<small id="lsub-car">기본 로드스터</small></button>
-                <button type="button" class="lb-tab" id="ltab-pet" role="tab" onclick="setLobbyTab('pet')">반려동물<small id="lsub-pet">웰시코기</small></button>
+        <!-- 잠금화면 (03b-lock.js): 요일 줄을 3초 안에 7번 누르면 관리자 통계 -->
+        <div class="lk-face"><span id="lobbyTitle" class="lk-day">금요일, 비</span><div id="lockClock" class="lk-clock">8:59</div><div id="lockNotis"></div></div>
+        <div class="lk-foot">
+            <button type="button" id="startBtn" class="lk-slide"><span id="lobbyGoSub">밀어서 출근</span><span class="knob" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#15181a" stroke-width="3.4"><path d="M9 4l9 9-9 9"/></svg></span></button>
+            <div class="lk-dock hidden" id="lockDock">
+                <button type="button" onclick="setLobbyTab('course')"><span id="appDay" style="background:#fff;color:#d3271c">금</span><small>달력</small></button>
+                <button type="button" onclick="setLobbyTab('car')"><span style="background:#ff6b1a"><svg width="50" height="50" viewBox="0 0 50 50"><path d="M9 32v-7l6-2 5-8h13l6 8 3 2v7h-4a4.5 4.5 0 0 0-9 0h-7a4.5 4.5 0 0 0-9 0z" fill="#fff"/><circle cx="17.5" cy="33" r="3.2" fill="#fff"/><circle cx="33.5" cy="33" r="3.2" fill="#fff"/></svg></span><small>헌차</small></button>
+                <button type="button" onclick="setLobbyTab('pet')"><span id="appPet"></span><small id="appPetName">반려동물</small></button>
+                <button type="button" onclick="openRanking()"><span style="background:#12386f;color:#fff;font-size:22px">09</span><small>근태</small></button>
+                <button type="button" id="appSet" onclick="setLobbyTab('set')"><span style="background:#d5d9dc"><svg width="50" height="50" viewBox="0 0 50 50" stroke="#30363a" stroke-width="3"><path d="M13 19h24M13 31h24"/><circle cx="30" cy="19" r="4.5" fill="#d5d9dc"/><circle cx="20" cy="31" r="4.5" fill="#d5d9dc"/></svg></span><small>설정</small></button>
             </div>
-            <div class="lb-panel" id="lobbyPanel"></div>
-            <button type="button" id="startBtn" onclick="startRace()" class="lb-go">출발!<small id="lobbyGoSub">출근길 · 60초 버티기</small></button>
+        </div>
+        <div class="lk-out" onclick="closeApp()"></div>
+        <div class="lb-sheet" id="lobbySheet">
+            <div class="lk-bar" id="appBar"><b id="appTitle">달력</b><span class="c" id="appCoin"><i class="coin-dot" aria-hidden="true"></i> <b id="lobbyCredit">0</b></span><button type="button" onclick="closeApp()">닫기</button></div>
+            <div class="lk-panel" id="lobbyPanel"></div>
         </div>
         <!-- 뽑기 무대가 빌려 쓰는 3D 미리보기 (평소엔 숨김) -->
         <div id="previewHolder" style="display:none"><div style="position:relative;width:100%;height:11rem"><canvas id="previewCanvas" style="width:100%;height:100%;display:block"></canvas><div id="previewLock" class="hidden"></div></div></div>
@@ -400,6 +399,7 @@
 <script src="js/02-online-ranking.js"></script>
 <script src="js/lastride-hints.js"></script>
 <script src="js/03-lobby-ui.js"></script>
+<script src="js/03b-lock.js"></script>
 <script src="js/04-admin.js"></script>
 <script src="js/05-audio.js"></script>
 <script src="js/06-scene.js"></script>

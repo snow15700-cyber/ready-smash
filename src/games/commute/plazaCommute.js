@@ -60,7 +60,7 @@ function open(hide = false) { // hide = 연출의 줄무늬 뒤에서 불러옴 
   if (account.loggedIn) commuteMe(); // 09시가 뜨기 전에 차·반려동물·오늘 코인을 미리 (2-2)
   const show = () => {
     reveal = null; cover.style.pointerEvents = ''; try { f.contentWindow.focus(); } catch { f.focus(); }
-    unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요'),
+    unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lk-back, .lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요'),
       // 덮개가 안 열리는 브라우저(12/11 삼성 인터넷): 새 탭으로 — 09시가 window.opener.smashCommute로 계정을 이어 씀(smash-link.js)
       alt: { label: '🔗 새 탭에서 열기', go: () => { const w = window.open(url, '_blank'); close(w ? '🚗 새 탭에서 출근길이 열렸어요' : '🚗 새 탭을 열지 못했어요 · 팝업 차단을 꺼 주세요'); } } });
     requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });

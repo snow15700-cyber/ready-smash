@@ -15,7 +15,7 @@ const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);
 function startIntro() {
     const car = player.meshGroup, rel = camera.position.clone().sub(car.position), pet = PetKit.current;
     introFrom = { ang: Math.atan2(rel.x, rel.z), r: Math.hypot(rel.x, rel.z), y: rel.y, look: lobbyLookAt.clone(),
-        fov: camera.fov, sheetH: lobbySheetH, petRot: pet ? pet.holder.rotation.y : 0 };
+        fov: camera.fov, sheetH: lobbySheetH, offX: lobbyOffX, petRot: pet ? pet.holder.rotation.y : 0 };
     const lob = document.getElementById('lobbyScreen');
     lob.classList.add('lb-leaving');
     setTimeout(() => { lob.classList.add('hidden'); lob.classList.remove('lb-leaving'); }, 460);
@@ -37,9 +37,9 @@ function applyIntroCamera(k) {
     const y = f.y + (t.y - f.y) * e + Math.sin(Math.PI * e) * 1.5;   // 도는 동안 살짝 떠올라 차를 넘어감
     camera.position.set(car.x + Math.sin(ang) * r, y, car.z + Math.cos(ang) * r);
     // 로비 패널 때문에 올려둔 화면 중심·시야각을 주행 값으로 되돌림
-    const w = container.clientWidth, h = container.clientHeight, sh = f.sheetH * (1 - e);
+    const w = container.clientWidth, h = container.clientHeight, sh = f.sheetH * (1 - e), ox = f.offX * (1 - e);
     camera.fov = f.fov + (BASE_FOV - f.fov) * e;
-    if (sh > 0.5) { camera.aspect = w / (h + sh); camera.setViewOffset(w, h + sh, 0, sh, w, h); }
+    if (sh > 0.5 || ox < -0.5) { camera.aspect = w / (h + sh); camera.setViewOffset(w, h + sh, ox, sh, w, h); }
     else { camera.clearViewOffset(); camera.aspect = w / h; }
     camera.updateProjectionMatrix();
     camera.lookAt(f.look.clone().lerp(t.look, smoother(clamp01((k - 0.55) / 0.45))));   // 도는 동안엔 차를 보다가 후반에 앞을 봄

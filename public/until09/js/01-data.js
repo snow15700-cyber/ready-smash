@@ -126,6 +126,7 @@ function loadData() {
 
 function showNotice() {
     if (!pendingNotice) return;
+    if (pendingNotice === 'welcome') { pendingNotice = null; return; }   // 처음 온 사람의 첫 화면 = 잠금화면만 (12/28 사용자 확정)
     const welcome = pendingNotice === 'welcome';
     const body = document.getElementById('noticeBody');
     document.getElementById('noticeIcon').textContent = welcome ? '🎁' : '📋';

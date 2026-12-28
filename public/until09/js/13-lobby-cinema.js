@@ -5,7 +5,7 @@
    시네마틱 로비: 코스 배경 위에서 차와 반려동물을 카메라 4컷으로 보여줌
    ========================================== */
 const LOBBY_SPEED = 22;
-let petTime = 0, lobbyT = 0, lobbyCarKey = '', lobbySheetH = 0, shotIdx = 0, shotT = 0, glanceT0 = 0;
+let petTime = 0, lobbyT = 0, lobbyCarKey = '', lobbySheetH = 0, lobbyOffX = 0, shotIdx = 0, shotT = 0, glanceT0 = 0;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const lobbyLookAt = new THREE.Vector3(0, 1.3, 0);   // 로비 카메라가 마지막으로 보던 곳 (출발 연출 시작점)
 const SHOTS = [
@@ -47,14 +47,10 @@ function updateLobby(dt) {
 
     // 패널이 가린 만큼 화면 중심을 위로 올리고, 세로 화면에선 시야각을 넓히거나 카메라를 뒤로 뺌
     const w = container.clientWidth, h = container.clientHeight, sheet = document.getElementById('lobbySheet');
-    lobbySheetH += ((sheet.offsetHeight - 40) - lobbySheetH) * Math.min(1, dt * 8);
+    lobbySheetH += ((appOpen && w < h * 1.1 ? sheet.offsetHeight - 20 : 0) - lobbySheetH) * Math.min(1, dt * 8);
     const aspect = w / (h + lobbySheetH), tanRef = Math.tan(THREE.MathUtils.degToRad(23));
     const vf = Math.min(70, Math.max(42, THREE.MathUtils.radToDeg(2 * Math.atan(tanRef / aspect))));
     const distK = tanRef / (Math.tan(THREE.MathUtils.degToRad(vf / 2)) * aspect);
-    camera.fov = vf; camera.aspect = aspect;
-    camera.setViewOffset(w, h + lobbySheetH, 0, lobbySheetH, w, h);
-    camera.updateProjectionMatrix();
-
     shotT += dt;
     if (shotT > SHOTS[shotIdx].dur) { shotT -= SHOTS[shotIdx].dur; shotIdx = (shotIdx + 1) % SHOTS.length; if (shotIdx === 1 && !PetKit.current) shotIdx = 2; }
     const s = SHOTS[shotIdx], [pos, tgt] = s.pose(shotT / s.dur);
@@ -63,6 +59,11 @@ function updateLobby(dt) {
         pos.lerp(pb, k); tgt.lerp(tb, k);
     }
     pos.sub(tgt).multiplyScalar(distK).add(tgt);
+    const L = lockCam(dt, pos, tgt);   // 📱 잠금화면 시점과 섞기 (03b-lock.js)
+    lobbyOffX = L.offX;
+    camera.fov = vf + (L.fov - vf) * L.e; camera.aspect = aspect;
+    camera.setViewOffset(w, h + lobbySheetH, lobbyOffX, lobbySheetH, w, h);
+    camera.updateProjectionMatrix();
 
     // 반려동물: 평소엔 레이싱 때와 같은 방향, 9초마다 약 2초 동안 카메라를 슬쩍 봄 (앞에서 끄는 루돌프는 고삐가 꼬이지 않게 정면 유지)
     const pet = PetKit.current;

@@ -315,6 +315,7 @@ function fadeTransition(midAction) {
 function startRace() {               // 로비 '레이싱 시작' / 결과 '다시 시도하기'
     if (fading || intro || pendingTheme) return;   // 코스를 바꾸는 0.28초 동안엔 출발하지 않음
     if (storySel && gameState === 'LOBBY') { if (window.Smash) Smash.openStory(); return; }   // ❄️ 마지막 퇴근길
+    closeApp(); lockMarkRun();
     stopAllMusic(FADE_OUT);
     // 로비에서 출발: 페이드 없이 카메라가 돌아 차 뒤로 붙으며 시작 / 다시 시도하기: 기존 페이드
     if (gameState === 'LOBBY' && player.meshGroup) { startIntro(); return; }
@@ -347,6 +348,7 @@ function goLobby() {
     document.getElementById('screenFx').className = "absolute inset-0 pointer-events-none hidden z-10";
     document.getElementById('lobbyScreen').classList.remove('hidden');
     gameState = 'LOBBY';
+    lockAfterRun();   // 📱 처음 도착했으면 다음 날로 (03b-lock.js)
     defaultEndless(false);   // 방금 처음 클리어한 코스면 무한모드로
     applyTheme();
     refreshLobbyCar(true);

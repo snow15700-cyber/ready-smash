@@ -159,8 +159,8 @@
             document.getElementById('chGo').onclick = function () {
                 modal.classList.add('hidden');
                 setChallenge({ c: I.c, t: I.t, e: !!endlessOk, by: I.by });
-                try { selectTheme(I.c); } catch (e) {}
-                setTimeout(function () { try { setLobbyTab('course'); setEndless(!!endlessOk); } catch (e) {} showToast('🔥 ' + I.by + '님의 ' + fmt(I.t) + '초를 넘어라!'); }, 400);
+                try { invited = I.c; closeApp(); selectTheme(I.c); } catch (e) {}
+                setTimeout(function () { try { setEndless(!!endlessOk); } catch (e) {} showToast('🔥 ' + I.by + '님의 ' + fmt(I.t) + '초를 넘어라!'); }, 400);
             };
             document.getElementById('chLater').onclick = function () { modal.classList.add('hidden'); };
         }, 400);

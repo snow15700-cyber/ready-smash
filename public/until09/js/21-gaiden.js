@@ -28,7 +28,7 @@ CHAR_INFO[K] = { name: '김부장.exe', color: 'neon-face' };
 COURSE_INFO[K] = { title: '09시까지 출근하세요', who: '김부장.exe가 기다려요', goal: '출근', startH: 8, level: '쉬움', swatch: '#ff4fd8', neon: true,
     // 열리는 조건(사용자 확정 12/6): 출근길·퇴근길·소풍길 중 아무거나 2개 클리어 · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
     unlock: () => GAIDEN_ON || clearedCount() >= 2,
-    lockText: short => (short ? '코스 2개 클리어하면 열려요' : '다른 코스 2개를 60초 클리어하면 열려요') + ` (${Math.min(2, clearedCount())}/2)` };
+    lockText: short => '다른 길 2곳에 도착하면 열려요' + ` (${Math.min(2, clearedCount())}/2)` };
 COURSE_NAMES[K] = '네온 출근길';
 VOLUME[K] = 0.55;
 // 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
