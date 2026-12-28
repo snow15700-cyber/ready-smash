@@ -14,26 +14,28 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#273042');
-scene.fog = new THREE.Fog('#273042', 18, 52);
+scene.background = new THREE.Color('#131722');
+scene.fog = new THREE.Fog('#131722', 18, 52);
 
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.08, 120);
 camera.position.set(0.45, 1.48, -2.7);
 camera.lookAt(0, 0.85, 0);
 
-// 조명
-const hemi = new THREE.HemisphereLight('#fff6e8', '#4f5a74', 1.8);
-const sun = new THREE.DirectionalLight('#fff2db', 1.75);
+// 조명 (주광 + 캐릭터 윤곽을 살리는 따뜻한 림라이트)
+const hemi = new THREE.HemisphereLight('#fff6e8', '#2a3044', 1.45);
+const sun = new THREE.DirectionalLight('#fff2db', 1.65);
 sun.position.set(-2.5, 8.5, -4.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-scene.add(hemi, sun);
+const rimLight = new THREE.DirectionalLight('#ffd9a0', 1.15);
+rimLight.position.set(2.4, 3.6, 3.8);
+scene.add(hemi, sun, rimLight);
 
-// 바닥 (체육관 느낌 그리드)
+// 바닥 (어두운 아레나 슬레이트)
 const floorCv = document.createElement('canvas'); floorCv.width = floorCv.height = 512;
 const fg = floorCv.getContext('2d');
-fg.fillStyle = '#3b4358'; fg.fillRect(0, 0, 512, 512);
-fg.strokeStyle = 'rgba(255,255,255,0.08)'; fg.lineWidth = 4;
+fg.fillStyle = '#1b202e'; fg.fillRect(0, 0, 512, 512);
+fg.strokeStyle = 'rgba(255,255,255,0.05)'; fg.lineWidth = 3;
 for (let i = 0; i <= 512; i += 64) { fg.beginPath(); fg.moveTo(i, 0); fg.lineTo(i, 512); fg.stroke(); fg.beginPath(); fg.moveTo(0, i); fg.lineTo(512, i); fg.stroke(); }
 const floorTex = new THREE.CanvasTexture(floorCv);
 floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(8, 8);
@@ -43,7 +45,7 @@ scene.add(floor);
 
 // 탁구대(배경 참조용)
 const tableG = new THREE.Group();
-const tblTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 2.74), new THREE.MeshLambertMaterial({ color: '#1e5aa8' }));
+const tblTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 2.74), new THREE.MeshLambertMaterial({ color: '#1b4e96' }));
 tblTop.position.set(0, 0.76, 2.55); tblTop.receiveShadow = true;
 const net = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.15, 0.03), new THREE.MeshBasicMaterial({ color: '#eef2ff', transparent: true, opacity: 0.72 }));
 net.position.set(0, 0.86, 2.55);
@@ -127,6 +129,11 @@ function startEmote(id = curId) {
   playing = true;
   const def = EMOTES_NEW[id];
   const mode = modeSel.value;
+
+  // 신화급 전용 무대(배경 그림 포함)에서는 기본 바닥·탁구대를 숨겨 시네마틱 몰입 극대화
+  const dedicatedStage = !!(def.backdrop && mode !== 'plaza_near');
+  floor.visible = !dedicatedStage;
+  tableG.visible = !dedicatedStage;
 
   // 주변 15m 공유 시점은 자유 와이드 고정 카메라
   if (mode === 'plaza_near') {
