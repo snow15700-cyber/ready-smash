@@ -233,7 +233,7 @@ function renderCoins() {
 }
 function renderPity() {
   if (!pity) return;
-  el.pityTxt.textContent = `전설 보장까지 ${pity.max - pity.used}번`;
+  el.pityTxt.textContent = `전설 보장까지 ${Math.max(0, pity.max - pity.used)}번`;
   el.pityBar.style.width = `${(pity.used / pity.max) * 100}%`;
 }
 

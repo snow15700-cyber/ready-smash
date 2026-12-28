@@ -1815,7 +1815,7 @@ function localServerCore(fn, a) {
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
-    else if (!onSale(a.p_pool).length) out = { status: 'empty' };
+    else if (!ITEMS.some((i) => i.pool === a.p_pool && localSale(i))) out = { status: 'empty' };
     else if (!localPoolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
     else if ((p.free ?? 50) < a.p_count && (p.coins || 0) < cost) out = { status: 'no_coins' };
     else {
@@ -2304,7 +2304,7 @@ function localServerCore(fn, a) {
       else if (useTicket && c.lv < CARUP_PROTECT_MIN_LV) out = { status: 'bad_protect' };
       else if (useTicket && a.p_price == null) out = { status: 'no_ticket', tickets: 0 };
       else if (useTicket && a.p_price !== cost) out = { status: 'price', price: cost };
-      else if (useTicket && db.shopClosed) out = { status: 'shop_closed' };
+      else if (useTicket && db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
       else if ((w.parts || 0) < CARUP_PART_COST) out = { status: 'no_parts', need: CARUP_PART_COST, parts: w.parts || 0 };
       else if (useTicket && (p.coins || 0) < cost) out = { status: 'no_coins', price: cost, coins: p.coins || 0 };
       else {

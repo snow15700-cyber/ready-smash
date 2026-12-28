@@ -589,7 +589,7 @@ async function doGacha(count) {
     lastPull = null;
     // 광장: 카메라가 뽑기방 문으로 들어감 (plaza.md 7장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
-    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
+    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) >= count || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
     if (canPay) await (dressHooks.gachaIntro?.() || null);
     let gs;
     try { gs = await gachaP; } catch {

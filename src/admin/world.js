@@ -369,7 +369,7 @@ export function fillPlayerWorld(box, data) {
 
   const logNotes = (x) => {
     const badges = [];
-    if (x.protected) badges.push('<span class="adm-pill on">보호권</span>');
+    if (x.protected) badges.push('<span class="adm-pill on">코인 보호</span>');
     if (x.became_dented) badges.push('<span class="adm-pill bad">찌그러짐</span>');
     if (x.recovered) badges.push('<span class="adm-pill half">복구</span>');
     return badges.length ? badges.join(' ') : '<span class="adm-dim">—</span>';
@@ -380,7 +380,7 @@ export function fillPlayerWorld(box, data) {
       <tr>
         <th>🚗 자동차 강화</th>
         <td>
-          부품 <b>${num(carup.parts ?? 0)}</b>개 · 천장 <b>${num(carup.pity ?? 0)}</b>
+          부품 <b>${num(carup.parts ?? 0)}</b>개
           ${carsHtml}
         </td>
       </tr>
