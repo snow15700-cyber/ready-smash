@@ -52,7 +52,6 @@
     <link rel="stylesheet" href="css/glass-ui.css">
     <link rel="stylesheet" href="css/lock.css">
     <link rel="stylesheet" href="css/drive.css">
-    <link rel="stylesheet" href="css/pads.css">
     <script>/* 09시 재디자인: 광장 같은 유리 UI (?ui=0 = 옛 모습, commute/redesign.md) */
     (function () { if (new URLSearchParams(location.search).get('ui') === '0') return;
       var h = document.documentElement; h.classList.add('ui-g');
@@ -205,10 +204,10 @@
 
     <!-- 3. 모바일 컨트롤 -->
     <div id="controls" class="no-select hidden">
-        <button id="leftBtn" aria-label="왼쪽"><svg viewBox="0 0 110 96"><path d="M0 48L52 2v28h58v36H52v28z"/></svg></button>
-        <button id="skillBtn" class="hidden mid" aria-label="감속"><svg viewBox="0 0 80 106"><path d="M40 106L0 66h23V0h34v66h23z"/></svg><b id="slowLeft"></b></button>
-        <button id="jumpBtn" class="mid" aria-label="점프"><svg viewBox="0 0 80 106"><path d="M40 0l40 40H57v66H23V40H0z"/></svg><b id="jumpLeft"></b></button>
-        <button id="rightBtn" aria-label="오른쪽"><svg viewBox="0 0 110 96"><path d="M110 48L58 2v28H0v36h58v28z"/></svg></button>
+        <button id="leftBtn" aria-label="왼쪽"><svg viewBox="0 0 30 54"><path d="M27 3L4 27L27 51"/></svg></button>
+        <button id="skillBtn" class="hidden mid" aria-label="감속"><b id="slowLeft"></b><svg viewBox="0 0 54 30"><path d="M3 3L27 26L51 3"/></svg><i class="ticks"></i></button>
+        <button id="jumpBtn" class="mid" aria-label="점프"><svg viewBox="0 0 54 30"><path d="M3 27L27 4L51 27"/></svg><i class="ticks"></i></button>
+        <button id="rightBtn" aria-label="오른쪽"><svg viewBox="0 0 30 54"><path d="M3 3L26 27L3 51"/></svg></button>
     </div>
 
     <!-- 4. 결과 화면 -->
@@ -371,7 +370,6 @@
 <script src="js/09-game-state.js"></script>
 <script src="js/10-destination.js"></script>
 <script src="js/10b-drive.js"></script>
-<script src="js/10c-pads.js"></script>
 <script src="js/11-effects.js"></script>
 <script src="js/12-background-update.js"></script>
 <script src="js/13-lobby-cinema.js"></script>

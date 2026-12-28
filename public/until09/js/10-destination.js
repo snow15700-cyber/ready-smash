@@ -408,8 +408,8 @@ function updateScreenFx() {
 
 // 스킬 버튼에 쿨타임 표시
 function updateSkillUI() {
-    // 감속 중: 남은 초 / 평소: 남은 횟수 / 다 쓰면 흐리게
-    setText('slowLeft', player.slowTimer > 0 ? player.slowTimer.toFixed(1) : String(player.slowLeft));
+    // 감속 중: 남은 초 / 남은 횟수는 막대 / 다 쓰면 흐리게
+    setText('slowLeft', player.slowTimer > 0 ? player.slowTimer.toFixed(1) : '');
     document.getElementById('skillBtn').style.setProperty('--n', player.slowLeft);
     document.getElementById('skillBtn').classList.toggle('none', !(player.slowTimer > 0 || player.slowLeft > 0));
 }
@@ -460,10 +460,9 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Spacebar') jumpHeld = false; });
 window.addEventListener('blur', () => { jumpHeld = false; });
 
-// 남은 횟수: 화살표 안의 숫자 (타임 컨트롤러는 감속)
+// 남은 횟수: 꺾쇠 아래 짧은 막대 (타임 컨트롤러는 감속)
 function updateJumpUI() {
     if (player.ability === 'TIME_SLOW') { updateSkillUI(); return; }
-    setText('jumpLeft', String(player.jumpsLeft));
     document.getElementById('jumpBtn').style.setProperty('--n', player.jumpsLeft);
     document.getElementById('jumpBtn').classList.toggle('none', player.jumpsLeft < 1);
 }
