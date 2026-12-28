@@ -261,7 +261,7 @@ let hostCode = null, link = null, vis = null, people = [], posTimer = 0, goneT =
 // 🚪 5-2 문 규칙 (주인): door = 1 누구나 · 2 두드리기 · 3 잠금 (이 브라우저에 기억) · admit = 들여보낸 손님 id · invited = 내가 초대한 id
 //  banned = 👋 내보낸 사람 (이번 접속 동안 — 새로고침 전까지) · knocks = 문 두드리는 중 {nick, t}
 const DOOR_KEY = 'smash-home-door';
-let door = cleanDoor(+(() => { try { return localStorage.getItem(DOOR_KEY); } catch { return 1; } })()) || 1;
+let door = cleanDoor(+(() => { try { return localStorage.getItem(DOOR_KEY); } catch { return 2; } })()) || 2; // 고른 적 없으면 두드리기 (12/28 사용자)
 const admit = new Set(), invited = new Set(), banned = new Set(), bannedNick = new Set(), knocks = new Map(), invSent = new Map();
 // 손님 쪽: 받은 초대 (주인 id → 시각) — 5분 동안은 잠긴 문·두드리기 없이 들어감
 const gotInv = new Map(), INV_KEEP = 5 * 60000;
@@ -672,7 +672,19 @@ const VO = { 1: '🏘️ 겨울 마을 산책 중', 2: '🛋️ 마을 가구점
 let placeNow = '', vill = null; // vill = 🏘️ 마을 채널 (바깥에 나와 있는 동안만, village.md 17장)
 const setPlace = (pl = placeNow) => { const ice = pl?.startsWith('⛸️'), was = placeNow?.startsWith('⛸️'); placeNow = pl; if (cover && ice !== was) setHelp(); cover?.classList.toggle('on-ice', !!ice); if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}` : nameText(); };
 // 👥 마을에서 접속한 사람 보기 (village.md 17장): 왼쪽 위 [👥 마을 N명 · 전체 M명] → 이 마을 사람(🚶 가기) + 다른 곳에 있는 사람(🚪 놀러 가기 등)
+//  [가기] (12/28 사용자): 집에 있는 사람 = 그 집 문 앞까지만(들어가지 않음) · 광장에 있는 사람 = 광장으로 나가서 그 사람 앞까지
 let whoHtml = '';
+const lotOf = (p) => { const q = plazaApi.people?.().get(p.id); return q?.hm === 1 && !q.guest ? layNow.find((h) => h.nick === q.nick)?.lot : null; };
+const awayBtn = (p) => (lotOf(p) ? '집 앞으로 가기' : p.plaza ? '가기' : p.btn);
+async function goAway(p) { // → 못 가면 까닭
+  const lot = lotOf(p); if (lot) return view?.toFront(lot);
+  if (p.ad === 'home') { p.go?.(); return ''; } // 다른 마을의 집: 문 규칙대로 (놀러 가기·두드리기)
+  if (!p.plaza && !p.go) return '';
+  if (!inHome || moving) return '잠시 뒤 다시 눌러 주세요';
+  await leave(true); if (inHome || moving) return '';
+  if (!p.plaza) p.go(); else if (!plazaApi.goPerson?.(p.id)) return `${p.nick}님이 다른 곳으로 갔어요`;
+  return '';
+}
 function whoNow() {
   const here = [...(vill?.people || [])].sort((a, b) => a.nick.localeCompare(b.nick, 'ko')), ids = new Set(here.map((p) => p.id));
   return { here, away: (plazaApi.who?.() || []).filter((p) => !ids.has(p.id)) };
@@ -688,13 +700,13 @@ function renderWho() {
     <div class="hpp-row"><span>${esc(myNick())} (나)${account.loggedIn ? '' : ' <small>손님</small>'}</span></div>
     ${here.map((p) => (hid(p) ? row(p, '🙈 숨긴 사람', '') : row(p, view?.palPlace(p.id), `<button type="button" data-to="${esc(p.id)}">🚶 가기</button>`))).join('')}
     <div class="hpp-sec">🌏 다른 곳에 ${away.length}명</div>
-    ${away.map((p) => row(p, hid(p) ? '🙈 숨긴 사람' : p.where, p.btn && !hid(p) ? `<button type="button" data-ad="${esc(p.id)}">${esc(p.btn)}</button>` : '')).join('') || '<p class="hpp-empty">아무도 없어요</p>'}`;
+    ${away.map((p) => row(p, hid(p) ? '🙈 숨긴 사람' : p.where, awayBtn(p) && !hid(p) ? `<button type="button" data-ad="${esc(p.id)}">${esc(awayBtn(p))}</button>` : '')).join('') || '<p class="hpp-empty">아무도 없어요</p>'}`;
   if (html !== whoHtml) cover.querySelector('.hm-who').innerHTML = whoHtml = html;
 }
 function onWhoClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   playUI('click');
-  if (b.dataset.to) { const no = view?.toPal(b.dataset.to); if (no) { hud.toast(no, 1800); return; } } else whoNow().away.find((p) => p.id === b.dataset.ad)?.go?.();
+  if (b.dataset.to) { const no = view?.toPal(b.dataset.to); if (no) { hud.toast(no, 1800); return; } } else { const p = whoNow().away.find((q) => q.id === b.dataset.ad); if (p) goAway(p).then((no) => { if (no) hud.toast(no, 1800); }); }
   cover.classList.remove('who-on');
 }
 setInterval(() => { if (inHome && vill && !document.hidden) renderWho(); }, 1000); // 다른 곳 사람이 바뀐 것

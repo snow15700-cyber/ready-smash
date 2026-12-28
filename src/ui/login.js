@@ -348,6 +348,23 @@ async function doGuest() {
   showLobby();
 }
 
+// 🏘️ 겨울 마을·집에서도 계정 메뉴를 씀 (12/28): PIN·복구 코드 창은 마을 화면 위에 띄우고, 로그인 화면은 광장으로 나간 뒤에
+const atHome = () => document.body.classList.contains('home-on');
+function closePin() {
+  const p = $('pin-change');
+  if (!p.classList.contains('over-home')) { showLobby(); return; }
+  p.classList.add('hidden'); p.classList.remove('over-home');
+}
+async function toPlaza() { // 광장에 있으면 true (못 나갔으면 false)
+  if ($('pin-change').classList.contains('over-home')) closePin();
+  if (atHome()) await addon('home')?.leave?.();
+  return !atHome();
+}
+async function sessionLost() { if (await toPlaza()) showLogin(SESSION_LOST_MSG); }
+addEventListener('keydown', (e) => { // 창 뒤의 마을이 글쇠(E·G·M·걷기)를 받지 않게
+  if ($('pin-change').classList.contains('over-home') && e.target?.tagName !== 'INPUT') e.stopImmediatePropagation();
+}, true);
+
 async function doChangePin() {
   if (busy) return;
   playUI('click');
@@ -359,8 +376,8 @@ async function doChangePin() {
   msg.textContent = '바꾸는 중…';
   const r = await changePin(a, old);
   busy = false;
-  if (r.status === 'ok') { showLobby(); hud.toast('PIN을 바꿨어요'); return; }
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'ok') { closePin(); hud.toast('PIN을 바꿨어요'); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   if (r.status === 'wrong_pin') { msg.textContent = '현재 PIN이 틀렸어요'; $('pin-old').value = ''; $('pin-old').focus(); return; }
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
@@ -376,6 +393,7 @@ $('btn-signup-cancel').addEventListener('click', () => { playUI('click'); showLo
 $('btn-guest').addEventListener('click', doGuest);
 $('btn-logout').addEventListener('click', async () => {
   playUI('click');
+  if (!(await toPlaza())) return;
   if (!account.guest) { await logout(); showLogin('로그아웃했어요'); }
   else showLogin();
 });
@@ -390,6 +408,7 @@ logoutAllBtn.addEventListener('click', async () => {
   playUI('click');
   $('me-menu').classList.add('hidden');
   if (!confirm('다른 휴대폰·컴퓨터에 켜져 있는 로그인까지 모두 풀려요. 이 기기도 로그아웃돼요. 할까요?')) return;
+  if (!(await toPlaza())) return;
   busy = true;
   const r = await logoutAll();
   busy = false;
@@ -409,7 +428,7 @@ $('btn-pin-go').addEventListener('click', doChangePin);
 $('pin-old').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new').focus(); });
 $('pin-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new2').focus(); });
 $('pin-new2').addEventListener('keydown', (e) => { if (e.key === 'Enter') doChangePin(); });
-$('btn-pin-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+$('btn-pin-cancel').addEventListener('click', () => { playUI('click'); closePin(); });
 
 /* ───────── 🔑 복구 코드 · PIN을 잊었어요 (서버 89·95, HANDOVER N-04·L-19, docs/dev/accounts.md 1-1) ───────── */
 // 복구 코드 칸: 영어·숫자만, 대문자, 4글자 뒤 '-' (붙여 넣어도 정리됨)
@@ -471,7 +490,7 @@ function pinPanel(which) {
   $('pin-panel').classList.toggle('hidden', which !== 'pin');
   $('rec-make').classList.toggle('hidden', which !== 'make');
   $('rec-show').classList.toggle('hidden', which !== 'show');
-  show('pin-change');
+  if (atHome()) { $('pin-change').classList.add('over-home'); $('pin-change').classList.remove('hidden'); } else show('pin-change');
 }
 
 // ⚙️ 메뉴 → 🔑 복구 코드: 현재 PIN 확인 뒤 만들기 / 새로 만들기
@@ -485,7 +504,7 @@ async function openRecMake() {
   pinPanel('make');
   $('rec-pin').focus();
   const r = await recoverInfo();
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   const has = r.status === 'ok' && r.has;
   $('btn-rec-go').textContent = has ? '새로 만들기' : '만들기';
   $('rec-make-sub').textContent = has
@@ -503,7 +522,7 @@ async function doRecMake() {
   busy = false;
   $('rec-pin').value = '';
   if (r.status === 'ok') { msg.textContent = ''; showRecCode(r.code, 'make'); return; }
-  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'no_session') { sessionLost(); return; }
   if (r.status === 'wrong_pin') msg.textContent = `현재 PIN이 틀렸어요 (${r.left}번 더 틀리면 잠겨요)`;
   else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`;
   else msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
@@ -512,7 +531,7 @@ async function doRecMake() {
 $('btn-rec').addEventListener('click', openRecMake);
 $('btn-rec-go').addEventListener('click', doRecMake);
 $('rec-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') doRecMake(); });
-$('btn-rec-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+$('btn-rec-cancel').addEventListener('click', () => { playUI('click'); closePin(); });
 
 // 코드 보여 주기 — '적어 뒀어요'를 눌러야 확인 버튼이 켜짐. why: 'signup' | 'reset' | 'make'
 export function showRecCode(code, why = 'make') {
@@ -536,7 +555,7 @@ $('btn-rec-copy').addEventListener('click', async () => {
 $('btn-rec-done').addEventListener('click', () => {
   playUI('click');
   $('rec-code').textContent = ''; // 화면에 남겨 두지 않기
-  showLobby();
+  closePin();
   hud.toast('🔑 복구 코드를 잘 보관해 주세요', 2400);
 });
 

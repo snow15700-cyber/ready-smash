@@ -177,11 +177,12 @@ const repBtn = (nick) => (account.loggedIn ? `<button type="button" class="rep" 
 const gTag = (p) => (p.guest ? '<em class="g-chip">손님</em>' : '');
 // 🏓 경기 중인 선수 한 줄 (광장 채널 밖, plaza.js playingPpl)
 const playText = (p) => `🏓 ${p.t != null ? `${tName(p.t)} · ` : ''}${p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중'}`;
-// 👥 나 말고 접속한 모든 사람 [{ id, nick, guest, hid, where, btn, go }] — btn·go는 콘텐츠가 정한 것만(🏠 놀러 가기 등) · 🏘️ 마을 사람 목록이 씀
+// 👥 나 말고 접속한 모든 사람 [{ id, nick, guest, hid, where, btn, go, ad, plaza }] — plaza = 광장에서 걷는 중(goPerson으로 갈 수 있음)
+//  — btn·go는 콘텐츠가 정한 것만(🏠 놀러 가기 등) · 🏘️ 마을 사람 목록이 씀
 export function whoList() {
-  const row = (p, where, r) => ({ id: p.id, nick: p.nick, guest: !!p.guest, hid: !!p.hid, where, btn: r?.btn || '', go: r?.go });
+  const row = (p, where, r) => ({ id: p.id, nick: p.nick, guest: !!p.guest, hid: !!p.hid, where, btn: r?.btn || '', go: r?.go, ad: r?.ad || '' });
   return [
-    ...[...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko')).map((p) => { const r = adRow(p); return row(p, r ? r.where : whereText(p), r); }),
+    ...[...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko')).map((p) => { const r = adRow(p); return { ...row(p, r ? r.where : whereText(p), r), plaza: !r }; }),
     ...pz.playing.map((p) => row(p, playText(p))), ...pz.kimPpl.map((p) => row(p, whereText(p))),
   ];
 }
@@ -274,14 +275,18 @@ function onWho(e) {
     return;
   }
   const go = e.target.closest('[data-go]');
-  const p = go && pz.people.get(go.dataset.go);
-  if (!p) return;
+  if (!go || !pz.people.has(go.dataset.go)) return;
   playUI('click');
   toggleWho(false);
+  goPerson(go.dataset.go);
+}
+export function goPerson(id) { // 광장의 그 사람에게 걸어가기 → 있나 (🏘️ 마을 목록의 [가기]도 광장으로 나온 뒤 씀)
+  const p = pz.people.get(id); if (!p) return false;
   // 그 사람 바로 앞(내 쪽으로 1m)까지 걸어감
   const now = Date.now(), at = posAt(p.w, now), me = posAt(pz.myW, now);
   const dx = me[0] - at[0], dz = me[1] - at[1], d = Math.hypot(dx, dz) || 1;
   walkTo(d < 1.2 ? me : [at[0] + (dx / d) * 1, at[1] + (dz / d) * 1]);
+  return true;
 }
 $('pz-who').addEventListener('click', onWho);
 if (QUIET_M) {

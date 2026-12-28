@@ -1352,6 +1352,14 @@ export function createHomeView(canvas, o) {
       const to = [fx + (dx / d) * 1.2, f.z + (dz / d) * 1.2]; if (store) { const q = rules.nearest(...to); if (q) walkTo(...q); } else walkTo(...to);
       return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳에 있어요';
     },
+    // 🏠 이웃 집 문 앞까지만 걸어가기 (들어가기·두드리기는 문 앞 단추로) → 못 가면 까닭
+    toFront(lot) {
+      if (!out) return '가게 밖으로 나가면 갈 수 있어요';
+      if (inCar()) return '차에서 내린 뒤 갈 수 있어요';
+      if (sled?.on || train?.on) return '타고 있는 것에서 내린 뒤 갈 수 있어요';
+      if (near === 'd:' + lot) return '이미 그 집 앞이에요';
+      walkTo(...frontOf(lot)); return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳이에요';
+    },
     // 🏓 쉼터 탁구대 (31장): 자리로 걸어가기 · 판·칸 모습 + 서 있는 사람은 탁구대를 봄 · 화면에서 탁구대 자리(px)
     toSeat(i, now = false) { if (now) { const [x, z] = PARK_SEATS[i]; this.putAt([x, z], faceTable(x, z)); } else walkTo(...PARK_SEATS[i]); seatTo = i; seatCam = now ? 0 : 1.4; }, // 서면 카메라가 내 등 뒤로
     setShelter(s, ids) { shelter?.set(s); ids.forEach((id, i) => { const f = id && others.get('v:' + id); if (f?.out && !f.fresh && !f.moving && !f.walk && Math.hypot(f.x - PARK_SEATS[i][0], f.z - PARK_SEATS[i][1]) < 0.7) f.ty = faceTable(f.x, f.z); }); },

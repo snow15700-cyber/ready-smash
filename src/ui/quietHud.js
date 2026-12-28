@@ -14,6 +14,7 @@ import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { stepsNow, stepsAct } from './firstSteps.js';
 import { cmLinkDue, openCmLink } from './cmLink.js';
+import { clubSong } from '../games/village/clubSwitch.js';
 import { openPlazaMap } from '../games/map/plazaMap.js';
 import { noIcon } from './nearPin.js';
 import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
@@ -66,6 +67,7 @@ function build() {
   el.addEventListener('click', (e) => {
     if (e.target.matches('.qh-dim')) { e.stopPropagation(); openPage(''); plazaApi.chat?.close(); return; } // 📱 판 바깥을 누르면 닫기만 (걸어가지 않게)
     const b = e.target.closest('button');
+    if (village && b?.closest('#me-menu') && page === 'acct') openPage(''); // 계정 창은 마을 화면 위에 뜸 (login.js)
     if (!b || b.closest('#me-menu')) return;
     e.stopPropagation();
     if (e.detail) b.blur(); // 마우스로 눌렀으면 스페이스·엔터가 또 누르지 않게
@@ -129,7 +131,7 @@ const hm = (c) => () => cover().querySelector(c);
 const MENU = {
   gift: go('pz-xmas-gift'), free: go('lb-free'), anniv: go('lb-anniv'),
   regulars: () => { playUI('click'); openPage(''); openBook(); },
-  home: go('btn-home'), plaza: go(hm('.hm-exit')), house: go(hm('.hm-out')), guests: go(hm('.hm-guests')), song: go(hm('.hm-song')),
+  home: go('btn-home'), plaza: go(hm('.hm-exit')), house: go(hm('.hm-out')), guests: go(hm('.hm-guests')), song: keep(() => press(cover().querySelector('.hm-song'))),
   mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); dispatchEvent(new Event('hud:settings')); },
   ...Object.fromEntries(['my', 'info', 'acct'].map((k) => [k, () => { playUI('click'); openPage(k); }])),
   back: () => { playUI('click'); openPage(up(page)); },
@@ -175,7 +177,6 @@ const PAGES = {
       list.push(item('plaza', inside ? leaveTxt('.hm-exit') : '광장으로'));
       if (canOut) list.push(item('house', inside || c.classList.contains('in-store') ? '마을로' : '집으로'));
       if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
-      if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
     } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
     list.push(group('my', '내 기록', missionN() && `미션 ${missionN()}`), group('info', '소식·도움말', '', newsDot()), item('set', '설정'));
     return list.join('');
@@ -200,11 +201,13 @@ const PAGES = {
   set() {
     const vol = VOL_LEVELS[volLevel()].label.replace(/^소리\s*:?\s*/, ''), pov = plain((village ? cover().querySelector('.hm-pov') : $('pz-pov')).textContent);
     const list = [item('sound', '소리', vol)];
-    if (!village && $('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
+    // 광장·마을 똑같은 구성 (12/28 사용자). 배경음악 = 광장은 광장 음악, 마을은 얼음 클럽 노래
+    if (village) list.push(item('song', '배경음악', clubSong() ? '켜짐' : '꺼짐'));
+    else if ($('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
     list.push(item('pov', '시점', pov));
     if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
-    if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
-    if (!village) list.push(item('acct', '계정'));
+    if (shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
+    list.push(item('acct', '계정'));
     return back('설정') + list.join('');
   },
   acct: () => back('계정'), // 단추들은 #me-menu 것 (설정에는 화질·화면 돌리기·박자, 여기엔 PIN·복구 코드·약관·로그아웃 — quietHud.css)

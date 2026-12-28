@@ -26,7 +26,7 @@ import { boardsFrame } from './plazaBoards.js';
 import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
 import { windowFrame, winFresh } from './plazaWinCam.js';
 import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/xmas.md 7-2)
-import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
+import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, goPerson, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
@@ -948,7 +948,7 @@ dressHooks.gachaIntro = () => (plazaShown() ? gachaIntro() : null);
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)
 Object.assign(plazaApi, {
   view, people: () => pz.people, online: () => new Set([...pz.people.values(), ...pz.kimPpl, ...pz.playing].filter((p) => p.nick && !p.guest).map((p) => p.nick)), // 접속한 회원 닉네임 (경기·김제빵 중도)
-  who: whoList, // 👥 나 말고 접속한 모든 사람과 지금 있는 곳 (🏘️ 마을의 사람 목록)
+  goPerson, who: whoList, // 👥 나 말고 접속한 모든 사람과 지금 있는 곳 (🏘️ 마을의 사람 목록)
   seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집·🎣 낚시가 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo, say,
   sky: () => sky?.label?.() || '', // '☀️ 한낮 · 맑음 · …' (🌙 조용한 HUD의 '한낮, 12명')

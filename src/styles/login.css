@@ -225,3 +225,5 @@ html.lite-glass .gx.howto-pop, html.lite-glass .gx.screen { backdrop-filter: non
 .rec-tips b { color: #fff; }
 .rec-check { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; color: #fff; cursor: pointer; }
 .rec-check input { width: 18px; height: 18px; accent-color: var(--tt-red-hi); }
+/* 🏘️ 겨울 마을·집에서 연 PIN·복구 코드 창: 마을 화면(z 15)과 빠른 매치(z 62) 위로 (login.js pinPanel) */
+#pin-change.over-home { z-index: 63; }
