@@ -147,12 +147,12 @@ export const ITEMS = [
   ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id, ...(o.pool ? { pool: o.pool } : {}), ...(o.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 🐋 대어잡이 사장님 옷 (bigfish.md 2d): 뽑기·구매 X(sale: false) — 막 클리어 업적(ach)을 깨면 몸 + 머리를 같이 받음 (사용자 12/5)
   ...BOSS_SETS.map((b) => ({ id: 'body_' + b.outfit, cat: 'body', name: b.body, grade: 'rare', outfit: b.outfit, sale: false, ach: b.ach })),
-  ...NPC_SETS.map((n) => ({ id: 'body_npc_' + n.id, cat: 'body', name: n.items.body, grade: 'rare', outfit: n.look.outfit, sale: false, npc: true })),
+  ...NPC_SETS.map((n) => ({ id: 'body_npc_' + n.id, cat: 'body', name: n.items.body, grade: 'rare', outfit: n.look.outfit, sale: false, npc: n.id })),
   // 머리 (모양은 hats.js) · 얼굴 (그림은 faces.js, 얼굴에 직접 그리는 것만). 기본 = 없음
   { id: 'head_none', cat: 'head', name: '없음', grade: 'default' },
   ...HATS.map((h) => ({ id: 'head_' + h.id, cat: 'head', name: h.name, grade: h.grade, hat: h.id, ...(h.pool ? { pool: h.pool } : {}), ...(h.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
-  ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: 'rare', hat: n.look.hat, sale: false, npc: true })),
+  ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: 'rare', hat: n.look.hat, sale: false, npc: n.id })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음

@@ -1,5 +1,5 @@
 import { ic } from '../icons.js';
-import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
+import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, npcMe, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
 import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
@@ -17,6 +17,7 @@ import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './o
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
 import { countUp, enableWheelX, flipList } from '../util.js';
 import { gearState } from '../games/fishing/gear.js';
+import { NPC } from '../games/npc/data.js';
 import { CARRY, myCarry, setMyCarry } from '../carry.js';
 import { gearHow, gearNow, myGear } from './gearText.js';
 
@@ -50,6 +51,9 @@ let sureTimer = 0;
 let pickSlot = -1; // 😀 감정표현: 바꿀 칸으로 고른 칸 (0~3, -1 = 안 고름)
 const gradeName = (g) => (g === 'default' ? '기본' : GRADES[g].name);
 const owns = (id) => ITEM[id]?.grade === 'default' || !!account.shop?.owned.has(id);
+// 🧭 아직 못 찾은 숨은 단골의 옷·머리: 모두 똑같은 그림자 + '???', 입어 보기 X (숨은 자리의 힌트가 되니까, npc.md 4장)
+const veiled = (it) => !!it?.npc && NPC[it.npc].hidden && !owns(it.id) && !account.npc?.[it.npc];
+const VEIL_PIC = '<svg class="sw img veil" viewBox="0 0 66 74" aria-hidden="true"><circle cx="33" cy="30" r="15"/><path d="M7 74c0-17 11-26 26-26s26 9 26 26z"/></svg>'; // 단골 수첩의 빈 그림자와 같은 모양
 export const SHOP_MSG = {
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요',
   no_coins: '코인이 모자라요',
@@ -106,6 +110,7 @@ async function mythCut(it, hide) {
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
+  if (id && veiled(ITEM[id])) { setPreview({ look: myEquip() }); return; } // 🧭 입어 보기 X
   // 😀 감정표현: 내 캐릭터가 앞을 보고 그 동작을 한 번 해 봄 (고를 때마다 처음부터). 전설은 카메라를 조금 멀리
   const emo = id ? ITEM[id].cat === 'emote' : dressTab === 'closet' && closetCat === 'emote';
   if (emo) {
@@ -137,6 +142,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   if (unseen) { dressTab = 'gacha'; if (POOLS[unseen.pool]) shopTab = unseen.pool; }
   show('dress');
   renderDress();
+  if (account.npc === null) npcMe().then((r) => { if (r.status === 'ok' && curScreen === 'dress') renderDress(); }); // 🧭 찾은 단골 (veiled)
   if (!gachaOld) import('../gachaShop.js').catch(() => {}); // 파일만 미리 (장면은 뽑기 탭에서)
   if (!account.shop) {
     setMsg('불러오는 중…');
@@ -270,14 +276,14 @@ function renderGrid() {
   let sep = -1; // 🎣 지금까지 제목을 붙인 칸 (items.md 5장)
   const write = () => {
     grid.innerHTML = list.length ? withXmasTop(list, (it) => {
-      const have = owns(it.id), isOn = it.id === on;
+      const have = owns(it.id), isOn = it.id === on, hid = veiled(it);
       const kind = closetGroup === 'fish' ? gearKind(it) : -1, open = kind === 1; // 🎣 해금은 됐고 아직 안 산 것: 자물쇠 없이 또렷하게 + 값
       const head = kind > sep ? `<li class="grid-sep">${GEAR_SEP[sep = kind]}</li>` : '';
       const price = open ? `<span class="card-price"><i class="coin-dot"></i>${GRADES[it.grade].buy.toLocaleString()}</span>` : '';
       const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have || open ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
       const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have || open ? '' : `<span class="corner">${ic('lock')}</span>`;
-      return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span>${price}<i class="bar"></i></li>`;
+      return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${hid ? VEIL_PIC : swatch(it)}<span class="nm">${hid ? '???' : esc(it.name)}</span>${price}<i class="bar"></i></li>`;
     }) : '<li class="empty-msg">곧 열려요!</li>';
   };
   if (anim) write();
@@ -444,6 +450,15 @@ function renderSpot() {
   spot.classList.toggle('hidden', !it);
   if (!it) return;
   if (it.cat === 'emote') { renderEmoteSpot(it); return; }
+  if (veiled(it)) {
+    spot.className = `spot g-${it.grade}`;
+    $('spot-pic').innerHTML = VEIL_PIC.replace('class="sw', 'class="sw big');
+    $('spot-grade').textContent = gradeName(it.grade);
+    $('spot-name').textContent = '???';
+    $('spot-desc').innerHTML = '아직 못 찾은 단골의 것이에요';
+    $('spot-acts').innerHTML = buyButtons(it);
+    return;
+  }
   const have = owns(it.id);
   const isOn = equipped(myEquip(), it.cat)?.id === it.id;
   spot.className = `spot g-${it.grade}`;
