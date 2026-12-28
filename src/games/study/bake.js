@@ -73,16 +73,22 @@ export function bakeLight(g, sample) {
 }
 export const FEW = RAYS.filter((_, i) => i % 3 === 0); // 책처럼 많은 것은 듬성듬성
 
+function noiseTex() { // 256×256: 빨강 = 아무 값, 초록 = 빨강을 (37, 17)만큼 민 값 → 한 번 읽어 앞뒤 두 층을 얻음
+  const n = 256, v = new Uint8Array(n * n), a = new Uint8Array(n * n * 4); let s = 9; for (let i = 0; i < n * n; i++) { s = (s * 16807) % 2147483647; v[i] = (s >> 8) & 255; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; a[i * 4 + 1] = v[i]; a[i * 4] = v[((y + 17) % n) * n + ((x + 37) % n)]; a[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(a, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 /* ── 재질 ── U = 방 전체가 같이 쓰는 값(시각에 따라 바뀜) */
 export const U = {
   uLamp: { value: new THREE.Color('#ffc486') }, uLampK: { value: 1 }, uSky: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 1) }, uSunW: { value: new THREE.Vector3(1, 0, 0) },
-  uHor: { value: new THREE.Color() }, uTop: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uGlow: { value: 1 }, uExp: { value: 1 }, uFrame: { value: new THREE.Vector4(1.75, 0.045, 3.45, 7.4) },
+  uNoise: { value: noiseTex() }, uHor: { value: new THREE.Color() }, uTop: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uGlow: { value: 1 }, uExp: { value: 1 }, uFrame: { value: new THREE.Vector4(1.75, 0.045, 3.45, 7.4) },
 };
 const LIGHT = /* glsl */`
 uniform vec3 uLamp,uSky,uAmb,uSun,uSunD,uSunW,uHor,uTop,uGround; uniform float uLampK,uGlow,uExp; uniform vec4 uFrame;
 varying vec3 vP,vN,vC,vL,vS;
+uniform sampler2D uNoise;
 float h1(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float noi(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float noi(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 r=textureLod(uNoise,(i.yz+vec2(37.,17.)*i.x+f.yz+.5)/256.,0.).yx;return mix(r.x,r.y,f.x);} // 무늬 그림 한 번 읽기 (예전 = 그 자리에서 8번 계산)
 // 창틀 사이로 보이나: 창 자리(x,y), 흐린 정도 b
 float pane(vec2 q,float b){float x=abs(fract(q.x/uFrame.x+.5)-.5)*uFrame.x,W=vP.x>21.?5.5:uFrame.w,y=min(abs(q.y-uFrame.z),min(q.y-.08,W-q.y));return smoothstep(uFrame.y-b,uFrame.y+b,x)*smoothstep(uFrame.y-b,uFrame.y+b,y);}
 vec3 lit(vec3 n,float wrap){
