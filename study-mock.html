@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>독서실·카페 시안</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100dvh; overflow: hidden; font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; color: #efe0c2; background: #15111f; -webkit-tap-highlight-color: transparent; }
+    #stage { position: fixed; inset: 0; overflow: hidden; background: #1e182d; }
+    body.phone #stage { inset: auto; left: 50%; top: calc(50% + 24px); width: 390px; height: min(780px, calc(100dvh - 72px)); transform: translate(-50%, -50%); }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    nav { position: fixed; z-index: 3; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 6px 16px 7px; background: #1e182df5; }
+    .g { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; } .g > i { font: 500 13px inherit; font-style: normal; color: #c9bda9; margin-right: 4px; }
+    nav button { font: 600 14px 'Pretendard Variable', Pretendard, system-ui, sans-serif; color: #eadfca; padding: 7px 9px 5px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; white-space: nowrap; }
+    nav button:hover { color: #fff; } nav button.on { color: #ffd48a; border-color: #ffd48a; } nav button:focus-visible { outline: 2px solid #ffd48a; outline-offset: -2px; }
+    .note { position: absolute; z-index: 2; bottom: 12px; font-size: 13.5px; text-shadow: 0 1px 3px #000c, 0 0 9px #0009; pointer-events: none; } #hint { left: 18px; } #stat { right: 18px; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.5; }
+    #load { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px 'Gowun Batang', serif; background: #1e182d; z-index: 2; }
+    #hud { position: absolute; inset: 0; z-index: 1; pointer-events: none; text-shadow: 0 1px 2px #120e20e6, 0 0 10px #120e20b0; }
+    .now { position: absolute; left: 34px; bottom: 58px; } .now b { display: block; font: 600 46px/1 'Pretendard Variable', Pretendard, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; } .now span { display: block; margin-top: 9px; font-size: 17px; color: #eadfca; }
+    .more { position: absolute; right: 34px; bottom: 84px; width: 270px; padding: 20px 22px 22px; background: #1e182df5; border-radius: 5px; text-shadow: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; } .touch .more { opacity: 1; transform: none; pointer-events: auto; }
+    .more h2 { margin: 0 0 8px; font: 700 19px 'Gowun Batang', serif; } .more p { display: flex; justify-content: space-between; margin: 0; padding: 8px 0; border-top: 1px solid #eadfca22; font-size: 15px; } .more p b { font-weight: 600; font-variant-numeric: tabular-nums; } .more p.me b { color: #ffd48a; } .more button { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 5px; background: #efe0c2; color: #3a2c3f; font: 700 15px 'Pretendard Variable', Pretendard, sans-serif; cursor: pointer; }
+    #tags b { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .15s; font-variant-numeric: tabular-nums; } .touch #tags b { opacity: .95; }
+    body.phone .now { left: 22px; bottom: 34px; } body.phone .now b { font-size: 40px; } body.phone .now span { font-size: 15px; } body.phone .more { left: 14px; right: 14px; bottom: 14px; width: auto; } body.phone .touch .now { bottom: auto; top: 20px; } body.phone .note { display: none; }
+    #pad { position: absolute; z-index: 2; right: 18px; bottom: 60px; width: 84px; height: 84px; border: 1px solid #eadfca88; border-radius: 6px; background: #1e182dcc; font: 700 15px inherit; color: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+    [hidden] { display: none !important; } body.shot nav, body.shot .note, body.shot #pad { display: none; }
+    @media (max-width: 640px) { nav { gap: 0 10px; padding: 4px 8px; } nav button { font-size: 13px; padding: 8px 6px 6px; } .now { left: 22px; bottom: 34px; } .now b { font-size: 40px; } .more { left: 14px; right: 14px; bottom: 14px; width: auto; } .touch .now { bottom: auto; top: 58px; } #stat { display: none; } }
+  </style>
+</head>
+<body>
+  <nav id="nav"></nav>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud" hidden>
+      <div id="tags"></div>
+      <div class="now"><b id="clock">0:42:18</b><span>정보처리기사 필기</span></div>
+      <div class="more"><h2>이번 주</h2><p><span>1등 서연</span><b>21시간 40분</b></p><p><span>2등 도윤</span><b>18시간 05분</b></p><p><span>3등 하준</span><b>16시간 30분</b></p><p class="me"><span>나 7등</span><b>9시간 12분</b></p><p><span>오늘 합계</span><b>2시간 26분</b></p><button id="up">일어나기</button></div>
+    </div>
+    <button id="pad" hidden>앞으로</button>
+    <div class="note" id="hint"></div>
+    <div class="note" id="stat"></div>
+    <div id="load">독서실을 짓는 중</div>
+  </div>
+  <script type="module" src="/src/games/study/mockPage.js"></script>
+</body>
+</html>
