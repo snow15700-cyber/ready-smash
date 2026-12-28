@@ -1572,7 +1572,7 @@ function localServerCore(fn, a) {
     else if (fn === 'pingpong_commute_start') {
       if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
       else if (a.p_course === 'gaiden' && a.p_mode !== 'endless') out = { status: 'bad' }; // 75: 네온 출근길은 무한모드만
-      else if (a.p_course === 'gaiden' && !CM.cmNeonOpen(sv.clears)) out = { status: 'locked' };   // 75: 다른 코스 2개 클리어해야
+      else if (a.p_course === 'gaiden' && !CM.cmNeonOpen(sv.clears)) out = { status: 'locked' };   // 178: 출근길을 클리어해야
       else if (!sv.cars.includes(a.p_car)) out = { status: 'not_owned' };
       else {
         db.cmRuns ||= {};

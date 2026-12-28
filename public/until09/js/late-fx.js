@@ -12,7 +12,6 @@
     cv.id = 'lateFxCanvas'; cv.setAttribute('aria-hidden', 'true');
     host.appendChild(cv);
     var g = cv.getContext('2d');
-    var tag = document.getElementById('lateTag');
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var rings = [], running = false, W = 0, H = 0, S = 1, edgeT0 = -1e9, edgeGrad = null;
     var EDGE_DUR = 850;
@@ -29,7 +28,7 @@
     }
     fit(); window.addEventListener('resize', fit);
 
-    function clockEl() { var c = document.getElementById('clockDisplay'); return c && c.closest('.seg-device'); }
+    function clockEl() { return document.getElementById('clockDisplay'); }
     function ripple(color, count, strength) {
         if (reduce) return;
         var dev = clockEl(); if (!dev) return;
@@ -91,20 +90,14 @@
         var m = Math.floor(sec / 60), s = sec % 60;
         return '지각 ' + (m ? m + '분' : '') + (m && s ? ' ' : '') + (s ? s + '초' : '') + '째';
     }
-    function setTag(text, cls) {
-        tag.textContent = text;
-        tag.className = 'late-tag on ' + (cls || '');
-        document.getElementById('game-container').classList.add('late-on');   // 반려동물 말풍선을 살짝 아래로
-        void tag.offsetWidth; tag.classList.add('pop');
-        setTimeout(function () { tag.classList.remove('pop'); }, 400);
-    }
+    function setTag(text) { Drive.late(text); }   // 시계 아래 줄에 잠깐
 
     window.LateFx = {
         show: function (lateSec) {
             var minutes = Math.floor(lateSec / 60), strength = Math.min(0.9, 0.5 + minutes * 0.06);   // 오래 버틸수록 진하게
             if (!lateSec) {                                  // 60초: 지각 확정!
                 ripple('#ef4444', 3, 0.85); edgeFlash(); bumpClock(true);
-                setTag('⚠ 지각 확정!', 'red');
+                setTag('지각', 'red');
             } else if (lateSec % 60 === 0) {                 // 1분마다
                 ripple('#f87171', 2, Math.min(0.95, strength + 0.15)); bumpClock(true); ding(true);
                 setTag(lateText(lateSec), 'red');
@@ -114,9 +107,7 @@
             }
         },
         reset: function () {
-            tag.className = 'late-tag'; tag.textContent = '';
             rings = []; edgeT0 = -1e9;
-            document.getElementById('game-container').classList.remove('late-on');
         }
     };
 })();

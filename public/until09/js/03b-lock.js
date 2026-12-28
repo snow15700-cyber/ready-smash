@@ -1,11 +1,12 @@
 /* 03b-lock.js — 📱 잠금화면 로비 (12/28 사용자 확정, docs/dev/commute/rework.md 3-6장)
    ※ 03-lobby-ui.js 바로 뒤. updateLobbyUI()가 부를 때마다 lockDraw()가 시각·알림·아이콘을 다시 그림
-   · 이야기 = 금 아침(출근길) → 금 저녁(퇴근길) → 토 낮(여행길). 세 길에 다 도착하면 '자유 출근'(월요일)
+   · 이야기 = 금 아침(출근길) → 금 저녁(퇴근길) → 토 낮(여행길). 세 길을 한 번씩 달리면(지각해도) '자유 출근'(월요일)
    · 처음 온 사람은 순서대로 하나씩 열리고, 첫 판을 마치기 전엔 앱 아이콘이 없음. 하던 사람은 모두 그대로 열림
    · 앱 = 달력(길 고르기) · 헌차 · 반려동물 · 근태(랭킹 창) · 설정. 앱 화면은 아래에서 올라오는 lobbySheet */
 const DAYS = ['morning', 'evening', 'night'];
 const dayDone = k => (userData.best[k] || 0) >= 60;
-const allDone = () => DAYS.every(dayDone);
+const dayRan = k => (userData.best[k] || 0) > 0;
+const allDone = () => DAYS.every(dayRan);
 const anyRun = () => userData.stats.runs > 0 || COURSE_KEYS.some(k => (userData.best[k] || 0) > 0);
 
 /* ---- 순서대로 열기: 하던 사람(oldie)은 잠그지 않음. 계정 저장 칸마다 처음 한 번만 정해 둠 ---- */
@@ -19,18 +20,18 @@ function isOldie() {
 }
 let invited = null;   // 도전장으로 받은 길은 잠겨 있어도 달릴 수 있음 (share.js)
 [['evening', 'morning', '출근길'], ['night', 'evening', '퇴근길']].forEach(([k, prev, name]) => {
-    COURSE_INFO[k].unlock = () => isOldie() || invited === k || dayDone(prev) || (userData.best[k] || 0) > 0;
-    COURSE_INFO[k].lockText = () => `${name}에 도착하면 열려요`;
+    COURSE_INFO[k].unlock = () => isOldie() || invited === k || dayRan(prev) || dayRan(k);
+    COURSE_INFO[k].lockText = () => `${name}을 한 번 달리면 열려요`;
 });
-const nextDay = () => DAYS.find(k => !dayDone(k)) || 'morning';
+const nextDay = () => DAYS.find(k => !dayRan(k)) || 'morning';
 
-/* 결과 화면 → 로비: 이번에 처음 도착한 길이면 다음 날로 */
-let doneBefore = null;
-function lockMarkRun() { doneBefore = DAYS.filter(dayDone).join(); }
+/* 결과 화면 → 로비: 처음 도착한 길이면 다음 날로. 지각이면 그날에 그대로 있고, 다음 일정 알림을 누르면 넘어감 */
+let before = null;
+function lockMarkRun() { before = { done: DAYS.filter(dayDone).join(), all: allDone() }; }
 function lockAfterRun() {
-    if (doneBefore === null || storySel) return;
-    if (DAYS.filter(dayDone).join() !== doneBefore && dayDone(selectedTheme)) { selectedTheme = nextDay(); defaultEndless(true); }
-    doneBefore = null;
+    if (!before || storySel) return;
+    if (DAYS.filter(dayDone).join() !== before.done && dayDone(selectedTheme) && !before.all) { selectedTheme = nextDay(); defaultEndless(true); }
+    before = null;
 }
 
 /* ---- 잠금화면 글 ---- [앱, 언제, 보낸 사람, 첫 줄, 둘째 줄] */
@@ -61,7 +62,9 @@ function lockNotis() {
     const top = !free && !missed ? T.first : pool[userData.stats.runs % pool.length];
     const best = userData.endlessBest[k] || 0, out = [['메시지', '지금', T.who, top[0], top[1]]];
     out.push(missed ? ['근태', '방금', '', `${T.go === '출발' ? '비행기' : T.go}까지 ${Math.max(0.1, 60 - R.secs).toFixed(1)}초 모자람`] : T.second);
-    if (free && k === 'morning' && best < 60) out.push(['전화', '토요일', '김부장', '부재중 31통']);
+    const nx = DAYS[DAYS.indexOf(k) + 1];
+    if (missed && nx && !dayRan(nx)) out.push(['달력', TALK[nx].t, '', `다음 일정, ${COURSE_NAMES[nx]}`, '', nx]);
+    else if (free && k === 'morning' && best < 60) out.push(['전화', '토요일', '김부장', '부재중 31통']);
     else if (best >= 60) out.push(['근태', '최고 기록', '', `${COURSE_NAMES[k]} 연장근무 ${best.toFixed(1)}초`]);
     else if (FLIGHT[k] && !free) out.push(FLIGHT[k]);
     return out;
@@ -76,7 +79,7 @@ function lockDraw() {
     $('lobbyTitle').textContent = storySel ? '눈 오는 저녁' : allDone() ? T.free : T.day;
     $('lockClock').textContent = storySel ? '18:00' : T.t;
     const notis = (storySel ? [['마지막 퇴근길', `엔딩 ${window.Smash ? Smash.ends.length : 0}/4`, '', storyLine()]] : lockNotis())
-        .map(([app, when, who, a, b]) => `<div class="lk-noti"><div class="h"><span>${app}</span><span>${when}</span></div><p>${who ? `<b>${esc1(who)}</b>` : ''}${esc1(a)}</p>${b ? `<p class="sub">${esc1(b)}</p>` : ''}</div>`).join('');
+        .map(([app, when, who, a, b, to]) => `<div class="lk-noti"${to ? ` role="button" tabindex="0" onclick="selectTheme('${to}')"` : ''}><div class="h"><span>${app}</span><span>${when}</span></div><p>${who ? `<b>${esc1(who)}</b>` : ''}${esc1(a)}</p>${b ? `<p class="sub">${esc1(b)}</p>` : ''}</div>`).join('');
     if (notis !== lockHtml) $('lockNotis').innerHTML = lockHtml = notis;   // 같은 글이면 다시 안 그림(내려오는 움직임이 되풀이되지 않게)
     $('lobbyGoSub').textContent = storySel ? '밀어서 퇴근' : endlessMode && !COURSE_INFO[selectedTheme].endlessOnly ? '밀어서 연장근무' : '밀어서 ' + T.go;
     $('lockDock').classList.toggle('hidden', !isOldie() && !anyRun());

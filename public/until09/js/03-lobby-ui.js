@@ -74,7 +74,7 @@ function selectStory() {
     lobbyFade(() => { pendingTheme = null; if (gameState !== 'LOBBY') return; storySel = true; applyTheme(); updateLobbyUI(); });
 }
 
-// ---- 잠긴 코스 (네온 출근길: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----
+// ---- 잠긴 코스 (네온 출근길: 출근길에 도착하면 열림, COURSE_INFO[k].unlock) ----
 const COURSE_KEYS = ['morning', 'evening', 'night', 'gaiden'];
 const courseLocked = k => !!(COURSE_INFO[k] && COURSE_INFO[k].unlock && !COURSE_INFO[k].unlock());
 

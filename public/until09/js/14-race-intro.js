@@ -78,13 +78,7 @@ const pad2 = n => String(n).padStart(2, '0');
 function resetRaceClock() {
     raceBannerNext = 0; raceBannerUntil = 0; lastBigCount = 0; raceLateSaid = false;
     const ci = COURSE_INFO[selectedTheme];
-    setText('clockDisplay', pad2(ci.startH) + ':59:00');
-    document.getElementById('clockDisplay').classList.remove('late');
-    // 전자시계 아랫줄: 도착 목표 시각 (출근 09:00 / 퇴근 18:00 / 출국 12:00), 위쪽 AM·PM 표시
-    setText('clockAmPm', ci.startH < 12 ? 'AM' : 'PM');
-    setText('clockGoal', `${ci.goal} ${pad2(ci.startH + 1)}:00`);
-    document.getElementById('clockGoal').parentElement.classList.remove('late');
-    updateSpeedHud(0);
+    setClock(ci.startH, 59, 0, false);
     hideRaceNotices();
 }
 function hideRaceNotices() {
@@ -114,32 +108,19 @@ function showEndlessBanner(lateSec) {
     }
     LateFx.show(lateSec);
 }
-// HUD 7세그먼트 화면 만들기 + 속도계 아래 얇은 선 (60초 때 최고 속도 = 꽉 참, 끝 20%는 빨강)
-segInit(document.getElementById('clockDisplay'), '88:88:88');
-segInit(document.getElementById('speedDisplay'), '888');
-document.getElementById('speedBar').innerHTML = '<span></span>';
-let speedHudPct = -1;
-function updateSpeedHud(v) {
-    setText('speedDisplay', String(Math.min(999, Math.floor(v))));
-    const max = 240 * (tConfig ? tConfig.speedMult : 1);
-    const pct = Math.max(0, Math.min(100, Math.round(v / max * 100)));
-    if (pct === speedHudPct) return;
-    speedHudPct = pct;
-    const bar = document.getElementById('speedBar');
-    bar.firstChild.style.width = pct + '%';
-    bar.classList.toggle('hot', pct >= 80);
+// 폰 시계: 8:59:07 (앞자리 0 없음), late = 빨강
+function setClock(h, m, s, late) {
+    setText('clockDisplay', `${h % 24}:${pad2(m)}:${pad2(s)}`);
+    document.getElementById('clockDisplay').classList.toggle('late', late);
 }
 function updateRaceClock() {
     const ci = COURSE_INFO[selectedTheme], sec = Math.min(59, Math.floor(gameTime));
     if (runEndless && gameTime >= 60) {   // 지각 모드: 정각이 지나도 빨간 시계가 계속 감 (09:00:18 …)
         const over = Math.floor(gameTime - 60), h = ci.startH + 1 + Math.floor(over / 3600);
-        setText('clockGoal', '⚠ 지각 중');
-        document.getElementById('clockDisplay').classList.add('late'); document.getElementById('clockGoal').parentElement.classList.add('late');
-        setText('clockDisplay', `${pad2(h % 24)}:${pad2(Math.floor(over / 60) % 60)}:${pad2(over % 60)}`);
+        setClock(h, Math.floor(over / 60) % 60, over % 60, true);
         return;
     }
-    setText('clockDisplay', `${pad2(ci.startH)}:59:${pad2(sec)}`);
-    if (gameTime >= 50) { document.getElementById('clockDisplay').classList.add('late'); document.getElementById('clockGoal').parentElement.classList.add('late'); }
+    setClock(ci.startH, 59, sec, gameTime >= 50);
     // 남은 시간 알림·카운트다운 없음. 50초에 반려동물만 한마디
     if (gameTime >= 50 && !raceLateSaid) { raceLateSaid = true; petSay('late', true); }
 }
@@ -159,6 +140,7 @@ function gameLoop() {
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
     // 연출 갱신 (충돌 중엔 파편도 슬로모션)
+    Drive.tick();
     updateFx(dt * (gameState === 'CRASH' && crash ? crash.fxSlow || 0.25 : 1));
     const worldSpeed = gameState === 'LOBBY' ? LOBBY_SPEED : (gameState === 'COUNTDOWN' && intro) ? intro.speed : (gameState === 'PLAYING' || gameState === 'SUCCESS_ANIM') ? roadSpeed * (gameState === 'PLAYING' ? player.timeScale : 1) : 0;
     if (typeof animateSleigh === 'function') animateSleigh(player.meshGroup, petTime, worldSpeed, player.isJumping, player.isGliding);

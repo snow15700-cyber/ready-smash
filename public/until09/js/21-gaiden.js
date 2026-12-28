@@ -26,9 +26,9 @@ QUOTES[K] = [
 ];
 CHAR_INFO[K] = { name: '김부장.exe', color: 'neon-face' };
 COURSE_INFO[K] = { title: '09시까지 출근하세요', who: '김부장.exe가 기다려요', goal: '출근', startH: 8, level: '쉬움', swatch: '#ff4fd8', neon: true,
-    // 열리는 조건(사용자 확정 12/6): 출근길·퇴근길·소풍길 중 아무거나 2개 클리어 · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
-    unlock: () => GAIDEN_ON || clearedCount() >= 2,
-    lockText: short => '다른 길 2곳에 도착하면 열려요' + ` (${Math.min(2, clearedCount())}/2)` };
+    // 열리는 조건(사용자 확정 12/6): 출근길 클리어(12/28, 서버 178. 옛 규칙으로 2개를 깬 사람도 그대로) · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
+    unlock: () => GAIDEN_ON || (userData.best.morning || 0) >= 60 || clearedCount() >= 2,
+    lockText: () => '출근길에 도착하면 열려요' };
 COURSE_NAMES[K] = '네온 출근길';
 VOLUME[K] = 0.55;
 // 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
@@ -703,16 +703,14 @@ createDestination = function (theme) {
 };
 
 /* ---- 지각 연출 빼기 (사용자 12/6: 처음부터 무한모드라 60초 '지각 확정'·10초마다 '지각 n초째'·빨간 시계 없음, 난이도·바퀴 알림만) ----
-   시계는 08:59:00부터 그대로 흘러감(빨갛게 안 됨), 시계 아래 = 몇 바퀴째. */
+   시계는 08:59:00부터 그대로 흘러감(빨갛게 안 됨), 바퀴는 토스트로. */
 const _endlessBanner = showEndlessBanner;
 showEndlessBanner = function (s) { if (!isG()) return _endlessBanner(s); };
 const _raceClock = updateRaceClock;
 updateRaceClock = function () {
     if (!isG()) return _raceClock();
     const t = Math.floor(gameTime), m = 59 + Math.floor(t / 60), h = 8 + Math.floor(m / 60);
-    setText('clockDisplay', `${pad2(h % 24)}:${pad2(m % 60)}:${pad2(t % 60)}`);
-    document.getElementById('clockDisplay').classList.remove('late'); document.getElementById('clockGoal').parentElement.classList.remove('late');
-    setText('clockGoal', gameTime < 60 ? '출근 09:00' : `🔁 ${shownLap + 1}바퀴째`);
+    setClock(h, m % 60, t % 60, false);
 };
 
 // 처음 열렸을 때 한 번 알림 (로비에 돌아올 때)

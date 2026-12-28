@@ -151,8 +151,6 @@
     .lb-card.neon.locked b { color: #c4b5fd; text-shadow: 0 0 5px rgba(255,79,216,0.45); }
     .lb-card.neon.locked span { color: #8b8fb8; }
     /* 김부장.exe 잔소리 얼굴: 검은 화면 + 하늘색 글자 */
-    #characterPopup .char-face.neon-face { background: #140b2e; border-color: #43e2ff; box-shadow: 0 0 10px rgba(67,226,255,0.7); }
-    #characterPopup .char-face.neon-face #charName { color: #7ff3ff; font-size: 8px; letter-spacing: -0.4px; text-shadow: 0 0 4px #43e2ff; }
     .lb-card .tag { position: absolute; top: 20px; right: 10px; font-size: 10px; font-weight: 800; color: #fbbf24; }
     /* 관리자 통계 창 */
     .admin-modal { position: absolute; inset: 0; z-index: 120; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -280,38 +278,9 @@
     .lb-card:focus-visible, .lb-go:focus-visible, .lb-tab:focus-visible, .lb-adopt:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
 
     /* ===== 주행: 현재 시각 · 남은 시간 알림 · 마지막 카운트다운 ===== */
-    /* ===== HUD: 하얀 테두리 탁상시계 스타일 (레퍼런스: 흰 프레임 · 까만 유광 화면 · 흰빛 7세그먼트) ===== */
-    .hud-col { display: flex; flex-direction: column; gap: 5px; }
-    .hud-col.left { align-items: flex-start; } .hud-col.right { align-items: flex-end; }
     /* 스모크 유리: 아래 ◀ ▶ 버튼 · 소리 버튼과 같은 말투 (어두운 반투명 + 흐림 + 얇은 흰 테두리) */
     .glass { background: rgba(14,18,24,0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
         box-shadow: 0 4px 12px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.22); }
-    .seg-device { width: 8.6rem; height: 4.3rem; box-sizing: border-box; padding: 3px; border-radius: 13px;
-        background: rgba(14,18,24,0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.22); }
-    .seg-screen { position: relative; width: 100%; height: 100%; box-sizing: border-box; border-radius: 10px; overflow: hidden;
-        background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; color: #e4ecff; }
-    .seg-digits { display: block; line-height: 0; filter: drop-shadow(0 0 1.5px rgba(190,210,255,0.7)) drop-shadow(0 0 6px rgba(130,160,255,0.22)); }
-    .seg-digits svg { height: 26px; width: auto; display: block; overflow: visible; }
-    .seg-digits.speed svg { height: 30px; }
-    .seg-digits .s { fill: currentColor; opacity: 0.035; transition: opacity 0.08s; }   /* 꺼진 칸은 거의 안 보이게 */
-    .seg-digits .s.on { opacity: 1; }
-    .seg-digits.late { color: #ffc2c2; filter: drop-shadow(0 0 1.5px rgba(255,90,90,0.85)) drop-shadow(0 0 6px rgba(255,60,60,0.3)); }   /* 지각 임박 · 지각 모드 */
-    .seg-unit { position: absolute; font-family: var(--fb); font-weight: 700; font-size: 8px; letter-spacing: 0.06em; color: rgba(220,230,255,0.55); line-height: 1; }
-    .seg-unit.tl { top: 6px; left: 7px; } .seg-unit.br { bottom: 6px; right: 8px; }
-    .seg-bar { position: absolute; left: 8px; right: 34px; bottom: 7px; height: 2px; border-radius: 1px; background: rgba(228,236,255,0.1); overflow: hidden; }
-    .seg-bar span { display: block; height: 100%; width: 0; background: #e4ecff; box-shadow: 0 0 4px rgba(175,198,255,0.9); transition: width 0.2s; }
-    .seg-bar.hot span { background: #ffb4b4; box-shadow: 0 0 4px rgba(255,90,90,0.9); }
-    .dash-sub { display: flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 8px;
-        background: rgba(14,18,24,0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
-        font-family: var(--fb); font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,0.65); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .dash-sub b { font-weight: 900; color: #fff; }
-    .dash-sub i { width: 1px; height: 10px; background: rgba(255,255,255,0.25); }
-    .dash-under { display: flex; gap: 4px; align-items: center; }
-    .dash-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #f4f4f2; display: flex; align-items: center; justify-content: center;
-        font-family: var(--fb); font-weight: 900; font-size: 9.5px; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
-    .dash-dot.hidden, .dash-shield.hidden { display: none; }   /* 숨김이 위의 display:flex에 덮이지 않게 */
-    .dash-shield { height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(6,78,59,0.85); border: 1px solid #34d399; font-size: 11px; display: flex; align-items: center; }
     .time-banner { position: absolute; left: 50%; top: calc(13.5rem + env(safe-area-inset-top, 0px)); z-index: 31; transform: translate(-50%, -12px) scale(0.96);
         padding: 9px 18px; border-radius: 14px; background: rgba(17,24,39,0.92); border: 2px solid #fbbf24; color: #fff; font-weight: 900; font-size: 17px;
         white-space: nowrap; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
@@ -334,12 +303,6 @@
         display: flex; align-items: flex-start; gap: 6px; max-width: 43%; opacity: 0; transform: translateX(-24px); transition: opacity 0.3s, transform 0.3s; }
     #lobbyScreen:not(.hidden) ~ .pet-bubble { top: calc(148px + env(safe-area-inset-top, 0px)); }
     .pet-bubble.on { opacity: 1; transform: none; }
-    /* 잔소리 팝업: 반려동물 말풍선과 같은 말투 (반투명 · 같은 글자 크기 · 같은 모서리) */
-    #characterPopup { gap: 6px; }
-    #characterPopup .char-msg { max-width: 150px; background: rgba(255,255,255,0.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-        border-radius: 11px 3px 11px 11px; padding: 6px 9px; font-size: 11.2px; font-weight: 900; line-height: 1.35; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
-    #characterPopup .char-face { width: 40px; height: 40px; background: rgba(255,255,255,0.82); border-width: 2.5px; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
-    #characterPopup .char-face #charName { font-size: 10px; }
     /* 말풍선은 반투명 + 기존의 약 80% 크기 (도로를 덜 가리게) */
     .pet-bubble .face { flex: none; width: 35px; height: 35px; border-radius: 50%; background: rgba(255,247,230,0.82); border: 2.5px solid rgba(245,158,11,0.85); display: grid; place-items: center; font-size: 18px; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
     .pet-bubble .msg { background: rgba(255,255,255,0.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); color: #111827; border-radius: 3px 11px 11px 11px; padding: 5.5px 9px; font-size: 10px; line-height: 1.35; box-shadow: 0 4px 12px rgba(0,0,0,0.18); min-width: 0; }

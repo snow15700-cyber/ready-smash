@@ -308,27 +308,18 @@ function initGame(opts = {}) {
     player.hasShield = (player.ability === 'SHIELD');
 
     // UI 반영
-    document.getElementById('jump3').classList.toggle('hidden', player.ability !== 'EXTRA_JUMP');
     document.getElementById('shieldIcon').classList.toggle('hidden', !player.hasShield);
     document.getElementById('skillBtn').classList.toggle('hidden', player.ability !== 'TIME_SLOW');
     // [수정] 타임 컨트롤러: 점프 버튼·점프 표시 숨김, 스킬 버튼을 점프 자리 크기로
     const noJump = (player.ability === 'TIME_SLOW');
     document.getElementById('jumpBtn').classList.toggle('hidden', noJump);
-    document.getElementById('jumpContainer').classList.remove('hidden');   // 타임 컨트롤러는 같은 자리에 감속 횟수(S) 표시
-    document.getElementById('skillBtn').classList.toggle('w-20', noJump);
-    document.getElementById('skillBtn').classList.toggle('h-20', noJump);
-    document.getElementById('skillBtn').classList.toggle('text-base', noJump);
-    document.getElementById('skillBtn').classList.toggle('w-14', !noJump);
-    document.getElementById('skillBtn').classList.toggle('h-14', !noJump);
-    document.getElementById('skillBtn').classList.toggle('text-xs', !noJump);
     updateJumpUI(); // 재시작 시 점프 표시 초기화
 
     document.getElementById('screenFx').className = "absolute inset-0 pointer-events-none hidden z-10";
 
     // 캐릭터 팝업 초기화
     nextPopupTime = 5;
-    document.getElementById('characterPopup').classList.remove('opacity-100', 'translate-x-0');
-    document.getElementById('characterPopup').classList.add('opacity-0', 'translate-x-10');
+    Drive.reset();
 
     // 상태 초기화
     gameTime = 0;
@@ -358,11 +349,6 @@ function initGame(opts = {}) {
     // 카메라를 시작 위치로 (이전 판 도착 연출 시점 초기화)
     camera.position.set(player.meshGroup.position.x * 0.8, 8, 12);
     camera.lookAt(camera.position.x, 0, -20);
-    setText('timeDisplay', "0.0s");
-    document.getElementById('hudBest').innerHTML = runEndless
-        ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 최고 ' + (userData.endlessBest[selectedTheme] || 0).toFixed(1) + 's'
-        : '최고 ' + (userData.best[selectedTheme] || 0).toFixed(1) + 's';
-
     // 바로 시작하지 않고 3-2-1 카운트다운
     gameState = 'COUNTDOWN';
     countdownTimer = opts.intro ? -INTRO_COUNT_AT : fading ? -0.5 : 0; // 연출: 카메라가 도착하는 순간 GO / 페이드: 화면이 밝아진 뒤 3-2-1
@@ -399,7 +385,7 @@ function useSkill() {
         // [수정1] setTimeout 대신 타이머로 관리 (재시작/게임오버 시 꼬이지 않음)
         player.slowLeft--;
         userData.stats.slows++; if (RS) RS.sl++;   // 거북이 입양 조건 (판이 끝날 때 저장됨)
-        updateJumpUI();   // 오른쪽 위 S 하나 흐리게
+        updateJumpUI();
         player.timeScale = 0.5;
         player.slowTimer = SLOW_DURATION;
         setGrayscale(true);
@@ -422,11 +408,9 @@ function updateScreenFx() {
 
 // 스킬 버튼에 쿨타임 표시
 function updateSkillUI() {
-    const btn = document.getElementById('skillBtn');
-    // 감속 중: 남은 시간 / 평소: SLOW (남은 횟수는 오른쪽 위 S 표시로) / 다 쓰면 흐리게
-    const txt = player.slowTimer > 0 ? player.slowTimer.toFixed(1) : 'SLOW';
-    if (btn.textContent !== txt) btn.textContent = txt;
-    btn.style.opacity = (player.slowTimer > 0 || player.slowLeft > 0) ? '1' : '0.35';
+    // 감속 중: 남은 초 / 평소: 남은 횟수 / 다 쓰면 흐리게
+    setText('slowLeft', player.slowTimer > 0 ? player.slowTimer.toFixed(1) : String(player.slowLeft));
+    document.getElementById('skillBtn').classList.toggle('none', !(player.slowTimer > 0 || player.slowLeft > 0));
 }
 
 document.getElementById('leftBtn').addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft(); });
@@ -475,15 +459,11 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Spacebar') jumpHeld = false; });
 window.addEventListener('blur', () => { jumpHeld = false; });
 
-// 오른쪽 위 횟수 표시: 일반 차량은 점프(J, 파랑), 타임 컨트롤러는 감속(S, 보라)
+// 남은 횟수: 화살표 안의 숫자 (타임 컨트롤러는 감속)
 function updateJumpUI() {
-    const slow = player.ability === 'TIME_SLOW', left = slow ? player.slowLeft : player.jumpsLeft;
-    document.querySelectorAll('.jump-dot').forEach((dot, idx) => {
-        dot.textContent = slow ? 'S' : 'J';
-        dot.classList.toggle('bg-blue-600', !slow);
-        dot.style.background = slow ? '#7e22ce' : '';
-        dot.style.opacity = idx < left ? '1' : '0.2';
-    });
+    if (player.ability === 'TIME_SLOW') { updateSkillUI(); return; }
+    setText('jumpLeft', String(player.jumpsLeft));
+    document.getElementById('jumpBtn').classList.toggle('none', player.jumpsLeft < 1);
 }
 
 // ---- 무한모드 3대 패턴 ----
@@ -645,31 +625,11 @@ function nextQuote(theme) {
 }
 
 function showPopup() {
-    const popup = document.getElementById('characterPopup');
-    const msgEl = document.getElementById('charMsg');
-    const nameEl = document.getElementById('charName');
-    const profileEl = document.getElementById('charProfile');
-
-    const themeQuotes = QUOTES[selectedTheme];
-    const charInfo = CHAR_INFO[selectedTheme];
-
     const q = nextQuote(selectedTheme);
-    msgEl.textContent = q;
     const qKey = selectedTheme + ':' + QUOTES[selectedTheme].indexOf(q);
     if (!userData.stats.quotes.includes(qKey)) userData.stats.quotes.push(qKey);
-    nameEl.textContent = charInfo.name;
-    profileEl.className = `char-face w-14 h-14 rounded-full border-2 shadow-lg shrink-0 overflow-hidden bg-gray-100 flex items-center justify-center ${charInfo.color}`;
-
-    popup.classList.remove('opacity-0', 'translate-x-10');
-    popup.classList.add('opacity-100', 'translate-x-0');
+    Drive.nag(CHAR_INFO[selectedTheme].name, q);   // 시계 아래 한 줄 → 4초 뒤 부재중 전화 하나 늘어남
     const qIdx = QUOTES[selectedTheme].indexOf(q);
     setTimeout(() => { if (gameState === 'PLAYING') petSay('nag', true, qIdx); }, 1300);   // 잔소리에 맞춰 대답 (떠 있던 다른 대사는 덮어씀)
-
-    setTimeout(() => {
-        if (gameState === 'PLAYING') {
-            popup.classList.remove('opacity-100', 'translate-x-0');
-            popup.classList.add('opacity-0', 'translate-x-10');
-        }
-    }, 4000);
 }
 

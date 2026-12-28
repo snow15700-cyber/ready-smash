@@ -52,7 +52,7 @@ const QUOTES = {
 const CHAR_INFO = {
     morning: { name: "김부장", color: "border-red-500 text-red-600" },
     evening: { name: "와이프", color: "border-pink-500 text-pink-600" },
-    night: { name: "우리아이", color: "border-yellow-500 text-yellow-600" }
+    night: { name: "우리 아이", color: "border-yellow-500 text-yellow-600" }
 };
 
 let userData = {

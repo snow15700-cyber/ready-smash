@@ -85,6 +85,8 @@ html #lobbyScreen[data-k="gaiden"]:not(.hidden) ~ #muteBtn, html #lobbyScreen[da
     #lobbyScreen .lk-slide, .lk-slide .knob { height: 48px; line-height: 1; } .lk-slide .knob { width: 48px; } .lk-dock { margin-top: 8px; }
     #lobbyScreen .lb-sheet { left: 20px; width: 62%; max-height: 86%; }
 }
+.lk-noti[role=button] { pointer-events: auto; cursor: pointer; }
+@container (max-height: 760px) { #lobbyScreen .lk-noti[role=button] { display: block; } #lobbyScreen .lk-noti:nth-child(2):has(+ [role=button]) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lk-noti, .lk-slide.hint .knob { animation: none; } #lobbyScreen .lb-sheet { transition: none !important; } }
 /* 짧은 알림 글: 시각을 안 가리게 밀기 단추 위로 */
 html #lobbyScreen:not(.hidden):not(.app) ~ #toastMsg { top: auto; bottom: calc(172px + env(safe-area-inset-bottom, 0px)); }

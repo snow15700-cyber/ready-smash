@@ -133,9 +133,7 @@ function update(realDt) {
         gameState = 'SUCCESS_ANIM';
         hideRaceNotices();
         petSay('win', true);
-        setText('clockDisplay', pad2(COURSE_INFO[selectedTheme].startH + 1) + ':00:00');
-        document.getElementById('clockDisplay').classList.remove('late');
-        setText('clockGoal', '✓ 도착'); document.getElementById('clockGoal').parentElement.classList.remove('late');
+        setClock(COURSE_INFO[selectedTheme].startH + 1, 0, 0, false);
         successAnimTimer = 0;
 
         // 남은 적 모두 제거
@@ -179,13 +177,10 @@ function update(realDt) {
     let dt = realDt * player.timeScale;
 
     gameTime += realDt;
-    setText('timeDisplay', (Math.floor(gameTime * 10) / 10).toFixed(1) + "s");   // 결과 화면·랭킹과 같은 방식(버림)
     updateRaceClock();
 
     // 속도 계산 (테마 적용)
     roadSpeed = tConfig.fixedSpeed || (120 + Math.min(gameTime, 60) * 2) * tConfig.speedMult;   // 무한모드: 60초 때 속도 그대로 유지 · fixedSpeed = 속도 고정 코스(네온 출근길)
-    updateSpeedHud(roadSpeed);
-
 
     // 플레이어 이동 (드리프트 특성 반영)
     // [수정] 드리프트 머신은 기본 대비 300% (10 -> 30)
@@ -265,7 +260,7 @@ function update(realDt) {
                 removeCar(e.meshGroup); enemies.splice(i, 1);
                 player.invincibleTimer = SHIELD_INVINCIBLE;
                 updateScreenFx();
-                showToast("🛡️ 쉴드가 충돌을 막았습니다!");
+                Drive.say('보험', '한 번은 처리해 드렸습니다');
             } else {
                 startCrash(e); return;
             }

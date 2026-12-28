@@ -311,7 +311,9 @@ async function sqlCheck() {
   {
     const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
     must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`).status === 'locked', '75: 클리어 없이 네온 출근길이 시작됨');
-    psql(DB, `update public.pingpong_commute_save s set clears = array['morning', 'night'] from public.pingpong_players p where p.id = s.player_id and p.nick = '점검네온';`);
+    psql(DB, `update public.pingpong_commute_save s set clears = array['evening'] from public.pingpong_players p where p.id = s.player_id and p.nick = '점검네온';`);
+    must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`).status === 'locked', '178: 출근길 없이 네온 출근길이 시작됨');
+    psql(DB, `update public.pingpong_commute_save s set clears = array['morning'] from public.pingpong_players p where p.id = s.player_id and p.nick = '점검네온';`);
     must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'normal', 'roadster', null)`).status === 'bad', '75: 네온 출근길 일반 모드가 시작됨');
     const st = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
     must(st.status === 'ok' && st.run, '75: 네온 출근길 시작 실패 ' + JSON.stringify(st));

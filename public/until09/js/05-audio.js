@@ -336,8 +336,7 @@ function goLobby() {
     document.getElementById('endScreen').classList.add('hidden');
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('controls').classList.add('hidden');
-    document.getElementById('characterPopup').classList.remove('opacity-100', 'translate-x-0');
-    document.getElementById('characterPopup').classList.add('opacity-0', 'translate-x-10');
+    Drive.reset();
     hideRaceNotices();
     hidePetBubble();
     // 지난 판 흔적 정리 (적 차량 · 목적지 · 파편 · 흔들림)

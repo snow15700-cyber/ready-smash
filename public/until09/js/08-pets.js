@@ -676,11 +676,10 @@ function petSay(kind, force, quoteIdx) {
     const m = line.match(/^(.*?)\s*\((.*)\)\s*$/);
     const sound = m ? m[1] : line, thought = m ? m[2] : '';
     document.getElementById('petBubbleWho').textContent = petDisplayName(id);
-    document.getElementById('petBubbleFace').textContent = PET_EMOJI[id] || '🐾';
+    document.getElementById('petBubbleFace').innerHTML = `<img src="img/pets/${id}.jpg" alt="">`;
     document.getElementById('petBubbleText').innerHTML = `<b>${esc(sound)}</b>` + (thought ? `<i>${esc(thought)}</i>` : '');
     petBubbleUntil = now + 2600; petSayReadyAt = now + 3200;
     document.getElementById('petBubble').classList.add('on');
 }
 function hidePetBubble() { petBubbleUntil = 0; document.getElementById('petBubble').classList.remove('on'); }
-const PET_EMOJI = { corgi: '🐶', cat: '🐱', hamster: '🐹', rabbit: '🐰', parrot: '🦜', turtle: '🐢', rudolph: '🦌' };
 
