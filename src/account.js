@@ -1065,5 +1065,7 @@ export async function carupTop3() {
 // 🏛️ 역사관 6번 방 숫자 (167, 손님도 됨): { status, games, fish }
 export const museumCounts = () => call('pingpong_museum_counts', {});
 
-// 📖 공부 시간 (175, 회원만, docs/dev/study.md): what 'me' · 'start'(kind, label) · 'check' · 'stop' → { status, now, run, today, week, … }. 시간은 서버 시계로만 셈
-export const studyCall = (what, kind, label) => (token() ? call(`pingpong_study_${what}`, { p_token: token(), ...(what === 'start' ? { p_kind: kind, p_label: label } : {}) }) : Promise.resolve({ status: 'guest' }));
+// 📖 공부 시간 (175·176, 회원만, docs/dev/study.md): what 'me' · 'sit'(kind, label, seat) · 'start'(kind, label = 할 일 바꾸기) · 'check' · 'stop' → { status, now, run, today, week, … }. 시간은 서버 시계로만 셈
+export const studyCall = (what, kind, label, seat) => (token() ? call(`pingpong_study_${what}`, { p_token: token(), ...(what === 'start' || what === 'sit' ? { p_kind: kind, p_label: label } : {}), ...(what === 'sit' ? { p_seat: seat } : {}) }) : Promise.resolve({ status: 'guest' }));
+export const studyRoom = () => call('pingpong_study_room', { p_token: token() || null }); // 손님도 됨 → { seats, top, mine }
+export const studyGift = (nick, kind, stamp = 0) => (token() ? call('pingpong_study_gift', { p_token: token(), p_nick: nick, p_kind: kind, p_stamp: stamp }) : Promise.resolve({ status: 'guest' })); // 커피·쪽지 도장 놓기 → 놓은 뒤의 방 모습

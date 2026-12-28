@@ -11,8 +11,8 @@ const guestP = {}, title0 = () => document.title.replace(/^계속하고 있나�
 export function createClock({ onChange, onLost }) {
   const guest = !account.loggedIn; let d = null, skew = 0, dead = false, lost = false, asking = false, checking = false;
   const now = () => Date.now() + skew, flag = () => { try { if (d?.run && !guest) localStorage.setItem(RUN_KEY, String(account.player?.id ?? '')); else localStorage.removeItem(RUN_KEY); } catch { /* 저장 못 해도 됨 */ } };
-  async function ask(what, kind, label) {
-    const t0 = Date.now(), r = guest ? studyLocal(`pingpong_study_${what}`, { p_kind: kind, p_label: label }, guestP, t0) : await studyCall(what, kind, label);
+  async function ask(what, kind, label, seat) {
+    const t0 = Date.now(), r = guest ? studyLocal(`pingpong_study_${what}`, { p_kind: kind, p_label: label, p_seat: seat }, guestP, t0) : await studyCall(what, kind, label, seat);
     if (dead || r.status !== 'ok') return r; skew = r.now - (t0 + Date.now()) / 2; const had = !!d?.run; d = r; lost = !!r.lost; flag(); beat(); onChange?.(); if (r.lost && had) onLost?.(); return r;
   }
   function beat() { // 1초마다: 확인할 때가 됐나 · 놓쳤나
@@ -21,7 +21,7 @@ export function createClock({ onChange, onLost }) {
   }
   const timer = setInterval(beat, 1000);
   return {
-    guest, load: () => ask('me'), start: (k, l) => ask('start', k, l), check: () => ask('check'), stop: () => ask('stop'),
+    guest, load: () => ask('me'), sit: (k, l, seat) => ask('sit', k, l, seat), start: (k, l) => ask('start', k, l), check: () => ask('check'), stop: () => ask('stop'),
     get data() { return d; }, get run() { return d?.run || null; }, get asking() { return asking; }, get lost() { return lost; }, left: () => (d?.run ? d.run.ok + LIMIT - now() : 0),
     sitting: () => (d?.run ? d.run.secs + Math.max(0, Math.floor((now() - d.run.ok) / 1000)) : 0),
     sum() { // 아직 안 쌓인 지금 구간까지 더해서 보여 줌

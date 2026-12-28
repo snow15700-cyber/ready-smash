@@ -1,5 +1,5 @@
 // 📖 광장 → 독서실 (docs/dev/study.md): 본관 1층 유리 로비를 누르거나 앞에서 E → 유리문이 열리고 걸어 들어감(village/doorCut.js) → 엘리베이터 → 카페·독서실(studyView.js, 처음 갈 때 불러옴)
-//  · 안에 있는 동안 광장 3D는 쉬고(body.cover-on) 같은 그림판에 독서실만 그림. 남에게는 광장 칸 'sd' 하나만(1 = 안에 있음, 2 = 앉아서 공부 중)
+//  · 안에 있는 동안 광장 3D는 쉬고(body.cover-on) 같은 그림판에 독서실만 그림. 남에게는 광장 칸 'sd' 하나만(1 = 안에 있음, 2 = 앉아서 공부 중, 10 + 자리 번호 = 손님이 앉음)
 //  · 창을 닫아도 서버는 이어서 재므로, 다시 접속하면 광장에서 [자리로 가기]·[그만하기]를 알려 줌
 import * as THREE from 'three';
 import { STUDY, toWorld } from '../../campusLayout.js';
@@ -12,6 +12,7 @@ import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { hm, RUN_KEY } from './clock.js';
+import { FLOORS, SEATS } from './rules.js';
 import './study.css';
 
 const DOOR = [STUDY.x, STUDY.z], PIN = [STUDY.x + 0.95, STUDY.z + 0.4], FRONT = toWorld(STUDY, ...STUDY.front), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +48,7 @@ async function enter() {
   try { const why = await play('go'); if (my !== no || why === 'cut') return; glow(true, 120); await wait(130); if (my !== no) return; await inside(my); } catch (e) { if (my === no) fail(e); }
 }
 async function inside(my) {
-  stop(); view = lib.createStudy({ world, look: myEquip(), light: glow, onOut: outside, onState: () => plazaApi.sendInfo?.() }); document.body.append(view.el); document.body.classList.add('cover-on', 'study-on'); paintKeep(); plazaApi.sendInfo?.();
+  stop(); view = lib.createStudy({ world, look: myEquip(), light: glow, onOut: outside, onState: () => plazaApi.sendInfo?.(), myId: plazaApi.myId?.(), others: () => { const L = []; for (const p of plazaApi.people?.()?.values() || []) if (p.sd && p.id !== plazaApi.myId?.()) L.push(p); return L; }, onGift: () => plazaApi.send?.({ k: 'sdg' }) }); document.body.append(view.el); document.body.classList.add('cover-on', 'study-on'); paintKeep(); plazaApi.sendInfo?.();
   const run = view.run(); run.catch(() => {}); for (let i = 0; i < 80 && my === no && !view.painted; i++) await wait(40); if (my === no) glow(false, 380); await run;
 }
 async function resume() { // 하던 자리로 바로
@@ -80,13 +81,13 @@ function hang(root) {
   sign = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 0.78), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 170, () => {}), transparent: true, depthWrite: false, fog: false, toneMapped: false })); sign.material.color.setScalar(1.7); sign.position.set(STUDY.x, STUDY.y + 4.72, STUDY.z + 1.45); sign.name = 'study-sign'; root.add(sign);
   const draw = () => { const c = sign.material.map.image.getContext('2d'); c.clearRect(0, 0, 1024, 170); c.font = "700 104px 'Gowun Batang', serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ffb75c'; c.shadowBlur = 16; c.fillStyle = '#fff1d2'; c.fillText('집중하시고, 스터디!', 512, 90); sign.material.map.needsUpdate = true; }; draw(); document.fonts?.load("700 104px 'Gowun Batang'", '집중하시고, 스터디!').then(draw).catch(() => {});
 }
-const v = new THREE.Vector3(), offPin = () => { near = false; pin?.classList.remove('on'); }; let askT = 0;
+const v = new THREE.Vector3(), offPin = () => { near = false; pin?.classList.remove('on'); }; let askT = 0, countT = 0, giftT = 0;
 function frame(_, p) {
   const V = plazaApi.view; if (!V) return; if (sign?.parent !== V.root) hang(V.root); const now = performance.now(), d = Math.hypot(p[0] - FRONT[0], p[1] - FRONT[1]); if (d < 9 && !libs) load().catch(() => {}); // 가까이 오면 미리 받기
   if (now > askT) { askT = now + 2000; askKeep(); }
   if (cut) { const dt = Math.min(0.06, (now - cut.last) / 1000), cam = world.camera; cut.last = now; if (!cut.door.on) return; if (cut.phase === 'go') { cam.position.copy(cut.pos); cam.lookAt(cut.look); } else cut.look.copy(V.camLook()); cut.door.pose(dt, cut.st, me, blob, PLAZA.heightAt); cut.door.cam(cut.look, false); return; }
   if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: `${IS_MOBILE ? '' : '<kbd>E</kbd>'}<span>독서실 올라가기</span>` }); pin.onclick = enter; document.body.append(pin); }
-  near = d < 1.8 && free(); pin.classList.toggle('on', near); if (!near) return;
+  if (now > countT) { countT = now + 1000; let n = 0; for (const p of plazaApi.people?.()?.values() || []) if (p.sd >= 2) n++; const t = n ? `독서실 올라가기, ${n}명 공부 중` : '독서실 올라가기', q = pin.querySelector('span'); if (q.textContent !== t) q.textContent = t; } near = d < 1.8 && free(); pin.classList.toggle('on', near); if (!near) return;
   const s = Math.max(0.62, Math.min(1.4, innerWidth / 1600, innerHeight / 900)); pin.style.setProperty('--s', s.toFixed(3)); v.set(PIN[0], STUDY.y + 1.6, PIN[1]); V.root.localToWorld(v).project(world.camera);
   const x = v.z < 1 ? (v.x * 0.5 + 0.5) * innerWidth : innerWidth / 2, y = v.z < 1 ? (0.5 - v.y * 0.5) * innerHeight : innerHeight * 0.6; pin.style.transform = `translate(${Math.max(16, Math.min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${Math.max(120 * s, Math.min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
 }
@@ -95,7 +96,9 @@ addEventListener('keydown', (e) => { if (e.code !== 'KeyE' || !near || !free() |
 registerAddon({
   id: 'study',
   key: 'sd', // 광장 상태 칸 (⚠️ 바꾸지 않기)
-  state: () => (view ? (view.mode === 'sit' ? 2 : 1) : null), clean: (x) => (x === 1 || x === 2 ? x : null), away: (p) => !!p.sd, whoRow: (p) => (p.sd ? { where: p.sd === 2 ? '독서실에서 공부 중' : '독서실에 있음' } : null),
+  state: () => (view ? (view.mode === 'sit' ? (view.clock.guest ? 10 + view.spot : 2) : 1) : null), clean: (x) => (x === 1 || x === 2 || (Number.isInteger(x) && x >= 10 && x < 10 + SEATS * FLOORS) ? x : null),
+  msgKind: 'sdg', onMsg: () => { clearTimeout(giftT); giftT = setTimeout(() => view?.sync(), 300 + Math.random() * 1500); }, // 누가 책상에 무엇을 놓음 (무엇인지는 서버에서 받음)
+  away: (p) => !!p.sd, whoRow: (p) => (p.sd ? { where: p.sd >= 2 ? '독서실에서 공부 중' : '독서실에 있음' } : null),
   spots: { study: () => { load().catch(() => {}); plazaApi.walkNear(FRONT, enter); } },
   nearE: () => near, takesOver: () => !!cut, noWalk: () => !!cut,
   yieldTo: shut, frame, hidden: () => { offPin(); if (cut) shut(); },

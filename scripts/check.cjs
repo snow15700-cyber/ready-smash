@@ -2486,6 +2486,24 @@ async function sqlCheck() {
     for (const x of ['select 1 from public.pingpong_study_log', 'select 1 from public.pingpong_study_now', `select public.pingpong__study_add(${id}, 'etc', '', now(), now())`]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '175: 브라우저가 직접 돼요: ' + x); }
     psql(DB, `delete from public.pingpong_players where id = ${id};`); must(psql(DB, `select count(*) from public.pingpong_study_log where player_id = ${id};`).trim() === '0', '175: 계정을 지웠는데 기록이 남아요');
   }
+  { // 176 📖 같이 앉기: 한 자리에 한 사람 · 오늘 시간·등수에 재는 중도 셈 · 자세히 적은 글은 안 나감 · 커피 한 잔·쪽지 바꾸기 · 다시 앉으면 비움 · 놓친 자리는 비워짐 · 손님은 보기만
+    const P = ['공부하나', '공부둘', '공부셋', '공부넷'].map((n) => json(`public.pingpong_signup('${n}', '1234')`)), T = P.map((a) => `'${a.token}'`), I = P.map((a) => `'${a.player.id}'`), near = (a, b) => Math.abs(a - b) <= 3;
+    const sit = (i, seat, label = '') => json(`public.pingpong_study_sit(${T[i]}, 'task', '${label}', ${seat})`), room = (i) => json(`public.pingpong_study_room(${i == null ? 'null' : T[i]})`), gift = (i, to, k, s = 0) => json(`public.pingpong_study_gift(${T[i]}, '${to}', '${k}', ${s})`), of = (r, n) => r.seats.find((x) => x.nick === n);
+    const age = (i, m) => psql(DB, `update public.pingpong_study_now set ok_at = ok_at - interval '${m} minutes', start_at = start_at - interval '${m} minutes' where player_id = ${I[i]};`);
+    must(json(`public.pingpong_study_sit('nope', 'task', '', 1)`).status === 'no_session' && sit(0, 72).status === 'bad' && sit(0, 'null').status === 'bad', '176: 이상한 앉기가 통과했어요');
+    const a = sit(0, 5, '비밀 글'); must(a.status === 'ok' && a.run.seat === 5 && a.run.label === '비밀 글' && sit(1, 5).status === 'taken' && json(`public.pingpong_study_me(${T[1]})`).run === null && sit(1, 6).run.seat === 6, '176: 자리 정하기가 이상해요 ' + JSON.stringify(a));
+    must(sit(0, 7, '비밀 글').run.seat === 7 && sit(2, 5).run.seat === 5, '176: 자리를 옮겨도 앞자리가 안 비워져요');
+    psql(DB, `insert into public.pingpong_study_log(player_id, day_kst, kind, from_at, to_at, secs) select ${I[1]}, (now() at time zone 'Asia/Seoul')::date, 'task', now(), now(), 5000 from generate_series(1, 200);`); // 다른 점검 기록보다 많게
+    const g = room(null); must(g.status === 'ok' && g.mine === null && !JSON.stringify(g).includes('비밀') && !JSON.stringify(g).includes(P[0].player.id) && g.top.length <= 3 && g.top[0].nick === '공부둘' && g.top[0].r === 1 && near(g.top[0].secs, 1e6) && near(of(g, '공부둘').today, 1e6), '176: 방 모습이 이상해요 ' + JSON.stringify(g));
+    must(room(1).mine.r === 1 && room(3).mine === null, '176: 내 등수가 이상해요');
+    must(gift(0, '공부둘', 'coffee').status === 'ok' && gift(0, '공부둘', 'coffee').status === 'already' && gift(0, '공부둘', 'note', 1).status === 'ok' && gift(3, '공부하나', 'x').status === 'bad' && gift(3, '공부하나', 'note', 9).status === 'bad' && gift(0, '공부하나', 'coffee').status === 'own' && gift(0, '공부넷', 'coffee').status === 'gone', '176: 놓기 규칙이 이상해요');
+    const w = of(gift(0, '공부둘', 'note', 2), '공부둘').gifts; must(w.length === 2 && w.some((x) => x.kind === 'note' && x.stamp === 2 && x.from === '공부하나'), '176: 쪽지가 안 바뀌어요 ' + JSON.stringify(w));
+    json(`public.pingpong_study_stop(${T[1]})`); must(!of(room(0), '공부둘') && sit(1, 6).status === 'ok' && of(room(0), '공부둘').gifts.length === 0, '176: 다시 앉아도 옛 선물이 남아요');
+    age(2, 95); must(!of(room(0), '공부셋') && sit(3, 5).run.seat === 5 && json(`public.pingpong_study_me(${T[2]})`).lost === true, '176: 확인을 놓친 자리가 안 비워져요');
+    age(3, 20); must(near(of(room(0), '공부넷').today, 1200) || new Date(Date.now() + 9 * 3600e3).getUTCHours() === 0, '176: 재는 중인 시간이 안 더해져요');
+    for (const x of ['select 1 from public.pingpong_study_gifts', `select public.pingpong__study_room(${I[0]})`]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '176: 브라우저가 직접 돼요: ' + x); }
+    psql(DB, `delete from public.pingpong_players where id in (${I.join(',')});`); must(psql(DB, `select count(*) from public.pingpong_study_gifts;`).trim() === '0', '176: 계정을 지웠는데 선물이 남아요');
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

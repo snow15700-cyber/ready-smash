@@ -1,4 +1,5 @@
 -- 📖 175 집중하시고, 스터디! 공부 시간 재기 (docs/dev/study.md) — Supabase SQL Editor에서 실행 (여러 번 해도 됨). 95(정지·세션) 뒤에.
+-- ⚠️ 현행 아님(P-06): pingpong__study_json → 176번 (고칠 땐 그 번호 파일을)
 --
 -- 무엇:
 --  · 새 표 pingpong_study_now(지금 앉아 있는 사람, 한 사람 한 줄) · pingpong_study_log(인정된 공부 구간) — 둘 다 RLS 잠금, 함수로만
