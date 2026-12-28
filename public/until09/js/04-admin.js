@@ -105,7 +105,7 @@ function adminHtml(d) {
     if (cars.length) {
         const cc = d.car_course || [];
         const cell = (car, k) => { const x = cc.find(y => y.car === car && y.course === k); return x ? sec(x.avg_sec) : '-'; };
-        h += `<h4>🚗 차량별 평균 생존 (일반 모드)</h4><table><tr><th>차량</th><th>판</th><th>평균</th><th>클리어</th><th>출근</th><th>퇴근</th><th>소풍</th></tr>` +
+        h += `<h4>🚗 차량별 평균 생존 (일반 모드)</h4><table><tr><th>차량</th><th>판</th><th>평균</th><th>클리어</th><th>출근</th><th>퇴근</th><th>여행</th></tr>` +
             cars.map(c => `<tr><td>${esc(carName(c.car))}</td><td>${n(c.runs)}</td><td><b>${sec(c.avg_sec)}</b></td><td>${pct(c.cleared, c.runs)}%</td><td>${cell(c.car, 'morning')}</td><td>${cell(c.car, 'evening')}</td><td>${cell(c.car, 'night')}</td></tr>`).join('') + `</table>`;
     }
     // 반려동물

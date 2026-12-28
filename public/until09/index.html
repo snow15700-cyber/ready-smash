@@ -88,7 +88,7 @@
 (function () {
     var fill = document.getElementById('spFill'), tipEl = document.getElementById('spTip');
     var tips = ['60초 동안 버티면 탁구 코인이 쌓여요', '탁구 코인으로 새 차를 뽑을 수 있어요', '펫을 입양하면 차 지붕 위에 같이 타요',
-                '코스를 클리어하면 무한모드가 열려요', '출근길 · 퇴근길 · 소풍길, 어디로 갈까요?'];
+                '코스를 클리어하면 무한모드가 열려요', '출근길 · 퇴근길 · 여행길, 어디로 갈까요?'];
     var p = 0, ti = Math.floor(Math.random() * tips.length), start = Date.now(), done = false;
     // 진행률: 준비될 때까지 90%까지 천천히 차오름
     var bar = setInterval(function () { p += (90 - p) * 0.06; fill.style.width = p + '%'; }, 120);
@@ -330,7 +330,7 @@
             <div class="flex gap-2 mb-3">
                 <button id="rtab-morning" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='morning';loadRankingTab()">출근길</button>
                 <button id="rtab-evening" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='evening';loadRankingTab()">퇴근길</button>
-                <button id="rtab-night" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-black" onclick="rankCourse='night';loadRankingTab()">소풍길</button>
+                <button id="rtab-night" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-black" onclick="rankCourse='night';loadRankingTab()">여행길</button>
                 <button id="rtab-gaiden" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300 whitespace-nowrap" onclick="rankCourse='gaiden';loadRankingTab()">네온 출근길</button>
             </div>
             <div class="overflow-y-auto min-h-0 flex-1 text-sm">

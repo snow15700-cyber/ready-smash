@@ -131,7 +131,7 @@ export const ACHS = [
   // 🚗 09시까지 출근하세요 (supabase/53_commute_ach.sql, 사용자 확정 11/29 — 칭호도 사용자가 정함)
   A('cm_morning', 'commute', '첫 출근', '정시 출근러', '출근길 60초 클리어', 1, L),
   A('cm_evening', 'commute', '칼퇴', '퇴근 5분 전부터 짐싸요', '퇴근길 60초 클리어', 2, L),
-  A('cm_night', 'commute', '무사히 출국', '비행기 타고 가요', '소풍길 60초 클리어', 3, L),
+  A('cm_night', 'commute', '무사히 출국', '비행기 타고 가요', '여행길 60초 클리어', 3, L),
   A('cm_endless', 'commute', '지각 대장', '프로 지각러', '무한모드에서 120초 버티기', 2, L),
   A('cm_runs50', 'commute', '프로 출근러', '워커홀릭', '09시 50판 하기', 1, L),
   A('cm_cars', 'commute', '차고 완성', '카푸어', '차 5대 모두 모으기', 2, L),

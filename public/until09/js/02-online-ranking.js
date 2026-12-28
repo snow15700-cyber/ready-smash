@@ -6,7 +6,7 @@
    ========================================== */
 const SUPABASE_URL = 'https://hfqolkpghockqytdjjfn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_JI7cXLrmqgorDWvvi8ZmSw_Ny8WmicQ'; // 공개용 키 (읽기 + 등록 함수만 허용)
-const COURSE_NAMES = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
+const COURSE_NAMES = { morning: '출근길', evening: '퇴근길', night: '여행길' };
 const CAR_NAME_BY_ID = Object.fromEntries(CAR_DB.map(c => [c.id, c.name]));
 
 // 기기 고유 ID (남에게 보이지 않음) + 4자리 태그 (#1234, 랭킹에 표시)

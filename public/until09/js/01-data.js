@@ -17,7 +17,7 @@ const BASE_CARS = CAR_DB.filter(c => !c.seasonal);   // 원래 5대 (뽑기·적
 const THEME_DB = {
     morning: { name: '출근길', sky: 0xb9c3cc, fogNear: 35, fogFar: 230, light: 0xf2f0ea, speedMult: 1.0, scoreMult: 1.0, spawnRate: 1.0, windowGlow: 0.0, sun: false },
     evening: { name: '퇴근길', sky: 0xf2a65a, fogNear: 35, fogFar: 230, light: 0xffa850, speedMult: 1.2, scoreMult: 1.2, spawnRate: 1.4, windowGlow: 0.9, sun: true },
-    night:   { name: '소풍길', sky: 0xa8dcff, fogNear: 90, fogFar: 420, light: 0xfff4d6, speedMult: 1.7, scoreMult: 1.4, spawnRate: 2.6, nature: true }
+    night:   { name: '여행길', sky: 0xa8dcff, fogNear: 90, fogFar: 420, light: 0xfff4d6, speedMult: 1.7, scoreMult: 1.4, spawnRate: 2.6, nature: true }
 };
 
 const QUOTES = {
@@ -132,7 +132,7 @@ function showNotice() {
     document.getElementById('noticeTitle').textContent = welcome ? '어서 오세요!' : '패치노트 ' + PATCH_VERSION;
     body.classList.toggle('patch-notes', !welcome);
     body.innerHTML = welcome
-        ? '출근길·퇴근길·소풍길을 60초 동안 버텨보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
+        ? '출근길·퇴근길·여행길을 60초 동안 버텨보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
         : PATCH_NOTES_HTML;
     if (!welcome) body.scrollTop = 0;
     document.getElementById('noticeGift').innerHTML = welcome

@@ -34,7 +34,7 @@ const waitText = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60)}분` : `${sec}초`
 let busy = false;
 
 // 🏆 광장 오른쪽 위 내 순위 3칸 (탁구 총 승리 · 낚시 이번 주 · 09시 제일 높은 순위 맵)
-const CM_SHORT = { morning: '출근길', evening: '퇴근길', night: '소풍길', gaiden: '네온' };
+const CM_SHORT = { morning: '출근길', evening: '퇴근길', night: '여행길', gaiden: '네온' };
 let myRanksAt = 0, myRanksNick = '', myRanksReq = 0;
 function renderMyStats() {
   const el = $('me-stats');

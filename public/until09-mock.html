@@ -160,7 +160,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 @keyframes up{from{transform:translateY(620px)}}
 @media(prefers-reduced-motion:reduce){.scr.on.play *{animation:none!important}}
 
-/* ───────── 3차: 금 아침 출근 → 금 저녁 퇴근 → 토 낮 소풍길, 잠금화면 3장 + 종이 3장 ───────── */
+/* ───────── 3차: 금 아침 출근 → 금 저녁 퇴근 → 토 낮 여행길, 잠금화면 3장 + 종이 3장 ───────── */
 .f .paper{position:absolute;left:0;right:0;top:268px;height:480px}
 .scr.on.play .paper{animation:up .34s .95s cubic-bezier(.2,.8,.2,1) both}
 .f .bg.pan{height:auto}
@@ -278,7 +278,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 <section class="scr b" id="b-late"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-398px">
   <div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">소속</span><b>09주식회사</b></div>
   <table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr>
-  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>소풍길</td><td></td><td></td></tr></table>
+  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>여행길</td><td></td><td></td></tr></table>
   <div class="rub red" style="right:30px;top:226px;transform:rotate(-11deg);font-size:38px;padding:3px 11px 4px">지각</div>
   <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div>
   <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 26코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
@@ -287,7 +287,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 <section class="scr b" id="b-ok"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-196px">
   <div class="abs tc"><h2>출근카드</h2><div class="who"><span>성명</span><b>정대리</b><span style="border-left:1.5px solid">소속</span><b>09주식회사</b></div>
   <table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr>
-  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p">09:00:00</td><td class="p">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>소풍길</td><td></td><td></td></tr></table>
+  <tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p">09:00:00</td><td class="p">3</td></tr><tr><td>목</td><td>퇴근길</td><td></td><td></td></tr><tr><td>금</td><td>네온</td><td></td><td></td></tr><tr><td>토</td><td>여행길</td><td></td><td></td></tr></table>
   <div class="rub blue" style="right:24px;top:232px;transform:rotate(-8deg);font-size:25px;padding:4px 7px 5px">정상 출근</div>
   <div class="pen" style="margin:12px 0 0 4px">1초만 늦었어 봐</div>
   <div class="num" style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 48코인</span><span>전체 6번째</span></div></div>
@@ -338,12 +338,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
   <div class="abs pad" style="right:18px;bottom:26px;width:112px;height:112px"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3.200"><path d="M9 4l9 9-9 9"/></svg></div>
 </section>
 <section class="scr e b" id="e-late" style="background:#33363b"><img class="bg" src="until09-mock/crash.jpg" style="height:auto;top:-330px"><div class="abs word" style="color:#d8281a"><span>지각</span></div>
-  <div class="abs tc"><h2>출근카드</h2><table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr><tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td class="p"></td><td class="p"></td></tr><tr><td>금</td><td>네온</td><td class="p"></td><td class="p"></td></tr><tr><td>토</td><td>소풍길</td><td class="p"></td><td class="p"></td></tr></table>
+  <div class="abs tc"><h2>출근카드</h2><table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr><tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p r">08:59:34</td><td class="p r">3</td></tr><tr><td>목</td><td>퇴근길</td><td class="p"></td><td class="p"></td></tr><tr><td>금</td><td>네온</td><td class="p"></td><td class="p"></td></tr><tr><td>토</td><td>여행길</td><td class="p"></td><td class="p"></td></tr></table>
   <div class="pen" style="margin:12px 0 0 4px">1.5km 남기고? 또?</div><div style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 26코인</span><span>이번 주 지각 8번</span><span>전체 14번째</span></div></div>
   <div class="foot"><div class="sub"><button>카드 보내기</button><button data-go="lobby">폰으로</button></div><button class="main" data-go="drive">다시 출근</button></div>
 </section>
 <section class="scr e b" id="e-ok" style="background:#33363b"><img class="bg" src="until09-mock/win.jpg" style="height:auto;top:-70px"><div class="abs word" style="color:#1a4fb4;font-size:104px;top:36px;-webkit-text-stroke:10px #fff;paint-order:stroke fill"><span>정상 출근</span></div>
-  <div class="abs tc"><h2>출근카드</h2><table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr><tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p">09:00:00</td><td class="p">3</td></tr><tr><td>목</td><td>퇴근길</td><td class="p"></td><td class="p"></td></tr><tr><td>금</td><td>네온</td><td class="p"></td><td class="p"></td></tr><tr><td>토</td><td>소풍길</td><td class="p"></td><td class="p"></td></tr></table>
+  <div class="abs tc"><h2>출근카드</h2><table><tr><th style="width:42px">일</th><th style="width:66px">길</th><th>찍은 시각</th><th style="width:52px">지각</th></tr><tr><td>월</td><td>출근길</td><td class="p">09:00:00</td><td class="p">1</td></tr><tr><td>화</td><td>퇴근길</td><td class="p">18:00:00</td><td class="p">4</td></tr><tr><td>수</td><td>출근길</td><td class="p">09:00:00</td><td class="p">3</td></tr><tr><td>목</td><td>퇴근길</td><td class="p"></td><td class="p"></td></tr><tr><td>금</td><td>네온</td><td class="p"></td><td class="p"></td></tr><tr><td>토</td><td>여행길</td><td class="p"></td><td class="p"></td></tr></table>
   <div class="pen" style="margin:12px 0 0 4px">1초만 늦었어 봐</div><div style="font-size:15px;font-weight:600;margin:9px 4px;display:flex;justify-content:space-between"><span>일당 48코인</span><span>전체 6번째</span></div></div>
   <div class="foot"><div class="sub"><button>연장근무</button><button>카드 보내기</button></div><button class="main" data-go="lobby">목요일로</button></div>
 </section>
@@ -424,7 +424,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 </div>
 <script>
 const q=new URLSearchParams(location.search);let v=q.get('v')||'g',s=q.get('s')||'end1',visits=0;
-const V={g:'엔딩 (비행기 모드)',f:'3차 (금 아침, 금 저녁, 토 낮)',e:'2차 (로비 A 확정)',a:'A 잠금화면',b:'B 운전석',c:'C 도로 표지판'},SS={lobby:'로비',drive:'달리는 중',late:'지각',ok:'정상 출근'},S4={end1:'김부장 전화',end2:'이륙',end3:'월요일'},S3={lobby1:'금 아침 잠금화면',late1:'출근길 지각',ok1:'출근길 도착',lobby2:'금 저녁 잠금화면',late2:'퇴근길 늦음',ok2:'퇴근길 도착',lobby3:'토 낮 잠금화면',late3:'소풍길 놓침',ok3:'소풍길 도착'},S2={lobby:'로비',drive1:'달리기 1 길바닥 거리',drive2:'달리기 2 벽시계',drive3:'달리기 3 도로 표지판',late:'지각',ok:'정상 출근'};
+const V={g:'엔딩 (비행기 모드)',f:'3차 (금 아침, 금 저녁, 토 낮)',e:'2차 (로비 A 확정)',a:'A 잠금화면',b:'B 운전석',c:'C 도로 표지판'},SS={lobby:'로비',drive:'달리는 중',late:'지각',ok:'정상 출근'},S4={end1:'김부장 전화',end2:'이륙',end3:'월요일'},S3={lobby1:'금 아침 잠금화면',late1:'출근길 지각',ok1:'출근길 도착',lobby2:'금 저녁 잠금화면',late2:'퇴근길 늦음',ok2:'퇴근길 도착',lobby3:'토 낮 잠금화면',late3:'여행길 놓침',ok3:'여행길 도착'},S2={lobby:'로비',drive1:'달리기 1 길바닥 거리',drive2:'달리기 2 벽시계',drive3:'달리기 3 도로 표지판',late:'지각',ok:'정상 출근'};
 let lastDrive='drive1';
 function show(nv,ns){v=nv;s=ns;if(v==='g'&&!S4[s])s='end1';if(v!=='g'&&S4[s])s='lobby';if(v==='f'&&!S3[s])s='lobby1';if(v!=='f'&&S3[s])s=s.replace(/\d/,'');if(v==='e'&&s==='drive')s=lastDrive;if(v!=='e'&&s.startsWith('drive'))s='drive';if(v==='e'&&s.startsWith('drive'))lastDrive=s;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===(v==='e'&&s==='lobby'?'a':v)+'-'+s));
  document.querySelectorAll('.scr').forEach(e=>{e.classList.remove('play');if(!q.has('still')&&e.classList.contains('on')){void e.offsetWidth;e.classList.add('play')}});
