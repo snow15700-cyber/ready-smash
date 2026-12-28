@@ -1,0 +1,32 @@
+/* 비행기 모드 엔딩 (10d-ending.js). 창 구멍으로 게임 화면(창밖 3D)이 보이고, 벽은 창 둘레의 큰 그림자 한 겹. --u = 390칸 폭 기준 1칸 */
+#flight { position: absolute; inset: 0; z-index: 55; overflow: hidden; color: #24292c; font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -.02em; user-select: none; -webkit-user-select: none; touch-action: none; --u: 1px; }
+#flight.hidden { display: none; }
+#flight button { border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; scale: 1; }
+#flight :focus-visible { outline: 3px solid #1b6fd6; outline-offset: 3px; }
+.fl-win { position: absolute; border-radius: 46% / 30.7%; overflow: visible; box-shadow: 0 0 0 calc(13 * var(--u)) #f6f4ef, 0 0 0 calc(15 * var(--u)) #c9c4b9, 0 0 0 calc(40 * var(--u)) #ebe8e1, 0 0 0 calc(41.500 * var(--u)) #cfcabf, 0 calc(12 * var(--u)) calc(26 * var(--u)) calc(36 * var(--u)) #0000001c, 0 0 0 300vmax #e4e0d8; }
+.fl-win:after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: inset 0 calc(14 * var(--u)) calc(22 * var(--u)) #0005, inset 0 calc(-3 * var(--u)) calc(8 * var(--u)) #fff8; }
+#flHaze { position: absolute; inset: 0; border-radius: inherit; background: #eef6fc; opacity: 0; }
+.fl-top { position: absolute; z-index: 2; left: calc(24 * var(--u)); right: calc(24 * var(--u)); top: calc(14 * var(--u) + env(safe-area-inset-top, 0px)); display: flex; justify-content: space-between; font-size: max(13px, calc(15 * var(--u))); font-weight: 650; }
+.fl-top .m { display: flex; align-items: center; gap: 5px; } .fl-top svg { width: 1.2em; height: 1.2em; }
+.fl-low { position: absolute; z-index: 2; height: calc(330 * var(--u)); text-align: center; }
+.fl-low > * { position: absolute; left: 0; right: 0; }
+.fl-call { top: calc(56 * var(--u)); } .fl-call b { display: block; font-size: calc(46 * var(--u)); font-weight: 750; letter-spacing: -.04em; line-height: 1.12; }
+.fl-call span, .fl-sky span { display: block; font-size: max(13px, calc(18 * var(--u))); font-weight: 550; color: #5b6165; }
+.fl-sky { top: calc(52 * var(--u)); } .fl-sky b { display: block; font-size: calc(84 * var(--u)); font-weight: 650; letter-spacing: -.05em; line-height: 1; margin-bottom: calc(10 * var(--u)); font-variant-numeric: tabular-nums; }
+#flight .fl-slide { left: calc(20 * var(--u)); right: calc(20 * var(--u)); top: calc(196 * var(--u)); height: calc(66 * var(--u)); padding: 0 0 0 calc(44 * var(--u)); border-radius: 99px; background: #24292c; color: #fff; font-size: calc(19 * var(--u)); font-weight: 650; cursor: grab; }
+.fl-slide .knob { position: absolute; left: 0; top: 0; width: calc(66 * var(--u)); height: calc(66 * var(--u)); border-radius: 99px; background: #fff; color: #24292c; display: grid; place-items: center; transition: transform .2s; } .fl-slide .knob svg { width: 45%; }
+.fl-slide.drag .knob { transition: none; } .fl-slide.hint .knob { animation: lkHint .5s; }
+.fl-say { top: calc(188 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u)); }
+.fl-say i { background: #fff; padding: calc(3 * var(--u)); transform: rotate(-4deg); box-shadow: 0 3px 6px #0003; line-height: 0; } .fl-say svg { width: calc(74 * var(--u)); height: calc(84 * var(--u)); }
+.fl-say b { font: 700 calc(37 * var(--u))/1 Gaegu, 'Pretendard Variable', cursive; color: #e23b2e; transform: rotate(-3deg); }
+#flight .fl-out { left: 50%; right: auto; top: calc(280 * var(--u)); transform: translateX(-50%); min-width: 120px; height: max(40px, calc(48 * var(--u))); font-size: max(14px, calc(17 * var(--u))); font-weight: 650; }
+/* 장면: call(전화) → fly(이륙). 글은 하나씩 */
+.fl-sky, .fl-say, #flight .fl-out, .fl-top .m { opacity: 0; visibility: hidden; }
+#flight[data-s="fly"] .fl-sky { opacity: 1; visibility: visible; transition: opacity .6s .5s; }
+#flight[data-s="fly"] .fl-top .m { opacity: 1; visibility: visible; } #flight[data-s="fly"] .fl-top .c { display: none; } #flight[data-s="call"] .fl-top .m { display: none; }
+#flight[data-s="fly"] .fl-call, #flight[data-s="fly"] .fl-slide { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+#flight .fl-say.on { opacity: 1; visibility: visible; transition: opacity .3s; } #flight .fl-out.on { opacity: 1; visibility: visible; transition: opacity .5s; }
+#flight[data-s="call"] .fl-call b { animation: flRing 1.8s infinite; }
+@keyframes flRing { 0%, 45%, 100% { transform: none; } 5%, 15%, 25%, 35% { transform: translateX(-3px); } 10%, 20%, 30%, 40% { transform: translateX(3px); } }
+#game-container:has(#flight:not(.hidden)) #muteBtn { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #flight .fl-call b, .fl-slide.hint .knob { animation: none; } }

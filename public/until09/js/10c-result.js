@@ -83,12 +83,14 @@ const Result = (function () {
         return DAYS[(DAYS.indexOf(R.course) + 1) % 3];
     }
     const ready = () => inAt && performance.now() - inAt > 300 && !fading;
+    const flight = () => to && R.course === 'night';   // 여행길 도착 → 비행기 모드 엔딩 (10d-ending.js)
     function main() {
         if (!inAt) { rise(); return; }
         if (!ready()) return;
         if (!to) { startRace(); return; }
         stopAllMusic(FADE_OUT);
-        fadeTransition(() => { before = null; selectedTheme = to; defaultEndless(true); goLobby(); });
+        const home = () => { before = null; selectedTheme = to; defaultEndless(true); goLobby(); };
+        fadeTransition(() => { if (flight()) Ending.play(home); else home(); });
     }
     function over() { if (!ready()) return; endlessMode = true; startRace(); }
     function phone() { if (ready()) backToLobby(); }
@@ -105,12 +107,13 @@ const Result = (function () {
         if (!slamAt || performance.now() - slamAt > 5000) slam(r.win);
         box.className = ''; box.dataset.k = r.course;
         $('resPaper').innerHTML = PAPER[r.course]();
-        $('resMain').textContent = to ? NEXT[to] : R.endless && R.course !== 'gaiden' ? '다시 연장근무' : AGAIN[r.course];
+        $('resMain').textContent = flight() ? '비행기 타기' : to ? NEXT[to] : R.endless && R.course !== 'gaiden' ? '다시 연장근무' : AGAIN[r.course];
         $('resSubA').textContent = to ? '연장근무' : `${SEND[r.course]} 보내기`; $('resSubA').onclick = to ? over : send;
         $('resSubB').textContent = to ? `${SEND[r.course]} 보내기` : '폰으로'; $('resSubB').onclick = to ? send : phone;
         $('fameAsk').classList.add('hidden'); $('joinOffer').classList.add('hidden'); $('payDay').textContent = '';
         layout(); clearTimeout(timer);
         timer = setTimeout(rise, Math.max(0, 950 - (performance.now() - slamAt)));
+        if (flight()) setTimeout(Ending.prep, 2200);   // 종이가 다 올라온 뒤 창밖 풍경을 미리 만들어 둠
     }
     function rise() { clearTimeout(timer); if (inAt || !R) return; inAt = performance.now(); layout(); box.classList.add('in'); }
     box.addEventListener('pointerdown', () => { if (!inAt && R && $('resPaper').firstChild && performance.now() - slamAt > 400) rise(); });
@@ -180,11 +183,11 @@ const Result = (function () {
     // 손글씨·찍힌 숫자 글꼴: 위에 적힌 글에 쓰는 글자만 받아 둠
     const uniq = s => encodeURIComponent([...new Set(s)].sort().join(''));
     const say = [card, pen, pass, fridge].map(String).join('') + JSON.stringify(NOTE);
-    [['Nanum+Pen+Script', say], ['Gaegu:wght@700', String(pass)], ['DotGothic16', '0123456789:.+km도착']].forEach(([f, t]) => {
+    [['Nanum+Pen+Script', say], ['Gaegu:wght@700', String(pass) + '아빠 다 왔어?'], ['DotGothic16', '0123456789:.+km도착']].forEach(([f, t]) => {
         const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f}&text=${uniq(f[0] === 'D' ? t : t.replace(/[^가-힣0-9 .,!?]/g, ''))}&display=swap`;
         l.onload = () => { const n = f.split(':')[0].replace(/\+/g, ' '); document.fonts.load(`${/:/.test(f) ? 700 : 400} 30px '${n}'`, f[0] === 'D' ? t : '아빠').catch(() => {}); };
         document.head.appendChild(l);
     });
 
-    return { slam, show, tick, main, list, send, closeSheet, sheetOpen, rank, pay, layout, word: () => $('resWord').textContent.trim(), clock };
+    return { KID, slam, show, tick, main, list, send, closeSheet, sheetOpen, rank, pay, layout, word: () => $('resWord').textContent.trim(), clock };
 })();

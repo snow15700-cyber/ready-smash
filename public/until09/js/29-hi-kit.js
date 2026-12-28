@@ -176,13 +176,14 @@ function skyMesh(body) {
 /* ---------- 켜고 끄기 ---------- */
 const courses = [];
 let cur = null, cars = null;
+const prep = () => { if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); } };   // 비행기 엔딩(10d)도 씀
 const _applyTheme = applyTheme;
 applyTheme = function () { _applyTheme(); look(); };
 function look() {
     const c = gfxLevel === 2 && !storySel && courses.find(k => k.themes.includes(selectedTheme)) || null;
     if (c && !c.kit) {
         const t0 = performance.now();
-        if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); cars = carShade(); cars.visible = false; scene.add(cars); }
+        prep(); if (!cars) { cars = carShade(); cars.visible = false; scene.add(cars); }
         c.kit = c.build(); c.kit.root.visible = false;
         // 굽은 길(19-curve-road.js curveScene)이 이 재질들을 고치지 않게 표시 (고치면 셰이더 이름표가 같아져 코스끼리 뒤섞임)
         c.kit.root.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).concat(c.kit.mats || []).forEach(m => { m.userData.curved = true; }); });
@@ -206,7 +207,7 @@ scene.onBeforeRender = (r, s, cam) => {                        // 그리기 직�
     if (!cur.kit.own) U.uS.value = ((cur.scroll() % LEN) + LEN) % LEN; U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000;
     cars.userData.tick(); if (cur.kit.tick) cur.kit.tick();
 };
-window.HiKit = { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };
+window.HiKit = { prep, LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };
 window.hiLook = { get on() { return !!cur; }, get kit() { return cur && cur.kit; }, set(v) { gfxLevel = v ? 2 : 1; hiMode = true; applyTheme(); applyHiMode(); } };
 
 /* ---------- 시험용: ?course=morning|evening|night 바로 고르기 · ?look=hi 면 높음으로 시작 + G로 보통/높음 비교 ---------- */

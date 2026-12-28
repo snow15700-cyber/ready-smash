@@ -27,7 +27,7 @@ const nextDay = () => DAYS.find(k => !dayRan(k)) || 'morning';
 
 /* 결과 화면 → 로비: 처음 도착한 길이면 다음 날로. 지각이면 그날에 그대로 있고, 다음 일정 알림을 누르면 넘어감 */
 let before = null;
-function lockMarkRun() { before = { done: DAYS.filter(dayDone).join(), all: allDone() }; }
+function lockMarkRun() { Ending.justBack = false; before = { done: DAYS.filter(dayDone).join(), all: allDone() }; }
 function lockAfterRun() {
     if (!before || storySel) return;
     if (DAYS.filter(dayDone).join() !== before.done && dayDone(selectedTheme) && !before.all) { selectedTheme = nextDay(); defaultEndless(true); }
@@ -59,7 +59,7 @@ const TALK = {
 function lockNotis() {
     const k = selectedTheme, T = TALK[k], R = window.lastResult, free = allDone();
     const missed = R && R.course === k && R.secs < 60, pool = missed ? T.again : T.later;
-    const top = !free && !missed ? T.first : pool[userData.stats.runs % pool.length];
+    const top = Ending.justBack && free && k === 'morning' ? T.later[0] : !free && !missed ? T.first : pool[userData.stats.runs % pool.length];
     const best = userData.endlessBest[k] || 0, out = [['메시지', '지금', T.who, top[0], top[1]]];
     out.push(missed ? ['근태', '방금', '', `${T.go === '출발' ? '비행기' : T.go}까지 ${Math.max(0.1, 60 - R.secs).toFixed(1)}초 모자람`] : T.second);
     const nx = DAYS[DAYS.indexOf(k) + 1];
@@ -158,18 +158,19 @@ const PANEL = {
 };
 
 /* ---- 밀어서 출근 (마우스·손가락 끌기, 키보드 Enter) ---- */
-(function lockSlide() {
-    const b = document.getElementById('startBtn'), k = b.querySelector('.knob'), tx = document.getElementById('lobbyGoSub');
+function slideGo(b, tx, go) {   // 비행기 엔딩의 '밀어서 비행기 모드'(10d)도 씀
+    const k = b.querySelector('.knob');
     let x0 = null, dx = 0;
     const room = () => b.clientWidth - k.offsetWidth;
     const put = v => { dx = v; k.style.transform = v ? `translateX(${v}px)` : ''; tx.style.opacity = v ? String(Math.max(0, 1 - v / room() * 1.6)) : ''; };
     b.addEventListener('pointerdown', e => { if (e.button > 0 || b.disabled) return; x0 = e.clientX; b.classList.add('drag'); try { b.setPointerCapture(e.pointerId); } catch (er) {} });
     b.addEventListener('pointermove', e => { if (x0 !== null) put(clampTo(e.clientX - x0, 0, room())); });
-    const end = go => { if (x0 === null) return; const ok = go && dx > room() * 0.7, tap = dx < 6; x0 = null; b.classList.remove('drag'); put(0);
-        if (ok) startRace(); else if (go && tap) { b.classList.remove('hint'); void b.offsetWidth; b.classList.add('hint'); } };   // 누르기만 하면 손잡이가 움찔 = 밀라는 뜻
+    const end = done => { if (x0 === null) return; const ok = done && dx > room() * 0.7, tap = dx < 6; x0 = null; b.classList.remove('drag'); put(0);
+        if (ok) go(); else if (done && tap) { b.classList.remove('hint'); void b.offsetWidth; b.classList.add('hint'); } };   // 누르기만 하면 손잡이가 움찔 = 밀라는 뜻
     b.addEventListener('pointerup', () => end(true)); b.addEventListener('pointercancel', () => end(false));
-    b.addEventListener('click', e => { if (e.detail === 0) startRace(); });   // 키보드·화면 읽기 도구
-})();
+    b.addEventListener('click', e => { if (e.detail === 0) go(); });   // 키보드·화면 읽기 도구
+}
+slideGo(document.getElementById('startBtn'), document.getElementById('lobbyGoSub'), () => startRace());
 /* 앱 화면 닫기: 위쪽 줄을 아래로 끌기 · 바깥 누르기 · Esc */
 (function appClose() {
     const bar = document.getElementById('appBar'); let y0 = null;

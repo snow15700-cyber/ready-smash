@@ -136,6 +136,8 @@ function gameLoop() {
 
     if (storyFilm.tick(dt)) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
 
+    if (Ending.tick(dt)) { animationId = requestAnimationFrame(gameLoop); return; }   // ✈️ 비행기 모드 엔딩이 덮고 있으면 창밖만 그림
+
     update(dt);
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
