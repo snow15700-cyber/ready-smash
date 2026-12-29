@@ -1,10 +1,8 @@
 /* 12b-juice.js — 차선 변경·점프·착지의 손맛 (12/29, docs/dev/commute/juice.md)
    ⚠️ 보기만 하는 것: 차의 옆 자리(position.x)·점프 시간·차 폭은 절대 건드리지 않음 → 부딪힘·유령 차·서버 확인 그대로.
       바꾸는 것 = 내 차의 기울기(rotation)·눌림(scale)·기운 만큼 살짝 들기(position.y, 부딪힘에 안 쓰임)·먼지·소리·카메라 높이
-   네온 출근길은 차선 변경 연출이 따로 있어(21-gaiden.js feel) 점프·착지만.
-   견주어 보기: 주소 뒤 ?juice=0 = 예전 모습 */
+   네온 출근길은 차선 변경 연출이 따로 있어(21-gaiden.js feel) 점프·착지만. */
 const Juice = (function () {
-    const on = !/[?&]juice=0/.test(location.search);
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     // 차마다 느낌. yaw 머리 돌리기 · roll 쏠림 (라디안) · hold 핸들을 잡고 있는 시간(초) · w 출렁이는 빠르기 · z 출렁임이 잦아드는 정도(작을수록 오래)
     const BASE = { yaw: 0.26, roll: 0.27, hold: 0.12, w: 21, z: 0.32, squash: 1 };
@@ -142,7 +140,6 @@ const Juice = (function () {
     }
     let was = '';
     function frame(dt) {   // gameLoop가 매 프레임: 먼지 · 카메라 · 달리기가 끝난 뒤 제 모양으로
-        if (!on) return;
         const st = gameState === 'PLAYING';
         if (st && was !== 'P') { mat.uniforms.c.value.setHex(DUST[selectedTheme] || 0xcccccc); mat.uniforms.h.value = renderer.domElement.height * 0.75; }
         if (!st && was === 'P' && player.meshGroup) { rest(); player.meshGroup.scale.set(1, 1, 1); }
@@ -152,12 +149,11 @@ const Juice = (function () {
         if (st) pull(cam, 0, 17, 0.42, dt);
         tickDust(dt);
     }
-    if (!on) scene.remove(pts);
     // 화면을 (x, y)만큼 밀었다가 출렁이며 돌아오게 (12c-wreck.js)
     function kick(x, y) { kx.x += x * 0.5; kx.v += x * 22; ky.x += y * 0.5; ky.v += y * 24; }
     function nudge(v) { roll.v += v; }   // 살짝 떨림 (스침)
     function bump(dir) { roll.v += dir * -3; sq.v -= 2.4; }   // 달리는 중 한 번 휘청 (보험)
-    const lim = v => on && !calm ? Math.max(-1, Math.min(1, v)) : 0;
-    return { on, calm, car, frame, kick, bump, nudge, puff, hiss, tone, smokeColor(c) { mat.uniforms.c.value.setHex(c); },
+    const lim = v => !calm ? Math.max(-1, Math.min(1, v)) : 0;
+    return { calm, car, frame, kick, bump, nudge, puff, hiss, tone, smokeColor(c) { mat.uniforms.c.value.setHex(c); },
         get camX() { return lim(kx.x); }, get camY() { return lim(ky.x + Math.max(-0.45, Math.min(0.2, cam.x))); }, get state() { return { yaw: yaw.x, roll: roll.x, pitch: pitch.x, sq: sq.x, cam: cam.x, steer }; } };
 })();

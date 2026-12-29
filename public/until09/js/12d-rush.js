@@ -1,8 +1,8 @@
 /* 12d-rush.js — 아슬아슬하게 스침 · 속도감 (12/29 3단계, docs/dev/commute/juice.md)
-   보기와 소리만: 점수·판정·빠르기는 그대로. ?juice=0 = 예전 모습
+   보기와 소리만: 점수·판정·빠르기는 그대로.
    스침 = 상대 차 꽁무니가 내 코앞에 온 순간의 옆 틈으로 정함 (옆 차선을 그냥 지나는 차의 틈은 3.7쯤 → 작은 바람 소리만) */
 const Rush = (function () {
-    const on = Juice.on, GAP = 2.9, LATE = 0.22;   // 틈이 이보다 좁거나, 그 차 앞에서 비킨 지 LATE초 안이면 '스침'
+    const GAP = 2.9, LATE = 0.22;   // 틈이 이보다 좁거나, 그 차 앞에서 비킨 지 LATE초 안이면 '스침'
     const R = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const WIND = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
     let streak = 0, lastAt = -99, softAt = -99, boost = 0, fov = 0, fovV = 0, applied = 0, count = 0;
@@ -66,5 +66,5 @@ const Rush = (function () {
         if (Juice.calm || Math.abs(fov) < 0.005) return;
         applied = clamp(fov, -3, 8); camera.fov += applied; camera.updateProjectionMatrix();
     }
-    return { on, surge, level, before, after, kindOf, get state() { return { count, streak, boost, fov: applied }; } };
+    return { surge, level, before, after, kindOf, get state() { return { count, streak, boost, fov: applied }; } };
 })();

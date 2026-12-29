@@ -1,7 +1,6 @@
 /* 12c-wreck.js — 충돌·보험(보호막)의 손맛 (12/29 2단계, docs/dev/commute/juice.md)
    맞는 순간 멈춤 → 부딪힌 쪽대로 튕기며 느린 화면 → 땅에 내려앉아 멈춤(연기). 결과가 뜬 뒤에도 움직임이 저절로 잦아듦
-   ⚠️ 판정이 끝난 뒤의 보기만. 충돌은 전과 같은 1.35초(END) 뒤에 결과로. 보험은 달리는 중이라 시간을 멈추지 않음(기록·길 시계 그대로)
-   ?juice=0 = 예전 모습 (11-effects.js의 옛 연출) */
+   ⚠️ 판정이 끝난 뒤의 보기만. 충돌은 전과 같은 1.35초(END) 뒤에 결과로. 보험은 달리는 중이라 시간을 멈추지 않음(기록·길 시계 그대로) */
 const Wreck = (function () {
     const END = 1.35, HOLD = 0.09;
     const R = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -108,7 +107,7 @@ const Wreck = (function () {
         W.sim += dt; W.me.squash *= Math.exp(-14 * dt); W.it.squash *= Math.exp(-14 * dt);
         for (let left = dt; left > 1e-6; left -= 1 / 120) { const h = Math.min(left, 1 / 120); move(W.me, h); move(W.it, h); if (W.me.z > 4.5) W.me.z = 4.5; }   // 카메라에 너무 붙지 않게
     }
-    // 12-background-update.js가 CRASH 동안 매 프레임 (updateCrash 대신)
+    // 12-background-update.js가 CRASH 동안 매 프레임 
     function tick(realDt) {
         crash.t += realDt; const t = crash.t, slow = t < HOLD ? 0.004 : t < 0.7 ? 0.27 : 0.27 + 0.45 * Math.min(1, (t - 0.7) / 0.4), dt = realDt * slow;
         crash.fxSlow = slow;
@@ -154,5 +153,5 @@ const Wreck = (function () {
             Juice.puff(m.x + s * f + R(-0.4, 0.4), m.y + 1, m.z + c * f + R(-0.3, 0.3), R(-0.6, 0.6), R(2.6, 4.4), R(-4, -2), R(0.7, 1.2), R(0.8, 1.4));
         }
     }
-    return { on: Juice.on, hit, tick, shield, frame, get state() { return W && { me: W.me, it: W.it, bus: W.bus }; }, get flying() { return thrown.length; } };
+    return { hit, tick, shield, frame, get state() { return W && { me: W.me, it: W.it, bus: W.bus }; }, get flying() { return thrown.length; } };
 })();

@@ -86,17 +86,17 @@ applyHiMode();
 function update(realDt) {
     if (gameState === 'LOBBY') { updateLobby(realDt); return; }
     if (gameState === 'COUNTDOWN') { if (intro) updateIntro(realDt); updateCountdown(realDt); return; }
-    if (gameState === 'CRASH' && crash) { updateCrash(realDt); return; }
+    if (gameState === 'CRASH' && crash) { Wreck.tick(realDt); return; }
 
     if (gameState !== 'PLAYING') return;
 
     // 60초(정각)에 '지각' 알림(시계 파동·late-fx.js)만 주고 계속 달림, 그 뒤 10초마다
     if (gameTime >= 60 && !endlessAnnounced) {
         endlessAnnounced = true; endlessNextBanner = 70;
-        showEndlessBanner(0); if (Rush.on) Rush.surge(1);
+        showEndlessBanner(0); Rush.surge(1);
     }
     if (endlessAnnounced && gameTime >= endlessNextBanner) {
-        showEndlessBanner(endlessNextBanner - 60); if (Rush.on && endlessNextBanner % 60 === 0) Rush.surge(0.5);
+        showEndlessBanner(endlessNextBanner - 60); if (endlessNextBanner % 60 === 0) Rush.surge(0.5);
         endlessNextBanner += 10;
     }
 
@@ -133,7 +133,6 @@ function update(realDt) {
     let moveLerp = player.ability === 'FAST_MOVE' ? 30 : 10;
     const moveT = 1 - Math.exp(-moveLerp * realDt);
     player.meshGroup.position.x = THREE.MathUtils.lerp(player.meshGroup.position.x, player.targetX, moveT);
-    player.meshGroup.rotation.z = (player.meshGroup.position.x - player.targetX) * 0.1;
 
     // 점프 및 🛷 루돌프 눈썰매 공중 활강 처리
     if (player.isJumping) {
@@ -160,7 +159,7 @@ function update(realDt) {
         player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, 0, Math.min(1, realDt * 12));
     }
 
-    if (Juice.on) Juice.car(realDt);   // 기울기·출렁임·착지 (보기만, 12b-juice.js)
+    Juice.car(realDt);   // 기울기·출렁임·착지 (보기만, 12b-juice.js)
 
     // [수정3] 쉴드 발동 후 무적 (점프와 별개, 차량 깜빡임)
     if (player.invincibleTimer > 0) {
@@ -205,7 +204,7 @@ function update(realDt) {
                 document.getElementById('shieldIcon').classList.add('hidden');
 
                 // 적 제거 + 별도 무적 타이머 (점프 상태는 건드리지 않음)
-                if (Wreck.on) Wreck.shield(e); else removeCar(e.meshGroup);   // 새 연출은 날려 보낸 뒤 스스로 지움
+                Wreck.shield(e);   // 날려 보낸 뒤 스스로 지움
                 enemies.splice(i, 1);
                 player.invincibleTimer = SHIELD_INVINCIBLE;
                 updateScreenFx();

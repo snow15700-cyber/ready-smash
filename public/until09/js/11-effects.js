@@ -454,7 +454,7 @@ window.addEventListener('resize', () => { speedSize = null; });
 const speedLines = Array.from({ length: 46 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), v: 0.6 + Math.random() * 0.9, w: 1 + Math.random() * 1.6 }));
 function updateSpeedFx(dt, active) {
     let intensity = active ? Math.min(1, Math.max(0, (roadSpeed - 135) / 140)) : 0;
-    if (active && Rush.on) intensity = Rush.level(intensity);   // 12d-rush.js
+    if (active) intensity = Rush.level(intensity);   // 12d-rush.js
     // 화각
     const fov = BASE_FOV + MAX_FOV_ADD * intensity;
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
@@ -549,63 +549,21 @@ function thump(dur, fFrom, fTo, vol) {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.05);
 }
-function playCrashSound() { noiseBurst(0.55, 5000, 300, 0.7); thump(0.35, 140, 45, 0.8); }
 
-// ---------- 충돌 연출: 슬로모션 + 파편 + 흔들림 ----------
+// ---------- 충돌: 판을 멈추고 연출(12c-wreck.js)로 넘김 ----------
 let crash = null;
 function startCrash(e) {
     setTimeout(() => petSay('crash', true), 350);
     gameState = 'CRASH'; Trail.add('X');
     setTone('crash', 0.35); if (currentMusic) rampMusic(musicVol(currentMusic), 0.35);   // 음악이 먹먹해짐 → 다시 출발하면 트임
     if (RS) RS.hit = (e.kind || 'single') + (player.timeScale < 1 ? '_slow' : '');   // 부딪힌 차 (관리자 통계)
-    crash = { t: 0, enemy: e, spinP: (Math.random() < 0.5 ? -1 : 1) * 7, spinE: (Math.random() < 0.5 ? -1 : 1) * 5 };
+    crash = { t: 0, enemy: e };
     document.getElementById('controls').classList.add('hidden');
     player.slowTimer = 0; player.timeScale = 1.0; setGrayscale(false); updateScreenFx();
-    const hit = new THREE.Vector3(player.meshGroup.position.x, 0.9, player.meshGroup.position.z - player.length * 0.45);
     const pColor = CAR_DB[currentCarIndex].color;
     let eColor = 0x888888; e.meshGroup.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.metalness === 0.35) eColor = o.material.color.getHex(); });
     Result.crashed(e, eColor);
-    if (Wreck.on) { Wreck.hit(e, pColor, eColor); return; }   // 새 충돌 연출 (12c-wreck.js). 아래는 ?juice=0 때만
-    // 차체 파편
-    for (let i = 0; i < 26; i++) {
-        const col = [pColor, eColor, 0x1c2a38, 0x18181b, 0xdddddd][i % 5];
-        const m = new THREE.Mesh(FX_BOX, new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.3 }));
-        const s = 0.15 + Math.random() * 0.35; m.scale.set(s, s * (0.4 + Math.random()), s * (0.6 + Math.random())); m.position.copy(hit);
-        m.castShadow = true;
-        addPart(m, { ownMat: true, life: 2.4, gravity: 22, vel: new THREE.Vector3((Math.random() - 0.5) * 14, 5 + Math.random() * 9, (Math.random() - 0.3) * 10), spin: new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12) });
-    }
-    // 불꽃
-    for (let i = 0; i < 24; i++) {
-        const m = new THREE.Mesh(FX_BALL, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd166 : 0xff8a3d, transparent: true }));
-        m.userData.base = 0.07 + Math.random() * 0.08; m.scale.setScalar(m.userData.base); m.position.copy(hit);
-        addPart(m, { ownMat: true, life: 0.7, gravity: 10, fadeFrom: 0.2, vel: new THREE.Vector3((Math.random() - 0.5) * 18, 3 + Math.random() * 7, (Math.random() - 0.5) * 14), floor: false });
-    }
-    // 충격 순간 섬광 구
-    const fl = new THREE.Mesh(FX_BALL, new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.9 }));
-    fl.userData.base = 0.6; fl.position.copy(hit);
-    addPart(fl, { ownMat: true, life: 0.35, grow: 3, growTime: 0.2, fadeFrom: 0.05, baseOpacity: 0.9, floor: false });
-    shake = 0.9;
-    flashScreen('#ffffff', 0.55, 0.35);
-    playCrashSound();
-    if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (er) {}
-}
-function updateCrash(realDt) {
-    if (Wreck.on) { Wreck.tick(realDt); return; }
-    crash.t += realDt;
-    const slow = crash.t < 0.75 ? 0.22 : 0.55;           // 처음 0.75초는 강한 슬로모션
-    const dt = realDt * slow;
-    roadSpeed *= Math.max(0, 1 - 1.8 * dt);
-    roadOffset += roadSpeed * dt; markersGroup.position.z = roadOffset % 15; scrollEnvironment(roadSpeed * dt);
-    enemies.forEach(e => { if (e !== crash.enemy) e.meshGroup.position.z += (roadSpeed - e.speed) * dt; });
-    // 내 차: 튕겨 오르며 회전 / 상대 차: 밀려남
-    const pg = player.meshGroup;
-    pg.rotation.y += crash.spinP * dt; pg.rotation.z += crash.spinP * 0.25 * dt;
-    pg.position.y = Math.max(0, Math.sin(Math.min(1, crash.t / 1.1) * Math.PI) * 1.6);
-    pg.position.z += 6 * dt;
-    const eg = crash.enemy.meshGroup;
-    eg.rotation.y += crash.spinE * dt; eg.position.z -= 10 * dt; eg.position.y = Math.max(0, Math.sin(Math.min(1, crash.t / 0.9) * Math.PI) * 0.9);
-    crash.fxSlow = slow;
-    if (crash.t > 1.35) { crash = null; onGameOver(); }
+    Wreck.hit(e, pColor, eColor);   // 튕김·조각·소리·카메라 (12c-wreck.js)
 }
 
 // 바닥·건물이 그림자를 받도록
