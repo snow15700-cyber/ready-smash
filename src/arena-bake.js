@@ -132,6 +132,8 @@ function surfMat(m0) {
   m.customProgramCacheKey = () => 'arena-surf';
   return m;
 }
+export const plainMat = (m) => m.onBeforeCompile === baseCompile && m.customProgramCacheKey === baseCacheKey && !Object.keys(m.userData || {}).length;
+export { snap, same, flatVal, SKIP_KEYS, subGeo, prepGeo }; // 탁구대도 같이 씀 (table-bake.js)
 const usesUV = (m) => MAP_KEYS.some((k) => m[k]);
 // 여러 재질 메시의 면 묶음 하나만 떼어 낸 모양 (꼭짓점은 같이 쓰고 순서표만 잘라 냄)
 function subGeo(g, gr) {
