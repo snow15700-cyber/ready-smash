@@ -133,7 +133,7 @@ function showNotice() {
     document.getElementById('noticeTitle').textContent = welcome ? '어서 오세요!' : '패치노트 ' + PATCH_VERSION;
     body.classList.toggle('patch-notes', !welcome);
     body.innerHTML = welcome
-        ? '출근길·퇴근길·여행길을 60초 동안 버텨보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
+        ? '부딪힐 때까지 달려 보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
         : PATCH_NOTES_HTML;
     if (!welcome) body.scrollTop = 0;
     document.getElementById('noticeGift').innerHTML = welcome

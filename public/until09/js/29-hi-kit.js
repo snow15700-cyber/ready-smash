@@ -176,11 +176,11 @@ function skyMesh(body) {
 /* ---------- 켜고 끄기 ---------- */
 const courses = [];
 let cur = null, cars = null;
-const prep = () => { if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); } };   // 비행기 엔딩(10d)도 씀
+const prep = () => { if (!U.uN.value) { U.uN.value = noiseTex(); U.uB.value = bladeTex(); } };
 const _applyTheme = applyTheme;
 applyTheme = function () { _applyTheme(); look(); };
 function look() {
-    const c = gfxLevel === 2 && !storySel && courses.find(k => k.themes.includes(selectedTheme)) || null;
+    const c = gfxLevel === 2 && courses.find(k => k.themes.includes(selectedTheme)) || null;
     if (c && !c.kit) {
         const t0 = performance.now();
         prep(); if (!cars) { cars = carShade(); cars.visible = false; scene.add(cars); }
@@ -213,6 +213,6 @@ window.hiLook = { get on() { return !!cur; }, get kit() { return cur && cur.kit;
 /* ---------- 시험용: ?course=morning|evening|night 바로 고르기 · ?look=hi 면 높음으로 시작 + G로 보통/높음 비교 ---------- */
 const go = Q.get('course'), test = Q.get('look') === 'hi';
 if (test) { gfxLevel = 2; hiMode = true; applyHiMode(); }
-setTimeout(() => { if (gameState !== 'LOBBY') return; if (THEME_DB[go]) { selectedTheme = go; defaultEndless(true); } applyTheme(); updateLobbyUI(); }, 300);
+setTimeout(() => { if (gameState !== 'LOBBY') return; if (THEME_DB[go]) { selectedTheme = go; } applyTheme(); updateLobbyUI(); }, 300);
 if (test) addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { hiLook.set(gfxLevel < 2); showToast('그래픽 ' + GFX[gfxLevel][0]); } });
 })();

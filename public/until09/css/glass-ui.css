@@ -119,13 +119,6 @@ html.ui-g .gm-box .text-yellow-400 { color: #fcd34d !important; }
 /* ===== 4단계 게임 중 화면: 흐림 없이 진한 남색 반투명 (광장 경기 HUD와 같음) ===== */
 html.ui-g .glass { background: rgba(18,26,48,.66); -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.18); }
-html.ui-g .time-banner { background: rgba(18,26,48,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; font-family: var(--fb); font-weight: 800;
-  box-shadow: 0 8px 22px rgba(0,0,0,.3); display: inline-flex; align-items: center; gap: 8px; }
-html.ui-g .time-banner b { color: var(--tt-ball); }
-html.ui-g .time-banner.urgent { border-color: var(--tt-red-glow); box-shadow: 0 0 16px rgba(255,59,66,.45); }
-html.ui-g .time-banner.urgent b { color: var(--tt-red-glow); }
-html.ui-g .time-banner.endless { background: rgba(18,26,48,.55); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html.ui-g .big-count { color: #fff; -webkit-text-stroke: 0; text-shadow: 0 0 18px rgba(255,59,66,.9), 0 0 40px rgba(255,59,66,.5); }
 html.ui-g #countText { text-shadow: 0 0 22px currentColor, 0 4px 18px rgba(0,0,0,.5) !important; }
 /* 휴대폰 버튼: ◀ ▶ = 진한 유리 동그라미 · JUMP = 파랑 */
 /* 게임 중엔 소리 단추도 흐림 없이 */

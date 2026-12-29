@@ -1,12 +1,12 @@
 /* 31-warm.js — 달리기 전에 미리 준비 (12/27, docs/dev/commute/hi-look.md)
-   그래픽카드는 어떤 모양을 처음 그리는 순간 준비를 하느라 느려짐 → 달릴 때 나올 것(상대 차·도착지·충돌 효과)을 로비에 있는 동안
+   그래픽카드는 어떤 모양을 처음 그리는 순간 준비를 하느라 느려짐 → 달릴 때 나올 것(상대 차·충돌 효과)을 로비에 있는 동안
    하나씩, 32칸짜리 안 보이는 그림판에 미리 그려 둠. 코스·그래픽 단계마다 한 번. 네온 출근길은 네 장면만(차·버스·입자는 21-gaiden.js prewarmFx) */
 (function () {
 if (typeof createEnemyCar === 'undefined') return;
 const target = new THREE.WebGLRenderTarget(32, 32), done = new Set(), kept = {};
 let timer = 0;
 const key = () => selectedTheme + gfxLevel;
-const idle = () => gameState === 'LOBBY' && !storySel && (selectedTheme !== 'gaiden' || window.NeonHi && NeonHi.on);
+const idle = () => gameState === 'LOBBY' && (selectedTheme !== 'gaiden' || window.NeonHi && NeonHi.on);
 // 재질을 지우면 준비한 것도 같이 지워지므로 만든 것은 버리지 않고 둠 (코스마다 몇 개뿐)
 const make = (k, fn) => kept[k] || (kept[k] = fn());
 function drawOnce(o) {
@@ -30,10 +30,10 @@ function run() {
     const k = key(); if (!idle() || done.has(k)) return;
     if (selectedTheme === 'gaiden') { NeonHi.warm(() => showOnce([])); done.add(k); return; }
     const t = selectedTheme, jobs = [...new Set(BASE_CARS.map(c => c.model))].map(m => () => make('car' + m, () => createEnemyCar(m, 0x8899aa).mesh));
-    jobs.push(() => make('fx', fx), () => make('dest' + t, () => createDestination(t)));
+    jobs.push(() => make('fx', fx));
     if (t === 'night') jobs.push(() => { showOnce(natureMovers); return null; });
     jobs.push(() => {                                             // 출발할 때 prewarmFx가 하는 일(장면 전체 셰이더)도 지금
-        const g = make('dest' + t); scene.add(g); g.position.set(0, 0, 2000); try { renderer.compile(scene, camera); } catch (e) {} scene.remove(g); return null;
+        try { renderer.compile(scene, camera); } catch (e) {} return null;
     });
     const step = () => {
         if (!idle() || key() !== k) return;                       // 출발했거나 코스를 바꿈 → 다음 로비에서 다시

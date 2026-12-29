@@ -396,7 +396,7 @@ window.smashCommute = {
   async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
   async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
 };
-// 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
+// 다른 사람이 보낸 소식 → '🚗 ○○님이 출근길에서 98.3초까지 갔어요!' (12/29부터 끝없는 길 하나)
 const lastNews = new Map();
 function onNews(m, p) {
   if (!p || !CM_COURSES.includes(m.c)) return;
@@ -409,9 +409,8 @@ function onNews(m, p) {
 }
 function newsText(nick, m) {
   const name = CM_COURSE_NAME[m.c], rec = Number.isFinite(m.s) && m.s >= 60 && m.s < 3600 ? (Math.floor(m.s * 10) / 10).toFixed(1) : null;
-  if (m.clear === 1 && rec) return `🚗 ${nick}님이 ${name}을 처음 클리어! ⏰ 무한모드 ${rec}초 신기록`;
-  if (m.clear === 1) return `🚗 ${nick}님이 ${name}을 처음 클리어했어요!`;
-  if (rec) return `⏰ ${nick}님 ${name} 무한모드 ${rec}초 신기록!`;
+  if (rec) return `🚗 ${nick}님이 ${name}에서 ${rec}초까지 갔어요!`;
+  if (m.clear === 1) return `🚗 ${nick}님이 ${name}에서 처음 60초를 넘겼어요!`;
   return null;
 }
 

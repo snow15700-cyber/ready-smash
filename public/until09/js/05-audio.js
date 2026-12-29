@@ -137,7 +137,6 @@ let loopJumping = false;
 function tickMusicLoop() {
     const k = currentMusic, lp = MUSIC_LOOP[k];
     if (!lp || loopJumping || musicEl.paused || musicEl.dataset.key !== k) return;
-    if (!(runEndless || gameState === 'GAMEOVER' || gameState === 'WIN')) return;
     if (musicEl.currentTime < lp.end - 0.1) return;
     loopJumping = true;
     rampMusic(0, 0.1);
@@ -314,8 +313,8 @@ function fadeTransition(midAction) {
 // 버튼에서 부르는 함수
 function startRace() {               // 로비 '레이싱 시작' / 결과 '다시 시도하기'
     if (fading || intro || pendingTheme) return;   // 코스를 바꾸는 0.28초 동안엔 출발하지 않음
-    if (storySel && gameState === 'LOBBY') { if (window.Smash) Smash.openStory(); return; }   // ❄️ 마지막 퇴근길
-    closeApp(); lockMarkRun();
+    if (courseLocked(selectedTheme)) { showToast(COURSE_INFO[selectedTheme].lockText()); return; }
+    closeApp();
     stopAllMusic(FADE_OUT);
     // 로비에서 출발: 페이드 없이 카메라가 돌아 차 뒤로 붙으며 시작 / 다시 시도하기: 기존 페이드
     if (gameState === 'LOBBY' && player.meshGroup) { startIntro(); return; }
@@ -341,17 +340,14 @@ function goLobby() {
     hidePetBubble();
     // 지난 판 흔적 정리 (적 차량 · 목적지 · 파편 · 흔들림)
     enemies.forEach(e => removeCar(e.meshGroup)); enemies = [];
-    if (destinationMesh) { scene.remove(destinationMesh); disposeObject(destinationMesh); destinationMesh = null; }
-    clearFx(); crash = null; ending = null; shake = 0;
+    clearFx(); crash = null; shake = 0;
     setGrayscale(false);
     document.getElementById('screenFx').className = "absolute inset-0 pointer-events-none hidden z-10";
     document.getElementById('lobbyScreen').classList.remove('hidden');
     gameState = 'LOBBY';
-    lockAfterRun();   // 📱 처음 도착했으면 다음 날로 (03b-lock.js)
-    defaultEndless(false);   // 방금 처음 클리어한 코스면 무한모드로
     applyTheme();
     refreshLobbyCar(true);
-    lobbyCut(0);
+    lobbyCut(0); lobbySpeed = FRONT_SPEED; frontK = 1; lobbySheetH = 0; RoadCars.fill();
     updateLobbyUI();
 }
 

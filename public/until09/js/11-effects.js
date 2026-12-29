@@ -53,7 +53,7 @@ function applyHiMode() {
     }
     applyQuality();
     GLOW_MATS.forEach(m => m.visible = hiMode);
-    streetGlowMat.visible = hiMode && (storySel || selectedTheme === 'evening');
+    streetGlowMat.visible = hiMode && selectedTheme === 'evening';
     weatherGroup.visible = hiMode;
     const btn = document.getElementById('hiModeBtn');
     if (btn) {
@@ -251,15 +251,6 @@ function buildWeather(theme) {
         weather.spray.frustumCulled = false;   // 처음 위치(-999) 기준으로 화면 밖 판정돼 물보라가 안 보이던 문제
         weather.sprayVel = new Float32Array(M * 3); weather.sprayLife = new Float32Array(M); weather.sprayNext = 0;
         weatherGroup.add(weather.spray);
-    } else if (theme === 'story') {
-        // 눈: 작은 눈(멀리까지) + 큰 눈(가까이). 비와 달리 천천히 흔들리며 떨어짐
-        weather.snow = [[1100, 0.5, 0.95, 5], [260, 0.95, 0.8, 7]].map(([n, size, op, fall]) => {
-            const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
-            for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 60, Math.random() * 24, -110 + Math.random() * 125], i * 3);
-            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            const pts = new THREE.Points(geo, pointsMat(0xffffff, size, op)); pts.frustumCulled = false; weatherGroup.add(pts); return { pts, fall };
-        });
-        weather.trailDust = makeDust(200, 0xe6eeff, 0.8, 0.35); weatherGroup.add(weather.trailDust.pts);   // 바퀴 뒤 눈가루
     } else if (theme === 'evening') {
         // 노을 빛내림: 해 쪽에서 내려오는 반투명 빛기둥
         const c = document.createElement('canvas'); c.width = 32; c.height = 256;
@@ -329,7 +320,7 @@ const sleighTrail = makeKick(44, 0.24, 0.24, [0xffffff, 0xe8f6ff, 0xffe066, 0xff
 weatherGroup.add(sleighTrail.mesh);
 function tickSleighTrail(dt, worldSpeed) {
     const isSleigh = !!(player.meshGroup && CAR_DB[currentCarIndex] && CAR_DB[currentCarIndex].model === 'sleigh');
-    const emitting = isSleigh && worldSpeed > 5 && (gameState === 'PLAYING' || gameState === 'LOBBY' || gameState === 'SUCCESS_ANIM');
+    const emitting = isSleigh && worldSpeed > 5 && (gameState === 'PLAYING' || gameState === 'LOBBY');
     const k = sleighTrail;
     if (emitting) {
         const rate = player.isGliding ? 52 : player.isJumping ? 36 : 24;
@@ -608,57 +599,8 @@ function updateCrash(realDt) {
     const eg = crash.enemy.meshGroup;
     eg.rotation.y += crash.spinE * dt; eg.position.z -= 10 * dt; eg.position.y = Math.max(0, Math.sin(Math.min(1, crash.t / 0.9) * Math.PI) * 0.9);
     crash.fxSlow = slow;
-    if (crash.t > 0.8 && !crash.word) { crash.word = true; Result.slam(false); }   // 파편이 나는 동안 큰 글자가 쾅
-    if (crash.t > 1.35) { crash = null; onGameOver(false); }
-}
-
-// ---------- 도착: 폭발 없이 목적지 앞에서 미끄러지며 멈춤 (12/28 사용자 확정, rework.md 3-4장) ----------
-// 60초가 되면 12-background-update.js가 SUCCESS_ANIM으로 바꾸고 매 프레임 updateArrive를 부름
-const STOP_Z = { morning: -64, evening: -52, night: -58 };   // 멈췄을 때 목적지 자리
-let ending = null;
-function playBrakeSound(dur) {   // 끼이익: 음이 떨리며 내려가는 좁은 소음
-    if (!actx || isMuted) return;
-    const t = actx.currentTime, n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const src = actx.createBufferSource(); src.buffer = buf;
-    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.12); g.gain.setValueAtTime(0.5, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    [[1150, 760], [2300, 1500]].forEach(([a, b]) => { const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 14; f.frequency.setValueAtTime(a, t); f.frequency.linearRampToValueAtTime(b, t + dur); src.connect(f); f.connect(g); });
-    g.connect(masterGain); src.start(t);
-}
-const SMOKE = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(236,238,240,.9)'); r.addColorStop(1, 'rgba(236,238,240,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-function tireSmoke(k) {
-    const pg = player.meshGroup;
-    [-1, 1].forEach(sd => {
-        const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: SMOKE, transparent: true, opacity: k, depthWrite: false }));
-        m.userData.base = 0.9 + Math.random() * 0.5; m.scale.setScalar(m.userData.base);
-        m.position.set(sd * player.width * 0.4, 0.3, player.length * 0.38).applyAxisAngle(THREE.Object3D.DefaultUp, pg.rotation.y).add(pg.position);
-        addPart(m, { ownMat: true, life: 0.55, grow: 1.6, growTime: 0.55, fadeFrom: 0.05, baseOpacity: k, floor: false, vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0.7, 4 + Math.random() * 3) });
-    });
-}
-function updateArrive(dt) {
-    const pg = player.meshGroup, D = destinationMesh, stop = STOP_Z[selectedTheme] || -56;
-    if (!ending) {
-        const v = roadSpeed, d = stop - D.position.z;
-        ending = { v0: v, a: v * v / (2 * d), smoke: 0, side: pg.position.x > 0 ? 1 : -1, t: 0, hold: 0 };
-        playBrakeSound(2 * d / v);
-    }
-    const E = ending; E.t += dt;
-    if (!E.hold) {
-        const left = stop - D.position.z;
-        roadSpeed = Math.max(4, Math.sqrt(Math.max(0, 2 * E.a * left)));
-        const step = Math.min(left, roadSpeed * dt);
-        roadOffset += step; markersGroup.position.z = roadOffset % 15; scrollEnvironment(step); D.position.z += step;
-        E.smoke -= dt; if (E.smoke <= 0) { E.smoke = 0.05; tireSmoke(0.5 * Math.min(1, E.t * 4)); }
-        if (step >= left - 0.02) { E.hold = 0.0001; roadSpeed = 0; Result.slam(true); }
-    } else E.hold += dt;
-    // 차: 가운데로 오면서 뒤가 살짝 돌아가고, 멈추면 앞으로 한 번 꾸벅
-    const q = 1 - roadSpeed / E.v0, rock = E.hold ? Math.sin(E.hold * 16) * Math.exp(-E.hold * 7) : 0;
-    pg.position.x = THREE.MathUtils.lerp(pg.position.x, 0, Math.min(1, 4 * dt));
-    pg.rotation.y = E.side * 0.62 * q * q; pg.rotation.z = E.side * 0.04 * q * (E.hold ? 0 : 1);
-    pg.rotation.x = E.hold ? 0.05 * rock : -0.035 * q;
-    camera.position.lerp(E.cam || (E.cam = new THREE.Vector3(0, 4.6, pg.position.z + 10.5)), Math.min(1, 2.6 * dt));
-    camera.lookAt(0, 0.8 + 2.6 * q, -20);
-    if (E.hold > 0.55) { ending = null; onGameOver(true); }
+    if (crash.t > 0.8 && !crash.word) { crash.word = true; Result.slam(); }   // 파편이 나는 동안 큰 글자가 쾅
+    if (crash.t > 1.35) { crash = null; onGameOver(); }
 }
 
 // 바닥·건물이 그림자를 받도록

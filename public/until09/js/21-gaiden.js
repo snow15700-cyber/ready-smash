@@ -2,8 +2,7 @@
    로비 4번째 카드 = 출근길·퇴근길·소풍길 중 2개 클리어하면 열림(5단계). 주소에 ?gaiden 이 있으면 시험용으로 늘 열림 + 시험 훅 window.__gaiden. 코인·랭킹·명예의 전당은 다른 코스와 같은 서버 함수(6단계, supabase/75).
    원래 09시 파일은 거의 안 건드리고, 여기서 코스 정보를 더하고 함수 몇 개를 감쌈:
      applyTheme(배경 바꾸기) · scrollEnvironment(배경 흐름 + 굽은 길 + 오토바이 차선 바꾸기) · spawnEnemies(버스·오토바이 섞기)
-     · createDestination(도착지: 무한모드만이라 안 나옴)
-   원래 파일에서 고친 곳: 03-lobby-ui.js 코스 목록·무한모드만(endlessOnly) · 12-background-update.js 충돌(e.noJump = 점프로 못 넘음)·고정 속도(fixedSpeed) · index.html 스크립트 4줄.
+   원래 파일에서 고친 곳: 03-lobby-ui.js 코스 목록 · 12-background-update.js 충돌(e.noJump = 점프로 못 넘음)·고정 속도(fixedSpeed) · index.html 스크립트 4줄.
    docs/dev/commute/gaiden.md 2·3-4·3-5·3-6장 */
 (function () {
 const GAIDEN_ON = new URLSearchParams(location.search).has('gaiden');
@@ -25,10 +24,10 @@ QUOTES[K] = [
     "오류 404: 이 사원의 성실함을 찾을 수 없음!", "버퍼링 걸린 것처럼 굴지 말고 달려!"
 ];
 CHAR_INFO[K] = { name: '김부장.exe', color: 'neon-face' };
-COURSE_INFO[K] = { title: '09시까지 출근하세요', who: '김부장.exe가 기다려요', goal: '출근', startH: 8, level: '쉬움', swatch: '#ff4fd8', neon: true,
-    // 열리는 조건(사용자 확정 12/6): 출근길 클리어(12/28, 서버 178. 옛 규칙으로 2개를 깬 사람도 그대로) · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
+COURSE_INFO[K] = { front: '네온 출근길', startH: 8, neon: true,
+    // 열리는 조건(사용자 확정 12/6): 출근길 60초(12/28, 서버 178. 옛 규칙으로 2개를 깬 사람도 그대로) · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
     unlock: () => GAIDEN_ON || (userData.best.morning || 0) >= 60 || clearedCount() >= 2,
-    lockText: () => '출근길에 도착하면 열려요' };
+    lockText: () => '출근길에서 60초를 버티면 열려요' };
 COURSE_NAMES[K] = '네온 출근길';
 VOLUME[K] = 0.55;
 // 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
@@ -48,7 +47,7 @@ function ensureCity() {
     buildScenes();
     return city;
 }
-const isG = () => selectedTheme === K && !storySel;   // storySel = 로비에서 '마지막 퇴근길'을 골라 둠
+const isG = () => selectedTheme === K;
 
 const _applyTheme = applyTheme;
 applyTheme = function () {
@@ -309,7 +308,6 @@ updateSpeedFx = function (dt, active) {
 const FIXED_SPEED = 96;               // 원래 120 → 240 (12/6 사용자: 속도 낮추고 일정하게)
 THEME_DB[K].fixedSpeed = FIXED_SPEED;
 THEME_DB[K].speedMult = FIXED_SPEED / 120;   // 출발 연출·속도계 막대가 같은 속도에 맞게
-COURSE_INFO[K].endlessOnly = true;           // 기본이 무한모드 (일반 60초 모드 없음)
 // gaps = 다음 무리까지 박 수(돌아가며) · pair = 2대 무리 확률(짝수 박, 마디 첫 박은 +0.15) · convoy = 줄줄이 버스 간격(박)
 const LEVELS = [
     { at: 0,   gaps: [2],    pair: 0.25, bike: ['one'] },
@@ -696,12 +694,6 @@ const _weather = buildWeather;
 buildWeather = function (theme) { if (theme === K) return clearWeather(); return _weather(theme); };
 
 /* ---- 도착지: 아직 회사 (5단계에서 정함) ---- */
-const _dest = createDestination;
-createDestination = function (theme) {
-    if (theme !== K) return _dest(theme);
-    const g = buildOffice(); g.position.set(0, 0, -250); return g;
-};
-
 /* ---- 지각 연출 빼기 (사용자 12/6: 처음부터 무한모드라 60초 '지각 확정'·10초마다 '지각 n초째'·빨간 시계 없음, 난이도·바퀴 알림만) ----
    시계는 08:59:00부터 그대로 흘러감(빨갛게 안 됨), 바퀴는 토스트로. */
 const _endlessBanner = showEndlessBanner;
@@ -720,12 +712,12 @@ updateLobbyUI = function () {
     if (!GAIDEN_ON && !userData.gaidenOpened && COURSE_INFO[K].unlock()) {
         userData.gaidenOpened = true;
         saveData();
-        setTimeout(() => showToast(`🌃 새 코스 '${COURSE_NAMES[K]}'이 열렸어요!`), 600);
+        setTimeout(() => showToast(`${COURSE_NAMES[K]}이 열렸어요`), 600);
     }
 };
 // ?gaiden=go → 로비에서 바로 이 코스 고르기
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
-    setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
+    setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); updateLobbyUI(); } }, 300);
 }
 if (GAIDEN_ON) window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, set level(v) { level = v; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
 })();

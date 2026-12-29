@@ -3,7 +3,7 @@
 //  · 말풍선(반려동물·김부장 잔소리)·게임 중 시계는 그대로 — 지켜보지 않음
 (function () {
     if (!document.documentElement.classList.contains('ui-g') || !window.EmojiIcons) return;
-    const ids = ['lobbyScreen', 'toastMsg', 'endScreen', 'timeBanner',
+    const ids = ['lobbyScreen', 'toastMsg', 'endScreen',
         'rankModal', 'newsModal', 'noticeModal', 'tieModal', 'nickModal', 'adoptModal', 'gachaModal'];
     ids.forEach(id => { const el = document.getElementById(id); if (el) EmojiIcons.watchIcons(el); });
 })();

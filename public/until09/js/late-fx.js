@@ -3,7 +3,6 @@
        60초 지각 확정: 빨간 파동 3줄 + 화면 가장자리 붉게 번쩍
        10초마다: 노란 파동 1줄 / 1분마다: 빨간 파동 2줄
        오래 버틸수록 파동이 조금씩 진해짐
-   - 시계 아래 표시: "지각 확정!" → "지각 10초째" → "지각 1분 10초째"
    - 시계가 한 번 통 튐 + 짧은 "띵" 소리 (음소거하면 같이 꺼짐) */
 (function () {
     // 성능: 파동은 화면 크기 그림판(canvas) 하나에 직접 그림 (큰 원 요소를 만들지 않음 → 60초 순간 렉 방지)
@@ -86,24 +85,15 @@
             });
         } catch (e) {}
     }
-    function lateText(sec) {
-        var m = Math.floor(sec / 60), s = sec % 60;
-        return '지각 ' + (m ? m + '분' : '') + (m && s ? ' ' : '') + (s ? s + '초' : '') + '째';
-    }
-    function setTag(text) { Drive.late(text); }   // 시계 아래 줄에 잠깐
-
     window.LateFx = {
         show: function (lateSec) {
             var minutes = Math.floor(lateSec / 60), strength = Math.min(0.9, 0.5 + minutes * 0.06);   // 오래 버틸수록 진하게
             if (!lateSec) {                                  // 60초: 지각 확정!
                 ripple('#ef4444', 3, 0.85); edgeFlash(); bumpClock(true);
-                setTag('지각', 'red');
             } else if (lateSec % 60 === 0) {                 // 1분마다
                 ripple('#f87171', 2, Math.min(0.95, strength + 0.15)); bumpClock(true); ding(true);
-                setTag(lateText(lateSec), 'red');
             } else {                                         // 10초마다
                 ripple(minutes >= 2 ? '#fb923c' : '#fbbf24', 1, strength); bumpClock(false); ding(false);
-                setTag(lateText(lateSec), '');
             }
         },
         reset: function () {

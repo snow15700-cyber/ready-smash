@@ -7,7 +7,7 @@
    ========================================== */
 let adminDays = 7;
 (function setupAdminEntry() {
-    const title = document.getElementById('lobbyTitle');
+    const title = document.getElementById('appTitle');
     if (!title) return;
     title.style.pointerEvents = 'auto';
     let taps = [];
@@ -142,21 +142,8 @@ function selectPet(id) {
 }
 function prevCar() {}
 function nextCar() {}
-let pendingTheme = null;
-function selectTheme(theme) {
-    if (courseLocked(theme)) { showToast(COURSE_INFO[theme].lockText()); return; }
-    if (pendingTheme === 'story') return;
-    if (storySel) { if (pendingTheme) return; pendingTheme = 'story'; prepareTrack(theme); lobbyFade(() => { pendingTheme = null; if (gameState !== 'LOBBY') return; storySel = false; if (theme !== selectedTheme) { selectedTheme = theme; defaultEndless(true); } applyTheme(); updateLobbyUI(); }); return; }   // 이야기 코스에서 다른 코스로
-    if (theme === (pendingTheme || selectedTheme)) return;
-    prepareTrack(theme);
-    const first = !pendingTheme;
-    pendingTheme = theme;
-    if (first) lobbyFade(() => {
-        const t = pendingTheme; pendingTheme = null;
-        if (gameState !== 'LOBBY') return;   // 그 사이 출발했으면 코스를 바꾸지 않음 (달리는 중에 코스가 바뀌던 문제)
-        selectedTheme = t; defaultEndless(true); applyTheme(); updateLobbyUI();
-    });   // 페이드 중 바꾸면 마지막 선택으로
-}
+let pendingTheme = null;   // 길이 바뀌는 중 (03b-front.js goCourse)
+function selectTheme(theme) { if (theme !== selectedTheme) goCourse(theme); }
 function lobbyFade(fn) {
     const f = document.getElementById('lobbyFade');
     f.classList.add('on');

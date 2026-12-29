@@ -1,0 +1,68 @@
+/* 첫 화면 = 달리는 길 위에 글씨만 (03b-front.js) · 차·반려동물·설정 창. 유리·그라데이션·아이콘 붙인 제목을 쓰지 않음 */
+#lobbyScreen { container-type: size; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; --sh: #1a222a; font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -.02em; color: #fff; }
+#lobbyScreen[data-k="evening"] { --sh: #3a1c10; } #lobbyScreen[data-k="night"] { --sh: #12314f; }
+#lobbyScreen *, #lobbyScreen b { font-family: inherit !important; }
+#lobbyScreen button { border: 0; background: none; color: inherit; text-align: inherit; text-shadow: inherit; scale: 1; cursor: pointer; }
+#lobbyScreen button:active { scale: 1; filter: none; }
+#lobbyScreen :focus-visible { outline: 3px solid #fff; outline-offset: 2px; } #lobbyScreen .lb-sheet :focus-visible { outline-color: #1b6fd6; }
+.fr-old { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+.lk-back, #lobbyScreen .fr-set, .fr-head, .fr-way, .fr-go, .fr-nav { text-shadow: 0 0 2px var(--sh), 0 1px 4px var(--sh), 0 1px 14px var(--sh); transition: opacity .25s, transform .3s; }
+.lk-back { position: absolute; z-index: 3; left: 22px; top: calc(8px + env(safe-area-inset-top, 0px)); padding: 10px 14px 10px 0; color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
+#lobbyScreen .fr-set { position: absolute; z-index: 3; right: 22px; top: calc(8px + env(safe-area-inset-top, 0px)); padding: 10px 0 10px 14px; font-size: 16px; font-weight: 600; }
+.fr-set i { font-style: normal; color: #ffd11a; } .fr-set i.hidden { display: none; }
+.fr-head { position: absolute; z-index: 2; left: 22px; right: 16px; top: calc(56px + env(safe-area-inset-top, 0px)); pointer-events: none; }
+#lobbyScreen .fr-head h1 { margin: 0; font: 400 min(82px, 20.8cqw)/.98 'Black Han Sans', 'Pretendard Variable', sans-serif !important; letter-spacing: -.025em; white-space: nowrap; }
+#lobbyScreen .fr-head h1.who { font: 900 min(46px, 11.7cqw)/1.14 'Pretendard Variable', Pretendard, sans-serif !important; letter-spacing: -.045em; }
+.fr-head p { margin: 14px 2px 0; font-size: 20px; line-height: 1.5; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fr-way { position: absolute; z-index: 2; left: 0; right: 0; top: 51%; display: flex; align-items: center; justify-content: space-between; }
+.fr-way b { font-size: 25px; font-weight: 800; } #lobbyScreen .fr-way button { padding: 24px 22px; }
+.fr-way svg { display: block; width: 17px; height: 31px; overflow: visible; filter: drop-shadow(0 1px 3px var(--sh)); } .fr-way path { fill: none; stroke: #fff; stroke-width: 5; }
+#lobbyScreen .fr-go { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); padding: 10px 20px; font-size: 24px; font-weight: 800; text-align: center; animation: frGo 1.8s ease-in-out infinite; }
+@keyframes frGo { 50% { opacity: .55; } }
+#lobbyScreen.locked .fr-go { font-size: 19px; font-weight: 650; animation: none; }
+.fr-nav { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 0 12px; }
+#lobbyScreen .fr-nav button { padding: 14px 4px; font-size: 18px; font-weight: 650; text-align: center; }
+#lobbyScreen.app :is(.lk-back, .fr-set, .fr-head, .fr-way, .fr-go, .fr-nav) { opacity: 0; pointer-events: none; visibility: hidden; animation: none; }
+#lobbyScreen.lb-leaving { pointer-events: none; }
+#lobbyScreen.lb-leaving :is(.lk-back, .fr-set, .fr-head, .fr-way) { opacity: 0; } #lobbyScreen.lb-leaving :is(.fr-go, .fr-nav) { opacity: 0; transform: translateY(40px); animation: none; }
+
+/* 차·반려동물·설정 창 */
+#lobbyScreen .lb-sheet { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 0; max-height: 56%; padding: 0 0 env(safe-area-inset-bottom, 0px); border: 0; border-radius: 16px 16px 0 0; background: #fff; color: #15181a; text-shadow: none; cursor: default; touch-action: auto; box-shadow: 0 -2px 14px #0003; -webkit-backdrop-filter: none; backdrop-filter: none; transform: translateY(105%); visibility: hidden; pointer-events: none; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s .28s; }
+#lobbyScreen.app .lb-sheet { transform: none; visibility: visible; pointer-events: auto; transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.lk-out { position: absolute; inset: 0; z-index: 3; display: none; } #lobbyScreen.app .lk-out { display: block; pointer-events: auto; }
+.lk-bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 15px 20px 12px; touch-action: none; }
+.lk-bar > b { font-size: 21px; font-weight: 750; } .lk-bar > .hidden:not(.c) { display: none; } .lk-tabs { display: flex; gap: 18px; }
+#lobbyScreen .lk-tabs button { padding: 4px 0; font-size: 21px; font-weight: 750; color: #8a9298; } #lobbyScreen .lk-tabs [aria-pressed="true"] { color: #15181a; } .lk-bar .c { margin-left: auto; font-size: 16px; font-weight: 650; } .lk-bar .c.hidden { display: block !important; visibility: hidden; }
+#lobbyScreen .lk-bar > button { padding: 8px 0 8px 6px; font-size: 16px; font-weight: 600; color: #1b6fd6; cursor: pointer; }
+.lk-panel { overflow-y: auto; min-height: 0; padding: 0 20px 18px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#lobbyScreen .lk-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 8px 0; border-top: 1px solid #e3e6e8; }
+#lobbyScreen button.lk-row { cursor: pointer; }
+.lk-row .tx { flex: 1; min-width: 0; } .lk-row .tx b { display: block; font-size: 17px; font-weight: 650; } .lk-row .tx small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: #5f676d; }
+.lk-row .en { flex: none; font-size: 15px; font-weight: 600; color: #4b5257; font-variant-numeric: tabular-nums; } .lk-row .en em { font-style: normal; color: #d3271c; }
+.lk-row .sw { flex: none; width: 38px; height: 22px; border-radius: 5px; } .lk-row .pc { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #dfe3e5 center/cover; }
+.lk-row.off .tx b { color: #6b7379; } .lk-row.off .sw, .lk-row.off .pc { opacity: .4; }
+.lk-row.sel .en { color: #d3271c; }
+.lk-pet { position: relative; display: flex; align-items: center; border-top: 1px solid #e3e6e8; } #lobbyScreen .lk-pet .lk-row { border: 0; }
+#lobbyScreen .lk-pet .nm { flex: none; padding: 12px 0 12px 16px; font-size: 15px; font-weight: 600; color: #1b6fd6; cursor: pointer; }
+.lk-tip { position: absolute; right: 0; top: 50px; z-index: 1; padding: 6px 10px; border-radius: 6px; background: #15181a; color: #fff; font-size: 13px; pointer-events: none; }
+#lobbyScreen .lk-buy { padding: 9px 12px; border-radius: 8px; background: #e9ecee; color: #15181a; font-size: 15px; font-weight: 650; white-space: nowrap; cursor: pointer; } #lobbyScreen .lk-buy.arm { background: #15181a; color: #fff; }
+#lobbyScreen .lk-go { display: block; width: 100%; margin-top: 12px; padding: 14px; border-radius: 10px; background: #15181a; color: #fff; font-size: 17px; font-weight: 650; text-align: center; box-shadow: none; cursor: pointer; }
+.lk-note { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: #5f676d; }
+
+
+/* 소리는 설정 안에 · 반려동물 말풍선 · 짧은 알림 */
+html #lobbyScreen:not(.hidden) ~ #muteBtn { display: none; }
+#lobbyScreen:not(.hidden):not(.app) ~ .pet-bubble { top: 44%; }
+#lobbyScreen.app:not(.hidden) ~ .pet-bubble { top: calc(56px + env(safe-area-inset-top, 0px)); }
+html #lobbyScreen:not(.hidden):not(.app) ~ #toastMsg { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+
+/* 크기는 창이 아니라 게임 칸 기준 */
+@container (min-width: 480px) { .fr-way { left: calc(50% - 230px); right: calc(50% - 230px); } .fr-nav { left: calc(50% - 200px); right: calc(50% - 200px); } #lobbyScreen .lb-sheet { left: calc(50% - 225px); right: auto; width: 450px; } }
+@container (min-width: 900px) { .fr-head { left: 48px; } .lk-back { left: 48px; } #lobbyScreen .fr-set { right: 48px; } }
+/* 휴대폰을 눕혔을 때 */
+@container (max-height: 520px) {
+    .fr-head { top: 42px; } #lobbyScreen .fr-head h1 { font-size: 50px !important; } #lobbyScreen .fr-head h1.who { font-size: 30px !important; } .fr-head p { margin-top: 4px; font-size: 16px; }
+    .fr-way { top: 44%; } #lobbyScreen .fr-go { bottom: 58px; padding: 8px 20px; font-size: 20px; } .fr-nav { bottom: 4px; } #lobbyScreen .lb-sheet { max-height: 86%; }
+}
+@media (prefers-reduced-motion: reduce) { #lobbyScreen .fr-go { animation: none; } #lobbyScreen .lb-sheet { transition: none !important; } }

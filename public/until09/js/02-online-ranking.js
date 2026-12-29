@@ -23,6 +23,7 @@ function ensureIdentity() {
     if (!userData.endlessPending || typeof userData.endlessPending !== 'object') userData.endlessPending = {};
     if (!userData.fameNames || typeof userData.fameNames !== 'object') userData.fameNames = {};
     if (!userData.pending) userData.pending = {};
+    if (!userData.far || typeof userData.far !== 'object') userData.far = {};   // 길마다 가장 멀리 간 초 (60초가 안 돼도, 이 기기)
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -145,7 +146,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
     const box = document.getElementById('onlinePanel');
     const course = selectedTheme, cname = COURSE_NAMES[course];
     if (isWin) {
-        const head = `<h3>${cname}, 제시간에 온 사람</h3>`;
+        const head = `<h3>${cname} 순위</h3>`;
         box.innerHTML = head + `<p id="fameNote"></p><div id="fameMini">${loadingHtml}</div>${MORE}`;
         let b;
         try { await afterFinish(); b = await fetchBoard(course); }
@@ -165,7 +166,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
         return;
     }
     // 늦음: 서버가 판을 확인하면 TOP 10에 저절로 올라감 → 순위 표시
-    box.innerHTML = `<h3>${cname}, 아깝게 늦은 사람</h3><div id="topMini">${loadingHtml}</div><div id="rankMini"></div>${MORE}`;
+    box.innerHTML = `<h3>${cname}, 60초를 못 넘긴 사람</h3><div id="topMini">${loadingHtml}</div><div id="rankMini"></div>${MORE}`;
     try {
         const fin = await afterFinish();
         const b = await fetchBoard(course);
@@ -208,8 +209,8 @@ async function renderEndlessOnline(secs, isRecord) {
     const token = ++resultToken;
     const box = document.getElementById('onlinePanel');
     const course = selectedTheme, cname = COURSE_NAMES[course];
-    const head = `<h3>${cname}, 연장근무</h3>`;
-    if (secs < 60 && COURSE_INFO[course].endlessOnly) return renderResultOnline(false, secs);   // 네온 출근길: 60초 전이면 아깝게 놓친 TOP 10 (서버 75)
+    const head = `<h3>${cname} 순위</h3>`;
+    if (secs < 60 && course === 'gaiden') return renderResultOnline(false, secs);   // 네온 출근길: 60초 전이면 아깝게 놓친 TOP 10 (서버 75)
     box.innerHTML = head + `<p id="endlessNote"></p><div id="endlessRename"></div><div id="fameMini">${loadingHtml}</div>${MORE}`;
     try {
         const fin = await afterFinish();
@@ -219,7 +220,7 @@ async function renderEndlessOnline(secs, isRecord) {
         setHtml('fameMini', fameListHtml(b.fame), token);
         const mine = b.fame.find(r => r.me);
         okRank(token, mine && mine.rank);
-        if (secs < 60) { setHtml('endlessNote', '정각을 넘겨야 연장근무 기록이 남아요.', token); return; }
+        if (secs < 60) { setHtml('endlessNote', '60초를 넘긴 기록부터 순위에 올라가요.', token); return; }
         if (mine && mine.fame_name) { userData.fameNames[course] = mine.fame_name; saveData(); }
         const rec = fin ? !!fin.rec : isRecord;
         if (!isAcct()) { setHtml('endlessNote', guestFameNote(), token); return; }

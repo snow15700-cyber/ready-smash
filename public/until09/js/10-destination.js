@@ -1,239 +1,6 @@
-/* 10-destination.js — 60초 도착 목적지(회사·집·비행기) · 주행 중 처리
+/* 10-destination.js — 길 바꾸기(applyTheme) · 출발 준비(initGame) · 조작 · 적 차 · 판 끝(onGameOver)
+   (도착지는 없앰: 12/29 '아무도 도착하지 못하는 출근', docs/dev/commute/endless.md)
    ※ index.html에 적힌 순서대로 불러와야 함 (앞 파일의 변수·함수를 뒤 파일이 씀) */
-
-/* ==========================================
-   60초 도착 목적지: 회사(출근길) / 우리집(퇴근길) / 비행기(소풍길)
-   앞면이 +z(플레이어 쪽)를 향함
-   ========================================== */
-function makeTextTexture(text, opts = {}) {
-    const w = opts.w || 512, h = opts.h || 128;
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    g.fillStyle = opts.bg || '#111'; g.fillRect(0, 0, w, h);
-    if (opts.border) { g.strokeStyle = opts.border; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); }
-    g.fillStyle = opts.color || '#fff';
-    g.font = `900 ${opts.size || 64}px var(--fb), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + 4);
-    return new THREE.CanvasTexture(c);
-}
-function makeClockTexture(hour, minute) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#fdfaf2'; g.beginPath(); g.arc(128, 128, 120, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 10; g.strokeStyle = '#1f2937'; g.stroke();
-    g.fillStyle = '#1f2937';
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.fillRect(128 + Math.sin(a) * 96 - 4, 128 - Math.cos(a) * 96 - 10, 8, 20); }
-    const hand = (ang, len, wid, col) => { g.save(); g.translate(128, 128); g.rotate(ang); g.fillStyle = col; g.fillRect(-wid / 2, -len, wid, len + 12); g.restore(); };
-    hand((hour % 12 + minute / 60) * Math.PI / 6, 62, 12, '#1f2937');
-    hand(minute * Math.PI / 30, 92, 7, '#1f2937');
-    g.fillStyle = '#dc2626'; g.beginPath(); g.arc(128, 128, 10, 0, Math.PI * 2); g.fill();
-    return new THREE.CanvasTexture(c);
-}
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, extra));
-function addBox(parent, w, h, d, mat, x, y, z) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
-}
-
-// ---- 출근길: 회사 본사 빌딩 ----
-function buildOffice() {
-    const g = new THREE.Group();
-    const glass = std(0x7fa7d6, { metalness: 0.85, roughness: 0.12, emissive: 0x0b1a2e });
-    const frame = std(0xd9dde3, { metalness: 0.6, roughness: 0.35 });
-    const stone = std(0xb9b2a6, { roughness: 0.8 });
-    const dark = std(0x1f2933);
-    // 광장 바닥
-    addBox(g, 60, 0.2, 24, std(0xcfc8bb), 0, 0.1, 6);
-    // 저층부(포디움) + 로비 유리
-    addBox(g, 40, 9, 18, stone, 0, 4.5, -9);
-    addBox(g, 22, 7, 0.3, glass, 0, 3.8, 0.05);
-    for (let i = -5; i <= 5; i++) addBox(g, 0.35, 7.4, 0.5, frame, i * 2.2, 3.8, 0.2);
-    // 입구 캐노피 + 기둥 + 회전문
-    addBox(g, 16, 0.5, 6, frame, 0, 7.6, 2.6);
-    [-7, 7].forEach(x => addBox(g, 0.5, 7.4, 0.5, frame, x, 3.7, 5.3));
-    const door = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 5.5, 20, 1, true), std(0xa9c6e8, { metalness: 0.7, roughness: 0.1, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-    door.position.set(0, 2.75, 1.4); g.add(door);
-    addBox(g, 4.1, 0.3, 4.1, frame, 0, 5.6, 1.4);
-    // 메인 타워 (유리 커튼월 + 세로 멀리언 + 층 띠)
-    const towerH = 70, tw = 26, td = 14;
-    addBox(g, tw, towerH, td, glass, 0, 9 + towerH / 2, -10);
-    for (let i = 0; i <= 13; i++) addBox(g, 0.35, towerH, 0.4, frame, -tw / 2 + i * (tw / 13), 9 + towerH / 2, -10 + td / 2 + 0.1);
-    for (let y = 12; y < 9 + towerH; y += 4) addBox(g, tw + 0.2, 0.45, td + 0.2, frame, 0, y, -10);
-    // 옥상 왕관 + 안테나 + 항공등
-    addBox(g, tw - 4, 5, td - 3, dark, 0, 9 + towerH + 2.5, -10);
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.35, 16, 8), frame); ant.position.set(4, 9 + towerH + 13, -10); g.add(ant);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 })); beacon.position.set(4, 9 + towerH + 21.3, -10); g.add(beacon);
-    // 회사 간판 + 9시 시계
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 3.6), new THREE.MeshBasicMaterial({ map: makeTextTexture('㈜ 정시상사', { bg: '#0f172a', color: '#e2e8f0', border: '#94a3b8' }) }));
-    sign.position.set(0, 9 + towerH + 2.5, -10 + (td - 3) / 2 + 0.05); g.add(sign);
-    const clock = new THREE.Mesh(new THREE.CircleGeometry(4, 40), new THREE.MeshBasicMaterial({ map: makeClockTexture(9, 0) }));
-    clock.position.set(0, 13.5, -0.85); g.add(clock);
-    const clockRim = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.3, 8, 40), frame); clockRim.position.copy(clock.position); g.add(clockRim);
-    addBox(g, 10, 2, 0.2, stone, 0, 8.6, 0.0); // 시계 아래 석재 띠
-    // 국기 게양대 3개 + 화단
-    const flagCols = [0x1d4ed8, 0xffffff, 0x059669];
-    [-18, -15, -12].forEach((x, i) => {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 12, 6), frame); pole.position.set(x, 6, 10); g.add(pole);
-        addBox(g, 2.6, 1.6, 0.05, std(flagCols[i], { side: THREE.DoubleSide }), x + 1.35, 11, 10);
-    });
-    [-14, 14].forEach(x => { addBox(g, 8, 1, 3, stone, x, 0.7, 12); addBox(g, 7.4, 0.8, 2.4, std(0x3f8f3f), x, 1.4, 12); });
-    return g;
-}
-
-// ---- 퇴근길: 우리집 (2층 단독주택) ----
-function buildHouse() {
-    const g = new THREE.Group();
-    const wall = std(0xf3e6cf, { roughness: 0.9 });
-    const trim = std(0xffffff, { roughness: 0.6 });
-    const roofMat = std(0x8a3b2e, { roughness: 0.7, flatShading: true });
-    const lit = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb347, emissiveIntensity: 0.9 });
-    const wood = std(0x6b4226);
-    // 잔디 마당 + 진입로
-    addBox(g, 50, 0.2, 26, std(0x5f9e4a), 0, 0.1, 4);
-    addBox(g, 5, 0.25, 14, std(0xc9c2b5), 0, 0.15, 10);
-    // 본채 2층
-    const W = 22, H = 13, D = 14;
-    addBox(g, W, H, D, wall, 0, H / 2, -7);
-    addBox(g, W + 0.4, 0.5, D + 0.4, trim, 0, 6.5, -7);       // 층 구분 몰딩
-    // 박공 지붕 (삼각기둥)
-    const roofShape = new THREE.Shape(); roofShape.moveTo(-W / 2 - 1.2, 0); roofShape.lineTo(W / 2 + 1.2, 0); roofShape.lineTo(0, 7); roofShape.lineTo(-W / 2 - 1.2, 0);
-    const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: D + 2, bevelEnabled: false }), roofMat);
-    roof.position.set(0, H, -7 - (D + 2) / 2); g.add(roof);
-    // 지붕 안쪽 박공벽 (벽색)
-    const gableShape = new THREE.Shape(); gableShape.moveTo(-W / 2, 0); gableShape.lineTo(W / 2, 0); gableShape.lineTo(0, 6); gableShape.lineTo(-W / 2, 0);
-    const gable = new THREE.Mesh(new THREE.ShapeGeometry(gableShape), wall); gable.position.set(0, H, -7 + D / 2 + 0.02); g.add(gable);
-    const atticWin = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20), lit); atticWin.position.set(0, H + 2.4, -7 + D / 2 + 0.05); g.add(atticWin);
-    // 굴뚝
-    addBox(g, 2, 6, 2, std(0x9a5a44), 6.5, H + 5, -9);
-    addBox(g, 2.4, 0.4, 2.4, std(0x5c3a2e), 6.5, H + 8.1, -9);
-    // 창문 (불 켜짐) + 창틀 + 덧문
-    const win = (x, y) => {
-        addBox(g, 3.2, 3.2, 0.3, trim, x, y, -7 + D / 2 + 0.05);
-        addBox(g, 2.6, 2.6, 0.35, lit, x, y, -7 + D / 2 + 0.08);
-        addBox(g, 0.18, 2.6, 0.4, trim, x, y, -7 + D / 2 + 0.12);
-        addBox(g, 2.6, 0.18, 0.4, trim, x, y, -7 + D / 2 + 0.12);
-        [-1, 1].forEach(sd => addBox(g, 1.1, 3.2, 0.2, std(0x2f5d50), x + sd * 2.2, y, -7 + D / 2 + 0.1));
-    };
-    [-7, 7].forEach(x => { win(x, 3.6); win(x, 9.8); }); win(0, 9.8);
-    // 현관: 문 + 손잡이 + 포치 지붕 + 기둥 + 계단 + 현관등
-    addBox(g, 3, 5, 0.4, wood, 0, 2.8, -7 + D / 2 + 0.1);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), std(0xd4af37, { metalness: 1 })); knob.position.set(1, 2.8, -7 + D / 2 + 0.4); g.add(knob);
-    addBox(g, 8, 0.5, 4, trim, 0, 6, -7 + D / 2 + 2);
-    [-3.6, 3.6].forEach(x => addBox(g, 0.4, 5.6, 0.4, trim, x, 3, -7 + D / 2 + 3.7));
-    addBox(g, 7, 0.4, 2.5, std(0xa8a29e), 0, 0.3, -7 + D / 2 + 1.5);
-    const porchLight = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })); porchLight.position.set(2.3, 4.8, -7 + D / 2 + 0.4); g.add(porchLight);
-    const pl = new THREE.PointLight(0xffb85c, 1.2, 18); pl.position.set(0, 4.5, -7 + D / 2 + 2); g.add(pl);
-    // 차고 (옆 건물)
-    addBox(g, 10, 7, 12, wall, -16, 3.5, -6);
-    addBox(g, 11, 0.6, 13, roofMat, -16, 7.2, -6);
-    addBox(g, 7.5, 5, 0.3, std(0xe5e5e5), -16, 2.6, 0.1);
-    for (let y = 0.8; y < 5; y += 1) addBox(g, 7.5, 0.08, 0.35, std(0xbdbdbd), -16, y, 0.15);
-    // 울타리 + 우편함 + 나무·화단
-    for (let x = -24; x <= 24; x += 1.5) { if (Math.abs(x) < 3.5) continue; addBox(g, 0.3, 2, 0.3, trim, x, 1, 16); }
-    [-1, 1].forEach(sd => addBox(g, 21, 0.25, 0.2, trim, sd * 13.5, 1.6, 16));
-    addBox(g, 0.25, 3, 0.25, wood, 4.5, 1.5, 15.5); addBox(g, 1.2, 0.9, 1.6, std(0xc0392b), 4.5, 3.3, 15.5);
-    [[12, 4], [-20, 8], [18, 10]].forEach(([x, z]) => {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 4, 8), wood); t.position.set(x, 2, z); g.add(t);
-        const l = new THREE.Mesh(new THREE.IcosahedronGeometry(3, 1), std(0x2f7d32, { flatShading: true })); l.position.set(x, 5.5, z); g.add(l);
-    });
-    [[-7, 1.5], [7, 1.5]].forEach(([x, z]) => {
-        addBox(g, 5, 0.8, 1.5, std(0x3f7a35), x, 0.5, -7 + D / 2 + z);
-        [-1.6, 0, 1.6].forEach(dx => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), std([0xff6fa8, 0xffd84a, 0xff7b54][Math.abs(dx * 10) % 3 | 0])); f.position.set(x + dx, 1.1, -7 + D / 2 + z); g.add(f); });
-    });
-    return g;
-}
-
-// ---- 소풍길: 여객기 (기수가 플레이어 쪽) + 활주로 ----
-function buildAirplane() {
-    const g = new THREE.Group();
-    const white = std(0xf7f8fa, { metalness: 0.3, roughness: 0.35 });
-    const grey = std(0xb8bec7, { metalness: 0.6, roughness: 0.3 });
-    const navy = std(0x1e3a8a, { roughness: 0.4 });
-    const accent = std(0xf59e0b, { roughness: 0.4 });
-    const glassM = std(0x0f172a, { metalness: 0.8, roughness: 0.1 });
-    // 활주로 + 중앙선 + 유도등
-    addBox(g, 60, 0.15, 90, std(0x2f3237), 0, 0.08, -30);
-    for (let z = 10; z > -75; z -= 8) addBox(g, 0.8, 0.05, 4, new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0.2, z);
-    [-29, 29].forEach(x => { for (let z = 12; z > -75; z -= 6) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), new THREE.MeshBasicMaterial({ color: 0x60a5fa })); l.position.set(x, 0.4, z); g.add(l); } });
-    const plane = new THREE.Group(); g.add(plane);
-    plane.rotation.y = -0.55; plane.position.x = 4; // 비스듬히 세워 옆모습·날개가 보이게
-    const R = 3.2, L = 34, Y = 6.5, noseZ = 0;          // 동체 반지름/길이/높이
-    const bodyZ = noseZ - 4 - L / 2;
-    // 동체 + 기수(둥근 앞) + 꼬리 원뿔
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, 28), white); body.rotation.x = Math.PI / 2; body.position.set(0, Y, bodyZ); plane.add(body);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), white);
-    nose.scale.set(1, 0.95, 1.7); nose.position.set(0, Y - 0.1, bodyZ + L / 2); plane.add(nose);
-    const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(R, 0.6, 9, 28), white); tailCone.rotation.x = -Math.PI / 2; tailCone.position.set(0, Y + 0.9, bodyZ - L / 2 - 4.5); plane.add(tailCone);
-    // 동체 도장: 아래 남색 띠 + 주황 라인
-    const belly = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.03, R + 0.03, L, 28, 1, true, Math.PI * 0.65, Math.PI * 0.7), navy);
-    belly.rotation.x = Math.PI / 2; belly.position.copy(body.position); plane.add(belly);
-    [-1, 1].forEach(sd => addBox(plane, 0.08, 0.35, L, accent, sd * (R - 0.25), Y - 0.9, bodyZ));
-    // 조종석 창문 (기수 앞 위쪽)
-    [-1.5, -0.5, 0.5, 1.5].forEach(x => {
-        const w = addBox(plane, 0.85, 0.55, 0.15, glassM, x, Y + 1.85, bodyZ + L / 2 + 3.25 - Math.abs(x) * 0.45);
-        w.rotation.x = -0.75; w.rotation.y = -x * 0.3;
-    });
-    // 객실 창문 줄
-    [-1, 1].forEach(sd => { for (let z = bodyZ + L / 2 - 4; z > bodyZ - L / 2 + 2; z -= 1.3) addBox(plane, 0.1, 0.55, 0.4, glassM, sd * (R - 0.05), Y + 0.9, z); });
-    // 주날개 (뒤로 젖힌 형태) + 윙렛
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0, 0); wingShape.lineTo(18, -9); wingShape.lineTo(18, -11.5); wingShape.lineTo(0, -8); wingShape.lineTo(0, 0);
-    [-1, 1].forEach(sd => {
-        const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(wingShape, { depth: 0.5, bevelEnabled: false }), grey);
-        wing.rotation.x = Math.PI / 2; wing.scale.x = sd; wing.position.set(sd * (R - 0.5), Y - 1.2, bodyZ + 6);
-        wing.rotation.z = 0; plane.add(wing);
-        const winglet = addBox(plane, 0.3, 2.8, 2.2, navy, sd * (R - 0.5 + 18), Y + 0.1, bodyZ + 6 - 10.3); winglet.rotation.x = -0.3;
-        // 엔진 (나셀 + 흡입구 + 팬) + 파일론
-        const ex = sd * 8, ez = bodyZ + 6 - 1;
-        const nac = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.25, 5.5, 22), grey); nac.rotation.x = Math.PI / 2; nac.position.set(ex, Y - 3.2, ez); plane.add(nac);
-        const lip = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.18, 8, 22), white); lip.position.set(ex, Y - 3.2, ez + 2.75); plane.add(lip);
-        const fan = new THREE.Mesh(new THREE.CircleGeometry(1.3, 22), std(0x30343a, { metalness: 0.8 })); fan.position.set(ex, Y - 3.2, ez + 2.7); plane.add(fan);
-        const spin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.8, 12), white); spin.rotation.x = Math.PI / 2; spin.position.set(ex, Y - 3.2, ez + 3.0); plane.add(spin);
-        addBox(plane, 0.4, 1.8, 3, grey, ex, Y - 1.9, ez - 0.5);
-    });
-    // 수직 꼬리날개 (남색 + 로고 원)
-    const finShape = new THREE.Shape(); finShape.moveTo(0, 0); finShape.lineTo(-7, 0); finShape.lineTo(-10, 9); finShape.lineTo(-6.5, 9); finShape.lineTo(0, 0);
-    const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(finShape, { depth: 0.5, bevelEnabled: false }), navy);
-    fin.rotation.y = -Math.PI / 2; fin.position.set(0.25, Y + R - 0.6, bodyZ - L / 2 + 2); plane.add(fin); // 뒤로 젖혀진 꼬리날개
-    [-1, 1].forEach(sd => {
-        const logo = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), accent); logo.position.set(sd * 0.3, Y + R + 4.8, bodyZ - L / 2 - 4.5); logo.rotation.y = sd * Math.PI / 2; plane.add(logo);
-        // 수평 꼬리날개
-        const hs = addBox(plane, 8, 0.35, 3, grey, sd * 4.5, Y + 1, bodyZ - L / 2 - 4.5); hs.rotation.y = sd * 0.35;
-    });
-    // 랜딩기어 (앞 1 + 뒤 2)
-    const gearMat = std(0x4b5563, { metalness: 0.7 }), tireM = std(0x111111);
-    const gear = (x, z) => {
-        addBox(plane, 0.35, Y - R - 0.4, 0.35, gearMat, x, (Y - R) / 2 + 0.6, z);
-        [-0.45, 0.45].forEach(dx => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.45, 14), tireM); t.rotation.z = Math.PI / 2; t.position.set(x + dx, 0.6, z); plane.add(t); });
-    };
-    gear(0, bodyZ + L / 2 - 2); gear(-2.2, bodyZ + 4); gear(2.2, bodyZ + 4);
-    // 탑승 계단차 + 콘
-    addBox(g, 3, 1.2, 6, std(0xf8fafc), 7, 0.9, bodyZ + L / 2 - 8);
-    const stairs = addBox(g, 2.2, 0.3, 7, std(0x9ca3af), 7, 3.2, bodyZ + L / 2 - 6.5); stairs.rotation.x = 0.5;
-    [-6, 6].forEach(x => { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.1, 10), accent); cone.position.set(x, 0.6, 6); g.add(cone); });
-    return g;
-}
-
-function createDestination(theme) {
-    const group = theme === 'morning' ? buildOffice() : theme === 'evening' ? buildHouse() : buildAirplane();
-    group.position.set(0, 0, -250); // 멀리서 스폰
-    return group;
-}
-
-/* ❄️ '마지막 퇴근길'을 골라 뒀을 때 로비 뒤로 달리는 배경: 해 진 뒤 눈 쌓인 도시 (12/22 사용자). 도시·가로등은 그대로 쓰고 색만 바꿨다가, 다른 코스를 고르면 되돌림 */
-const STORY_SNOW = [[sidewalkMat, 0xc9d4e8], [curbMat, 0xdfe7f5], [roofMat, 0xd5deef], [road.material, 0x6a6f7a]].map(([m, c]) => [m, m.color.getHex(), c]);
-cityGroup.children.forEach(o => { if (o.geometry && o.geometry.type === 'PlaneGeometry' && o.material.color) STORY_SNOW.push([o.material, o.material.color.getHex(), 0xaebbd6]); });
-function storyLook(on) {
-    STORY_SNOW.forEach(([m, was, snow]) => m.color.setHex(on ? snow : was));
-    ambientLight.color.setHex(on ? 0xb4c2e6 : 0xffffff);
-    if (!on) return;
-    cityGroup.visible = true; natureGroup.visible = false; ginkgoGroup.visible = false; sunMesh.visible = false;
-    buildingMats.forEach(m => m.emissiveIntensity = 0.8); lampHeadMat.emissiveIntensity = 1.6;
-    ambientLight.intensity = 0.5; dirLight.position.set(-50, 40, 10);
-    buildWeather('story');
-    scene.background = new THREE.Color(0x2c3a5c); scene.fog = new THREE.Fog(0x2c3a5c, 22, 170);
-    dirLight.color = new THREE.Color(0xa3b4dc);
-}
 
 function applyTheme() {
     tConfig = THEME_DB[selectedTheme];
@@ -249,12 +16,11 @@ function applyTheme() {
     sunMesh.visible = !!tConfig.sun;
     dirLight.position.set(tConfig.sun ? -60 : -50, tConfig.sun ? 22 : 40, tConfig.sun ? -50 : 10);
     dirLight.target.position.set(0, 0, -14);
-    if (!storySel) buildWeather(selectedTheme);
+    buildWeather(selectedTheme);
     applyHiMode();
     scene.background = new THREE.Color(tConfig.sky);
     scene.fog = new THREE.Fog(tConfig.sky, tConfig.fogNear, tConfig.fogFar);
     dirLight.color = new THREE.Color(tConfig.light);
-    storyLook(storySel);
 }
 
 function initGame(opts = {}) {
@@ -293,9 +59,8 @@ function initGame(opts = {}) {
     player.skillTimer = 0;
     player.slowTimer = 0;
     player.slowLeft = SLOW_USES;
-    runEndless = endlessMode && endlessUnlocked(selectedTheme);
     beginRun();   // 서버에 판 시작 기록 (기록 조작 방어 · 통계)
-    if (window.Smash) Smash.start(selectedTheme, runEndless ? 'endless' : 'normal', CAR_DB[currentCarIndex].id, userData.pet);   // 🏓 탁구 코인 판 번호 (smash-link.js)
+    if (window.Smash) Smash.start(selectedTheme, 'endless', CAR_DB[currentCarIndex].id, userData.pet);   // 🏓 탁구 코인 판 번호 (smash-link.js)
     statRunStart();   // 관리자 통계용 이번 판 기록 (stats-collect.js)
     endlessAnnounced = false;
     lastEndless = null;
@@ -327,12 +92,7 @@ function initGame(opts = {}) {
     enemies = [];
     enemySpawnTimer = 0;
 
-    if (destinationMesh) { scene.remove(destinationMesh); disposeObject(destinationMesh); destinationMesh = null; }
-    clearFx(); crash = null; ending = null;
-    // [최적화] 목적지를 미리 만들어 카메라 뒤 멀리 숨겨두고, 쓰일 재질을 지금 미리 준비
-    destinationMesh = createDestination(selectedTheme);
-    destinationMesh.position.set(0, 0, 2000);
-    scene.add(destinationMesh);
+    clearFx(); crash = null;
     prewarmFx();
     camera.clearViewOffset(); camera.aspect = container.clientWidth / container.clientHeight;
     camera.fov = BASE_FOV; camera.updateProjectionMatrix();
@@ -345,7 +105,7 @@ function initGame(opts = {}) {
     document.getElementById('hud').classList.remove('hidden');
     document.getElementById('controls').classList.add('hidden');
 
-    // 카메라를 시작 위치로 (이전 판 도착 연출 시점 초기화)
+    // 카메라를 시작 위치로 
     camera.position.set(player.meshGroup.position.x * 0.8, 8, 12);
     camera.lookAt(camera.position.x, 0, -20);
     // 바로 시작하지 않고 3-2-1 카운트다운
@@ -430,9 +190,9 @@ document.getElementById('skillBtn').addEventListener('mousedown', useSkill);
 //  · 부딪히는 순간 누르고 있던 스페이스바로 바로 재시작되지 않게: 꾹 누름(repeat) 무시 + 결과가 뜨고 0.6초 뒤부터
 //  · 팝업(닉네임 · 랭킹 · 도전장 등)이 열려 있을 땐 무시
 let resultShownAt = 0;
-const RESULT_MODALS = ['tieModal', 'newsModal', 'noticeModal', 'nickModal', 'rankModal', 'adoptModal', 'gachaModal', 'adminModal', 'challengeModal'];
+const RESULT_MODALS = ['tieModal', 'newsModal', 'noticeModal', 'nickModal', 'rankModal', 'adoptModal', 'gachaModal', 'adminModal'];
 function resultSpaceRetry(e) {
-    if (gameState !== 'GAMEOVER' && gameState !== 'WIN') return false;
+    if (gameState !== 'GAMEOVER') return false;
     const end = document.getElementById('endScreen');
     if (!end || end.classList.contains('hidden')) return false;
     if (window.Smash && Smash.hold) return false;   // 가입·로그인 창(33-account.js)이 위에 떠 있음
@@ -440,7 +200,7 @@ function resultSpaceRetry(e) {
     e.preventDefault();   // 결과 화면이 스크롤되거나, 포커스된 버튼이 함께 눌리지 않게
     if (e.repeat || performance.now() - resultShownAt < 600) return true;
     if (RESULT_MODALS.some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden'); })) return true;
-    Result.main();   // 노란 단추와 같음: 늦었으면 다시, 도착했으면 다음 날
+    Result.main();   // 노란 단추와 같음 = 다시
     return true;
 }
 window.addEventListener('keydown', (e) => {
@@ -490,8 +250,8 @@ function spawnTriple() {
 function spawnEnemies(dt) {
     enemySpawnTimer -= (dt * tConfig.spawnRate);
     if (enemySpawnTimer <= 0) {
-        // 무한모드 60초 이후: 3대 패턴 + 2대 동시 출현이 점점 잦아짐
-        const over = runEndless ? gameTime - 60 : -1;
+        // 60초 이후: 3대 패턴 + 2대 동시 출현이 점점 잦아짐
+        const over = gameTime - 60;
         if (over >= 0 && Math.random() < Math.min(0.3, 0.12 + over * 0.004)) { spawnTriple(); return; }
         const pTwo = over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3;
         let numCars = Math.random() < pTwo ? 2 : 1;
@@ -531,62 +291,40 @@ function checkCollision(p, e) {
     return (pLeft < eRight && pRight > eLeft && pFrontZ < eFront && pFrontZ > eBack);
 }
 
-function onGameOver(isWin = false) {
-    gameState = isWin ? 'WIN' : 'GAMEOVER';
+function onGameOver() {
+    gameState = 'GAMEOVER';
     document.getElementById('countdown').classList.add('hidden');
-    // 결과 화면: 코스 음악(출근길/퇴근길/소풍길)을 끊지 않고 그대로 유지
+    // 결과 화면: 코스 음악을 끊지 않고 그대로 유지
     setGrayscale(false);
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('controls').classList.add('hidden');
 
-    // 무한모드: 60초를 넘긴 시간 그대로 (일반 모드 기록·TOP 10에는 반영 안 함)
-    const GOAL_S = (tConfig && tConfig.goalSecs) || 60;   // 일반 모드 기록 상한(코스가 goalSecs로 바꿀 수 있음)
-    const secs = runEndless ? Math.floor(gameTime * 10) / 10 : isWin ? GOAL_S : Math.floor(Math.min(gameTime, GOAL_S - 0.1) * 10) / 10;
+    const course = selectedTheme, secs = Math.floor(gameTime * 10) / 10;
     hideRaceNotices();
     const metBefore = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met()).map(p => p.id);
     userData.stats.runs++;
-    if (runEndless && selectedTheme === 'evening') userData.stats.eveningEndless++;   // 햄스터 입양 조건
-    if (userData.pet) userData.petTime[userData.pet] = (userData.petTime[userData.pet] || 0) + (runEndless ? gameTime : Math.min(60, gameTime));   // 함께 달린 시간
-    let creditEarned = Math.floor(Math.min(gameTime, 60)); // 1초당 1크레딧, 60초까지만 (무한모드도 동일)
-    if (player.ability === 'CREDIT_BONUS' || player.ability === 'GLIDE_BONUS') creditEarned = Math.floor(creditEarned * 1.2);   // 로드스터·루돌프 썰매: +20%
-    // 크레딧은 없앰 → 🏓 탁구 코인은 서버가 계산 (smash-link.js Smash.finish, ready-smash commute.md 6장)
-    if (RS) RS.cr = creditEarned;
-    let prevBest, isRecord;
-    if (runEndless) {
-        prevBest = userData.endlessBest[selectedTheme] || 0;
-        isRecord = secs >= 60 && secs > prevBest;
-        if (isRecord) userData.endlessBest[selectedTheme] = secs;
-        // 무한모드만 있는 코스(네온 출근길): 60초까지의 최고 기록도 (서버 75와 같게 — 로비 카드 '최고 ○s')
-        if (COURSE_INFO[selectedTheme].endlessOnly && Math.min(secs, 60) > (userData.best[selectedTheme] || 0)) userData.best[selectedTheme] = Math.min(secs, 60);
-        lastEndless = { secs, isRecord };
-    } else {
-        prevBest = userData.best[selectedTheme] || 0;
-        isRecord = secs > prevBest;
-        if (isRecord) userData.best[selectedTheme] = secs;
-    }
+    if (course === 'evening') userData.stats.eveningEndless++;   // 햄스터 입양 조건
+    if (userData.pet) userData.petTime[userData.pet] = (userData.petTime[userData.pet] || 0) + gameTime;   // 함께 달린 시간
+    // 탁구 코인은 서버가 계산 (smash-link.js Smash.finish, commute.md 6장)
+    if (RS) RS.cr = Math.floor(Math.min(gameTime, 60));
+    const prevBest = myBest(course), isRecord = secs > prevBest;
+    if (isRecord) userData.far[course] = secs;
+    // 서버와 같은 칸도: best = 60초까지(입양 조건·네온 열림), endlessBest = 60초를 넘긴 최고
+    userData.best[course] = Math.max(userData.best[course] || 0, Math.min(secs, 60));
+    if (secs >= 60) userData.endlessBest[course] = Math.max(userData.endlessBest[course] || 0, secs);
+    lastEndless = { secs, isRecord };
     saveData();
-    // 서버에 판 끝 기록 → 판 번호가 확정되면 명예의 전당용 판 · 못 올린 무한 기록에 연결
-    const runCourse = selectedTheme, runCar = CAR_DB[currentCarIndex].id, wasEndless = runEndless;   // 다음 판이 시작돼도 이 판 값으로
-    endRun(secs).then(id => {
-        if (!id) return;
-        if (secs >= 60) { if (!userData.fameRun) userData.fameRun = {}; userData.fameRun[runCourse] = { run: id, s: secs }; }   // 명예의 전당 등록에 쓸 판
-        if (wasEndless && isRecord) userData.endlessPending[runCourse] = { s: secs, car: runCar, run: id };                 // 서버에 올라가면 지움
-        saveData();
-    });
     statSnap();   // 관리자 통계용 이용자 요약
-    // 개발자용 플레이 기록 (서버 함수가 60초까지만 받을 수 있어 무한모드는 60초로 맞춰 보냄)
-    logPlay(runEndless ? secs >= 60 : isWin, Math.min(secs, 60));
     const newlyMet = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met() && !metBefore.includes(p.id));
     if (newlyMet.length) setTimeout(() => showToast(`${newlyMet.map(p => p.species).join(', ')} 입양 조건을 채웠어요. 할인가로 데려올 수 있어요`), 900);
 
     resultShownAt = performance.now();
-    const bestNow = runEndless ? (userData.endlessBest[selectedTheme] || 0) : (userData.best[selectedTheme] || 0);
-    Result.show({ course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: Math.max(secs, bestNow), win: !!isWin });   // 큰 글자 → 종이 (10c-result.js)
+    Result.show({ course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest) });   // 큰 글자 → 종이 (10c-result.js)
     if (window.Smash) Smash.finish(secs);   // 🏓 탁구 코인 정산 (서버가 계산, smash-link.js)
-    window.lastResult = { course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: bestNow, credit: creditEarned, win: !!isWin, title: Result.word() };   // 기록 카드·도전장용
+    window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), title: Result.word() };   // 기록 카드·도전장용
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
-    if (runEndless) renderEndlessOnline(secs, isRecord);
-    else renderResultOnline(isWin, secs);
+    renderEndlessOnline(secs, isRecord);
+    LiveRank.load(course, afterFinish());   // 다음 판의 '지금 n위'에 쓸 순위표를 새로
 }
 
 // 대사 셔플 백: 한 바퀴 다 나오기 전엔 같은 대사가 다시 안 나오고,

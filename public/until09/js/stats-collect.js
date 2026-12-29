@@ -23,7 +23,7 @@ function statInApp() {
 // 판 시작 (beginRun 바로 뒤)
 function statRunStart() {
     let ch = 0;
-    try { const c = JSON.parse(sessionStorage.getItem('racingChallenge') || 'null'); ch = c && c.c === selectedTheme && !!c.e === !!runEndless ? 1 : 0; } catch (e) {}
+    try { const c = JSON.parse(sessionStorage.getItem('racingChallenge') || 'null'); ch = c && c.c === selectedTheme ? 1 : 0; } catch (e) {}
     RS = { j: 0, sl: 0, sh: 0, lc: 0, ov: 0, cr: 0, hit: '', fr: 0, ft: 0, ch, t0: Date.now() };
 }
 // 매 프레임 (달리는 중에만)

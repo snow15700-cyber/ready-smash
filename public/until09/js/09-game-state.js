@@ -55,7 +55,6 @@ let roadOffset = 0;
 let tConfig;
 
 // 플레이어 상태
-let destinationMesh = null;
 let nextPopupTime = 0;
 
 let player = {
@@ -74,9 +73,8 @@ const GLIDE_GRAVITY = 0.22;      // 🛷 활강 중 하강 속도 배율
 let jumpHeld = false;
 const SLOW_DURATION = 3.0;
 const SLOW_USES = 2;
-let runEndless = false;          // 이번 판이 무한모드인지 (60초가 지나도 계속)
 let endlessAnnounced = false;    // 60초 '지각' 알림을 이미 띄웠는지
-let endlessNextBanner = 70;      // 다음 '지각 n초째' 알림 시각
+let endlessNextBanner = 70;      // 다음 10초 알림(시계 파동) 시각
 const SHIELD_INVINCIBLE = 1.0;
 let enemies = [];
 let enemySpawnTimer = 0;

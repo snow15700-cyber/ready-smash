@@ -87,44 +87,17 @@ function update(realDt) {
     if (gameState === 'LOBBY') { updateLobby(realDt); return; }
     if (gameState === 'COUNTDOWN') { if (intro) updateIntro(realDt); updateCountdown(realDt); return; }
     if (gameState === 'CRASH' && crash) { updateCrash(realDt); return; }
-    if (gameState === 'SUCCESS_ANIM') { updateArrive(realDt); return; }
 
     if (gameState !== 'PLAYING') return;
 
-    // 무한모드: 60초에 목적지 없이 '지각' 알림(시계 파동·late-fx.js)만 주고 계속 달림
-    const GOAL = tConfig.goalTime || 60;   // 일반 모드 끝(Infinity면 코스가 직접 끝냄)
-    if (runEndless && gameTime >= GOAL && !endlessAnnounced) {
+    // 60초(정각)에 '지각' 알림(시계 파동·late-fx.js)만 주고 계속 달림, 그 뒤 10초마다
+    if (gameTime >= 60 && !endlessAnnounced) {
         endlessAnnounced = true; endlessNextBanner = 70;
         showEndlessBanner(0);
     }
-    if (runEndless && endlessAnnounced && gameTime >= endlessNextBanner) {   // 70초, 80초, 90초 …
+    if (endlessAnnounced && gameTime >= endlessNextBanner) {
         showEndlessBanner(endlessNextBanner - 60);
         endlessNextBanner += 10;
-    }
-    // 60초 도달 시 도착 애니메이션 진입 (일반 모드)
-    if (gameTime >= GOAL && !runEndless) {
-        gameState = 'SUCCESS_ANIM';
-        hideRaceNotices();
-        petSay('win', true);
-        setClock(COURSE_INFO[selectedTheme].startH + 1, 0, 0, false);
-
-        // 남은 적 모두 제거
-        enemies.forEach(e => removeCar(e.meshGroup));
-        enemies = [];
-
-        // 조작 버튼 숨기기 + 효과 정리
-        document.getElementById('controls').classList.add('hidden');
-        player.slowTimer = 0; player.timeScale = 1.0; setGrayscale(false);
-        player.invincibleTimer = 0; player.meshGroup.visible = true;
-        player.isJumping = false; player.isGliding = false; player.glideLeft = 0;
-        player.meshGroup.position.y = 0; player.meshGroup.rotation.x = 0;
-        updateScreenFx();
-
-        // 테마에 맞는 목적지 생성
-        // [최적화] 시작할 때 미리 만들어둔 목적지를 앞으로 꺼내기만 함 (60초 순간 끊김 방지)
-        if (!destinationMesh) { destinationMesh = createDestination(selectedTheme); scene.add(destinationMesh); }
-        destinationMesh.position.set(0, 0, -250);
-        return;
     }
 
     // 잔소리 팝업 트리거

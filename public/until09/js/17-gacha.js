@@ -215,9 +215,11 @@ function previewLoop() {
 
 // 앱 시작 시 데이터 로드 및 로비 렌더링
 loadData();
-selectedTheme = nextDay(); defaultEndless(true); updateLobbyUI();   // 아직 도착 못 한 날부터 (03b-lock.js)
+if (!COURSE_KEYS.includes(userData.lastCourse) || courseLocked(userData.lastCourse)) userData.lastCourse = 'morning';
+selectedTheme = userData.lastCourse; updateLobbyUI(); LiveRank.load(selectedTheme);   // 지난번에 달리던 길 그대로
 applyTie();   // 이스터에그로 받은 김부장 넥타이 (착용 중이면)
 previewLoop();
+RoadCars.fill();
 if (!userData.nickname) openNickname(true); else flushPending();
 flushPlays();   // 지난번에 못 보낸 플레이 기록
 flushRuns();                      // 지난번에 못 보낸 판 끝 기록

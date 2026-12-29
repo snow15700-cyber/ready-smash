@@ -120,7 +120,7 @@ window.Account = (() => {
         const el = $('joinOffer'); if (!el) return;
         el.classList.toggle('hidden', !g || !api);
         if (!g || !api) { el.innerHTML = ''; return; }
-        el.innerHTML = `<span>가입하면 ${fmtTime(g.secs)} 기록이 명단에 남아요</span><button type="button">가입</button>`;
+        el.innerHTML = `<span>${g.secs >= 60 ? `가입하면 ${fmtTime(g.secs)} 기록이 순위에 남아요` : '가입하면 달린 만큼 코인을 받아요'}</span><button type="button">가입</button>`;
         el.querySelector('button').addEventListener('click', () => open('signup'));
         Result.layout();
     }
