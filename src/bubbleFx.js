@@ -77,6 +77,10 @@ function planWave(root, extra) {
   const jitter = () => { const x = Math.sin(++i * 12.9898) * 43758.5453; return (x - Math.floor(x) - 0.5) * 3; };
   for (const o of [...root.children, ...extra]) {
     if (o.isLight) continue;
+    if (o.userData.batch) { // 배경 장식 묶음(arena-batch.js): 원래 물건이 줄어드는 대로 따라오므로 원으로 자르기만 (불빛 번짐은 그대로)
+      if (!o.material.isShaderMaterial) { plan.push({ m: o, opts: { pivAttr: false }, copy: true }); bigMeshes.add(o); }
+      continue;
+    }
     if (o.userData.piv) { // 합친 메시: 셰이더가 물건마다
       plan.push({ m: o, opts: { pivAttr: true }, copy: false });
       for (const mm of [].concat(o.material)) pivMats.add(mm);

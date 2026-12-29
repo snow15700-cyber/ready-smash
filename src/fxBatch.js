@@ -37,7 +37,7 @@ void main() {
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-export function spriteBatch(tex, max, additive, parent) {
+export function spriteBatch(tex, max, additive, parent, opt = {}) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = QUAD.index.clone(); // 복사: 이 모양을 버려도 다른 묶음에 영향 없게
   g.setAttribute('position', QUAD.attributes.position.clone());
@@ -48,7 +48,7 @@ export function spriteBatch(tex, max, additive, parent) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.55, 0), 3);
   const m = new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: tex } }, vertexShader: VERT, fragmentShader: FRAG,
-    transparent: true, depthWrite: false, fog: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    transparent: true, depthWrite: false, fog: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, ...opt, // opt = fog·toneMapped·depthTest
   });
   const o = new THREE.Mesh(g, m);
   o.userData.fx = true;

@@ -64,7 +64,7 @@ function neonSign(root, tex, W, H, x, y, z, glowCol, { face = [0, 0], depth = 0.
   g.position.set(x, y, z);
   g.rotation.y = Math.atan2(face[0] - x, face[1] - z);
   g.traverse((o) => { o.userData.noFocus = true; });
-  g.userData.dyn = true; // 깜빡임(재질 색이 바뀜) — 합치지 않음
+  plate.userData.dyn = true; // 깜빡임(재질 색이 바뀜) — 합치지 않음 (뒤 상자는 합침)
   root.add(g);
   return { g, mat, base: 1 };
 }

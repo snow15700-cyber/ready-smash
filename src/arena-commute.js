@@ -243,7 +243,7 @@ export function buildCommute({ renderer, keepOut } = {}) {
   const own = new Map(); // 네온 불빛 재질은 광장 차와 같이 쓰는 것이라 복사해서 씀 (같이 쓰면 물결 셰이더가 두 번 입혀져 오류)
   const newCar = (lane, z) => {
     const type = CAR_TYPES[Math.floor(rnd() * CAR_TYPES.length)], mesh = makeCar(type, CAR_COLORS[Math.floor(rnd() * CAR_COLORS.length)]), dir = lane < 2 ? 1 : -1, { bw, bl } = CAR_SPECS[type];
-    mesh.traverse((o) => { o.castShadow = false; if (o.isMesh && o.material.transparent) { if (!own.has(o.material)) own.set(o.material, o.material.clone()); o.material = own.get(o.material); } if (o.material?.metalness === 0.35) { o.material.metalness = 0.05; o.material.roughness = 0.35; } }); // 비칠 것이 없는 쇠 느낌은 어둡기만 해서 칠 느낌으로
+    mesh.traverse((o) => { o.castShadow = false; if (o.isMesh && o.material.transparent) { if (!own.has(o.material)) own.set(o.material, o.material.clone()); o.material = own.get(o.material); o.renderOrder = -1; /* 차 밑 네온은 늘 차 그림자보다 먼저 (묶어 그려도 예전 색) */ } if (o.material?.metalness === 0.35) { o.material.metalness = 0.05; o.material.roughness = 0.35; } }); // 비칠 것이 없는 쇠 느낌은 어둡기만 해서 칠 느낌으로
     mesh.scale.setScalar(CAR_SCALE); mesh.rotation.y = dir > 0 ? Math.PI : 0; mesh.position.set(LANES[lane], ROAD.y, z);
     root.add(mesh);
     const c = { mesh, lane, dir, speed: 12 + rnd() * 5, bw: bw * CAR_SCALE, bl: bl * CAR_SCALE, spots: [] };
