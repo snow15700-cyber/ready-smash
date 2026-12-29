@@ -125,12 +125,12 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   } else if (hasSpin && (grade === 'perfect' || grade === 'good')) {
     kind = 'spin';
   }
-  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD·BAD면 랠리 단계·받은 공과 상관없이 늘 찬스볼(아웃 없음), 아직 찬스볼이 안 나오는 초반엔 느리고 높은 공
+  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD = 찬스볼, BAD = 네트에 걸리거나 나감. 랠리 단계·받은 공과 상관없이 늘 같음, 아직 찬스볼이 안 나오는 초반의 GOOD은 느리고 높은 공
   let pg = grade; // 공을 보낼 때 쓰는 등급
   if (L && !serve && grade === 'block') {
     const bq = blockGrade(dt, winFor(dt, tier));
-    kind = bq !== 'perfect' && rallyNow > CHANCE_RALLY ? 'chance' : null;
-    pg = kind ? 'bad' : 'block';
+    kind = bq === 'bad' ? 'out' : bq === 'good' && rallyNow > CHANCE_RALLY ? 'chance' : null;
+    pg = kind === 'chance' ? 'bad' : 'block';
   }
   if (feed === 'chance' || feed === 'smash') kind = serve ? kind : feed;
   const lb = L ? labShot(pg, kind === 'spin', power) : null;
@@ -141,7 +141,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const spPlan = serve ? planServe(from, side, grade, d, s, ax, sp) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, d, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
   // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
-  const po = kind === 'out' ? planOut(from, side, d, s, grade === 'block' || dt < 0) : null;
+  const po = kind === 'out' ? planOut(from, side, d, s, (grade === 'block' && !L) || dt < 0) : null;
   const v = spPlan ? spPlan.v : ps ? ps.v : po ? po.v : kind === 'fast' ? planShot(from, side, 'fast', d, s, false, speed, G, null, 0, 0) : planShot(from, side, pg, d, s, false, speed, lb?.g ?? G, null, ax, sp, lb ? lb.T ?? null : grade === 'perfect' ? SPIN_CFG.spinT : null);
   const sg = ps ? ps.g : !serve && lb?.g ? lb.g : null; // 🧪 스핀은 중력을 약하게 해서 느려도 낮게
   const sv = spPlan ? spPlan.sv : null;
@@ -324,7 +324,7 @@ export class Match {
         else if (feed && feed !== 'spin') spin = 0;
         spinScale = 1;
         power = Math.random() < 0.5 ? 0 : 1;
-        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.02, 0.055, 0.095][Math.floor(Math.random() * 5)]; // 블록도 가끔 어설프게
+        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.055][Math.floor(Math.random() * 3)]; // 블록도 가끔 어설프게(찬스볼). BAD는 아웃이라 안 냄
       }
       if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin);
     }
