@@ -56,7 +56,7 @@ export function startAI() {
     },
     send: {
       toss: (side, t, x, slot) => match.toss(side, t, x, slot),
-      swing: (side, t, dir, isSwing, slot, spin) => match.swing(side, t, dir, isSwing, slot, null, spin),
+      swing: (side, t, dir, isSwing, slot, spin, power) => match.swing(side, t, dir, isSwing, slot, null, spin, power),
     },
   }));
   setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev), fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic' }));
