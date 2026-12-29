@@ -78,10 +78,10 @@ function hideRaceNotices() {
 function showEndlessBanner(lateSec) {
     if (!lateSec) {
         playHorn();
-        // 뱃고동이 잘 들리게 배경음악을 1.2초 동안 절반으로 줄였다가 되돌림
+        // 네온 출근길만: 뱃고동이 잘 들리게 음악을 잠깐 절반으로. 나머지 길은 이때 곡이 터지므로 줄이지 않음
         const mk = currentMusic;
-        if (mk) { rampMusic((VOLUME[mk] || 0.55) * 0.5, 0.08); setTimeout(() => { if (currentMusic === mk && !musicEl.paused) rampMusic(VOLUME[mk] || 0.55, 0.4); }, 1200); }
-        setMusicRate(1.1);   // 배경음악 1.1배 빠르게 (결과 화면까지 유지, 다음 곡을 틀 때 원래대로)
+        if (mk && !AUDIO_FILE[mk]) { rampMusic((VOLUME[mk] || 0.55) * 0.5, 0.08); setTimeout(() => { if (currentMusic === mk && !musicEl.paused) rampMusic(VOLUME[mk] || 0.55, 0.4); }, 1200); }
+        setMusicRate(1);
         if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
     }
     LateFx.show(lateSec);
@@ -133,6 +133,7 @@ function gameLoop() {
     renderer.render(scene, camera);
     camera.position.x -= sx; camera.position.y -= sy;
     if (petBubbleUntil && performance.now() > petBubbleUntil) hidePetBubble();
+    if (gameState === 'PLAYING') syncMusicToClock(gameTime);
     tickMusicLoop();   // 코스 음악 끝부분 무음 건너뛰기
 
     animationId = requestAnimationFrame(gameLoop);
