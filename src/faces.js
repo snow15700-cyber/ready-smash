@@ -342,6 +342,10 @@ function at(px, py, r = R) {
   return new THREE.Vector3(Math.sin(ax) * Math.cos(ay) * r, Math.sin(ay) * r, -Math.cos(ax) * Math.cos(ay) * r);
 }
 
+// 다른 파일에서 얼굴 더하기 (games/kimch/look.js). glow: true = 어두워도 그림 색 그대로 빛남
+export const FACE_KIT = { circle, line, INK, EL, ER, MOUTH };
+export function addFace(id, def) { FACES[id] = def; }
+
 // 얼굴 만들기: { group, update(t, dt) | null, react(kind, n) | null }
 export function makeFace(id) {
   const def = FACES[id];
@@ -349,6 +353,7 @@ export function makeFace(id) {
   const maps = [];
   for (let f = 0; f < def.frames; f++) maps.push(canvas((g) => def.draw(g, f)));
   const mat = new THREE.MeshLambertMaterial({ map: maps[0], transparent: true, alphaTest: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  if (def.glow) { mat.emissive.set('#ffffff'); mat.emissiveMap = maps[0]; }
   // alphaTest: 캐릭터 반투명 설정(setOpacity)이 transparent를 꺼도 빈 곳은 계속 비어 보이게
   // 구 조각: phi 3π/2 = 앞(-z). 그림이 뒤집히지 않게 phi는 오른쪽(+x)에서 왼쪽으로
   const geo = new THREE.SphereGeometry(R, 48, 48, (3 * Math.PI) / 2 - SPAN / 2, SPAN, Math.PI / 2 - SPAN / 2, SPAN);

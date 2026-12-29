@@ -53,6 +53,7 @@ import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepBusy, prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave, waveArm } from './plazaBubble.js';
+import { openKim } from '../games/kimch/hook.js';
 
 
 export const PLAZA_MAX = 40;
@@ -123,7 +124,7 @@ let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 �
 const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 // 명단(presence)에는 잘 안 바뀌는 것만 (Supabase는 track을 자주 하면 채널을 끊는다, net.js TRACK_MIN)
 // kim: 김제빵 탁구대에서 혼자 하기 중 (③) — 다른 사람 화면에선 내 캐릭터 대신 '🔥 N명 도전 중'
-const inAI = () => game?.mode === 'ai';
+const inAI = () => game?.mode === 'ai' || !!game?.solo; // solo = 🍞 김제빵 챌린지
 const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: withCarry(myEquip()), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
 // 자주 바뀌는 것은 메시지로: 걷기·탁구대 자리·준비·경기 채널 코드·연승·선수 번호
 const myState = () => ({ k: 'st', id: myId, w: keys.outW(), seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
@@ -425,15 +426,21 @@ function goShop(s) {
 function onKim() {
   playUI('click');
   const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
-  // 혼자 하기 시작: 내 배경으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
-  // 🎒 누른 순간 경기 준비물 가방(matchPrep.js): 나·김제빵 꾸미기 입히기 + 셰이더·물결 준비를 걸어가는 동안 (가방을 껐으면 예전처럼 물결 준비만)
-  const players = [{ id: myId, side: 0, slot: 0, me: true }, { id: KIM_ID, side: 1, slot: 0 }];
-  if (prepStart({ players, looks: new Map([[myId, myEquip()], [KIM_ID, AI_LOOK]]), hostId: myId, mode: 'ai' })) prepHeavy();
-  else warmWave();
-  const go = () => { aiWaveStart(); startAI(); pz.aiT = true; };
-  if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); go(); return; }
-  walkTo(k, { then: go });
+  const open = () => openKim(kimHost); // 🍞 챌린지 / 랠리 연습 고르는 창 (games/kimch)
+  if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); open(); return; }
+  walkTo(k, { then: open });
 }
+// 혼자 하기 시작: 배경(연습 = 내 것, 챌린지 = 빵집)으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
+const kimHost = {
+  rally(inGame) { if (inGame) { startAI(); pz.aiLook = null; } else kimHost.go(startAI, null); }, // inGame = 챌린지 결과 창에서 바로
+  go(start, look) {
+    // 🎒 누른 순간 경기 준비물 가방(matchPrep.js): 나·김제빵 꾸미기 입히기 + 셰이더·물결 준비를 걸어가는 동안 (가방을 껐으면 예전처럼 물결 준비만)
+    const players = [{ id: myId, side: 0, slot: 0, me: true }, { id: KIM_ID, side: 1, slot: 0 }];
+    if (!look && prepStart({ players, looks: new Map([[myId, myEquip()], [KIM_ID, AI_LOOK]]), hostId: myId, mode: 'ai' })) prepHeavy();
+    else warmWave();
+    unseat(); aiWaveStart(); start(); pz.aiT = true; pz.aiLook = look;
+  },
+};
 
 // ───── 탁구대 (plaza.md 2장) ─────
 // 탁구대 t의 지금 모습: 모든 PC가 같은 명단으로 같은 결과를 낸다 (같은 칸 → 먼저 선 사람, 시각이 같으면 id 순)
@@ -866,7 +873,7 @@ export function plazaFrame(now) {
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
-  if (pz.aiT && !inAI()) { pz.aiT = false; if (shown) matchWaveOut('kim', myEquip()); }
+  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();

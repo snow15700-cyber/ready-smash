@@ -91,6 +91,7 @@ import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave, waveMoving } from './ui/plazaBubble.js';
+import { kc } from './games/kimch/hook.js';
 
 const lobbyDemo = createLobbyDemo();
 dressHooks.smashDemo = (look, cut) => lobbyDemo.smash(look, cut);
@@ -244,6 +245,7 @@ function loop() {
   let pt = pnow();
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);
+  kc.frame?.(now); // 🍞 김제빵 챌린지 (games/kimch/run.js — 김제빵 탁구대를 누른 뒤에만)
   plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
   const inPlaza = plazaFrame(now);
@@ -269,8 +271,10 @@ function loop() {
   if (game) {
     setQuiet(1);
     pt = pnow();
+    kc.before?.();
     if (!(intro && introFrame(now))) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
+      kc.cam?.(now); // 🍞 김제빵 챌린지 연출 카메라
       aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)
     }
     plap('경기 화면', pt);
@@ -291,7 +295,7 @@ function loop() {
   plap('옷 움직임', pt);
   // 🎒 빠른 매치가 잡혔으면(matchPrep.js) GO 뒤부터 그 경기 방장 것 — 방에 방장 정보가 오기 전에도 (예전엔 그사이 체육관을 지었다가 다시 지음)
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
-  const arenaLook = room ? room.hostM?.look || prepLook() : prepLook() || bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   pt = pnow();
   world.setArena(arenaOf(arenaLook));
   plap('배경 바꾸기·짓기', pt); pt = pnow();

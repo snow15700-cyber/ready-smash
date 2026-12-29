@@ -371,6 +371,13 @@ export async function aiRally(hits) {
   return r.coins || 0;
 }
 
+// 🍞 김제빵을 이겨라 (supabase/183, docs/dev/kimch.md 5장): act = me·start·win·lesson. 결과 { status, stage, lessons, got: { coins, title } }
+export async function kimchCall(act, n) {
+  const r = await call('pingpong_kimch', { p_token: token(), p_act: act, p_n: n });
+  if (r.status === 'ok' && r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  return r;
+}
+
 /* ───────── 📢 공지 + 🚨 상점 닫힘 (supabase/96_notice_shop_switch.sql) ───────── */
 // 누구나(손님도). { status: 'ok', notice: { text, level: 'info'|'warn', until } | null, shop_closed }
 export async function getNotice() {

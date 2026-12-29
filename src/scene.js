@@ -739,8 +739,10 @@ export function createWorld(canvas) {
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
+    baseFocus: 0, // 🍞 챌린지 9·10단계: 가게 불이 꺼진 만큼 늘 어둡게 (games/kimch/backroom.js). 탁구대는 밝은 채로
     setFocus(k, rally = k) {
       tableDim.value = Math.pow(1 - TABLE_DARK * rally, 2.2);
+      k = Math.max(k, world.baseFocus);
       if (Math.abs(k - focusK) < 0.003) return;
       focusK = k;
       const f = Math.pow(1 - FOCUS_DARK * k, 2.2); // 눈으로 보는 밝기 기준으로 줄이기

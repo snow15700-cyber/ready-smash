@@ -2382,6 +2382,21 @@ async function sqlCheck() {
     must(psql(DB, `select public.pingpong__item_lock('body_npc_late');`).trim() === 'ach', '159: 단골 옷을 관리자가 팔 수 있어요');
     psql(DB, `delete from public.pingpong_players where id = '${id8}';`);
   }
+  { // 183 🍞 김제빵을 이겨라: 손님 X · 순서대로 · 시작 안 하거나 너무 빠르면 X · 첫 통과만 코인 · 끝까지 = 890코인 + 칭호 (단계 코인은 brain.js와 같게)
+    const s = json(`public.pingpong_signup('점검제빵', '1234')`), t = `'${s.token}'`, id = psql(DB, `select id from public.pingpong_players where nick = '점검제빵';`).trim();
+    const k = (act, n) => json(`public.pingpong_kimch(${t}, '${act}', ${n})`), coins = () => +psql(DB, `select coins from public.pingpong_players where id = '${id}';`).trim(), c0 = coins();
+    const back = () => psql(DB, `update public.pingpong_kimch set started_at = started_at - interval '30 seconds' where player_id = '${id}';`);
+    const want = [...fs.readFileSync(path.join(ROOT, 'src/games/kimch/brain.js'), 'utf8').matchAll(/n: (\d+), rank:.*?coins: (\d+)/g)].map((m) => +m[2]);
+    must(want.length === 10 && json(`public.pingpong_kimch('', 'me', 0)`).status === 'no_session' && k('fly', 1).status === 'bad' && k('win', 11).status === 'bad' && k('lesson', 5).status === 'bad', '183: 이상한 부름을 받아요');
+    let shut = true; try { q(`select count(*) from public.pingpong_kimch;`); shut = false; } catch { /* 막힘 */ }
+    must(shut, '183: 브라우저가 표를 직접 읽어요');
+    must(k('start', 2).status === 'locked' && k('win', 1).status === 'not_started' && k('start', 1).status === 'ok' && k('win', 1).status === 'fast' && k('win', 2).status === 'locked', '183: 순서·시간 확인이 이상해요');
+    for (let n = 1; n <= 10; n++) { k('start', n); back(); const r = k('win', n); must(r.status === 'ok' && r.got.coins === want[n - 1] && r.stage === n && (n === 10) === (r.got.title === 'kim_door'), `183: ${n}단계 보상이 이상해요 ` + JSON.stringify(r.got)); }
+    k('start', 10); back(); const again = k('win', 10); must(again.status === 'ok' && again.got.coins === 0 && !again.got.title, '183: 다시 깨도 코인을 줘요');
+    for (let i = 1; i <= 4; i++) must(k('lesson', i).got.coins === 10 && k('lesson', i).got.coins === 0, '183: 수업 코인이 이상해요');
+    must(coins() - c0 === 890 && k('me', 0).lessons === 15 && json(`public.pingpong_set_title(${t}, 'kim_door')`).status === 'ok', '183: 다 더한 코인이나 칭호가 이상해요');
+    psql(DB, `delete from public.pingpong_players where id = '${id}';`);
+  }
   // 165 🎣 낚시 아이템 해금 → 구매: 조건 전엔 locked · 마릿수(잡동사니 빼고)·Perfect 연속(등급마다 자름)·업적·3막 귀항 · 뽑기에 안 나옴
   {
     const S = json(`public.pingpong_signup('점검낚시템', '1234')`), t = `'${S.token}'`;
@@ -2971,6 +2986,7 @@ async function browserChecks() {
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
       await b.evaluate(() => window.__smash.plaza.kim());
+      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win .kc-acts button')].find((e) => e.textContent === '랠리 연습'); x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
       await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, JOIN, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
       await waitFor(a, (id) => window.__smash.plaza.kimN === 1 && !window.__smash.plaza.view.figs.has(id) && window.__smash.plaza.view.kimN === 1, bId, 15000, "상대 화면: 도전자는 안 보이고 '🔥 1명 도전 중'");
       await b.evaluate(() => document.querySelector('#exit').click());

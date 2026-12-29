@@ -21,6 +21,7 @@ with expected(name) as (
     'pingpong_cat_list', 'pingpong_cat_pet', 'pingpong_cat_wear', 'pingpong_change_pin', 'pingpong_chat_me', 
     'pingpong_npc_me', 'pingpong_npc_meet', 'pingpong_npc_take', 'pingpong_npc_claim', 'pingpong_npc_did', 'pingpong_npc_party',  -- 159·163·164 🧭 숨은 단골들
     'pingpong_museum_counts',  -- 167 🏛️ 역사관 숫자
+    'pingpong_kimch',  -- 183 🍞 김제빵을 이겨라
     'pingpong_carup_me', 'pingpong_carup_enhance', 'pingpong_carup_buy_ticket', 'pingpong_carup_top3', 'pingpong_carup_gift',  -- 155·173 🚗 자동차 강화
     'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_fame_join', 
     'pingpong_commute_fame_rename', 'pingpong_commute_finish', 'pingpong_commute_gacha', 'pingpong_commute_linked', 'pingpong_commute_me', 

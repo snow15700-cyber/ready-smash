@@ -73,8 +73,9 @@ export const SERVE_CD = 3;
 // 한 번의 타격 결과 계산. 방장과 상대 PC가 같은 입력이면 똑같은 결과가 나온다 (상대 PC의 예측용)
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
 // fx: 친 사람의 스매시 연출 id (멈춤 시간 구간이 연출마다 조금 다름, SMASH_PAUSE)
+// chanceFrom: 이 랠리 수를 넘으면 BAD = 찬스볼 (김제빵 챌린지 수업만 더 작게, docs/dev/kimch.md)
 // spin: -1 왼쪽으로 · 1 오른쪽으로 휨 · 0 직선, power: 0 톡 · 1 팡! · 0.5 그 밖 (stroke.js readFive)
-export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null, spin = 0, power = 0.5 }) {
+export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null, spin = 0, power = 0.5, chanceFrom = CHANCE_RALLY }) {
   const from = ballPos(segs, t);
   const d = dir > 0.3 ? 1 : dir < -0.3 ? -1 : 0;
   const block = grade === 'block', clean = grade === 'perfect' || grade === 'good';
@@ -90,7 +91,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     const q = block ? blockGrade(dt, winFor(dt, rallyTier(mode, rally))) : grade;
     if (incoming === 'smash' && q === 'bad') kind = 'out';
     else if (incoming === 'chance' && grade === 'perfect') kind = 'smash';
-    else if ((q === 'bad' || (block && q === 'good')) && rallyNow > CHANCE_RALLY) kind = 'chance';
+    else if ((q === 'bad' || (block && q === 'good')) && rallyNow > chanceFrom) kind = 'chance';
   }
   if (!kind && sp) kind = 'spin';
   const pg = block && kind === 'chance' ? 'bad' : grade; // 공을 보낼 때 쓰는 등급
@@ -171,8 +172,13 @@ export class Match {
   // isRemote(side, slot): 네트워크 너머에 있는 선수인지 (입력이 늦게 도착하므로 판정 대기 시간을 늘림)
   // lagOf(side, slot): 그 선수 PC까지 방장 소식이 가는 데 걸리는 시간(초, 편도). 이 PC 선수는 0
   // bots: 김제빵이 대신 치는 자리 [{side, slot}] (광장 2대2에 3명일 때 김제빵 부르기, docs/dev/plaza.md 4장). 방장 PC가 AI로 친다
+  // brain(ball): 김제빵이 이번 공을 어떻게 칠지 정하는 함수 — 챌린지 단계마다 다름(games/kimch/brain.js). 없으면 연습 상대 aiPlan. ball = { serve, incoming, rally, last(내가 친 공), score }
+  //   계획에 miss: true면 못 받고 놓침 · as: 'chance'면 찬스볼을 받은 것처럼 침(수업에서 스매시를 보여 줄 때)
   // fxOf(side, slot): 그 선수의 스매시 연출 키 (smashLook.js smashLookId — 멈춤 시간이 연출마다 조금 다름)
-  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic' }) {
+  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic', brain = null, chanceFrom = CHANCE_RALLY }) {
+    this.brain = brain;
+    this.chanceFrom = chanceFrom;
+    this.last = null; // 마지막으로 친 공 (brain이 봄)
     this.isRemote = isRemote;
     this.fxOf = fxOf;
     this.bots = new Set(bots.map((b) => `${b.side}:${b.slot || 0}`));
@@ -213,7 +219,7 @@ export class Match {
     const bot = this.isBot(who.side, who.slot);
     if (bot) this.pending = { t: now + 1.3, fn: (n) => this.toss(who.side, n, (Math.random() - 0.5) * 0.4, who.slot) };
     // ⏱️ 사람이 서브할 차례면 SERVE_AUTO초 뒤 자동 서브 (혼자 하기는 기다리는 사람이 없어서 안 함)
-    this.autoAt = this.mode === 'ai' || bot ? null : again && this.autoAt ? Math.max(this.autoAt, now + SERVE_CD) : now + SERVE_AUTO;
+    this.autoAt = this.mode === 'ai' || this.brain || bot ? null : again && this.autoAt ? Math.max(this.autoAt, now + SERVE_CD) : now + SERVE_AUTO;
     this.segs = null;
     this.expect = null;
     this.rally = 0;
@@ -233,7 +239,7 @@ export class Match {
     this.phase = 'toss';
     this.segs = segs;
     this.expect = { ...ideal, slot, whiffed: false };
-    if (this.isBot(side, slot)) { const pl = aiPlan(null); this.expect.ai = { ...pl, grade: pl.grade === 'perfect' ? 'perfect' : 'good' }; } // 김제빵 서브는 늘 들어감
+    if (this.isBot(side, slot)) { const pl = this.brain ? this.brain({ serve: true, incoming: null, rally: 0, last: null, score: this.score }) : aiPlan(null); this.expect.ai = { ...pl, grade: pl.grade === 'perfect' ? 'perfect' : 'good' }; } // 김제빵 서브는 늘 들어감
     // ⏱️ 자동 서브: 가운데로 GOOD, 늘 들어감. 사람이 이 공을 치는 건 받지 않음 (화면마다 결과가 달라지지 않게)
     if (auto) this.expect.ai = { grade: 'good', dt: 0, dir: 0, auto: true };
     this.emit({ type: 'toss', side, slot, t, x, ...(auto ? { auto: true } : null) });
@@ -271,8 +277,10 @@ export class Match {
     if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin); // 스핀은 왼쪽·오른쪽 둘뿐, 그쪽 코스로
     const shot = computeShot({
       mode: this.mode, seed: this.seed, shotIdx: this.shotIdx, rally: this.rally,
-      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), score: this.score, spin, power,
+      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: (this.expect?.side === side && this.expect.ai?.as) || this.incoming, dt, fx: this.fxOf(side, slot), score: this.score, spin, power, chanceFrom: this.chanceFrom,
     });
+    this.last = { side, grade, dt, kind: shot.kind, hard: !!shot.hard, dir, prevDir: this.last?.side === 1 - side ? this.lastDir?.[side] ?? 0 : 0, power };
+    (this.lastDir ||= [0, 0])[side] = dir;
     this.incoming = shot.kind === 'out' ? null : shot.kind;
     this.shotIdx++;
     this.segs = shot.segs;
@@ -282,7 +290,9 @@ export class Match {
     const nextSlot = this.order[this.turn].slot;
     this.expect = shot.next ? { ...shot.next, slot: nextSlot, whiffed: false } : null;
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
-    if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming, this.rally, this.mode);
+    if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = this.brain
+      ? this.brain({ serve: false, incoming: this.incoming, rally: this.rally, last: this.last, score: this.score })
+      : aiPlan(this.incoming, this.rally, this.mode);
     this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, ...(shot.ax ? { ax: shot.ax } : null), ...(shot.serveAx ? { serveAx: shot.serveAx } : null), ...(shot.spin ? { spin: shot.spin } : null), fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(shot.hard ? { hard: true } : null), ...(auto ? { auto: true } : null) });
     if (!shot.next) {
       // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
@@ -359,8 +369,10 @@ export class Match {
     }
     const ex = this.expect;
     if (!ex) return;
-    // AI가 받아침 (항상 받아냄)
-    if (ex.ai && now >= ex.t + ex.ai.dt) {
+    // 챌린지 김제빵이 놓침: 헛스윙만 하고, 아래 '놓침' 처리로
+    if (ex.ai?.miss && !ex.whiffed && now >= ex.t + 0.06) { ex.whiffed = true; this.emit({ type: 'whiff', side: ex.side, slot: ex.slot, t: now }); }
+    // AI가 받아침 (brain이 없으면 항상 받아냄)
+    if (ex.ai && !ex.ai.miss && now >= ex.t + ex.ai.dt) {
       this.hit(ex.side, ex.t + ex.ai.dt, ex.ai.grade, ex.ai.dir, 0, ex.slot || 0, ex.ai.dt, !!ex.ai.auto, ex.ai.spin || 0, ex.ai.power);
       return;
     }
