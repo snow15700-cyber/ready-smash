@@ -29,8 +29,8 @@ export const NPCS = [
       ['김제빵과 랠리 합쳐 100번', 100, '번', '잔치 전에 몸부터 풀어야죠. 랠리 합쳐서 백 번만!', '반죽보다 손이 먼저 풀렸네요.'],
       ['랠리 합쳐 500번', 500, '번', '오븐이 달궈질 때까지 오백 번 더 쳐 볼까요?', '빵이 다 구워졌는데 몰랐어요. 재밌어서.'],
       ['한 랠리에 60번', 60, '번', '이번엔 끊기면 안 돼요. 한 번에 예순 번.', '와, 숨도 안 쉬고 봤어요. 이 모자는 이제 당신 거예요.'],
-      ['랠리 합쳐 2,000번', 2000, '번', '잔칫날 빵 이천 개를 구워요. 공도 이천 번, 어때요?', '이천 번! 팔은 괜찮아요? 저는 안 괜찮아요.'],
-      ['한 랠리에 150번', 150, '번', '저도 전력으로 갑니다. 한 번에 백오십 번.', '졌어요. 아니, 이겼나? 아무튼 명장은 당신이에요.'],
+      ['랠리 합쳐 1,000번', 1000, '번', '잔칫날 빵 천 개를 구워요. 공도 천 번, 어때요?', '천 번! 팔은 괜찮아요? 저는 안 괜찮아요.'],
+      ['한 랠리에 200번', 200, '번', '저도 전력으로 갑니다. 한 번에 이백 번.', '졌어요. 아니, 이겼나? 아무튼 명장은 당신이에요.'],
     ],
   },
   {
@@ -55,8 +55,8 @@ export const NPCS = [
       ['출근길 60초 버티기', 60, '초', '출근길 딱 1분만요. 저는 1분 더 잘게요.', '벌써요? 저는 아직 양말도 못 신었는데.'],
       ['09시 합쳐 10분 달리기', 10, '분', '합쳐서 10분만 달려 주세요. 근무 시간으로 칠게요.', '제 출근 기록이 이렇게 깨끗한 건 처음이에요.'],
       ['퇴근길이나 여행길 60초', 60, '초', '이번엔 집에 가는 길이요. 그건 제가 더 간절해요.', '퇴근의 신이시네요. 안대는 졸업 선물이에요.'],
-      ['09시 합쳐 40분 달리기', 40, '분', '밀린 근무가 40분이래요. 나눠서 하셔도 돼요.', '부장님이 저보고 요즘 성실하대요. 찔리네요.'],
-      ['네온 출근길 노래 한 바퀴', 164, '초', '야근의 끝, 네온 출근길. 노래가 한 바퀴 돌 때까지만요.', '저 내일부터 일찍 일어날게요. 아마도. 옷은 가지세요.'],
+      ['09시 합쳐 20분 달리기', 20, '분', '밀린 근무가 20분이래요. 나눠서 하셔도 돼요.', '부장님이 저보고 요즘 성실하대요. 찔리네요.'],
+      ['네온 출근길 노래 두 바퀴', 306, '초', '야근의 끝, 네온 출근길. 노래가 두 바퀴 돌 때까지만요.', '저 내일부터 일찍 일어날게요. 아마도. 옷은 가지세요.', '한 판에 5분 6초쯤 버티면 돼요'],
     ],
   },
   {
@@ -81,7 +81,7 @@ export const NPCS = [
       ['얼음 클럽에서 1분 춤추기', 60, '초', '일단 1분만 같이 춤춰요. 둘이면 덜 수상하잖아요.', '아무도 몰라요! 우리 완벽해요!'],
       ['퍽 10골', 10, '골', '펭귄들이 저보고 하키 할 줄 아냐고 물어봐요. 열 골만 대신.', '저 이제 에이스로 소문났어요. 큰일 났다.', '얼음 호수에서 몸으로 부딪쳐 골대에 넣어요'],
       ['노래 한 곡 끝까지 춤추기', 1, '곡', '한 곡을 처음부터 끝까지. 중간에 멈추면 들켜요.', '두건 하나 더 있어요. 써요. 이제 우리 둘 다 펭귄이에요.', '새 노래가 시작될 때부터 춤추고 있어야 해요'],
-      ['퍽 합쳐 80골', 80, '골', '결승전이래요. 여든 골이면 전설의 펭귄이 된대요.', '진짜 펭귄이 사인해 달래요. 발 도장으로요.'],
+      ['기차놀이로 3명 기차 만들기', 3, '명', '펭귄은 원래 줄지어 다닌대요. 셋이서 기차 한 번만 만들어 줘요.', '진짜 펭귄들이 줄 서는 법을 배우러 왔어요. 저한테요.', '얼음 호수에서 친구 뒤에 붙어요. 나까지 세 명이면 돼요'],
       ['1분 안에 퍽 4골', 4, '골', '대장 펭귄이 시험을 낸대요. 1분 안에 네 골!', '대장이 처음부터 알고 있었대요. 지퍼 때문에. 이 옷은 당신 거예요.'],
     ],
   },
@@ -114,13 +114,13 @@ export const NPCS = [
 ];
 // 지금 게임에 나와 있는 사람 (서버 pingpong__npc_open과 같게 — 단계마다 늘어남)
 export const OPEN = ['baker', 'late', 'angler', 'butler', 'penguin', 'snowkid', 'star'];
-// 진행 세기 (서버 161·163 pingpong__npc_rally·pingpong__npc_eval·pingpong__npc_fed와 같은 규칙 — 로컬 가짜 서버가 씀)
-export const NEON_LAP = 163.4; // 네온 노래 한 바퀴(초)
+// 진행 세기 (서버 161·163·186 pingpong__npc_rally·pingpong__npc_eval·pingpong__npc_fed와 같은 규칙 — 로컬 가짜 서버가 씀)
+// 네온 노래 두 바퀴 = 306초: 첫 바퀴 163.4 + 둘째 바퀴(1.1배) 142.6 — 지각 대리 ⑤ 목표 (서버 186)
 export const goalOf = (id, step) => NPC[id]?.quests[step]?.[1] ?? null;
 export const rallyCount = (step, n, hits) => Math.min(goalOf('baker', step), step === 2 || step === 4 ? Math.max(n, hits) : n + hits); // ①②④ 합 · ③⑤ 한 랠리
 export function runCount(step, n, runs) { // runs = 부탁을 받은 뒤 시작해서 끝낸 09시 판 [{ course, secs }]
   const best = (...cs) => Math.max(0, ...runs.filter((r) => cs.includes(r.course)).map((r) => r.secs)), sum = runs.reduce((t, r) => t + r.secs, 0);
-  const v = step === 0 ? best('morning') : step === 2 ? best('evening', 'night') : step === 4 ? (best('gaiden') >= NEON_LAP ? 164 : best('gaiden')) : Math.round(sum * 10) / 600;
+  const v = step === 0 ? best('morning') : step === 2 ? best('evening', 'night') : step === 4 ? best('gaiden') : Math.round(sum * 10) / 600;
   return Math.max(n, Math.min(goalOf('late', step), Math.floor(v)));
 }
 export const BIG = 88, HUGE = 110, HUGE_ALT = 12, PAL_PTS = 50; // 월척·대물(fishing/rules.js SIZE_TIERS) · 대물 대신 월척 몇 마리 · 단짝 ♥5(cats/rules.js)
@@ -132,8 +132,8 @@ export function fishCount(step, n, fish) { // fish = 부탁을 받은 뒤 잡은
 // cats = [{ pts, touch(마지막으로 쓰다듬은 때) }] · at = 부탁을 받은 때. ②③④ 밥은 줄 때마다 하나씩 더함
 export const catCount = (step, n, cats, at) => Math.max(n, Math.min(goalOf('butler', step), step === 0 ? cats.filter((c) => c.touch >= at).length : step === 4 ? cats.filter((c) => c.pts >= PAL_PTS).length : n));
 // 🏔️ 마을 셋(163): 화면이 '했다'고 알리면 서버가 센다. DID = 단계마다 받는 소식 · GAP = 하나에 걸리는 최소 시간(초) — 서버 pingpong_npc_did와 같게
-export const DID = { penguin: ['dance', 'goal', 'song', 'goal', 'rush'], snowkid: ['sled', 'snowman', 'push', 'snowman', 'push'], star: ['piece', 'riddle', 'piece', 'riddle', null] };
-export const GAP = { dance: 1, goal: 3, song: 100, rush: 3, sled: 8, snowman: 25, push: 8, piece: 2, riddle: 3 };
+export const DID = { penguin: ['dance', 'goal', 'song', 'train', 'rush'], snowkid: ['sled', 'snowman', 'push', 'snowman', 'push'], star: ['piece', 'riddle', 'piece', 'riddle', null] };
+export const GAP = { dance: 1, goal: 3, song: 100, train: 3, rush: 3, sled: 8, snowman: 25, push: 8, piece: 2, riddle: 3 };
 export const DID_OF = Object.fromEntries(Object.entries(DID).flatMap(([id, L]) => L.filter(Boolean).map((k) => [k, id])));
 export const PIECES_N = 36; // 별 조각 수 (starData.js)
 // r = { step, n, at(받은 때 ms), did(마지막 소식), got: [번호] } 를 고치고 → { status, took } (서버와 같은 규칙)
@@ -144,7 +144,7 @@ export function didCount(id, r, kind, v, now) {
   if (fresh) r.got = [];
   let took = 1;
   if (kind === 'push' && v !== 1) { if (v !== 0) return { status: 'bad' }; if (r.step === 4) r.n = 0; return { status: 'ok', took: 0 }; } // 빗나감: 연속이면 처음부터
-  if (kind === 'rush') { if (!(v >= 1 && v <= g)) return { status: 'bad' }; const s = (now - r.at) / 1000; if (s < v * gap) return late(v * gap - s); r.n = Math.max(r.n, v); took = v; }
+  if (kind === 'rush' || kind === 'train') { if (!(v >= 1 && v <= g)) return { status: 'bad' }; const s = (now - r.at) / 1000; if (s < v * gap) return late(v * gap - s); r.n = Math.max(r.n, v); took = v; }
   else if (kind === 'piece' || kind === 'riddle') { if (!(v >= 0 && v < (kind === 'piece' ? PIECES_N : g))) return { status: 'bad' }; if (r.got.includes(v)) return { status: 'ok', took: 1 }; if (since < gap) return late(gap - since); r.got.push(v); r.n = Math.min(g, r.got.length); }
   else { if (!(v >= 1 && v <= 60) || ((kind === 'push' || kind === 'song') && v !== 1)) return { status: 'bad' }; if (since < gap) return late(gap - since); took = Math.min(v, Math.floor(since / gap)); r.n = Math.min(g, r.n + took); }
   r.did = now; return { status: 'ok', took };

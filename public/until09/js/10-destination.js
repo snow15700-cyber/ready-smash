@@ -303,8 +303,6 @@ function showPopup() {
     const q = nextQuote(selectedTheme);
     const qKey = selectedTheme + ':' + QUOTES[selectedTheme].indexOf(q);
     if (!userData.stats.quotes.includes(qKey)) userData.stats.quotes.push(qKey);
-    Drive.nag(CHAR_INFO[selectedTheme].name, q);   // 시계 아래 한 줄 → 4초 뒤 부재중 전화 하나 늘어남
-    const qIdx = QUOTES[selectedTheme].indexOf(q);
-    setTimeout(() => { if (gameState === 'PLAYING') petSay('nag', true, qIdx); }, 1300);   // 잔소리에 맞춰 대답 (떠 있던 다른 대사는 덮어씀)
+    Drive.nag(CHAR_INFO[selectedTheme].name, q, petReply(QUOTES[selectedTheme].indexOf(q)));   // 시계 아래 한 줄: 잔소리 → 그 자리에서 반려동물이 대답
 }
 

@@ -6,7 +6,7 @@
    보기만 하는 것(판정·속도에 영향 없음). Drive.tick()은 gameLoop가 매 프레임 부름 */
 const Drive = (function () {
     const line = document.getElementById('hudLine');
-    let missed = 0, said = [], who = '', until = 0, shown = '', wait = null, beat = false;
+    let missed = 0, said = [], who = '', until = 0, shown = '', wait = null, reply = '', beat = false;
     const name = () => `${esc(who)} (${missed})`;
     function put(html, pop) {
         if (html === shown) return;
@@ -50,7 +50,8 @@ const Drive = (function () {
         const t = Math.floor(gameTime * 10) / 10;
         setText('hudSecs', t.toFixed(1) + '초'); setText('hudRank', LiveRank.text(selectedTheme, t));
         if (until && performance.now() > until) until = 0;
-        if (wait && !until && !near()) { const w = wait; wait = null; show(w, 2500); }
+        if (!until && reply && !wait && !near()) { show(reply, rival() ? 2000 : 2600); reply = ''; }   // 반려동물이 이어받아 대답
+        if (wait && !until && !near()) { const w = wait; wait = null; show(w, reply ? 1900 : 2500); }
         const r = rival();
         if (r && !beat && gameTime > r.t) { beat = true; playBeep(true); show(`<b>${esc(r.by)}님을 넘었어요</b>`, 1600); }
         if (!until) idle();
@@ -63,10 +64,10 @@ const Drive = (function () {
 
     return {
         tick,
-        nag(n, text) {
-            who = n; missed++; said.push(text);
+        nag(n, text, answer) {
+            who = n; missed++; said.push(text); reply = answer || '';
             const html = `<b>${name()}</b> ${esc(text)}`;
-            if (near()) wait = html; else show(html, rival() ? 2500 : 4000);
+            if (near()) wait = html; else show(html, reply ? 1900 : rival() ? 2500 : 4000);
         },
         say(n, text) { show(`<b>${esc(n)}</b> ${esc(text)}`, 2600); },
         nags: () => said.slice(),   // 이번 판에 온 재촉 (결과 문자에서 다시 봄)

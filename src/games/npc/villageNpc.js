@@ -7,7 +7,7 @@ import { nowPlaying, beatAt } from '../village/clubDance.js';
 import { WALKERS, canStand, planOf, walkAt } from '../village/clubWalk.js';
 import { SHOPS, walkY } from '../village/map.js';
 import { slopeAt } from '../village/sledRide.js';
-import { npcDid, wants } from './did.js';
+import { npcDid, waiting, wants } from './did.js';
 import { npcDoneToast } from './done.js';
 import { createNpc } from './people.js';
 import { createStars } from './stars.js';
@@ -22,7 +22,7 @@ export const VSPOT = {
 };
 const wrap = (a) => atan2(sin(a), cos(a));
 
-// o = { scene, st(내 자리), rules(걷기), party(), free() → 말을 걸 수 있는 때인가, onTalk(on), camera }
+// o = { scene, st(내 자리), rules(걷기), party(), crew() → 🚂 내 기차가 몇 명인가, free() → 말을 걸 수 있는 때인가, onTalk(on), camera }
 export function createVillageNpc(o) {
   const people = {}, stars = createStars(o.scene, 'village', walkY, (k, a, b) => (k === 'sled' ? slopeAt(a, b) : SHOPS[k]?.front)), P = VSPOT;
   const shadeG = new THREE.CircleGeometry(0.34, 16).rotateX(-PI / 2), shadeM = new THREE.MeshBasicMaterial({ color: 0x24406e, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -61,6 +61,8 @@ export function createVillageNpc(o) {
     if (!full && on && sec < 6) { full = id; hud.toast(`새 노래 ‘${song.name}’. 끝날 때까지 춤추면 돼요`, 3000); }
     else if (!full && on && told !== id) { told = id; hud.toast(`다음 노래부터 세요. ${Math.max(1, Math.ceil(song.len - sec))}초 뒤에 시작해요`, 3000); }
   }
+  // 🚂 기차 부탁: 내가 낀 기차가 지금까지보다 길어지면 알림 (나까지 셈, 맨 앞이든 뒤든)
+  function crew() { const M = wants('train'); if (!M) return; const v = min(M.goal, o.crew?.() || 1); if (v > 1 && v > M.n && !waiting('train', v)) npcDid('train', v); }
   let goals = []; // 🏒 최근 1분 안에 내가 넣은 때
 
   return {
@@ -83,7 +85,7 @@ export function createVillageNpc(o) {
         u.n.root.position.set(q[0], y + 0.02, q[1]); u.n.root.rotation.y = u.yaw; u.shade.position.set(q[0], y + 0.035, q[1]); u.n.tick(t, dt, talking && !['doing', 'end'].includes(now.stage));
         if (!T.busy() && o.free() && d < P[id].r) near = id;
       }
-      dance(); stars.tick(t, dt, [o.st.x, o.st.z], !off && o.free() && !T.busy());
+      dance(); crew(); stars.tick(t, dt, [o.st.x, o.st.z], !off && o.free() && !T.busy());
       if (now) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
     },
     // 평소 카메라가 정해진 뒤에 부름 → 말하는 동안 그 사람 앞으로 (0.5초)

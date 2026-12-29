@@ -5,7 +5,7 @@ import { DID, DID_OF, NPC } from './data.js';
 import { npcDoneToast } from './done.js';
 
 const SUM = new Set(['dance', 'goal', 'sled', 'snowman']); // 합쳐 보내도 되는 것
-const SHOW = { goal: '골', sled: '눈썰매', snowman: '눈사람', push: '완벽한 출발', rush: '1분 안에 넣은 골', piece: '별 조각', riddle: '수수께끼' }; // 알림 글 (춤은 다 했을 때만)
+const SHOW = { goal: '골', sled: '눈썰매', snowman: '눈사람', push: '완벽한 출발', train: '기차', rush: '1분 안에 넣은 골', piece: '별 조각', riddle: '수수께끼' }; // 알림 글 (춤은 다 했을 때만)
 const Q = []; let busy = false, timer = 0;
 // 지금 이 소식을 기다리는 부탁이 있나 → 그 사람 진행 | null
 export function wants(kind) { const id = DID_OF[kind], m = account.loggedIn && account.npc?.[id]; return m && m.on && m.step < 5 && m.n < m.goal && DID[id][m.step] === kind ? m : null; }
