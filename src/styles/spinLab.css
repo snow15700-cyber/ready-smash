@@ -25,6 +25,7 @@
 
 /* (!important = 조용한 화면 판정 글자 크기 quietMatch.css를 이김) 판정 글자: 상대 얼굴 위쪽에 한 단어 + 작은 타이밍 안내 */
 #judge.lab { top: 11%; text-align: center; line-height: 1.1; }
+#scoreboard:not(:empty) ~ #judge.lab { top: max(22%, 170px); } /* 1대1: 점수판 바로 아래, 상대 머리 위 */
 #judge.lab:is(.perfect, .good, .bad, .block) { font-size: 60px !important; }
 #judge.lab.soft:is(.perfect, .good) { font-size: 44px !important; }
 #judge.lab.hard:is(.perfect, .good) { font-size: 76px !important; }

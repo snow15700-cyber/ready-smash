@@ -48,6 +48,10 @@ export function saveLab() {
 }
 export function resetLab() { Object.assign(lab, FLAGS, LAB_DEF, { feed: null }); saveLab(); speeds = {}; saveSpeeds(); }
 
+// 🏓 1대1: 방장이 LAB_ENV면 새 규칙으로 열고 'go'에 실어 알린다(room.js) → 두 화면이 늘 같은 규칙. 조절판 값은 안 쓰고 정해진 값(LAB_FIX)만
+export const roomLab = (mode) => LAB_ENV && mode === '1v1';
+export const LAB_FIX = { ...FLAGS, on: true, ...LAB_DEF, feed: null };
+export const labCfg = (mode) => (mode === 'ai' ? lab : LAB_FIX);
 export const labOn = (mode) => LAB_ENV && mode === 'ai' && lab.on;
 // 처음 값과 다르게 치는 중인가 → 그 랠리는 최고 기록·코인을 남기지 않는다
 export const labCustom = () => lab.on && (!!lab.feed || Object.keys(LAB_DEF).some((k) => !LOOKS.includes(k) && Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
@@ -81,11 +85,11 @@ export const LAB_MAX_X = 1.6;
 const HALF_G = 8; // g = 8 × 떠오르는 높이 ÷ 시간² → 느려져도 같은 높이로 낮게
 
 // 이번 공의 빠르기·스핀 (power 0 = 약하게 ~ 1 = 세게, 0.5 = 보통)
-export function labShot(grade, isSpin, power) {
+export function labShot(grade, isSpin, power, c = lab) {
   const w = Math.max(0, Math.min(1, power)) * 2 - 1; // -1 ~ 1
-  if (!isSpin) return { speed: grade === 'perfect' || grade === 'good' ? 1 + lab.fastPow * w : 1 };
-  const T = lab.spinT + (grade === 'good' ? 0.06 : 0);
-  return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend };
+  if (!isSpin) return { speed: grade === 'perfect' || grade === 'good' ? 1 + c.fastPow * w : 1 };
+  const T = c.spinT + (grade === 'good' ? 0.06 : 0);
+  return { speed: 1, T, g: (HALF_G * c.spinH) / (T * T), bend: c.bend };
 }
 
 // 블록의 판정 (12/29 사용자 확정): 스윙과 같은 타이밍 범위. perfect = 느리고 높은 공 · good·bad = 상대 찬스볼, 스매시를 bad로 막으면 네트·아웃(스윙 BAD와 같음)
@@ -140,7 +144,7 @@ export function strokeSpeed(pts, win = 0.05) {
 // dir·spin은 공이 가는 쪽. lab.flip이면 9시·3시는 민 쪽의 반대
 // touch = 휴대폰: 떼기 직전 TOUCH.win초만 재고(그어 놓고 기다리면 약한 공), 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
 const TOUCH = { win: 0.15, px: 800, k: 2.4 };
-export function readFive(all, t, height, touch = false) {
+export function readFive(all, t, height, touch = false, c = lab) {
   const st = findStroke(all, t, 18, touch ? 1 : undefined);
   if (!st) return { dir: 0, up: false, spin: 0, power: 0.5 };
   const dx = st[st.length - 1].x - st[0].x, dy = st[st.length - 1].y - st[0].y;
@@ -148,8 +152,8 @@ export function readFive(all, t, height, touch = false) {
   if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
   const side = Math.sign(dx);
   const vel = touch ? (strokeSpeed(st.filter((q) => q.t >= t - TOUCH.win)) / TOUCH.px) * TOUCH.k : strokeSpeed(st) / height;
-  const L = Math.hypot(dx, dy), isSpin = ang >= lab.spinAng;
+  const L = Math.hypot(dx, dy), isSpin = ang >= c.spinAng;
   const at = mySpeed(touch).at, power = isSpin ? 0.5 : vel >= at ? 1 : 0; // at = 이번에 견준 기준(화면 표시용). 스핀은 빠르기와 상관없음
-  const to = isSpin && lab.flip ? -side : side;
+  const to = isSpin && c.flip ? -side : side;
   return { dir: ang >= 17 ? to : 0, up: true, spin: isSpin ? to : 0, power, vel, at, touch, mx: dx / L, my: -dy / L };
 }
