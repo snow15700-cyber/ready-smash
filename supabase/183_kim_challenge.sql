@@ -1,7 +1,7 @@
 -- 183 🍞 김제빵을 이겨라 챌린지 (docs/dev/kimch.md 5장)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 앞 번호와 겹치는 함수 없음.
---  · 수업 4개(들으면 10코인씩) · 5점 내기 10단계(처음 통과할 때만 30·30·50·50·70·70·100·100·150·200) · 10단계 = 칭호 '뒷문을 연 자'
---  · 경기는 브라우저 혼자 하므로 서버는 순서(앞 단계를 깼는지)·시작한 단계·걸린 시간만 확인. 한 사람이 받을 수 있는 코인은 다 합쳐 890뿐
+--  · 수업 4개(들으면 20코인씩) · 5점 내기 10단계(처음 통과할 때만 60·60·100·100·140·140·200·200·300·400) · 10단계 = 칭호 '뒷문을 연 자'
+--  · 경기는 브라우저 혼자 하므로 서버는 순서(앞 단계를 깼는지)·시작한 단계·걸린 시간만 확인. 한 사람이 받을 수 있는 코인은 다 합쳐 1780뿐
 --  · 숫자는 src/games/kimch/brain.js(STAGES coins · LESSON_COINS)와 같게
 --  · 확인: 마지막 줄 done = 'ok 183' · supabase/check_l01.sql 결과 0줄.
 
@@ -33,7 +33,7 @@ begin
   select * into r from pingpong_kimch where player_id = pl.id for update;
   if p_act = 'lesson' then
     if p_n not between 1 and 4 then return json_build_object('status', 'bad'); end if;
-    if r.lessons & (1 << (p_n - 1)) = 0 then c := 10; end if;
+    if r.lessons & (1 << (p_n - 1)) = 0 then c := 20; end if;
     update pingpong_kimch set lessons = lessons | (1 << (p_n - 1)) where player_id = pl.id;
   elsif p_act in ('start', 'win') then
     if p_n not between 1 and 10 then return json_build_object('status', 'bad'); end if;
@@ -44,7 +44,7 @@ begin
       if r.cur is distinct from p_n or r.started_at is null then return json_build_object('status', 'not_started'); end if;
       if r.started_at > now() - interval '15 seconds' then return json_build_object('status', 'fast'); end if;   -- 5점을 따는 데 아무리 빨라도 이보다 걸림
       if p_n = r.stage + 1 then
-        c := (array[30, 30, 50, 50, 70, 70, 100, 100, 150, 200])[p_n];
+        c := (array[60, 60, 100, 100, 140, 140, 200, 200, 300, 400])[p_n];
         if p_n = 10 then
           insert into pingpong_ach_got(player_id, ach_id) values (pl.id, 'kim_door') on conflict do nothing;   -- 칭호만 (업적 코인은 없음)
           ttl := 'kim_door';
