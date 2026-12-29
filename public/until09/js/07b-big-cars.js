@@ -1,5 +1,5 @@
-/* 07b-big-cars.js — 낮길에 나오는 큰 차 (10b-traffic.js가 부름, 12/29): 출근길 시내버스 · 여행길 캠핑카 · 끼어드는 차의 깜빡이
-   07-car-models.js와 같은 방식(상자 위주, 앞 = -z, 색칠하는 곳 = PAINT_PLACEHOLDER). 재질별로 합친 틀을 enemyTemplates에 넣어 두면 createEnemyCar('bus' | 'van', 색)으로 나옴 */
+/* 07b-big-cars.js — 낮길에 나오는 큰 차 (10b-traffic.js가 부름, 12/29): 출근길 시내버스 · 끼어드는 차의 깜빡이
+   07-car-models.js와 같은 방식(상자 위주, 앞 = -z, 색칠하는 곳 = PAINT_PLACEHOLDER). 재질별로 합친 틀을 enemyTemplates에 넣어 두면 createEnemyCar('bus', 색)으로 나옴 */
 (function () {
     function kit() {
         const car = new THREE.Group();
@@ -28,27 +28,8 @@
         wheels(0.6, 0.42, W / 2 - 0.15, [-3.7, 3.4]);
         return { car, width: W, length: L };
     }
-    // 캠핑카: 길이 7.2 · 폭 2.7 · 높이 3.3. 흰 몸통 + 색 줄, 뒤에 자전거
-    function van() {
-        const { car, box, wheels } = kit(), W = 2.7, L = 7.2, f = -L / 2, b = L / 2;
-        box(W, 2.2, 5.2, M.white, 0, 1.9, 1.0); box(W, 0.7, 1.5, M.white, 0, 2.65, f + 1.2);   // 집칸 + 운전석 위 침대칸
-        box(W - 0.2, 0.75, 1.9, P, 0, 1.1, f + 0.95); box(W - 0.35, 0.72, 1.3, M.glass, 0, 1.85, f + 1.15);   // 운전석
-        box(W + 0.03, 0.3, 5.22, P, 0, 1.35, 1.0); box(W + 0.03, 0.12, 5.22, P, 0, 1.75, 1.0);   // 색 줄
-        [-1, 1].forEach(s => { box(0.05, 0.6, 1.2, M.glass, s * W / 2, 2.35, 0.2); box(0.05, 0.6, 0.9, M.glass, s * W / 2, 2.35, 2.3); });
-        box(0.9, 0.16, 1.1, M.plate, 0, 3.06, 0.4); box(0.5, 0.12, 0.5, M.plastic, 0.6, 3.05, 2.4);
-        // 뒤: 창 + 자전거 + 사다리
-        box(1.5, 0.6, 0.05, M.glass, 0, 2.45, b + 0.02);
-        [-0.55, 0.55].forEach(x => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 16), M.black); t.position.set(x, 1.45, b + 0.22); car.add(t); });
-        const bar = (x, y, w, r) => { box(w, 0.06, 0.06, M.orange, x, y, b + 0.22).rotation.z = r; }; bar(-0.15, 1.75, 0.75, 0); bar(-0.32, 1.6, 0.5, 0.9); bar(0.12, 1.6, 0.6, -0.8); bar(0.45, 1.7, 0.5, 1.2);
-        box(2.0, 0.08, 0.35, M.plastic, 0, 0.98, b + 0.18);
-        [-1, 1].forEach(s => box(0.24, 0.5, 0.06, M.tail, s * (W / 2 - 0.2), 1.05, b + 0.03));
-        box(0.7, 0.22, 0.05, M.plate, 0, 0.75, b + 0.05); box(W, 0.28, 0.24, M.plastic, 0, 0.6, b); box(W - 0.2, 0.28, 0.24, M.plastic, 0, 0.6, f);
-        [-1, 1].forEach(s => box(0.38, 0.22, 0.06, M.head, s * (W / 2 - 0.45), 1.05, f - 0.02));
-        wheels(0.45, 0.34, W / 2 - 0.12, [-2.3, 2.1]);
-        return { car, width: W, length: L };
-    }
     // 틀은 출발할 때 미리 만들어 둠 (달리는 중에 끊기지 않게)
-    const make = { bus, van };
+    const make = { bus };
     window.readyBigCar = kind => { if (enemyTemplates[kind]) return; const t = make[kind](); enemyTemplates[kind] = { mesh: window.MergeKit ? MergeKit.group(t.car) : t.car, width: t.width, length: t.length }; };
 
     // 깜빡이: 가는 쪽 모서리에 검은 테 + 노란 등 (노을 안개에 안 묻히게 fog 끔) + 주황 빛 번짐. 모양·재질은 모두 같이 씀

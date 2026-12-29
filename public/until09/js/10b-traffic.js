@@ -1,24 +1,24 @@
 /* 10b-traffic.js — 길마다 차가 나오는 규칙 (12/29 사용자: 맵 특성에 맞게, docs/dev/commute/endless.md 3-8)
    출근길 = 막히는 길: 느리지만 줄지어 막고 빈 칸이 옆으로 옮겨 다님(계속 눌러야 함) + 점프로 못 넘는 버스
-   퇴근길 = 지금보다 약 20% 어렵게 + 깜빡이를 켜고 끼어드는 차 / 여행길 = 약 20% 쉽게, 빠르고 한산 + 차선 하나를 막는 캠핑카 줄
+   퇴근길 = 지금보다 약 20% 어렵게 + 깜빡이를 켜고 끼어드는 차 / 여행길 = 처음 난이도 그대로 (쉽게 낮췄다가 12/29 사용자 요청으로 되돌림)
    네온 출근길은 21-gaiden.js가 따로
    ⚠️ 무작위는 모두 Road.rnd(길 번호), 시각은 at(길 시계). 여기 숫자·규칙을 바꾸면 TRAIL_VER(10a-ghost.js)를 올리고
       서버 pingpong__cm_doubt도 같은 순서·같은 숫자로 (안 고치면 점검이 빨간불) */
 const TRAFFIC = {
     morning: { gap0: 0.8, gap1: 0.36, move: 0.8, bus: 0.2, busAt: 8 },
     evening: { rate: 1.35, cut: 0.22, cutAt: 8 },
-    night: { rate: 1.85, vanAt: 10 }
+    night: { rate: 2.6 }
 };
-const BUS_COLORS = [0x2f6fc4, 0x3d9a50, 0xd8412f], VAN_COLORS = [0xe0733a, 0x3f8f8a, 0x4a78b8, 0xd9a52e];   // 시내버스 파랑·초록·빨강 · 캠핑카 줄 색
+const BUS_COLORS = [0x2f6fc4, 0x3d9a50, 0xd8412f];   // 시내버스 파랑·초록·빨강
 const CUT_FROM = -180, CUT_TO = -80;   // 끼어드는 차가 차선을 넘는 구간 (앞쪽 거리 m)
 const TRIPLE_GAP_MIN = 0.2, TRIPLE_GAP_MAX = 0.28;   // 3대가 시간차로 올 때 차와 차 사이(초)
 
-const readyTraffic = () => { if (selectedTheme === 'morning') readyBigCar('bus'); if (selectedTheme === 'night') readyBigCar('van'); };   // 출발할 때 (10-destination.js initGame)
+const readyTraffic = () => { if (selectedTheme === 'morning') readyBigCar('bus'); };   // 출발할 때 (10-destination.js initGame)
 
 // 차 하나. to = 끼어들 차선(없으면 lane 그대로)
 function addRoadCar(kind, lane, z0, speed, at, to = lane) {
-    const t = Road.pick(BASE_CARS), color = Math.floor(Road.rnd() * 0xffffff), big = kind === 'bus' || kind === 'van';
-    const c = createEnemyCar(big ? kind : t.model, kind === 'bus' ? BUS_COLORS[color % 3] : kind === 'van' ? VAN_COLORS[color % 4] : color);
+    const t = Road.pick(BASE_CARS), color = Math.floor(Road.rnd() * 0xffffff);
+    const c = createEnemyCar(kind === 'bus' ? 'bus' : t.model, kind === 'bus' ? BUS_COLORS[color % 3] : color);
     const e = { meshGroup: c.mesh, width: c.width, length: c.length, speed, passed: false, kind, z0, at, noJump: kind === 'bus' };
     if (to !== lane) { e.cut = [laneCenters[lane], laneCenters[to]]; if (window.CutLamp) CutLamp.add(e, to > lane ? 1 : -1); }
     c.mesh.position.set(laneCenters[lane], 0, z0);   // 바로 뒤 update()가 at 뒤로 온 만큼 옮김
@@ -51,18 +51,9 @@ function spawnJam(at) {
 // at초에 나올 무리 하나 → 다음 무리까지 몇 초
 function spawnAt(at) {
     if (selectedTheme === 'morning') return spawnJam(at);
-    const T = TRAFFIC[selectedTheme], over = at - 60, v = Road.speed(at);
-    let shut = -1;   // 캠핑카가 막은 차선
-    if (T.vanAt) {
-        if (at >= Road.vanNext) {
-            const lane = Math.floor(Road.rnd() * 4), n = 5 + Math.floor(Road.rnd() * 3);
-            for (let i = 0; i < n; i++) addRoadCar('van', lane, -200 - i * 0.24 * v, 0, at);
-            Road.van = lane; Road.vanEnd = at + n * 0.24; Road.vanNext = Road.vanEnd + 7 + Road.rnd() * 6;
-        }
-        if (at < Road.vanEnd) shut = Road.van;
-    }
-    if (over >= 0 && shut < 0 && Road.rnd() < Math.min(0.3, 0.12 + over * 0.004)) return spawnTriple(at);
-    const n = shut < 0 && Road.rnd() < (over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3) ? 2 : 1, lanes = Road.shuffle([0, 1, 2, 3].filter(l => l !== shut));
+    const T = TRAFFIC[selectedTheme], over = at - 60;
+    if (over >= 0 && Road.rnd() < Math.min(0.3, 0.12 + over * 0.004)) return spawnTriple(at);
+    const n = Road.rnd() < (over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3) ? 2 : 1, lanes = Road.shuffle([0, 1, 2, 3]);
     for (let i = 0; i < n; i++) {
         const z = -200 - Road.rnd() * 50, sp = Road.rnd() * 30 - 15; let to = lanes[i];
         if (T.cut && at >= T.cutAt && Road.rnd() < T.cut) { const x = to + (Road.rnd() < 0.5 ? -1 : 1); if (x >= 0 && x <= 3 && x !== lanes[1 - i]) to = x; }

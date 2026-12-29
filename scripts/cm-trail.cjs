@@ -10,7 +10,7 @@ const SLOW = num('SLOW_DURATION'), SHIELD = num('SHIELD_INVINCIBLE');
 // 한 판 달리기 → { secs, seed, trail }. smart = false면 아무것도 안 하고 직진, dt = 한 프레임(초), max초가 되면 피하기를 그만둠
 module.exports = function play({ course = 'morning', car = 'roadster', seed = 1, dt = 1 / 60, max = 150, smart = true, press = 0.18 }) {
   const W = 6, lanes = [-1.5 * W, -0.5 * W, 0.5 * W, 1.5 * W];
-  const c = { window: {}, readyBigCar() {}, NUM_LANES: 4, laneCenters: lanes, Math, scene: { add() {} }, createEnemyCar: (k) => ({ mesh: { rotation: {}, position: { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } } }, width: k === 'bus' ? 2.9 : 2.4, length: k === 'bus' ? 12 : k === 'van' ? 7.2 : 4.8 }) };
+  const c = { window: {}, readyBigCar() {}, NUM_LANES: 4, laneCenters: lanes, Math, scene: { add() {} }, createEnemyCar: (k) => ({ mesh: { rotation: {}, position: { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } } }, width: k === 'bus' ? 2.9 : 2.4, length: k === 'bus' ? 12 : 4.8 }) };
   vm.createContext(c); vm.runInContext('let selectedTheme, tConfig, enemies = [];' + SRC, c);
   const { Road, Trail } = c.X, ab = c.X.CAR_DB.find((x) => x.id === car).ability; c.X.theme(course); Road.start(seed); Trail.start();
   const p = { width: 2.2, length: 4.6, meshGroup: { position: { x: lanes[1], y: 0, z: 0 } } }, pos = p.meshGroup.position;
