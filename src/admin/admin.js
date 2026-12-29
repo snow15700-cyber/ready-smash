@@ -7,6 +7,7 @@ import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
+import { refreshCommuteCount, renderCommute } from './commute.js';
 import { refreshFeedbackCount, renderFeedbacks } from './feedbacks.js';
 import { renderWishes } from './wishes.js';
 import { renderDisputes } from './disputes.js';
@@ -139,7 +140,7 @@ function boardHtml(s, n) {
 }
 
 // ── 틀: 머리줄 + 탭 (주소 #ops · #world · #gacha · #items · #people · #reports · #feedbacks · #wishes · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gacha', '🎰 뽑기'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gacha', '🎰 뽑기'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['commute', '🚗 09시 기록'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -190,6 +191,8 @@ async function showBoard() {
   const box = frame();
   if (tab !== 'reports') refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab !== 'feedbacks') refreshFeedbackCount(); // 📮 옆 안 본 제보 수
+  if (tab !== 'commute') refreshCommuteCount(); // 🚗 옆 확인할 기록 수
+  if (tab === 'commute') return renderCommute(box, ctx);
   if (tab === 'world') return renderWorld(box, ctx);
   if (tab === 'gacha') return renderGachaFeed(box, ctx);
   if (tab === 'reports') return renderReports(box, ctx);
@@ -349,7 +352,7 @@ const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
   player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN', player_rename: '✏️ 닉네임 바꾸기',
-  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', feedback_done: '📮 제보 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
+  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', feedback_done: '📮 제보 처리함', commute_held: '🚗 09시 보류 확인', commute_drop: '🚗 09시 기록 지우기', commute_strict: '🚗 09시 엄격하게', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
   wish_edit: '🎄 소원 고치기', wish_hide: '🎄 소원 숨기기·되살리기', wish_delete: '🎄 소원 지우기',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
@@ -365,6 +368,7 @@ function logVal(action, v) {
   if (action === 'notice') { const nv = noticeLogVal(v); if (nv != null) return nv; }
   if (/^wish_/.test(action) && 'wish' in v) return `${'hidden' in v ? (v.hidden ? '숨김 ' : '보임 ') : ''}${v.text != null ? `"${esc(v.text)}"` : ''}` || '—';
   if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
+  if (/^commute_/.test(action)) return 'on' in v ? (v.on ? '켜짐' : '꺼짐') : `${esc(v.course)} ${v.secs == null ? '없음' : esc(v.secs) + '초'} ${{ open: '확인 전', pass: '통과', drop: '지움' }[v.status] || ''}`;
   if (action === 'feedback_done' && 'feedback' in v) return `#${esc(v.feedback)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
   if (pv != null) return pv || '<span class="adm-dim">—</span>';

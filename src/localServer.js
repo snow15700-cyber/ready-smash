@@ -1547,14 +1547,14 @@ function localServerCore(fn, a) {
     } else if (fn === 'pingpong_commute_guest_finish') {
       if (!r || r.by) out = { status: 'none' };
       else if (r.fin) out = { status: 'done', secs: r.secs };
-      else { r.fin = now; r.secs = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10; out = { status: 'ok', secs: r.secs }; }
+      else { r.fin = now; r.secs = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10; r.seed = a.p_seed; r.trail = a.p_trail; out = { status: 'ok', secs: r.secs }; }
     } else if (!p) out = { status: 'no_session' };
     else if (Object.values(g).some((x) => x.by === p.id)) out = { status: 'used' };
     else if (!r || r.by || !r.fin || now - r.fin > 30 * 60e3) out = { status: 'none' };
     else {
       r.by = p.id; (db.cmRuns ||= {})[r.id] = { id: r.id, pid: p.id, course: r.course, mode: r.mode, car: 'roadster', pet: null, at: now - r.secs * 1000 };
       save();
-      return localServerCore('pingpong_commute_finish', { p_token: a.p_token, p_run: r.id, p_secs: r.secs, p_stat: {} });
+      return localServerCore('pingpong_commute_finish', { p_token: a.p_token, p_run: r.id, p_secs: r.secs, p_stat: { seed: r.seed, trail: r.trail } });
     }
   } else if (fn.startsWith('pingpong_commute_ghost_')) { // 179 유령 차 1대1
     const G = (db.cmGhosts ||= {}), p = me();
@@ -1609,6 +1609,9 @@ function localServerCore(fn, a) {
       else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, car_bonus_pct: 0, car_coins: 0, car_parts: 0, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
+        const why = CM.cmDoubt(s, a.p_stat); // 181 보류: 버린 판으로 두면 순위·미션이 안 셈
+        if (why) { Object.assign(r, { fin: now, secs: s, coins: 0, dropped: true, held: why }); out = { status: 'held', secs: s, coins: 0, course: r.course, mode: r.mode, new: [], player: pj(p), save: save() }; }
+        else {
         const bp = boostAt(nowMs()) ? 150 : 0;
         const b0 = Math.floor(Math.round((r.mode === 'endless' ? s : Math.min(s, 60)) * 10) / 15);
         const cmBase = (r.car === 'roadster' || r.car === 'sleigh') ? Math.floor(b0 * 1.2) : b0;
@@ -1647,6 +1650,7 @@ function localServerCore(fn, a) {
         out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: null, capped: false,
           car_bonus_pct: cb, car_coins: carCoin, car_parts: carParts,
           course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
+        }
       }
     } else if (fn === 'pingpong_commute_story_me') out = { status: 'ok', ends: [...(p.storyEnds || [])] }; // 152 ❄️ 마지막 퇴근길
     else if (fn === 'pingpong_commute_story_start') {
