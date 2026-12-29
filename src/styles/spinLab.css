@@ -18,7 +18,7 @@
 #spinlab .sl-row b { font-weight: 500; font-variant-numeric: tabular-nums; }
 #spinlab .sl-row b.ch { color: var(--qh-gold, #ffd48a); }
 #spinlab .sl-row input { grid-column: 1 / -1; width: 100%; height: 20px; }
-#spinlab.off .sl-body > :not(.sl-on) { opacity: .4; pointer-events: none; }
+#spinlab.off .sl-body > :not(.sl-on:first-child) { opacity: .4; pointer-events: none; }
 #spinlab .sl-foot { display: flex; gap: 7px; margin-top: 8px; }
 #spinlab .sl-foot button { flex: 1; min-height: 34px; }
 #spinlab .sl-foot .main { background: var(--qh-c, #efe0c2); color: var(--qw-ink, #3a2c3f); box-shadow: none; }

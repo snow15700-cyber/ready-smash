@@ -1,7 +1,7 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
 import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD, cleanSpin, spinAx, G, HIT_Z } from './physics.js';
-import { lab, labOn, labBack, nextLevels } from './spinLab.js';
+import { lab, labOn, labBack, nextLevels, counterOf, LAB_MAX_X } from './spinLab.js';
 
 export const WIN_SCORE = 5;
 // 랠리 3회마다 공 속도 4%씩 증가 (최대 10단계 = 40%)
@@ -128,14 +128,15 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     kind = 'spin';
   }
   if (feed && !serve) kind = feed === 'spin' && !hasSpin ? kind : feed;
+  const counter = L && kind === 'spin' ? counterOf(segs, incoming, side, grade, sp) : null; // 상대 스핀을 스핀으로 받음
   const nl = L ? nextLevels(levels, side, { kind, grade, incoming }) : null;
   const reach = L ? HIT_Z + labBack(nl[1 - side]) : HIT_Z;
   // 뒤로 밀려서 친 공은 조금 느리게 (2단계 = lab.slow, 1단계 = 절반)
   const speed = (1 + speedLv * SPEED_STEP) * (L ? 1 - lab.slow * levels[side] / 2 : 1);
   const cut = kind === 'smash' && smashCut(fx, score, shown);
   const sm = kind === 'smash' ? smashTiming(s, fx, cut, L ? lab.smash : null) : null;
-  const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale * (L ? lab.bend : 1), d) : 0;
-  const spinT = L && (grade === 'perfect' || grade === 'good') ? lab.spinT + (grade === 'good' ? 0.08 : 0) : grade === 'perfect' ? SPIN_CFG.spinT : null;
+  const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale * (L ? lab.bend * (counter === 'cut' ? lab.cutBend : counter === 'add' ? lab.addBend : 1) : 1), d) : 0;
+  const spinT = L && (grade === 'perfect' || grade === 'good') ? (counter === 'cut' ? lab.cutT : counter === 'add' ? lab.addT : lab.spinT) + (grade === 'good' ? 0.08 : 0) : grade === 'perfect' ? SPIN_CFG.spinT : null;
   const spPlan = serve ? planServe(from, side, grade, d, s, ax, sp) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, d, s, sm.fly, reach) : null; // 스매시: 속도 + 회전(중력 sg)
   // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
@@ -153,7 +154,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     ...(outAx ? { ax: outAx } : null),
     ...(serveAx ? { serveAx } : null),
   });
-  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, reach), ...(L ? { levels: nl, reach } : null) };
+  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, reach, L ? LAB_MAX_X : undefined), ...(L ? { levels: nl, reach, counter } : null) };
 }
 
 // AI(탁구왕 김제빵): 연습 상대라서 절대 실수하지 않는다 (헛스윙·아웃 없음, 스매시도 다 받아냄)

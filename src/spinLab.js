@@ -19,6 +19,10 @@ export const LAB_KNOBS = {
   spinT: [0.65, 0.5, 1.0, 0.01, '탁구대까지 오는 시간 (짧을수록 낮음)', s],
   bend: [1, 0.5, 3, 0.05, '휘는 힘', p],
   minSpin: [0.6, 0.2, 1, 0.05, '약하게 휘어 그었을 때 최소 스핀', p],
+  cutT: [0.52, 0.46, 0.8, 0.01, '같은 쪽으로 휘게: 오는 시간', s],
+  cutBend: [0.6, 0.2, 1.5, 0.05, '같은 쪽으로 휘게: 휘는 정도', p],
+  addT: [0.7, 0.5, 1.0, 0.01, '반대쪽으로 휘게: 오는 시간', s],
+  addBend: [1.5, 1, 2.5, 0.05, '반대쪽으로 휘게: 휘는 정도', p],
   slow: [0.1, 0, 0.4, 0.01, '2단계에서 친 공이 느려지는 정도', p],
   smash: [0.42, 0.25, 0.8, 0.01, '스매시가 도착하는 시간', s],
   ring: [0.52, 0, 0.75, 0.01, '타이밍 원이 뜨는 때 (클수록 늦게)', p],
@@ -27,22 +31,26 @@ export const LAB_DEF = Object.fromEntries(Object.entries(LAB_KNOBS).map(([k, a])
 
 const KEY = 'smash-spinlab';
 // on = 새 규칙 켜기(끄면 지금까지의 김제빵 그대로) · lock = 내 자리 고정(null·0·1·2) · feed = 김제빵이 보낼 공(null·spin·chance·smash)
-export const lab = { on: true, ...LAB_DEF, lock: null, feed: null };
+// counter = 상대 스핀을 받는 법에 따라 다른 공이 나가는 규칙 켜기
+export const lab = { on: true, counter: true, ...LAB_DEF, lock: null, feed: null };
 if (LAB_ENV) {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (typeof o.on === 'boolean') lab.on = o.on;
+    for (const k of ['on', 'counter']) if (typeof o[k] === 'boolean') lab[k] = o[k];
     for (const [k, [, lo, hi]] of Object.entries(LAB_KNOBS)) if (Number.isFinite(o[k])) lab[k] = Math.max(lo, Math.min(hi, o[k]));
   } catch {}
 }
 export function saveLab() {
-  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, counter: lab.counter, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
 }
-export function resetLab() { Object.assign(lab, LAB_DEF, { lock: null, feed: null }); saveLab(); }
+export function resetLab() { Object.assign(lab, LAB_DEF, { counter: true, lock: null, feed: null }); saveLab(); }
 
 export const labOn = (mode) => LAB_ENV && mode === 'ai' && lab.on;
 // 처음 값과 다르게 치는 중인가 → 그 랠리는 최고 기록·코인을 남기지 않는다
-export const labCustom = () => lab.on && (lab.lock != null || !!lab.feed || Object.keys(LAB_DEF).some((k) => Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
+export const labCustom = () => lab.on && (lab.lock != null || !!lab.feed || !lab.counter || Object.keys(LAB_DEF).some((k) => Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
+
+// 옆으로 가장 멀리 가서 치는 자리(m). 더 빠지는 공은 그 전에 앞에서 받는다
+export const LAB_MAX_X = 1.6;
 
 // 자리 단계 → 탁구대에서 더 물러난 거리(m)
 export const labBack = (lv) => (lv >= 2 ? lab.back2 : lv === 1 ? lab.back1 : 0);
@@ -58,6 +66,17 @@ export function nextLevels(levels, side, { kind, grade, incoming }) {
   out[side] = Math.max(0, Math.min(2, out[side] + d));
   if (lab.lock != null) out[0] = lab.lock;
   return out;
+}
+
+// 상대 스핀 공을 스핀으로 받을 때 (12/29 사용자 아이디어): 화면에서 오던 쪽과
+// 같은 쪽으로 휘게 = 'cut' 빠르고 조금 휨(PERFECT만) · 반대쪽으로 휘게 = 'add' 스핀이 더 세져 크게 휘고 조금 늦음(GOOD도)
+// 직선 PERFECT는 원래의 FAST!. 배율은 늘 한 번만 곱한다(서로 얹어도 끝없이 세지지 않게). segs = 받는 공, side = 치는 사람
+export function counterOf(segs, incoming, side, grade, spin) {
+  if (!lab.counter || incoming !== 'spin' || !spin || (grade !== 'perfect' && grade !== 'good')) return null;
+  const axIn = segs?.[0]?.ax || segs?.[0]?.serveAx || 0;
+  if (!axIn) return null;
+  if (axIn * spin * (side === 0 ? 1 : -1) < 0) return 'add';
+  return grade === 'perfect' ? 'cut' : null;
 }
 
 // 궤적 점들(시간순)과 친 순간 t → 이번 스윙만 남긴 점들
