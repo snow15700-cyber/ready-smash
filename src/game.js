@@ -191,7 +191,7 @@ export class Game {
       st.pts.push({ t, x: e.clientX, y: e.clientY });
       let activePts = st.pts.filter((p) => p.t >= t - 0.45);
       if (activePts.length < 2) activePts = st.pts.slice(-2);
-      const { dir, up, spin, power } = labOn(this.mode) ? readFive(activePts, t, innerHeight, 1) : this.parseStroke(this.trimStroke(activePts));
+      const { dir, up, spin, power } = labOn(this.mode) ? (this.lastRead = readFive(activePts, t, innerHeight, { restMax: 1, by: 'len' })) : this.parseStroke(this.trimStroke(activePts));
       const me = this.mySide;
       const ex = this.expect;
       const char = this.charOf(me, this.mySlot);
@@ -321,7 +321,7 @@ export class Game {
     const pts = this.mouse.hist.filter((s) => s.t >= t - (L ? LAB_PRE : PRE) && s.t <= t + HOLD + 0.01);
     if (!pts.some((s) => s.t === t && s.x === x && s.y === y)) pts.push({ t, x, y });
     pts.sort((a, b) => a.t - b.t);
-    return L ? readFive(pts, t, innerHeight) : this.parseStroke(this.trimStroke(pts));
+    return L ? (this.lastRead = readFive(pts, t, innerHeight)) : this.parseStroke(this.trimStroke(pts));
   }
 
   click(t, x, y) {

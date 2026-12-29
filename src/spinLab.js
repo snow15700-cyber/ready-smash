@@ -1,5 +1,5 @@
 // 🧪 김제빵 연습 전용 탁구 실험실 (docs/dev/gameplay-spin.md 5장, 12/29 사용자 결정)
-// 5방향: 11·12·1시 = 직선 / 9·3시 = 느리고 낮게 깔려 바깥으로 크게 휘는 스핀. 길게 그을수록 세게(직선은 빠르게, 스핀은 더 휘고 조금 느리게).
+// 5방향: 11·12·1시 = 직선 / 9·3시 = 느리고 낮게 깔려 바깥으로 크게 휘는 스핀. 길게 긋거나 빠르게 휘두를수록(lab.by) 세게(직선은 빠르게, 스핀은 더 휘고 조금 느리게).
 // 1대1·2대2와 실제 서비스에는 영향 없음. 손맛이 정해지면 match.js·physics.js·game.js 정식 값으로 옮긴다.
 
 // 내 PC(게임 켜기.bat = localhost)·개발·Vercel 미리보기에서만
@@ -11,8 +11,8 @@ export const LAB_ENV = (() => {
 })();
 
 // 조절값: [처음 값, 최소, 최대, 한 칸, 이름, 단위 표시]
-const cm = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`, deg = (v) => `${v}도`;
-const pm = (v) => (v > 0 ? `길수록 +${Math.round(v * 100)}%` : v < 0 ? `길수록 -${Math.round(-v * 100)}%` : '차이 없음');
+const cm = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`, deg = (v) => `${v}도`, x = (v) => `${v.toFixed(1)}배`;
+const pm = (v) => (v > 0 ? `셀수록 +${Math.round(v * 100)}%` : v < 0 ? `셀수록 -${Math.round(-v * 100)}%` : '차이 없음');
 export const LAB_KNOBS = {
   spinAng: [60, 35, 80, 1, '스핀이 되는 각도 (12시에서 눕힌 정도)', deg],
   spinT: [0.8, 0.5, 1.1, 0.01, '탁구대까지 오는 시간', s],
@@ -23,22 +23,26 @@ export const LAB_KNOBS = {
   bendPow: [0.3, -0.6, 0.6, 0.05, '스핀: 휘는 힘', pm],
   short: [0.1, 0.02, 0.3, 0.01, '짧게로 치는 길이 (화면 높이의)', p],
   long: [0.45, 0.2, 0.9, 0.01, '길게로 치는 길이 (화면 높이의)', p],
+  slowV: [0.8, 0.1, 3, 0.1, '약하게로 치는 속도 (1초에 화면 높이의)', x],
+  fastV: [4, 1, 12, 0.1, '세게로 치는 속도 (1초에 화면 높이의)', x],
   ring: [0.52, 0, 0.75, 0.01, '타이밍 원이 뜨는 때 (클수록 늦게)', p],
 };
 export const LAB_DEF = Object.fromEntries(Object.entries(LAB_KNOBS).map(([k, a]) => [k, a[0]]));
 
 const KEY = 'smash-spinlab2';
 // on = 새 규칙 켜기(끄면 원래 김제빵 그대로) · feed = 김제빵이 보낼 공(null·straight·spin·chance·smash)
-export const lab = { on: true, ...LAB_DEF, feed: null };
+// by = 세기를 재는 법: 'speed' 휘두르는 속도 · 'len' 긋는 길이 (비교용, 휴대폰은 아직 늘 길이)
+export const lab = { on: true, by: 'speed', ...LAB_DEF, feed: null };
 if (LAB_ENV) {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (typeof o.on === 'boolean') lab.on = o.on;
+    if (o.by === 'len' || o.by === 'speed') lab.by = o.by;
     for (const [k, [, lo, hi]] of Object.entries(LAB_KNOBS)) if (Number.isFinite(o[k])) lab[k] = Math.max(lo, Math.min(hi, o[k]));
   } catch {}
 }
 export function saveLab() {
-  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, by: lab.by, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
 }
 export function resetLab() { Object.assign(lab, LAB_DEF, { feed: null }); saveLab(); }
 
@@ -50,7 +54,7 @@ export const labCustom = () => lab.on && (!!lab.feed || Object.keys(LAB_DEF).som
 export const LAB_MAX_X = 1.6;
 const HALF_G = 8; // g = 8 × 떠오르는 높이 ÷ 시간² → 느려져도 같은 높이로 낮게
 
-// 이번 공의 빠르기·스핀 (power 0 = 짧게 ~ 1 = 길게, 0.5 = 보통)
+// 이번 공의 빠르기·스핀 (power 0 = 약하게 ~ 1 = 세게, 0.5 = 보통)
 export function labShot(grade, isSpin, power) {
   const w = Math.max(0, Math.min(1, power)) * 2 - 1; // -1 ~ 1
   if (!isSpin) return { speed: grade === 'perfect' || grade === 'good' ? 1 + lab.fastPow * w : 1 };
@@ -59,7 +63,7 @@ export function labShot(grade, isSpin, power) {
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-// 궤적 점들(시간순)과 친 순간 t → 이번 스윙의 [시작, 끝] 점. 스윙이 없으면 null
+// 궤적 점들(시간순)과 친 순간 t → 이번 스윙의 점들(시작~끝). 스윙이 없으면 null
 // 되돌아온 곳(뒤로 뺀 준비 동작·치고 나서 되돌리기)과 멈춘 곳에서 자른다. restMax초 넘게 멈췄다 누르면 스윙이 아님
 export function findStroke(all, t, min = 18, restMax = 0.2) {
   if (all.length < 2) return null;
@@ -90,17 +94,29 @@ export function findStroke(all, t, min = 18, restMax = 0.2) {
     if (d >= m) end = i;
     else if (d < m - 8) break;
   }
-  return dist(all[a], all[end]) >= min ? [all[a], all[end]] : null;
+  return dist(all[a], all[end]) >= min ? all.slice(a, end + 1) : null;
 }
 
-// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(짧게)~1(길게) }
-export function readFive(all, t, height, restMax) {
+// 스윙에서 가장 빨랐던 0.05초의 평균 속도(px/초). 한순간 튀는 값과 화면 버벅임을 줄인다
+export function strokeSpeed(pts, win = 0.05) {
+  let best = 0;
+  for (let i = 0, k = 0; k < pts.length; k++) {
+    while (i < k && pts[k].t - pts[i + 1].t >= win) i++;
+    best = Math.max(best, dist(pts[i], pts[k]) / Math.max(win, pts[k].t - pts[i].t));
+  }
+  return best;
+}
+
+// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(약하게)~1(세게), len·vel: 잰 값(화면 높이의 배수) }
+export function readFive(all, t, height, { restMax, by = lab.by } = {}) {
   const st = findStroke(all, t, 18, restMax);
   if (!st) return { dir: 0, up: false, spin: 0, power: 0.5 };
-  const dx = st[1].x - st[0].x, dy = st[1].y - st[0].y;
+  const dx = st[st.length - 1].x - st[0].x, dy = st[st.length - 1].y - st[0].y;
   const ang = (Math.atan2(Math.abs(dx), -dy) * 180) / Math.PI; // 0 = 12시, 90 = 3시·9시
   if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
   const side = Math.sign(dx);
-  const power = Math.max(0, Math.min(1, (Math.hypot(dx, dy) / height - lab.short) / Math.max(0.05, lab.long - lab.short)));
-  return { dir: ang >= 17 ? side : 0, up: true, spin: ang >= lab.spinAng ? side : 0, power };
+  const len = Math.hypot(dx, dy) / height, vel = strokeSpeed(st) / height;
+  const [v, lo, hi] = by === 'speed' ? [vel, lab.slowV, lab.fastV] : [len, lab.short, lab.long];
+  const power = Math.max(0, Math.min(1, (v - lo) / Math.max(0.05, hi - lo)));
+  return { dir: ang >= 17 ? side : 0, up: true, spin: ang >= lab.spinAng ? side : 0, power, len, vel };
 }
