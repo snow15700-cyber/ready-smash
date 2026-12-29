@@ -1772,6 +1772,25 @@ function localServerCore(fn, a) {
         food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
         day_coins: used + give, day_max: null, capped: false, npc: npcRally(p, hits), player: pj(p) };
     }
+  } else if (fn === 'pingpong_kimch') { // 183 🍞 김제빵을 이겨라 — SQL과 같은 규칙
+    const p = me(), n = a.p_n, act = a.p_act;
+    if (!p) out = { status: 'no_session' };
+    else if (!['me', 'start', 'win', 'lesson'].includes(act) || !Number.isInteger(n) || (act === 'lesson' && !(n >= 1 && n <= 4)) || ((act === 'start' || act === 'win') && !(n >= 1 && n <= 10))) out = { status: 'bad' };
+    else {
+      const K = (p.kimch ||= { stage: 0, lessons: 0, cur: null, at: 0 }); let c = 0, title = null, bad = '';
+      if (act === 'lesson') { if (!(K.lessons & (1 << (n - 1)))) c = 10; K.lessons |= 1 << (n - 1); }
+      else if (act !== 'me' && n > K.stage + 1) bad = 'locked';
+      else if (act === 'start') { K.cur = n; K.at = now; }
+      else if (act === 'win') {
+        if (K.cur !== n) bad = 'not_started'; else if (K.at > now - 15000) bad = 'fast';
+        else {
+          if (n === K.stage + 1) { c = [30, 30, 50, 50, 70, 70, 100, 100, 150, 200][n - 1]; K.stage = n; if (n === 10) { (p.ach ||= {}).kim_door ||= new Date(now).toISOString(); title = 'kim_door'; } }
+          K.cur = null; K.at = 0;
+        }
+      }
+      if (c) p.coins = (p.coins || 0) + c;
+      out = bad ? { status: bad } : { status: 'ok', stage: K.stage, lessons: K.lessons, got: { coins: c, title }, player: pj(p) };
+    }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
     if (!p) out = { status: 'no_session' }; else if (!id || !Number.isInteger(a.p_n)) out = { status: 'bad' }; else if (!r) out = { status: 'skip' };

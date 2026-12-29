@@ -1,0 +1,64 @@
+/* 🍞 김제빵을 이겨라 (docs/dev/kimch.md) — '조용한 모양'(design.md 0장). PC·휴대폰 같은 모양이라 색 이름을 여기서도 정함 */
+#kc-win, #kc-sub, #kc-guide { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099; --qw: #1e182df5; --qw-line: #efe0c226; --qw-rim: #efe0c25c; --qw-dim: #c9bda9; --qw-ink: #3a2c3f; --qw-serif: 'Gowun Batang', 'Nanum Myeongjo', Batang, serif;
+  font-family: var(--font-ui, sans-serif); color: var(--qh-c); word-break: keep-all; }
+:is(#kc-win, #kc-sub, #kc-guide)[hidden] { display: none; }
+:is(#kc-win, #kc-guide) button { all: unset; box-sizing: border-box; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:is(#kc-win, #kc-guide) button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
+#kc-win { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: #120e2066; }
+#kc-win.res { align-items: flex-end; padding-bottom: 7vh; box-sizing: border-box; background: linear-gradient(#120e2000 35%, #120e20a6); }
+#kc-win .kc-box { zoom: var(--kc-s, 1); box-sizing: border-box; width: 820px; max-width: calc(100vw / var(--kc-s, 1) - 24px); max-height: calc(100vh / var(--kc-s, 1) - 32px); display: flex; flex-direction: column; padding: 30px 36px 26px; border-radius: 6px; background: var(--qw); box-shadow: 0 20px 60px #0008; }
+#kc-win.res .kc-box { width: 640px; }
+#kc-win.res.dark .kc-box { background: #150a10f5; }
+#kc-win h2 { margin: 0; font: 700 30px/1.3 var(--qw-serif); color: var(--qh-c); }
+#kc-win h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: var(--qw-dim); }
+#kc-win p { margin: 0; }
+#kc-win .kc-sub { margin-top: 6px; font-size: 17px; line-height: 1.5; color: var(--qh-c2); }
+#kc-win .kc-say { margin-top: 8px; font: 400 21px/1.5 var(--qw-serif); color: var(--qh-c2); }
+#kc-win .kc-note { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--qw-dim); }
+#kc-win .kc-coin { margin-top: 12px; font-size: 18px; } #kc-win .kc-coin b { margin-left: 6px; font-weight: 600; color: var(--qh-gold); font-variant-numeric: tabular-nums; }
+#kc-win .kc-cols { display: grid; grid-template-columns: 1fr 1.45fr; gap: 0 36px; margin-top: 20px; min-height: 0; overflow-y: auto; }
+#kc-win .kc-row { display: grid; grid-template-columns: 26px auto 1fr auto; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 10px 6px; border-bottom: 1px solid var(--qw-line); font-size: 17px; }
+#kc-win .kc-row i { font-style: normal; color: var(--qw-dim); font-variant-numeric: tabular-nums; }
+#kc-win .kc-row b { font-weight: 500; white-space: nowrap; } #kc-win .kc-row small { font-size: 15px; color: var(--qw-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kc-win .kc-row em { font-style: normal; font-size: 15px; color: var(--qw-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#kc-win .kc-row:hover:not(:disabled) { background: #efe0c214; } #kc-win .kc-row:disabled { opacity: .42; cursor: default; }
+#kc-win .kc-row.on { background: #35293f; box-shadow: inset 3px 0 var(--qh-gold); padding-left: 12px; } #kc-win .kc-row.on :is(b, i) { color: var(--qh-gold); }
+#kc-win .kc-row.dark b { font-family: var(--qw-serif); font-weight: 700; color: #ff8a84; }
+#kc-win .kc-acts { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+#kc-win .kc-acts button { min-height: 48px; padding: 0 22px; display: flex; align-items: center; justify-content: center; border-radius: 5px; font-size: 18px; white-space: nowrap; }
+#kc-win .kc-main { flex: 1; background: var(--qh-c); color: var(--qw-ink); font-weight: 700; } #kc-win .kc-main:hover:not(:disabled) { background: #fff3d8; } #kc-win .kc-main:disabled { opacity: .6; cursor: default; }
+#kc-win .kc-rim { box-shadow: inset 0 0 0 1px var(--qw-rim); } #kc-win .kc-rim:hover { background: #efe0c21f; }
+#kc-win .kc-acts .kc-text { padding: 0 10px; color: var(--qw-dim); } #kc-win .kc-text:hover { color: #fff3d8; }
+
+/* 자막 */
+#kc-sub { isolation: isolate; position: fixed; left: 0; right: 0; bottom: 15vh; z-index: 30; padding: 0 20px; text-align: center; pointer-events: none; text-shadow: var(--qh-sh); opacity: 0; }
+#kc-sub::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(1100px, 130vw); height: calc(100% + 150px); transform: translate(-50%, -50%); background: radial-gradient(closest-side, #120e20c4, #120e2080 55%, #120e2000); }
+#kc-sub.in { opacity: 1; transition: opacity .25s; }
+#kc-sub b { display: block; font: 700 calc(46px * max(var(--kc-s, 1), .8))/1.3 var(--qw-serif); }
+#kc-sub p { margin: 4px 0 0; font: 400 calc(29px * max(var(--kc-s, 1), .8))/1.5 var(--qw-serif); color: #f7efdf; }
+#kc-sub small { display: block; margin-top: 6px; font-size: calc(19px * max(var(--kc-s, 1), .8)); color: var(--qh-gold); }
+#kc-sub.red b { color: #ff5a5f; }
+
+/* 수업 안내 */
+#kc-guide { position: absolute; z-index: 5; top: calc(24px + var(--notice-h, 0px) / var(--kc-s, 1)); left: 50%; transform: translateX(-50%); zoom: var(--kc-s, 1); display: flex; align-items: center; gap: 20px; width: max-content; max-width: 860px; pointer-events: none; text-shadow: var(--qh-sh); }
+#kc-guide button { pointer-events: auto; min-height: 44px; padding: 0 12px; font-size: 17px; color: var(--qh-c2); white-space: nowrap; } #kc-guide button:hover { color: #fff3d8; }
+#kc-guide .kc-gt { max-width: 560px; } #kc-guide small { font-size: 16px; color: var(--qh-c2); }
+#kc-guide b { display: block; font: 700 28px/1.3 var(--qw-serif); } #kc-guide p { margin: 2px 0 0; font-size: 18px; line-height: 1.45; color: #f7efdf; }
+#kc-guide .kc-dots { display: flex; gap: 8px; margin-top: 9px; } #kc-guide .kc-dots i { width: 26px; height: 5px; border-radius: 2px; background: #efe0c259; box-shadow: 0 1px 3px #120e20cc; } #kc-guide .kc-dots i.on { background: var(--qh-gold); }
+#kc-guide .kc-ar { display: flex; gap: 4px; } #kc-guide svg { width: 58px; height: 58px; fill: none; stroke: var(--qh-c); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 3px #120e20cc); overflow: visible; }
+#kc-guide svg path { animation: kc-push 1.3s ease-out infinite; } #kc-guide svg.slow path { animation-duration: 2.4s; } #kc-guide svg.fast path { animation-duration: .7s; stroke: var(--qh-gold); }
+#kc-guide svg.tap circle:last-child { animation: kc-tap 1.3s ease-out infinite; transform-origin: 24px 24px; }
+@keyframes kc-push { 0% { transform: translateY(12px); opacity: .2; } 55%, 80% { transform: none; opacity: 1; } 100% { transform: translateY(-3px); opacity: .2; } }
+@keyframes kc-tap { 0% { transform: scale(1.6); opacity: .1; } 60%, 100% { transform: scale(.6); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #kc-guide svg * { animation: none; } }
+
+/* 휴대폰 */
+html.quiet-m #kc-win .kc-box { width: 100%; padding: 20px 18px 16px; max-height: calc(100dvh - var(--sa-t, 0px) - var(--sa-b, 0px) - 20px); }
+html.quiet-m #kc-win h2 { font-size: 24px; } html.quiet-m #kc-win .kc-sub { font-size: 15px; } html.quiet-m #kc-win .kc-say { font-size: 18px; }
+html.quiet-m #kc-win .kc-acts button { padding: 0 14px; font-size: 16px; } html.quiet-m #kc-win .kc-row { font-size: 16px; } html.quiet-m #kc-win .kc-row small { font-size: 13px; }
+@media (max-width: 640px) { #kc-win .kc-cols { display: block; } #kc-win .kc-cols section + section { margin-top: 18px; } #kc-win .kc-main { flex: 1 0 100%; }
+  #kc-guide { top: calc(var(--sa-t, 0px) + 50px); width: calc(100vw - 28px); gap: 12px; flex-wrap: wrap; } #kc-guide .kc-gt { flex: 1; } #kc-guide b { font-size: 21px; } #kc-guide p { font-size: 15px; } #kc-guide svg { width: 42px; height: 42px; } #kc-guide small { font-size: 13px; } #kc-guide button { position: absolute; right: 0; top: -8px; font-size: 14px; } }
+@media (orientation: landscape) and (max-height: 560px) { #kc-guide { top: calc(var(--sa-t, 0px) + 6px); max-width: 62vw; gap: 10px; } #kc-guide b { font-size: 17px; } #kc-guide p { font-size: 13px; } #kc-guide small { font-size: 11px; } #kc-guide svg { width: 32px; height: 32px; } #kc-guide .kc-dots { margin-top: 4px; } }
+html.kc-lesson #stats { display: none; } /* 수업은 점수·랠리 수가 없음 */
+html.quiet-m.kc-on #stats { display: none; } /* 휴대폰은 점수판 자리와 겹쳐서 랠리 수를 안 보임 */
+html.quiet-m #kc-sub b { font-size: 32px; } html.quiet-m #kc-sub p { font-size: 20px; } html.quiet-m #kc-sub small { font-size: 15px; }
