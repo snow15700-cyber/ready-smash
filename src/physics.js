@@ -168,7 +168,8 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
 // 받는 쪽(side)의 이상적인 타격 시각과 위치. 받는 쪽 테이블에 바운드하지 않으면 null
 // 서브(segs[0].serve)는 친 사람 쪽 탁구대에 한 번 먼저 튀어야 한다
 // reach: 받는 사람이 치는 자리(네트에서 거리). 뒤로 밀린 사람은 더 멀다 (spinLab.js)
-export function findIdealHit(segs, side, reach = HIT_Z) {
+// maxX: 옆으로 이보다 멀리 빠지는 공은 그 전에 앞에서 받는다(m)
+export function findIdealHit(segs, side, reach = HIT_Z, maxX = Infinity) {
   const sg = sideSign(side);
   let own = segs[0].serve ? 1 : 0; // 서브: 친 사람 쪽 첫 바운드 1번은 정상
   for (let i = 1; i < segs.length; i++) {
@@ -192,6 +193,7 @@ export function findIdealHit(segs, side, reach = HIT_Z) {
       if (d === null) return null;
       // 바운드 뒤 최소 0.14초 (느린 공이 너무 바로 오지 않게). 빠른 스매시는 그만큼 기다리면 공이 받는 사람을 1m쯤 지나가 버려서 0.05초
       d = Math.max(d, segs[0].smash ? 0.05 : 0.14);
+      if (maxX < Infinity) while (d > 0.145 && Math.abs(posAt(s, s.t0 + d)[0]) > maxX) d -= 0.005;
       const t = s.t0 + d;
       return { t, pos: posAt(s, t), side, bounceT: s.t0, t0: segs[0].t0, ax: (segs[0].serve ? segs[0].serveAx : segs[0].ax) || 0 };
     }

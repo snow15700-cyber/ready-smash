@@ -12,7 +12,7 @@ import { CUT_INFO } from './smashCut.js';
 import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
-import { lab, labOn, labBack, labCustom, cutStroke } from './spinLab.js'; // 🧪 김제빵 실험실
+import { lab, labOn, labBack, labCustom, cutStroke, counterOf, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -370,7 +370,7 @@ export class Game {
       const bp = ballPos(this.segs, t);
       const pre = this.readStroke(t, x, y);
       const preSp = (pre.up && SPIN_CFG.spin) ? cleanSpin(pre.spin) : 0;
-      const preFast = this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && !preSp;
+      const preFast = this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && (!preSp || (labOn(this.mode) && counterOf(this.segs, 'spin', this.mySide, grade, preSp) === 'cut'));
       const preCurve = !preFast && preSp && (grade === 'perfect' || grade === 'good') ? Math.abs(preSp) : 0;
       A.playHit(preFast ? 'fast' : grade, bp, undefined, char.sound, preCurve);
       this.w.hitFx(char, bp, grade);
@@ -402,6 +402,9 @@ export class Game {
     const sp = (up && SPIN_CFG.spin) ? cleanSpin(spin) : 0;
     const smash = this.phase === 'rally' && this.net.incoming === 'chance' && grade === 'perfect';
     const fast = !smash && this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && !sp;
+    // 🧪 상대 스핀을 스핀으로 받음: 'cut' 빠르게 · 'add' 스핀 얹기 (spinLab.js)
+    const counter = !smash && this.phase === 'rally' && labOn(this.mode) ? counterOf(this.segs, this.net.incoming, me, grade, sp) : null;
+    const quick = fast || counter === 'cut';
     const isSpinShot = !smash && !fast && !!sp && (grade === 'perfect' || grade === 'good');
     if (immediate) {
       this.localHitT = t;
@@ -409,19 +412,19 @@ export class Game {
       else {
         const bp = ballPos(this.segs, t);
         this.startSwing(char, t, !up);
-        A.playHit(fast ? 'fast' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
+        A.playHit(quick ? 'fast' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
         this.w.hitFx(char, bp, grade);
-        this.w.kick(fast ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+        this.w.kick(quick ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
       }
     } else if (deferHit && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
       const p = ballPos(this.segs, t);
       this.startSwing(char, t, !up);
-      A.playHit(fast ? 'fast' : grade, p, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
+      A.playHit(quick ? 'fast' : grade, p, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
       this.w.hitFx(char, p, grade);
-      this.w.kick(fast ? 1.15 : 0.6);
+      this.w.kick(quick ? 1.15 : 0.6);
     }
-    const spinTag = isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '';
-    if (fast) this.hud.judge('fast', 'FAST!' + ARROW[dir]);
+    const spinTag = isSpinShot ? (sp > 0 ? ' ↻' : ' ↺').repeat(counter === 'add' ? 2 : 1) : '';
+    if (quick) this.hud.judge('fast', 'FAST!' + ARROW[dir] + spinTag);
     else if (smash) this.hud.judge('perfect', 'SMASH!' + ARROW[dir]);
     else this.hud.judge(grade, ({ perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK' })[grade] + ARROW[dir] + spinTag);
     if (grade === 'perfect') {
@@ -430,7 +433,7 @@ export class Game {
       if (this.stats.perfectStreak % 3 === 0) this.stats.perfect3++;
     } else this.stats.perfectStreak = 0;
     this.hud.stats(this.stats);
-    this.lastLocal = { t, dir, dt: t - ex.t, spin: sp };
+    this.lastLocal = { t, dir, dt: t - ex.t, spin: sp, counter: fast ? 'fast' : counter };
     if (!this.authority) this.predictHit(t, grade, dir, t - ex.t, sp);
     this.send.swing(me, t, dir, up, this.mySlot, sp);
   }
@@ -724,7 +727,7 @@ export class Game {
         for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].react?.('rally', ev.rally);
         if (ev.levels) { this.levels = ev.levels; this.reach = ev.reach; }
         if (labOn(this.mode) && labCustom()) this.labDirty = true;
-        const next = findIdealHit(this.segs, 1 - ev.side, ev.reach);
+        const next = findIdealHit(this.segs, 1 - ev.side, ev.reach, ev.levels ? LAB_MAX_X : undefined);
         if (this.hatched) { this.w.clearHatch(); this.hatched = null; } // 알이 깨진 뒤에 받아쳤다는 결과가 옴 → 되돌림
         this.smashWatch = ev.kind === 'smash' && next ? { segs: this.segs, t: next.t } : null;
         this.markChance(ev.kind, next);
