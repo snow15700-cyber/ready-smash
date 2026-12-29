@@ -1,5 +1,5 @@
 // 🧪 김제빵 연습 전용 탁구 실험실 (docs/dev/gameplay-spin.md 5장, 12/29 사용자 결정)
-// 5방향: 11·12·1시 = 직선 / 9·3시 = 느리고 낮게 깔려 바깥으로 크게 휘는 스핀. 세기는 둘 중 하나: 내 평소보다 빠르게 휘두르면 세게(직선은 빠르게, 스핀은 더 휘고 조금 느리게), 아니면 약하게.
+// 5방향: 11·12·1시 = 직선 / 9·3시 = 느리고 낮게 깔려 바깥으로 크게 휘는 스핀. 세기는 둘 중 하나: 내 평소보다 빠르게 휘두르면 세게, 아니면 약하게(직선만). 스핀은 늘 같은 공.
 // 1대1·2대2와 실제 서비스에는 영향 없음. 손맛이 정해지면 match.js·physics.js·game.js 정식 값으로 옮긴다.
 
 // 내 PC(게임 켜기.bat = localhost)·개발·Vercel 미리보기에서만
@@ -13,14 +13,15 @@ export const LAB_ENV = (() => {
 // 조절값: [처음 값, 최소, 최대, 한 칸, 이름, 단위 표시]
 const cm = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`, deg = (v) => `${v}도`;
 const pm = (v) => (Math.abs(v) < 0.005 ? '차이 없음' : `세게 치면 ${v > 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%`);
+// 스매시는 가운데 값 ±0.05초에서 매번 다르게. 0.27초보다 빠르면 네트를 못 넘는 자리가 있음
+export const smashFly = (v = lab.smashT) => [Math.max(0.27, v - 0.05), v + 0.05];
 export const LAB_KNOBS = {
   spinAng: [70, 35, 80, 1, '스핀이 되는 각도 (12시에서 눕힌 정도)', deg],
   spinT: [0.8, 0.5, 1.1, 0.01, '탁구대까지 오는 시간', s],
   spinH: [0.32, 0.15, 0.7, 0.01, '공이 떠오르는 높이', cm],
   bend: [1, 0.3, 2.5, 0.05, '휘는 힘', p],
   fastPow: [0.25, -0.3, 0.4, 0.01, '직선: 빠르기', pm],
-  spinPow: [-0.1, -0.3, 0.3, 0.01, '스핀: 빠르기', pm],
-  bendPow: [0.3, -0.6, 0.6, 0.05, '스핀: 휘는 힘', pm],
+  smashT: [0.35, 0.3, 0.5, 0.01, '스매시: 날아오는 시간', (v) => `${smashFly(v).map((q) => q.toFixed(2)).join('~')}초`],
   bodyOp: [0.38, 0.1, 1, 0.01, '내 몸 진하기', p],
   padOp: [0.9, 0.1, 1, 0.01, '내 탁구채 진하기', p],
   ring: [0.52, 0, 0.75, 0.01, '타이밍 원이 뜨는 때 (클수록 늦게)', p],
@@ -83,8 +84,8 @@ const HALF_G = 8; // g = 8 × 떠오르는 높이 ÷ 시간² → 느려져도 �
 export function labShot(grade, isSpin, power) {
   const w = Math.max(0, Math.min(1, power)) * 2 - 1; // -1 ~ 1
   if (!isSpin) return { speed: grade === 'perfect' || grade === 'good' ? 1 + lab.fastPow * w : 1 };
-  const T = (lab.spinT + (grade === 'good' ? 0.06 : 0)) / (1 + lab.spinPow * w);
-  return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend * (1 + lab.bendPow * w) };
+  const T = lab.spinT + (grade === 'good' ? 0.06 : 0);
+  return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend };
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -132,7 +133,7 @@ export function strokeSpeed(pts, win = 0.05) {
   return best;
 }
 
-// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(느리게)·1(빠르게, 내 평소보다), vel: 잰 속도(1초에 화면 높이의 몇 배), mx·my: 민 방향(위가 +) }
+// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(느리게)·1(빠르게, 내 평소보다)·0.5(스핀), vel: 잰 속도(1초에 화면 높이의 몇 배), mx·my: 민 방향(위가 +) }
 // dir·spin은 공이 가는 쪽. lab.flip이면 9시·3시는 민 쪽의 반대
 // touch = 휴대폰: 떼기 직전 TOUCH.win초만 재고(그어 놓고 기다리면 약한 공), 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
 const TOUCH = { win: 0.15, px: 800, k: 2.4 };
@@ -144,7 +145,8 @@ export function readFive(all, t, height, touch = false) {
   if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
   const side = Math.sign(dx);
   const vel = touch ? (strokeSpeed(st.filter((q) => q.t >= t - TOUCH.win)) / TOUCH.px) * TOUCH.k : strokeSpeed(st) / height;
-  const at = mySpeed(touch).at, power = vel >= at ? 1 : 0; // at = 이번에 견준 기준(화면 표시용)
-  const L = Math.hypot(dx, dy), isSpin = ang >= lab.spinAng, to = isSpin && lab.flip ? -side : side;
+  const L = Math.hypot(dx, dy), isSpin = ang >= lab.spinAng;
+  const at = mySpeed(touch).at, power = isSpin ? 0.5 : vel >= at ? 1 : 0; // at = 이번에 견준 기준(화면 표시용). 스핀은 빠르기와 상관없음
+  const to = isSpin && lab.flip ? -side : side;
   return { dir: ang >= 17 ? to : 0, up: true, spin: isSpin ? to : 0, power, vel, at, touch, mx: dx / L, my: -dy / L };
 }
