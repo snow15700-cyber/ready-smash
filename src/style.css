@@ -34,4 +34,5 @@
 @import './styles/feedback.css'; /* 📮 건의·버그 제보 창 */
 @import './styles/quietMobileEtc.css'; /* 📱 휴대폰 접속 화면·선물·소원·도장판·트럭·단골 (quiet-mobile.md 12장) */
 @import './styles/quietDrive.css'; /* 🚗 새 광장 섬 드라이브 안내줄 (plaza/redesign.md) */
+@import './styles/spinLab.css'; /* 🧪 김제빵 테스트 조절판 (gameplay-spin.md 5장) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */
