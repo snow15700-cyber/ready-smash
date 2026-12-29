@@ -748,7 +748,7 @@ export class Game {
         }
         // 랠리 단계가 오르면 알림 (찬스볼 알림과 겹치면 한 줄로)
         const tier = rallyTier(this.mode, ev.rally);
-        const tierMsg = tier > this.rallyTierShown ? TIER_TOAST[tier] : '';
+        const tierMsg = tier > this.rallyTierShown ? (tier === 2 && labOn(this.mode) ? `랠리 ${TIER_RALLY[1]}! 판정이 더 빡빡해져요` : TIER_TOAST[tier]) : ''; // 🧪 실험실 블록은 늘 같은 규칙
         this.rallyTierShown = Math.max(this.rallyTierShown, tier);
         if (ev.kind === 'chance' && toMe) {
           this.hud.toast((tierMsg ? tierMsg + ' · ' : '') + '찬스볼! 소리에 맞춰 쳐 보세요', tierMsg ? 2600 : undefined);
