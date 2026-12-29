@@ -85,16 +85,40 @@
     };
 
     /* ---------------- 도전장 보내기 ---------------- */
-    function challengeLink(R) {
-        var q = '?c=' + R.course + '&t=' + fmt(R.secs) + '&by=' + encodeURIComponent(nickText().slice(0, 12));
+    // code = 서버에 맡긴 유령 차 번호 (이름은 서버가 알려 줌). 못 맡겼으면 초와 이름만 → 숫자로만 겨룸
+    function challengeLink(R, code) {
+        var q = '?c=' + R.course + '&t=' + fmt(R.secs) + (code ? '&g=' + code : '&by=' + encodeURIComponent(nickText().slice(0, 12)));
         return gameUrl() + q;
+    }
+    // 유령 차 맡기기: 판마다 한 번. 보내기 창을 열 때 미리 불러서(10c-result.js) 누르면 바로 공유창이 뜨게
+    var saving = null;   // { key, p }
+    function saveGhost(R) {
+        if (!R || !R.trail || !R.run) return Promise.resolve(null);
+        if (R.code) return Promise.resolve(R.code);
+        if (saving && saving.key === R.trail) return saving.p;
+        var p = Promise.resolve(R.run).then(function (id) { return id ? Smash.ghostSave(id, R.seed, R.trail, userData.nickname || '') : null; })
+            .then(function (x) { if (x && x.status === 'ok') { R.code = x.code; return x.code; } return null; }).catch(function () { return null; })
+            .then(function (c) { if (!c) saving = null; return c; });
+        saving = { key: R.trail, p: p }; return p;
+    }
+    window.readyGhost = function () { saveGhost(window.lastResult); };
+    // 내 최고 판의 자취는 이 기기에 남겨 둠 (첫 화면 '친구 도전'이 씀)
+    function keepBest(R) {
+        if (!R.isRecord || !R.trail) return;
+        R.run.then(function (id) {
+            if (!id) return;
+            var all = userData.farGhost || (userData.farGhost = {});
+            if (all[R.course] && all[R.course].secs > R.secs) return;
+            all[R.course] = { secs: R.secs, run: id, seed: R.seed, trail: R.trail }; saveData();
+        });
     }
     window.sendChallenge = function () { send(window.lastResult); };
     // 첫 화면 '친구 도전': 지금 보이는 길에서 가장 멀리 간 기록으로
     window.sendMyBest = function () {
         var s = myBest(selectedTheme);
         if (s < 1) { showToast('한 번 달리면 기록을 보낼 수 있어요'); return; }
-        send({ course: selectedTheme, secs: s });
+        var g = (userData.farGhost || {})[selectedTheme];   // 옛 기록이면 자취가 없음 → 초만
+        if (g && Math.abs(g.secs - s) < 0.05) send(Object.assign(g, { course: selectedTheme })); else send({ course: selectedTheme, secs: s });
     };
     function send(R) {
         if (!R) return;
@@ -102,7 +126,10 @@
         var text = !reply ? (me === '친구' ? '' : me + '님이 ') + road + '에서 ' + s + '초까지 갔어요. 더 멀리 갈 수 있어요?'
             : R.secs > ch.t ? road + ' ' + s + '초. ' + ch.by + '님보다 ' + fmt(R.secs - ch.t) + '초 더 갔어요'
             : road + ' ' + s + '초. ' + ch.by + '님까지 ' + fmt(ch.t - R.secs) + '초 모자랐어요. 다시 갈게요';
-        var url = challengeLink(R);
+        // 1.5초 안에 못 맡기면 초만 담아서 보냄 (오래 기다리면 공유창이 막힘)
+        Promise.race([saveGhost(R), new Promise(function (f) { setTimeout(f, 1500, null); })]).then(function (code) { open(text, challengeLink(R, code)); });
+    }
+    function open(text, url) {
         if (navigator.share) {
             navigator.share({ title: '09시까지 출근하세요', text: text, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(text + '\n' + url); });
         } else copy(text + '\n' + url);
@@ -117,13 +144,14 @@
     }
 
     /* ---------------- 도전장 받기 ---------------- */
-    var incoming = null;
+    var incoming = null, code = '';
     (function readLink() {
         try {
-            var p = new URLSearchParams(location.search), c = p.get('c'), t = parseFloat(p.get('t')), by = (p.get('by') || '').trim().slice(0, 12);
+            var p = new URLSearchParams(location.search), c = p.get('c'), t = parseFloat(p.get('t')), by = (p.get('by') || '').trim().slice(0, 12), g = p.get('g') || '';
             if (COURSES.indexOf(c) >= 0 && isFinite(t) && t > 0 && t < 10000) incoming = { c: c, t: Math.round(t * 10) / 10, by: by || '친구' };
-            if (incoming || p.has('c')) {   // 주소창에서 도전장 정보 지우기 (새로고침해도 다시 안 뜨게)
-                ['c', 't', 'e', 'by'].forEach(function (k) { p.delete(k); });
+            if (/^[0-9A-Za-z]{10}$/.test(g)) code = g;
+            if (incoming || p.has('c') || p.has('g')) {   // 주소창에서 도전장 정보 지우기 (새로고침해도 다시 안 뜨게)
+                ['c', 't', 'e', 'by', 'g'].forEach(function (k) { p.delete(k); });
                 var qs = p.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
             }
         } catch (e) {}
@@ -134,11 +162,19 @@
     if (challenge && (COURSES.indexOf(challenge.c) < 0 || !isFinite(challenge.t))) challenge = null;
     if (incoming) { applyTheme(); RoadCars.fill(); LiveRank.load(selectedTheme); }
     if (challenge) updateLobbyUI();
+    // 유령 차 받기: 오는 동안에도 초로 겨룰 수 있음. 기록·이름은 서버 것이 맞음
+    if (code) Promise.resolve().then(function () { return Smash.ghostGet(code); }).then(function (x) {
+        if (!x || x.status !== 'ok' || COURSES.indexOf(x.course) < 0 || !Trail.read(x.trail)) return;
+        challenge = { c: x.course, t: Number(x.secs), by: String(x.name || '친구').slice(0, 12), g: code, car: x.car, seed: Number(x.seed), trail: x.trail };
+        setChallenge(challenge);
+        if (gameState === 'LOBBY') updateLobbyUI();
+    }).catch(function () {});
+    window.dropChallenge = function () { challenge = null; setChallenge(null); updateLobbyUI(); };
 
     /* ---------------- 결과 화면이 뜰 때 ---------------- */
     window.onResultShown = function () {
         var R = window.lastResult, ch = getChallenge(), box = document.getElementById('challengeResult'), btn = document.getElementById('challengeBtnText');
-        cardFile = null;
+        cardFile = null; keepBest(R);
         if (box) {
             if (ch && ch.c === R.course) {
                 var diff = Math.abs(R.secs - ch.t);

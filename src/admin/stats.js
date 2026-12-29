@@ -21,7 +21,7 @@ export const SRC_NAME = {
   signup: '가입', set_title: '칭호', equip: '장착', rm_skill: '스킬 빼기',
   cat_feed: '고양이 밥', cat_pet: '고양이 쓰다듬기', cat_wear: '고양이 꾸미기',
   commute_finish: '09시 완주', commute_gacha: '09시 뽑기', commute_import: '09시 기록 옮겨 오기', commute_import_credits: '09시 옮겨 오기(코인)',
-  commute_adopt: '09시 반려동물 입양', commute_pet: '09시 반려동물', commute_move: '09시 이사', commute_guest_claim: '09시 손님 기록 올리기', commute_start: '09시 출발',
+  commute_adopt: '09시 반려동물 입양', commute_pet: '09시 반려동물', commute_move: '09시 이사', commute_guest_claim: '09시 손님 기록 올리기', commute_ghost_save: '09시 도전장 보내기', commute_ghost_get: '09시 도전장 열기', commute_start: '09시 출발',
   bf_home: '대어잡이 보상', bf_clear: '대어잡이 끝', bf_join: '대어잡이 참가',
   xmas_gift_open: '🎄 선물 상자', xmas_wish_save: '🎄 소원', xmas_wish_like: '🎄 소원 공감',
   ...EXTRA_SRC_NAME,

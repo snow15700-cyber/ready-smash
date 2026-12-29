@@ -917,6 +917,12 @@ export async function commuteFameJoin(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
 }
+// 179 🚗 유령 차 1대1 (commute/endless.md 3-5): 끝난 판의 자취 → 도전장 번호 · 번호 → 친구의 자취
+export async function commuteGhostSave(run, seed, trail, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_ghost_save', { p_token: token(), p_run: run, p_seed: seed, p_trail: trail, p_name: name || '' });
+}
+export const commuteGhostGet = (code) => call('pingpong_commute_ghost_get', { p_code: code });
 // 55 📦 이사 링크 (commute.md 6장 2-5) — what 'peek'(옮겨질 것 보기) | 'go'(옮기기)
 //   { status: ok | used(이 기기는 다른 계정에 옮김) | full(이 계정에 이미 기기 3대, 56) | bad, again(같은 기기 다시), devices, data, top, fame, ach, save }
 export async function commuteMove(what, data) {

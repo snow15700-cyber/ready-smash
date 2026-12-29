@@ -89,7 +89,7 @@ function updateLobby(dt) {
     lobbyLookAt.copy(tgt);   // 출발 연출이 이어받을 시선
 }
 
-/* 옆 차선으로 지나가는 차 (첫 화면에서만, 부딪히지 않음). 출발하면 남은 차는 그대로 앞에 있다가 진짜 적 차가 됨. 네온 출근길은 따로 된 차라 없음 */
+/* 옆 차선으로 지나가는 차 (첫 화면에서만, 부딪히지 않음). 출발하면 남은 차는 GO 전에 모두 지나감. 네온 출근길은 따로 된 차라 없음 */
 const RoadCars = (function () {
     let list = [], next = 0;
     function add(z) {
@@ -105,7 +105,8 @@ const RoadCars = (function () {
             list = list.filter(c => { c.o.position.z += (v - c.speed) * dt; if (c.o.position.z > 20) { removeCar(c.o); return false; } return true; });
             if (more && selectedTheme !== 'gaiden' && (next -= dt) < 0) { next = 1.4 + Math.random() * 1.2; add(-200); }
         },
-        handOver() { list.forEach(c => enemies.push({ meshGroup: c.o, width: c.width, length: c.length, speed: 0, passed: false, kind: 'single' })); list = []; }
+        // 출발하면(k 0→1) 남은 차는 모두 옆으로 지나가고 GO부터는 길 번호대로 나오는 차만 (빈 차선은 늘 내 차선)
+        pass(k) { list.forEach(c => { const z = c.o.position.z; if (c.z0 == null) { c.z0 = z; c.a = Math.min(1, 58 / (24 - z)); } c.o.position.z = c.z0 + (24 - c.z0) * (c.a * k + (1 - c.a) * k * k); c.o.visible = c.o.position.z < 20; }); }
     };
     return api;
 })();

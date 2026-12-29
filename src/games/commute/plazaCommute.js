@@ -7,7 +7,7 @@
 import { cmLinkDone } from '../../ui/cmLink.js';
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -395,6 +395,9 @@ window.smashCommute = {
   async board(course) { return plain(await commuteBoard(course)); },
   async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
   async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
+  // 179: 유령 차 1대1
+  async ghostSave(run, seed, trail, name) { return plain(await commuteGhostSave(run, seed, trail, name)); },
+  async ghostGet(code) { return plain(await commuteGhostGet(code)); },
 };
 // 다른 사람이 보낸 소식 → '🚗 ○○님이 출근길에서 98.3초까지 갔어요!' (12/29부터 끝없는 길 하나)
 const lastNews = new Map();

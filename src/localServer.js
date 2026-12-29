@@ -1556,6 +1556,26 @@ function localServerCore(fn, a) {
       save();
       return localServerCore('pingpong_commute_finish', { p_token: a.p_token, p_run: r.id, p_secs: r.secs, p_stat: {} });
     }
+  } else if (fn.startsWith('pingpong_commute_ghost_')) { // 179 유령 차 1대1
+    const G = (db.cmGhosts ||= {}), p = me();
+    if (fn === 'pingpong_commute_ghost_get') {
+      const g = G[a.p_code];
+      if (g) { g.used = now; out = { status: 'ok', name: g.name, course: g.course, car: g.car, secs: g.secs, seed: g.seed, trail: g.trail }; } else out = { status: 'none' };
+    } else if (!a.p_run || !(a.p_seed >= 0) || !/^1(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(a.p_trail || '') || a.p_trail.length > 12000) out = { status: 'bad' };
+    else {
+      let r = p && db.cmRuns?.[a.p_run], who = null, name;
+      if (r && r.pid === p.id && r.fin) { who = p.id; name = p.nick; }
+      else { r = db.cmGuest?.[a.p_run]; name = CM.cmFameName(a.p_name || '') || '친구'; }
+      if (!r?.fin || !(r.secs >= 1)) out = { status: 'none' };
+      else {
+        const old = Object.entries(G).find(([, g]) => g.run === a.p_run);
+        for (const [c, g] of Object.entries(G)) if (now - g.used > 60 * 864e5) delete G[c];
+        const code = old ? old[0] : Array.from({ length: 10 }, () => '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 62)]).join('');
+        G[code] ||= { run: a.p_run, pid: who, name, course: r.course, car: who ? r.car : 'roadster', secs: r.secs, seed: a.p_seed, trail: a.p_trail, at: now, used: now };
+        if (who) Object.entries(G).filter(([, g]) => g.pid === who).sort((x, y) => y[1].at - x[1].at).slice(100).forEach(([c]) => { delete G[c]; });
+        out = { status: 'ok', code };
+      }
+    }
   } else if (fn.startsWith('pingpong_commute_')) { // 51·52·53 🚗 09시 → 코인 · 차·반려동물 · 업적
     const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
     const sv = p && (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });

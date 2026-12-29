@@ -121,11 +121,11 @@ function update(realDt) {
 
     let dt = realDt * player.timeScale;
 
-    gameTime += realDt;
+    gameTime += realDt; Road.t += dt;
     updateRaceClock();
 
     // 속도 계산 (테마 적용)
-    roadSpeed = tConfig.fixedSpeed || (120 + Math.min(gameTime, 60) * 2) * tConfig.speedMult;   // 무한모드: 60초 때 속도 그대로 유지 · fixedSpeed = 속도 고정 코스(네온 출근길)
+    roadSpeed = Road.speed(Road.t);   // 무한모드: 60초 때 속도 그대로 유지 · fixedSpeed = 속도 고정 코스(네온 출근길)
 
     // 플레이어 이동 (드리프트 특성 반영)
     // [수정] 드리프트 머신은 기본 대비 300% (10 -> 30)
@@ -152,7 +152,7 @@ function update(realDt) {
             player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, targetPitch, Math.min(1, realDt * 10));
         }
         if (player.jumpTimer <= 0) {
-            player.isJumping = false; player.isGliding = false; player.glideLeft = 0; player.landAt = gameTime;
+            player.isJumping = false; player.isGliding = false; player.glideLeft = 0; player.landAt = gameTime; Trail.add('D');
             player.meshGroup.position.y = 0; player.meshGroup.rotation.x = 0;
             updateScreenFx();
         }
@@ -186,7 +186,7 @@ function update(realDt) {
     for (let i = enemies.length - 1; i >= 0; i--) {
         let e = enemies[i];
         const prevZ = e.meshGroup.position.z;
-        e.meshGroup.position.z += (roadSpeed - e.speed) * dt;
+        e.meshGroup.position.z = e.at != null ? Road.z(e) : prevZ + (roadSpeed - e.speed) * dt;
 
         if (e.meshGroup.position.z > 20) {
             if (RS) RS.ov++;   // 추월한 차
@@ -197,7 +197,7 @@ function update(realDt) {
         const isInvincible = (player.isJumping && !e.noJump) || player.invincibleTimer > 0;   // noJump = 네온 출근길 버스(점프로 못 넘음)
         if (!isInvincible && (checkCollision(player, e) || sweptCollision(player, e, prevZ))) {
             if (player.hasShield) {
-                player.hasShield = false;
+                player.hasShield = false; Trail.add('S');
                 if (RS) RS.sh = 1;
                 document.getElementById('shieldIcon').classList.add('hidden');
 

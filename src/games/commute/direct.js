@@ -83,4 +83,8 @@ async function claim(run) {
   return r;
 }
 
-window.smashDirect = { me, start, finish, gacha, adopt, pet, board, fameJoin, fameRename, login, signup, recover, logout, guestStart, guestFinish, claim };
+// 179 유령 차 1대1: 끝난 판(손님 판도)의 자취 → 도전장 번호 · 번호 → 친구의 자취
+const ghostSave = (run, seed, trail, name) => call('pingpong_commute_ghost_save', { p_token: key(), p_run: run, p_seed: seed, p_trail: trail, p_name: name || '' });
+const ghostGet = (code) => call('pingpong_commute_ghost_get', { p_code: code });
+
+window.smashDirect = { me, start, finish, gacha, adopt, pet, board, fameJoin, fameRename, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };

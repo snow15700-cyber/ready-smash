@@ -161,7 +161,7 @@ const Result = (function () {
     function closeSheet() { $('resSheet').classList.add('hidden'); }
     const sheetOpen = () => !$('resSheet').classList.contains('hidden');
     function list() { if (ready()) openSheet('순위', 'list'); }
-    function send() { if (ready()) openSheet('보내기', 'send'); }
+    function send() { if (ready()) { openSheet('보내기', 'send'); readyGhost(); } }
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
     // 02-online-ranking.js가 순위를 알면 부름 · ask = 순위에 이름을 남길 수 있음
     function rank(n, ask) { $('fameAsk').classList.toggle('hidden', !ask); }

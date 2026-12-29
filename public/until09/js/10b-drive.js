@@ -6,7 +6,7 @@
    보기만 하는 것(판정·속도에 영향 없음). Drive.tick()은 gameLoop가 매 프레임 부름 */
 const Drive = (function () {
     const line = document.getElementById('hudLine');
-    let missed = 0, said = [], who = '', until = 0, shown = '', wait = null;
+    let missed = 0, said = [], who = '', until = 0, shown = '', wait = null, beat = false;
     const name = () => `${esc(who)} (${missed})`;
     function put(html, pop) {
         if (html === shown) return;
@@ -51,6 +51,8 @@ const Drive = (function () {
         setText('hudSecs', t.toFixed(1) + '초'); setText('hudRank', LiveRank.text(selectedTheme, t));
         if (until && performance.now() > until) until = 0;
         if (wait && !until && !near()) { const w = wait; wait = null; show(w, 2500); }
+        const r = rival();
+        if (r && !beat && gameTime > r.t) { beat = true; playBeep(true); show(`<b>${esc(r.by)}님을 넘었어요</b>`, 1600); }
         if (!until) idle();
         if (best > gameTime) {
             const z = fixed() ? (best - gameTime) * roadSpeed : left(gameTime) - left(best);
@@ -68,6 +70,6 @@ const Drive = (function () {
         },
         say(n, text) { show(`<b>${esc(n)}</b> ${esc(text)}`, 2600); },
         nags: () => said.slice(),   // 이번 판에 온 재촉 (결과 문자에서 다시 봄)
-        reset() { missed = 0; said = []; until = 0; wait = null; put(''); setText('hudSecs', ''); setText('hudRank', ''); mark.visible = false; last = null; on = false; }
+        reset() { missed = 0; said = []; until = 0; wait = null; beat = false; put(''); setText('hudSecs', ''); setText('hudRank', ''); mark.visible = false; last = null; on = false; }
     };
 })();

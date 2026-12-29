@@ -29,13 +29,13 @@ const LiveRank = (function () {
 })();
 
 /* ---- 글 ---- */
-let challenge = null;   // 받은 도전장 { c 길, t 초, by 이름 } (share.js)
+let challenge = null;   // 받은 도전장 { c 길, t 초, by 이름 · 유령 차가 있으면 g 번호, car, seed, trail } (share.js)
 const rival = () => challenge && challenge.c === selectedTheme ? challenge : null;
 let headHtml = '';
 function frontDraw() {
     const $ = id => document.getElementById(id), k = selectedTheme, lock = courseLocked(k), R = rival(), best = myBest(k), rank = best ? LiveRank.text(k, best) : '';
     $('lobbyScreen').dataset.k = k;
-    const h = R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p>`
+    const h = R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p><button type="button" class="fr-solo" onclick="dropChallenge()">혼자 달리기</button>`
         : `<h1>${COURSE_INFO[k].title}</h1>`;
     if (h !== headHtml) $('frHead').innerHTML = headHtml = h;
     $('frName').textContent = COURSE_INFO[k].front;
@@ -78,7 +78,7 @@ function stepCourse(d) { const n = COURSE_KEYS.length; goCourse(COURSE_KEYS[(COU
     const L = document.getElementById('lobbyScreen'), way = L.querySelector('.fr-way'); let x0 = null, y0 = 0, id = 0;
     const put = dx => { way.style.transform = dx ? `translateX(${dx}px)` : ''; };
     L.addEventListener('pointerdown', e => {
-        if (e.button > 0 || appOpen || x0 !== null || e.target.closest('a, .fr-nav, .fr-set')) return;
+        if (e.button > 0 || appOpen || x0 !== null || e.target.closest('a, .fr-nav, .fr-set, .fr-solo')) return;
         x0 = e.clientX; y0 = e.clientY; id = e.pointerId;
     });
     addEventListener('pointermove', e => { if (x0 !== null && e.pointerId === id) put(clampTo((e.clientX - x0) * 0.5, -70, 70)); });

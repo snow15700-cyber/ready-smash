@@ -80,6 +80,7 @@ const BEAT_M = APPROACH * SPB;
 const LOOP_LEN = MUSIC_LOOP[K].end - MUSIC_LOOP[K].start;
 let songPos = 0, lastMT = null, lastGT = Infinity, curDt = 0;
 const musicOn = () => currentMusic === K && !musicEl.paused && musicEl.dataset.key === K;
+window.neonClock = () => songPos;   // 네온의 길 시계 (10a-ghost.js)
 const beatOf = t => (t - BEAT0) / SPB;
 function tickSong(dtGame) {
     if (musicOn()) {
@@ -376,13 +377,12 @@ function vehicleCars(kind) {
     if (kind === 'bus') {
         return gaidenVehicle(kind);                              // B 테두리 + 바닥 빛 (사용자 확정 12/6)
     }
-    const t = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
-    const c = createEnemyCar(t.model, Math.random() * 0xffffff);
+    const t = BASE_CARS[Math.floor(Road.rnd() * BASE_CARS.length)];
+    const c = createEnemyCar(t.model, Math.floor(Road.rnd() * 0xffffff));
     return { mesh: c.mesh, width: c.width, length: c.length };
 }
 const reserved = (lane, B, w) => RES.some(r => r.lane === lane && Math.abs(r.b - B) < w);
-const pick = a => a[Math.floor(Math.random() * a.length)];
-const shuffle = a => a.sort(() => Math.random() - 0.5);
+const pick = a => Road.pick(a), shuffle = a => Road.shuffle(a);   // 길 번호대로 (10a-ghost.js)
 const zAtBeats = k => -BEAT_M * k;   // 도착 k박 전의 자리
 function addEnemy(kind, lane, B) {
     const v = vehicleCars(kind);
@@ -432,7 +432,7 @@ function okFree(B, extra) {
     return f.some(l => fp.includes(l));
 }
 function tryConvoy(B) {
-    const n = 3 + Math.floor(Math.random() * 3);   // 반 박(22m)마다 한 대 — 버스 14.4m + 틈
+    const n = 3 + Math.floor(Road.rnd() * 3);   // 반 박(22m)마다 한 대 — 버스 14.4m + 틈
     for (const lane of shuffle([0, 3])) {
         let ok = true;
         for (let i = 0; i < n && ok; i++) if (reserved(lane, B + i * 0.5, 1) || !okFree(B + i * 0.5, [lane])) ok = false;
@@ -446,12 +446,12 @@ function tryConvoy(B) {
 function spawnGroup(B) {
     const L = LEVELS[level], down = B % 4 === 0;
     if (L.convoy && B >= nextConvoyB && tryConvoy(B)) { nextConvoyB = B + L.convoy; return; }
-    const n = Math.random() < (B % 2 === 0 ? L.pair + (down ? 0.15 : 0) : L.pair * 0.4) ? 2 : 1;
+    const n = Road.rnd() < (B % 2 === 0 ? L.pair + (down ? 0.15 : 0) : L.pair * 0.4) ? 2 : 1;
     const placed = [], taken = () => placed.flatMap(p => p.path);
     for (const lane of shuffle([0, 1, 2, 3]).filter(l => !reserved(l, B, 1))) {
         if (placed.length >= n) break;
         if (taken().includes(lane)) continue;   // 🐞 같은 무리 오토바이가 옮겨 갈 차선엔 놓지 않음 (12/6 사용자: 오토바이가 다른 차와 겹침)
-        const r = Math.random(), kind = r < (down ? 0.35 : 0.15) ? 'bus' : r < 0.6 ? 'bike' : 'car';   // 마디 첫 박엔 버스가 잘 나옴
+        const r = Road.rnd(), kind = r < (down ? 0.35 : 0.15) ? 'bus' : r < 0.6 ? 'bike' : 'car';   // 마디 첫 박엔 버스가 잘 나옴
         let p = { kind, lane, path: [lane], moves: [] };
         if (kind === 'bike') {
             const plan = planBike(lane, L.bike, l => l >= 0 && l < 4 && !reserved(l, B, 1.2) && !taken().includes(l));
@@ -473,16 +473,19 @@ function newRun() {
     nextArr = null; shownLap = 0;
 }
 
+const FIRST_B = Math.ceil(beatOf(0) + 6);   // 첫 무리가 닿는 박
 const LEAD = 6;   // 도착 6박(약 3.2초, 267m) 전에 나타남
 const _spawn = spawnEnemies;
 spawnEnemies = function (dt) {
     if (!isG()) return _spawn(dt);
     curDt = dt;
-    const lv = levelAt(gameTime), L = LEVELS[lv];
-    if (lv !== level) { level = lv; gapI = 0; if (L.msg && gameState === 'PLAYING') showToast(L.msg); }
     const nowB = beatOf(songPos);
-    if (nextArr == null || nextArr < nowB + 2) nextArr = Math.ceil(nowB + LEAD);
+    if (nextArr == null) nextArr = FIRST_B;
+    if (nextArr < nowB + 2) nextArr = Math.ceil(nowB + LEAD);
     while (nextArr - nowB <= LEAD) {
+        // 단계는 게임 시간이 아니라 박으로 셈 → 음악이 늦게 나와도 같은 번호면 같은 차
+        const lv = levelAt((nextArr - FIRST_B) * SPB), L = LEVELS[lv];
+        if (lv !== level) { level = lv; gapI = 0; if (L.msg && gameState === 'PLAYING') showToast(L.msg); }
         spawnGroup(nextArr);
         nextArr += L.gaps[gapI++ % L.gaps.length];
     }

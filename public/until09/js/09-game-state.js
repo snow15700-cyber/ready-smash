@@ -77,5 +77,4 @@ let endlessAnnounced = false;    // 60초 '지각' 알림을 이미 띄웠는지
 let endlessNextBanner = 70;      // 다음 10초 알림(시계 파동) 시각
 const SHIELD_INVINCIBLE = 1.0;
 let enemies = [];
-let enemySpawnTimer = 0;
 

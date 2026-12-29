@@ -48,13 +48,13 @@ function updateIntro(dt) {
     const sp = intro.speed * dt;
     roadOffset += sp; markersGroup.position.z = roadOffset % 15;
     scrollEnvironment(sp);
-    RoadCars.tick(dt, intro.speed, false);
+    RoadCars.pass(k);
     if (k > 0.3) document.getElementById('hud').classList.remove('intro-hide');
     applyIntroCamera(k);
 }
 function finishIntro() {
     if (!intro) return;
-    intro = null; introFrom = null; RoadCars.handOver();
+    intro = null; introFrom = null; RoadCars.clear();
     document.getElementById('hud').classList.remove('intro-hide');
     camera.clearViewOffset(); camera.aspect = container.clientWidth / container.clientHeight;
     camera.fov = BASE_FOV; camera.updateProjectionMatrix();
@@ -118,6 +118,7 @@ function gameLoop() {
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
     // 연출 갱신 (충돌 중엔 파편도 슬로모션)
     Drive.tick();
+    Ghost.tick(dt);
     Result.tick(dt);
     updateFx(dt * (gameState === 'CRASH' && crash ? crash.fxSlow || 0.25 : 1));
     const worldSpeed = gameState === 'LOBBY' ? lobbySpeed : (gameState === 'COUNTDOWN' && intro) ? intro.speed : gameState === 'PLAYING' ? roadSpeed * player.timeScale : 0;

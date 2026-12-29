@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'gacha', 'adopt', 'pet', 'board', 'fameJoin', 'fameRename', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'gacha', 'adopt', 'pet', 'board', 'fameJoin', 'fameRename', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();
@@ -203,22 +203,28 @@
     S.fameJoin = (course, name) => api && S.acct ? Promise.resolve(api.fameJoin(course, name)) : Promise.resolve({ status: 'guest' });
     S.fameRename = (course, name) => api && S.acct ? Promise.resolve(api.fameRename(course, name)) : Promise.resolve({ status: 'guest' });
 
+    // 유령 차 1대1 (SQL 179): 끝난 판의 자취를 맡기고 도전장 번호를 받음 · 번호로 친구의 자취를 받음
+    S.ghostSave = (run, seed, trail, name) => Promise.resolve(api.ghostSave(run, seed, trail, name));
+    S.ghostGet = code => Promise.resolve(api.ghostGet(code));
+
     // 판 끝 (결과 화면): 서버 정산을 기다려 '🏓 탁구 코인' 줄에 보여 줌 · 이번 판 점프·감속·새 대사 수도 같이 (서버가 판마다 상한)
     S.finish = function (secs) {
         const r = S.run; S.run = null;
-        S.fin = Promise.resolve(null);
+        S.fin = Promise.resolve(null); S.done = Promise.resolve(null);   // done = 끝난 판 번호(서버가 초를 정한 뒤) → 유령 차 저장에 씀
         const row = document.getElementById('smashCoin');
         const pRow = document.getElementById('smashParts');   // 강화 부품 (155 · 얼마를 줄지는 서버가 정함). 받은 게 없으면 칸을 숨김
         const show = h => { if (row) row.textContent = h; }, showParts = h => { if (pRow) pRow.textContent = h; };
         if (!S.acct) {
             show('');
             if (window.Account) Account.offer(null);
-            if (r && r.p && secs >= 1) (async () => {
+            if (r && r.p && secs >= 1) S.done = (async () => {
                 const id = await r.p, x = id && await api.guestFinish(id, secs);
-                if (!x || x.status !== 'ok' || S.run) return;   // 서버가 못 잰 판·벌써 다음 판이면 권하지 않음
+                if (!x || x.status !== 'ok') return null;
+                if (S.run) return id;   // 서버가 못 잰 판·벌써 다음 판이면 권하지 않음
                 S.guest = { id, secs: x.secs };
                 if (window.Account) Account.offer(S.guest);
-            })().catch(() => {});
+                return id;
+            })().catch(() => null);
             return;
         }
         if (r && r.preview) { show('시승 중'); return; }
@@ -227,6 +233,7 @@
         const stat = { j: Math.max(0, (st.jumps || 0) - r.j), sl: Math.max(0, (st.slows || 0) - r.sl), q: Math.max(0, (st.quotes || []).length - r.q) };
         show('세는 중');
         S.fin = r.p.then(id => (id ? call('finish', id, secs, stat) : null)).catch(() => null);
+        S.done = S.fin.then(x => (x && (x.status === 'ok' || x.status === 'done') ? r.id : null));
         S.fin.then(x => {
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('못 받음'); return; }
             show(`${x.coins}코인`);

@@ -90,7 +90,8 @@ function initGame(opts = {}) {
     gameTime = 0;
     enemies.forEach(e => removeCar(e.meshGroup));
     enemies = [];
-    enemySpawnTimer = 0;
+    const R = rival();
+    Road.start(R && R.seed != null ? R.seed : Road.newSeed()); Trail.start(); Ghost.start(R);   // 도전 중이면 친구와 같은 길 + 유령 차 (10a-ghost.js)
 
     clearFx(); crash = null;
     prewarmFx();
@@ -121,16 +122,16 @@ function initGame(opts = {}) {
 // 컨트롤 이벤트
 function moveLeft() {
     if (gameState !== 'PLAYING') return;
-    if (player.lane > 0) { player.lane--; player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
+    if (player.lane > 0) { player.lane--; Trail.add('L'); player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
 }
 function moveRight() {
     if (gameState !== 'PLAYING') return;
-    if (player.lane < NUM_LANES - 1) { player.lane++; player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
+    if (player.lane < NUM_LANES - 1) { player.lane++; Trail.add('R'); player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
 }
 function doJump() {
     if (gameState !== 'PLAYING' || player.ability === 'TIME_SLOW') return;
     if (player.jumpsLeft > 0 && !player.isJumping) {
-        player.isJumping = true; player.jumpTimer = 1.0; player.jumpsLeft--;
+        player.isJumping = true; player.jumpTimer = 1.0; player.jumpsLeft--; Trail.add('J');
         player.glideLeft = (player.ability === 'GLIDE_BONUS') ? GLIDE_MAX : 0;
         player.isGliding = false;
         userData.stats.jumps++; if (RS) RS.j++; if (Math.random() < 0.6) petSay('jump');
@@ -142,7 +143,7 @@ function useSkill() {
     if (gameState !== 'PLAYING' || player.ability !== 'TIME_SLOW') return;
     if (player.slowLeft > 0 && player.slowTimer <= 0) {   // 판당 2회 (감속 중엔 다시 못 씀)
         // [수정1] setTimeout 대신 타이머로 관리 (재시작/게임오버 시 꼬이지 않음)
-        player.slowLeft--;
+        player.slowLeft--; Trail.add('T');
         userData.stats.slows++; if (RS) RS.sl++;   // 거북이 입양 조건 (판이 끝날 때 저장됨)
         updateJumpUI();
         player.timeScale = 0.5;
@@ -231,44 +232,31 @@ function updateJumpUI() {
 // 빈 차선 1개를 남기고 3대가 '조금씩 시간차'를 두고 옴. 충돌 판정은 우리 차 앞부분만이라
 // 앞차가 지나간 직후 그 차선으로 비집고 들어가는 식으로 피할 수 있음 (극악 컨트롤)
 const TRIPLE_GAP_MIN = 0.2, TRIPLE_GAP_MAX = 0.28;   // 차와 차 사이 시간차(초)
-function spawnTriple() {
-    const gapLane = Math.floor(Math.random() * NUM_LANES);
-    const lanes = [0, 1, 2, 3].filter(l => l !== gapLane).sort(() => Math.random() - 0.5);   // 오는 순서도 랜덤
-    const gapT = TRIPLE_GAP_MIN + Math.random() * (TRIPLE_GAP_MAX - TRIPLE_GAP_MIN);
-    const step = gapT * roadSpeed;   // 세 대 모두 같은 속도(speed 0)로 와서 오는 동안 시간차가 그대로 유지됨
-    lanes.forEach((l, i) => {
-        const eType = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
-        const eCar = createEnemyCar(eType.model, Math.random() * 0xffffff);
-        eCar.mesh.position.set(laneCenters[l], 0, -200 - i * step);
-        scene.add(eCar.mesh);
-        enemies.push({ meshGroup: eCar.mesh, width: eCar.width, length: eCar.length, speed: 0, passed: false, kind: 'triple' });
-    });
-    // 패턴이 다 지나갈 때까지 다음 차를 쉬어서 빈 차선이 막히지 않게 (타이머가 spawnRate배로 줄어드니 미리 곱해둠)
-    enemySpawnTimer = (2 * gapT + 0.4) * tConfig.spawnRate;
+// 무작위는 모두 Road.rnd(길 번호), 시각은 at(길 시계) → 같은 번호면 어느 기기에서나 같은 차 (10a-ghost.js)
+function addRoadCar(lane, z0, speed, kind, at) {
+    const t = Road.pick(BASE_CARS), c = createEnemyCar(t.model, Math.floor(Road.rnd() * 0xffffff));
+    const e = { meshGroup: c.mesh, width: c.width, length: c.length, speed, passed: false, kind, z0, at };
+    c.mesh.position.set(laneCenters[lane], 0, z0);   // 바로 뒤 update()가 at 뒤로 온 만큼 옮김
+    scene.add(c.mesh); enemies.push(e);
 }
-
-function spawnEnemies(dt) {
-    enemySpawnTimer -= (dt * tConfig.spawnRate);
-    if (enemySpawnTimer <= 0) {
-        // 60초 이후: 3대 패턴 + 2대 동시 출현이 점점 잦아짐
-        const over = gameTime - 60;
-        if (over >= 0 && Math.random() < Math.min(0.3, 0.12 + over * 0.004)) { spawnTriple(); return; }
-        const pTwo = over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3;
-        let numCars = Math.random() < pTwo ? 2 : 1;
-        let available = [0,1,2,3].sort(() => Math.random() - 0.5);
-
-        for(let i=0; i<numCars; i++) {
-            let eType = BASE_CARS[Math.floor(Math.random()*BASE_CARS.length)];
-            let eCar = createEnemyCar(eType.model, Math.random() * 0xffffff);
-            eCar.mesh.position.set(laneCenters[available[i]], 0, -200 - (Math.random()*50));
-            scene.add(eCar.mesh);
-            enemies.push({ meshGroup: eCar.mesh, width: eCar.width, length: eCar.length, speed: (Math.random()*30) - 15, passed: false, kind: numCars === 2 ? 'pair' : 'single' });
-        }
-        // 난이도에 따른 생성 간격 감소
-        let diff = Math.max(0.3, 1.2 - (gameTime / 60));
-        enemySpawnTimer = diff;
-    }
+function spawnTriple(at) {
+    const gapLane = Math.floor(Road.rnd() * NUM_LANES);
+    const lanes = Road.shuffle([0, 1, 2, 3].filter(l => l !== gapLane));   // 오는 순서도 랜덤
+    const gapT = TRIPLE_GAP_MIN + Road.rnd() * (TRIPLE_GAP_MAX - TRIPLE_GAP_MIN);
+    const step = gapT * Road.speed(at);   // 세 대 모두 같은 속도(speed 0)로 와서 오는 동안 시간차가 그대로 유지됨
+    lanes.forEach((l, i) => addRoadCar(l, -200 - i * step, 0, 'triple', at));
+    return 2 * gapT + 0.4;   // 패턴이 다 지나갈 때까지 다음 차를 쉬어서 빈 차선이 막히지 않게
 }
+// at초에 나올 무리 하나 → 다음 무리까지 몇 초
+function spawnAt(at) {
+    // 60초 이후: 3대 패턴 + 2대 동시 출현이 점점 잦아짐
+    const over = at - 60;
+    if (over >= 0 && Road.rnd() < Math.min(0.3, 0.12 + over * 0.004)) return spawnTriple(at);
+    const n = Road.rnd() < (over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3) ? 2 : 1, lanes = Road.shuffle([0, 1, 2, 3]);
+    for (let i = 0; i < n; i++) addRoadCar(lanes[i], -200 - Road.rnd() * 50, Road.rnd() * 30 - 15, n === 2 ? 'pair' : 'single', at);
+    return Math.max(0.3, 1.2 - at / 60) / tConfig.spawnRate;   // 난이도에 따른 생성 간격 감소
+}
+function spawnEnemies() { while (Road.next <= Road.t) Road.next += spawnAt(Road.next); }
 
 // 프레임이 끊겨 한 번에 많이 움직였을 때도 충돌을 놓치지 않도록, 직전 위치~현재 위치 사이를 함께 검사
 function sweptCollision(p, e, prevZ) {
@@ -321,7 +309,8 @@ function onGameOver() {
     resultShownAt = performance.now();
     Result.show({ course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest) });   // 문자 (10c-result.js)
     if (window.Smash) Smash.finish(secs);   // 🏓 탁구 코인 정산 (서버가 계산, smash-link.js)
-    window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), chat: Result.chat };   // 보낼 그림·도전장용
+    window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), chat: Result.chat,   // 보낼 그림·도전장용
+        run: (window.Smash && Smash.done) || Promise.resolve(null), seed: Road.seed, trail: Trail.text };
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
     renderEndlessOnline(secs, isRecord);
     LiveRank.load(course, afterFinish());   // 다음 판의 '지금 n위'에 쓸 순위표를 새로
