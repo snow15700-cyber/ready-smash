@@ -14,7 +14,7 @@ export const LAB_ENV = (() => {
 const cm = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`, deg = (v) => `${v}도`, x = (v) => `${v.toFixed(1)}배`;
 const pm = (v) => (v > 0 ? `셀수록 +${Math.round(v * 100)}%` : v < 0 ? `셀수록 -${Math.round(-v * 100)}%` : '차이 없음');
 export const LAB_KNOBS = {
-  spinAng: [60, 35, 80, 1, '스핀이 되는 각도 (12시에서 눕힌 정도)', deg],
+  spinAng: [70, 35, 80, 1, '스핀이 되는 각도 (12시에서 눕힌 정도)', deg],
   spinT: [0.8, 0.5, 1.1, 0.01, '탁구대까지 오는 시간', s],
   spinH: [0.32, 0.15, 0.7, 0.01, '공이 떠오르는 높이', cm],
   bend: [1, 0.3, 2.5, 0.05, '휘는 힘', p],
@@ -23,28 +23,35 @@ export const LAB_KNOBS = {
   bendPow: [0.3, -0.6, 0.6, 0.05, '스핀: 휘는 힘', pm],
   slowV: [0.8, 0.1, 3, 0.1, '약하게로 치는 속도 (1초에 화면 높이의)', x],
   fastV: [4, 1, 12, 0.1, '세게로 치는 속도 (1초에 화면 높이의)', x],
+  bodyOp: [0.38, 0.1, 1, 0.01, '내 몸 진하기', p],
+  padOp: [0.9, 0.1, 1, 0.01, '내 탁구채 진하기', p],
   ring: [0.52, 0, 0.75, 0.01, '타이밍 원이 뜨는 때 (클수록 늦게)', p],
 };
 export const LAB_DEF = Object.fromEntries(Object.entries(LAB_KNOBS).map(([k, a]) => [k, a[0]]));
 
-const KEY = 'smash-spinlab2';
+const LOOKS = ['bodyOp', 'padOp']; // 보기만 바꾸는 값 (기록에 영향 없음)
+
+const KEY = 'smash-spinlab3', OLD_KEY = 'smash-spinlab2';
 // on = 새 규칙 켜기(끄면 원래 김제빵 그대로) · feed = 김제빵이 보낼 공(null·straight·spin·chance·smash)
-export const lab = { on: true, ...LAB_DEF, feed: null };
+// flip = 스핀 좌우 뒤집기(9시로 쓸면 오른쪽으로 휨, 실제 탁구처럼) · front = 탁구채를 몸 앞에 두기
+const FLAGS = { on: true, flip: true, front: true };
+export const lab = { ...FLAGS, ...LAB_DEF, feed: null };
 if (LAB_ENV) {
   try {
-    const o = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (typeof o.on === 'boolean') lab.on = o.on;
+    let o = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!o) { o = JSON.parse(localStorage.getItem(OLD_KEY) || '{}'); if (o.spinAng === 60) delete o.spinAng; } // 전에 맞춘 값은 이어받고, 각도의 처음 값(60→70)만 새로
+    for (const k of Object.keys(FLAGS)) if (typeof o[k] === 'boolean') lab[k] = o[k];
     for (const [k, [, lo, hi]] of Object.entries(LAB_KNOBS)) if (Number.isFinite(o[k])) lab[k] = Math.max(lo, Math.min(hi, o[k]));
   } catch {}
 }
 export function saveLab() {
-  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(Object.keys(FLAGS).map((k) => [k, lab[k]])), ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
 }
-export function resetLab() { Object.assign(lab, LAB_DEF, { feed: null }); saveLab(); }
+export function resetLab() { Object.assign(lab, FLAGS, LAB_DEF, { feed: null }); saveLab(); }
 
 export const labOn = (mode) => LAB_ENV && mode === 'ai' && lab.on;
 // 처음 값과 다르게 치는 중인가 → 그 랠리는 최고 기록·코인을 남기지 않는다
-export const labCustom = () => lab.on && (!!lab.feed || Object.keys(LAB_DEF).some((k) => Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
+export const labCustom = () => lab.on && (!!lab.feed || Object.keys(LAB_DEF).some((k) => !LOOKS.includes(k) && Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
 
 // 옆으로 가장 멀리 가서 치는 자리(m). 더 빠지는 공은 그 전에 앞에서 받는다
 export const LAB_MAX_X = 1.6;
@@ -103,7 +110,8 @@ export function strokeSpeed(pts, win = 0.05) {
   return best;
 }
 
-// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(약하게)~1(세게), vel: 잰 속도(1초에 화면 높이의 몇 배) }
+// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(약하게)~1(세게), vel: 잰 속도(1초에 화면 높이의 몇 배), mx·my: 민 방향(위가 +) }
+// dir·spin은 공이 가는 쪽. lab.flip이면 9시·3시는 민 쪽의 반대
 // touch = 휴대폰: 떼기 직전 TOUCH.win초만 재고(그어 놓고 기다리면 약한 공), 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
 const TOUCH = { win: 0.15, px: 800, k: 2.4 };
 export function readFive(all, t, height, touch = false) {
@@ -115,5 +123,6 @@ export function readFive(all, t, height, touch = false) {
   const side = Math.sign(dx);
   const vel = touch ? (strokeSpeed(st.filter((q) => q.t >= t - TOUCH.win)) / TOUCH.px) * TOUCH.k : strokeSpeed(st) / height;
   const power = Math.max(0, Math.min(1, (vel - lab.slowV) / Math.max(0.05, lab.fastV - lab.slowV)));
-  return { dir: ang >= 17 ? side : 0, up: true, spin: ang >= lab.spinAng ? side : 0, power, vel };
+  const L = Math.hypot(dx, dy), isSpin = ang >= lab.spinAng, to = isSpin && lab.flip ? -side : side;
+  return { dir: ang >= 17 ? to : 0, up: true, spin: isSpin ? to : 0, power, vel, mx: dx / L, my: -dy / L };
 }

@@ -13,6 +13,7 @@ import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { lab, labOn, labCustom, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
+import { stanceOff, stancePose, resetStance } from './frontStance.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -236,6 +237,7 @@ export class Game {
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
     for (const side of [0, 1]) for (const slot of [0, 1]) { this.w.team[side][slot].setTag(null); this.w.team[side][slot].smashSwing = null; }
+    if (!this.spectator) resetStance(this.charOf(this.mySide, this.mySlot));
     this.endSmash();
     this.smashFly = null;
     this.w.smashLook.clear();
@@ -426,7 +428,8 @@ export class Game {
       if (this.stats.perfectStreak % 3 === 0) this.stats.perfect3++;
     } else this.stats.perfectStreak = 0;
     this.hud.stats(this.stats);
-    this.lastLocal = { t, dir, dt: t - ex.t, up, spin: sp, power };
+    this.lastLocal = { t, dir, dt: t - ex.t, up, spin: sp, power, read: labOn(this.mode) ? this.lastRead : null };
+    char.swipe = this.lastLocal.read; // 🧪 탁구채가 민 방향으로 움직이게
     if (!this.authority) this.predictHit(t, grade, dir, t - ex.t, sp);
     this.send.swing(me, t, dir, up, this.mySlot, sp, power);
   }
@@ -501,6 +504,8 @@ export class Game {
   startSwing(char, t, block = false) {
     char.swingT = performance.now() / 1000;
     char.swingBlock = block;
+    // 🧪 누르는 순간까지의 방향으로 먼저 움직이고, 확정되면(commitHit) 고친다
+    if (labOn(this.mode) && char === this.charOf(this.mySide, this.mySlot) && !this.touchStroke) char.swipe = this.readStroke(t, this.mouse.x, this.mouse.y);
   }
 
   // ⏱️ 자동 서브 카운트다운: 마지막 SERVE_CD초에 3·2·1 (모든 화면, match.js SERVE_AUTO)
@@ -683,7 +688,7 @@ export class Game {
           const mineAuto = this.isMe(ev.side, slot);
           if (mineAuto) { this.expect = null; this.hud.hint(''); }
           if (!this.spectator) this.hud.toast(mineAuto ? `⏱️ ${SERVE_AUTO}초가 지나서 자동으로 서브했어요` : '⏱️ 자동 서브!', 2200);
-        } else if (this.isMe(ev.side, slot)) this.hud.hint(labOn(this.mode) ? '공이 떨어질 때 11시·12시·1시로 쓱(직선) · 9시·3시로 쓱(스핀)' : IS_MOBILE ? '손가락을 대고 그려서 타이밍에 떼기! (곧게=직선 · 휘어 긋기=느린 스핀)' : '공이 떨어질 때 위로 쓱(직선) · 활처럼 휘어 쓱(느린 스핀)');
+        } else if (this.isMe(ev.side, slot)) this.hud.hint(labOn(this.mode) ? '공이 떨어질 때 11시·12시·1시로 쓱(직선) · 9시·3시로 쓱(느린 스핀)' : IS_MOBILE ? '손가락을 대고 그려서 타이밍에 떼기! (곧게=직선 · 휘어 긋기=느린 스핀)' : '공이 떨어질 때 위로 쓱(직선) · 활처럼 휘어 쓱(느린 스핀)');
         break;
       }
       case 'shot': {
@@ -888,7 +893,8 @@ export class Game {
       for (let sl = 0; sl < (two ? 2 : 1); sl++) {
         const c = this.charOf(s, sl);
         if (victoryOwns(this.vic, c)) continue; // 경기 끝: 이긴 사람은 승리 화면이 움직임 (도열 → 포즈)
-        let tx = -PADDLE_OFFSET.right * m * 0.5;
+        const off = stanceOff(c); // 공에서 옆으로 비켜 서는 거리 (🧪 몸 앞 자세면 0)
+        let tx = -off * m * 0.5;
         let tz = CHAR_Z;
         let ballY = TY + 0.25;
         let remain = 9;
@@ -896,9 +902,9 @@ export class Game {
         if (sl === act) {
           const who = this.order[this.turn];
           serving = this.phase === 'serve' && who.side === s && who.slot === sl;
-          if (serving) tx = this.tossX - PADDLE_OFFSET.right * m;
+          if (serving) tx = this.tossX - off * m;
           if (ex && ex.side === s && ex.slot === sl) {
-            tx = ex.pos[0] - PADDLE_OFFSET.right * m;
+            tx = ex.pos[0] - off * m;
             ballY = ex.pos[1];
             remain = ex.t - now;
           }
@@ -917,7 +923,12 @@ export class Game {
         c.group.position.x = this.charX[s][sl];
         c.group.position.z = m * this.charZ[s][sl];
         c.smashSwing = sw;
-        this.animArm(c, now, remain, ballY);
+        if (this.mode === 'ai' && this.isMe(s, sl)) {
+          // 🧪 랠리에서는 채를 몸 앞에, 찬스볼이 오면 원래 자세로 (frontStance.js)
+          const L = labOn(this.mode), mineNow = ex && ex.side === s;
+          stancePose(c, L && lab.front && this.phase === 'rally' && !(mineNow && this.net.incoming === 'chance'), dt, remain, () => this.animArm(c, now, remain, ballY));
+          if (!this.cutOpaque) c.setOpacity(L ? lab.bodyOp : 0.38, L ? lab.padOp : 0.9);
+        } else this.animArm(c, now, remain, ballY);
         offHandPose(c, serving ? this.tossPos(s) : null, k, now);
         c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006;
         c.body.rotation.z = -(tx - ox) * 0.25 * m;
