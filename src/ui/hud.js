@@ -138,7 +138,7 @@ export const hud = {
     void el.offsetWidth; // 애니메이션 다시 시작
     el.textContent = text || GRADE_TEXT[grade];
     if (tip) el.append(Object.assign(document.createElement('small'), { textContent: tip }));
-    el.className = `show ${grade}${tip != null ? ' lab' : ''}`;
+    el.className = `show ${grade}${tip != null ? ' lab' : ''}${text === '톡' ? ' soft' : text === '팡!' ? ' hard' : ''}`;
   },
   toast(text, ms = 1800) {
     const el = $('toast');

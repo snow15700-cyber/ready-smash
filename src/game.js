@@ -23,11 +23,12 @@ import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './gam
 const PRE = 0.24;
 const LAB_PRE = 0.6; // 🧪 실험실: 더 길게 보고, 스윙이 시작된 곳은 findStroke가 찾는다
 // 🧪 실험실 판정 글자: 공 이름 한 단어(색 = 판정) + 작은 타이밍 안내 (gameplay-spin.md 5장)
-const labWord = (grade, smash, spin, hard, serve) => (smash ? '스매시!' : grade === 'block' ? '블록' : grade === 'bad' ? '빗맞음' : serve ? '서브' : spin ? '스핀!' : hard ? '강타!' : '직선');
+const labWord = (grade, smash, spin, hard, serve) => (smash ? '스매시!' : grade === 'block' ? '블록' : grade === 'bad' ? '빗맞음' : serve ? '서브' : spin ? '스핀!' : hard ? '팡!' : '톡'); // 톡 = 느린 직선(작은 글자) · 팡! = 빠른 직선(큰 글자)
 const labTip = (grade, dt) => (grade === 'good' || grade === 'bad' ? `타이밍이 ${grade === 'good' ? '조금' : '많이'} ${dt < 0 ? '빨라요' : '느려요'}` : '');
 const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
 // 타이밍 링이 화면 밖으로 나가지 않게: 카메라에서 최소 이만큼(m) 떨어뜨려 너무 커지지 않게 하고,
 // 가운데 흰 링의 SAFE배 크기가 화면 안에 다 들어오도록 가장자리에서 띄운다
+const LAB_RING = 1.35; // 🧪 실험실의 타이밍 원 크기 배수 (보기만, 12/29 사용자 확정)
 const RING = { minDist: 1.1, safe: 3, pad: 0.03 };
 // 찬스볼 신호음 간격(초): 칠 타이밍 3박 전부터 똑·똑·똑, 그 타이밍에 높은 '띵'
 const CUE_GAP = 0.3;
@@ -1013,14 +1014,16 @@ export class Game {
       ringReady = now >= tAppear;
     }
     if (showRing && remain <= ringSpan + 1e-4 && remain > -WIN_LATE.bad && ringReady) {
+      const rk = labOn(this.mode) ? LAB_RING : 1;
       w.ring.visible = true;
+      w.ring.scale.setScalar(rk);
       // 칠 자리가 화면 밖(사이드)이어도 링은 화면 안 가장자리에 붙여서 보이게 한다 (스핀 공이어도 ex.pos에 고정)
       const p = w.ring.position.set(ex.pos[0], ex.pos[1], ex.pos[2]);
       cam.updateMatrixWorld();
       cam.worldToLocal(p);
       const depth = Math.max(RING.minDist, -p.z);
       const th = Math.tan((cam.fov * Math.PI) / 360), tw = th * cam.aspect;
-      const r = (0.072 * RING.safe) / (depth * th); // 화면 높이 기준 링 반지름
+      const r = (0.072 * rk * RING.safe) / (depth * th); // 화면 높이 기준 링 반지름
       const ey = Math.max(0.3, 1 - r - RING.pad), ex2 = Math.max(0.3, 1 - r / cam.aspect - RING.pad);
       const nx = p.z < 0 ? p.x / (-p.z * tw) : Math.sign(p.x) * 9; // 화면 가로 위치 (-1~1이 화면 안)
       const ny = p.z < 0 ? p.y / (-p.z * th) : Math.sign(p.y) * 9;
