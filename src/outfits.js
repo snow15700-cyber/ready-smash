@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rng, canvasTex, shared } from './util.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lite } from './plazaLook.js';
+import { meshBatch, spriteBatch, tintAttr } from './fxBatch.js';
 
 /* ───────────── 몸 꾸미기 (한 벌씩 통째로) ─────────────
    캐릭터 몸통(scene.js makeCharacter) = 캡슐 반지름 0.18, 높이 y 0.01 ~ 0.99, 머리는 y 1.17(반지름 0.16).
@@ -273,37 +274,32 @@ function sprite(kind) {
   spriteTex[kind] = shared(t);
   return t;
 }
+// 반짝이·물방울·하트 알갱이. 한 옷의 알갱이 전부 = 그리기 1번 (fxBatch.js)
 function particles(root, kind, max, additive = true) {
-  const live = [];
-  const pool = [];
+  const live = [], pool = [];
+  const batch = spriteBatch(sprite(kind), max, additive, root);
   return {
     spawn(p, v, life, size, color = '#ffffff', spin = 0) {
-      let s = pool.pop();
-      if (!s) {
-        s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite(kind), transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
-        s.userData.fx = true;
-        root.add(s);
-      }
-      if (live.length >= max) { const old = live.shift(); old.s.visible = false; pool.push(old.s); }
-      s.visible = true;
-      s.position.copy(p);
-      s.material.color.set(color);
-      live.push({ s, v: v.clone(), age: 0, life, size, spin });
+      if (live.length >= max) pool.push(live.shift());
+      const q = pool.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3(), c: new THREE.Color(), rot: 0 }; // 돌린 각도는 다시 쓸 때 이어짐
+      q.p.copy(p); q.v.copy(v); q.c.set(color);
+      q.age = 0; q.life = life; q.size = size; q.spin = spin;
+      live.push(q);
     },
     update(dt, gravity = 0, drag = 0) {
       for (let i = live.length - 1; i >= 0; i--) {
         const q = live[i];
         q.age += dt;
         const k = q.age / q.life;
-        if (k >= 1) { q.s.visible = false; pool.push(q.s); live.splice(i, 1); continue; }
+        if (k >= 1) { pool.push(q); live.splice(i, 1); continue; }
         q.v.y -= gravity * dt;
         q.v.multiplyScalar(1 - drag * dt);
-        q.s.position.addScaledVector(q.v, dt);
-        const pop = Math.min(1, k * 6) * (1 - k * k);
-        q.s.scale.setScalar(q.size * (0.4 + 0.6 * pop));
-        q.s.material.opacity = pop;
-        q.s.material.rotation += q.spin * dt;
+        q.p.addScaledVector(q.v, dt);
+        q.pop = Math.min(1, k * 6) * (1 - k * k);
+        q.rot += q.spin * dt;
       }
+      live.forEach((q, i) => batch.put(i, q.p, q.size * (0.4 + 0.6 * q.pop), q.rot, q.c, q.pop));
+      batch.done(live.length);
     },
   };
 }
@@ -1624,7 +1620,7 @@ BUILD.duck = (root, char) => {
   tip.rotation.x = -0.6;
   // 물결 고리 (발밑, 퍼지며 사라짐)
   const rings = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: '#9fd8ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: '#9fd8ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); // 납작한 고리라 한 번에 그려도 같음
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.006;
     m.userData.fx = true;
@@ -1747,24 +1743,27 @@ BUILD.mirror = (root, char) => {
   const fan = new THREE.Group();
   fan.position.set(0, 0.93, 0.13);
   root.add(fan);
+  // 깃털 9장 = 같은 모양 하나를 길이만 늘여 한 번에 그림
   const feathers = [];
+  const geo = new THREE.PlaneGeometry(0.075, 1, 1, 4);
+  geo.translate(0, 0.5, 0);
+  { // 깃털을 살짝 휘게 (끝이 뒤로)
+    const p = geo.attributes.position;
+    for (let j = 0; j < p.count; j++) { const k = p.getY(j); p.setZ(j, k * k * 0.06); }
+    geo.computeVertexNormals();
+  }
+  const featherB = meshBatch(geo, featherM, 9, fan, { sort: true, radius: 0.6 });
   for (let i = 0; i < 9; i++) {
     const k = (i - 4) / 4; // -1 ~ 1
     const len = 0.34 - Math.abs(k) * 0.08;
-    const geo = new THREE.PlaneGeometry(0.075, len, 1, 4);
-    geo.translate(0, len / 2, 0);
-    // 깃털을 살짝 휘게 (끝이 뒤로)
-    const p = geo.attributes.position;
-    for (let j = 0; j < p.count; j++) { const yy = p.getY(j) / len; p.setZ(j, yy * yy * 0.06); }
-    geo.computeVertexNormals();
-    const piv = new THREE.Group();
+    const piv = new THREE.Object3D(); // 자리 계산용 (그려지지 않음)
     piv.rotation.set(-0.35, 0, -k * 1.15);
     piv.position.set(Math.sin(k * 1.1) * 0.05, 0, Math.abs(k) * -0.02);
-    fan.add(piv);
-    const f = mesh(geo, featherM, 0, 0, 0, piv);
-    f.castShadow = false;
+    piv.scale.y = len;
+    piv.updateMatrix(); featherB.at(i).copy(piv.matrix);
     feathers.push(piv);
   }
+  featherB.done();
   // 몸에서 바닥으로 뻗는 색 빛줄기 + 바닥 조명 점 (빙글빙글)
   const beamTex = canvasTex(4, 64, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
@@ -1774,18 +1773,20 @@ BUILD.mirror = (root, char) => {
   const spotTex = sprite('dot');
   const spotCols = ['#ff5f86', '#5fb4ff', '#7ee07e', '#ffd23d', '#c86bff', '#ff9a40'];
   const UP = V(0, 1, 0);
-  const lights = spotCols.map((c) => {
-    const spot = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ color: c, map: spotTex, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-    spot.rotation.x = -Math.PI / 2;
-    spot.userData.fx = true;
-    root.add(spot);
-    const beamGeo = new THREE.CylinderGeometry(0.003, 0.028, 1, 10, 1, true);
-    beamGeo.translate(0, -0.5, 0); // 위 끝 = 원점
-    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, map: beamTex, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    beam.userData.fx = true;
-    root.add(beam);
-    return { spot, beam };
-  });
+  // 바닥 점 6개·빛줄기 6개도 각각 한 번에 (색·밝기는 조각마다)
+  const lightCol = spotCols.map((c) => new THREE.Color(c));
+  const N = spotCols.length;
+  const glowMat = (map) => new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const spotGeo = new THREE.PlaneGeometry(0.2, 0.2);
+  spotGeo.rotateX(-Math.PI / 2);
+  const beamGeo = new THREE.CylinderGeometry(0.003, 0.028, 1, 10, 1, true);
+  beamGeo.translate(0, -0.5, 0); // 위 끝 = 원점
+  const spotC = tintAttr(spotGeo, N), beamC = tintAttr(beamGeo, N);
+  const beamM = glowMat(beamTex);
+  beamM.side = THREE.DoubleSide; beamM.forceSinglePass = true; // 더하기 섞기라 앞뒤 순서 상관없음 → 한 번에
+  const spots = meshBatch(spotGeo, glowMat(spotTex), N, root, { fx: true, radius: 1.2 });
+  const beams = meshBatch(beamGeo, beamM, N, root, { fx: true, radius: 1.2 });
+  const lights = lightCol.map(() => ({ spot: new THREE.Object3D(), beam: new THREE.Object3D() })); // 자리 계산용
   const fx = particles(root, 'spark', 46);
   const hit = swingWatch(char);
   const rr = rng(5);
@@ -1804,7 +1805,8 @@ BUILD.mirror = (root, char) => {
     mat.reflectivity = 0.38 + burst * 0.3;
     shoulderM.emissive.setScalar(0.08 + burst * 0.45);
     gemM.emissiveIntensity = 0.35 + Math.sin(t * 3) * 0.15 + burst;
-    feathers.forEach((f, i) => { f.rotation.x = -0.35 + Math.sin(t * 2.2 + i * 0.6) * 0.04 - burst * 0.12; });
+    feathers.forEach((f, i) => { f.rotation.x = -0.35 + Math.sin(t * 2.2 + i * 0.6) * 0.04 - burst * 0.12; f.updateMatrix(); featherB.at(i).copy(f.matrix); });
+    featherB.done();
     next -= dt;
     if (next <= 0) {
       next = 0.045;
@@ -1817,7 +1819,6 @@ BUILD.mirror = (root, char) => {
       to.set(Math.cos(a) * rad, 0.008, Math.sin(a) * rad);
       spot.position.copy(to);
       const pulse = 0.55 + Math.sin(t * 4 + i * 2) * 0.25 + burst * 0.3;
-      spot.material.opacity = pulse;
       spot.scale.setScalar(1 + burst * 0.4);
       // 빛줄기: 몸 가운데 높이의 거울에서 바닥 점으로
       from.set(Math.cos(a) * 0.19, 0.62, Math.sin(a) * 0.19);
@@ -1826,8 +1827,14 @@ BUILD.mirror = (root, char) => {
       beam.position.copy(from);
       beam.quaternion.setFromUnitVectors(UP, dir.multiplyScalar(-1 / len));
       beam.scale.set(1, len, 1);
-      beam.material.opacity = 0.04 + pulse * 0.06;
+      const c = lightCol[i];
+      spotC.setXYZW(i, c.r, c.g, c.b, Math.min(1, pulse));
+      beamC.setXYZW(i, c.r, c.g, c.b, 0.04 + pulse * 0.06);
+      spot.updateMatrix(); spots.at(i).copy(spot.matrix);
+      beam.updateMatrix(); beams.at(i).copy(beam.matrix);
     });
+    spots.done(); beams.done();
+    spotC.needsUpdate = beamC.needsUpdate = true;
   };
 };
 

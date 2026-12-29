@@ -3,6 +3,7 @@ import { rng, canvasTex } from './util.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fxTex, xmasHit } from './fx.js';
 import { lite } from './plazaLook.js';
+import { meshBatch } from './fxBatch.js';
 
 /* ───────────── 탁구채 모양 ─────────────
    좌표: 기본 탁구채 판 가운데 = (0,0,0). 판의 면은 ±z (+z = 내 쪽, 카메라가 보는 면), 손잡이는 아래(-y).
@@ -692,28 +693,57 @@ export const PADDLE_MODELS = {
       });
     });
     const legMat = lam('#ffffff', { map: atlas, alphaTest: 0.4 });
-    const legend = (i, parent) => {
+    const LZ = 0.0115 + 0.0043, legs = []; // 글자 29장도 한 모양으로 (눌릴 때만 높이를 고쳐 씀)
+    const legend = (i, x, y) => {
       const geo = new THREE.PlaneGeometry(0.0125, 0.0125);
+      geo.translate(x, y, LZ);
       const u0 = (i % 4) / 4, v1 = 1 - Math.floor(i / 4) / 8;
       geo.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u0 + 0.25, v1, u0, v1 - 0.125, u0 + 0.25, v1 - 0.125], 2));
-      mesh(geo, legMat, 0, 0, 0.0043, parent);
+      legs.push(geo);
     };
     // 키캡: 위가 좁은 사다리꼴
     const capGeo = new THREE.CylinderGeometry(0.0108, 0.0148, 0.008, 4, 1);
     capGeo.rotateY(Math.PI / 4); capGeo.rotateX(Math.PI / 2);
     const rows = ['#ffb3ba', '#ffd8a8', '#fff1a8', '#c8f2b0', '#b0e6f2', '#b8c4ff', '#dcc0ff'];
-    const P = 0.0255, keys = [];
+    const P = 0.0255, keys = [], capCols = [];
     const addKey = (geo, col, x, y, i) => {
-      const m = phong(col, 40, '#ffffff', { emissive: col, emissiveIntensity: 0.2, flatShading: true });
-      const k = mesh(geo, m, x, y, 0.0115, g);
-      if (i != null && LEG[i]) legend(i, k);
-      keys.push({ k, m, x, y });
-      return k;
+      const key = { x, y, z: 0.0115, em: new THREE.Color(col).multiplyScalar(0.2), k: null, m: null, i: -1, leg: -1 };
+      if (geo === capGeo) { key.i = capCols.length; capCols.push(new THREE.Color(col)); }
+      else { key.m = phong(col, 40, '#ffffff', { emissive: col, emissiveIntensity: 0.2, flatShading: true }); key.k = mesh(geo, key.m, x, y, 0.0115, g); } // 스페이스바
+      if (i != null && LEG[i]) { key.leg = legs.length; legend(i, x, y); }
+      keys.push(key);
     };
     rows.forEach((col, r) => { for (let k = 0; k < 4; k++) addKey(capGeo, col, -1.5 * P + k * P, 3.5 * P - r * P, r * 4 + k); });
     const spaceGeo = new THREE.BoxGeometry(0.071, 0.019, 0.008);
     addKey(spaceGeo, '#f4f1ea', -0.5 * P, -3.5 * P, null);
     addKey(capGeo, '#ff5a6a', 1.5 * P, -3.5 * P, 31);
+    // 키캡 29개 = 한 번에 그림. 색은 조각 색, 흐르는 무지개 불빛(emissive)은 조각마다 따로 (aEm)
+    const capMat = phong('#ffffff', 40, '#ffffff', { flatShading: true });
+    capMat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEm;\nvarying vec3 vEm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEm = aEm;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEm;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEm;');
+    };
+    capMat.customProgramCacheKey = () => 'kbdCap';
+    const caps = meshBatch(capGeo, capMat, capCols.length, g, { radius: 0.2 });
+    const aEm = new THREE.InstancedBufferAttribute(new Float32Array(capCols.length * 3), 3);
+    aEm.setUsage(THREE.DynamicDrawUsage);
+    capGeo.setAttribute('aEm', aEm);
+    capCols.forEach((c, i) => caps.mesh.setColorAt(i, c));
+    const legGeo = mergeGeometries(legs, false), legP = legGeo.attributes.position;
+    for (const q of legs) q.dispose();
+    mesh(legGeo, legMat, 0, 0, 0, g);
+    const placeKeys = () => {
+      let legMoved = false;
+      for (const { k, x, y, z, em, i, leg } of keys) {
+        if (k) { k.position.z = z; continue; }
+        caps.at(i).makeTranslation(x, y, z); aEm.setXYZ(i, em.r, em.g, em.b);
+        const lz = z + 0.0043;
+        if (leg >= 0 && legP.getZ(leg * 4) !== Math.fround(lz)) { for (let j = 0; j < 4; j++) legP.setZ(leg * 4 + j, lz); legMoved = true; }
+      }
+      caps.done(); aEm.needsUpdate = true;
+      if (legMoved) legP.needsUpdate = true;
+    };
+    placeKeys();
     // 뒷면: 고무 발 + 이름표
     for (const x of [-1, 1]) for (const y of [-1, 1]) mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.003, 14), lam('#17181d'), x * 0.038, y * 0.088, -0.0085, g).rotation.x = Math.PI / 2;
     const label = canvasTex(256, 128, (c, w, h) => {
@@ -741,12 +771,15 @@ export const PADDLE_MODELS = {
       col.setHSL((t * 0.13) % 1, 0.95, 0.62);
       glowMat.color.copy(col);
       aura(t, col);
-      for (const { k, m, x, y } of keys) {
+      for (const key of keys) {
+        const { x, y, m } = key;
         const wave = tau < 0.6 ? Math.max(0, 1 - Math.abs(Math.hypot(x, y) - tau * 0.42) / 0.03) : 0;
-        m.emissive.setHSL((t * 0.13 + y * 2.2 - x * 1.2 + 1) % 1, 0.9, 0.55);
-        m.emissiveIntensity = 0.26 + wave * 0.9;
-        k.position.z = 0.0115 - wave * 0.003;
+        const em = m ? m.emissive : key.em, glow = 0.26 + wave * 0.9;
+        em.setHSL((t * 0.13 + y * 2.2 - x * 1.2 + 1) % 1, 0.9, 0.55);
+        if (m) m.emissiveIntensity = glow; else em.multiplyScalar(glow);
+        key.z = 0.0115 - wave * 0.003;
       }
+      placeKeys();
     };
     return g;
   },

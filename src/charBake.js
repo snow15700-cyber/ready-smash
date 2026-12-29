@@ -107,9 +107,11 @@ function keepOrder(root, groups) {
 }
 
 // root(옷·모자·얼굴·탁구채 그룹) 하나 합치기. keep: 합치면 안 되는 물건(모자 쓰면 숨기는 옷 조각 등). 돌려주는 값: 줄어든 그리기 수
-export function bakePart(root, { tick = null, sim = null, keep = [], dry = false, match = false } = {}) {
+export function bakePart(root, { tick = null, sim = null, keep = [], dry = false, match = false, free = false } = {}) {
   if (!BAKE_ON || !root || root.userData.baked) return 0;
   root.userData.baked = true;
+  if (free) root.userData.bakedFree = true;
+  const ordered = match && !free; // 반투명해질 수 있으면 그리는 순서까지 지킴
   const pr = probe(root, tick, sim, match);
   if (!pr || dry) return 0; // dry: 시험만 (점검에서 합치지 않은 쪽도 같은 상태로 맞추기)
   const { moved, matMoved, geoMoved } = pr;
@@ -152,7 +154,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
   });
   let saved = 0;
   const gone = [];
-  for (const grp of match ? keepOrder(root, groups) : groups.values()) {
+  for (const grp of ordered ? keepOrder(root, groups) : groups.values()) {
     const { anchor, tint, list } = grp;
     let { mat } = grp;
     if (list.length < 2) continue;
@@ -160,7 +162,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
     const multi = tint && new Set(list.map((o) => o.material.color.getHex())).size > 1;
     if (multi) { mat = mat.clone(); mat.color.set(0xffffff); mat.vertexColors = true; }
     else if (tint) mat = list[0].material; // 색이 하나뿐: 그 색 재질 그대로 (묶음 대표 재질은 다른 색일 수 있음)
-    const rep = match ? list[0] : null; // 경기용: 첫 조각의 메시를 그대로 씀 (번호·모양 가운데 = 반투명 그리는 순서)
+    const rep = ordered ? list[0] : null; // 경기용: 첫 조각의 메시를 그대로 씀 (번호·모양 가운데 = 반투명 그리는 순서)
     if (!rep && !invOf.has(anchor)) invOf.set(anchor, new THREE.Matrix4().copy(anchor.matrixWorld).invert());
     const inv = rep ? new THREE.Matrix4().copy(rep.matrixWorld).invert() : invOf.get(anchor);
     const geos = list.map((o) => {
@@ -211,7 +213,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
 }
 
 // 캐릭터 하나(makeCharacter)의 꾸미기 모두. 바뀐 부분만 다시 (applyLook은 바뀐 부분만 새로 만듦 — 새 그룹은 아직 안 합쳐짐)
-export function bakeChar(c, dry = false, match = false) {
+export function bakeChar(c, dry = false, match = false, free = false) {
   if (!BAKE_ON) return 0;
   const { outfit, hat, face, acc } = c.parts();
   const g = c.group, p0 = g.position.clone(), sw0 = c.swingT;
@@ -230,7 +232,7 @@ export function bakeChar(c, dry = false, match = false) {
     if (i === 145) part.react?.('end', 0);
     if (bump && i < 140 && i % 40 === 20) c.cheerT = (c.cheerT || 0) + 1;
   };
-  const opt = (part, bump) => ({ tick: part.update, sim: match ? simM(part, bump) : sim, dry, match });
+  const opt = (part, bump) => ({ tick: part.update, sim: match ? simM(part, bump) : sim, dry, match, free });
   let n = 0;
   try {
     if (outfit) n += bakePart(outfit.group, { ...opt(outfit, true), keep: outfit.hatHide });
@@ -240,7 +242,7 @@ export function bakeChar(c, dry = false, match = false) {
     // 탁구채 효과(userData.tick)는 경기 화면에서만 불림 → 광장에서는 그대로 서 있는 모양 (시험으로 돌리면 그 모습에 멈춰 버림)
     if (c.paddleModel) {
       const u = c.paddleModel.userData;
-      n += bakePart(c.paddleModel, match ? { tick: u.tick, sim: (i) => { if (i < 140 && i % 9 === 4) u.hit?.(i % 2 ? 'perfect' : 'good'); }, dry, match } : { dry });
+      n += bakePart(c.paddleModel, match ? { tick: u.tick, sim: (i) => { if (i < 140 && i % 9 === 4) u.hit?.(i % 2 ? 'perfect' : 'good'); }, dry, match, free } : { dry });
     }
   } finally {
     g.position.copy(p0); g.updateMatrixWorld(true); c.swingT = sw0;
@@ -252,7 +254,9 @@ export function bakeChar(c, dry = false, match = false) {
 // 반투명(경기 중 나)이면 못 합치므로 잠깐 진하게 바꿨다가 되돌린다
 const TINY = 0.015; // m — 그림자 그림의 두 점 크기라 원래 거의 안 보임
 const tinyV = new THREE.Vector3();
-export function bakeMatchChar(c) {
+// free = 이 경기 내내 진하게만 보이는 선수(1대1 상대): 순서를 안 지켜도 되니 끝까지 합침
+export const bakedFree = (c) => { const { outfit, hat, face, acc } = c.parts(); return [outfit?.group, hat?.group, face?.group, acc?.group, c.paddleModel].some((g) => g?.userData.bakedFree); };
+export function bakeMatchChar(c, free = false) {
   if (!BAKE_ON || !c) return 0;
   const { outfit, hat, face, acc } = c.parts();
   const todo = [outfit?.group, hat?.group, face?.group, acc?.group, c.paddleModel].filter((g) => g && !g.userData.baked);
@@ -260,7 +264,7 @@ export function bakeMatchChar(c) {
   const op = c.opacity();
   if (op) c.setOpacity(1, 1);
   let n = 0;
-  try { n = bakeChar(c, false, true); } catch (e) { console.warn('[꾸미기 합치기 실패, 그대로 씀]', e); }
+  try { n = bakeChar(c, false, true, free); } catch (e) { console.warn('[꾸미기 합치기 실패, 그대로 씀]', e); }
   c.group.updateMatrixWorld(true);
   for (const g of todo) g.traverse((o) => {
     if (!o.isMesh || !o.castShadow || o.isInstancedMesh || o.isSkinnedMesh) return;
