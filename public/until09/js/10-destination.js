@@ -132,7 +132,7 @@ function doJump() {
         player.isJumping = true; player.jumpTimer = 1.0; player.jumpsLeft--; Trail.add('J');
         player.glideLeft = (player.ability === 'GLIDE_BONUS') ? GLIDE_MAX : 0;
         player.isGliding = false;
-        userData.stats.jumps++; if (RS) RS.j++; if (Math.random() < 0.6) petSay('jump');
+        userData.stats.jumps++; if (RS) RS.j++; if (Math.random() < 0.2) petSay('jump');
         updateJumpUI();
         updateScreenFx();
     }
