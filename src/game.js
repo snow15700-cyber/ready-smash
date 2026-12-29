@@ -1014,7 +1014,7 @@ export class Game {
       ringSpan = Math.max(minSpan, Math.min(1.10, ex.t - tAppear));
       ringReady = now >= tAppear;
     }
-    if (showRing && remain <= ringSpan + 1e-4 && remain > -WIN_LATE.bad && ringReady) {
+    if (showRing && remain <= ringSpan + 1e-4 && remain > -winFor(1, this.tier()).bad && ringReady) {
       const rk = labOn(this.mode) ? LAB_RING : 1;
       w.ring.visible = true;
       w.ring.scale.setScalar(rk);
