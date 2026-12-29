@@ -12,7 +12,7 @@
 #spinlab .sl-on small { color: var(--qw-dim, #c9bda9); font-size: 12px; }
 #spinlab input { accent-color: var(--qh-c, #efe0c2); margin: 0; }
 #spinlab .sl-seg { display: flex; gap: 5px; }
-#spinlab .sl-seg button { flex: 1; padding: 4px 2px; white-space: nowrap; }
+#spinlab .sl-seg button { flex: 1 0 auto; padding: 4px 5px; white-space: nowrap; }
 #spinlab .sl-seg .sel { color: var(--qh-gold, #ffd48a); box-shadow: inset 0 0 0 1px var(--qh-gold, #ffd48a); }
 #spinlab .sl-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; margin-top: 7px; }
 #spinlab .sl-row b { font-weight: 500; font-variant-numeric: tabular-nums; }

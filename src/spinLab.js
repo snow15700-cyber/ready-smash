@@ -1,6 +1,6 @@
-// 🧪 김제빵 연습 전용 탁구 실험실 (docs/dev/gameplay-spin.md 5장, 12/29 사용자 요청)
-// 새 규칙(밀리면 뒤로 · 그은 모양대로 휘기 · 낮은 스핀)과 조절값. 1대1·2대2와 실제 서비스에는 영향 없음.
-// 손맛이 정해지면 이 값들을 match.js·physics.js·game.js 정식 값으로 옮긴다.
+// 🧪 김제빵 연습 전용 탁구 실험실 (docs/dev/gameplay-spin.md 5장, 12/29 사용자 결정)
+// 5방향: 11·12·1시 = 직선 / 9·3시 = 느리고 낮게 깔려 바깥으로 크게 휘는 스핀. 길게 그을수록 세게(직선은 빠르게, 스핀은 더 휘고 조금 느리게).
+// 1대1·2대2와 실제 서비스에는 영향 없음. 손맛이 정해지면 match.js·physics.js·game.js 정식 값으로 옮긴다.
 
 // 내 PC(게임 켜기.bat = localhost)·개발·Vercel 미리보기에서만
 export const LAB_ENV = (() => {
@@ -11,104 +11,96 @@ export const LAB_ENV = (() => {
 })();
 
 // 조절값: [처음 값, 최소, 최대, 한 칸, 이름, 단위 표시]
-const m = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`;
+const cm = (v) => `${Math.round(v * 100)}cm`, s = (v) => `${v.toFixed(2)}초`, p = (v) => `${Math.round(v * 100)}%`, deg = (v) => `${v}도`;
+const pm = (v) => (v > 0 ? `길수록 +${Math.round(v * 100)}%` : v < 0 ? `길수록 -${Math.round(-v * 100)}%` : '차이 없음');
 export const LAB_KNOBS = {
-  back1: [0.5, 0, 1.2, 0.05, '1단계 물러나는 거리', m],
-  back2: [1.0, 0, 2.0, 0.05, '2단계 물러나는 거리', m],
-  move: [5, 1.5, 10, 0.5, '앞뒤로 움직이는 빠르기', (v) => String(v)],
-  spinT: [0.65, 0.5, 1.0, 0.01, '탁구대까지 오는 시간 (짧을수록 낮음)', s],
-  bend: [1, 0.5, 3, 0.05, '휘는 힘', p],
-  minSpin: [0.6, 0.2, 1, 0.05, '약하게 휘어 그었을 때 최소 스핀', p],
-  cutT: [0.52, 0.46, 0.8, 0.01, '같은 쪽으로 휘게: 오는 시간', s],
-  cutBend: [0.6, 0.2, 1.5, 0.05, '같은 쪽으로 휘게: 휘는 정도', p],
-  addT: [0.7, 0.5, 1.0, 0.01, '반대쪽으로 휘게: 오는 시간', s],
-  addBend: [1.5, 1, 2.5, 0.05, '반대쪽으로 휘게: 휘는 정도', p],
-  slow: [0.1, 0, 0.4, 0.01, '2단계에서 친 공이 느려지는 정도', p],
-  smash: [0.42, 0.25, 0.8, 0.01, '스매시가 도착하는 시간', s],
+  spinAng: [60, 35, 80, 1, '스핀이 되는 각도 (12시에서 눕힌 정도)', deg],
+  spinT: [0.8, 0.5, 1.1, 0.01, '탁구대까지 오는 시간', s],
+  spinH: [0.32, 0.15, 0.7, 0.01, '공이 떠오르는 높이', cm],
+  bend: [1, 0.3, 2.5, 0.05, '휘는 힘', p],
+  fastPow: [0.15, -0.3, 0.4, 0.01, '직선: 빠르기', pm],
+  spinPow: [-0.1, -0.3, 0.3, 0.01, '스핀: 빠르기', pm],
+  bendPow: [0.3, -0.6, 0.6, 0.05, '스핀: 휘는 힘', pm],
+  short: [0.1, 0.02, 0.3, 0.01, '짧게로 치는 길이 (화면 높이의)', p],
+  long: [0.45, 0.2, 0.9, 0.01, '길게로 치는 길이 (화면 높이의)', p],
   ring: [0.52, 0, 0.75, 0.01, '타이밍 원이 뜨는 때 (클수록 늦게)', p],
 };
 export const LAB_DEF = Object.fromEntries(Object.entries(LAB_KNOBS).map(([k, a]) => [k, a[0]]));
 
-const KEY = 'smash-spinlab';
-// on = 새 규칙 켜기(끄면 지금까지의 김제빵 그대로) · lock = 내 자리 고정(null·0·1·2) · feed = 김제빵이 보낼 공(null·spin·chance·smash)
-// counter = 상대 스핀을 받는 법에 따라 다른 공이 나가는 규칙 켜기
-export const lab = { on: true, counter: true, ...LAB_DEF, lock: null, feed: null };
+const KEY = 'smash-spinlab2';
+// on = 새 규칙 켜기(끄면 원래 김제빵 그대로) · feed = 김제빵이 보낼 공(null·straight·spin·chance·smash)
+export const lab = { on: true, ...LAB_DEF, feed: null };
 if (LAB_ENV) {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || '{}');
-    for (const k of ['on', 'counter']) if (typeof o[k] === 'boolean') lab[k] = o[k];
+    if (typeof o.on === 'boolean') lab.on = o.on;
     for (const [k, [, lo, hi]] of Object.entries(LAB_KNOBS)) if (Number.isFinite(o[k])) lab[k] = Math.max(lo, Math.min(hi, o[k]));
   } catch {}
 }
 export function saveLab() {
-  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, counter: lab.counter, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ on: lab.on, ...Object.fromEntries(Object.keys(LAB_DEF).map((k) => [k, lab[k]])) })); } catch {}
 }
-export function resetLab() { Object.assign(lab, LAB_DEF, { counter: true, lock: null, feed: null }); saveLab(); }
+export function resetLab() { Object.assign(lab, LAB_DEF, { feed: null }); saveLab(); }
 
 export const labOn = (mode) => LAB_ENV && mode === 'ai' && lab.on;
 // 처음 값과 다르게 치는 중인가 → 그 랠리는 최고 기록·코인을 남기지 않는다
-export const labCustom = () => lab.on && (lab.lock != null || !!lab.feed || !lab.counter || Object.keys(LAB_DEF).some((k) => Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
+export const labCustom = () => lab.on && (!!lab.feed || Object.keys(LAB_DEF).some((k) => Math.abs(lab[k] - LAB_DEF[k]) > 1e-9));
 
 // 옆으로 가장 멀리 가서 치는 자리(m). 더 빠지는 공은 그 전에 앞에서 받는다
 export const LAB_MAX_X = 1.6;
+const HALF_G = 8; // g = 8 × 떠오르는 높이 ÷ 시간² → 느려져도 같은 높이로 낮게
 
-// 자리 단계 → 탁구대에서 더 물러난 거리(m)
-export const labBack = (lv) => (lv >= 2 ? lab.back2 : lv === 1 ? lab.back1 : 0);
-
-// 한 번 친 뒤 두 사람의 자리 단계 [side0, side1]
-// 찬스볼을 내줌·스매시를 받아냄 = 한 단계 뒤로, PERFECT = 한 단계 앞으로(스매시를 PERFECT로 받으면 제자리), 찬스볼을 받은 사람은 탁구대 앞으로
-export function nextLevels(levels, side, { kind, grade, incoming }) {
-  const out = [...levels];
-  let d = 0;
-  if (kind === 'chance') { d++; out[1 - side] = 0; }
-  if (incoming === 'smash' && kind !== 'out') d++;
-  if (grade === 'perfect') d--;
-  out[side] = Math.max(0, Math.min(2, out[side] + d));
-  if (lab.lock != null) out[0] = lab.lock;
-  return out;
+// 이번 공의 빠르기·스핀 (power 0 = 짧게 ~ 1 = 길게, 0.5 = 보통)
+export function labShot(grade, isSpin, power) {
+  const w = Math.max(0, Math.min(1, power)) * 2 - 1; // -1 ~ 1
+  if (!isSpin) return { speed: grade === 'perfect' || grade === 'good' ? 1 + lab.fastPow * w : 1 };
+  const T = (lab.spinT + (grade === 'good' ? 0.06 : 0)) / (1 + lab.spinPow * w);
+  return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend * (1 + lab.bendPow * w) };
 }
 
-// 상대 스핀 공을 스핀으로 받을 때 (12/29 사용자 아이디어): 화면에서 오던 쪽과
-// 같은 쪽으로 휘게 = 'cut' 빠르고 조금 휨(PERFECT만) · 반대쪽으로 휘게 = 'add' 스핀이 더 세져 크게 휘고 조금 늦음(GOOD도)
-// 직선 PERFECT는 원래의 FAST!. 배율은 늘 한 번만 곱한다(서로 얹어도 끝없이 세지지 않게). segs = 받는 공, side = 치는 사람
-export function counterOf(segs, incoming, side, grade, spin) {
-  if (!lab.counter || incoming !== 'spin' || !spin || (grade !== 'perfect' && grade !== 'good')) return null;
-  const axIn = segs?.[0]?.ax || segs?.[0]?.serveAx || 0;
-  if (!axIn) return null;
-  if (axIn * spin * (side === 0 ? 1 : -1) < 0) return 'add';
-  return grade === 'perfect' ? 'cut' : null;
-}
-
-// 궤적 점들(시간순)과 친 순간 t → 이번 스윙만 남긴 점들
-// 앞: 멈춰 있던 곳이나 아래로 뺐던 바닥부터 · 뒤: 가장 높이 올라간 곳까지(치고 나서 되돌리는 움직임은 버림)
-export function cutStroke(all, t, restMax = 0.2) {
-  if (all.length < 2) return all;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// 궤적 점들(시간순)과 친 순간 t → 이번 스윙의 [시작, 끝] 점. 스윙이 없으면 null
+// 되돌아온 곳(뒤로 뺀 준비 동작·치고 나서 되돌리기)과 멈춘 곳에서 자른다. restMax초 넘게 멈췄다 누르면 스윙이 아님
+export function findStroke(all, t, min = 18, restMax = 0.2) {
+  if (all.length < 2) return null;
   let c = 0;
   while (c < all.length - 1 && all[c + 1].t <= t) c++;
-  // 치기 직전에 잠깐 멈췄으면 그 전 스윙을 본다 (restMax초 넘게 멈췄으면 스윙이 아님)
   let e = c;
-  while (e > 0 && Math.hypot(all[e - 1].x - all[c].x, all[e - 1].y - all[c].y) < 4) e--;
+  while (e > 0 && dist(all[e - 1], all[c]) < 4) e--;
   if (all[c].t - all[e].t > restMax) e = c;
-  // 뒤로 거슬러 올라가며 스윙이 시작된 곳 찾기
-  let a = e, low = e, j = e;
+  // 누르기 전: 끝점에서 멀어지는 동안만 거슬러 올라간다
+  let a = e, j = e;
   for (let i = e - 1; i >= 0; i--) {
-    if (all[i].y > all[low].y) low = i;
-    if (all[i].y < all[low].y - 12) { a = low; break; } // 여기서부터는 아래로 빼던 준비 동작
-    a = i;
+    const d = dist(all[i], all[e]);
+    if (d >= dist(all[a], all[e])) a = i;
+    else if (d < dist(all[a], all[e]) - 12) break;
     while (j - 1 > i && all[j - 1].t - all[i].t >= 0.045) j--;
-    if (all[j].t - all[i].t >= 0.045 && Math.hypot(all[j].x - all[i].x, all[j].y - all[i].y) < 4) { a = j; break; } // 멈춰 있었음
+    if (all[j].t - all[i].t >= 0.045 && dist(all[j], all[i]) < 4) break; // 멈춰 있었음
   }
-  let end = all.length - 1;
-  if (all[a].y - all[e].y >= 18) { // 이미 올려 치는 중에 누름 → 누른 뒤에는 꼭대기까지만
-    end = e;
-    for (let i = e + 1; i < all.length; i++) {
-      if (all[i].y <= all[end].y) end = i;
-      else if (all[i].y > all[end].y + 8) break;
-    }
-  } else { // 누르고 나서 올려 침 → 가장 낮은 곳부터 가장 높은 곳까지
-    for (let i = a; i < all.length; i++) if (all[i].y > all[a].y) a = i;
-    end = a;
-    for (let i = a; i < all.length; i++) if (all[i].y <= all[end].y) end = i;
+  const dx = all[e].x - all[a].x, dy = all[e].y - all[a].y;
+  // 아래로 빼는 중이었으면 준비 동작 → 누른 뒤의 움직임을 본다
+  if (Math.hypot(dx, dy) < min || dy > Math.abs(dx) * 0.6) {
+    a = e;
+    for (let i = e; i < all.length; i++) if (all[i].y > all[a].y) a = i;
+    if (dist(all[a], all[e]) < 4) a = e;
   }
-  return all.slice(a, end + 1);
+  let end = Math.max(a, e);
+  for (let i = end + 1; i < all.length; i++) {
+    const d = dist(all[i], all[a]), m = dist(all[end], all[a]);
+    if (d >= m) end = i;
+    else if (d < m - 8) break;
+  }
+  return dist(all[a], all[end]) >= min ? [all[a], all[end]] : null;
+}
+
+// 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(짧게)~1(길게) }
+export function readFive(all, t, height, restMax) {
+  const st = findStroke(all, t, 18, restMax);
+  if (!st) return { dir: 0, up: false, spin: 0, power: 0.5 };
+  const dx = st[1].x - st[0].x, dy = st[1].y - st[0].y;
+  const ang = (Math.atan2(Math.abs(dx), -dy) * 180) / Math.PI; // 0 = 12시, 90 = 3시·9시
+  if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
+  const side = Math.sign(dx);
+  const power = Math.max(0, Math.min(1, (Math.hypot(dx, dy) / height - lab.short) / Math.max(0.05, lab.long - lab.short)));
+  return { dir: ang >= 17 ? side : 0, up: true, spin: ang >= lab.spinAng ? side : 0, power };
 }

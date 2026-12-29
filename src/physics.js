@@ -167,9 +167,8 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
 
 // 받는 쪽(side)의 이상적인 타격 시각과 위치. 받는 쪽 테이블에 바운드하지 않으면 null
 // 서브(segs[0].serve)는 친 사람 쪽 탁구대에 한 번 먼저 튀어야 한다
-// reach: 받는 사람이 치는 자리(네트에서 거리). 뒤로 밀린 사람은 더 멀다 (spinLab.js)
-// maxX: 옆으로 이보다 멀리 빠지는 공은 그 전에 앞에서 받는다(m)
-export function findIdealHit(segs, side, reach = HIT_Z, maxX = Infinity) {
+// maxX: 옆으로 이보다 멀리 빠지는 공은 그 전에 앞에서 받는다(m, 🧪 spinLab.js)
+export function findIdealHit(segs, side, maxX = Infinity) {
   const sg = sideSign(side);
   let own = segs[0].serve ? 1 : 0; // 서브: 친 사람 쪽 첫 바운드 1번은 정상
   for (let i = 1; i < segs.length; i++) {
@@ -182,7 +181,7 @@ export function findIdealHit(segs, side, reach = HIT_Z, maxX = Infinity) {
         return null; // 실패
       }
       if (own > 0) return null; // 서브가 내 쪽에 안 튀고 바로 넘어감 = 실패
-      const planeZ = sg * reach;
+      const planeZ = sg * HIT_Z;
       let d = null;
       if (Math.abs(s.v[2]) > 1e-4) {
         const dc = (planeZ - s.p[2]) / s.v[2];
@@ -240,7 +239,7 @@ export function spinAx(hitter, grade, spin, scale = 1, dir = 0) {
 // 등급과 방향으로 공의 출발 속도를 계획한다
 // dir: 치는 사람 화면 기준 -1(왼쪽) ~ 1(오른쪽)
 // speed: 1이면 기본, 1.04면 4% 빠르게 (비행 시간이 그만큼 짧아짐)
-// g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN), ax: 가로 스핀 가속도, spin: 스핀 세기(-1~1), spinT: 최대 스핀의 비행 시간(없으면 등급별 Tspin)
+// g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN), ax: 가로 스핀 가속도, spin: 스핀 세기(-1~1)
 export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null, ax = 0, spin = 0, spinT = null) {
   const r = rng(seed);
   const cfg = SHOT[grade];
@@ -311,7 +310,7 @@ export function planOut(from, hitter, dir, seed, early) {
 
 // 💥 스매시: 출발 → 받는 사람이 칠 이상적인 순간까지 정확히 fly초가 걸리게 속도와 회전을 정한다 (docs/dev/smash.md) → { v, g }
 // 회전은 작은 값부터: 그 회전으로 정한 시간이 나오면 그걸 씀(타점이 높을수록 일직선). 속도는 배수를 반씩 좁혀 가며 찾는다(결정론)
-export function planSmash(from, hitter, dir, seed, fly, reach = HIT_Z) {
+export function planSmash(from, hitter, dir, seed, fly) {
   const recv = 1 - hitter;
   let best = null;
   for (const sp of SMASH_SPINS) {
@@ -320,7 +319,7 @@ export function planSmash(from, hitter, dir, seed, fly, reach = HIT_Z) {
     for (let i = 0; i < 26; i++) {
       const k = (lo + hi) / 2;
       const v = planShot(from, hitter, 'perfect', dir, seed, false, k, g, smashDepth(from[1] - TY));
-      const n = findIdealHit(simulate(from, v, 0, 'hit', { side: hitter, smash: true, g }), recv, reach);
+      const n = findIdealHit(simulate(from, v, 0, 'hit', { side: hitter, smash: true, g }), recv);
       if (!n) { hi = k; continue; } // 못 받는 공이면 조금 느리게
       const err = Math.abs(n.t - fly);
       if (!best || err < best.err - 1e-9) best = { v, g, err };
