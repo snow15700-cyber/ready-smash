@@ -19,3 +19,21 @@ export function walkX(c, ex, kind, segs, now, x, tx, off) {
   const a = w.x0 + (w.fake - off - w.x0) * ease(u / 0.7);
   return a + (tx - a) * ease((u - TURN) / (1 - TURN));
 }
+
+// 카메라가 따라갈 내 자리: 스핀을 받을 땐 캐릭터(속았다가 달려감)를 그대로 따라가지 않고, 되돌아가는 일 없이 조금만 부드럽게 옮긴다 (어지러움 줄이기)
+const CAM_SPIN = 0.35; // 스핀 자리의 이만큼만 (카메라는 공도 따로 35% 따라가서, 합치면 칠 자리의 약 60%. 전엔 110%)
+export function labCamX(g, me, dt, now) {
+  const x = g.charX[me][g.mySlot], c = g.charOf(me, g.mySlot), w = c.walk;
+  if (g.camX == null) g.camX = x;
+  if (w?.fake != null && w.ex.side === me) {
+    w.cam0 ??= g.camX;
+    g.camX = w.cam0 + (w.ex.pos[0] * CAM_SPIN - w.cam0) * ease((now - w.t0) / Math.max(0.08, w.ex.t - w.t0));
+    g.camHold = true;
+  } else {
+    // 치고 나서: 캐릭터가 카메라 자리까지 돌아올 때까지 기다렸다가 다시 따라간다 (밖으로 한 번 더 쏠리지 않게)
+    if (g.camHold && x * g.camX > 0 && Math.abs(x) > Math.abs(g.camX)) return g.camX;
+    g.camHold = false;
+    g.camX += (x - g.camX) * (1 - Math.exp(-dt * 14));
+  }
+  return g.camX;
+}
