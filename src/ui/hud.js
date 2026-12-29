@@ -10,7 +10,7 @@ import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, QUIET_M, esc, game } from './state.js';
 import { countUp } from '../util.js';
 
-const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
+const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS', rising: 'RISING!', drop: 'DROP', counter: 'COUNTER!' };
 let toastTimer = 0;
 
 let lastScore = null; // 점수가 바뀌면 관중 함성
@@ -113,10 +113,25 @@ export const hud = {
     lastRally = st.rally;
     lastRallyHot = isHot;
     lastRallyLv = lv;
+    let proEl = box.querySelector('.st-pro');
     let sub = box.querySelector('.st-sub');
+    if (game.pro) {
+      if (!proEl) {
+        proEl = document.createElement('span');
+        proEl.className = 'st-pro';
+        proEl.textContent = '숙련자';
+        box.insertBefore(proEl, sub || null);
+      }
+    } else if (proEl) {
+      proEl.remove();
+    }
     if (game.mode === 'ai') {
-      const aiSet = setOf(myEquip()); // 24: 세트 보너스 (꿀잠 = 혼자 하기 +15%, 휴가 중 = 탁구 코인 +25% — 12/14)
-      const subHtml = `<span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && boostAt() ? `<span class="brk">${ic('gift')} 이번 주 +${BOOST.pct}%</span>` : ''}${account.loggedIn && !boostAt() && breakBonusAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && (aiSet?.set.kind === 'ai' || aiSet?.set.kind === 'coin') ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}`;
+      const subHtml = game.pro
+        ? `<span>${ic('trophy')} 이번 판 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span><span class="pro-note">숙련자 연습 · 기록 미반영</span>`
+        : (() => {
+          const aiSet = setOf(myEquip()); // 24: 세트 보너스 (꿀잠 = 혼자 하기 +15%, 휴가 중 = 탁구 코인 +25% — 12/14)
+          return `<span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && boostAt() ? `<span class="brk">${ic('gift')} 이번 주 +${BOOST.pct}%</span>` : ''}${account.loggedIn && !boostAt() && breakBonusAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && (aiSet?.set.kind === 'ai' || aiSet?.set.kind === 'coin') ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}`;
+        })();
       if (!sub) { sub = document.createElement('div'); sub.className = 'st-sub'; box.appendChild(sub); }
       if (sub.dataset.h !== subHtml) { sub.innerHTML = subHtml; sub.dataset.h = subHtml; }
     } else if (sub) {

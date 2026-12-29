@@ -272,7 +272,7 @@ function render() {
   el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n === '🏓' && QUIET() ? qIcon('bat', 40) : n}</span></div><div>`
     + `<div class="rm-t1">${noIcon(`${f.boat ? '🐋' : '🏓'} 매칭 성공!`)}</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
     + (f.boat ? `<div class="rm-t3">${noIcon('🐋 대어잡이 배')} · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
-      : `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`);
+      : `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.pro ? ' · 숙련자' : ''}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`);
 }
 
 // 매칭 성공 뒤 시간표(12/2 사용자 확정): 0초 알림 → 3초 '3' → 4초 '2' → 5초 '1' → 6초 GO(이동). 참고 소리처럼 1초 간격
@@ -352,7 +352,7 @@ function done() {
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
     if (r.b) { if (!crewAd()?.rmPlace?.(r, ids)) { block(false); hud.toast('🐋 배로 가지 못했어요', 2600); } } // 🐋 배 위 자리로 (오지 않는 선원은 plazaCrew가 기다림)
-    else if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
+    else if (plazaApi.place?.({ ...r, pro: r.pro ? 1 : 0 })) rm.placed = { t: r.t, at: Date.now() };
     else { block(false); hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600); }
     plazaApi.sendInfo?.();
     setTimeout(() => { // 그사이 낚시가 멈추며 걸어 둔 카메라 되돌리기를 끊고 탁구대 뒤 카메라로
@@ -379,13 +379,13 @@ function accept(m) {
   const side = (s) => (s < 2 ? 0 : 1);
   const opp = [0, 1, 2, 3].filter((s) => side(s) !== side(i) && m.p[s]);
   const mate = [0, 1, 2, 3].find((s) => s !== i && side(s) === side(i) && m.p[s]);
-  rm.rsv = { t: m.t, s: i, at: m.at + i };
+  rm.rsv = { t: m.t, s: i, at: m.at + i, ...(m.pro ? { pro: 1 } : {}) };
   // 🎒 경기 준비물 가방 (matchPrep.js): 선수 명단은 ui/plaza.js goPlay와 같은 규칙 · 방장 = 자리 시각이 가장 이른 사람(가장 앞 칸)
   const mode = m.p.filter(Boolean).length === 2 ? '1v1' : '2v2';
   const players = [0, 1, 2, 3].filter((s) => m.p[s]).map((s) => ({ id: m.p[s], side: side(s), slot: mode === '2v2' ? s % 2 : 0, me: s === i }));
   const looks = new Map(players.map((p) => [p.id, p.me ? myEquip() : ppl?.get(p.id)?.look || {}]));
   prepStart({ players, looks, hostId: players[0].id, mode });
-  hitStart({ t: m.t + 1, mode: m.p.filter(Boolean).length === 2 ? '1v1' : '2v2', vs: opp.map((s) => nick(m.p[s])).join('·') + (mate != null ? ` (우리 팀 ${nick(m.p[mate])})` : ''), ids: m.p.filter((id) => id && id !== me), mAt: m.at });
+  hitStart({ t: m.t + 1, mode: m.p.filter(Boolean).length === 2 ? '1v1' : '2v2', ...(m.pro ? { pro: 1 } : {}), vs: opp.map((s) => nick(m.p[s])).join('·') + (mate != null ? ` (우리 팀 ${nick(m.p[mate])})` : ''), ids: m.p.filter((id) => id && id !== me), mAt: m.at });
 }
 // 이동 직전 확인: 같은 판 사람이 모두 이 탁구대를 예약했나 (짝 정하기가 두 PC에서 겹쳐 한 사람이 다른 매칭으로 갔을 때)
 // 같은 탁구대를 다른 매칭이 잡았으면 늦게 정해진 쪽이 물러남
@@ -419,7 +419,7 @@ function cleanRq(v) {
   const r = v?.r;
   if (!r || typeof r !== 'object' || !fin(r.at) || !Number.isInteger(r.s)) return null;
   if (r.b) return r.s >= 0 && r.s < 3 ? { r: { b: 1, s: r.s, at: r.at } } : null; // 🐋 배 자리 예약
-  return Number.isInteger(r.t) && r.t >= 0 && r.t < NT && r.s >= 0 && r.s < 4 ? { r: { t: r.t, s: r.s, at: r.at } } : null;
+  return Number.isInteger(r.t) && r.t >= 0 && r.t < NT && r.s >= 0 && r.s < 4 ? { r: { t: r.t, s: r.s, at: r.at, ...(r.pro ? { pro: 1 } : {}) } } : null;
 }
 
 // 매칭 성공인데 탭이 뒤에 있으면 탭 제목 깜박

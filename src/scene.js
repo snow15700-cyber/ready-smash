@@ -608,13 +608,15 @@ export function createWorld(canvas) {
   const ring = new THREE.Group();
   const ringTarget = new THREE.Mesh(new THREE.RingGeometry(0.062, 0.072, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false }));
   const ringMove = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.074, 40), new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: 0.95, depthTest: false }));
-  ringTarget.renderOrder = ringMove.renderOrder = 10;
-  // 두 원 뒤에 짙은 띠 (밝은 모래·눈에서도 보이게, 12/27)
-  for (const [o, a, b] of [[ringTarget, 0.056, 0.078], [ringMove, 0.053, 0.081]]) {
+  const ringRise = new THREE.Mesh(new THREE.RingGeometry(0.064, 0.071, 40), new THREE.MeshBasicMaterial({ color: '#6be8ff', transparent: true, opacity: 0.9, depthTest: false }));
+  ringTarget.renderOrder = ringMove.renderOrder = ringRise.renderOrder = 10;
+  ringRise.visible = false;
+  // 원 뒤에 짙은 띠 (밝은 모래·눈에서도 보이게, 12/27)
+  for (const [o, a, b] of [[ringTarget, 0.056, 0.078], [ringMove, 0.053, 0.081], [ringRise, 0.059, 0.076]]) {
     const e = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: '#140c1c', transparent: true, opacity: 0.62, depthTest: false }));
     e.renderOrder = 9; o.add(e);
   }
-  ring.add(ringTarget, ringMove);
+  ring.add(ringTarget, ringRise, ringMove);
   ring.visible = false;
   scene.add(ring);
 
@@ -713,7 +715,7 @@ export function createWorld(canvas) {
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
   const world = {
-    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
+    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, ringRise, aim, crowd,
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
@@ -773,14 +775,28 @@ export function createWorld(canvas) {
       return [((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight];
     },
     kick(amount) { this.shake = Math.max(this.shake, amount); },
-    // 전설 탁구채로 쳤을 때 효과. pos가 없으면 탁구채 자리에서
+    // 전설 탁구채·숙련자 타구(rising·drop) 효과. pos가 없으면 탁구채 자리에서
     hitFx(char, pos, grade) {
-      if (char && table?.userData.hit) table.userData.hit(pos || char.group.position.toArray(), grade === 'perfect', fx); // 오락실 게임기: 조이스틱·버튼
+      if (char && table?.userData.hit) table.userData.hit(pos || char.group.position.toArray(), grade === 'perfect' || grade === 'rising', fx); // 오락실 게임기: 조이스틱·버튼
       const model = char?.paddleModel;
+      const fz = char && char.group.position.z >= 0 ? -1 : 1;
+      const atPos = pos || (model ? model.getWorldPosition(fxPos).toArray() : null);
+      if (atPos && grade === 'rising') {
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#6be8ff', size: 0.08, grow: 5.5, life: 0.34, speed: 0, up: 0, add: true, alpha: 0.95 });
+          emit({ tex: 'star4', n: 6, color: ['#6be8ff', '#bff6ff', '#ffffff'], size: 0.048, grow: 0.65, life: 0.42, speed: 1.45, up: 0.55, drag: 3.0, add: true, spin: 7 });
+          emit({ tex: 'dot', n: 8, color: ['#6be8ff', '#e0fbff'], size: 0.016, grow: 0.5, life: 0.35, speed: 1.7, up: 0.4, drag: 3.4, add: true });
+        }, atPos, 2, fz);
+      } else if (atPos && grade === 'drop') {
+        fx.hit((emit) => {
+          emit({ tex: 'puff', n: 3, color: ['#e3d0ff', '#efe0c2'], size: 0.055, grow: 1.8, life: 0.52, speed: 0.32, up: 0.22, g: -0.1, drag: 2.8, alpha: 0.5 });
+          emit({ tex: 'dot', n: 3, color: '#efe0c2', size: 0.012, grow: 0.7, life: 0.38, speed: 0.45, up: 0.15, drag: 3.2, alpha: 0.55 });
+        }, atPos, 1, fz);
+      }
       if (!char?.fx || !model) return;
-      if (!pos) pos = model.getWorldPosition(fxPos).toArray();
-      model.userData.hit?.(grade);
-      fx.hit(char.fx, pos, grade, char.group.position.z >= 0 ? -1 : 1);
+      const fxGrade = grade === 'rising' ? 'perfect' : grade === 'drop' ? 'good' : grade;
+      model.userData.hit?.(fxGrade);
+      fx.hit(char.fx, atPos, fxGrade, fz);
     },
     // ballX: 공이 지금 있는 좌우 위치 (공 따라가기용)
     // charZ: 내 캐릭터가 테이블에서 떨어진 거리 (2v2에서 뒤로 물러나면 카메라도 같이)

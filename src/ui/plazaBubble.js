@@ -230,7 +230,7 @@ function beginIn() {
   if (!isVt(bub.t)) snapStart(true);
   const pl = bub.r.pl;
   const n = names();
-  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
+  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, pro: !!(bub.r?.pro || bub.hostM?.pro), hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
   bub.game.view = 'free';
   setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)

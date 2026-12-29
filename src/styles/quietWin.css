@@ -212,6 +212,16 @@ html.quiet-hud:not(#q) {
   #pz-table button.small.kim { background: none; color: var(--qh-c); box-shadow: inset 0 0 0 1px var(--qw-rim); }
   #pz-table button.big > .ic { display: none; }
   .pzt-tip, .pzt-kimtip { font-size: 15px; color: var(--qw-dim); }
+  .pzt-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--qw-line); }
+  .pzt-rule-lbl { font: 500 15px/1.4 var(--font-ui); color: var(--qw-dim); }
+  .pzt-rule-seg { display: inline-flex; gap: 6px; }
+  #pz-table .pzt-rule-seg button.small { min-height: 36px; padding: 5px 14px; border-radius: 5px; font: 500 15px/1.3 var(--font-ui); color: var(--qh-c); background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); }
+  #pz-table .pzt-rule-seg button.small.on { color: var(--qh-gold); font-weight: 600; box-shadow: inset 0 0 0 1px var(--qh-gold); background: #ffd48a14; }
+  #pz-table .pzt-rule-seg button.small.on:hover:not(:disabled) { background: #ffd48a24; }
+  .pzt-rule-note { flex-basis: 100%; font: 400 13px/1.4 var(--font-ui); color: var(--qw-dim); }
+  .pzt-rule-badge { font: 500 14px/1.4 var(--font-ui); color: var(--qw-dim); }
+  .pzt-rule-badge.pro { color: var(--qh-gold); }
+  #kim-mode-pop .kmp-box { zoom: var(--qh-s); }
   .pz-table .coins-got b { color: var(--qh-gold); }
   .pz-pop > small, .pz-pop p { color: var(--qh-c2); }
   .pz-bub button.small.on { background: var(--qh-c); color: var(--qw-ink); }

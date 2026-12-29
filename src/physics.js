@@ -21,6 +21,8 @@ export const HOLD = 0.09;
 export const WIN = { perfect: 0.045, good: 0.1, bad: 0.17, whiff: 0.5 };
 // 늦게 친 쪽은 더 좁게 (공이 몸을 지나간 뒤에 넘어가지 않게). bad를 넘기면 블록도 놓침
 export const WIN_LATE = { perfect: 0.045, good: 0.08, bad: 0.14 };
+// Pro 모드 반박자 라이징 판정 창 (dt ∈ [-0.18, -0.135], 중심 -0.1575초, 폭 0.045초)
+export const WIN_RISE = { early: 0.18, late: 0.135 };
 // 랠리 단계 (사용자 확정): 화면에 보이는 랠리가 10·20·30회를 넘으면 한 단계씩 올라간다.
 // 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져(PERFECT·BAD 범위는 그대로) BAD → 찬스볼이 늘어난다.
 // 블록: 1단계부터 GOOD 범위 밖 블록 = 찬스볼, 2단계부터 모든 블록 = 찬스볼 (match.js computeShot)
@@ -187,10 +189,14 @@ export function findIdealHit(segs, side) {
       const dd = timeToHeight(s.p[1], s.v[1], TY + 0.2, s.g || G);
       if (dd && (d === null || dd < d)) d = dd;
       if (d === null) return null;
-      // 바운드 뒤 최소 0.14초 (느린 공이 너무 바로 오지 않게). 빠른 스매시는 그만큼 기다리면 공이 받는 사람을 1m쯤 지나가 버려서 0.05초
-      d = Math.max(d, segs[0].smash ? 0.05 : 0.14);
+      // 바운드 뒤 최소 여유: 스매시는 0.05초, Pro 일반/라이징은 0.19초(라이징 -0.18초가 항상 바운드 후), 기본·드롭샷은 0.14초
+      const minD = segs[0].smash ? 0.05 : segs[0].pro && !segs[0].drop ? 0.19 : 0.14;
+      d = Math.max(d, minD);
       const t = s.t0 + d;
-      return { t, pos: posAt(s, t), side };
+      const ns = segs[0].serve ? segs[1] : segs[0];
+      const dn = ns && Math.abs(ns.v[2]) > 1e-4 ? -ns.p[2] / ns.v[2] : -1;
+      const netT = dn >= 0 && ns.t0 + dn <= s.t0 ? ns.t0 + dn : null;
+      return { t, pos: posAt(s, t), side, netT, bounceT: s.t0 };
     }
   }
   return null;
@@ -210,19 +216,25 @@ export function tossSegs(side, t0, x) {
 export { rng };
 
 const SHOT = {
-  perfect: { T: 0.5, depth: 1.05, aim: 0.62, jit: 0.03 },
-  good:    { T: 0.62, depth: 0.95, aim: 0.5, jit: 0.15 },
-  bad:     { T: 0.98, depth: 0.5, aim: 0.3, jit: 0.22 },
-  block:   { T: 0.85, depth: 0.62, aim: 0.38, jit: 0.08 },
+  perfect:  { T: 0.5, depth: 1.05, aim: 0.62, jit: 0.03 },
+  good:     { T: 0.62, depth: 0.95, aim: 0.5, jit: 0.15 },
+  bad:      { T: 0.98, depth: 0.5, aim: 0.3, jit: 0.22 },
+  block:    { T: 0.85, depth: 0.62, aim: 0.38, jit: 0.08 },
+  rising:   { T: 0.41, depth: 1.12, aim: 0.64, jit: 0.02 },
+  drop:     { T: 0.76, depth: 0.38, aim: 0.48, jit: 0.05 },
+  dropGood: { T: 0.82, depth: 0.44, aim: 0.42, jit: 0.09 },
 };
 
 // 등급과 방향으로 공의 출발 속도를 계획한다
 // dir: 치는 사람 화면 기준 -1(왼쪽) ~ 1(오른쪽)
 // speed: 1이면 기본, 1.04면 4% 빠르게 (비행 시간이 그만큼 짧아짐)
 // g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN)
-export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null) {
+export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null, stroke = 'drive') {
   const r = rng(seed);
-  const cfg = SHOT[grade];
+  const isRising = grade === 'rising';
+  const isDrop = stroke === 'drop' && (grade === 'perfect' || grade === 'good');
+  const cfg = isRising ? SHOT.rising : isDrop ? (grade === 'perfect' ? SHOT.drop : SHOT.dropGood) : stroke === 'drop' && grade === 'bad' ? SHOT.bad : SHOT[grade];
+  const clear = isDrop ? NET_H + R + 0.03 : isRising ? NET_H + R + 0.04 : NET_H + R + 0.05;
   const rs = sideSign(1 - hitter); // 받는 쪽 z 부호
   const mirror = hitter === 0 ? 1 : -1;
   let x = dir * cfg.aim * mirror + (r() * 2 - 1) * cfg.jit;
@@ -238,7 +250,7 @@ export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 
     ];
     const dn = -from[2] / v[2];
     const yn = from[1] + v[1] * dn - 0.5 * g * dn * dn;
-    if (yn > TY + NET_H + R + 0.05) break;
+    if (yn > TY + clear) break;
     T += 0.04;
   }
   return v;
@@ -309,20 +321,21 @@ export function planSmash(from, hitter, dir, seed, fly) {
 // SERVE_T2: 첫 바운드 → 상대 탁구대까지 걸리는 시간 (등급별, 짧을수록 낮고 빠름)
 const SERVE_Z1 = 1.0; // 첫 바운드 자리 (친 사람 쪽 네트에서 거리)
 const SERVE_T2 = { perfect: 0.46, good: 0.55, bad: 0.8, block: 0.7 };
-export function planServe(from, hitter, grade, dir, seed) {
+export function planServe(from, hitter, grade, dir, seed, stroke = 'drive') {
   const r = rng(seed);
-  const cfg = SHOT[grade] || SHOT.good;
+  const isDrop = stroke === 'drop' && (grade === 'perfect' || grade === 'good');
+  const cfg = isDrop ? (grade === 'perfect' ? SHOT.drop : SHOT.dropGood) : (SHOT[grade] || SHOT.good);
   const rs = sideSign(1 - hitter);
   const mirror = hitter === 0 ? 1 : -1;
   let x = dir * cfg.aim * mirror + (r() * 2 - 1) * cfg.jit;
   x = Math.max(-0.66, Math.min(0.66, x));
-  const tz = rs * cfg.depth;
+  const tz = rs * (isDrop ? (grade === 'perfect' ? 0.44 : 0.50) : cfg.depth);
   const y1 = TY + R;
-  const z1 = -rs * SERVE_Z1;
+  const z1 = -rs * (isDrop ? 0.85 : SERVE_Z1);
   const k = (z1 - from[2]) / (tz - from[2]); // 위에서 본 직선 위에 첫 바운드
   const x1 = from[0] + (x - from[0]) * k;
   // 두 번째 구간: 네트를 넉넉히 넘을 때까지 시간을 늘린다
-  let T2 = SERVE_T2[grade] || SERVE_T2.good;
+  let T2 = isDrop ? (grade === 'perfect' ? 0.68 : 0.74) : (SERVE_T2[grade] || SERVE_T2.good);
   for (let i = 0; i < 20; i++) {
     const tn = T2 * (-z1) / (tz - z1); // 네트 지나는 때
     if (0.5 * G * tn * (T2 - tn) > NET_H + 0.05) break;
@@ -341,7 +354,12 @@ export function planServe(from, hitter, grade, dir, seed) {
   return { v, sv };
 }
 
-export function judge(dt, isSwing, tier = 0) {
+export function judge(dt, isSwing, tier = 0, opts = null) {
+  if (opts?.rise) {
+    if (dt < -WIN.whiff) return 'early';
+    if (dt < -WIN_RISE.early) return 'miss'; // 라이징 노렸으나 너무 이름 -> 헛스윙
+    if (dt <= -WIN_RISE.late) return 'rising';
+  }
   const a = Math.abs(dt);
   const w = winFor(dt, tier);
   if (dt < -WIN.whiff) return 'early'; // 너무 이름: 무시

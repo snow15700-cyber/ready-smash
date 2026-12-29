@@ -504,3 +504,42 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 .lobby .pz-ride button:disabled { opacity: .5; }
 .pz-ride .pzr-who { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; font-size: 13px; }
 .pz-ride .pzr-who span { padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.1); } .pz-ride .pzr-who .y { background: rgba(60,190,120,.35); } .pz-ride .pzr-who .n { opacity: .5; }
+
+/* 숙련자 규칙 선택 (탁구대 자리 판 .pzt-rule · 김제빵 #kim-mode-pop) — 조용한 모양 기준 (흐림·네온 없음) */
+.pzt-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; border-top: 1px solid #efe0c226; }
+.pzt-rule-lbl { font: 500 13px/1.4 var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #c9bda9; }
+.pzt-rule-seg { display: inline-flex; gap: 6px; }
+.lobby .pz-table .pzt-rule-seg button.small { min-height: 36px; padding: 5px 14px; border-radius: 5px; font: 500 13px/1.3 var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #efe0c2; background: none; box-shadow: inset 0 0 0 1px #efe0c25c; }
+.lobby .pz-table .pzt-rule-seg button.small:hover:not(:disabled) { background: #efe0c21f; }
+.lobby .pz-table .pzt-rule-seg button.small.on { color: #ffd48a; font-weight: 600; background: #ffd48a14; box-shadow: inset 0 0 0 1px #ffd48a; }
+.pzt-rule-note { flex-basis: 100%; font: 400 12px/1.4 var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #c9bda9; }
+.pzt-rule-badge { font: 500 13px/1.4 var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #c9bda9; }
+.pzt-rule-badge.pro { color: #ffd48a; }
+
+#kim-mode-pop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #120e2099; backdrop-filter: none;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#kim-mode-pop .kmp-box { box-sizing: border-box; width: min(400px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 24px 24px 20px;
+  border-radius: 6px; background: #1e182df5; color: #efe0c2; box-shadow: 0 20px 60px #0008; font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); }
+#kim-mode-pop .kmp-title { margin: 0 0 2px; font: 700 26px/1.3 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; letter-spacing: -.01em; color: #efe0c2; }
+#kim-mode-pop .kmp-opts { display: flex; flex-direction: column; gap: 10px; }
+#kim-mode-pop .kmp-opt { width: 100%; min-height: 60px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;
+  padding: 12px 16px; border: 0; border-radius: 5px; cursor: pointer; text-align: left; font-family: inherit;
+  color: #efe0c2; background: none; box-shadow: inset 0 0 0 1px #efe0c25c; text-shadow: none; }
+#kim-mode-pop .kmp-opt b { font-size: 17px; font-weight: 700; line-height: 1.3; }
+#kim-mode-pop .kmp-opt small { font-size: 13px; font-weight: 400; line-height: 1.4; color: #eadfca; }
+#kim-mode-pop .kmp-opt:hover { background: #efe0c21f; }
+#kim-mode-pop .kmp-opt.primary { background: #efe0c2; color: #3a2c3f; box-shadow: none; }
+#kim-mode-pop .kmp-opt.primary small { color: #5b4c5e; }
+#kim-mode-pop .kmp-opt.primary:hover { background: #fff3d8; }
+#kim-mode-pop .kmp-opt.def-on:not(.primary) { box-shadow: inset 0 0 0 1px #ffd48a; }
+#kim-mode-pop .kmp-opt.def-on:not(.primary) b { color: #ffd48a; }
+#kim-mode-pop .kmp-close { align-self: flex-end; min-height: 44px; min-width: 72px; padding: 10px 18px; border: 0; border-radius: 5px; cursor: pointer;
+  background: none; box-shadow: inset 0 0 0 1px #efe0c25c; color: #efe0c2; font: 500 15px/1.3 var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); }
+#kim-mode-pop .kmp-close:hover { background: #efe0c21f; }
+#kim-mode-pop button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
+@media (max-width: 760px), (max-height: 560px) {
+  .lobby .pz-table .pzt-rule-seg button.small { min-height: 44px; }
+  #kim-mode-pop .kmp-box { padding: 22px 20px 18px; }
+  #kim-mode-pop .kmp-title { font-size: 23px; }
+  #kim-mode-pop .kmp-opt { min-height: 62px; }
+}
