@@ -8,6 +8,7 @@ import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
 import { refreshCommuteCount, renderCommute } from './commute.js';
+import { renderCommuteUse } from './commuteUse.js';
 import { refreshFeedbackCount, renderFeedbacks } from './feedbacks.js';
 import { renderWishes } from './wishes.js';
 import { renderDisputes } from './disputes.js';
@@ -140,7 +141,7 @@ function boardHtml(s, n) {
 }
 
 // ── 틀: 머리줄 + 탭 (주소 #ops · #world · #gacha · #items · #people · #reports · #feedbacks · #wishes · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gacha', '🎰 뽑기'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['commute', '🚗 09시 기록'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+const TABS = [['ops', '🛠️ 운영'], ['world', '🌍 광장·마을'], ['gacha', '🎰 뽑기'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['feedbacks', '📮 건의·버그'], ['commute', '🚗 09시 기록'], ['cmuse', '📈 09시 이용'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -193,6 +194,7 @@ async function showBoard() {
   if (tab !== 'feedbacks') refreshFeedbackCount(); // 📮 옆 안 본 제보 수
   if (tab !== 'commute') refreshCommuteCount(); // 🚗 옆 확인할 기록 수
   if (tab === 'commute') return renderCommute(box, ctx);
+  if (tab === 'cmuse') return renderCommuteUse(box, ctx);
   if (tab === 'world') return renderWorld(box, ctx);
   if (tab === 'gacha') return renderGachaFeed(box, ctx);
   if (tab === 'reports') return renderReports(box, ctx);

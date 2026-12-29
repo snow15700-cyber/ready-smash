@@ -87,6 +87,7 @@ window.Account = (() => {
         } catch (e) { r = { status: 'error' }; }
         if (r.status !== 'ok' && r.status !== 'no_store') { busy = false; out(say(r)); return; }
         changed = true;
+        if (m === 'signup') Use.log('signup');
         // 손님으로 방금 끝낸 판을 이 계정에 (계정마다 한 번, 서버가 정함)
         let c = null;
         if (m !== 'me' && Smash.guest) { out('기록을 올리는 중…'); try { c = await api.claim(Smash.guest.id); } catch (e) { c = { status: 'error' }; } Smash.guest = null; }

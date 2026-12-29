@@ -9,9 +9,9 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPAB
 const ACCT = new URLSearchParams(location.search).get('acct');
 const TOKEN_KEY = 'smash-token' + (ACCT ? `-${ACCT}` : ''); // account.js와 같은 열쇠 칸 = 탁구에서 로그인해 두면 여기서도 로그인
 
-async function call(fn, args) {
+async function call(fn, args, keepalive = false) {
   if (!URL_ || !KEY) return (await import('../../localServer.js')).localServer(fn, args); // 서버 설정이 없는 로컬 = 가짜 서버
-  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', keepalive, headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(`${fn} ${r.status}`);
   return (await r.json()) || { status: 'error' };
 }
@@ -85,4 +85,8 @@ const storyMe = () => mine('pingpong_commute_story_me');
 const storyStart = () => mine('pingpong_commute_story_start');
 async function storyFinish(run, ending, hits) { const r = await mine('pingpong_commute_story_finish', { p_run: run, p_ending: ending, p_hits: hits }); return { ...r, new: withAch(r.new) }; }
 
-window.smashDirect = { storyMe, storyStart, storyFinish, me, start, finish, buyCar, adopt, pet, rank, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };
+// 184 이용 기록 (stats-collect.js). keepalive = 창을 나가는 순간에도 보내짐. test = 내 PC·미리보기에서 켠 것은 관리자 화면에서 따로
+const ENV = import.meta.env.VITE_VERCEL_ENV, TEST = ENV ? ENV !== 'production' : /^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname);
+const log = (vid, kind, info) => call('pingpong_commute_log', { p_vid: vid, p_kind: kind, p_info: { ...info, test: TEST } }, true);
+
+window.smashDirect = { log, storyMe, storyStart, storyFinish, me, start, finish, buyCar, adopt, pet, rank, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };

@@ -24,6 +24,7 @@ with expected(name) as (
     'pingpong_kimch',  -- 183 🍞 김제빵을 이겨라
     'pingpong_carup_me', 'pingpong_carup_enhance', 'pingpong_carup_buy_ticket', 'pingpong_carup_top3', 'pingpong_carup_gift',  -- 155·173 🚗 자동차 강화
     'pingpong_admin_commute', 'pingpong_admin_commute_held', 'pingpong_admin_commute_drop', 'pingpong_admin_commute_strict',  -- 181
+    'pingpong_commute_log', 'pingpong_admin_commute_use',  -- 184 🚗 09시 이용 기록
     'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_buy_car', 'pingpong_commute_rank', 
     'pingpong_commute_finish', 'pingpong_commute_gacha', 'pingpong_commute_ghost_get', 'pingpong_commute_ghost_save', 'pingpong_commute_guest_claim', 'pingpong_commute_guest_finish', 'pingpong_commute_guest_start', 'pingpong_commute_linked', 'pingpong_commute_me', 
     'pingpong_commute_move', 'pingpong_commute_pet', 'pingpong_commute_start', 'pingpong_commute_today', 

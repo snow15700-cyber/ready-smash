@@ -1534,6 +1534,8 @@ function localServerCore(fn, a) {
         rows: all.slice(0, 100).map((x) => ({ rank: x.rank, name: x.name, tag: x.tag, secs: x.secs, car: x.car, at: new Date(x.at).toISOString(), me: x === mine, title: x.title, title_x: null })),
         me: mine ? { rank: mine.rank, secs: mine.secs, up: up ? { name: up.name, secs: up.secs } : null } : null };
     }
+  } else if (fn === 'pingpong_commute_log') { // 184 이용 기록: 가짜 서버는 받기만
+    out = { status: 'ok' };
   } else if (fn.startsWith('pingpong_commute_guest_')) { // 177 손님의 방금 한 판 → 가입하면 올리기
     const g = (db.cmGuest ||= {}), r = g[a.p_run], p = me();
     if (fn === 'pingpong_commute_guest_start') {
