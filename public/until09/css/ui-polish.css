@@ -5,7 +5,7 @@
              --fb: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
     html, body, button, input, textarea, select { font-family: var(--fb); }
     h1, h2, h3, h4, .font-black, #lobbyTitle, .lb-tab, .lb-card b, .lb-go, .lb-gacha, .lb-adopt, .lb-modebtn,
-    .big-count, .adopt-box h3, .adopt-box button, .sp-title, .lb-pill b {
+    .big-count, .lb-pill b {
         font-family: var(--ft) !important; font-weight: 400 !important; font-synthesis: none; letter-spacing: 0; }
     .lb-tab small, .lb-go small, .lb-modebtn small, .lb-card span { font-family: var(--fb) !important; font-weight: 600 !important; }
 
@@ -48,8 +48,6 @@
     .lb-card.locked .ic, .lb-modebtn.locked .ic { opacity: .75; }
 
 
-/* ===== 패치노트가 길어도 화면 안에서 스크롤 (확인 버튼은 항상 보이게) ===== */
-#noticeBody.patch-notes { max-height: calc(100dvh - 250px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding-right: 4px; }
 
 /* ===== 무한모드 지각 알림: 시계에서 퍼지는 파동 · 시계 아래 표시 ===== */
 #lateFxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 19; pointer-events: none; }

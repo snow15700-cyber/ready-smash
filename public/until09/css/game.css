@@ -1,7 +1,7 @@
 /* 게임 기본 디자인 (로비·HUD·팝업·결과 화면 등) */
 
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; background-color: #0f172a; font-family: var(--fb); overflow: hidden; touch-action: none; }
-    #game-container { position: relative; width: 100%; max-width: 600px; height: 100%; margin: 0 auto; background-color: #000; box-shadow: 0 0 30px rgba(0,0,0,0.8); overflow: hidden; }
+    #game-container { position: relative; width: 100%; max-width: 600px; height: 100%; margin: 0 auto; background-color: #000; box-shadow: 0 0 30px rgba(0,0,0,0.8); overflow: hidden; overflow: clip; }
     #gameCanvas { display: block; width: 100%; height: 100%; transition: filter 0.35s ease; }
     #gameCanvas.grayscale-fx { filter: grayscale(1) contrast(1.1); }
     .no-select { user-select: none; -webkit-user-select: none; }
@@ -32,32 +32,12 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 10px; }
 
-    /* Popups */
-    .toast {
-        position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
-        background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 20px;
-        font-weight: bold; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none;
-        border: 1px solid #4b5563;
-    }
-    .toast.show { opacity: 1; }
-
-    /* 차량 뽑기 연출 */
-    .gacha-rays { position:absolute; left:50%; top:50%; width:150%; aspect-ratio:1/1; transform:translate(-50%,-50%); pointer-events:none; z-index:0; opacity:0; transition:opacity .5s;
-        background: repeating-conic-gradient(from 0deg, rgba(255,214,90,0.5) 0deg 7deg, rgba(255,214,90,0) 7deg 20deg);
-        -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%); mask-image: radial-gradient(circle, #000 12%, transparent 62%);
-        animation: raySpin 7s linear infinite; }
-    .gacha-rays.on { opacity:1; }
+    /* 차 뽑기 연출 (나머지는 css/sheet.css) */
     @keyframes raySpin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-    .gacha-badge { position:absolute; top:7%; right:8%; z-index:2; background:#ef4444; color:#fff; font-weight:900; font-size:1.1rem; padding:4px 14px; border-radius:999px; transform:rotate(12deg) scale(0); box-shadow:0 0 18px rgba(239,68,68,.75); }
-    .gacha-badge.pop { animation: badgePop .55s cubic-bezier(.2,1.6,.4,1) forwards; }
-    @keyframes badgePop { to { transform: rotate(12deg) scale(1); } }
     .name-tick { animation: nameTick .12s ease-out; }
     @keyframes nameTick { from { transform: translateY(-6px); opacity:.35; } to { transform:none; opacity:1; } }
     .reveal-pop { animation: revealPop .5s cubic-bezier(.2,1.5,.4,1); }
     @keyframes revealPop { from { transform: scale(.5); } to { transform: scale(1); } }
-    .gacha-dot-new { animation: dotPulse 1s ease-in-out infinite; box-shadow:0 0 10px currentColor; }
-    @keyframes dotPulse { 50% { transform: scale(1.35); } }
-    @media (prefers-reduced-motion: reduce) { .gacha-rays { animation:none; } }
 
     /* 3-2-1 카운트다운 */
     @keyframes countPop { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(0.7); opacity: 0; } }
@@ -231,16 +211,6 @@
     .admin-days.ax-stack div { grid-template-columns: 38px 1fr 104px; }
 
     /* 패치노트 (업데이트 안내 창) */
-    .patch-notes { text-align: left; word-break: keep-all; overflow-wrap: break-word; max-height: none; padding: 0 2px; margin-bottom: 8px !important; }
-    .patch-notes .pn-sub { text-align: center; color: #9ca3af; font-size: 12px; font-weight: 700; margin: 0 0 8px; }
-    .patch-notes .pn-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-    .patch-notes .pn-list li { display: flex; gap: 8px; align-items: flex-start; }
-    .patch-notes .pn-list span { flex: none; width: 20px; text-align: center; font-size: 15px; line-height: 1.3; }
-    .patch-notes .pn-list p { margin: 0; font-size: 12px; line-height: 1.45; color: #d1d5db; }
-    .patch-notes .pn-list b { color: #fcd34d; font-weight: 900; margin-right: 4px; }
-    .patch-notes .pn-sign { text-align: center; margin: 12px 0 6px; font-size: 12px; color: #d1d5db; line-height: 1.55; }
-    .patch-notes .pn-team { text-align: center; margin: 0; font-size: 11.5px; color: #9ca3af; line-height: 1.55; }
-    .patch-notes .pn-team b { color: #fcd34d; font-size: 12.5px; }
 
     /* 보유 반려동물 카드: 오른쪽 위 ✏️ 이름 바꾸기 */
     .lb-petwrap { position: relative; display: grid; min-width: 0; }
@@ -257,7 +227,6 @@
     .lb-penhint::before { content: ''; position: absolute; top: -5px; right: 14px; border: 6px solid transparent; border-top: 0; border-bottom-color: #fbbf24; }
     .lb-penhint.bye { opacity: 0; transition: opacity 0.4s; }
     @keyframes penHint { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-    .adopt-box .cancel { background: #374151; font-size: 14px; padding: 10px 0; }
     .lb-card .prog { color: #fca5a5; }
     .lb-card .prog.ok { color: #6ee7b7; }
     .lb-adopt { margin-top: 5px; border: 0; border-radius: 9px; padding: 7px 4px; font-weight: 900; font-size: 12.5px; cursor: pointer; font-family: inherit;
@@ -281,26 +250,6 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.22); }
 
     /* ===== 입양 이름 짓기 ===== */
-    .adopt-modal { position: absolute; inset: 0; z-index: 88; display: flex; align-items: center; justify-content: center; padding: 0 16px; background: rgba(0,0,0,0.78); }
-    .adopt-modal.hidden { display: none; }
-    /* 반려동물 대화창: 왼쪽 고정 (주행 중엔 현재 시각 아래, 로비에선 제목 아래) — 오른쪽 잔소리 팝업과 마주 보는 구도 */
-    .pet-bubble { position: absolute; left: 12px; top: calc(8.75rem + env(safe-area-inset-top, 0px)); z-index: 41; pointer-events: none;
-        display: flex; align-items: flex-start; gap: 6px; max-width: 43%; opacity: 0; transform: translateX(-24px); transition: opacity 0.3s, transform 0.3s; }
-    #lobbyScreen:not(.hidden) ~ .pet-bubble { top: calc(148px + env(safe-area-inset-top, 0px)); }
-    .pet-bubble.on { opacity: 1; transform: none; }
-    /* 말풍선은 반투명 + 기존의 약 80% 크기 (도로를 덜 가리게) */
-    .pet-bubble .face { flex: none; width: 35px; height: 35px; border-radius: 50%; background: rgba(255,247,230,0.82); border: 2.5px solid rgba(245,158,11,0.85); display: grid; place-items: center; font-size: 18px; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
-    .pet-bubble .msg { background: rgba(255,255,255,0.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); color: #111827; border-radius: 3px 11px 11px 11px; padding: 5.5px 9px; font-size: 10px; line-height: 1.35; box-shadow: 0 4px 12px rgba(0,0,0,0.18); min-width: 0; }
-    .pet-bubble .who { display: block; font-size: 8.5px; font-weight: 800; color: #b45309; margin-bottom: 1px; }
-    .pet-bubble b { font-weight: 900; font-size: 11.2px; }
-    .pet-bubble i { display: block; font-style: normal; color: #374151; font-size: 9.6px; }
-    .adopt-box { width: 100%; max-width: 340px; background: #111827; border: 1px solid #374151; border-radius: 18px; padding: 22px 18px 18px; text-align: center; color: #fff; display: grid; gap: 10px; }
-    .adopt-box h3 { margin: 0; font-size: 21px; font-weight: 900; }
-    .adopt-box p { margin: 0; font-size: 13px; color: #9ca3af; line-height: 1.5; }
-    .adopt-box input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; border: 1px solid #4b5563; background: #1f2937; color: #fff; font-size: 16px; font-weight: 700; text-align: center; }
-    .adopt-box .err { min-height: 16px; font-size: 12px; color: #fca5a5; }
-    .adopt-box button { border: 0; border-radius: 12px; padding: 12px 0; font-weight: 900; font-size: 16px; color: #fff; background: linear-gradient(90deg, #10b981, #14b8a6); cursor: pointer; font-family: inherit; }
-    .adopt-box .safe { font-size: 11px; color: #6b7280; }
     @media (prefers-reduced-motion: reduce) { .lb-panel, .lb-fade, .time-banner { transition: none; } .big-count.pop { animation: none; opacity: 1; } }
 
     /* ===== 로비: 일반 / 무한모드 선택 ===== */
@@ -321,56 +270,3 @@
     #lobbyScreen.lb-leaving * { pointer-events: none !important; }
     #hud { transition: opacity 0.4s ease; }
     #hud.intro-hide { opacity: 0; }
-
-/* 로비 '업데이트 소식' 버튼 · 창 (js/patch-notes.js) */
-.lb-news { position: relative; padding: 0; width: 34px; flex: none; justify-content: center; overflow: visible; }
-.lb-rank, .lb-hi { flex: none; }
-/* 좁은 폰: 고사양 버튼은 아이콘 + ON/OFF만 (닉네임 자리 확보) */
-@media (max-width: 400px) { .lb-hi-t { display: none; } .lb-top { gap: 5px; } }
-.lb-newtag { display: none; position: absolute; top: -6px; right: -8px; padding: 1px 4px; border-radius: 6px; background: #ef4444; color: #fff;
-    font: 900 8.5px/1.3 'Pretendard Variable', sans-serif; font-style: normal; letter-spacing: .02em; box-shadow: 0 1px 4px rgba(0,0,0,.4); pointer-events: none; }
-.lb-news.glow { border-color: #facc15; color: #fde68a; animation: newsPulse 1.8s ease-in-out infinite; }
-.lb-news.glow .lb-newtag { display: block; }
-.lb-news.glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.75) 48%, transparent 66%) no-repeat; background-size: 250% 100%; animation: newsShine 2.8s ease-in-out infinite; }
-@keyframes newsPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(250,204,21,.0), 0 0 6px rgba(250,204,21,.45); } 50% { box-shadow: 0 0 0 4px rgba(250,204,21,.18), 0 0 16px rgba(250,204,21,.85); } }
-@keyframes newsShine { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -40% 0; } }
-@media (prefers-reduced-motion: reduce) { .lb-news.glow, .lb-news.glow::after { animation: none; } .lb-news.glow::after { display: none; } }
-.nw-box { display: flex; flex-direction: column; max-height: 86%; padding: 14px 14px 10px; }
-.nw-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: #fde047; font-size: 17px; }
-.nw-top button { border: 0; background: #1f2937; color: #fff; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
-.nw-list { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
-.nw-item { border: 1px solid #334155; border-radius: 12px; margin-bottom: 7px; background: #111827; }
-.nw-item.open { border-color: #a16207; }
-.nw-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: none; border: 0; color: #e5e7eb; cursor: pointer; text-align: left; }
-.nw-ver { font-weight: 900; font-size: 14px; color: #fde68a; display: flex; align-items: center; gap: 6px; }
-.nw-ver i { font-style: normal; font-size: 10px; font-weight: 900; background: #ca8a04; color: #111827; padding: 1px 6px; border-radius: 6px; }
-.nw-date { margin-left: auto; color: #94a3b8; font-size: 11.5px; }
-.nw-arrow { color: #94a3b8; transition: transform .2s; } .nw-item.open .nw-arrow { transform: rotate(180deg); }
-.nw-body { padding: 0 12px 10px; }
-.patch-notes .pn-cat { margin: 10px 0 5px; font-size: 12px; font-weight: 900; color: #fbbf24; border-bottom: 1px solid #374151; padding-bottom: 3px; }
-.patch-notes .pn-cat:first-of-type { margin-top: 2px; }
-.nw-list > .pn-team { text-align: center; margin: 8px 0 2px; font-size: 11.5px; color: #9ca3af; line-height: 1.55; } .nw-list > .pn-team b { color: #fcd34d; }
-
-/* 이스터에그: 서명 누르면 김부장 난입 */
-.boss-cameo { position: absolute; z-index: 140; width: 260px; display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-radius: 14px;
-    background: rgba(255,255,255,.96); border: 3px solid #ef4444; color: #111827; box-shadow: 0 8px 24px rgba(0,0,0,.45);
-    opacity: 0; transform: translateY(8px) scale(.85) rotate(-2deg); pointer-events: none; transition: opacity .18s, transform .25s cubic-bezier(.34,1.8,.64,1); }
-.boss-cameo.show { opacity: 1; transform: none; animation: bossShake .35s .1s; }
-.boss-cameo .bc-face { font-size: 30px; line-height: 1; }
-.boss-cameo b { display: block; color: #dc2626; font-size: 12px; font-weight: 900; }
-.boss-cameo p { margin: 1px 0 0; font-size: 13px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
-.boss-cameo.soft { border-color: #f59e0b; } .boss-cameo.soft b { color: #b45309; }
-@keyframes bossShake { 0%,100% { translate: 0 0; } 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
-@media (prefers-reduced-motion: reduce) { .boss-cameo.show { animation: none; } }
-
-/* 베타 패치노트 끝의 경고 문구 · 누를 수 있는 'HINT 2조' */
-.patch-notes .pn-warn { text-align: center; margin: 10px 0 2px; font-size: 11px; color: #9ca3af; font-style: italic; }
-.pn-team .hint2 { cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 2px 4px; border-radius: 6px; }
-.pn-team .hint2:active { background: rgba(250,204,21,.15); }
-.pn-team { cursor: default; }
-
-/* 김부장 넥타이 선물 창 (tailwind 미리 빌드본에 없는 값은 여기서) */
-#tieModal { z-index: 96; }
-#tieModal .bg-red-500 { background: #ef4444; }
-#tieModal .text-gray-100 { color: #f3f4f6; }

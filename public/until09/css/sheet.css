@@ -1,0 +1,70 @@
+/* 아래에서 올라오는 창 한 벌: 순위 · 가입/로그인 · 닉네임 · 반려동물 이름 · 소식 · 넥타이 + 뽑기 무대 · 짧은 알림 · 반려동물 말
+   첫 화면의 차·설정 창(front.css .lb-sheet), 결과의 순위 창(result.css .rs-sheet)과 같은 모양. 유리·그라데이션·알약·이모지를 쓰지 않음 (endless.md 3-3) */
+:root { --sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.gm { position: absolute; inset: 0; z-index: 90; background: #0006; color: #15181a; font-family: var(--sans); letter-spacing: -.02em; }
+.gm.hidden { display: none; }
+#rankModal { z-index: 80; } #newsModal { z-index: 85; } #tieModal { z-index: 96; }
+.gm-box { position: absolute; left: 0; right: 0; bottom: var(--kb, 0px); max-width: 450px; max-height: min(82%, calc(100% - var(--kb, 0px) - 12px)); margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px 16px 0 0; background: #fff; box-shadow: 0 -2px 14px #0003; animation: gmUp .24s cubic-bezier(.2, .8, .2, 1); }
+@keyframes gmUp { from { transform: translateY(100%); } } @keyframes gmDown { to { transform: translateY(100%); } }
+.gm.fx-ghost > .gm-box { animation: gmDown .2s ease-in both; }
+.gm button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; scale: 1; } .gm button:active { scale: 1; filter: none; }
+.gm :focus-visible { outline: 3px solid #1b6fd6; outline-offset: 2px; }
+.gm :is(h2, h3, h4) { font-synthesis: weight; font-family: inherit !important; letter-spacing: inherit; }
+.gm-bar { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 15px 20px 12px; }
+.gm-bar h2 { margin: 0; font-size: 21px !important; line-height: 1.3; font-weight: 750 !important; word-break: keep-all; }
+.gm .gm-x { flex: none; margin: -6px 0; padding: 9px 0 9px 8px; font-size: 16px; font-weight: 600; color: #1b6fd6; }
+.gm-body { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding: 0 20px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.gm-body p { margin: 0 0 12px; font-size: 16px; line-height: 1.5; color: #4b5257; word-break: keep-all; } .gm-body p b { color: #15181a; font-weight: 700; }
+.gm-body .err { min-height: 21px; margin: 0 0 6px; font-size: 14px; color: #c5271d; } .gm-body .note { margin: 14px 0 0; font-size: 14px; line-height: 1.45; color: #5f676d; } .gm-body .note a { color: inherit; text-decoration: underline; }
+/* 고르는 글자 줄 (차 | 반려동물 과 같음) */
+.gm-tabs { flex: none; display: flex; gap: 18px; padding: 0 20px 6px; } .gm-body .gm-tabs { padding: 0 0 12px; }
+.gm .gm-tabs button { padding: 9px 0; font-size: 17px; font-weight: 700; color: #6b7379; white-space: nowrap; } .gm .gm-tabs [aria-pressed="true"] { color: #15181a; box-shadow: inset 0 -3px #15181a; }
+/* 적는 칸 · 단추 */
+.gm input { display: block; width: 100%; height: 50px; margin: 0 0 8px; padding: 0 14px; border: 1px solid #9aa3a9; border-radius: 6px; background: #fff; color: #15181a; font: 600 17px var(--sans); } .gm input::placeholder { color: #6b7379; font-weight: 500; } .gm input:focus { outline: 2px solid #15181a; outline-offset: -1px; }
+.gm .gm-go, .gm .gm-sub { display: block; width: 100%; min-height: 52px; padding: 0 16px; border-radius: 8px; font-size: 17px; font-weight: 700; text-align: center; }
+.gm .gm-go { background: #15181a; color: #fff; } .gm .gm-go:active { background: #343a3f; } .gm .gm-sub { margin-top: 4px; color: #1b6fd6; }
+.gm .gm-links { display: flex; justify-content: center; gap: 24px; } .gm-links > * { padding: 12px 0 !important; font-size: 16px !important; font-weight: 600 !important; color: #1b6fd6 !important; text-decoration: none; }
+.gm-code { padding: 14px; border-radius: 6px; background: #e9ecee; color: #15181a !important; font-size: 26px !important; font-weight: 750; text-align: center; letter-spacing: .06em; user-select: all; -webkit-user-select: all; }
+
+/* 순위 줄: 순위 창과 결과의 순위 창이 같이 씀 */
+.rk { margin: 0; padding: 0; list-style: none; }
+.rk li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid #e3e6e8; font-size: 17px; color: #15181a; font-variant-numeric: tabular-nums; }
+.rk .n { flex: none; min-width: 22px; color: #5f676d; } .rk .car { flex: none; width: 22px; height: 13px; border-radius: 3px; } .rk .w { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; } .rk .w small, .rk .d { font-size: 13px; font-weight: 500; color: #5f676d; } .rk .d { flex: none; } .rk .t { flex: none; font-weight: 700; }
+.rk .me, .rk .me :is(.n, .w, .d) { color: #d3271c; }
+#rankModal .gm-box { height: 82%; } #rankModal .gm-body { flex: 1; }
+#rankModal h3 { margin: 22px 0 6px; font-size: 15px !important; font-weight: 650 !important; color: #5f676d; } #rankModal .none { padding: 14px 0; border-top: 1px solid #e3e6e8; }
+/* 내 자리: 늘 보이는 아랫줄 (결과의 어두운 바닥과 같은 색) */
+.rk-me { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); background: #14181c; color: #fff; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.rk-me b { font-size: 22px; font-weight: 750; color: #ffd23c; white-space: nowrap; } .rk-me span { text-align: right; word-break: keep-all; } .rk-me b ~ span { color: #d3d9dd; } .rk-me > span:first-child { text-align: left; }
+.gm .rk-me button { flex: none; padding: 10px 0 10px 12px; color: #ffd23c; font-weight: 700; }
+
+/* 업데이트 소식 */
+.nw-item { border-top: 1px solid #e3e6e8; } .gm .nw-head { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 14px 0; text-align: left; font-size: 17px; font-weight: 650; } .nw-head .ti { flex: 1; } .nw-head .nw-date { flex: none; font-size: 14px; font-weight: 500; color: #5f676d; font-variant-numeric: tabular-nums; }
+.nw-body { padding: 0 0 18px; } .nw-body h4 { margin: 12px 0 8px; font: 650 15px var(--sans) !important; color: #5f676d; } .nw-body h4:first-child { margin-top: 0; } .nw-body .it { margin: 0 0 10px; } .nw-body .it b { display: block; }
+.pn-team { margin: 6px 0 0 !important; padding-top: 14px; border-top: 1px solid #e3e6e8; font-size: 14px !important; } .pn-team .hint2 { display: inline-block; padding: 4px 6px 4px 0; cursor: pointer; }
+.nw-body .pn-sign { margin: 14px 0 0; } .nw-body .pn-warn { margin: 12px 0 0; font-size: 14px; }
+/* 김부장이 끼어드는 말 = 결과 문자와 같은 말풍선 */
+.boss-cameo { position: absolute; z-index: 140; width: 260px; padding: 10px 14px; border-radius: 17px; background: #b4c6d3; color: #15181a; font-family: var(--sans); letter-spacing: -.02em; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .18s, transform .18s; }
+.boss-cameo.show { opacity: 1; transform: none; } .boss-cameo b { display: block; font-size: 14px; font-weight: 700; color: #40525f; } .boss-cameo p { margin: 1px 0 0; font-size: 16px; line-height: 1.35; font-weight: 550; word-break: keep-all; }
+
+/* 반려동물 이름 짓기 */
+.ad-pet { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .ad-pet i { flex: none; width: 72px; height: 72px; border-radius: 50%; background: #dfe3e5 center/cover; } .ad-pet p { margin: 0; }
+
+/* 차 뽑기: 위 = 무대, 아래 = 결과 화면과 같은 어두운 바닥 */
+#gachaModal { position: absolute; inset: 0; z-index: 85; display: flex; flex-direction: column; overflow: hidden; background: #b4c6d3; font-family: var(--sans); letter-spacing: -.02em; } #gachaModal.hidden { display: none; }
+#gachaStage { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 520px; margin: 0 auto; }
+.gc-foot { position: relative; z-index: 7; flex: none; padding: 20px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: #14181c; color: #eef1f3; } .gc-foot > * { max-width: 450px; margin: 0 auto; }
+#gachaName { font: 750 28px/1.25 var(--sans) !important; } #gachaDesc { min-height: 24px; margin-top: 4px; font-size: 16px; line-height: 1.5; color: #b9c1c7; } #gachaMsg { min-height: 27px; margin-top: 10px; font-size: 18px; font-weight: 650; } #gachaMsg.new { color: #ffd23c; }
+#gachaOwned { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin: 14px auto 14px; font-size: 15px; font-weight: 600; color: #b9c1c7; } #gachaOwned span span { display: inline-block; width: 26px; height: 15px; margin-left: 6px; border-radius: 4px; vertical-align: -2px; } #gachaOwned .no { box-shadow: inset 0 0 0 1.5px #59636b; }
+#gachaOk { display: block; width: 100%; height: 56px; border: 0; border-radius: 6px; background: #ffd23c; color: #15181a; font: 750 19px var(--sans); cursor: pointer; } #gachaOk:active { background: #e9bb22; } #gachaOk.invisible { visibility: hidden; }
+.gacha-rays { position: absolute; left: 50%; top: 50%; width: 170%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .5s; background: repeating-conic-gradient(#fff8 0deg 7deg, #fff0 7deg 20deg); -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 66%); mask-image: radial-gradient(circle, #000 12%, transparent 66%); animation: raySpin 9s linear infinite; } .gacha-rays.on { opacity: 1; }
+@media (max-height: 520px) { #gachaModal { flex-direction: row; } .gc-foot { width: 46%; overflow-y: auto; } .gm-box { max-height: calc(100% - var(--kb, 0px) - 8px); } #rankModal .gm-box { height: 94%; } }
+
+/* 짧은 알림 */
+.toast { position: absolute; top: 10%; left: 50%; z-index: 100; width: max-content; max-width: min(90%, 400px); padding: 11px 16px; transform: translateX(-50%); border-radius: 8px; background: #14181c; color: #fff; font: 600 16px/1.4 var(--sans); letter-spacing: -.02em; text-align: center; word-break: keep-all; opacity: 0; transition: opacity .2s; pointer-events: none; } .toast.show { opacity: 1; }
+
+/* 반려동물 말: 달릴 때와 첫 화면이 같게, 장면 위 흰 글씨 */
+.pet-bubble { position: absolute; left: 0; right: 0; z-index: 41; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 20px; pointer-events: none; opacity: 0; transition: opacity .25s; font-family: var(--sans); letter-spacing: -.02em; color: #fff; text-shadow: 0 0 2px var(--sh, #1a222a), 0 1px 3px var(--sh, #1a222a), 0 1px 10px var(--sh, #1a222a); } .pet-bubble.on { opacity: 1; }
+.pet-bubble .face { flex: none; width: 35px; height: 35px; border-radius: 50%; overflow: hidden; } .pet-bubble .face img { width: 100%; height: 100%; object-fit: cover; }
+.pet-bubble .msg { min-width: 0; line-height: 1.35; } .pet-bubble .who { display: none; } .pet-bubble b { font-size: 15px; font-weight: 700; } .pet-bubble i { display: block; font-style: normal; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .gm-box, .gacha-rays, .gm.fx-ghost > .gm-box { animation: none; } }

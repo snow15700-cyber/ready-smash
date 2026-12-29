@@ -12,11 +12,7 @@
 html #hud:not(.hidden) ~ #muteBtn { top: calc(5px + env(safe-area-inset-top, 0px)) !important; left: auto !important; right: 14px !important; transform: none !important; width: 38px; height: 38px; border: 0 !important; background: none !important; box-shadow: none; color: #fff !important; filter: drop-shadow(0 1px 3px #000a); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* 반려동물 대답: 같은 자리 아래 줄, 상자 없이 */
-#hud:not(.hidden) ~ .pet-bubble { left: 0; right: 0; top: calc(212px + env(safe-area-inset-top, 0px)); max-width: none; justify-content: center; align-items: center; gap: 8px; padding: 0 20px; }
-.pet-bubble .face { border: 0; overflow: hidden; } .pet-bubble .face img { width: 100%; height: 100%; object-fit: cover; }
-#hud:not(.hidden) ~ .pet-bubble .msg { padding: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; text-shadow: 0 0 2px var(--sh, #1a222a), 0 1px 3px var(--sh, #1a222a), 0 1px 10px var(--sh, #1a222a); }
-#hud:not(.hidden) ~ .pet-bubble .who { display: none; }
-#hud:not(.hidden) ~ .pet-bubble b { font-size: 15px; font-weight: 700; } #hud:not(.hidden) ~ .pet-bubble i { color: #fff; font-size: 14px; }
+#hud:not(.hidden) ~ .pet-bubble { top: calc(212px + env(safe-area-inset-top, 0px)); }
 
 /* 출발 숫자 */
 #countText { color: #fff; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-size: 128px; font-weight: 700; letter-spacing: -.05em; text-shadow: 0 2px 18px #1a222acc; }
@@ -39,4 +35,4 @@ html #hud:not(.hidden) ~ #muteBtn { top: calc(5px + env(safe-area-inset-top, 0px
 #hud:not(.hidden) ~ #toastMsg { top: calc(212px + env(safe-area-inset-top, 0px)); }
 @media (max-height: 520px) { #clockDisplay { font-size: 48px; } #hud { padding-top: 12px; } #hudRun { margin-top: 0; font-size: 17px; line-height: 22px; min-height: 22px; } #hudLine { font-size: 15px; margin-top: 2px; } #hud:not(.hidden) ~ .pet-bubble { top: 112px; } #controls button { height: 120px; padding-bottom: 18px; } #controls .mid { padding-bottom: 22px; } }
 @media (prefers-reduced-motion: reduce) { #hudLine.in { animation: none; } }
-#game-container:has(#lobbyScreen[data-k="night"]) #hud, #game-container:has(#lobbyScreen[data-k="night"]) #hud ~ .pet-bubble .msg { --sh: #12314f; }
+#game-container:has(#lobbyScreen[data-k="night"]) #hud, #game-container:has(#lobbyScreen[data-k="night"]) .pet-bubble { --sh: #12314f; }

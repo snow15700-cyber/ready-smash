@@ -2,7 +2,7 @@
    음원 파일 없이 코드로 소리를 만듦. 음소거 버튼을 누르면 같이 꺼짐 */
 (function () {
 document.addEventListener('touchstart', function () {}, { passive: true }); // 아이폰에서 눌림 효과(:active)가 보이게
-var BIG = '#startBtn, .lb-go, .lb-gacha, .lb-adopt, .adopt-box button, #endScreen button';   // 진동까지 주는 중요한 버튼
+var BIG = '#startBtn, .lb-go, .lb-gacha, .lb-adopt, #adoptOk, #endScreen button';   // 진동까지 주는 중요한 버튼
 function tick(big) {
     if (typeof actx === 'undefined' || !actx || isMuted) return;
     try {

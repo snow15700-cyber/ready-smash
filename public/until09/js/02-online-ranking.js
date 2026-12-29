@@ -33,12 +33,10 @@ const fmtDate = iso => { const d = new Date(iso); return `${d.getFullYear()}.${S
 const fmtDateTime = iso => { const d = new Date(iso); return `${fmtDate(iso)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // 명예의 전당용 짧은 날짜: 10.01 10:00 (연도 없이)
 const fmtShortDateTime = iso => { const d = new Date(iso); return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-// 기록을 세운 차량: 색깔 점만 (이름은 길게 누르거나 마우스를 올리면 보임)
+// 기록을 세운 차: 차 창과 같은 색 네모 (이름은 길게 누르거나 마우스를 올리면 보임)
 function carDotHtml(id) {
     const c = CAR_DB.find(x => x.id === id);
-    if (!c) return '<span class="inline-block w-2.5 h-2.5 shrink-0"></span>';
-    const hex = '#' + c.color.toString(16).padStart(6, '0');
-    return `<span class="inline-block w-2.5 h-2.5 rounded-full shrink-0" title="${esc(c.name)}" aria-label="${esc(c.name)}" style="background:${hex};box-shadow:0 0 0 1px rgba(255,255,255,0.35)"></span>`;
+    return c ? `<i class="car" title="${esc(c.name)}" style="background:#${c.color.toString(16).padStart(6, '0')}"></i>` : '<i class="car"></i>';
 }
 
 // 이름 검사: 2~10자, 한글/영문/숫자/공백/_.- 만, 기본 금칙어
@@ -95,40 +93,21 @@ function flushEndless() { return Promise.resolve(); }
 
 // ---- 화면 조각 ----
 // 이름: 탁구 계정 줄은 탁구 닉네임, 옛 09시 줄은 '닉네임#태그'
-const whoHtml = r => `${esc(r.name)}${r.tag ? `<span class="text-gray-500 text-xs">#${esc(r.tag)}</span>` : ''}`;
-function topListHtml(rows) {
-    if (!rows || rows.length === 0) return '<p class="text-gray-400 text-sm py-2 text-center">아직 기록이 없어요. 첫 기록의 주인공이 되어보세요!</p>';
-    return '<ol class="space-y-1">' + rows.map((r, i) => {
-        const me = !!r.me;
-        const medal = `<span class="inline-block w-5 text-center text-gray-400 font-mono">${r.rank || i + 1}</span>`;   // 클리어 못 한 기록이라 메달 없음
-        return `<li class="flex items-center justify-between gap-2 px-2 py-1 rounded ${me ? 'gm-me bg-emerald-900 bg-opacity-60 text-emerald-200 font-bold' : 'text-gray-200'}">
-            <span class="flex items-center gap-2 min-w-0"><span class="shrink-0">${medal}</span><span class="truncate">${whoHtml(r)}</span></span>
-            <span class="font-mono shrink-0">${fmtTime(r.secs)}</span></li>`;
-    }).join('') + '</ol>';
-}
+const whoHtml = r => esc(r.name) + (r.tag ? `<small>#${esc(r.tag)}</small>` : '');
+const rowHtml = (r, i, name, secs, at) => `<li${r.me ? ' class="me"' : ''}><span class="n">${r.rank || i + 1}</span>${carDotHtml(r.car)}<span class="w">${name}</span>${at ? `<span class="d">${fmtShortDateTime(at).split(' ')[0]}</span>` : ''}<span class="t">${fmtTime(secs)}</span></li>`;
+const listHtml = (rows, none, row) => rows && rows.length ? `<ol class="rk">${rows.map(row).join('')}</ol>` : `<p class="none">${none}</p>`;
+const fameSecs = r => (r.endless_best != null ? r.endless_best : 60);
+const topListHtml = rows => listHtml(rows, '아직 기록이 없어요', (r, i) => rowHtml(r, i, whoHtml(r), r.secs));
+const fameListHtml = rows => listHtml(rows, '아직 60초를 버틴 사람이 없어요', (r, i) => rowHtml(r, i, esc(r.fame_name), fameSecs(r), r.endless_at || r.cleared_at));
 function myRankHtml(b) {
-    if (!isAcct()) return `<p class="text-xs text-gray-400 mt-2 text-center">${loginWord()} 랭킹에 이름이 올라가요.</p>`;
+    if (!isAcct()) return `<p>${loginWord()} 순위에 이름이 올라가요.</p>`;
     const mr = b && b.me_top;
-    if (!mr) return '<p class="text-xs text-gray-400 mt-2 text-center">아직 이 코스에 등록된 내 기록이 없어요.</p>';
-    return `<p class="text-sm text-center mt-2 text-gray-300">내 순위 <b class="text-yellow-300">${mr.rank}위</b> / ${b.top_total}명 · 최고 ${fmtTime(mr.secs)}</p>`;
+    return mr ? `<p>내 순위 <b>${mr.rank}위</b>, ${b.top_total}명 중. 최고 ${fmtTime(mr.secs)}</p>` : '<p>아직 이 길에 내 기록이 없어요.</p>';
 }
-function fameListHtml(rows) {
-    if (!rows || rows.length === 0) return '<p class="text-gray-400 text-sm py-2 text-center">아직 60초를 버틴 사람이 없어요.</p>';
-    return '<ol class="space-y-1">' + rows.map((r, i) => {
-        const me = !!r.me;
-        // 한 줄: 순위 · 차량 색 점 · 이름 · 날짜 · 기록
-        return `<li class="flex items-center gap-2 px-2 py-1.5 rounded ${me ? 'gm-me bg-yellow-900 bg-opacity-50 text-yellow-200' : 'text-gray-200'}">
-            <span class="shrink-0 text-yellow-400 font-mono text-xs w-8 text-center">${r.rank || i + 1}</span>
-            ${carDotHtml(r.car)}
-            <span class="truncate min-w-0 flex-1 ${me ? 'font-bold' : ''}" title="${esc(r.name)}${r.tag ? '#' + esc(r.tag) : ''}">${esc(r.fame_name)}</span>
-            <span class="font-mono text-xs text-gray-500 shrink-0">${fmtShortDateTime(r.endless_at || r.cleared_at)}</span>
-            <span class="font-mono font-bold text-yellow-300 shrink-0">${fmtTime(r.endless_best != null ? r.endless_best : 60)}</span></li>`;
-    }).join('') + '</ol>';
-}
-const errorHtml = '<p class="text-red-300 text-sm py-2 text-center">랭킹을 불러올 수 없어요.<br><span class="text-xs text-gray-400">인터넷 연결을 확인해 주세요.</span></p>';
-const loadingHtml = '<p class="text-gray-400 text-sm py-2 text-center">불러오는 중…</p>';
+const errorHtml = '<p class="none">순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';
+const loadingHtml = '<p class="none">불러오는 중</p>';
 const loginWord = () => (window.Account && Account.on ? '로그인하면' : '탁구에 로그인하면');
-const guestFameNote = () => `<p class="text-xs text-gray-400 mb-2 text-center">${loginWord()} 명단에 이름이 남아요.</p>`;
+const guestFameNote = () => `${loginWord()} 명단에 이름이 남아요.`;
 
 // ---- 결과 화면 온라인 영역 ----
 let resultToken = 0;
@@ -256,52 +235,58 @@ async function renameFame() {
     }
 }
 
-// ---- 전체 랭킹 창 (로비·결과 화면에서) ----
+// ---- 순위 창 (첫 화면·결과에서) ----
 let rankCourse = 'morning';
+const RANK_TABS = { morning: '출근길', evening: '퇴근길', night: '여행길', gaiden: '네온' };
 function openRanking(course) {
-    rankCourse = course || selectedTheme;
     document.getElementById('rankModal').classList.remove('hidden');
-    loadRankingTab();
+    pickRank(course || selectedTheme);
 }
 function closeRanking() { document.getElementById('rankModal').classList.add('hidden'); }
+function pickRank(course) { rankCourse = course; loadRankingTab(); }
+// 맨 아랫줄: 내 자리와 바로 위 사람까지 남은 초
+function rankMeHtml(b) {
+    if (!isAcct()) return `<span>${loginWord()} 순위에 이름이 올라가요</span>${window.Account && Account.on ? '<button type="button" onclick="closeRanking();Account.open(\'signup\')">가입</button>' : ''}`;
+    const line = (rank, secs, up, upSecs, top) => `<b>${rank}위 ${fmtTime(secs)}</b><span>${up ? `바로 위 ${esc(up)}님까지 ${fmtTime(Math.max(.1, upSecs - secs))}` : top}</span>`;
+    const i = b.fame.findIndex(r => r.me);
+    if (i >= 0) { const up = b.fame[i - 1]; return line(b.fame[i].rank || i + 1, fameSecs(b.fame[i]), up && up.fame_name, up && fameSecs(up), '지금 이 길 1위예요'); }
+    const m = b.me_top;
+    if (!m) return '<span>아직 이 길에 내 기록이 없어요</span>';
+    const up = b.top.filter(r => r.secs > m.secs).pop();
+    return `<b>${fmtTime(m.secs)}</b><span>${up && m.rank <= 10 ? `바로 위 ${esc(up.name)}님까지 ${fmtTime(Math.max(.1, up.secs - m.secs))}` : `60초까지 ${fmtTime(Math.max(.1, 60 - m.secs))} 남았어요`}</span>`;
+}
 async function loadRankingTab() {
-    ['morning', 'evening', 'night', 'gaiden'].forEach(c => {   // gaiden = 네온 출근길(75)
-        const b = document.getElementById('rtab-' + c);
-        b.className = 'gm-tab flex-1 py-2 rounded-lg text-sm font-bold whitespace-nowrap ' + (c === rankCourse ? 'sel bg-emerald-500 text-black' : 'bg-gray-800 text-gray-300');
-    });
-    const course = rankCourse;
-    const fameEl = document.getElementById('rankFame'), topEl = document.getElementById('rankTop'), meEl = document.getElementById('rankMe');
-    fameEl.innerHTML = topEl.innerHTML = loadingHtml; meEl.innerHTML = '';
-    document.getElementById('rankFameCount').textContent = '';
-    let b = null, err = null;
-    try { b = await fetchBoard(course); } catch (e) { err = e; }
-    if (course !== rankCourse) return; // 탭을 바꾼 사이 도착한 응답은 버림
-    if (!b) { fameEl.innerHTML = errorHtml; topEl.innerHTML = errorHtml; return; }
-    fameEl.innerHTML = fameListHtml(b.fame);
-    topEl.innerHTML = topListHtml(b.top);
-    meEl.innerHTML = myRankHtml(b);
-    document.getElementById('rankFameCount').textContent = `${b.fame.length}명`;
+    const course = rankCourse, list = document.getElementById('rankList'), me = document.getElementById('rankMe');
+    document.getElementById('rankTabs').innerHTML = Object.keys(RANK_TABS).map(k => `<button type="button" aria-pressed="${k === course}" onclick="pickRank('${k}')">${RANK_TABS[k]}</button>`).join('');
+    list.innerHTML = loadingHtml; me.innerHTML = '';
+    let b = null;
+    try { b = await fetchBoard(course); } catch (e) {}
+    if (course !== rankCourse) return;   // 탭을 바꾼 사이 도착한 응답은 버림
+    if (!b) { list.innerHTML = errorHtml; return; }
+    list.innerHTML = `${fameListHtml(b.fame)}<h3>60초를 못 넘긴 기록</h3>${topListHtml(b.top)}`;
+    me.innerHTML = rankMeHtml(b);
+    const mine = list.querySelector('.me'); list.scrollTop = 0;
+    if (mine && mine.offsetTop + mine.offsetHeight > list.offsetTop + list.clientHeight) list.scrollTop = mine.offsetTop - list.offsetTop - list.clientHeight / 2;   // 내 줄이 아래에 있으면 거기부터
 }
 
 // ---- 닉네임 ----
 // 🏓 2-4: 랭킹 이름은 탁구 닉네임(계정) → 계정이면 바꾸는 창 대신 안내 · 손님은 처음에 묻지 않음(랭킹에 안 올라가서)
 function openNickname(first) {
-    if (isAcct()) { if (!first && window.Account && Account.on) Account.open('me'); else if (!first) showToast('🏓 랭킹에는 탁구 닉네임으로 올라가요'); return; }
+    if (isAcct()) { if (!first && window.Account && Account.on) Account.open('me'); else if (!first) showToast('순위에는 탁구 닉네임으로 올라가요'); return; }
     if (first) return;
     if (window.Account && Account.on) { Account.open('signup'); return; }   // 바로 연 창: 닉네임만 정하는 대신 가입·로그인 (33-account.js)
     const m = document.getElementById('nickModal');
     document.getElementById('nickInput').value = userData.nickname || '';
     document.getElementById('nickMsg').textContent = '';
-    document.getElementById('nickTitle').textContent = first ? '닉네임을 정해주세요' : '닉네임 변경';
-    document.getElementById('nickCancel').classList.toggle('hidden', !!first);
     m.classList.remove('hidden');
-    setTimeout(() => document.getElementById('nickInput').focus(), 50);
+    setTimeout(() => document.getElementById('nickInput').focus({ preventScroll: true }), 50);
 }
+function closeNickname() { document.getElementById('nickModal').classList.add('hidden'); }
 function saveNickname() {
     const c = checkName(document.getElementById('nickInput').value);
     if (!c.ok) { document.getElementById('nickMsg').textContent = c.msg; return; }
     userData.nickname = c.name; saveData();
-    document.getElementById('nickModal').classList.add('hidden');
+    closeNickname();
     showToast(`반가워요, ${c.name}#${userData.tag} 님!`);
 }
 function updateNickUI() {
@@ -312,15 +297,16 @@ function updateNickUI() {
 }
 
 
+let toastTimer = 0;
 function showToast(msg) {
     const toast = document.getElementById('toastMsg');
-    // 🪙 → 탁구 코인 동그라미(.coin-dot, 탁구 게임과 같은 모양). 나머지 글자는 그대로 글자로
+    // 🪙 → 탁구 코인 동그라미(.coin-dot). 그 밖의 그림 글자는 뺌
     toast.textContent = '';
     String(msg).split('🪙').forEach((part, i) => {
         if (i) { const c = document.createElement('i'); c.className = 'coin-dot'; toast.append(c); }
-        toast.append(part);
+        const t = part.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, ''); toast.append(i ? t : t.trimStart());
     });
     toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
 

@@ -213,18 +213,13 @@ const PATCH_HISTORY = [
 ];
 const PATCH_VERSION = PATCH_HISTORY[0].v;
 // 서명. 업데이트 소식 창의 서명만 'HINT 2조'를 누를 수 있음 (이스터에그)
-const PATCH_TEAM_HTML = `<p class="pn-team"><b>HINT 2조</b><br>김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍의성 드림</p>`;
 const NEWS_TEAM_HTML = `<p class="pn-team"><b class="hint2" onclick="hint2Tap(this)">HINT 2조</b><br>김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍의성 드림</p>`;
-function patchBodyHtml(p, withSign) {
-    const esc2 = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    return `<p class="pn-sub">${esc2(p.title)}</p>` + p.groups.map(([g, items]) =>
-        `<p class="pn-cat">${esc2(g)}</p><ul class="pn-list">` + items.map(([e, b, t]) =>
-            `<li><span>${e}</span><p>${b ? `<b>${esc2(b)}</b>` : ''}${esc2(t)}</p></li>`).join('') + `</ul>`).join('') +
-        (withSign && p.sign ? `<p class="pn-sign">${[].concat(p.sign).map(esc2).join('<br>')}</p>` : '') +   // 여러 줄이면 줄바꿈
-        (withSign && p.warn ? `<p class="pn-warn">${esc2(p.warn)}</p>` : '');
+// 줄 앞 그림 글자(e)는 옛 창이 쓰던 것 — 지금 창은 글만 보여 줌
+function patchBodyHtml(p) {
+    const t = s => String(s).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).trim();
+    return p.groups.map(([g, items]) => `<h4>${t(g)}</h4>` + items.map(([e, b, x]) => `<p class="it">${b ? `<b>${t(b)}</b>` : ''}${t(x)}</p>`).join('')).join('')
+        + (p.sign ? `<p class="pn-sign">${[].concat(p.sign).map(t).join('<br>')}</p>` : '') + (p.warn ? `<p class="pn-warn">${t(p.warn)}</p>` : '');
 }
-// 접속 시 자동으로 뜨는 패치노트 (최신 버전)
-const PATCH_NOTES_HTML = patchBodyHtml(PATCH_HISTORY[0], true) + PATCH_TEAM_HTML;
 
 /* ---------- 로비 '업데이트 소식' 버튼 ---------- */
 function hasNewPatch() { return !!(userData && userData.patchSeen !== PATCH_VERSION); }
@@ -233,21 +228,11 @@ function markPatchSeen() {
     userData.patchSeen = PATCH_VERSION;
     saveData();   // saveData → updateLobbyUI → 버튼 반짝임 꺼짐
 }
-function updateNewsBadge() {
-    const b = document.getElementById('newsBtn'); if (!b) return;
-    const on = hasNewPatch();
-    b.classList.toggle('glow', on);
-    b.setAttribute('aria-label', on ? '업데이트 소식 (새 소식 있음)' : '업데이트 소식');
-}
 let newsOpen = 0;   // 펼쳐진 버전 (처음엔 최신)
 function renderNews() {
     document.getElementById('newsList').innerHTML = PATCH_HISTORY.map((p, i) => {
         const open = i === newsOpen;
-        return `<section class="nw-item ${open ? 'open' : ''}">
-            <button type="button" class="nw-head" onclick="toggleNews(${i})" aria-expanded="${open}">
-                <span class="nw-ver">${p.label || p.v}${i === 0 ? '<i>최신</i>' : ''}</span><span class="nw-date">${p.date}</span><span class="nw-arrow">▾</span>
-            </button>
-            ${open ? `<div class="nw-body patch-notes">${patchBodyHtml(p, true)}</div>` : ''}</section>`;
+        return `<section class="nw-item"><button type="button" class="nw-head" onclick="toggleNews(${i})" aria-expanded="${open}"><span class="ti">${p.title}</span><span class="nw-date">${p.label || p.date.slice(5)}</span></button>${open ? `<div class="nw-body">${patchBodyHtml(p)}</div>` : ''}</section>`;
     }).join('') + NEWS_TEAM_HTML;
 }
 function toggleNews(i) { newsOpen = newsOpen === i ? -1 : i; renderNews(); }
@@ -258,13 +243,13 @@ function openUpdates() {
     bossOpenTimer = setTimeout(() => {
         if (document.getElementById('newsModal').classList.contains('hidden') || hint2Busy) return;
         const line = Math.random() < BOSS_RARE_P ? BOSS_RARE : BOSS_LINES[Math.floor(Math.random() * BOSS_LINES.length)];
-        bossSay(document.querySelector('#newsModal .nw-top'), line, false, 'below');
+        bossSay(document.querySelector('#newsModal .gm-bar'), line, 'below');
     }, 3000);
     const m = document.getElementById('newsModal'); m.classList.remove('hidden');
     document.getElementById('newsList').scrollTop = 0;
     markPatchSeen();
 }
-function closeUpdates() { clearTimeout(bossOpenTimer); document.getElementById('newsModal').classList.add('hidden'); }
+function closeUpdates() { clearTimeout(bossOpenTimer); const c = document.getElementById('bossCameo'); if (c) c.classList.remove('show'); document.getElementById('newsModal').classList.add('hidden'); }
 
 /* ---------- 이스터에그: 김부장 난입 + 빨간 넥타이 ----------
    · 업데이트 소식을 열면 3초 뒤 김부장 한마디 (가끔 베타 페이지 힌트)
@@ -283,15 +268,14 @@ const BOSS_HEART = '...다들 수료 잘하게. 고생이 많아. 9시까지는 
 const BOSS_SHOW_MS = 2600;
 let bossTimer = null, bossOpenTimer = null, hint2Busy = false;
 // 김부장 말풍선: anchor 위(기본) 또는 아래에 2.6초
-function bossSay(anchor, line, soft, where) {
+function bossSay(anchor, line, where) {
     let el = document.getElementById('bossCameo');
     if (!el) {
         el = document.createElement('div'); el.id = 'bossCameo'; el.className = 'boss-cameo';
-        el.innerHTML = '<span class="bc-face">👔</span><div><b>김부장</b><p></p></div>';
+        el.innerHTML = '<b>김부장</b><p></p>';
         (document.getElementById('game-container') || document.body).appendChild(el);
     }
     el.querySelector('p').textContent = line;
-    el.classList.toggle('soft', !!soft);
     const host = el.parentElement.getBoundingClientRect(), r = anchor.getBoundingClientRect();
     el.style.left = Math.max(8, Math.min(host.width - 268, r.left - host.left + r.width / 2 - 130)) + 'px';
     el.style.top = Math.max(8, where === 'below' ? r.bottom - host.top + 6 : r.top - host.top - 78) + 'px';
@@ -306,7 +290,7 @@ function hint2Tap(anchor) {
     clearTimeout(bossOpenTimer);   // 이스터에그를 찾았으면 열 때 나오던 대사는 생략
     if (!userData.bossTie) {       // 처음: 김부장의 진심 → 2.6초 뒤 넥타이 선물
         hint2Busy = true;
-        bossSay(anchor, BOSS_HEART, true);
+        bossSay(anchor, BOSS_HEART);
         setTimeout(() => {
             hint2Busy = false;
             userData.bossTie = true; userData.tieOn = true; saveData(); applyTie();

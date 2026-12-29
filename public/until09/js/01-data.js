@@ -122,31 +122,11 @@ function loadData() {
     if (window.Smash) Smash.afterLoad();   // 🏓 탁구 계정이면 차·반려동물·코인은 서버 것으로, 손님이면 기본 차·웰시코기만 (smash-link.js)
     saveData();
 }
-// 패치노트 내용(PATCH_VERSION · PATCH_NOTES_HTML)은 js/patch-notes.js 에 버전별로 모아 둠
 
+// 새 소식이 있으면 접속할 때 한 번 소식 창을 엶. 처음 온 사람의 첫 화면은 달리는 길만 (12/28 사용자 확정)
 function showNotice() {
-    if (!pendingNotice) return;
-    if (pendingNotice === 'welcome') { pendingNotice = null; return; }   // 처음 온 사람의 첫 화면 = 잠금화면만 (12/28 사용자 확정)
-    const welcome = pendingNotice === 'welcome';
-    const body = document.getElementById('noticeBody');
-    document.getElementById('noticeIcon').textContent = welcome ? '🎁' : '📋';
-    document.getElementById('noticeTitle').textContent = welcome ? '어서 오세요!' : '패치노트 ' + PATCH_VERSION;
-    body.classList.toggle('patch-notes', !welcome);
-    body.innerHTML = welcome
-        ? '부딪힐 때까지 달려 보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
-        : PATCH_NOTES_HTML;
-    if (!welcome) body.scrollTop = 0;
-    document.getElementById('noticeGift').innerHTML = welcome
-        ? '첫 반려동물 <b class="text-yellow-300">웰시코기</b>를 드렸어요.'
-        : noticeFromVersion < 4   // 반려동물이 없던 버전에서 온 사람에게만 웰시코기 선물 안내
-          ? '첫 반려동물 <b class="text-yellow-300">🐶 웰시코기</b>를 선물로 드렸어요.<br><span class="text-xs text-gray-400">보유 차량·크레딧·기록은 그대로예요.</span>'
-          : '<span class="text-xs text-gray-400">보유 차량·크레딧·기록은 그대로예요.</span>';
-    document.getElementById('noticeModal').classList.remove('hidden');
-}
-function closeNotice() {
-    if (pendingNotice === 'patch') markPatchSeen();   // 자동 패치노트를 닫으면 '업데이트 소식' 반짝임도 꺼짐
-    pendingNotice = null;
-    document.getElementById('noticeModal').classList.add('hidden');
+    const p = pendingNotice; pendingNotice = null;
+    if (p === 'patch') openUpdates();
 }
 
 // 🏓 탁구에 로그인했으면 계정마다 따로 저장 (smash-link.js가 Smash.dataKey를 정함) — 손님·따로 연 창은 원래 칸

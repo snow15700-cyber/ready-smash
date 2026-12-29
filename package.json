@@ -8,8 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "thumbs": "node scripts/make-thumbs.cjs",
-    "check": "node scripts/check.cjs",
-    "until09-icons": "node scripts/until09-icons.mjs"
+    "check": "node scripts/check.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

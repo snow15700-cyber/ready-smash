@@ -62,14 +62,10 @@ function stopConfetti() {
     const cv = document.getElementById('gachaFx'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
 }
 
-function renderOwned(highlightIdx) {
+function renderOwned() {
     const n = BASE_CARS.filter(c => userData.ownedCars.includes(c.id)).length;
-    const dots = BASE_CARS.map((c, i) => {
-        const own = userData.ownedCars.includes(c.id);
-        const hex = '#' + c.color.toString(16).padStart(6, '0');
-        return `<span title="${esc(c.name)}" class="inline-block w-4 h-4 rounded-full border ${i === highlightIdx ? 'gacha-dot-new' : ''}" style="background:${own ? hex : 'transparent'};border-color:${own ? hex : '#4b5563'}"></span>`;
-    }).join('');
-    document.getElementById('gachaOwned').innerHTML = `<span class="font-bold">보유 차량 <b class="text-white">${n}</b>/${BASE_CARS.length}</span><span class="flex gap-1">${dots}</span>`;
+    const cars = BASE_CARS.map(c => `<span title="${esc(c.name)}"${userData.ownedCars.includes(c.id) ? ` style="background:#${c.color.toString(16).padStart(6, '0')}"` : ' class="no"'}></span>`).join('');
+    document.getElementById('gachaOwned').innerHTML = `<span>가진 차 ${n}/${BASE_CARS.length}</span><span>${cars}</span>`;
 }
 
 function rollGacha() {
@@ -99,11 +95,10 @@ function openGacha(idx, isNew) {
     const modal = document.getElementById('gachaModal');
     modal.classList.remove('hidden');
     ['gachaRays'].forEach(id => document.getElementById(id).classList.remove('on'));
-    const badge = document.getElementById('gachaBadge'); badge.classList.add('hidden'); badge.classList.remove('pop');
     document.getElementById('gachaName').textContent = '???';
-    document.getElementById('gachaName').className = 'text-2xl font-black text-white';
+    document.getElementById('gachaMsg').className = '';
     document.getElementById('gachaDesc').textContent = '';
-    document.getElementById('gachaMsg').innerHTML = '<span class="text-gray-400">두근두근…</span>';
+    document.getElementById('gachaMsg').textContent = '어떤 차가 나올까요';
     document.getElementById('gachaOk').classList.add('invisible');
     document.getElementById('gachaOwned').innerHTML = '';
     // 3D 화면을 무대로 옮기기
@@ -119,7 +114,7 @@ function openGacha(idx, isNew) {
         m.traverse(o => { if (o.isMesh) o.material = silhouetteMat; if (o.isSprite) o.visible = false; });
         m.visible = false; previewPivot.add(m); return m;
     });
-    ttRing.material.color.set(0xfacc15);
+    ttRing.material.color.set(0xffffff);
     previewPivot.scale.setScalar(1); revealT = 1;
     // 로비 음악 살짝 줄이기
     clearTimeout(gachaMusicTimer);
@@ -153,25 +148,25 @@ function revealGacha(idx, isNew) {
     previewPivot.scale.setScalar(0.6); revealT = 0; previewSpin = 0.6;
     const nm = document.getElementById('gachaName');
     nm.textContent = car.name;
-    nm.className = 'text-2xl font-black reveal-pop ' + (isNew ? 'text-yellow-300' : 'text-white');
+    nm.className = 'reveal-pop';
+    const msg = document.getElementById('gachaMsg'); msg.className = isNew ? 'new' : '';
     document.getElementById('gachaDesc').textContent = car.desc;
     const fl = document.getElementById('gachaFlash');
     if (isNew) {
         fl.style.transition = 'none'; fl.style.opacity = '0.95';
         requestAnimationFrame(() => requestAnimationFrame(() => { fl.style.transition = 'opacity 0.7s ease-out'; fl.style.opacity = '0'; }));
         document.getElementById('gachaRays').classList.add('on');
-        const badge = document.getElementById('gachaBadge'); badge.classList.remove('hidden'); void badge.offsetWidth; badge.classList.add('pop');
         ttRing.material.color.set(0xfacc15);
-        document.getElementById('gachaMsg').innerHTML = '<span class="text-yellow-300 font-black">🎉 새 차량을 얻었어요!</span>';
+        msg.textContent = '새 차가 생겼어요';
         startConfetti();
         playFanfare();
         if (navigator.vibrate) try { navigator.vibrate([40, 30, 80]); } catch (e) {}
     } else {
-        ttRing.material.color.set(0x60a5fa);
-        document.getElementById('gachaMsg').innerHTML = `<span class="text-sky-300 font-bold">이미 보유한 차량이에요 · <b class="text-yellow-300"><i class="coin-dot"></i> ${GACHA_REFUND}</b> 돌려받았어요</span>`;
+        ttRing.material.color.set(0xffffff);
+        msg.innerHTML = `이미 있는 차예요. ${coin(GACHA_REFUND)} 돌려받았어요`;
         playGachaSound();
     }
-    renderOwned(isNew ? idx : -1);
+    renderOwned();
     // 로비 음악 원래대로
     gachaMusicTimer = setTimeout(() => { if (currentMusic) rampMusic(VOLUME[currentMusic] || 0.55, 1.2); }, isNew ? 1100 : 400);
     setTimeout(() => document.getElementById('gachaOk').classList.remove('invisible'), 600);

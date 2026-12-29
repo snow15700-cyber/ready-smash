@@ -6,9 +6,6 @@ window.Account = (() => {
     const api = window.Smash && Smash.api;
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const IN = 'w-full px-3 py-3 mb-2 rounded-lg bg-gray-800 border border-gray-600 text-white focus:outline-none focus:border-emerald-400';
-    const GO = 'gm-go w-full py-3 rounded-lg bg-emerald-500 text-black font-black', SUB = 'gm-sub w-full py-3 mt-2 rounded-lg bg-gray-700 text-white font-bold';
-    const LINK = 'gm-link text-sm text-gray-300 py-2 px-2';
     let busy = false, changed = false, mode = '', why = '', keep = '';   // changed = 로그인이 바뀜(닫으면 새로 엶) · keep = 탭을 바꿔도 남는 닉네임
 
     const wait = s => (s >= 60 ? `${Math.ceil(s / 60)}분` : `${s}초`);
@@ -25,38 +22,37 @@ window.Account = (() => {
         banned: until(r),
     }[r.status] || '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.');
 
-    const pin = (id, ph, ac) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="${ac}" placeholder="${ph}" class="${IN}">`;
-    const nick = () => `<input id="acNick" maxlength="10" autocomplete="username" autocapitalize="off" placeholder="닉네임" value="${esc(keep)}" class="${IN}">`;
-    const msg = '<p id="acMsg" role="alert" class="text-xs text-red-300 mb-2" style="min-height:2.4em"></p>';
-    const tabs = () => `<div class="flex gap-2 mb-4">${[['signup', '처음이에요'], ['login', '로그인']].map(([m, t]) => `<button type="button" data-go="${m}" class="gm-tab flex-1 py-2 rounded-lg text-sm font-bold ${m === mode ? 'sel bg-emerald-500 text-black' : 'bg-gray-800 text-gray-300'}">${t}</button>`).join('')}</div>`;
-    const title = (t, p) => `<h2 class="text-white text-lg font-black mb-1" style="padding-right:36px">${t}</h2><p class="text-sm text-gray-300 mb-4">${p}</p>`;
+    const pin = (id, ph, ac) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="${ac}" placeholder="${ph}" aria-label="${ph}">`;
+    const nick = () => `<input id="acNick" maxlength="10" autocomplete="username" autocapitalize="off" placeholder="닉네임" value="${esc(keep)}" aria-label="닉네임">`;
+    const msg = '<p id="acMsg" role="alert" class="err"></p>';
+    const tabs = () => `<div class="gm-tabs">${[['signup', '처음이에요'], ['login', '로그인']].map(([m, t]) => `<button type="button" data-go="${m}" aria-pressed="${m === mode}">${t}</button>`).join('')}</div>`;
+    const title = (t, p) => { $('acTitle').textContent = t; return `<p>${p}</p>`; };
     const VIEW = {
-        signup: () => title(why || (Smash.guest ? `${fmtTime(Smash.guest.secs)} 기록을 랭킹에 올려요` : '가입하고 기록을 남겨요'), '이메일·전화번호 없이, 닉네임과 숫자 4자리면 끝!') + tabs()
-            + nick() + pin('acPin', 'PIN (숫자 4자리)', 'new-password') + msg + `<button class="${GO}">가입하기</button>`
-            + '<p class="text-xs text-gray-400 mt-3 text-center">랭킹에 보이니 실명은 쓰지 마세요.<br>만 14세 미만은 보호자 동의를 받아 주세요.<br><a href="/privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">개인정보처리방침</a> · <a href="/terms.html" target="_blank" rel="noopener" style="text-decoration:underline">이용약관</a></p>',
+        signup: () => title(why || (Smash.guest ? `${fmtTime(Smash.guest.secs)} 기록을 순위에 올려요` : '가입하고 기록을 남겨요'), '이메일·전화번호 없이, 닉네임과 숫자 4자리면 돼요.') + tabs()
+            + nick() + pin('acPin', 'PIN (숫자 4자리)', 'new-password') + msg + `<button class="gm-go">가입하기</button>`
+            + '<p class="note">순위에 보이니 실명은 쓰지 마세요. 만 14세 미만은 보호자 동의를 받아 주세요.<br><a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="/terms.html" target="_blank" rel="noopener">이용약관</a></p>',
         login: () => title('로그인', "'준비하시고, 스매시!'에서 쓰던 계정도 그대로 돼요.") + tabs()
-            + nick() + pin('acPin', 'PIN (숫자 4자리)', 'current-password') + msg + `<button class="${GO}">로그인</button>`
-            + `<div class="text-center mt-1"><button type="button" data-go="recover" class="${LINK}">PIN을 잊었어요</button></div>`,
+            + nick() + pin('acPin', 'PIN (숫자 4자리)', 'current-password') + msg + `<button class="gm-go">로그인</button>`
+            + `<div class="gm-links"><button type="button" data-go="recover">PIN을 잊었어요</button></div>`,
         recover: () => title('PIN 다시 정하기', '가입할 때 받은 복구 코드 8글자가 필요해요.')
-            + nick() + `<input id="acCode" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="복구 코드 (예: K7QM-3XPA)" class="${IN}">` + pin('acPin', '새 PIN (숫자 4자리)', 'new-password') + msg
-            + `<button class="${GO}">PIN 바꾸고 로그인</button><div class="text-center mt-1"><button type="button" data-go="login" class="${LINK}">로그인으로</button><a href="/contact.html" target="_blank" rel="noopener" class="${LINK}">문의</a></div>`,
-        me: () => title(esc(Smash.me ? Smash.me.nick : ''), '랭킹에 이 닉네임으로 올라가요.') + msg + `<button class="${GO}">로그아웃</button>`,
+            + nick() + `<input id="acCode" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="복구 코드 (예: K7QM-3XPA)" aria-label="복구 코드">` + pin('acPin', '새 PIN (숫자 4자리)', 'new-password') + msg
+            + `<button class="gm-go">PIN 바꾸고 로그인</button><div class="gm-links"><button type="button" data-go="login">로그인으로</button><a href="/contact.html" target="_blank" rel="noopener">문의</a></div>`,
+        me: () => title(Smash.me ? Smash.me.nick : '', '순위에 이 닉네임으로 올라가요.') + msg + `<button class="gm-go">로그아웃</button>`,
     };
     function draw(m) {
         const n = $('acNick'); if (n) keep = n.value;
         mode = m;
         $('acBody').innerHTML = VIEW[m]();
-        const f = $(keep && $('acPin') ? 'acPin' : 'acNick'); if (f && matchMedia('(hover: hover)').matches) setTimeout(() => f.focus(), 50);   // 휴대폰은 자판이 창을 가리지 않게 누를 때만
+        const f = $(keep && $('acPin') ? 'acPin' : 'acNick'); if (f && matchMedia('(hover: hover)').matches) setTimeout(() => f.focus({ preventScroll: true }), 50);   // 휴대폰은 자판이 창을 가리지 않게 누를 때만
     }
     function build() {
         if ($('acModal')) return;
         const el = document.createElement('div');
         el.id = 'acModal';
-        el.className = 'gm hidden absolute inset-0 bg-black bg-opacity-80 flex items-center justify-center px-4';
-        el.style.cssText = 'z-index:95;overflow-y:auto';
-        el.innerHTML = '<form class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5" style="position:relative;margin:auto" novalidate><button type="button" id="acX" class="gm-x text-gray-300 text-2xl leading-none" aria-label="닫기" style="position:absolute;top:8px;right:8px;width:44px;height:44px">×</button><div id="acBody"></div></form>';
+        el.className = 'gm hidden';
+        el.innerHTML = '<form class="gm-box" role="dialog" aria-labelledby="acTitle" novalidate><div class="gm-bar"><h2 id="acTitle"></h2><button type="button" id="acX" class="gm-x">닫기</button></div><div id="acBody" class="gm-body"></div></form>';
         $('nickModal').after(el);
-        el.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g && !busy) draw(g.dataset.go); });
+        el.addEventListener('click', e => { if (e.target === el && !changed) { close(); return; } const g = e.target.closest('[data-go]'); if (g && !busy) draw(g.dataset.go); });
         el.firstChild.addEventListener('submit', e => { e.preventDefault(); submit(); });
         $('acX').addEventListener('click', close);
     }
@@ -104,14 +100,15 @@ window.Account = (() => {
         mode = 'done';
         const NAME = typeof COURSE_NAMES === 'object' ? COURSE_NAMES : {};
         const rec = !c ? '' : c.status === 'ok'
-            ? `<p class="text-sm text-gray-100 mb-3">${esc(NAME[c.course] || '')} <b class="text-yellow-300">${fmtTime(c.secs)}</b> 기록을 ${c.secs >= 60 ? (c.fame ? '명예의 전당에' : '내 기록에') : '랭킹에'} 올렸어요. <i class="coin-dot"></i> +${c.coins}</p>`
-            : c.status === 'used' ? '<p class="text-sm text-gray-300 mb-3">손님 기록은 계정마다 한 번만 올릴 수 있어요. 다음 판부터는 저절로 올라가요.</p>'
-            : '<p class="text-sm text-gray-300 mb-3">방금 기록은 올리지 못했어요. 다음 판부터는 저절로 올라가요.</p>';
-        const code = r.code ? `<p class="text-sm text-gray-300 mb-2">PIN을 잊었을 때 쓰는 <b>복구 코드</b>예요. 지금만 보이니 화면을 캡처해 두세요.</p>
-            <p id="acRec" class="text-white text-2xl font-black text-center py-3 mb-2 rounded-lg" style="background:rgba(0,0,0,.28);letter-spacing:.08em;user-select:all;-webkit-user-select:all">${esc(r.code)}</p>` : '';
-        const warn = r.status === 'no_store' ? '<p class="text-xs text-red-300 mb-2">이 브라우저는 로그인을 기억하지 못해요. 크롬이나 사파리에서 열어 주세요.</p>' : '';
-        $('acBody').innerHTML = `<h2 class="text-white text-lg font-black mb-2" style="padding-right:36px">${m === 'signup' ? `반가워요, ${esc(r.player.nick)}님` : `어서 와요, ${esc(r.player.nick)}님`}</h2>${rec}${code}${warn}<button type="button" id="acOk" class="${GO}">${r.code ? '캡처했어요' : '좋아요'}</button>`
-            + (r.code && navigator.clipboard ? `<button type="button" id="acCopy" class="${SUB}">코드 복사</button>` : '');
+            ? `<p>${esc(NAME[c.course] || '')} <b>${fmtTime(c.secs)}</b> 기록을 ${c.secs >= 60 ? (c.fame ? '명단에' : '내 기록에') : '순위에'} 올렸어요. <i class="coin-dot"></i> +${c.coins}</p>`
+            : c.status === 'used' ? '<p>손님 기록은 계정마다 한 번만 올릴 수 있어요. 다음 판부터는 저절로 올라가요.</p>'
+            : '<p>방금 기록은 올리지 못했어요. 다음 판부터는 저절로 올라가요.</p>';
+        const code = r.code ? `<p>PIN을 잊었을 때 쓰는 <b>복구 코드</b>예요. 지금만 보이니 화면을 캡처해 두세요.</p>
+            <p id="acRec" class="gm-code">${esc(r.code)}</p>` : '';
+        const warn = r.status === 'no_store' ? '<p class="err">이 브라우저는 로그인을 기억하지 못해요. 크롬이나 사파리에서 열어 주세요.</p>' : '';
+        $('acTitle').textContent = `${m === 'signup' ? '반가워요' : '어서 와요'}, ${r.player.nick}님`;
+        $('acBody').innerHTML = `${rec}${code}${warn}<button type="button" id="acOk" class="gm-go">${r.code ? '캡처했어요' : '좋아요'}</button>`
+            + (r.code && navigator.clipboard ? `<button type="button" id="acCopy" class="gm-sub">코드 복사</button>` : '');
         $('acOk').addEventListener('click', close);
         const cp = $('acCopy'); if (cp) cp.addEventListener('click', () => navigator.clipboard.writeText(r.code).then(() => { cp.textContent = '복사했어요'; }, () => { cp.textContent = '길게 눌러 복사해 주세요'; }));
     }

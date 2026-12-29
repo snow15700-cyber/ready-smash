@@ -20,7 +20,7 @@ previewScene.add(new THREE.AmbientLight(0xffffff, 0.65));
 const pKey = new THREE.DirectionalLight(0xffffff, 1.0); pKey.position.set(5, 8, 6); previewScene.add(pKey);
 const pRim = new THREE.DirectionalLight(0x88aaff, 0.6); pRim.position.set(-6, 4, -6); previewScene.add(pRim);
 // 턴테이블 바닥
-const turntable = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.25, 48), new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.6, roughness: 0.35 }));
+const turntable = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.25, 48), new THREE.MeshStandardMaterial({ color: 0x39424a, metalness: 0.6, roughness: 0.35 }));
 turntable.position.y = -0.13; previewScene.add(turntable);
 const ttRing = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.05, 6, 64), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
 ttRing.rotation.x = Math.PI / 2; ttRing.position.y = 0.0; previewScene.add(ttRing);

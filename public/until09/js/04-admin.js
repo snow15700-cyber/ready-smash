@@ -159,12 +159,8 @@ function fmtPetTime(sec) {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return [h ? h + '시간' : '', m ? m + '분' : '', s ? s + '초' : ''].filter(Boolean).join(' ');
 }
-// 받침에 따라 '와/과'
-function josaWa(name) {
-    const c = name.charCodeAt(name.length - 1);
-    if (c < 0xAC00 || c > 0xD7A3) return name + '와(과)';
-    return name + ((c - 0xAC00) % 28 ? '과' : '와');
-}
+// 받침에 따라 '을/를'
+const josaRul = name => name + ((name.charCodeAt(name.length - 1) - 0xAC00) % 28 ? '을' : '를');
 function petDisplayName(id) { const p = PET_INFO.find(x => x.id === id); return (userData.petNames && userData.petNames[id]) || (p ? p.species : ''); }
 function adoptPet(id) {
     const p = PET_INFO.find(x => x.id === id);
@@ -190,9 +186,9 @@ function adoptPet(id) {
         userData.pet = id;
         saveData();
         adoptingId = id; renamingPet = false;
-        document.getElementById('adoptTitle').textContent = `🎉 ${p.species} 입양 완료!`;
-        document.getElementById('adoptText').textContent = '오늘부터 함께 달릴 친구예요. 이름을 지어 주세요.';
-        document.getElementById('adoptOk').textContent = '이 이름으로 할래요';
+        document.getElementById('adoptTitle').textContent = `${josaRul(p.species)} 데려왔어요`;
+        document.getElementById('adoptText').textContent = '오늘부터 같이 달려요. 이름을 지어 주세요.';
+        document.getElementById('adoptOk').textContent = '이 이름으로 할래요'; document.getElementById('adoptPic').style.backgroundImage = `url(img/pets/${id}.jpg)`;
         document.getElementById('adoptCancel').classList.add('hidden');   // 입양 땐 꼭 이름을 지음
         const inp = document.getElementById('adoptName'); inp.value = p.species;
         document.getElementById('adoptErr').textContent = '';
@@ -212,11 +208,9 @@ function confirmAdoptName() {
     document.getElementById('adoptModal').classList.add('hidden');
     saveData(); updateLobbyUI();
     if (wasRename) {
-        showToast(`🐾 이제부터 "${r.name}"!`);
         if (id === userData.pet) setTimeout(() => petSay('hello', true), 400);   // 태우고 있는 반려동물이면 인사
         return;
     }
-    showToast(`🐾 ${josaWa(r.name)} 함께 달려요!`);
     setTimeout(() => petSay('hello', true), 600);
 }
 // ---- 보유 반려동물 이름 바꾸기 (✏️) : 입양 때 쓰는 이름 짓기 창을 그대로 사용 ----
@@ -226,9 +220,9 @@ function renamePet(id) {
     const p = PET_INFO.find(x => x.id === id);
     adoptingId = id; renamingPet = true;
     const h = document.getElementById('renameHint'); if (h) h.remove();
-    document.getElementById('adoptTitle').textContent = `✏️ ${p.species} 이름 바꾸기`;
-    document.getElementById('adoptText').textContent = '새 이름을 지어 주세요.';
-    document.getElementById('adoptOk').textContent = '이 이름으로 바꿀래요';
+    document.getElementById('adoptTitle').textContent = `${p.species} 이름 바꾸기`;
+    document.getElementById('adoptText').textContent = '새 이름을 적어 주세요.';
+    document.getElementById('adoptOk').textContent = '이 이름으로 바꿀래요'; document.getElementById('adoptPic').style.backgroundImage = `url(img/pets/${id}.jpg)`;
     document.getElementById('adoptCancel').classList.remove('hidden');
     const inp = document.getElementById('adoptName'); inp.value = petDisplayName(id);
     document.getElementById('adoptErr').textContent = '';

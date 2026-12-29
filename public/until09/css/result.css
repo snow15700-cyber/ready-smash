@@ -27,7 +27,7 @@
 
 /* 아래에서 올라오는 창 (첫 화면의 창과 같은 모양) */
 .rs-sheet { position: absolute; inset: 0; z-index: 5; } .rs-sheet .out { position: absolute; inset: 0; background: #0006; }
-.rs-sheet .in { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; max-height: 78%; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 16px 16px 0 0; background: #fff; animation: rsUp .24s cubic-bezier(.2, .8, .2, 1); }
+.rs-sheet .in { position: absolute; left: 0; right: 0; bottom: 0; max-width: 450px; max-height: 82%; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 16px 16px 0 0; background: #fff; animation: rsUp .24s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rsUp { from { transform: translateY(100%); } }
 .rs-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 15px 20px 12px; } .rs-bar b { font-size: 21px; font-weight: 750; } #endScreen .rs-bar button, #endScreen .rs-more { padding: 8px 0; font-size: 16px; font-weight: 600; color: #1b6fd6; }
 .rs-body { overflow-y: auto; padding: 0 20px 18px; user-select: text; -webkit-user-select: text; }
@@ -35,8 +35,6 @@
 #payDay { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #e3e6e8; font-size: 15px; color: #4b5257; }
 #onlinePanel { font-size: 16px; } #endScreen #onlinePanel h3 { margin: 4px 0 6px; font-family: 'Pretendard Variable', Pretendard, sans-serif !important; font-size: 15px; font-weight: 650 !important; color: #5f676d; } #onlinePanel p { margin: 6px 0; line-height: 1.45; color: #4b5257; }
 #onlinePanel p { text-align: left; } #onlinePanel p b { color: #15181a; }
-#onlinePanel ol { margin: 0; padding: 0; list-style: none; } #onlinePanel li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #e3e6e8; color: #15181a !important; background: none !important; box-shadow: none !important; } #onlinePanel li * { color: inherit !important; font-family: inherit; }
-#onlinePanel li.gm-me { color: #d3271c !important; font-weight: 700; }
 #onlinePanel .ask { display: flex; gap: 10px; } html #endScreen #onlinePanel .ask input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid #9aa3a9 !important; border-radius: 6px; background: #fff !important; color: #15181a; font: inherit; }
 #endScreen #onlinePanel .ask button { flex: none; height: 48px; padding: 0 20px; border-radius: 6px; background: #15181a; color: #fff; font-weight: 650; } #endScreen #onlinePanel .ask button:disabled { opacity: .5; } #onlinePanel p.err { min-height: 20px; color: #c5271d; font-size: 14px; }
 
