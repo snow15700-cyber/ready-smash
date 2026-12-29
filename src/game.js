@@ -12,7 +12,7 @@ import { CUT_INFO } from './smashCut.js';
 import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
-import { lab, labOn, labCustom, learnSpeed, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
+import { blockGrade, lab, labOn, labCustom, learnSpeed, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
 import { walkX, labCamX } from './labWalk.js';
 import { stanceOff, stancePose, resetStance } from './frontStance.js';
 import { IS_MOBILE } from './ui/state.js';
@@ -429,7 +429,8 @@ export class Game {
     if (hard) this.w.kick(1.15);
     if (L && !sp) learnSpeed(this.lastRead?.vel, this.lastRead?.touch);
     const spinTag = isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '';
-    if (labOn(this.mode)) this.hud.judge(smash ? 'perfect' : grade, labWord(grade, smash, isSpinShot, hard && !sp, this.phase !== 'rally'), labTip(grade, t - ex.t));
+    const bg = labOn(this.mode) && grade === 'block' && this.phase === 'rally' ? blockGrade(t - ex.t, winFor(t - ex.t, this.tier())) : grade; // 🧪 블록도 색·안내로 판정을 알림
+    if (labOn(this.mode)) this.hud.judge(smash ? 'perfect' : bg, labWord(grade, smash, isSpinShot, hard && !sp, this.phase !== 'rally'), labTip(bg, t - ex.t));
     else if (fast) this.hud.judge('fast', 'FAST!' + ARROW[dir]);
     else if (smash) this.hud.judge('perfect', 'SMASH!' + ARROW[dir]);
     else this.hud.judge(grade, ({ perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK' })[grade] + ARROW[dir] + spinTag);
