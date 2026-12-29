@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>탁구 새 규칙 안내 창 시안</title>
+<!-- 접속할 때 한 번 뜨는 탁구 안내 창 3안 (docs/dev/gameplay-spin.md 9장). ?v=a|b|c · &t=초(그 순간에 멈춤, 점검용) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1626; }
+  body { --c: #efe0c2; --c2: #eadfca; --dim: #c9bda9; --gold: #ffd48a; --ink: #3a2c3f; --line: #efe0c226; --rim: #efe0c25c; --serif: 'Gowun Batang', 'Nanum Myeongjo', serif;
+    font-family: 'Pretendard Variable', Pretendard, sans-serif; color: var(--c); word-break: keep-all; }
+  button { all: unset; box-sizing: border-box; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
+  #back { position: fixed; inset: 0; background: url(/news3/isle.webp) center / cover; }
+  #back::after { content: ''; position: absolute; inset: 0; background: #120e2073; }
+  #pick { position: fixed; z-index: 5; left: 24px; top: 16px; display: flex; gap: 18px; font-size: 15px; text-shadow: 0 1px 3px #120e20; }
+  #pick button { color: var(--c2); padding-bottom: 3px; } #pick button.on { color: var(--gold); box-shadow: 0 2px 0 var(--gold); }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .win { zoom: var(--s, 1); background: #1e182d; border-radius: 6px; box-shadow: 0 20px 60px #0009; overflow: hidden; }
+  h1 { margin: 0; font: 700 34px/1.3 var(--serif); }
+  .sub { margin: 6px 0 0; font-size: 18px; color: var(--c2); }
+  .note { margin: 0; font-size: 17px; line-height: 1.5; color: var(--c2); }
+  .acts { display: flex; align-items: center; gap: 12px; }
+  .main { min-height: 50px; padding: 0 30px; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: var(--c); color: var(--ink); font-size: 19px; font-weight: 700; white-space: nowrap; }
+  .main:hover { background: #fff3d8; }
+  .later { min-height: 50px; padding: 0 22px; display: flex; align-items: center; justify-content: center; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--rim); font-size: 18px; white-space: nowrap; }
+  .later:hover { background: #efe0c21f; }
+  canvas { display: block; }
+  /* A 세 칸 */
+  .a { width: 1240px; padding: 36px 40px 32px; }
+  .a .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 24px 0 22px; }
+  .a canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; }
+  .a h2 { margin: 14px 0 0; font: 700 25px/1.3 var(--serif); } .a .three p { margin: 4px 0 0; font-size: 17px; line-height: 1.5; color: var(--c2); }
+  .a .foot { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding-top: 20px; border-top: 1px solid var(--line); }
+  /* B 크게 하나 */
+  .b { width: 1240px; display: grid; grid-template-columns: 800px 1fr; }
+  .b canvas { width: 800px; height: 640px; }
+  .b .side { display: flex; flex-direction: column; padding: 36px 34px 30px; }
+  .b .rows { margin-top: 20px; }
+  .b .row { display: block; width: 100%; padding: 14px 0 14px 16px; border-top: 1px solid var(--line); }
+  .b .row b { display: block; font: 700 23px/1.3 var(--serif); } .b .row span { display: block; margin-top: 3px; font-size: 16px; line-height: 1.45; color: var(--dim); }
+  .b .row.on { box-shadow: inset 3px 0 var(--gold); } .b .row.on b { color: var(--gold); } .b .row.on span { color: var(--c2); }
+  .b .note { padding-top: 14px; border-top: 1px solid var(--line); font-size: 16px; } .b .acts { margin-top: auto; padding-top: 18px; } .b .main { flex: 1; padding: 0 12px; } .b .later { padding: 0 16px; }
+  /* C 한 장 그림 */
+  .c { position: relative; width: 1160px; height: 740px; }
+  .c canvas { width: 1160px; height: 740px; }
+  .c .top { position: absolute; left: 0; right: 0; top: 0; padding: 30px 40px 90px; background: linear-gradient(#1e182df2 35%, #1e182d00); text-align: center; }
+  .c .bot { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 40px 28px; display: flex; align-items: center; justify-content: space-between; gap: 30px; background: #1e182d; }
+</style>
+</head>
+<body>
+<div id="back"></div>
+<div id="wrap"></div>
+<div id="pick"></div>
+<script type="module" src="/src/dev/pingnewsMock.js"></script>
+</body>
+</html>
