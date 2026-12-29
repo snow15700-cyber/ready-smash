@@ -182,31 +182,45 @@ function at(when) {
   return when == null ? ctx.currentTime : Math.max(ctx.currentTime, when);
 }
 
-// 라켓 타구음. grade: perfect | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 커브 세기 (0~1)
+// 라켓 타구음. grade: perfect | fast | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 스핀 세기 (0~1)
 export function playHit(grade, pos, when, skin = null, curve = 0) {
   if (!ctx) return;
   const t = at(when);
   const p = jitter(0.04);
   const v = jitter(0.04);
   const out = chain(t, pos, 0.9, true);
-  if (curve >= 0.5) {
+  if (curve >= 0.4) {
     const ck = Math.min(1, curve);
     burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }
   if (skin && HIT_SKINS[skin]) {
-    // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
-    const k = { perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
-    const bright = { perfect: 1, good: 0.8, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
+    // 등급: 패스트·퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
+    const isFast = grade === 'fast';
+    const sg = isFast ? 'perfect' : grade;
+    const k = { fast: 1.16, perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
+    const bright = { fast: 1.15, perfect: 1, good: 0.8, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
+    if (isFast) {
+      mode(out, t, 1520 * p, 0.22 * v, 0.012, 0.08);
+      tick(out, t, 4600 * p, 1.8, 0.32 * v, 0.003);
+    }
     const soft = ctx.createBiquadFilter(); // 모든 특수 소리는 부드럽게 (귀 아픈 고음 컷)
     soft.type = 'lowpass';
     soft.frequency.value = 2500 + 5500 * bright;
     const vol = ctx.createGain();
     vol.gain.value = SKIN_GAIN[skin] ?? 1;
     soft.connect(vol).connect(out);
-    HIT_SKINS[skin](soft, t, { grade, k, bright, p, v });
+    HIT_SKINS[skin](soft, t, { grade: sg, k, bright, p, v });
     return;
   }
-  if (grade === 'perfect') {
+  if (grade === 'fast') {
+    // 역습 직선(FAST!): 퍼펙트보다 크고 날카로운 고음 스냅 드라이브
+    mode(out, t, 1360 * p, 0.66 * v, 0.015, 0.09);
+    mode(out, t, 3050 * p, 0.40 * v, 0.008, 0.05);
+    mode(out, t, 5100 * p, 0.22 * v, 0.004);
+    mode(out, t, 280 * p, 0.44 * v, 0.011);
+    tick(out, t, 4400 * p, 1.7, 0.72 * v, 0.0035);
+    burst(out, t, { type: 'bandpass', f: 3200 * p, f2: 1800 * p, q: 1.6, amp: 0.16 * v, a: 0.001, d: 0.016, sweep: 0.03 });
+  } else if (grade === 'perfect') {
     // 맑고 단단한 "톡"
     mode(out, t, 1180 * p, 0.55 * v, 0.016, 0.06);
     mode(out, t, 2620 * p, 0.32 * v, 0.008);

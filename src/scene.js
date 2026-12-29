@@ -490,7 +490,7 @@ export function createWorld(canvas) {
   const trailHist = []; // [x, y, z, 초]
   const TRAIL_GAP = 2 / 60; // 잔상 하나당 간격(초) — 예전 60fps에서 2장 간격과 같음
   const tv1 = new THREE.Vector3(), tv2 = new THREE.Vector3();
-  const TRAIL_WHITE = new THREE.Color('#ffffff'), TRAIL_CURVE_L = new THREE.Color('#b8e6ff'), TRAIL_CURVE_R = new THREE.Color('#ffe39a'), _trailCol = new THREE.Color();
+  const TRAIL_WHITE = new THREE.Color('#ffffff'), TRAIL_CURVE_L = new THREE.Color('#b8e6ff'), TRAIL_CURVE_R = new THREE.Color('#ffe39a'), TRAIL_FAST = new THREE.Color('#a8f0ff'), _trailCol = new THREE.Color();
   let ballSpinAx = 0, lastTrailHex = 0xffffff;
   // 찬스볼 물결 잔상 (gameplay.md 찬스볼): 친 순간 ~ 공이 가장 높이 올라갈 때(정점, c.tb)까지 하얀 줄이 살랑살랑. 그 뒤 사라지고 상대가 칠 때까지 잔상 없음.
   // 색은 안 쓴다(나중에 궤적 아이템이 색을 바꿔도 모양으로 알아보게). '똑 똑 똑 띵' 박자에 맞춰 튀기 전엔 물결이, 튄 뒤엔 공이 반짝
@@ -837,8 +837,8 @@ export function createWorld(canvas) {
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.lookAt(camLook);
     },
-    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 커브 가속도
-    setBall(p, visible = true, smash = false, spinAx = 0) {
+    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 역습 직선(FAST!)
+    setBall(p, visible = true, smash = false, spinAx = 0, fast = false) {
       ballSmash = smash;
       ballSpinAx = visible ? (spinAx || 0) : 0;
       ball.visible = visible;
@@ -851,9 +851,11 @@ export function createWorld(canvas) {
       while (trailHist.length > 2 && now - trailHist[trailHist.length - 1][3] > TRAIL_GAP * (trail.length + 2)) trailHist.pop();
       if (trailHist.length > 120) trailHist.length = 120;
       const absSpin = Math.abs(ballSpinAx);
-      const tCol = (!smash && !chance && absSpin >= 1.5)
-        ? _trailCol.copy(TRAIL_WHITE).lerp(ballSpinAx < 0 ? TRAIL_CURVE_L : TRAIL_CURVE_R, 0.25 + 0.4 * Math.min(1, (absSpin - 1.5) / 1.9))
-        : TRAIL_WHITE;
+      const tCol = (!smash && !chance && fast)
+        ? TRAIL_FAST
+        : (!smash && !chance && absSpin >= 1.2)
+          ? _trailCol.copy(TRAIL_WHITE).lerp(ballSpinAx < 0 ? TRAIL_CURVE_L : TRAIL_CURVE_R, 0.28 + 0.42 * Math.min(1, (absSpin - 1.2) / 1.4))
+          : TRAIL_WHITE;
       const tHex = tCol.getHex();
       if (tHex !== lastTrailHex) {
         lastTrailHex = tHex;
