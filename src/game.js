@@ -12,7 +12,7 @@ import { CUT_INFO } from './smashCut.js';
 import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
-import { lab, labOn, labCustom, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
+import { lab, labOn, labCustom, learnSpeed, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
 import { stanceOff, stancePose, resetStance } from './frontStance.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
@@ -368,7 +368,7 @@ export class Game {
       const bp = ballPos(this.segs, t);
       const pre = this.readStroke(t, x, y);
       const preSp = (pre.up && SPIN_CFG.spin) ? cleanSpin(pre.spin) : 0;
-      const preFast = !labOn(this.mode) && this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && !preSp;
+      const preFast = labOn(this.mode) ? this.phase === 'rally' && pre.up && !preSp && pre.power === 1 && (grade === 'perfect' || grade === 'good') : this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && !preSp;
       const preCurve = !preFast && preSp && (grade === 'perfect' || grade === 'good') ? Math.abs(preSp) : 0;
       A.playHit(preFast ? 'fast' : grade, bp, undefined, char.sound, preCurve);
       this.w.hitFx(char, bp, grade);
@@ -418,7 +418,12 @@ export class Game {
       this.w.hitFx(char, p, grade);
       this.w.kick(fast ? 1.15 : 0.6);
     }
-    const spinTag = isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '';
+    // 🧪 랠리에서 내 평소보다 빠르게 휘두름 → 글자로 알리고(직선은 'fast' 타구음) 이번 속도를 배운다
+    const L = labOn(this.mode) && this.phase === 'rally' && up && this.net.incoming !== 'chance';
+    const hard = L && power === 1 && (grade === 'perfect' || grade === 'good');
+    if (hard) this.w.kick(1.15);
+    if (L) learnSpeed(this.lastRead?.vel, this.lastRead?.touch);
+    const spinTag = (isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '') + (hard ? ' 빠르게' : '');
     if (fast) this.hud.judge('fast', 'FAST!' + ARROW[dir]);
     else if (smash) this.hud.judge('perfect', 'SMASH!' + ARROW[dir]);
     else this.hud.judge(grade, ({ perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK' })[grade] + ARROW[dir] + spinTag);
@@ -704,7 +709,7 @@ export class Game {
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.kind === 'fast' ? { fast: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.kind === 'fast' || ev.hard ? { fast: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
