@@ -1778,13 +1778,13 @@ function localServerCore(fn, a) {
     else if (!['me', 'start', 'win', 'lesson'].includes(act) || !Number.isInteger(n) || (act === 'lesson' && !(n >= 1 && n <= 4)) || ((act === 'start' || act === 'win') && !(n >= 1 && n <= 10))) out = { status: 'bad' };
     else {
       const K = (p.kimch ||= { stage: 0, lessons: 0, cur: null, at: 0 }); let c = 0, title = null, bad = '';
-      if (act === 'lesson') { if (!(K.lessons & (1 << (n - 1)))) c = 10; K.lessons |= 1 << (n - 1); }
+      if (act === 'lesson') { if (!(K.lessons & (1 << (n - 1)))) c = 20; K.lessons |= 1 << (n - 1); }
       else if (act !== 'me' && n > K.stage + 1) bad = 'locked';
       else if (act === 'start') { K.cur = n; K.at = now; }
       else if (act === 'win') {
         if (K.cur !== n) bad = 'not_started'; else if (K.at > now - 15000) bad = 'fast';
         else {
-          if (n === K.stage + 1) { c = [30, 30, 50, 50, 70, 70, 100, 100, 150, 200][n - 1]; K.stage = n; if (n === 10) { (p.ach ||= {}).kim_door ||= new Date(now).toISOString(); title = 'kim_door'; } }
+          if (n === K.stage + 1) { c = [60, 60, 100, 100, 140, 140, 200, 200, 300, 400][n - 1]; K.stage = n; if (n === 10) { (p.ach ||= {}).kim_door ||= new Date(now).toISOString(); title = 'kim_door'; } }
           K.cur = null; K.at = 0;
         }
       }
