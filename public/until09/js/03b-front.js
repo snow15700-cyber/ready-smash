@@ -4,28 +4,24 @@
    · 평소엔 게임 이름, 도전장 링크로 왔으면 그 친구의 길에서만 이겨야 할 기록
    · 차·반려동물·설정은 아래에서 올라오는 창(lobbySheet) */
 
-/* ---- 지금 순위: 순위표를 미리 받아 두고 기기에서 셈 (4단계에서 '이번 주' 표로 바꿈) ---- */
+/* ---- 지금 순위: 이번 주 순위표를 미리 받아 두고 기기에서 셈 (SQL 180) ---- */
 const LiveRank = (function () {
-    const T = {};   // 길 → { rows: 남의 기록(큰 것부터), more: 60초 아래에 표에 안 보이는 사람이 더 있음 }
+    const T = {};   // 길 → { secs: 남의 이번 주 기록(큰 것부터, 1000명까지), more: 그 아래에 사람이 더 있음, me: 내 이번 주 순위 }
     async function load(k, after) {
         try {
             if (after) await after;
-            const b = await fetchBoard(k), seen = new Set(), rows = [];
-            b.fame.map(r => [r, Number(r.endless_best != null ? r.endless_best : 60)]).concat(b.top.map(r => [r, Number(r.secs)])).forEach(([r, s]) => {
-                const id = r.name + '#' + (r.tag || ''); if (r.me || seen.has(id)) return;
-                seen.add(id); rows.push(s);
-            });
-            T[k] = { rows: rows.sort((a, b) => b - a), more: b.top_total > b.top.length };
+            const b = await fetchRank(k, true);
+            T[k] = { secs: b.secs, more: b.total - (b.me ? 1 : 0) > b.secs.length, me: b.me && b.me.rank };
             if (gameState === 'LOBBY') frontDraw();
         } catch (e) {}   // 못 받으면 순위 없이 초만
     }
-    // t초까지 갔을 때 몇 위인지. 아직 모르면 '' · 표 밖이면 '45위 밖'
+    // t초까지 갔을 때 몇 위인지. 아직 모르면 '' · 표 밖이면 '1000위 밖'
     function text(k, t) {
         const b = T[k]; if (!b) return '';
-        const n = b.rows.findIndex(s => s <= t), out = n < 0;
-        return out && b.more ? `${b.rows.length}위 밖` : `${out ? b.rows.length + 1 : n + 1}위`;
+        const n = b.secs.findIndex(s => s <= t);
+        return n < 0 && b.more ? `${b.secs.length}위 밖` : `${n < 0 ? b.secs.length + 1 : n + 1}위`;
     }
-    return { load, text };
+    return { load, text, mine: k => T[k] && T[k].me ? `이번 주 ${T[k].me}위` : '' };
 })();
 
 /* ---- 글 ---- */
@@ -33,7 +29,7 @@ let challenge = null;   // 받은 도전장 { c 길, t 초, by 이름 · 유령 
 const rival = () => challenge && challenge.c === selectedTheme ? challenge : null;
 let headHtml = '';
 function frontDraw() {
-    const $ = id => document.getElementById(id), k = selectedTheme, lock = courseLocked(k), R = rival(), best = myBest(k), rank = best ? LiveRank.text(k, best) : '';
+    const $ = id => document.getElementById(id), k = selectedTheme, lock = courseLocked(k), R = rival(), best = myBest(k), rank = LiveRank.mine(k);
     $('lobbyScreen').dataset.k = k;
     const h = R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p><button type="button" class="fr-solo" onclick="dropChallenge()">혼자 달리기</button>`
         : `<h1>${COURSE_INFO[k].title}</h1>`;
@@ -94,7 +90,7 @@ function stepCourse(d) { const n = COURSE_KEYS.length; goCourse(COURSE_KEYS[(COU
     // 마우스로 누른 단추에 초점이 남으면 스페이스가 출발이 아니라 그 단추를 다시 누름
     L.addEventListener('click', e => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });
     addEventListener('keydown', e => {
-        if (gameState !== 'LOBBY' || intro || typing(e) || e.repeat || window.Smash && Smash.hold || document.querySelector('.gm:not(.hidden), .adopt-modal:not(.hidden), #gachaModal:not(.hidden)')) return;
+        if (gameState !== 'LOBBY' || intro || typing(e) || e.repeat || window.Smash && Smash.hold || document.querySelector('.gm:not(.hidden), .adopt-modal:not(.hidden)')) return;
         if (e.key === 'Escape') { closeApp(); return; }
         if (appOpen) return;
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') stepCourse(e.key === 'ArrowLeft' ? -1 : 1);
@@ -131,15 +127,33 @@ function closeApp() {
 /* ---- 창 속 줄 ---- */
 const lkRow = (o) => `<${o.fn ? 'button type="button"' : 'div'} class="lk-row${o.sel ? ' sel' : ''}${o.off ? ' off' : ''}"${o.fn ? ` onclick="${o.fn}"` : ''}>${o.lead || ''}<span class="tx"><b>${o.b}</b><small>${o.s}</small></span>${o.end ? `<span class="en">${o.end}</span>` : ''}</${o.fn ? 'button' : 'div'}>`;
 const coin = n => `<i class="coin-dot"></i> ${n}`;
+// 차 사기: 정가, 한 번 더 눌러 확인 (반려동물 데려오기와 같은 방식). 산 차는 바로 탐
+let carArm = null, carArmTimer = 0, carBusy = false;
+function buyCar(id) {
+    const c = CAR_DB.find(x => x.id === id), price = CAR_PRICE[id];
+    if (!c || !price || carBusy || userData.ownedCars.includes(id)) return;
+    if (!isAcct()) { if (window.Account && Account.on) Account.open('signup', '가입하면 코인을 모아 차를 살 수 있어요'); else showToast('탁구에 로그인하면 차를 살 수 있어요'); return; }
+    if (userData.credits < price) { showToast(`🪙 ${price - userData.credits} 더 모으면 살 수 있어요`); return; }
+    clearTimeout(carArmTimer);
+    if (carArm !== id) { carArm = id; carArmTimer = setTimeout(() => { carArm = null; renderLobbyPanel(); }, 3000); renderLobbyPanel(); return; }
+    carArm = null; carBusy = true;
+    Smash.buyCar(id).then(r => {   // 값과 코인은 서버가 정함
+        carBusy = false;
+        if (!r || (r.status !== 'ok' && r.status !== 'owned')) { showToast(r && r.status === 'coins' ? `코인이 부족해요 (🪙 ${r.price} 필요)` : '사지 못했어요. 다시 눌러 주세요'); renderLobbyPanel(); return; }
+        currentCarIndex = CAR_DB.indexOf(c); saveData(); updateLobbyUI(); playGachaSound();
+        showToast(`${c.name}, 이제 내 차예요`);
+    });
+}
 const PANEL = {
     car() {
         const list = CAR_DB.map((c, i) => ({ c, i })).filter(({ c }) => !c.seasonal || userData.ownedCars.includes(c.id) || (c.seasonal === 'xmas' && window.XMAS_ON));
         const rows = list.map(({ c, i }) => {
             const own = userData.ownedCars.includes(c.id);
-            return lkRow({ lead: `<i class="sw" style="background:${hex6(c.color)}"></i>`, b: esc(c.name), s: own ? esc(c.desc) : c.seasonal === 'xmas' ? '크리스마스 이벤트' : '뽑기에서 나와요', off: !own, sel: i === currentCarIndex, fn: own ? `selectCar(${i})` : '', end: i === currentCarIndex ? '타는 중' : '' });
+            return lkRow({ lead: `<i class="sw" style="background:${hex6(c.color)}"></i>`, b: esc(c.name), s: own || !c.seasonal ? esc(c.desc) : '크리스마스 이벤트', off: !own, sel: i === currentCarIndex, fn: own ? `selectCar(${i})` : '',
+                end: i === currentCarIndex ? '타는 중' : own || !CAR_PRICE[c.id] ? '' : `<button type="button" class="lk-buy${carArm === c.id ? ' arm' : ''}" onclick="buyCar('${c.id}')">${carArm === c.id ? '사기 ' : ''}${coin(CAR_PRICE[c.id])}</button>` });
         }).join('');
         const n = BASE_CARS.filter(c => userData.ownedCars.includes(c.id)).length;
-        return rows + `<button type="button" class="lk-go lb-gacha" onclick="rollGacha()">뽑기 ${coin(`<span id="gachaCostLabel">${GACHA_COST}</span>`)}</button><p class="lk-note">${n}/${BASE_CARS.length}대 가짐. 이미 있는 차가 나오면 ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : `. ${loginWord().replace('🏓 ', '')} 뽑을 수 있어요`}</p>`;
+        return rows + `<p class="lk-note">${n}/${BASE_CARS.length}대 가짐${window.Smash && Smash.acct ? '' : `. ${loginWord()} 살 수 있어요`}</p>`;
     },
     pet() {
         const list = PET_INFO.filter(p => !p.seasonal || userData.pets.includes(p.id) || (p.seasonal === 'xmas' && window.XMAS_ON));

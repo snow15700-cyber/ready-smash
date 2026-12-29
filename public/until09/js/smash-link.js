@@ -1,4 +1,4 @@
-/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 랭킹·명예의 전당 · 2-5 이사 링크)
+/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 순위 · 2-5 이사 링크)
    광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·서버를 부른다.
    (같은 주소라 바로 닿음 · /until09/를 바로 열면 /until09-direct.js(src/games/commute/direct.js)로 서버와 직접 이어짐, commute/launch.md)
    · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (1.5초에 1, 일반 모드 60초까지 = 최대 40 · 무한모드는 계속)
@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'gacha', 'adopt', 'pet', 'board', 'fameJoin', 'fameRename', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();
@@ -79,7 +79,6 @@
                     const cleared = (save.clears || []).includes(k);
                     userData.best[k] = Math.max(Number(save.best[k]) || 0, cleared ? 60 : 0);
                     userData.endlessBest[k] = Number((save.eb || {})[k]) || 0;
-                    userData.fameDone[k] = userData.fameDone[k] && cleared;
                 });
             }
         }
@@ -154,7 +153,7 @@
             return r;
         }).catch(() => null);
     }
-    S.gacha = () => call('gacha');
+    S.buyCar = id => call('buyCar', id);
     S.adopt = id => call('adopt', id);
     S.pet = (what, id, name) => {
         // 🎄 시승 스위치로만 열린 미보유 루돌프는 서버에 보내지 않음 (보내면 not_owned로 선택이 풀림)
@@ -197,11 +196,9 @@
         r.p = Promise.resolve(api.start(course, mode, car, pet || null)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
     };
 
-    // 54(2-4): 🏆 랭킹·명예의 전당은 탁구 서버 (손님도 보기는 됨)
+    // 순위 (SQL 180, 손님도 보기는 됨)
     S.fin = Promise.resolve(null);   // 마지막 판 정산 결과 (랭킹은 이게 끝난 뒤에 불러옴)
-    S.board = course => Promise.resolve(api.board(course));
-    S.fameJoin = (course, name) => api && S.acct ? Promise.resolve(api.fameJoin(course, name)) : Promise.resolve({ status: 'guest' });
-    S.fameRename = (course, name) => api && S.acct ? Promise.resolve(api.fameRename(course, name)) : Promise.resolve({ status: 'guest' });
+    S.rank = (course, week) => Promise.resolve(api.rank(course, week));
 
     // 유령 차 1대1 (SQL 179): 끝난 판의 자취를 맡기고 도전장 번호를 받음 · 번호로 친구의 자취를 받음
     S.ghostSave = (run, seed, trail, name) => Promise.resolve(api.ghostSave(run, seed, trail, name));

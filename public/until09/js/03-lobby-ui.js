@@ -18,7 +18,6 @@ const hex6 = n => '#' + n.toString(16).padStart(6, '0');
 function updateLobbyUI() {
     document.getElementById('lobbyCredit').textContent = userData.credits;
     if (!userData.ownedCars.includes(CAR_DB[currentCarIndex].id)) currentCarIndex = 0;   // 잠긴 차는 고를 수 없음
-    if (window.previewReady) updatePreviewCar();
     frontDraw();   // 03b-front.js
     renderLobbyPanel();
     refreshLobbyCar();

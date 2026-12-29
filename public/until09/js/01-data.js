@@ -12,7 +12,8 @@ const CAR_DB = [
     { id: 'time', name: '타임 컨트롤러', model: 'grandeur', color: 0x333333, desc: '시간 감속 2회 (점프 불가)', ability: 'TIME_SLOW' },
     { id: 'sleigh', name: '루돌프 눈썰매', model: 'sleigh', color: 0xc81e1e, desc: '공중 활강 + 탁구 코인 20% 더', ability: 'GLIDE_BONUS', seasonal: 'xmas' }
 ];
-const BASE_CARS = CAR_DB.filter(c => !c.seasonal);   // 원래 5대 (뽑기·적 차량·'다 모음' 기준)
+const BASE_CARS = CAR_DB.filter(c => !c.seasonal);   // 원래 5대 (차고·적 차량·'다 모음' 기준)
+const CAR_PRICE = { suv: 300, light: 350, drift: 400, time: 500 };   // 탁구 코인 정가 (12/29 사용자 확정, 서버 180 · src/games/commute/rules.js CM_CAR_PRICE와 같게)
 
 const THEME_DB = {
     morning: { name: '출근길', sky: 0xb9c3cc, fogNear: 35, fogFar: 230, light: 0xf2f0ea, speedMult: 1.0, scoreMult: 1.0, spawnRate: 1.0, windowGlow: 0.0, sun: false },
@@ -60,9 +61,7 @@ let userData = {
     ownedCars: ['roadster'],
     nickname: '', tag: '', deviceId: '',
     best: { morning: 0, evening: 0, night: 0 },   // 코스별 내 최고 버틴 시간
-    fameDone: {}, pending: {},
     endlessBest: { morning: 0, evening: 0, night: 0 },   // 코스별 무한모드 최고 기록 (60초 이상)
-    endlessPending: {}, fameNames: {},                    // 못 올린 무한 기록 · 명예의 전당에 남긴 이름
     pets: ['corgi'], pet: 'corgi', petNames: {}, petTime: {},  // 입양한 반려동물 · 함께 달리는 반려동물 · 지어 준 이름 · 함께 달린 시간(초)
     stats: { runs: 0, jumps: 0, quotes: [], slows: 0, eveningEndless: 0 }   // 입양 조건용 누적 기록 (판 수 · 점프 · 대사 · 감속 · 퇴근길 무한모드)
 };

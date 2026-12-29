@@ -7,7 +7,7 @@
 import { cmLinkDone } from '../../ui/cmLink.js';
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteBuyCar, commuteAdopt, commutePet, commuteRank, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -388,13 +388,11 @@ window.smashCommute = {
   async storyMe() { return plain(await storyMe()); },
   async storyStart() { return plain(await storyStart()); },
   async storyFinish(run, ending, hits) { const r = await storyFinish(run, ending, hits); return { ...coinsChanged(r), new: withAch(r.new) }; },
-  async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
+  async buyCar(car) { const r = await commuteBuyCar(car); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async adopt(pet) { const r = await commuteAdopt(pet); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
-  // 54: 🏆 랭킹·명예의 전당 (탁구 서버) — 손님도 보기는 됨
-  async board(course) { return plain(await commuteBoard(course)); },
-  async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
-  async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
+  // 180: 순위 (손님도 보기는 됨)
+  async rank(course, week) { return plain(await commuteRank(course, week)); },
   // 179: 유령 차 1대1
   async ghostSave(run, seed, trail, name) { return plain(await commuteGhostSave(run, seed, trail, name)); },
   async ghostGet(code) { return plain(await commuteGhostGet(code)); },

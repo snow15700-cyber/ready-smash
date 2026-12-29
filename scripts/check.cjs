@@ -2486,7 +2486,7 @@ async function sqlCheck() {
     must(json(`public.pingpong_commute_board(${t}, 'morning')`).me_top.secs === 42.3, '177: 랭킹에 안 보여요');
     const r3 = st('endless'); back(r3, 'started_at', 90); G('finish', `'${r3}', 80`); must(G('claim', `${t}, '${r3}'`).status === 'used', '177: 한 계정에 두 번 올라가요');
     const B = json(`public.pingpong_signup('손님점검둘', '1234')`); must(G('claim', `'${B.token}', '${r2}'`).status === 'none', '177: 남이 올린 판을 또 올려요');
-    const e = G('claim', `'${B.token}', '${r3}'`); must(e.first_clear === true && e.rec === true && json(`public.pingpong_commute_fame_join('${B.token}', 'morning', '손님점검둘')`).status === 'ok', '177: 60초 넘긴 손님 판 ' + JSON.stringify(e).slice(0, 300));
+    const e = G('claim', `'${B.token}', '${r3}'`); must(e.first_clear === true && e.rec === true && json(`public.pingpong_commute_fame_join('${B.token}', 'morning', '손님점검둘')`).status === 'exists', '177: 60초 넘긴 손님 판 ' + JSON.stringify(e).slice(0, 300));
     psql(DB, `delete from public.pingpong_players where id in ('${A.player.id}', '${B.player.id}'); delete from public.pingpong_commute_guest_runs;`);
   }
   { // 179 🚗 유령 차 1대1: 내가 끝낸 판만 · 초·길·차·이름은 서버 것 · 같은 판은 같은 번호 · 손님 판 · 계정 지우면 같이
@@ -2505,6 +2505,31 @@ async function sqlCheck() {
     psql(DB, `delete from public.pingpong_players where id in ('${A.player.id}', '${B.player.id}'); delete from public.pingpong_commute_guest_runs;`);
     must(get(c.code).status === 'none', '179: 계정을 지워도 도전장이 남아요');
     psql(DB, 'delete from public.pingpong_commute_ghosts;');
+  }
+  { // 180 🚗 순위 하나로·이번 주·차 정가: 60초 전후가 한 표에 · 닉네임으로 저절로 · 이번 주는 따로 · 정가로만 삼 · 표 잠금
+    const P = ['순위하나', '순위둘', '순위셋'].map((n) => json(`public.pingpong_signup('${n}', '1234')`)), T = P.map((a) => `'${a.token}'`), I = P.map((a) => `'${a.player.id}'`);
+    const run = (i, secs, c = 'night') => { const r = json(`public.pingpong_commute_start(${T[i]}, '${c}', 'endless', 'roadster', null)`).run; psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '${Math.ceil(secs) + 5} seconds' where id = '${r}';`); return json(`public.pingpong_commute_finish(${T[i]}, '${r}', ${secs}, '{}'::jsonb)`); };
+    const rank = (t, wk, c = 'night') => json(`public.pingpong_commute_rank(${t}, '${c}', ${wk})`), mine = (r) => r.rows.filter((x) => P.some((p) => p.player.nick === x.name)).map((x) => [x.name, x.secs]);
+    must(run(0, 41.2).save.best.night === 41.2 && run(1, 88.8).rec === true && run(2, 63).first_clear === true && run(0, 30).save.best.night === 41.2, '180: 판 끝이 이상해요');
+    const all = rank(T[0], false), wk = rank(T[0], true);
+    must(JSON.stringify(mine(all)) === JSON.stringify([['순위둘', 88.8], ['순위셋', 63], ['순위하나', 41.2]]) && JSON.stringify(mine(wk)) === JSON.stringify(mine(all)), '180: 순위가 한 표로 안 보여요 ' + JSON.stringify([mine(all), mine(wk)]));
+    must(wk.me.secs === 41.2 && wk.me.up.secs > 41.2 && wk.secs.length === wk.total - 1 && wk.rows.find((x) => x.me).name === '순위하나' && !JSON.stringify(wk).includes(P[1].player.id), '180: 내 자리 ' + JSON.stringify(wk).slice(0, 300));
+    must(rank('null', true).me === null && rank('null', false).status === 'ok' && rank(T[0], true, 'x').status === 'bad', '180: 손님 보기·이상한 길');
+    psql(DB, `update public.pingpong_commute_week set week = week - 7 where player_id in (${I.join(',')});`);
+    must(mine(rank(T[0], true)).length === 0 && mine(rank(T[0], false)).length === 3 && json(`public.pingpong_my_ranks(${T[1]})`).cm.week === false, '180: 지난주 기록이 이번 주에 보여요');
+    run(0, 20); const mr = json(`public.pingpong_my_ranks(${T[0]})`); must(mine(rank(T[0], true))[0][1] === 20 && mine(rank(T[0], false))[2][1] === 41.2 && mr.cm.week === true && mr.cm.course === 'night' && mr.commute.kind === 'top', '180: 새 주 첫 기록 ' + JSON.stringify(mr));
+    const F = SQL_FILES.find((f) => f.includes('180_')); psql(DB, `delete from public.pingpong_commute_fame where player_id = ${I[2]}; delete from public.pingpong_commute_top where player_id = ${I[0]}; delete from public.pingpong_commute_week where player_id in (${I.join(',')});`);
+    psql(DB, fs.readFileSync(path.isAbsolute(F) ? F : path.join(ROOT, 'supabase', path.basename(F)), 'utf8'));
+    must(JSON.stringify(mine(rank(T[0], false))) === JSON.stringify(mine(all)) && JSON.stringify(mine(rank(T[0], true))) === JSON.stringify(mine(all)), '180: 옛 판으로 채우기가 이상해요');
+    const buy = (car, t = T[0]) => json(`public.pingpong_commute_buy_car(${t}, '${car}')`), coins = (n) => psql(DB, `update public.pingpong_players set coins = ${n} where id = ${I[0]};`);
+    must(buy('suv', "'nope'").status === 'no_session' && buy('sleigh').status === 'bad' && buy('roadster').status === 'bad' && buy('x').status === 'bad', '180: 안 파는 차가 사져요');
+    for (const [car, pr] of [['suv', 300], ['light', 350], ['drift', 400], ['time', 500]]) {
+      coins(pr - 1); const no = buy(car); must(no.status === 'coins' && no.price === pr && no.player.coins === pr - 1, `180: ${car} 코인이 모자란데 사져요`);
+      coins(pr); const ok = buy(car); must(ok.status === 'ok' && ok.save.cars.includes(car) && (car === 'time' ? ok.ach.some((x) => x.id === 'cm_cars') : ok.player.coins === 0), `180: ${car} 사기 ` + JSON.stringify(ok).slice(0, 300));
+      coins(1000); const ow = buy(car); must(ow.status === 'owned' && ow.player.coins === 1000, `180: ${car} 두 번 사져요`);
+    }
+    for (const x of ['select 1 from public.pingpong_commute_week', "select * from public.pingpong__cm_ranks('night', true)"]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '180: 브라우저가 직접 돼요: ' + x); }
+    psql(DB, `delete from public.pingpong_players where id in (${I.join(',')});`); must(mine(rank('null', true)).length === 0, '180: 계정을 지웠는데 순위가 남아요');
   }
   { // 175 📖 공부 시간: 앉기 → 확인(55분부터) → 90분 넘으면 그 구간만 버림 → 일어나기 · 자정 나누기 · 일 바꾸기 · 표 잠금 · 계정 지우면 같이 지움
     const A = json(`public.pingpong_signup('공부점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, F = (f, more = '', tk = t) => json(`public.pingpong_study_${f}(${tk}${more})`), start = (k, l) => F('start', `, '${k}', '${l}'`);

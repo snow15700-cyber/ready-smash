@@ -1,7 +1,7 @@
 /* 10c-result.js — 결과 화면 = '오늘의 지각 사유' 문자 (12/29 사용자 확정, docs/dev/commute/endless.md 그림 2의 2번)
    · 부딪힌 장면을 화면 전체로 먼저 → 0.6초 뒤 문자가 아래에서 올라옴 (한 번 누르면 바로)
    · 그 판에 놓친 잔소리 → 내 변명(방금 난 사고) → 내 기록 → 상대의 대꾸(지난 변명을 기억해 놀림)
-   · 코인·순위·도전장·이름 올리기는 원래 파일(smash-link · 02 · share · 33)이 같은 id에 써 넣음. 여기는 글과 겉모습만 */
+   · 코인·도전장·가입 권하기는 원래 파일(smash-link · share · 33)이 같은 id에 써 넣음. 여기는 글과 겉모습만 */
 const Result = (function () {
     const $ = id => document.getElementById(id), box = $('endScreen'), talk = $('resTalk');
     const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -100,7 +100,7 @@ const Result = (function () {
         const say = a => { const L = a.filter(s => !last || s !== last.said); return pick(L.length ? L : a); }, raw = say(T[pick(may)]);
         const ex = (E[h.why] || E.car).filter(s => !last || s !== last.ex), exRaw = pick(ex.length ? ex : E[h.why] || E.car);
         all[c] = { why: h.why, c: h.c, n, day: day(0), said: raw, ex: exRaw }; saveData();
-        const rank = LiveRank.text(c, R.secs);
+        const lr = LiveRank.text(c, R.secs), rank = lr && `이번 주 ${lr}`;
         return { name: CHAR_INFO[c].name, nags: Drive.nags(), me: [fill(exRaw, o), SCORE[c](R.secs.toFixed(1), rank)], reply: fill(raw, o) };
     }
 
@@ -110,8 +110,8 @@ const Result = (function () {
         R = r; chat = write(); inAt = 0; k = 0;
         box.className = ''; box.dataset.k = r.course; closeSheet();
         $('resWho').textContent = chat.name; talk.textContent = ''; chat.nags.forEach(t => bub('you', t));
-        $('smashCoin').textContent = $('smashParts').textContent = ''; $('payDay').textContent = '';
-        $('fameAsk').classList.add('hidden'); $('joinOffer').classList.add('hidden');
+        $('smashCoin').textContent = $('smashParts').textContent = payText = '';
+        $('joinOffer').classList.add('hidden');
         clearTimeout(timer); timer = setTimeout(rise, 600);
     }
     function rise() {
@@ -151,20 +151,18 @@ const Result = (function () {
         camera.setViewOffset(W * s, H * s, (x - free.x * W) * e - W * (1 - s) / 2 * (1 - e), (y - free.y * H) * e - H * (1 - s) / 2 * (1 - e), W, H);
     }
 
-    /* ---- 아래에서 올라오는 창: 순위 · 보내기 ---- */
-    function openSheet(title, which) { $('resSheetT').textContent = title; $('onlinePanel').classList.toggle('hidden', which !== 'list'); $('resSend').classList.toggle('hidden', which !== 'send'); $('payDay').classList.toggle('hidden', which !== 'list' || !$('payDay').textContent); $('resSheet').classList.remove('hidden'); }
+    /* ---- 아래에서 올라오는 창: 보내기 · 순위 창은 첫 화면과 같은 것 (02-online-ranking.js) ---- */
     // 오늘 받은 것 (smash-link.js가 정산이 끝나면 부름) → 순위 창 맨 아래
+    let payText = '';
     function pay(x) {
-        const w = x.parts, a = [x.day_coins != null ? `오늘 받은 코인 ${x.day_coins}` : '', w && w.max ? `강화 부품 ${w.day}/${w.max}` : '', w && w.pct ? `강화 덤 ${w.pct}%` : ''].filter(Boolean);
-        $('payDay').textContent = a.join(', ');
+        const w = x.parts;
+        payText = [x.day_coins != null ? `오늘 받은 코인 ${x.day_coins}` : '', w && w.max ? `강화 부품 ${w.day}/${w.max}` : '', w && w.pct ? `강화 덤 ${w.pct}%` : ''].filter(Boolean).join(', ');
     }
     function closeSheet() { $('resSheet').classList.add('hidden'); }
     const sheetOpen = () => !$('resSheet').classList.contains('hidden');
-    function list() { if (ready()) openSheet('순위', 'list'); }
-    function send() { if (ready()) { openSheet('보내기', 'send'); readyGhost(); } }
+    function list() { if (ready()) openRanking(R.course); }
+    function send() { if (ready()) { $('resSheet').classList.remove('hidden'); readyGhost(); } }
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
-    // 02-online-ranking.js가 순위를 알면 부름 · ask = 순위에 이름을 남길 수 있음
-    function rank(n, ask) { $('fameAsk').classList.toggle('hidden', !ask); }
 
-    return { crashed, show, tick, main, list, send, closeSheet, sheetOpen, rank, pay, layout, get chat() { return chat; } };
+    return { crashed, show, tick, main, list, send, closeSheet, sheetOpen, pay, layout, get payText() { return payText; }, get chat() { return chat; } };
 })();

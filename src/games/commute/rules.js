@@ -3,9 +3,9 @@ export const CM_COURSES = ['morning', 'evening', 'night', 'gaiden'];   // 출근
 export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '여행길', gaiden: '네온 출근길' };
 // 75 네온 출근길: 무한모드만 · 출근길을 클리어해야 시작할 수 있음(옛 규칙 '다른 코스 2개'로 연 사람도 그대로) — 서버 supabase/178_neon_after_morning.sql과 같게
 export const cmNeonOpen = (clears) => (clears || []).includes('morning') || ['morning', 'evening', 'night'].filter((c) => (clears || []).includes(c)).length >= 2;
-export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'gaiden') && s >= 0.1 && s < 60;   // 😭 TOP 10에 들어가는 판
+export const cmTopRun = (s) => s >= 0.1 && s < 60;   // 60초 전에 끝난 판 (서버 표 pingpong_commute_top). 180부터 끝없이 달리는 판도
 export const CM_MODES = ['normal', 'endless'];
-export const CM_BASE_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];   // 원래 5대 (뽑기·'차고 완성' 기준)
+export const CM_BASE_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];   // 원래 5대 ('차고 완성' 기준)
 export const CM_CARS = [...CM_BASE_CARS, 'sleigh'];                          // + 🎄 83: 루돌프 눈썰매
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만
 // 107: 1.5초에 1코인 · 일반 모드는 60초까지(최대 40) · 무한모드는 60초 넘어도 계속(76) · 기본 로드스터·루돌프 눈썰매 +20%(내림)
@@ -17,7 +17,7 @@ export function cmCoins(secs, car, mode = 'normal', boost = 0) {
 }
 
 // 52 🚗 차·반려동물 (2-2, 값은 원래의 절반) — 서버 supabase/52_commute_garage.sql · 83_xmas_commute.sql과 같게
-export const CM_GACHA = 200, CM_REFUND = 80;
+export const CM_CAR_PRICE = { suv: 300, light: 350, drift: 400, time: 500 };   // 180: 정가 (12/29 사용자 확정, 옛 뽑기 200코인은 없앰) — public/until09/js/01-data.js CAR_PRICE와 같게
 export const CM_BASE_PETS = ['corgi', 'cat', 'hamster', 'rabbit', 'parrot', 'turtle'];   // 원래 6마리 ('동물 농장' 기준)
 export const CM_PETS = [...CM_BASE_PETS, 'rudolph'];                                     // + 🎄 83: 반려동물 루돌프
 // 조건 달성 할인가 / 바로 입양가 — 조건은 서버가 쌓은 기록 st로

@@ -655,7 +655,7 @@ export async function getMyRanks() {
   if (!account.loggedIn) { account.myRanks = null; return null; }
   const r = await call('pingpong_my_ranks', { p_token: token() });
   if (r?.status === 'ok') {
-    account.myRanks = { pingpong: r.pingpong || null, fish: r.fish || null, commute: r.commute || null };
+    account.myRanks = { pingpong: r.pingpong || null, fish: r.fish || null, commute: r.cm || null };
     return account.myRanks;
   }
   return null;
@@ -894,10 +894,10 @@ export async function storyFinish(run, ending, hits) {
   if (!account.loggedIn || !run) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_story_finish', { p_token: token(), p_run: run, p_ending: ending, p_hits: hits }));
 }
-// 52: 차 뽑기 { status: ok | coins | all, car, new, refund } · 입양 { status: ok | coins | owned, price } · 태우기·이름
-export async function commuteGacha() {
+// 180: 차 정가로 사기 { status: ok | coins | owned, price } · 52: 입양 { status: ok | coins | owned, price } · 태우기·이름
+export async function commuteBuyCar(car) {
   if (!account.loggedIn) return { status: 'guest' };
-  return takeCm(await call('pingpong_commute_gacha', { p_token: token() }));
+  return takeCm(await call('pingpong_commute_buy_car', { p_token: token(), p_car: car }));
 }
 export async function commuteAdopt(pet) {
   if (!account.loggedIn) return { status: 'guest' };
@@ -907,15 +907,10 @@ export async function commutePet(what, pet, name = null) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_pet', { p_token: token(), p_do: what, p_pet: pet ?? null, p_name: name }));
 }
-// 54 🏆 09시 랭킹·명예의 전당 (commute.md 6장 2-4) — 코스 하나의 TOP 10 · 명예의 전당 · 내 순위 (손님도 볼 수 있음)
-export async function commuteBoard(course) {
-  const r = await call('pingpong_commute_board', { p_token: account.loggedIn ? token() : null, p_course: course });
+// 180 09시 순위: 길 하나의 이번 주(week) 또는 전체 → { rows, total, secs, me } (손님도 볼 수 있음)
+export async function commuteRank(course, week) {
+  const r = await call('pingpong_commute_rank', { p_token: account.loggedIn ? token() : null, p_course: course, p_week: !!week });
   return r && r.status === 'ok' ? r : null;
-}
-// 명예의 전당 이름 남기기 { status: ok | exists | not_cleared | bad_name } · 바꾸기 { status: ok | late | bad_name }
-export async function commuteFameJoin(course, name) {
-  if (!account.loggedIn) return { status: 'guest' };
-  return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
 }
 // 179 🚗 유령 차 1대1 (commute/endless.md 3-5): 끝난 판의 자취 → 도전장 번호 · 번호 → 친구의 자취
 export async function commuteGhostSave(run, seed, trail, name) {
@@ -933,10 +928,6 @@ export async function commuteMove(what, data) {
 export async function commuteLinked() {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_linked', { p_token: token() });
-}
-export async function commuteFameRename(course, name) {
-  if (!account.loggedIn) return { status: 'guest' };
-  return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
 }
 
 /* ───────── 🤝 다 같이 목표 (supabase/59_team_goal.sql, accounts.md 8-2) ───────── */

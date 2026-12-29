@@ -44,13 +44,11 @@ async function finish(run, secs, stat) {
   }
   return { ...r, parts, new: withAch(r.new) };
 }
-async function gacha() { const r = await mine('pingpong_commute_gacha'); return { ...r, ach: withAch(r.ach) }; }
+async function buyCar(car) { const r = await mine('pingpong_commute_buy_car', { p_car: car }); return { ...r, ach: withAch(r.ach) }; }
 async function adopt(pet) { const r = await mine('pingpong_commute_adopt', { p_pet: pet }); return { ...r, ach: withAch(r.ach) }; }
 const pet = (what, id, name) => mine('pingpong_commute_pet', { p_do: what, p_pet: id ?? null, p_name: name ?? null });
 // 🏆 손님도 보기는 됨
-async function board(course) { const r = await call('pingpong_commute_board', { p_token: key(), p_course: course }); return r.status === 'ok' ? r : null; }
-const fameJoin = (course, name) => mine('pingpong_commute_fame_join', { p_course: course, p_name: name });
-const fameRename = (course, name) => mine('pingpong_commute_fame_rename', { p_course: course, p_name: name });
+async function rank(course, week) { const r = await call('pingpong_commute_rank', { p_token: key(), p_course: course, p_week: !!week }); return r.status === 'ok' ? r : null; }
 
 // 🔑 2단계: 09시 안에서 가입·로그인·PIN 찾기 (규칙·결과 이름은 account.js와 같음, 화면 = public/until09/js/33-account.js)
 const cleanNick = (s) => String(s || '').trim().slice(0, 10);
@@ -76,15 +74,10 @@ async function logout() {
 // 177 손님의 방금 한 판: 시작·끝은 이름 없이 서버에 재 두고, 가입·로그인하면 그 계정에 올림 (계정마다 한 번)
 const guestStart = (course, mode) => call('pingpong_commute_guest_start', { p_course: course, p_mode: mode });
 const guestFinish = (run, secs) => call('pingpong_commute_guest_finish', { p_run: run, p_secs: Math.floor(secs * 10) / 10 });
-async function claim(run) {
-  const r = await mine('pingpong_commute_guest_claim', { p_run: run });
-  // 60초를 넘긴 판은 TOP 10이 아니라 명예의 전당이라 이름이 있어야 보임 → 닉네임으로 (30분 안엔 새 기록 때 바꿀 수 있음)
-  if (r.status === 'ok' && r.secs >= 60 && r.player) r.fame = (await fameJoin(r.course, r.player.nick.replace(/[^0-9A-Za-z가-힣]/g, '')).catch(() => null))?.status === 'ok';
-  return r;
-}
+const claim = (run) => mine('pingpong_commute_guest_claim', { p_run: run });
 
 // 179 유령 차 1대1: 끝난 판(손님 판도)의 자취 → 도전장 번호 · 번호 → 친구의 자취
 const ghostSave = (run, seed, trail, name) => call('pingpong_commute_ghost_save', { p_token: key(), p_run: run, p_seed: seed, p_trail: trail, p_name: name || '' });
 const ghostGet = (code) => call('pingpong_commute_ghost_get', { p_code: code });
 
-window.smashDirect = { me, start, finish, gacha, adopt, pet, board, fameJoin, fameRename, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };
+window.smashDirect = { me, start, finish, buyCar, adopt, pet, rank, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };

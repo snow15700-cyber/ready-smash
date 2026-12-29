@@ -32,7 +32,9 @@
 .rk .n { flex: none; min-width: 22px; color: #5f676d; } .rk .car { flex: none; width: 22px; height: 13px; border-radius: 3px; } .rk .w { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; } .rk .w small, .rk .d { font-size: 13px; font-weight: 500; color: #5f676d; } .rk .d { flex: none; } .rk .t { flex: none; font-weight: 700; }
 .rk .me, .rk .me :is(.n, .w, .d) { color: #d3271c; }
 #rankModal .gm-box { height: 82%; } #rankModal .gm-body { flex: 1; }
-#rankModal h3 { margin: 22px 0 6px; font-size: 15px !important; font-weight: 650 !important; color: #5f676d; } #rankModal .none { padding: 14px 0; border-top: 1px solid #e3e6e8; }
+#rankModal .none { padding: 14px 0; border-top: 1px solid #e3e6e8; }
+/* 이번 주 · 전체: 길 탭보다 한 단계 작게 */
+.gm .rk-span { gap: 16px; padding-bottom: 8px; } .gm .rk-span button { padding: 6px 0; font-size: 15px; font-weight: 600; } .gm .rk-span [aria-pressed="true"] { color: #1b6fd6; box-shadow: none; }
 /* 내 자리: 늘 보이는 아랫줄 (결과의 어두운 바닥과 같은 색) */
 .rk-me { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); background: #14181c; color: #fff; font-size: 16px; line-height: 1.4; font-weight: 600; }
 .rk-me b { font-size: 22px; font-weight: 750; color: #ffd23c; white-space: nowrap; } .rk-me span { text-align: right; word-break: keep-all; } .rk-me b ~ span { color: #d3d9dd; } .rk-me > span:first-child { text-align: left; }
@@ -50,15 +52,7 @@
 /* 반려동물 이름 짓기 */
 .ad-pet { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .ad-pet i { flex: none; width: 72px; height: 72px; border-radius: 50%; background: #dfe3e5 center/cover; } .ad-pet p { margin: 0; }
 
-/* 차 뽑기: 위 = 무대, 아래 = 결과 화면과 같은 어두운 바닥 */
-#gachaModal { position: absolute; inset: 0; z-index: 85; display: flex; flex-direction: column; overflow: hidden; background: #b4c6d3; font-family: var(--sans); letter-spacing: -.02em; } #gachaModal.hidden { display: none; }
-#gachaStage { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 520px; margin: 0 auto; }
-.gc-foot { position: relative; z-index: 7; flex: none; padding: 20px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: #14181c; color: #eef1f3; } .gc-foot > * { max-width: 450px; margin: 0 auto; }
-#gachaName { font: 750 28px/1.25 var(--sans) !important; } #gachaDesc { min-height: 24px; margin-top: 4px; font-size: 16px; line-height: 1.5; color: #b9c1c7; } #gachaMsg { min-height: 27px; margin-top: 10px; font-size: 18px; font-weight: 650; } #gachaMsg.new { color: #ffd23c; }
-#gachaOwned { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin: 14px auto 14px; font-size: 15px; font-weight: 600; color: #b9c1c7; } #gachaOwned span span { display: inline-block; width: 26px; height: 15px; margin-left: 6px; border-radius: 4px; vertical-align: -2px; } #gachaOwned .no { box-shadow: inset 0 0 0 1.5px #59636b; }
-#gachaOk { display: block; width: 100%; height: 56px; border: 0; border-radius: 6px; background: #ffd23c; color: #15181a; font: 750 19px var(--sans); cursor: pointer; } #gachaOk:active { background: #e9bb22; } #gachaOk.invisible { visibility: hidden; }
-.gacha-rays { position: absolute; left: 50%; top: 50%; width: 170%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .5s; background: repeating-conic-gradient(#fff8 0deg 7deg, #fff0 7deg 20deg); -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 66%); mask-image: radial-gradient(circle, #000 12%, transparent 66%); animation: raySpin 9s linear infinite; } .gacha-rays.on { opacity: 1; }
-@media (max-height: 520px) { #gachaModal { flex-direction: row; } .gc-foot { width: 46%; overflow-y: auto; } .gm-box { max-height: calc(100% - var(--kb, 0px) - 8px); } #rankModal .gm-box { height: 94%; } }
+@media (max-height: 520px) { .gm-box { max-height: calc(100% - var(--kb, 0px) - 8px); } #rankModal .gm-box { height: 94%; } }
 
 /* 짧은 알림 */
 .toast { position: absolute; top: 10%; left: 50%; z-index: 100; width: max-content; max-width: min(90%, 400px); padding: 11px 16px; transform: translateX(-50%); border-radius: 8px; background: #14181c; color: #fff; font: 600 16px/1.4 var(--sans); letter-spacing: -.02em; text-align: center; word-break: keep-all; opacity: 0; transition: opacity .2s; pointer-events: none; } .toast.show { opacity: 1; }
@@ -67,4 +61,4 @@
 .pet-bubble { position: absolute; left: 0; right: 0; z-index: 41; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 20px; pointer-events: none; opacity: 0; transition: opacity .25s; font-family: var(--sans); letter-spacing: -.02em; color: #fff; text-shadow: 0 0 2px var(--sh, #1a222a), 0 1px 3px var(--sh, #1a222a), 0 1px 10px var(--sh, #1a222a); } .pet-bubble.on { opacity: 1; }
 .pet-bubble .face { flex: none; width: 35px; height: 35px; border-radius: 50%; overflow: hidden; } .pet-bubble .face img { width: 100%; height: 100%; object-fit: cover; }
 .pet-bubble .msg { min-width: 0; line-height: 1.35; } .pet-bubble .who { display: none; } .pet-bubble b { font-size: 15px; font-weight: 700; } .pet-bubble i { display: block; font-style: normal; font-size: 14px; }
-@media (prefers-reduced-motion: reduce) { .gm-box, .gacha-rays, .gm.fx-ghost > .gm-box { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gm-box, .gm.fx-ghost > .gm-box { animation: none; } }

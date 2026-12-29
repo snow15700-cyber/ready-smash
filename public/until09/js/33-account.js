@@ -100,7 +100,7 @@ window.Account = (() => {
         mode = 'done';
         const NAME = typeof COURSE_NAMES === 'object' ? COURSE_NAMES : {};
         const rec = !c ? '' : c.status === 'ok'
-            ? `<p>${esc(NAME[c.course] || '')} <b>${fmtTime(c.secs)}</b> 기록을 ${c.secs >= 60 ? (c.fame ? '명단에' : '내 기록에') : '순위에'} 올렸어요. <i class="coin-dot"></i> +${c.coins}</p>`
+            ? `<p>${esc(NAME[c.course] || '')} <b>${fmtTime(c.secs)}</b> 기록을 순위에 올렸어요. <i class="coin-dot"></i> +${c.coins}</p>`
             : c.status === 'used' ? '<p>손님 기록은 계정마다 한 번만 올릴 수 있어요. 다음 판부터는 저절로 올라가요.</p>'
             : '<p>방금 기록은 올리지 못했어요. 다음 판부터는 저절로 올라가요.</p>';
         const code = r.code ? `<p>PIN을 잊었을 때 쓰는 <b>복구 코드</b>예요. 지금만 보이니 화면을 캡처해 두세요.</p>

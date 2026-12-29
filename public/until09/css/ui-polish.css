@@ -4,7 +4,7 @@
     :root { --ft: 'Jua', 'Pretendard Variable', sans-serif;
              --fb: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
     html, body, button, input, textarea, select { font-family: var(--fb); }
-    h1, h2, h3, h4, .font-black, #lobbyTitle, .lb-tab, .lb-card b, .lb-go, .lb-gacha, .lb-adopt, .lb-modebtn,
+    h1, h2, h3, h4, .font-black, #lobbyTitle, .lb-tab, .lb-card b, .lb-go, .lb-adopt, .lb-modebtn,
     .big-count, .lb-pill b {
         font-family: var(--ft) !important; font-weight: 400 !important; font-synthesis: none; letter-spacing: 0; }
     .lb-tab small, .lb-go small, .lb-modebtn small, .lb-card span { font-family: var(--fb) !important; font-weight: 600 !important; }
@@ -14,7 +14,7 @@
     button, .lb-pill, [role="button"] { scale: 1; transition: scale .22s cubic-bezier(.34, 1.8, .64, 1), filter .15s; }
     button:active:not(:disabled):not(.locked), .lb-pill:active, [role="button"]:active { scale: .94; filter: brightness(.92); transition-duration: .06s; }
     .lb-card:active:not(.locked), .lb-tab:active, .lb-modebtn:active:not(.locked) { scale: .97; }
-    .lb-go:active, .lb-gacha:active { scale: .96; }
+    .lb-go:active { scale: .96; }
     .lb-handle:active { scale: 1; filter: none; }
 
     /* ===== 화면 전환 애니메이션 ===== */

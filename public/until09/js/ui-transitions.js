@@ -4,7 +4,6 @@
    - 사라질 때: 화면은 즉시 숨기고(게임 동작 그대로), 똑같이 생긴 '잔상'을 0.2초 동안 흐리게 지움 */
 (function () {
 var POPUP = ['nickModal', 'rankModal', 'adoptModal', 'newsModal', 'tieModal'];   // 아래에서 올라오는 창 (올라오는 움직임은 css/sheet.css, 여기서는 닫힐 때 내려가는 잔상만)
-var FADE  = ['gachaModal'];                                            // 자체 연출이 있어서 배경만 페이드
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 function once(el, cls, ms) { restart(el, cls); setTimeout(function () { el.classList.remove(cls); }, ms); }
 function ghost(el, cls, ms) {   // 사라진 화면의 잔상을 잠깐 보여주며 흐리게
@@ -19,13 +18,12 @@ function ghost(el, cls, ms) {   // 사라진 화면의 잔상을 잠깐 보여�
     } catch (e) {}
 }
 function onShow(id, el) {
-    if (FADE.indexOf(id) >= 0) once(el, 'fx-fade', 300);
     // 로비 ↔ 주행 전환은 게임에 원래 있는 '검은 화면 페이드'가 담당하므로 여기서는 건드리지 않음
 }
 function onHide(id, el) {
-    if (POPUP.indexOf(id) >= 0 || FADE.indexOf(id) >= 0) ghost(el, 'fx-ghost', 220);
+    if (POPUP.indexOf(id) >= 0) ghost(el, 'fx-ghost', 220);
 }
-var WATCH = POPUP.concat(FADE);
+var WATCH = POPUP;
 var mo = new MutationObserver(function (list) {
     list.forEach(function (m) {
         var el = m.target, was = (m.oldValue || '').split(/\s+/).indexOf('hidden') >= 0, now = el.classList.contains('hidden');

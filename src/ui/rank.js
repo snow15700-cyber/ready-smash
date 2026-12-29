@@ -1,5 +1,5 @@
 import { ic } from '../icons.js';
-import { account, bfFameAll, commuteBoard, fishDex, fishDexImport, getFishRankAll, getRanking } from '../account.js';
+import { account, bfFameAll, commuteRank, fishDex, fishDexImport, getFishRankAll, getRanking } from '../account.js';
 import { CM_COURSES, CM_COURSE_NAME } from '../games/commute/rules.js';
 import { CATCH } from '../games/fishing/rules.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from '../games/bigfish/fish.js';
@@ -14,26 +14,22 @@ const RANK = {
   rally: { desc: '혼자 하기(AI 상대) 최장 랠리', unit: '회', empty: '아직 기록이 없어요. 혼자 하기로 첫 기록을 세워 보세요!', join: '혼자 하기로 기록을 세워 보세요!' },
   // 낚시 월척 (80_rank_all_catches.sql): 잡은 물고기 한 마리 = 한 칸(한 사람이 여러 칸, 사용자 요청 12/8), 위 100칸. 이번 주(월요일마다 새로) / 역대
   fish: { desc: '', unit: 'cm', empty: '아직 낚은 사람이 없어요. 바다 선착장에서 첫 월척을!', join: '바다 선착장에서 낚시해 보세요!' },
-  // 🚗 09시까지 출근하세요 (54_commute_rank.sql, commute.md 6장 2-4): 코스마다 👑 명예의 전당(60초 클리어 · 무한모드 기록 순) / 😭 아깝게 놓친 TOP 10
+  // 🚗 09시까지 출근하세요 (180, commute/endless.md 3-6): 길마다 이번 주(월요일마다 새로) / 전체, 가장 멀리 간 초
   // 🐋 다 같이 대어잡이 📏 크기 명예의 전당 (74_bigfish_fame.sql, bigfish.md 8-6): 들고 돌아온 물고기 한 마리 = 한 칸, 같이 탄 사람 이름 모두, 위 100칸(80)
   bf: { desc: '🐋 다 같이 대어잡이 — 선착장에 들고 돌아온 물고기 크기 순', unit: 'cm', empty: '아직 들고 돌아온 물고기가 없어요. 첫 번째 이름을 올려 보세요!', join: '친구와 배를 타고 들고 돌아와 보세요!' },
   cm: { desc: '', unit: '초', empty: '아직 기록이 없어요. 광장 🚗 주차장에서 첫 기록을!', join: '광장 🚗 주차장에서 달려 보세요!' },
 };
-let cmCourse = 'morning', cmKind = 'fame';
+let cmCourse = 'morning', cmKind = 'week';
 // 09시 줄 → 랭킹 줄 모양 { rank, nick, who(이름 html), title, title_x, value, me, sub }
-// 이름: 탁구 계정 줄은 탁구 닉네임, 옛 09시 줄은 '닉네임#태그' (사용자 확정 11/29) · 명예의 전당은 남긴 이름이 크게
+// 이름: 탁구 계정 줄은 탁구 닉네임, 옛 09시 줄은 '닉네임#태그' (사용자 확정 11/29)
 const cmDate = (iso) => { const d = new Date(iso); return iso ? `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}` : ''; };
 const cmWho = (r) => `${esc(r.name)}${r.tag ? `<small class="cm-tag">#${esc(r.tag)}</small>` : ''}`;
 async function cmRows() {
-  const b = await commuteBoard(cmCourse);
+  const b = await commuteRank(cmCourse, cmKind === 'week');
   if (!b) return null;
   const one = (v) => (Math.floor(Number(v) * 10) / 10).toFixed(1);
-  const rows = cmKind === 'fame'
-    ? b.fame.map((r) => ({ rank: r.rank, nick: r.fame_name, who: esc(r.fame_name), title: r.title, title_x: r.title_x, me: r.me, value: one(r.endless_best ?? 60),
-        sub: `<small>${cmWho(r)} · ${r.endless_best != null ? '♾️ ' : ''}${cmDate(r.endless_at || r.cleared_at)}</small>` }))
-    : b.top.map((r) => ({ rank: r.rank, nick: r.name, who: cmWho(r), title: r.title, title_x: r.title_x, me: r.me, value: one(r.secs), sub: `<small>${cmDate(r.at)}</small>` }));
-  const mine = cmKind === 'fame' ? rows.find((r) => r.me) : b.me_top && { rank: b.me_top.rank, value: one(b.me_top.secs) };
-  return { rows, mine };
+  return { rows: b.rows.map((r) => ({ rank: r.rank, nick: r.name, who: cmWho(r), title: r.title, title_x: r.title_x, me: r.me, value: one(r.secs), sub: `<small>${cmDate(r.at)}</small>` })),
+    mine: b.me && { rank: b.me.rank, value: one(b.me.secs) } };
 }
 // 🐟 월척: 서버가 내 줄(me)과 내 가장 높은 순위를 알려 줌
 async function fishRows() {
@@ -62,10 +58,9 @@ async function showRank(kind = rankKind) {
     $('rank-desc').innerHTML = ['week', 'all'].map((k) => `<button class="rank-sub${k === fishKind ? ' on' : ''}" data-fk="${k}">${k === 'week' ? '이번 주 월척 (월요일마다 새로)' : '역대 월척'}</button>`).join(' ')
       + ' <button class="rank-sub" data-dex="1">📖 내 도감</button>'; // 도감도 명예의 전당에서 (낚시 12장 ④)
   }
-  if (kind === 'cm') { // 코스 고르기 + 명예의 전당 / TOP 10
+  if (kind === 'cm') { // 길 고르기 + 이번 주 / 전체
     $('rank-desc').innerHTML = `<span class="cm-row">${CM_COURSES.map((c) => `<button class="rank-sub${c === cmCourse ? ' on' : ''}" data-cc="${c}">${CM_COURSE_NAME[c]}</button>`).join(' ')}</span>`
-      + `<span class="cm-row">${[['fame', '👑 명예의 전당'], ['top', '😭 아깝게 놓친 TOP 10']].map(([k, t]) => `<button class="rank-sub${k === cmKind ? ' on' : ''}" data-ck="${k}">${t}</button>`).join(' ')}</span>`
-      + `<small class="cm-hint">${cmKind === 'fame' ? '60초를 버티면 이름을 남겨요 · ♾️ 무한모드 기록 순' : '60초 직전까지 버틴 기록 (일반 모드)'}</small>`;
+      + `<span class="cm-row">${[['week', '이번 주 (월요일마다 새로)'], ['all', '전체']].map(([k, t]) => `<button class="rank-sub${k === cmKind ? ' on' : ''}" data-ck="${k}">${t}</button>`).join(' ')}</span>`;
   }
   const list = $('rank-list'), podium = $('rank-podium'), meBar = $('rank-me');
   const sameKind = kind === lastListKind && !!list.querySelector('li[data-rk]');

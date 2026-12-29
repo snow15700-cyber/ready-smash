@@ -49,8 +49,8 @@ function renderMyStats() {
   const cmLabel = cm ? `🚗 ${CM_SHORT[cm.course] || '09시'}` : '🚗 09시';
   const cmVal = cm ? `${cm.rank}위` : '-';
   const cmTip = cm
-    ? `09시 ${CM_COURSE_NAME[cm.course] || ''} ${cm.kind === 'fame' ? '명예의 전당' : 'TOP 10'} 순위 (눌러서 보기)`
-    : '09시 순위 (눌러서 명예의 전당 보기)';
+    ? `09시 ${CM_COURSE_NAME[cm.course] || ''} ${cm.week ? '이번 주' : '전체'} 순위 (눌러서 보기)`
+    : '09시 순위 (눌러서 보기)';
   el.innerHTML =
     `<span class="me-stat" role="button" tabindex="0" data-rank="wins" title="탁구 총 승리 순위 (눌러서 명예의 전당 보기)">🏓 탁구<b>${ppVal}</b></span>`
     + `<span class="me-stat" role="button" tabindex="0" data-rank="fish" title="낚시 이번 주 순위 (눌러서 명예의 전당 보기)">🐟 이번주<b>${fishVal}</b></span>`
@@ -76,7 +76,7 @@ function openMyStatRank(el) {
   else if (kind === 'fish') openRank('fish', { fishKind: 'week' });
   else if (kind === 'cm') {
     const cm = account.myRanks?.commute;
-    openRank('cm', { cmCourse: cm?.course || 'morning', cmKind: cm?.kind || 'fame' });
+    openRank('cm', { cmCourse: cm?.course || 'morning', cmKind: cm && !cm.week ? 'all' : 'week' });
   }
 }
 $('me-stats').addEventListener('click', (e) => {

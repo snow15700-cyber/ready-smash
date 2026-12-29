@@ -76,7 +76,7 @@ const TunedCar = (() => {
         asked[id] = true; waiting++;
         Promise.resolve(api.carShape(id)).then(sh => { if (sh) { got[id] = kit(sh); done(); } }).catch(e => console.warn('[강화한 차]', e)).then(() => { waiting--; });
     }
-    function swap() { previewCarKey = ''; if (gameState === 'LOBBY') { refreshLobbyCar(true); updatePreviewCar(); } }
+    function swap() { if (gameState === 'LOBBY') refreshLobbyCar(true); }
 
     /* 13강 전용 등장 (출발 3-2-1 동안): 눈바람이 차를 감싸고 돌다가 걷히며 옆 날개가 펼쳐졌다 접힘 (광장의 src/games/carup/bigFx.js createVeil과 같은 모양, r128용) */
     const UP = 2.3;

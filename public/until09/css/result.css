@@ -29,14 +29,9 @@
 .rs-sheet { position: absolute; inset: 0; z-index: 5; } .rs-sheet .out { position: absolute; inset: 0; background: #0006; }
 .rs-sheet .in { position: absolute; left: 0; right: 0; bottom: 0; max-width: 450px; max-height: 82%; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 16px 16px 0 0; background: #fff; animation: rsUp .24s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rsUp { from { transform: translateY(100%); } }
-.rs-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 15px 20px 12px; } .rs-bar b { font-size: 21px; font-weight: 750; } #endScreen .rs-bar button, #endScreen .rs-more { padding: 8px 0; font-size: 16px; font-weight: 600; color: #1b6fd6; }
+.rs-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 15px 20px 12px; } .rs-bar b { font-size: 21px; font-weight: 750; } #endScreen .rs-bar button { padding: 8px 0; font-size: 16px; font-weight: 600; color: #1b6fd6; }
 .rs-body { overflow-y: auto; padding: 0 20px 18px; user-select: text; -webkit-user-select: text; }
 #endScreen .rs-row { display: block; width: 100%; padding: 14px 0; border-top: 1px solid #e3e6e8; text-align: left; font-size: 17px; font-weight: 650; } .rs-row small { display: block; margin-top: 1px; font-size: 14px; font-weight: 500; color: #5f676d; }
-#payDay { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #e3e6e8; font-size: 15px; color: #4b5257; }
-#onlinePanel { font-size: 16px; } #endScreen #onlinePanel h3 { margin: 4px 0 6px; font-family: 'Pretendard Variable', Pretendard, sans-serif !important; font-size: 15px; font-weight: 650 !important; color: #5f676d; } #onlinePanel p { margin: 6px 0; line-height: 1.45; color: #4b5257; }
-#onlinePanel p { text-align: left; } #onlinePanel p b { color: #15181a; }
-#onlinePanel .ask { display: flex; gap: 10px; } html #endScreen #onlinePanel .ask input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid #9aa3a9 !important; border-radius: 6px; background: #fff !important; color: #15181a; font: inherit; }
-#endScreen #onlinePanel .ask button { flex: none; height: 48px; padding: 0 20px; border-radius: 6px; background: #15181a; color: #fff; font-weight: 650; } #endScreen #onlinePanel .ask button:disabled { opacity: .5; } #onlinePanel p.err { min-height: 20px; color: #c5271d; font-size: 14px; }
 
 #game-container:has(#endScreen:not(.hidden)) .pet-bubble { display: none; }
 html #endScreen:not(.hidden) ~ #toastMsg { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }

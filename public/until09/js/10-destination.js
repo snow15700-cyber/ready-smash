@@ -59,11 +59,9 @@ function initGame(opts = {}) {
     player.skillTimer = 0;
     player.slowTimer = 0;
     player.slowLeft = SLOW_USES;
-    beginRun();   // 서버에 판 시작 기록 (기록 조작 방어 · 통계)
     if (window.Smash) Smash.start(selectedTheme, 'endless', CAR_DB[currentCarIndex].id, userData.pet);   // 🏓 탁구 코인 판 번호 (smash-link.js)
     statRunStart();   // 관리자 통계용 이번 판 기록 (stats-collect.js)
     endlessAnnounced = false;
-    lastEndless = null;
     player.invincibleTimer = 0;
     player.meshGroup.visible = true;
     setGrayscale(false);
@@ -191,7 +189,7 @@ document.getElementById('skillBtn').addEventListener('mousedown', useSkill);
 //  · 부딪히는 순간 누르고 있던 스페이스바로 바로 재시작되지 않게: 꾹 누름(repeat) 무시 + 결과가 뜨고 0.6초 뒤부터
 //  · 팝업(닉네임 · 랭킹 · 도전장 등)이 열려 있을 땐 무시
 let resultShownAt = 0;
-const RESULT_MODALS = ['tieModal', 'newsModal', 'nickModal', 'rankModal', 'adoptModal', 'gachaModal', 'adminModal'];
+const RESULT_MODALS = ['tieModal', 'newsModal', 'nickModal', 'rankModal', 'adoptModal', 'adminModal'];
 function resultSpaceRetry(e) {
     if (gameState !== 'GAMEOVER') return false;
     const end = document.getElementById('endScreen');
@@ -300,7 +298,6 @@ function onGameOver() {
     // 서버와 같은 칸도: best = 60초까지(입양 조건·네온 열림), endlessBest = 60초를 넘긴 최고
     userData.best[course] = Math.max(userData.best[course] || 0, Math.min(secs, 60));
     if (secs >= 60) userData.endlessBest[course] = Math.max(userData.endlessBest[course] || 0, secs);
-    lastEndless = { secs, isRecord };
     saveData();
     statSnap();   // 관리자 통계용 이용자 요약
     const newlyMet = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met() && !metBefore.includes(p.id));
@@ -312,7 +309,6 @@ function onGameOver() {
     window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), chat: Result.chat,   // 보낼 그림·도전장용
         run: (window.Smash && Smash.done) || Promise.resolve(null), seed: Road.seed, trail: Trail.text };
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
-    renderEndlessOnline(secs, isRecord);
     LiveRank.load(course, afterFinish());   // 다음 판의 '지금 n위'에 쓸 순위표를 새로
 }
 

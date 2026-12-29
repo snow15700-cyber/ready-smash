@@ -22,7 +22,7 @@ with expected(name) as (
     'pingpong_npc_me', 'pingpong_npc_meet', 'pingpong_npc_take', 'pingpong_npc_claim', 'pingpong_npc_did', 'pingpong_npc_party',  -- 159·163·164 🧭 숨은 단골들
     'pingpong_museum_counts',  -- 167 🏛️ 역사관 숫자
     'pingpong_carup_me', 'pingpong_carup_enhance', 'pingpong_carup_buy_ticket', 'pingpong_carup_top3', 'pingpong_carup_gift',  -- 155·173 🚗 자동차 강화
-    'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_fame_join', 
+    'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_buy_car', 'pingpong_commute_rank', 'pingpong_commute_fame_join', 
     'pingpong_commute_fame_rename', 'pingpong_commute_finish', 'pingpong_commute_gacha', 'pingpong_commute_ghost_get', 'pingpong_commute_ghost_save', 'pingpong_commute_guest_claim', 'pingpong_commute_guest_finish', 'pingpong_commute_guest_start', 'pingpong_commute_linked', 'pingpong_commute_me', 
     'pingpong_commute_move', 'pingpong_commute_pet', 'pingpong_commute_start', 'pingpong_commute_today', 
     'pingpong_commute_story_me', 'pingpong_commute_story_start', 'pingpong_commute_story_finish',  -- 152 ❄️ 마지막 퇴근길

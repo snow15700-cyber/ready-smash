@@ -6,14 +6,14 @@
 // ico = src/icons.js의 선 아이콘 이름
 export const MISSIONS = {
   // 🚗 09시 (일반 + 네온 출근길)
-  cm_run1:   { cat: 'cm', ico: 'play',   name: '09시 1판 달리기',         desc: '09시까지 출근하세요 아무 코스 1판 끝까지 달리기' },
+  cm_run1:   { cat: 'cm', ico: 'play',   name: '09시 1판 달리기',         desc: '09시까지 출근하세요 아무 길이나 1판 달리기' },
   cm_run2:   { cat: 'cm', ico: 'play',   name: '09시 2판 달리기',         desc: '09시까지 출근하세요 아무 코스 2판 달리기', goal: 2 },
   cm_30s:    { cat: 'cm', ico: 'timer',  name: '09시 30초 버티기',        desc: '09시 아무 코스에서 한 판에 30초 이상 버티기' },
-  cm_60s:    { cat: 'cm', ico: 'trophy', name: '09시 60초 클리어',        desc: '09시 아무 코스 60초 완주하기' },
+  cm_60s:    { cat: 'cm', ico: 'trophy', name: '09시 60초 버티기',        desc: '09시 아무 길에서 한 판에 60초 이상 버티기' },
   cm_neon1:  { cat: 'cm', ico: 'sparkle', name: '네온 출근길 1판 달리기',  desc: '네온 출근길 코스 1판 플레이하기' },
   cm_neon2:  { cat: 'cm', ico: 'sparkle', name: '네온 출근길 2판 달리기',  desc: '네온 출근길 코스 2판 플레이하기', goal: 2 },
   cm_neon30: { cat: 'cm', ico: 'timer',   name: '네온 출근길 30초 버티기', desc: '네온 출근길에서 한 판에 30초 이상 버티기' },
-  cm_neon60: { cat: 'cm', ico: 'crown',   name: '네온 출근길 60초 클리어', desc: '네온 출근길에서 60초 버티기' },
+  cm_neon60: { cat: 'cm', ico: 'crown',   name: '네온 출근길 60초 버티기', desc: '네온 출근길에서 60초 버티기' },
 
   // 🏓 탁구
   new_opp: { cat: 'tt', ico: 'handshake', name: '오늘 새 상대와 1판', desc: '오늘 아직 안 붙어 본 사람과 경기' },
