@@ -12,7 +12,7 @@ import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { hm, RUN_KEY } from './clock.js';
-import { FLOORS, SEATS } from './rules.js';
+import { FLOORS, SEATS, STUDY_OPEN } from './rules.js';
 import './study.css';
 
 const DOOR = [STUDY.x, STUDY.z], PIN = [STUDY.x + 0.95, STUDY.z + 0.4], FRONT = toWorld(STUDY, ...STUDY.front), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,7 +93,7 @@ function frame(_, p) {
 }
 addEventListener('keydown', (e) => { if (e.code !== 'KeyE' || !near || !free() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); offPin(); enter(); }, true);
 
-registerAddon({
+if (STUDY_OPEN) registerAddon({ // 🚧 닫혀 있으면 광장에 아무것도 안 붙음 (간판·E·지도·이어서 앉기)
   id: 'study',
   key: 'sd', // 광장 상태 칸 (⚠️ 바꾸지 않기)
   state: () => (view ? (view.mode === 'sit' ? (view.clock.guest ? 10 + view.spot : 2) : 1) : null), clean: (x) => (x === 1 || x === 2 || (Number.isInteger(x) && x >= 10 && x < 10 + SEATS * FLOORS) ? x : null),

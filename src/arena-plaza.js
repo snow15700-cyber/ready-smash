@@ -18,6 +18,7 @@ import { SEASON_WINTER, SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
 import { HOME_OPEN } from './games/home/rules.js';
+import { STUDY_OPEN } from './games/study/rules.js';
 import { ISLE } from './games/island/flag.js';
 import { makeNav } from './games/island/nav.js';
 import { buildIsleCampus } from './games/island/campus.js';
@@ -186,7 +187,7 @@ export const PLAZA = {
     { id: 'clock', ...SPOTS.clock, box: [-1.4, 1.4, -1.4, 1.4, 11.5] }, // 쉬는 시간 안내
     { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
     { id: 'museum', ...MUSEUM, box: [-3.1, 4.9, -3, 3.3, 8.4], door: toWorld(MUSEUM, ...MUSEUM.front) }, // 🏛️ 역사관 → 문 앞으로 걸어가 들어가기 (src/games/museum/plazaMuseum.js)
-    { id: 'study', ...STUDY, box: [-3.4, 3.4, -0.2, 1.6, 5.4], door: toWorld(STUDY, ...STUDY.front) }, // 📖 본관 1층 유리 로비 → 독서실 (src/games/study/plazaStudy.js)
+    ...(STUDY_OPEN ? [{ id: 'study', ...STUDY, box: [-3.4, 3.4, -0.2, 1.6, 5.4], door: toWorld(STUDY, ...STUDY.front) }] : []), // 📖 본관 1층 유리 로비 → 독서실 (src/games/study/plazaStudy.js)
     { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
     { id: 'parking', ...PARKING, box: [-PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2, 9.5] }, // 🚗 주차장 → '09시까지 출근하세요' (src/games/commute/plazaCommute.js)
     SEASON_XMAS

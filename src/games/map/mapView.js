@@ -1,5 +1,6 @@
 // 🗺️ 지도 조감도 (docs/dev/map.md) — 미리 찍은 그림(scripts/map-pics.cjs) + 오려 낸 건물 조각. 3D를 그리지 않아 가벼움
 // PC: 마우스를 대면 솟아오름 → 누르면 onGo · 휴대폰: 한 번 누르면 솟아오르고 한 번 더 누르면 onGo
+import { STUDY_OPEN } from '../study/rules.js';
 import './map.css';
 import { BIG } from './big.js';
 
@@ -15,7 +16,7 @@ export function prepMap(w) {
   const g = (got[w] = { base, pics: [] });
   g.wait = (async () => {
     const r = await fetch(`${DIR}${w}.json`); if (!r.ok) throw new Error('map'); const J = await r.json(), load = (src) => { const i = new Image(); i.src = src; g.pics.push(i); return i.decode().catch(() => {}); };
-    await Promise.all([base, ...J.pins.filter((p) => p.box && !p.deco).map((p) => pic(w, p.id))].map(load)); return J;
+    if (!STUDY_OPEN) J.pins = J.pins.filter((p) => p.id !== 'study'); await Promise.all([base, ...J.pins.filter((p) => p.box && !p.deco).map((p) => pic(w, p.id))].map(load)); return J;
   })();
   g.wait.catch(() => { if (got[w] === g) delete got[w]; }); return g.wait; // 못 받았으면 다음에 다시
 }

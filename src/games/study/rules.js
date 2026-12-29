@@ -1,4 +1,8 @@
 // 📖 공부 시간 규칙 (docs/dev/study.md) — 화면·연습용 서버가 같이 씀. ⚠️ 진짜 규칙은 supabase/175_study.sql·176_study_room.sql, 바꾸면 같이
+// 🚧 독서실 열기 스위치 (12/29 사용자: 이번 본 서비스 업데이트에서는 뺌). 테스트 버전·개발·게임 켜기.bat(서버 주소 없음) = 늘 열림 · 본 서비스 = STUDY_SWITCH가 true일 때만 (간판·입구·지도·이어서 앉기)
+// 열 때: SQL 175 → 176을 먼저 실행하고 false → true 한 줄
+const STUDY_SWITCH = false;
+export const STUDY_OPEN = STUDY_SWITCH || (() => { try { const env = import.meta.env || {}; return !!(env.DEV || !env.VITE_SUPABASE_URL || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production')); } catch { return false; } })();
 export const KINDS = { task: '과제', cert: '자격증', review: '복습', etc: '그 밖의 공부' };
 export const ASK = 3600e3, EARLY = 3300e3, LIMIT = 5400e3, MIN = 60e3, LABEL = 30; // 확인을 묻는 때 · 확인을 받는 때 · 이만큼 확인이 없으면 일어남 · 이보다 짧으면 안 쌓음
 export const SEATS = 24, FLOORS = 3, STAMPS = ['화이팅', '잘하고 있어요', '같이 끝내요', '쉬엄쉬엄']; // 한 층 자리 · 층 · 쪽지 도장(서버는 번호만 앎, 순서 바꾸지 않기)
