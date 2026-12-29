@@ -56,7 +56,7 @@ declare
   mult double precision; rate double precision; n int := 0; at double precision := 0; stop double precision; gap double precision;
   ov double precision; k int; q int; h int; ls int[]; cs int[]; z double precision[]; sp double precision[]; gt double precision; gl int; tc double precision; dd double precision; ds double precision; vv double precision;
   hits int := 0; li int := 1; ok boolean;
-  fr int := 1; nf int; bus int; shut int; van int := -1; vend double precision := -1; vnext double precision := 10;
+  fr int := 1; nf int; bus int;
 begin
   if tr is null then
     -- 네온은 180초를 넘기는 판이 흔해서, 자취를 안 보내는 옛 화면이 남아 있는 동안(엄격하게 = 꺼짐)은 안 막음
@@ -92,7 +92,7 @@ begin
   -- 다시 달려 보기: 같은 차선에 가만히 있는데 차가 지나간 것만 셈 (차선을 막 바꿨거나 뛰는 중·보험 뒤는 봐줌. 버스는 뛰어도 못 넘음)
   -- 차 나오는 순서와 숫자 = public/until09/js/10b-traffic.js (자취 판 2)
   mult := case p_course when 'evening' then 1.2 when 'night' then 1.7 else 0.8 end;
-  rate := case p_course when 'evening' then 1.35 else 1.85 end;
+  rate := case p_course when 'evening' then 1.35 else 2.6 end;
   stop := least(xt - 0.4, 300);
   while at <= stop loop
     ov := at - 60; cs := '{}'; z := '{}'; sp := '{}'; bus := -1; vv := (120 + least(at, 60) * 2) * mult;
@@ -112,17 +112,8 @@ begin
       fr := nf;
       gap := case when at < 60 then 0.8::double precision - (0.8::double precision - 0.36::double precision) * at / 60 else greatest(0.24::double precision, 0.36::double precision - (at - 60) * 0.003::double precision) end;
     else
-      shut := -1;
-      if p_course = 'night' then   -- 캠핑카 줄
-        if at >= vnext then
-          van := floor(pingpong__cm_rnd(sd, n + 1) * 4); h := 5 + floor(pingpong__cm_rnd(sd, n + 2) * 3); n := n + 2 + h * 2;
-          for k in 0..h - 1 loop cs := cs || van; z := z || (-200 - k * 0.24::double precision * vv); sp := sp || 0::double precision; end loop;
-          vend := at + h * 0.24::double precision; n := n + 1; vnext := vend + 7 + pingpong__cm_rnd(sd, n) * 6;
-        end if;
-        if at < vend then shut := van; end if;
-      end if;
       ok := false;
-      if ov >= 0 and shut < 0 then n := n + 1; ok := pingpong__cm_rnd(sd, n) < least(0.3::double precision, 0.12::double precision + ov * 0.004::double precision); end if;
+      if ov >= 0 then n := n + 1; ok := pingpong__cm_rnd(sd, n) < least(0.3::double precision, 0.12::double precision + ov * 0.004::double precision); end if;
       if ok then   -- 3대가 시간차로
         n := n + 1; gl := floor(pingpong__cm_rnd(sd, n) * 4); ls := array_remove(array[0, 1, 2, 3], gl);
         for k in reverse 2..1 loop n := n + 1; q := floor(pingpong__cm_rnd(sd, n) * (k + 1)); h := ls[k + 1]; ls[k + 1] := ls[q + 1]; ls[q + 1] := h; end loop;
@@ -131,8 +122,8 @@ begin
         gap := 2 * gt + 0.4::double precision;
       else
         h := 1;
-        if shut < 0 then n := n + 1; if pingpong__cm_rnd(sd, n) < (case when ov >= 0 then least(0.6::double precision, 0.45::double precision + ov * 0.003::double precision) else 0.3::double precision end) then h := 2; end if; end if;
-        ls := array_remove(array[0, 1, 2, 3], shut);
+        n := n + 1; if pingpong__cm_rnd(sd, n) < (case when ov >= 0 then least(0.6::double precision, 0.45::double precision + ov * 0.003::double precision) else 0.3::double precision end) then h := 2; end if;
+        ls := array[0, 1, 2, 3];
         for k in reverse cardinality(ls) - 1..1 loop n := n + 1; q := floor(pingpong__cm_rnd(sd, n) * (k + 1)); gl := ls[k + 1]; ls[k + 1] := ls[q + 1]; ls[q + 1] := gl; end loop;
         for k in 1..h loop
           z := z || (-200 - pingpong__cm_rnd(sd, n + 1) * 50); sp := sp || (pingpong__cm_rnd(sd, n + 2) * 30 - 15); n := n + 2; q := ls[k];

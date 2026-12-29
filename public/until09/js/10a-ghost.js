@@ -8,7 +8,7 @@ const TRAIL_VER = '2';   // 2 = 12/29 맵마다 다른 차 규칙 (10b-traffic.j
 
 const Road = {
     seed: 0, t: 0, next: 0, a: 0,
-    start(seed) { this.seed = this.a = seed >>> 0; this.t = this.next = 0; this.free = 1; this.van = this.vanEnd = -1; this.vanNext = 10; },
+    start(seed) { this.seed = this.a = seed >>> 0; this.t = this.next = 0; this.free = 1; },
     newSeed: () => Math.floor(Math.random() * 0x7fffffff),
     rnd() { let t = this.a = (this.a + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; },
     pick(a) { return a[Math.floor(this.rnd() * a.length)]; },

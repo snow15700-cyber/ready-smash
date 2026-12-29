@@ -18,8 +18,8 @@ const Result = (function () {
     }
     function crashed(e, color) {
         const kind = e.kind || 'single', since = t => gameTime - (t == null ? -99 : t);
-        const why = e.noJump ? 'bus' : kind === 'bike' || kind === 'van' ? kind : gameTime >= 6 && kind === 'cut' ? 'cut' : gameTime < 6 ? 'early' : since(player.landAt) < 0.6 ? 'jump' : since(player.laneAt) < 0.55 ? 'lane' : kind === 'triple' ? 'triple' : kind === 'pair' ? 'pair' : 'car';
-        hit = { why, other: e.meshGroup, c: why === 'bus' || why === 'bike' || why === 'van' ? '' : colorWord(color) };
+        const why = e.noJump ? 'bus' : kind === 'bike' ? kind : gameTime >= 6 && kind === 'cut' ? 'cut' : gameTime < 6 ? 'early' : since(player.landAt) < 0.6 ? 'jump' : since(player.laneAt) < 0.55 ? 'lane' : kind === 'triple' ? 'triple' : kind === 'pair' ? 'pair' : 'car';
+        hit = { why, other: e.meshGroup, c: why === 'bus' || why === 'bike' ? '' : colorWord(color) };
         $('hud').classList.add('hidden'); hidePetBubble(); inAt = 0; k = 0;
     }
 
@@ -49,8 +49,7 @@ const Result = (function () {
             triple: ['차 세 대가 한꺼번에 막았어', '빈 길이 있었는데 아빠가 못 봤어'],
             jump: ['멋지게 뛰었는데 내려온 자리에 {c}가 있었어', '아빠가 {c} 위에 내렸어'],
             lane: ['옆길이 빨라 보였는데 {c}가 있었어', '비키자마자 {c}를 만났어'],
-            early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야'],
-            van: ['캠핑카가 줄지어 가고 있었어', '캠핑카들이 길을 안 비켜줬어']
+            early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야']
         },
         gaiden: {
             car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 박자를 놓쳤습니다'], pair: ['두 대가 길을 막아서 못 갔습니다'], triple: ['세 대가 한꺼번에 막아서 못 갔습니다'],
