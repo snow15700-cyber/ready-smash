@@ -30,7 +30,7 @@ const SHOTS = () => ({
   pang: { ...shot(0, 0, 1), ang: 0, push: 0.13, col: '#ffd48a', how: '빠르게', gauge: 0.95 },
   tok: { ...shot(0, 0, 0), ang: 0, push: 0.75, col: '#fff6e2', how: '천천히', gauge: 0.26 },
 });
-let S = null, pic = null;
+let S = null;
 
 function path(g, pts, col, w, a = 1) {
   g.globalAlpha = a; g.strokeStyle = col; g.lineCap = g.lineJoin = 'round';
@@ -72,7 +72,6 @@ const lenOf = (s) => WAIT + s.push + s.end * SLOW + REST;
 function scene(g, s, t) {
   const side = s.gauge == null, MX = side ? 1010 : 915, MY = 810, L = 150, a = (s.ang * Math.PI) / 180;
   const u = Math.max(0, Math.min(1, (t - WAIT) / s.push)), f = (t - WAIT - s.push) / SLOW, at = (k) => [MX + Math.sin(a) * L * k, MY - Math.cos(a) * L * k];
-  if (pic?.naturalWidth) g.drawImage(pic, 0, 0, W, H); else { g.fillStyle = '#35293f'; g.fillRect(0, 0, W, H); }
   if (f > 0) { const n = Math.min(f, s.end); path(g, Array.from({ length: 41 }, (_, i) => s.at((n * i) / 40)), s.col, 13, 0.9); }
   arrow(g, MX, MY, s.ang, L + 85, s.col, 13, 0.35 + 0.65 * u);
   if (s.gauge > 0.5 && u > 0 && f < 0.3) for (const k of [0, 0.35, 0.68]) if (k < u) { g.globalAlpha = 0.18 + k * 0.4; mouse(g, ...at(k), false, 1.05); g.globalAlpha = 1; } // 빠를 때 잔상
@@ -81,10 +80,12 @@ function scene(g, s, t) {
   else { gauge(g, MX + 100, MY + 30, 170, s.gauge * u, s.col); label(g, s.how, MX + 112, MY - 168, 44, s.col, SERIF); }
   ball(g, s.at(Math.max(0, f)));
 }
+// 사진은 CSS 배경(pingNews.css)이고 여기엔 움직이는 것만 (약한 노트북에서 가볍게)
 function fit(cv) {
-  const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio), w = Math.round(r.width * d), h = Math.round(r.height * d);
+  const r = cv.getBoundingClientRect(), d = Math.min(1.5, devicePixelRatio), w = Math.round(r.width * d), h = Math.round(r.height * d);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const g = cv.getContext('2d'), k = Math.max(w / W, h / H);
+  const g = cv.getContext('2d', { willReadFrequently: true }), k = Math.max(w / W, h / H);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
   g.setTransform(k, 0, 0, k, (w - W * k) / 2, h - H * k); return g;
 }
 
@@ -113,8 +114,10 @@ function build() {
     if (e.key === 'Escape') { e.preventDefault(); close(); }
   }, true);
 }
+let last = 0;
 function frame() {
   if (!isOpen()) return;
+  if (!still.matches) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); if (performance.now() - last < 30) return; last = performance.now(); } // 1초에 30장이면 충분
   let t = (performance.now() - t0) / 1000, k = pin;
   if (still.matches) { k ||= 'spin'; t = WAIT + S[k].push + S[k].end * SLOW * 0.7; } // 움직임 줄이기: 멈춘 그림
   else if (k) t %= lenOf(S[k]);
@@ -125,13 +128,12 @@ function frame() {
   }
   el.querySelectorAll('.pn-row').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   scene(fit(el.querySelector('canvas')), S[k], t);
-  if (!still.matches) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
 }
 export async function openPingNews() {
   if (isOpen()) return;
   if (!el) build();
   S ||= SHOTS();
-  if (!pic) { pic = new Image(); pic.src = '/pingnews/table.jpg'; pic.decode().then(() => { if (still.matches) frame(); }).catch(() => {}); }
+  import('../games/kimch/run.js').catch(() => {}); // [배우기]를 누르면 바로 시작하게 미리 받기
   pin = null; t0 = performance.now(); size();
   el.style.zIndex = document.body.classList.contains('home-on') ? 62 : 40; // 집·마을 화면 위
   el.classList.remove('hidden'); document.body.classList.add('news-cover'); // 떠 있는 동안 뒤 3D 쉬기
