@@ -22,11 +22,12 @@ export const WIN = { perfect: 0.040, good: 0.082, bad: 0.130, whiff: 0.5 };
 // 늦게 친 쪽은 더 좁게 (공이 몸을 지나간 뒤에 넘어가지 않게). bad를 넘기면 블록도 놓침
 export const WIN_LATE = { perfect: 0.040, good: 0.068, bad: 0.105 };
 // 랠리 단계 (사용자 확정): 화면에 보이는 랠리가 10·20·30회를 넘으면 한 단계씩 올라간다.
-// 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져(PERFECT·BAD 범위는 그대로) BAD → 찬스볼이 늘어난다.
+// 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져BAD → 찬스볼이 늘고, BAD 범위도 조금씩 좁아져 놓치기 쉬워진다 (PERFECT는 그대로).
 // 블록: 1단계부터 GOOD 범위 밖 블록 = 찬스볼, 2단계부터 모든 블록 = 찬스볼 (match.js computeShot)
 export const TIER_RALLY = [10, 20, 30]; // 12/12 사용자 확정 (예전 20·40·60)
 const GOOD_BY_TIER = [[0.082, 0.068], [0.070, 0.058], [0.058, 0.048], [0.048, 0.042]]; // [일찍, 늦게]
-const WINS = GOOD_BY_TIER.map(([e, l]) => [{ ...WIN, good: e }, { ...WIN_LATE, good: l }]);
+const BAD_BY_TIER = [[0.130, 0.105], [0.120, 0.095], [0.110, 0.085], [0.100, 0.080]]; // 12/29 사용자 확정: BAD도 조금씩 → 넘으면 헛스윙·놓침
+const WINS = GOOD_BY_TIER.map(([e, l], i) => [{ ...WIN, good: e, bad: BAD_BY_TIER[i][0] }, { ...WIN_LATE, good: l, bad: BAD_BY_TIER[i][1] }]);
 // 보이는 랠리 수 → 단계 (0~3)
 export const tierOf = (shown) => TIER_RALLY.filter((r) => shown >= r).length;
 // 지금까지 친 횟수(rally, 양쪽 합계) → 다음 타격의 단계. 혼자 하기(AI)는 단계 없음 (사용자 확정)
