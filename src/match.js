@@ -125,13 +125,12 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   } else if (hasSpin && (grade === 'perfect' || grade === 'good')) {
     kind = 'spin';
   }
-  // 🧪 실험실 블록: 잘 막을수록 받기 어려운 공. BAD면 랠리 단계·받은 공과 상관없이 늘 찬스볼(아웃 없음), 아직 찬스볼이 안 나오는 초반엔 느리고 높은 공
+  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD·BAD면 랠리 단계·받은 공과 상관없이 늘 찬스볼(아웃 없음), 아직 찬스볼이 안 나오는 초반엔 느리고 높은 공
   let pg = grade; // 공을 보낼 때 쓰는 등급
   if (L && !serve && grade === 'block') {
     const bq = blockGrade(dt, winFor(dt, tier));
-    kind = bq === 'bad' && rallyNow > CHANCE_RALLY ? 'chance' : null;
-    pg = bq === 'perfect' ? 'perfect' : kind ? 'bad' : 'block';
-    power = 0;
+    kind = bq !== 'perfect' && rallyNow > CHANCE_RALLY ? 'chance' : null;
+    pg = kind ? 'bad' : 'block';
   }
   if (feed === 'chance' || feed === 'smash') kind = serve ? kind : feed;
   const lb = L ? labShot(pg, kind === 'spin', power) : null;
