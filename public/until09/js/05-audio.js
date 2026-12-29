@@ -10,8 +10,9 @@
 // - 파일 하나 방식: 음악 데이터가 파일 '맨 뒤'에 들어 있음 → 화면은 먼저 뜨고 음악은 뒤이어 받아짐
 // - 폴더 방식: 같은 폴더의 audio/*.mp3
 const AUDIO_KEYS = ['morning', 'evening', 'night', 'gacha', 'lobby'];
-// 세 길은 앞부분을 더 반복해 60초(9시 정각)에 터지게 늘린 곡 (scripts/cm-music.py). 원래 파일은 역사관의 옛 09시가 써서 남겨 둠
-const AUDIO_FILE = { morning: 'morning-long', evening: 'evening-long', night: 'night-long' };
+// 세 길의 곡 = 원래 곡. 앞부분을 늘려 60초(9시 정각)에 터지게 한 것(scripts/cm-music.py)은 사용자 '별로'라 끔 — 들어 보기 = 주소에 ?long=1 (새 곡이 오면 이 칸으로)
+const LONG_SONG = /[?&]long=1/.test(location.search);
+const AUDIO_FILE = LONG_SONG ? { morning: 'morning-long', evening: 'evening-long', night: 'night-long' } : {};
 const EMBEDDED_AUDIO = !!window.AUDIO_EMBEDDED;
 window.__audReady = window.__audReady || {};
 const trackUrl = {};
@@ -53,7 +54,7 @@ const SILENT_SRC = (() => {
    - 카운트다운 "뚜": 오실레이터로 합성 (음원 파일 없음) */
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOS 17+: 무음 스위치 무시
 
-const VOLUME = { lobby: 0.9, morning: 0.6, evening: 0.6, night: 0.6 };
+const VOLUME = { lobby: 0.9, morning: LONG_SONG ? 0.6 : 0.55, evening: LONG_SONG ? 0.6 : 0.55, night: LONG_SONG ? 0.6 : 0.55 };
 const FADE_OUT = 0.5, FADE_IN = 0.8;
 const musicEl = new Audio();
 musicEl.loop = true; musicEl.preload = 'auto'; musicEl.setAttribute('playsinline', '');
@@ -163,9 +164,14 @@ function playMusic(key, fadeSec = FADE_IN, at = 0, sound = 'open') {
     rampMusic(musicVol(key), fadeSec);
 }
 /* ---------- 코스 음악 끊김 없이 반복 ----------
-   60초에 터진 뒤의 구간만 되풀이: end에 닿으면 똑같은 소리가 나는 start로 돌아감 (숫자 = scripts/cm-music.py가 알려 준 자리).
+   원래 곡: 끝에 페이드아웃·무음(2~5초)이 있어서 음악이 실제로 끝나는 end에서 바로 start로.
+   늘린 곡: 60초에 터진 뒤의 구간만 되풀이 (숫자 = scripts/cm-music.py가 알려 준 자리).
    넘어갈 때 0.1초만 살짝 줄였다 키워 튀는 소리를 감춤. */
-const MUSIC_LOOP = {
+const MUSIC_LOOP = !LONG_SONG ? {
+    morning: { start: 0,   end: 65.2 },   // 65.4초부터 2.7초 무음
+    evening: { start: 0.2, end: 56.0 },   // 55.5초부터 페이드아웃 + 1.8초 무음
+    night:   { start: 0,   end: 62.4 }    // 63.2초부터 2.3초 무음
+} : {
     morning: { start: 61.762, end: 132.603 },
     evening: { start: 62.298, end: 129.486 },
     night:   { start: 62.493, end: 118.475 }

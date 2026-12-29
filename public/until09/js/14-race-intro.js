@@ -78,10 +78,10 @@ function hideRaceNotices() {
 function showEndlessBanner(lateSec) {
     if (!lateSec) {
         playHorn();
-        // 네온 출근길만: 뱃고동이 잘 들리게 음악을 잠깐 절반으로. 나머지 길은 이때 곡이 터지므로 줄이지 않음
+        // 뱃고동이 잘 들리게 음악을 잠깐 절반으로. 늘린 곡(?long=1)은 이때 터지므로 줄이지 않음
         const mk = currentMusic;
         if (mk && !AUDIO_FILE[mk]) { rampMusic(musicVol(mk) * 0.5, 0.08); setTimeout(() => { if (currentMusic === mk && !musicEl.paused) rampMusic(musicVol(mk), 0.4); }, 1200); }
-        setMusicRate(1);
+        setMusicRate(AUDIO_FILE[mk] ? 1 : 1.1);   // 원래 곡은 9시부터 1.1배 (네온은 21-gaiden.js가 막음)
         if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
     }
     LateFx.show(lateSec);

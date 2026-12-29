@@ -24,7 +24,7 @@ const LiveRank = (function () {
     return { load, text, mine: k => T[k] && T[k].me ? `이번 주 ${T[k].me}위` : '' };
 })();
 
-/* ---- ❄️ 마지막 퇴근길: 길 목록 맨 끝의 이야기 (12/29 사용자: 일단 넣고, 공개 배포 전에 뺌) ----
+/* ---- ❄️ 마지막 퇴근길: 길 목록 맨 끝의 이야기 (12/30 사용자: main에도 넣음, 나중에 공개 배포할 때 뺌) ----
    끄기 = STORY_IN_LIST를 false로 → 전처럼 광장에서 열었을 때 설정 창에만. selectedTheme은 그대로 두고 따로 셈 (기록·순위·음악 표에 없는 길)
    뒤 배경 = 실제 게임 화면을 찍은 반복 영상(scripts/lastride-preview.cjs). 영상이 덮는 동안 3D는 쉼 */
 const STORY_IN_LIST = true;
