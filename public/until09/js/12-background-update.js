@@ -205,7 +205,8 @@ function update(realDt) {
                 document.getElementById('shieldIcon').classList.add('hidden');
 
                 // 적 제거 + 별도 무적 타이머 (점프 상태는 건드리지 않음)
-                removeCar(e.meshGroup); enemies.splice(i, 1);
+                if (Wreck.on) Wreck.shield(e); else removeCar(e.meshGroup);   // 새 연출은 날려 보낸 뒤 스스로 지움
+                enemies.splice(i, 1);
                 player.invincibleTimer = SHIELD_INVINCIBLE;
                 updateScreenFx();
                 Drive.say('보험', '한 번은 처리해 드렸습니다');
