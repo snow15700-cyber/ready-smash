@@ -131,12 +131,14 @@ export const hud = {
     el.textContent = text;
     el.className = 'show';
   },
-  judge(grade, text) {
+  // tip: 🧪 실험실에서만 — 아래 작은 글자. ''라도 주면 상대 얼굴 위쪽 자리에 뜬다
+  judge(grade, text, tip) {
     const el = $('judge');
     el.className = '';
     void el.offsetWidth; // 애니메이션 다시 시작
     el.textContent = text || GRADE_TEXT[grade];
-    el.className = `show ${grade}`;
+    if (tip) el.append(Object.assign(document.createElement('small'), { textContent: tip }));
+    el.className = `show ${grade}${tip != null ? ' lab' : ''}`;
   },
   toast(text, ms = 1800) {
     const el = $('toast');
