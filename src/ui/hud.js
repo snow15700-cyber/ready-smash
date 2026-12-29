@@ -10,7 +10,7 @@ import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, QUIET_M, esc, game } from './state.js';
 import { countUp } from '../util.js';
 
-const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
+const GRADE_TEXT = { fast: 'FAST!', perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
 let toastTimer = 0;
 
 let lastScore = null; // 점수가 바뀌면 관중 함성
@@ -123,7 +123,7 @@ export const hud = {
       sub.remove();
     }
   },
-  hint(text) { $('hint').textContent = QUIET_M ? text.replace('클릭해서', '눌러서').replace('마우스를 누른 채로', '손가락을 댄 채') : text; }, // 📱 손가락 말로
+  hint(text) { $('hint').textContent = QUIET_M ? String(text || '').replace('클릭해서', '눌러서') : (text || ''); }, // 📱 손가락 말로
   turn(text) {
     const el = $('turn');
     el.className = '';

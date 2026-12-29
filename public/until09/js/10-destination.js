@@ -92,7 +92,7 @@ function initGame(opts = {}) {
     Road.start(R && R.seed != null ? R.seed : Road.newSeed()); Trail.start(); Ghost.start(R);   // 도전 중이면 친구와 같은 길 + 유령 차 (10a-ghost.js)
 
     clearFx(); crash = null;
-    prewarmFx();
+    readyTraffic(); prewarmFx();
     camera.clearViewOffset(); camera.aspect = container.clientWidth / container.clientHeight;
     camera.fov = BASE_FOV; camera.updateProjectionMatrix();
     resetRaceClock();
@@ -226,35 +226,7 @@ function updateJumpUI() {
     document.getElementById('jumpBtn').classList.toggle('none', player.jumpsLeft < 1);
 }
 
-// ---- 무한모드 3대 패턴 ----
-// 빈 차선 1개를 남기고 3대가 '조금씩 시간차'를 두고 옴. 충돌 판정은 우리 차 앞부분만이라
-// 앞차가 지나간 직후 그 차선으로 비집고 들어가는 식으로 피할 수 있음 (극악 컨트롤)
-const TRIPLE_GAP_MIN = 0.2, TRIPLE_GAP_MAX = 0.28;   // 차와 차 사이 시간차(초)
-// 무작위는 모두 Road.rnd(길 번호), 시각은 at(길 시계) → 같은 번호면 어느 기기에서나 같은 차 (10a-ghost.js)
-function addRoadCar(lane, z0, speed, kind, at) {
-    const t = Road.pick(BASE_CARS), c = createEnemyCar(t.model, Math.floor(Road.rnd() * 0xffffff));
-    const e = { meshGroup: c.mesh, width: c.width, length: c.length, speed, passed: false, kind, z0, at };
-    c.mesh.position.set(laneCenters[lane], 0, z0);   // 바로 뒤 update()가 at 뒤로 온 만큼 옮김
-    scene.add(c.mesh); enemies.push(e);
-}
-function spawnTriple(at) {
-    const gapLane = Math.floor(Road.rnd() * NUM_LANES);
-    const lanes = Road.shuffle([0, 1, 2, 3].filter(l => l !== gapLane));   // 오는 순서도 랜덤
-    const gapT = TRIPLE_GAP_MIN + Road.rnd() * (TRIPLE_GAP_MAX - TRIPLE_GAP_MIN);
-    const step = gapT * Road.speed(at);   // 세 대 모두 같은 속도(speed 0)로 와서 오는 동안 시간차가 그대로 유지됨
-    lanes.forEach((l, i) => addRoadCar(l, -200 - i * step, 0, 'triple', at));
-    return 2 * gapT + 0.4;   // 패턴이 다 지나갈 때까지 다음 차를 쉬어서 빈 차선이 막히지 않게
-}
-// at초에 나올 무리 하나 → 다음 무리까지 몇 초
-function spawnAt(at) {
-    // 60초 이후: 3대 패턴 + 2대 동시 출현이 점점 잦아짐
-    const over = at - 60;
-    if (over >= 0 && Road.rnd() < Math.min(0.3, 0.12 + over * 0.004)) return spawnTriple(at);
-    const n = Road.rnd() < (over >= 0 ? Math.min(0.6, 0.45 + over * 0.003) : 0.3) ? 2 : 1, lanes = Road.shuffle([0, 1, 2, 3]);
-    for (let i = 0; i < n; i++) addRoadCar(lanes[i], -200 - Road.rnd() * 50, Road.rnd() * 30 - 15, n === 2 ? 'pair' : 'single', at);
-    return Math.max(0.3, 1.2 - at / 60) / tConfig.spawnRate;   // 난이도에 따른 생성 간격 감소
-}
-function spawnEnemies() { while (Road.next <= Road.t) Road.next += spawnAt(Road.next); }
+// 차가 나오는 규칙 = 10b-traffic.js
 
 // 프레임이 끊겨 한 번에 많이 움직였을 때도 충돌을 놓치지 않도록, 직전 위치~현재 위치 사이를 함께 검사
 function sweptCollision(p, e, prevZ) {

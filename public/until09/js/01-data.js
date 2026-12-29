@@ -16,9 +16,9 @@ const BASE_CARS = CAR_DB.filter(c => !c.seasonal);   // 원래 5대 (차고·적
 const CAR_PRICE = { suv: 300, light: 350, drift: 400, time: 500 };   // 탁구 코인 정가 (12/29 사용자 확정, 서버 180 · src/games/commute/rules.js CM_CAR_PRICE와 같게)
 
 const THEME_DB = {
-    morning: { name: '출근길', sky: 0xb9c3cc, fogNear: 35, fogFar: 230, light: 0xf2f0ea, speedMult: 1.0, scoreMult: 1.0, spawnRate: 1.0, windowGlow: 0.0, sun: false },
-    evening: { name: '퇴근길', sky: 0xf2a65a, fogNear: 35, fogFar: 230, light: 0xffa850, speedMult: 1.2, scoreMult: 1.2, spawnRate: 1.4, windowGlow: 0.9, sun: true },
-    night:   { name: '여행길', sky: 0xa8dcff, fogNear: 90, fogFar: 420, light: 0xfff4d6, speedMult: 1.7, scoreMult: 1.4, spawnRate: 2.6, nature: true }
+    morning: { name: '출근길', sky: 0xb9c3cc, fogNear: 35, fogFar: 230, light: 0xf2f0ea, speedMult: 0.8, scoreMult: 1.0, windowGlow: 0.0, sun: false },
+    evening: { name: '퇴근길', sky: 0xf2a65a, fogNear: 35, fogFar: 230, light: 0xffa850, speedMult: 1.2, scoreMult: 1.2, windowGlow: 0.9, sun: true },
+    night:   { name: '여행길', sky: 0xa8dcff, fogNear: 90, fogFar: 420, light: 0xfff4d6, speedMult: 1.7, scoreMult: 1.4, nature: true }
 };
 
 const QUOTES = {

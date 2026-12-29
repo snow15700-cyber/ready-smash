@@ -2497,7 +2497,7 @@ async function sqlCheck() {
     must(S(t, run).status === 'none', '179: 안 끝난 판이 도전장이 돼요');
     psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '40 seconds' where id = '${run}';`); json(`public.pingpong_commute_finish(${t}, '${run}', 33.3, '{}'::jsonb)`);
     must(S(`'${B.token}'`, run).status === 'none' && S('null', run).status === 'none', '179: 남의 판을 보낼 수 있어요');
-    must(['', '2X1', '1R2', '1R2sX1;', '1' + 'R1'.repeat(6001) + 'X1'].every((x) => S(t, run, x).status === 'bad') && S(t, run, '1X1', -1).status === 'bad', '179: 이상한 자취가 통과했어요');
+    must(['', '0X1', '1R2', '1R2sX1;', '1' + 'R1'.repeat(6001) + 'X1'].every((x) => S(t, run, x).status === 'bad') && S(t, run, '1X1', -1).status === 'bad', '179: 이상한 자취가 통과했어요');
     const c = S(t, run), g = get(c.code); must(c.status === 'ok' && /^[0-9A-Za-z]{10}$/.test(c.code) && S(t, run).code === c.code, '179: 저장 실패 ' + JSON.stringify(c));
     must(g.name === '유령점검' && g.course === 'evening' && g.car === 'roadster' && g.secs === 33.3 && g.seed === 7 && g.trail === '1R2sJ3fD2sX5k' && !('player_id' in g), '179: 열기 ' + JSON.stringify(g));
     must(get('없는번호').status === 'none' && json('public.pingpong_commute_ghost_get(null)').status === 'none', '179: 없는 번호');
@@ -2542,10 +2542,10 @@ async function sqlCheck() {
     must(!bad.length && G.filter((r) => r.secs >= 60).length >= 8, '181: 제대로 달린 판이 보류돼요 ' + JSON.stringify(bad));
     const L = G.filter((r) => r.secs >= 60), ghost = doubt(L.map((r) => ({ ...r, seed: r.seed - 1 }))).filter((w) => w !== 'hits').length;
     must(ghost === 0, `181: 다른 길 번호로 바꿔도 ${ghost}/${L.length}판이 통과돼요`);
-    const r0 = L.find((r) => r.car === 'roadster'), fake = (o) => doubt([{ ...r0, ...o }])[0], wig = (n) => '1' + 'R64L64'.repeat(n) + 'X64';
-    const F = [[{ secs: 500 }, 'time'], [{ trail: '1X1jk' }, 'time'], [{ trail: '1Xk00', secs: 100 }, 'still'], [{ trail: wig(23), secs: 99 }, 'hits'], [{ trail: '1LLX5' }, 'bad_trail'], [{ trail: '1L1L1L1X5' }, 'bad_trail'], [{ seed: 'x' }, 'bad_trail'],
-      [{ trail: '1J5Dk0X5', secs: 1 }, 'skill'], [{ trail: '1S5X5', secs: 1 }, 'skill'], [{ car: 'time', trail: '1J5D5X5', secs: 1 }, 'skill'], [{ trail: null, secs: 179.9 }, null], [{ trail: null, secs: 180 }, 'no_trail'],
-      [{ trail: null, secs: 900, course: 'gaiden' }, null], [{ trail: '2L5Q9X5', secs: 900 }, null], [{ course: 'gaiden', secs: 600, trail: '1' + 'R64L64'.repeat(150) + 'X64' }, null]];
+    const r0 = L.find((r) => r.car === 'roadster'), fake = (o) => doubt([{ ...r0, ...o }])[0], wig = (n) => '2' + 'R64L64'.repeat(n) + 'X64';
+    const F = [[{ secs: 500 }, 'time'], [{ trail: '2X1jk' }, 'time'], [{ trail: '2Xk00', secs: 100 }, 'still'], [{ trail: wig(23), secs: 99 }, 'hits'], [{ trail: '2LLX5' }, 'bad_trail'], [{ trail: '2L1L1L1X5' }, 'bad_trail'], [{ seed: 'x' }, 'bad_trail'],
+      [{ trail: '2J5Dk0X5', secs: 1 }, 'skill'], [{ trail: '2S5X5', secs: 1 }, 'skill'], [{ car: 'time', trail: '2J5D5X5', secs: 1 }, 'skill'], [{ trail: null, secs: 179.9 }, null], [{ trail: null, secs: 180 }, 'no_trail'],
+      [{ trail: null, secs: 900, course: 'gaiden' }, null], [{ trail: '3L5Q9X5', secs: 900 }, null], [{ course: 'gaiden', secs: 600, trail: '2' + 'R64L64'.repeat(150) + 'X64' }, null]];
     const miss = F.map(([o, w]) => [o, fake(o), w]).filter((x) => x[1] !== x[2]); must(!miss.length, '181: 꾸민 자취가 안 걸려요 ' + JSON.stringify([r0.secs, miss]).slice(0, 700));
     const A = json(`public.pingpong_signup('보류점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`;
     psql(DB, `insert into public.pingpong_admins (name, pass_hash) values ('보류관리', extensions.crypt('held-admin-pass-1', extensions.gen_salt('bf', 4))) on conflict do nothing;`);
@@ -2563,9 +2563,9 @@ async function sqlCheck() {
     const drop = (secs) => json(`public.pingpong_admin_commute_drop(${adm}, ${id}, 'morning', ${secs}, '점검')`), d = drop(900), me = json(`public.pingpong_commute_me(${t})`).save;
     must(d.status === 'ok' && d.left === r0.secs && board() === r0.secs && board(false) === r0.secs && me.eb.morning === r0.secs && drop(900).status === 'already', '181: 올라간 기록 지우기 ' + JSON.stringify([d, me]));
     run(20.5); drop(r0.secs); const m2 = json(`public.pingpong_commute_me(${t})`).save; must(board() === 20.5 && board(false) === 20.5 && m2.best.morning === 20.5 && !m2.eb.morning, '181: 60초 넘은 기록을 지우면 남은 기록이 ' + JSON.stringify(m2)); drop(1); must(board() === null && board(false) === null, '181: 다 지웠는데 남아요');
-    must(json(`public.pingpong_admin_commute_strict(${adm}, true, '점검')`).status === 'ok' && run(61).status === 'held' && fake({ trail: '2L5X5', secs: 60 }) === 'new_ver' && fake({ trail: null, secs: 60, course: 'gaiden' }) === 'no_trail' && run(59).status === 'ok' && json(`public.pingpong_admin_commute_strict(${adm}, false, '점검')`).status === 'ok' && run(61).status === 'ok', '181: 엄격 스위치');
+    must(json(`public.pingpong_admin_commute_strict(${adm}, true, '점검')`).status === 'ok' && run(61).status === 'held' && fake({ trail: '3L5X5', secs: 60 }) === 'new_ver' && fake({ trail: null, secs: 60, course: 'gaiden' }) === 'no_trail' && run(59).status === 'ok' && json(`public.pingpong_admin_commute_strict(${adm}, false, '점검')`).status === 'ok' && run(61).status === 'ok', '181: 엄격 스위치');
     const gs = (sec, seed, trail) => { const r = json(`public.pingpong_commute_guest_start('morning', 'endless')`).run; psql(DB, `update public.pingpong_commute_guest_runs set started_at = now() - interval '900 seconds' where id = '${r}';`); json(`public.pingpong_commute_guest_finish('${r}', ${sec}, ${seed}, ${trail})`); const u = json(`public.pingpong_signup('손님${Math.floor(sec)}', '1234')`), o = json(`public.pingpong_commute_guest_claim('${u.token}', '${r}')`); psql(DB, `delete from public.pingpong_players where id = '${u.player.id}';`); return o.status; };
-    must(gs(r0.secs, r0.seed, `'${r0.trail}'`) === 'ok' && gs(800, 5, "'1X9'") === 'held' && gs(12, 'null', 'null') === 'ok', '181: 손님 판 확인');
+    must(gs(r0.secs, r0.seed, `'${r0.trail}'`) === 'ok' && gs(800, 5, "'2X9'") === 'held' && gs(12, 'null', 'null') === 'ok', '181: 손님 판 확인');
     for (const x of ['select 1 from public.pingpong_commute_held', `select public.pingpong__cm_award(${id}, gen_random_uuid(), 9, '{}', now())`, "select public.pingpong__cm_doubt('morning', 'suv', 9, '{}')"]) { let yes = false; try { q(x + ';'); yes = true; } catch { /* 막힘 */ } must(!yes, '181: 브라우저가 직접 돼요: ' + x); }
     psql(DB, `delete from public.pingpong_players where id = ${id}; delete from public.pingpong_admins where name = '보류관리';`); must(psql(DB, 'select count(*) from public.pingpong_commute_held;').trim() === '0', '181: 계정을 지웠는데 보류가 남아요');
   }

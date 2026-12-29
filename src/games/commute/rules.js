@@ -11,8 +11,8 @@ export const CM_CARS = [...CM_BASE_CARS, 'sleigh'];                          // 
 export function cmDoubt(course, secs, stat) {
   const tr = stat?.trail;
   if (!tr) return course !== 'gaiden' && secs >= 180 ? 'no_trail' : null;
-  if (/^[2-9a-z][A-Z]/.test(tr)) return null;
-  if (!/^1(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(tr)) return 'bad_trail';
+  if (/^[013-9a-z][A-Z]/.test(tr)) return null;
+  if (!/^2(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(tr)) return 'bad_trail';
   return secs > tr.slice(1).match(/[A-Z][0-9a-z]+/g).reduce((t, m) => t + parseInt(m.slice(1), 36), 0) / 100 + 8 + secs * 0.05 ? 'time' : null;
 }
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만

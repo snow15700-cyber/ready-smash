@@ -1561,7 +1561,7 @@ function localServerCore(fn, a) {
     if (fn === 'pingpong_commute_ghost_get') {
       const g = G[a.p_code];
       if (g) { g.used = now; out = { status: 'ok', name: g.name, course: g.course, car: g.car, secs: g.secs, seed: g.seed, trail: g.trail }; } else out = { status: 'none' };
-    } else if (!a.p_run || !(a.p_seed >= 0) || !/^1(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(a.p_trail || '') || a.p_trail.length > 12000) out = { status: 'bad' };
+    } else if (!a.p_run || !(a.p_seed >= 0) || !/^[1-9a-z](?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(a.p_trail || '') || a.p_trail.length > 12000) out = { status: 'bad' };
     else {
       let r = p && db.cmRuns?.[a.p_run], who = null, name;
       if (r && r.pid === p.id && r.fin) { who = p.id; name = p.nick; }

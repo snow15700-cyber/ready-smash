@@ -18,8 +18,8 @@ const Result = (function () {
     }
     function crashed(e, color) {
         const kind = e.kind || 'single', since = t => gameTime - (t == null ? -99 : t);
-        const why = e.noJump ? 'bus' : kind === 'bike' ? 'bike' : gameTime < 6 ? 'early' : since(player.landAt) < 0.6 ? 'jump' : since(player.laneAt) < 0.55 ? 'lane' : kind === 'triple' ? 'triple' : kind === 'pair' ? 'pair' : 'car';
-        hit = { why, other: e.meshGroup, c: why === 'bus' || why === 'bike' ? '' : colorWord(color) };
+        const why = e.noJump ? 'bus' : kind === 'bike' || kind === 'van' ? kind : gameTime >= 6 && kind === 'cut' ? 'cut' : gameTime < 6 ? 'early' : since(player.landAt) < 0.6 ? 'jump' : since(player.laneAt) < 0.55 ? 'lane' : kind === 'triple' ? 'triple' : kind === 'pair' ? 'pair' : 'car';
+        hit = { why, other: e.meshGroup, c: why === 'bus' || why === 'bike' || why === 'van' ? '' : colorWord(color) };
         $('hud').classList.add('hidden'); hidePetBubble(); inAt = 0; k = 0;
     }
 
@@ -31,7 +31,8 @@ const Result = (function () {
             triple: ['세 대가 한꺼번에 막아서 못 갔습니다', '빈 차선이 하나 있었는데 못 봤습니다'],
             jump: ['잘 뛰어넘었는데 내려온 자리에 {c}가 있었습니다', '점프는 좋았는데 {c} 위에 내렸습니다'],
             lane: ['옆 차선이 빨라 보였는데 {c}가 있었습니다', '차선을 바꾸자마자 {c}를 만났습니다'],
-            early: ['출발하자마자 {c}를 만났습니다', '아직 집 앞입니다']
+            early: ['출발하자마자 {c}를 만났습니다', '아직 집 앞입니다'],
+            bus: ['버스가 앞을 막고 있었습니다', '버스는 뛰어넘을 수가 없었습니다']
         },
         evening: {
             car: ['{c}가 안 비켜줘서 늦어', '{c}가 내 앞에서 꾸물거렸어', '가고 있었는데 {c}가 막았어'],
@@ -39,7 +40,8 @@ const Result = (function () {
             triple: ['세 대가 한꺼번에 막았어', '빈 차선이 있었는데 못 봤어'],
             jump: ['뛰어넘었는데 내려온 자리에 {c}가 있었어', '점프는 잘했는데 {c} 위에 내렸어'],
             lane: ['옆 차선이 빨라 보여서 갔는데 {c}가 있었어', '차선 바꾸자마자 {c}를 만났어'],
-            early: ['회사 앞에서 {c}를 만났어', '아직 회사 앞이야']
+            early: ['회사 앞에서 {c}를 만났어', '아직 회사 앞이야'],
+            cut: ['{c}가 갑자기 끼어들었어', '{c}가 깜빡이 켜고 바로 들어왔어']
         },
         night: {
             car: ['{c}가 안 비켜줘서 못 갔어', '아빠 앞에 {c}가 있었어', '{c}가 너무 천천히 갔어'],
@@ -47,7 +49,8 @@ const Result = (function () {
             triple: ['차 세 대가 한꺼번에 막았어', '빈 길이 있었는데 아빠가 못 봤어'],
             jump: ['멋지게 뛰었는데 내려온 자리에 {c}가 있었어', '아빠가 {c} 위에 내렸어'],
             lane: ['옆길이 빨라 보였는데 {c}가 있었어', '비키자마자 {c}를 만났어'],
-            early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야']
+            early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야'],
+            van: ['캠핑카가 줄지어 가고 있었어', '캠핑카들이 길을 안 비켜줬어']
         },
         gaiden: {
             car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 박자를 놓쳤습니다'], pair: ['두 대가 길을 막아서 못 갔습니다'], triple: ['세 대가 한꺼번에 막아서 못 갔습니다'],

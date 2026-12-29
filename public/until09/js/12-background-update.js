@@ -187,6 +187,7 @@ function update(realDt) {
         let e = enemies[i];
         const prevZ = e.meshGroup.position.z;
         e.meshGroup.position.z = e.at != null ? Road.z(e) : prevZ + (roadSpeed - e.speed) * dt;
+        if (e.cut) steerRoadCar(e);   // 끼어드는 차 (10b-traffic.js)
 
         if (e.meshGroup.position.z > 20) {
             if (RS) RS.ov++;   // 추월한 차
