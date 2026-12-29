@@ -72,7 +72,7 @@ export const hud = {
     if (!game) return;
     const isHot = st.rally >= 6; // 랠리 6회부터 몰입 연출과 함께 🔥
     const hot = isHot ? ' hot' : '';
-    const lv = game.mode === 'ai' ? 0 : tierOf(st.rally); // 랠리 단계 10·20·30회 (판정이 빡빡해짐, 혼자 하기는 없음)
+    const lv = tierOf(st.rally); // 랠리 단계 10·20·30회 (판정이 빡빡해짐)
     const fire = isHot ? ic('flame').repeat(Math.max(1, lv)) + ' ' : '';
     const box = $('stats');
     let card = box.querySelector('.st-rally');

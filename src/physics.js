@@ -30,8 +30,8 @@ const BAD_BY_TIER = [[0.130, 0.105], [0.120, 0.095], [0.110, 0.085], [0.100, 0.0
 const WINS = GOOD_BY_TIER.map(([e, l], i) => [{ ...WIN, good: e, bad: BAD_BY_TIER[i][0] }, { ...WIN_LATE, good: l, bad: BAD_BY_TIER[i][1] }]);
 // 보이는 랠리 수 → 단계 (0~3)
 export const tierOf = (shown) => TIER_RALLY.filter((r) => shown >= r).length;
-// 지금까지 친 횟수(rally, 양쪽 합계) → 다음 타격의 단계. 혼자 하기(AI)는 단계 없음 (사용자 확정)
-export const rallyTier = (mode, rally) => (mode === 'ai' ? 0 : tierOf(rally));
+// 지금까지 친 횟수(rally, 양쪽 합계) → 다음 타격의 단계. 혼자 하기(AI)는 화면에 보이는 수(내가 친 횟수)로 센다 (12/29 사용자: 혼자 하기에도 적용)
+export const rallyTier = (mode, rally) => tierOf(mode === 'ai' ? Math.ceil(rally / 2) : rally);
 // dt(클릭 - 이상적인 시각)가 늦었으면 늦은 쪽 범위
 export const winFor = (dt, tier = 0) => WINS[tier][dt > 0 ? 1 : 0];
 
