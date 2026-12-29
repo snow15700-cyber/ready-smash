@@ -1774,6 +1774,13 @@ function localServerCore(fn, a) {
         food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
         day_coins: used + give, day_max: null, capped: false, npc: npcRally(p, hits), player: pj(p) };
     }
+  } else if (fn === 'pingpong_kimch_rally') { // 185 챌린지 랠리 → 김제빵 부탁 (코인·기록 없음)
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const hits = Math.min(Math.max(a.p_hits | 0, 0), p.aiAt ? Math.floor((now - p.aiAt) / 1200) + 1 : 0, 9999);
+      p.aiAt = now; out = { status: 'ok', npc: hits > 0 ? npcRally(p, hits) : null };
+    }
   } else if (fn === 'pingpong_kimch') { // 183 🍞 김제빵을 이겨라 — SQL과 같은 규칙
     const p = me(), n = a.p_n, act = a.p_act;
     if (!p) out = { status: 'no_session' };

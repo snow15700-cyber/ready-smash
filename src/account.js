@@ -362,12 +362,13 @@ export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
+const takeNpcRally = (r) => { if (r.npc && account.npc?.[r.npc.id]) Object.assign(account.npc[r.npc.id], { n: r.npc.n, goal: r.npc.goal }); }; // 🧭 김제빵 부탁 진행 (159)
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
   const r = await call('pingpong_ai_rally', { p_token: token(), p_hits: hits });
   if (r.status !== 'ok') return 0;
   account.player = { ...EMPTY_STATS, ...r.player };
-  if (r.npc && account.npc?.[r.npc.id]) Object.assign(account.npc[r.npc.id], { n: r.npc.n, goal: r.npc.goal }); // 🧭 김제빵 부탁 진행 (159)
+  takeNpcRally(r);
   return r.coins || 0;
 }
 
@@ -376,6 +377,13 @@ export async function kimchCall(act, n) {
   const r = await call('pingpong_kimch', { p_token: token(), p_act: act, p_n: n });
   if (r.status === 'ok' && r.player) account.player = { ...EMPTY_STATS, ...r.player };
   return r;
+}
+
+// 챌린지 랠리도 김제빵의 부탁에 셈 (185): 내가 친 횟수. 코인·최고 기록은 없음
+export async function kimchRally(hits) {
+  if (!account.loggedIn || hits < 1) return;
+  const r = await call('pingpong_kimch_rally', { p_token: token(), p_hits: hits });
+  if (r.status === 'ok') takeNpcRally(r);
 }
 
 /* ───────── 📢 공지 + 🚨 상점 닫힘 (supabase/96_notice_shop_switch.sql) ───────── */
