@@ -48,8 +48,8 @@ export function saveLab() {
 }
 export function resetLab() { Object.assign(lab, FLAGS, LAB_DEF, { feed: null }); saveLab(); speeds = {}; saveSpeeds(); }
 
-// 🏓 1대1: 방장이 LAB_ENV면 새 규칙으로 열고 'go'에 실어 알린다(room.js) → 두 화면이 늘 같은 규칙. 조절판 값은 안 쓰고 정해진 값(LAB_FIX)만
-export const roomLab = (mode) => LAB_ENV && mode === '1v1';
+// 🏓 1대1·2대2: 방장이 LAB_ENV면 새 규칙으로 열고 'go'에 실어 알린다(room.js) → 두 화면이 늘 같은 규칙. 조절판 값은 안 쓰고 정해진 값(LAB_FIX)만
+export const roomLab = (mode) => LAB_ENV && (mode === '1v1' || mode === '2v2');
 export const LAB_FIX = { ...FLAGS, on: true, ...LAB_DEF, feed: null };
 export const labCfg = (mode) => (mode === 'ai' ? lab : LAB_FIX);
 export const labOn = (mode) => LAB_ENV && mode === 'ai' && lab.on;

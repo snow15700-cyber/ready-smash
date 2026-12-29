@@ -31,7 +31,9 @@ export function labCamX(g, me, dt, now) {
     g.camHold = true;
   } else {
     // 치고 나서: 캐릭터가 카메라 자리까지 돌아올 때까지 기다렸다가 다시 따라간다 (밖으로 한 번 더 쏠리지 않게)
-    if (g.camHold && x * g.camX > 0 && Math.abs(x) > Math.abs(g.camX)) return g.camX;
+    // 돌아올 자리: 1대1은 가운데, 2대2에서 팀원 차례면 옆으로 물러난 자리
+    const rest = g.mode === '2v2' && g.activeSlot(me) !== g.mySlot ? (g.mySlot === 0 ? -0.55 : 0.55) * (me === 0 ? 1 : -1) : 0;
+    if (g.camHold && (x - rest) * (g.camX - rest) > 0 && Math.abs(x - rest) > Math.abs(g.camX - rest)) return g.camX;
     g.camHold = false;
     g.camX += (x - g.camX) * (1 - Math.exp(-dt * 14));
   }
