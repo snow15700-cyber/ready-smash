@@ -553,7 +553,6 @@ function thump(dur, fFrom, fTo, vol) {
 // ---------- 충돌: 판을 멈추고 연출(12c-wreck.js)로 넘김 ----------
 let crash = null;
 function startCrash(e) {
-    setTimeout(() => petSay('crash', true), 350);
     gameState = 'CRASH'; Trail.add('X');
     setTone('crash', 0.35); if (currentMusic) rampMusic(musicVol(currentMusic), 0.35);   // 음악이 먹먹해짐 → 다시 출발하면 트임
     if (RS) RS.hit = (e.kind || 'single') + (player.timeScale < 1 ? '_slow' : '');   // 부딪힌 차 (관리자 통계)

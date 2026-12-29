@@ -115,7 +115,7 @@ const Result = (function () {
         const ex = (E[h.why] || E.car).filter(s => !last || s !== last.ex), exRaw = pick(ex.length ? ex : E[h.why] || E.car);
         all[c] = { why: h.why, c: h.c, n, day: day(0), said: raw, ex: exRaw }; saveData();
         const lr = LiveRank.text(c, R.secs), rank = lr && `이번 주 ${lr}`;
-        return { name: CHAR_INFO[c].name, nags: Drive.nags(), me: [fill(exRaw, o), SCORE[c](R.secs.toFixed(1), rank)], reply: fill(raw, o) };
+        return { name: CHAR_INFO[c].name, nags: Drive.nags(), me: [fill(exRaw, o), SCORE[c](R.secs.toFixed(1), rank)], reply: fill(raw, o), pet: petAfter(h.why === 'left') };
     }
 
     /* ---- 화면 ---- */
@@ -132,6 +132,7 @@ const Result = (function () {
         clearTimeout(timer); if (inAt || !R) return; inAt = performance.now(); layout(); box.classList.add('in'); talk.scrollTop = 1e6;
         let dots = null;
         steps = [[420, () => bub('me', chat.me[0])], [620, () => bub('me', chat.me[1])], [350, () => { dots = bub('you dots', ''); dots.innerHTML = '<i></i><i></i><i></i>'; }], [800, () => { dots.remove(); bub('you', chat.reply); }]];
+        if (chat.pet) steps.push([900, () => { const p = bub('pet', chat.pet.text), f = new Image(); f.src = `img/pets/${chat.pet.id}.jpg`; f.alt = ''; p.prepend(f); talk.scrollTop = 1e6; }]);
         next();
     }
     function next() { const s = steps[0]; if (s) timer = setTimeout(() => { steps.shift(); s[1](); next(); }, s[0]); }

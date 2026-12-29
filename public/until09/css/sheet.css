@@ -61,6 +61,7 @@
 .pet-bubble { position: absolute; left: 0; right: 0; z-index: 41; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 20px; pointer-events: none; opacity: 0; transition: opacity .25s; font-family: var(--sans); letter-spacing: -.02em; color: #fff; text-shadow: 0 0 2px var(--sh, #1a222a), 0 1px 3px var(--sh, #1a222a), 0 1px 10px var(--sh, #1a222a); } .pet-bubble.on { opacity: 1; }
 .pet-bubble .face { flex: none; width: 35px; height: 35px; border-radius: 50%; overflow: hidden; } .pet-bubble .face img { width: 100%; height: 100%; object-fit: cover; }
 .pet-bubble .msg { min-width: 0; line-height: 1.35; } .pet-bubble .who { display: none; } .pet-bubble b { font-size: 15px; font-weight: 700; } .pet-bubble i { display: block; font-style: normal; font-size: 14px; }
+.pet-bubble.ride { top: 0 !important; right: auto; padding: 0; white-space: nowrap; } .pet-bubble.ride .face { display: none; } .pet-bubble.ride b { font-size: 17px; }
 @media (prefers-reduced-motion: reduce) { .gm-box, .gm.fx-ghost > .gm-box { animation: none; } }
 /* 카톡·인스타 안 브라우저: 길게 눌러 저장·복사 (share.js holdBox) */
 .gm.hold img { display: block; width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
