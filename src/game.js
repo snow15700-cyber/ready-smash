@@ -3,6 +3,7 @@ import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, 
 import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
+import { bakeMatchChar } from './charBake.js';
 import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE, AIM_CFG } from './match.js';
 import * as A from './audio.js';
@@ -145,6 +146,7 @@ export class Game {
       c.fade = isMe ? null : 1; // 카메라 바로 옆에 오면 흐리게 (2v2에서 뒤로 물러난 팀원)
       // 꾸미기: looks[side][slot] = 그 선수의 장착 정보 (없으면 기본)
       applyLook(c, looks?.[side]?.[slot]);
+      if (c.group.visible) bakeMatchChar(c); // 조각 합쳐 가볍게 (준비물 가방이 이미 했으면 건너뜀)
       world.smashCut?.preload?.(this.fxOf(side, slot)); // 🎬 전설 컷신 그림 미리 받기
       c.group.position.z = sideSign(side) * CHAR_Z;
       c.setTag(null);
