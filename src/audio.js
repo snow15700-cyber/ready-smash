@@ -182,7 +182,7 @@ function at(when) {
   return when == null ? ctx.currentTime : Math.max(ctx.currentTime, when);
 }
 
-// 라켓 타구음. grade: perfect | good | bad | block | rising | drop. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본)
+// 라켓 타구음. grade: perfect | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본)
 export function playHit(grade, pos, when, skin = null) {
   if (!ctx) return;
   const t = at(when);
@@ -190,23 +190,16 @@ export function playHit(grade, pos, when, skin = null) {
   const v = jitter(0.04);
   const out = chain(t, pos, 0.9, true);
   if (skin && HIT_SKINS[skin]) {
-    // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게, rising은 날카롭게, drop은 가볍고 짧게)
-    const k = { perfect: 1, rising: 1.05, good: 0.8, drop: 0.62, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
-    const bright = { perfect: 1, rising: 1.1, good: 0.8, drop: 0.65, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
-    const skinGrade = grade === 'rising' ? 'perfect' : grade === 'drop' ? 'good' : grade;
+    // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
+    const k = { perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
+    const bright = { perfect: 1, good: 0.8, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
     const soft = ctx.createBiquadFilter(); // 모든 특수 소리는 부드럽게 (귀 아픈 고음 컷)
     soft.type = 'lowpass';
-    soft.frequency.value = 2500 + 5500 * Math.min(1.15, bright);
+    soft.frequency.value = 2500 + 5500 * bright;
     const vol = ctx.createGain();
     vol.gain.value = SKIN_GAIN[skin] ?? 1;
     soft.connect(vol).connect(out);
-    HIT_SKINS[skin](soft, t, { grade: skinGrade, k, bright, p, v });
-    if (grade === 'rising') {
-      tick(out, t, 5600 * p, 2.0, 0.34 * v, 0.0025, 'highpass');
-      mode(out, t, 3850 * p, 0.16 * v, 0.006, 0.08);
-    } else if (grade === 'drop') {
-      burst(out, t, { type: 'highpass', f: 2800 * p, f2: 4600 * p, q: 1.0, amp: 0.14 * v, a: 0.001, d: 0.016, sweep: 0.032 });
-    }
+    HIT_SKINS[skin](soft, t, { grade, k, bright, p, v });
     return;
   }
   if (grade === 'perfect') {
@@ -216,23 +209,6 @@ export function playHit(grade, pos, when, skin = null) {
     mode(out, t, 4350 * p, 0.14 * v, 0.004);
     mode(out, t, 240 * p, 0.35 * v, 0.012);
     tick(out, t, 3400 * p, 1.4, 0.55 * v, 0.004);
-  } else if (grade === 'rising') {
-    // 반박자 라이징: 높고 날카로운 크랙/스냅 ("짝!")
-    mode(out, t, 1520 * p, 0.58 * v, 0.013, 0.1);
-    mode(out, t, 3280 * p, 0.36 * v, 0.007, 0.06);
-    mode(out, t, 5200 * p, 0.2 * v, 0.004);
-    mode(out, t, 310 * p, 0.28 * v, 0.009);
-    tick(out, t, 4800 * p, 1.8, 0.62 * v, 0.0028, 'highpass');
-  } else if (grade === 'drop') {
-    // 드롭샷: 짧고 부드러운 컷 ("톡-슥") — 죽은 탭 + 가벼운 하이패스 브러시
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 1950;
-    f.connect(out);
-    mode(f, t, 960 * p, 0.32 * v, 0.01, 0.03);
-    mode(f, t, 1980 * p, 0.13 * v, 0.005);
-    tick(f, t, 1800 * p, 1.2, 0.22 * v, 0.003);
-    burst(out, t + 0.003, { type: 'highpass', f: 2600 * p, f2: 4800 * p, q: 0.9, amp: 0.16 * v, a: 0.001, d: 0.018, sweep: 0.035 });
   } else if (grade === 'good') {
     // 약간 둔한 소리
     const f = ctx.createBiquadFilter();
@@ -842,13 +818,10 @@ export function playSmashCharge(pos, dur, look = 'fire') {
 }
 
 // 💥 스매시 출발: 묵직한 '쾅' + 날카로운 '파앙' (when = 오디오 시계, 출발 순간에 맞춰 예약)
-export function playSmashLaunch(pos, when, look = 'fire', smashChain = 0) {
+export function playSmashLaunch(pos, when, look = 'fire') {
   if (!ctx) return;
   const t = at(when);
   const out = chain(t, pos, 0.8, true);
-  const sc = Math.min(Math.max(0, smashChain | 0), 4);
-  const boost = sc >= 1 ? 1 + sc * 0.08 : 1;
-  const eGain = sc >= 1 ? 1 + sc * 0.07 : 1;
   if (look === 'fire') { mode(out, t, 48, 0.5, 0.16, 0.5); burst(out, t + 0.02, { type: 'lowpass', f: 900, q: 0.5, amp: 0.25, a: 0.01, d: 0.12 }); } // 화르륵
   if (look === 'winter') { mode(out, t, 3136, 0.2, 0.35); mode(out, t, 4699, 0.12, 0.3); mode(out, t, 44, 0.45, 0.2, 0.4); crackle(out, t, 16, 0.12, 4000, 10000, 0.25, 'highpass'); } // 얼음 깨지는 '쨍!'
   if (look === 'samurai') { burst(out, t, { type: 'bandpass', f: 2500, f2: 7000, q: 1.2, amp: 0.4, a: 0.004, d: 0.09, sweep: 0.09 }); mode(out, t + 0.02, 3951, 0.14, 0.45); mode(out, t + 0.02, 5920, 0.07, 0.35); } // 슉! + 칼 울림 '칭'
@@ -886,11 +859,6 @@ export function playSmashLaunch(pos, when, look = 'fire', smashChain = 0) {
     crackle(out, t + 0.01, 16, 0.18, 2800, 8800, 0.26, 'highpass');
   }
   if (look === 'blackout') { // 🤫 타격시: 시네마틱 임팩트 음원(blackout-hit.mp3)만 깔끔하게 재생
-    if (sc >= 1) {
-      mode(out, t, 880 * boost, 0.14 * eGain, 0.12, 0.15);
-      mode(out, t, 1760 * boost, 0.09 * eGain, 0.09, 0.1);
-      tick(out, t, 4200 * boost, 1.6, 0.24 * eGain, 0.007, 'highpass');
-    }
     if (playSample('boHit', out, t, 0.95)) return;
     mode(out, t, 46, 0.8, 0.28, 0.42); // 음원 로딩 전 예외 대비 최소 저음
     return;
@@ -917,29 +885,23 @@ export function playSmashLaunch(pos, when, look = 'fire', smashChain = 0) {
     o.connect(g2).connect(out); o.start(t); o.stop(t + 0.34);
     mode(out, t, 900, 0.25, 0.03, 0.6);
   }
-  mode(out, t, 70 * boost, 0.6 * eGain, 0.09, 0.8);
-  mode(out, t, 140 * boost, 0.3 * eGain, 0.05, 0.5);
-  burst(out, t, { type: 'lowpass', f: 1200 * boost, q: 0.7, amp: 0.5 * eGain, a: 0.001, d: 0.09 });
-  tick(out, t, 3800 * boost, 1.2, 0.5 * eGain, 0.012);
-  mode(out, t, 1400 * boost, 0.25 * eGain, 0.03);
-  mode(out, t, 2900 * boost, 0.15 * eGain, 0.02);
-  if (sc >= 1) {
-    // 맞불 스매시 체인: 단계마다 올라가는 밝은 금속성 반향/스냅 덧붙이기
-    mode(out, t, 880 * boost, 0.14 * eGain, 0.12, 0.15);
-    mode(out, t, 1760 * boost, 0.09 * eGain, 0.09, 0.1);
-    tick(out, t, 4200 * boost, 1.6, 0.25 * eGain, 0.007, 'highpass');
-  }
+  mode(out, t, 70, 0.6, 0.09, 0.8);
+  mode(out, t, 140, 0.3, 0.05, 0.5);
+  burst(out, t, { type: 'lowpass', f: 1200, q: 0.7, amp: 0.5, a: 0.001, d: 0.09 });
+  tick(out, t, 3800, 1.2, 0.5, 0.012);
+  mode(out, t, 1400, 0.25, 0.03);
+  mode(out, t, 2900, 0.15, 0.02);
   // 공이 찢고 지나가는 '쉬익'
   const n = ctx.createBufferSource();
   n.buffer = noiseBuf;
   const hp = ctx.createBiquadFilter();
   hp.type = 'bandpass';
   hp.Q.value = 0.9;
-  hp.frequency.setValueAtTime(4000 * boost, t);
-  hp.frequency.exponentialRampToValueAtTime(900 * boost, t + 0.3);
+  hp.frequency.setValueAtTime(4000, t);
+  hp.frequency.exponentialRampToValueAtTime(900, t + 0.3);
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.22 * eGain, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
   n.connect(hp).connect(g).connect(out);
   n.start(t, 0, 0.34);

@@ -14,7 +14,6 @@
 //  · 4번째 모집·두 번째 대어잡이 모집이 겹쳐 생기면 늦은 쪽 PC가 스스로 닫음 · 정원보다 늦게 참가한 사람은 스스로 빠짐
 import { account, rmSkill, srvNow, syncServerClock } from '../account.js';
 import { playUI } from '../audio.js';
-import { PRO_DEFAULT } from '../match.js';
 import { joinMemo } from '../net.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
@@ -35,10 +34,10 @@ let funOrder = []; // 재밌는 문구 순서 (모집마다 섞음 — 옛 랜�
 function shuffleFun() { funOrder = FUN.map((_, i) => i); for (let i = funOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [funOrder[i], funOrder[j]] = [funOrder[j], funOrder[i]]; } }
 shuffleFun();
 
-// mine: 내 모집 { k, at, pro? } · join: 참가 { h: 방장 id, at, nick, k, pro? } · menu: 세 종류 펼침
+// mine: 내 모집 { k, at } · join: 참가 { h: 방장 id, at, nick, k } · menu: 세 종류 펼침
 // prompt: 방장 안내 'ask' | 'wait3' | null · sig/sigAt: 지금 사람들·그때부터 · declined: '더 기다릴게요' · spot: 'table' | 'boat' = 빈 자리 기다림
 // sentAt: 짝 메시지 보낸 때 (겹쳐 보내지 않게) · snap: 매칭 직전 모집/참가 (겹쳐서 깨지면 되살림) · missAt: 참가한 모집이 안 보이기 시작한 때
-export const qm = { mine: null, join: null, menu: false, pro: PRO_DEFAULT, lastPro: false, lastAct: Date.now(), fake: [], prompt: null, sig: '', sigAt: 0, declined: false, spot: null, sentAt: 0, snap: null, missAt: 0 };
+export const qm = { mine: null, join: null, menu: false, lastAct: Date.now(), fake: [], prompt: null, sig: '', sigAt: 0, declined: false, spot: null, sentAt: 0, snap: null, missAt: 0 };
 
 const css = document.createElement('style');
 css.textContent = `
@@ -130,18 +129,6 @@ body.fishing-on[data-qm-fish]:not([data-qm-fish="0"]) .fish-genre { top: calc(12
 .lobby.plaza-on .pz-top.qm-wide { box-sizing: border-box; }
 .lobby.plaza-on .pz-top.qm-wide .pz-pill:not(.hidden) { position: relative; flex: 1 1 auto; justify-content: center; }
 .lobby.plaza-on .pz-top.qm-wide .pz-pill:not(:first-child):not(.hidden)::before { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
-/* 숙련자 규칙 토글 · 배지 (조용한 모양 기준, 크림/금색만) */
-#qm .qm-rule { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 2px 4px; font-size: 12px; color: #c9bda9; }
-#qm .qm-rule span { margin-right: 2px; font-weight: 500; }
-#qm .qm-rp { height: 28px; min-width: 44px; padding: 0 11px; border-radius: 5px; font-size: 12px; font-weight: 500; color: #efe0c2; background: none; box-shadow: inset 0 0 0 1px #efe0c25c; }
-#qm .qm-rp:hover { background: #efe0c21f; }
-#qm .qm-rp.on { color: #ffd48a; font-weight: 700; box-shadow: inset 0 0 0 1px #ffd48a; background: #ffd48a14; }
-#qm .qm-pro { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-style: normal; font-size: 11px; font-weight: 600; line-height: 1.45; color: #ffd48a; box-shadow: inset 0 0 0 1px #ffd48a80; vertical-align: 1px; }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-rule { order: 3; padding: 4px 0 0; gap: 14px; font-size: 18px; color: var(--qw-dim, #c9bda9); text-shadow: var(--qh-sh); }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-rp { height: auto; min-width: 0; padding: 2px 0; border-radius: 0; background: none; box-shadow: none; font-size: 19px; font-weight: 400; color: var(--qw-dim, #c9bda9); text-shadow: var(--qh-sh); }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-rp:hover { background: none; color: #fff3d8; }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-rp.on { background: none; color: var(--qh-gold, #ffd48a); font-weight: 600; box-shadow: inset 0 -2px var(--qh-gold, #ffd48a); }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-pro { padding: 0; margin-left: 8px; border-radius: 0; box-shadow: none; font-size: 16px; color: var(--qh-gold, #ffd48a); vertical-align: baseline; }
 `;
 document.head.appendChild(css);
 
@@ -162,12 +149,12 @@ function recruits() {
   const ppl = [...(plazaApi.people?.().values() ?? []), ...qm.fake];
   const hosts = [], joins = [];
   const myPid = account.loggedIn ? account.player?.id ?? null : null;
-  if (qm.mine) hosts.push({ id: myId, nick: myNick(), k: qm.mine.k, at: qm.mine.at, me: true, pid: myPid, pro: !!qm.mine.pro });
+  if (qm.mine) hosts.push({ id: myId, nick: myNick(), k: qm.mine.k, at: qm.mine.at, me: true, pid: myPid });
   if (qm.join) joins.push({ id: myId, nick: myNick(), h: qm.join.h, at: qm.join.at, me: true, pid: myPid });
   for (const p of ppl) {
     const v = p.qm;
     if (!v || p.mob) continue;
-    if (v.k) hosts.push({ id: p.id, nick: p.nick, k: v.k, at: v.at, pid: p.pid, pro: !!(v.p && v.k !== 'bf') });
+    if (v.k) hosts.push({ id: p.id, nick: p.nick, k: v.k, at: v.at, pid: p.pid });
     else if (v.j) joins.push({ id: p.id, nick: p.nick, h: v.j, at: v.at, pid: p.pid });
   }
   hosts.sort(byAt);
@@ -208,7 +195,6 @@ function seats(r, named) {
   return `<span class="qm-seats">${h}</span>`;
 }
 const cnt = (r) => `<span class="qm-cnt">${r.people.length}/${KINDS[r.k].max}</span>`;
-const proBadge = (r) => (r.pro ? '<em class="qm-pro">숙련자</em>' : '');
 const names = (r) => r.people.map((p, i) => (i === 0 ? '👑 ' : '') + (p.me ? '나' : esc(p.nick))).join(' · ');
 const funAt = (at) => FUN[funOrder[Math.floor(ago(at) / 5) % FUN.length]];
 
@@ -224,8 +210,7 @@ function menuHtml(list) {
   };
   const reading = memoN > 0 ? `${memoN}명 읽는 중` : '열기';
   const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅방 목록에서 방을 골라 모두 ☐ 레디하면 🕵️ 라이어 게임 · 🎨 텔레스트레이션 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
-  const rule = `<div class="qm-rule"><span>규칙</span><button class="qm-rp${!qm.pro ? ' on' : ''}" data-a="pro0" type="button">기본</button><button class="qm-rp${qm.pro ? ' on' : ''}" data-a="pro1" type="button">숙련자</button></div>`;
-  return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>${rule}`
+  return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
 }
 function headHtml(list) {
@@ -237,7 +222,7 @@ function headHtml(list) {
 }
 function mineHtml(r) {
   const k = KINDS[r.k], full = r.people.length >= k.max;
-  return `<div class="qm-li mine" data-r="${esc(r.id)}"><i class="qm-spin"></i><b class="qm-time">${tm(r.at)}</b><span class="qm-kind">${k.ico} ${k.t}${proBadge(r)} 모집 중</span>`
+  return `<div class="qm-li mine" data-r="${esc(r.id)}"><i class="qm-spin"></i><b class="qm-time">${tm(r.at)}</b><span class="qm-kind">${k.ico} ${k.t} 모집 중</span>`
     + '<button class="qm-btn out" data-a="stop" type="button">모집 취소</button>'
     + `<div class="qm-line">${seats(r, true)}${cnt(r)}${full ? `<span class="qm-done">${spotTxt(r) || '✅ 다 모였어요'}</span>` : ''}<span class="qm-names">${names(r)}</span></div>`
     + askHtml(r)
@@ -266,10 +251,10 @@ function rowHtml(r) {
     : `<button class="qm-btn${why ? ' dis' : ''}" data-a="join" data-id="${esc(r.id)}" type="button"${why ? ` data-tip="${why}"` : ''}>참가</button>`;
   const full = r.people.length >= k.max;
   if (me) { // 참가함: 이름은 둘째 줄에 (잘리지 않게)
-    return `<div class="qm-li joined" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}${proBadge(r)}</b><span>⏱ ${tm(r.at)}</span></div>`
+    return `<div class="qm-li joined" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b><span>⏱ ${tm(r.at)}</span></div>`
       + `${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}<div class="qm-line"><span class="qm-names" style="flex:1">${spotTxt(r) || names(r)}</span>${btn}</div></div>`;
   }
-  return `<div class="qm-li" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}${proBadge(r)}</b>`
+  return `<div class="qm-li" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b>`
     + `<span>${full && spotTxt(r) ? spotTxt(r) : `⏱ ${tm(r.at)}`}</span></div>${seats(r, false)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}</div>`;
 }
 
@@ -332,14 +317,13 @@ function noticeNew(list) {
 
 // ── 하기 ──
 function send() { plazaApi.sendInfo?.(); render(); }
-function startRecruit(k, pro = qm.pro) {
+function startRecruit(k) {
   const list = shown();
   if (list.length >= MAX_REC || (k === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf')))) return;
   if (qm.join) qm.join = null;
   if (aboard()) crewAd()?.leave?.(); // 배 위에서 누르면 내려서 모집
   if (atTable()) plazaApi.stepOff?.(); // 탁구대에 서서 누르면 2.5m 걸어 나와서 모집 (옛 랜덤 매칭과 같음)
-  const isPro = !!(pro && k !== 'bf');
-  qm.mine = { k, at: Math.round(srvNow()), ...(isPro ? { pro: true } : {}) };
+  qm.mine = { k, at: Math.round(srvNow()) };
   qm.sig = ''; qm.prompt = null; qm.declined = false; qm.spot = null; shuffleFun();
   qm.menu = false; qm.lastAct = Date.now();
   playUI('click');
@@ -354,7 +338,7 @@ function stopRecruit(msg = '') {
 function join(id) {
   const r = shown().find((x) => x.id === id);
   if (!r || cantJoin(r)) return;
-  qm.join = { h: r.id, at: Math.round(srvNow()), nick: r.nick, k: r.k, hostAt: r.at, pro: !!r.pro }; // 다른 모집에 있었으면 저절로 옮김 (한 번에 하나만)
+  qm.join = { h: r.id, at: Math.round(srvNow()), nick: r.nick, k: r.k, hostAt: r.at }; // 다른 모집에 있었으면 저절로 옮김 (한 번에 하나만)
   qm.lastAct = Date.now();
   playUI('click');
   send();
@@ -475,7 +459,6 @@ el.addEventListener('click', (e) => {
   if (k) startRecruit(k);
   else if (a === 'open') { qm.menu = true; playUI('click'); render(); }
   else if (a === 'close') { qm.menu = false; playUI('click'); render(); }
-  else if (a === 'pro0' || a === 'pro1') { qm.pro = a === 'pro1'; playUI('click'); render(); }
   else if (a === 'liar') { // 🕵️ 라이어 게임: 새 탭 (게임 탭은 그대로, 로그인 열쇠는 같은 주소라 함께 씀)
     playUI('click'); qm.menu = false; render();
     const acct = new URLSearchParams(location.search).get('acct');
@@ -535,10 +518,10 @@ function go(r, two) {
   } else {
     const t = freeTable();
     if (t == null) { qm.spot = 'table'; return; }
-    if (r.k === 'single' || two) m = { k: 'qmm', t, p: [ps[0].id, null, ps[1].id, null], at, ...(r.pro ? { pro: 1 } : {}) }; // 1대1 = 0칸 vs 2칸
+    if (r.k === 'single' || two) m = { k: 'qmm', t, p: [ps[0].id, null, ps[1].id, null], at }; // 1대1 = 0칸 vs 2칸
     else { // 복식: (가장 센 + 가장 약한) vs (중간 둘), 가장 약한 사람이 0칸 = 방장 (옛 랜덤 매칭과 같음)
       const s = [...ps].sort((a, b) => skillOf(a) - skillOf(b) || (a.at - b.at));
-      m = { k: 'qmm', t, p: [s[0].id, s[3].id, s[1].id, s[2].id], at, ...(r.pro ? { pro: 1 } : {}) };
+      m = { k: 'qmm', t, p: [s[0].id, s[3].id, s[1].id, s[2].id], at };
     }
   }
   qm.spot = null; qm.prompt = null; qm.sentAt = at;
@@ -548,9 +531,8 @@ function go(r, two) {
 function matched(m) {
   qm.snap = { mine: qm.mine, join: qm.join };
   qm.lastKind = qm.mine?.k || qm.join?.k || qm.lastKind; // 경기 뒤 '⚡ 다시 빠른 매치'
-  qm.lastPro = !!(!m.b && (m.pro || qm.mine?.pro || qm.join?.pro));
   qm.mine = null; qm.join = null; qm.menu = false; qm.prompt = null; qm.spot = null; qm.missAt = 0;
-  const ok = rmQuick(m.b ? { b: 1, p: m.p, at: m.at } : { t: m.t, p: m.p, at: m.at, ...(m.pro ? { pro: 1 } : {}) });
+  const ok = rmQuick(m.b ? { b: 1, p: m.p, at: m.at } : { t: m.t, p: m.p, at: m.at });
   if (!ok) { qm.mine = qm.snap.mine; qm.join = qm.snap.join; qm.snap = null; }
   send();
 }
@@ -575,7 +557,7 @@ function onMatchMsg(m, from) {
 
 function cleanQm(v) {
   if (!v || typeof v !== 'object' || !fin(v.at)) return null;
-  if (typeof v.k === 'string' && KINDS[v.k]) return { k: v.k, at: v.at, ...(v.p && v.k !== 'bf' ? { p: 1 } : {}) };
+  if (typeof v.k === 'string' && KINDS[v.k]) return { k: v.k, at: v.at };
   if (typeof v.j === 'string' && v.j.length <= 16) return { j: v.j, at: v.at };
   return null;
 }
@@ -583,7 +565,7 @@ registerAddon({
   id: 'quickMatch',
   beat: true,
   key: 'qm', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
-  state: () => (!QM_ON ? null : qm.mine ? { k: qm.mine.k, at: qm.mine.at, ...(qm.mine.pro ? { p: 1 } : {}) } : qm.join ? { j: qm.join.h, at: qm.join.at } : null),
+  state: () => (!QM_ON ? null : qm.mine ? { k: qm.mine.k, at: qm.mine.at } : qm.join ? { j: qm.join.h, at: qm.join.at } : null),
   clean: cleanQm,
   msgKind: 'qmm',
   onMsg: onMatchMsg,
@@ -595,7 +577,7 @@ registerAddon({
     const list = shown(), k2 = qm.lastKind;
     if (list.length >= MAX_REC) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 떠 있는 모집에 참가해 보세요', 2800); return; }
     if (k2 === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf'))) { hud.toast(boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요', 2600); return; }
-    startRecruit(k2, qm.lastPro);
+    startRecruit(k2);
   },
 });
 
