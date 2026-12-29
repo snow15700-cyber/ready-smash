@@ -313,6 +313,7 @@ function fadeTransition(midAction) {
 // 버튼에서 부르는 함수
 function startRace() {               // 로비 '레이싱 시작' / 결과 '다시 시도하기'
     if (fading || intro || pendingTheme) return;   // 코스를 바꾸는 0.28초 동안엔 출발하지 않음
+    if (Story.on && gameState === 'LOBBY') { if (window.Smash) Smash.openStory(); return; }   // ❄️ 마지막 퇴근길 (03b-front.js)
     if (courseLocked(selectedTheme)) { showToast(COURSE_INFO[selectedTheme].lockText()); return; }
     closeApp();
     stopAllMusic(FADE_OUT);

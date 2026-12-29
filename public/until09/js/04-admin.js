@@ -143,7 +143,7 @@ function selectPet(id) {
 function prevCar() {}
 function nextCar() {}
 let pendingTheme = null;   // 길이 바뀌는 중 (03b-front.js goCourse)
-function selectTheme(theme) { if (theme !== selectedTheme) goCourse(theme); }
+function selectTheme(theme) { goCourse(theme); }
 function lobbyFade(fn) {
     const f = document.getElementById('lobbyFade');
     f.classList.add('on');

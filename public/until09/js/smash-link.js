@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet', 'storyMe'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();
@@ -158,7 +158,7 @@
         return call('pet', what, id, name == null ? null : name);
     };
 
-    // ❄️ 마지막 퇴근길 (152, 이야기 코스): 본 엔딩 번호들 → 설정 창의 '엔딩 n/4'(광장에서 열었을 때만). 계정이면 서버 것, 손님·연결 안 됨이면 이 브라우저 것 (lastride-link.js가 적음)
+    // ❄️ 마지막 퇴근길 (152, 이야기 코스): 본 엔딩 번호들 → 첫 화면의 '본 엔딩 n/4'. 계정이면 서버 것, 손님·연결 안 됨이면 이 브라우저 것 (lastride-link.js가 적음)
     S.ends = [];
     if (api && api.storyOn) api.storyOn(false);
     S.loadEnds = async function () {
@@ -168,13 +168,14 @@
         l = [1, 2, 3, 4].filter(n => Array.isArray(l) && l.includes(n));
         if (String(l) === String(S.ends)) return;
         S.ends = l;
-        if (typeof gameState === 'string' && gameState === 'LOBBY') renderLobbyPanel();   // 설정 창의 '엔딩 n/4'
+        if (typeof gameState === 'string' && gameState === 'LOBBY') { frontDraw(); renderLobbyPanel(); }   // '본 엔딩 n/4'
     };
     // 이야기 화면은 따로 된 쪽(lastride-look.html) — 이 창에서 바꿔 열고, 끝나면 돌아옴(09시 3D와 겹쳐 돌지 않게)
     S.openStory = function () {
         if (typeof gameState === 'string' && gameState !== 'LOBBY') return;
         if (typeof stopAllMusic === 'function') stopAllMusic(0.25);
         document.getElementById('lobbyFade').classList.add('on');
+        try { sessionStorage.setItem('cm-story', '1'); } catch (e) {}
         setTimeout(() => location.replace('lastride-look.html?play=1&back=' + encodeURIComponent(location.search)), 280);
     };
 

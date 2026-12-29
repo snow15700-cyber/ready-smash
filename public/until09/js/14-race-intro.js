@@ -111,6 +111,7 @@ function gameLoop() {
     statFrame(dt);   // 평균 FPS (관리자 통계)
 
     if (window.Smash) Smash.drew();   // 🎬 광장 '지각이다!' 연출에 '다 그렸다' 알림
+    if (Story.tick()) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
 
     if (window.Smooth) Smooth.tick(now);
     update(dt);

@@ -80,4 +80,9 @@ const claim = (run) => mine('pingpong_commute_guest_claim', { p_run: run });
 const ghostSave = (run, seed, trail, name) => call('pingpong_commute_ghost_save', { p_token: key(), p_run: run, p_seed: seed, p_trail: trail, p_name: name || '' });
 const ghostGet = (code) => call('pingpong_commute_ghost_get', { p_code: code });
 
-window.smashDirect = { me, start, finish, buyCar, adopt, pet, rank, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };
+// 152 ❄️ 마지막 퇴근길: 본 엔딩 · 시작 · 끝 (lastride-link.js)
+const storyMe = () => mine('pingpong_commute_story_me');
+const storyStart = () => mine('pingpong_commute_story_start');
+async function storyFinish(run, ending, hits) { const r = await mine('pingpong_commute_story_finish', { p_run: run, p_ending: ending, p_hits: hits }); return { ...r, new: withAch(r.new) }; }
+
+window.smashDirect = { storyMe, storyStart, storyFinish, me, start, finish, buyCar, adopt, pet, rank, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };

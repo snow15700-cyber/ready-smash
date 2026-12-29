@@ -7,6 +7,8 @@ const LINK = (() => {
     let api = null, run = null, seq = 0;
     try { if (parent !== window && parent.smashCommute) api = parent.smashCommute; } catch (e) {}
     try { if (!api && opener && opener.smashCommute) api = opener.smashCommute; } catch (e) {}   // 광장 '새 탭에서 열기'
+    // 09시를 바로 연 창: 서버와 직접 (smash-link.js direct와 같은 길). 로그인 확인이 끝나기 전엔 손님으로 봄
+    if (play && !api) import('/until09-direct.js').then(async () => { const d = window.smashDirect, m = await d.me(); if (m) api = { who: () => m, storyStart: d.storyStart, storyFinish: d.storyFinish }; }).catch(() => {});
     const me = () => { try { return api && api.who(); } catch (e) { return null; } }, sleep = s => new Promise(r => setTimeout(r, s * 1000));
     async function ask(fn) { // 연결이 잠깐 끊겨도 세 번까지
         for (let i = 0; i < 3; i++) { try { const r = await fn(); if (r && r.status && r.status !== 'error') return r; } catch (e) {} if (i < 2) await sleep(2 + i * 3); }

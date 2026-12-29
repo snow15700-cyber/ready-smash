@@ -24,18 +24,43 @@ const LiveRank = (function () {
     return { load, text, mine: k => T[k] && T[k].me ? `이번 주 ${T[k].me}위` : '' };
 })();
 
+/* ---- ❄️ 마지막 퇴근길: 길 목록 맨 끝의 이야기 (12/29 사용자: 일단 넣고, 공개 배포 전에 뺌) ----
+   끄기 = STORY_IN_LIST를 false로 → 전처럼 광장에서 열었을 때 설정 창에만. selectedTheme은 그대로 두고 따로 셈 (기록·순위·음악 표에 없는 길)
+   뒤 배경 = 실제 게임 화면을 찍은 반복 영상(scripts/lastride-preview.cjs). 영상이 덮는 동안 3D는 쉼 */
+const STORY_IN_LIST = true;
+const Story = {
+    on: false, el: null, next: 0,
+    load() {
+        if (this.el) return;
+        const v = this.el = document.createElement('video'); v.className = 'fr-film'; v.muted = v.loop = v.playsInline = true; v.poster = 'img/lastride-loop.jpg'; v.src = 'img/lastride-loop.mp4';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.disablePictureInPicture = true; canvas.after(v);
+    },
+    show(on) { this.on = on; if (on) { this.load(); this.next = 0; hidePetBubble(); } if (this.el) { this.el.classList.toggle('on', on); if (!on) this.el.pause(); } },
+    // 매 프레임 (14-race-intro.js): true면 3D를 안 그림. 절전 모드로 못 틀면 첫 장면 사진만 보임
+    tick() {
+        if (!this.on || gameState !== 'LOBBY' || !hiWarm.ms) return false;
+        if (this.el.paused && performance.now() > this.next) { this.next = performance.now() + 1000; this.el.play().catch(() => {}); }
+        return !pendingTheme;
+    },
+    snap(g, W, H) {   // 넘길 때 뜨는 사진 (화면을 꽉 채우게 가운데를 잘라서)
+        const v = this.el, w = v.videoWidth || 780, h = v.videoHeight || 650, s = Math.max(W / w, H / h); g.fillStyle = '#0d1020'; g.fillRect(0, 0, W, H);
+        if (v.readyState > 1) g.drawImage(v, (W - w * s) / 2, (H - h * s) / 2, w * s, h * s);
+    }
+};
+
 /* ---- 글 ---- */
 let challenge = null;   // 받은 도전장 { c 길, t 초, by 이름 · 유령 차가 있으면 g 번호, car, seed, trail } (share.js)
 const rival = () => challenge && challenge.c === selectedTheme ? challenge : null;
 let headHtml = '';
 function frontDraw() {
-    const $ = id => document.getElementById(id), k = selectedTheme, lock = courseLocked(k), R = rival(), best = myBest(k), rank = LiveRank.mine(k);
-    $('lobbyScreen').dataset.k = k;
-    const h = R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p><button type="button" class="fr-solo" onclick="dropChallenge()">혼자 달리기</button>`
+    const $ = id => document.getElementById(id), k = selectedTheme, lock = !Story.on && courseLocked(k), R = Story.on ? null : rival(), best = myBest(k), rank = LiveRank.mine(k);
+    $('lobbyScreen').dataset.k = Story.on ? 'story' : k;
+    const h = Story.on ? `<h1>마지막<br>퇴근길</h1><p>이야기, 약 11분<br>본 엔딩 ${window.Smash ? Smash.ends.length : 0}/4</p>`
+        : R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p><button type="button" class="fr-solo" onclick="dropChallenge()">혼자 달리기</button>`
         : `<h1>${COURSE_INFO[k].title}</h1>`;
     if (h !== headHtml) $('frHead').innerHTML = headHtml = h;
-    $('frName').textContent = COURSE_INFO[k].front;
-    $('startBtn').textContent = lock ? COURSE_INFO[k].lockText() : '눌러서 출발';
+    $('frName').textContent = Story.on ? '눈 오는 이야기 길' : COURSE_INFO[k].front;
+    $('startBtn').textContent = lock ? COURSE_INFO[k].lockText() : Story.on ? '눌러서 시작' : '눌러서 출발';
     $('lobbyScreen').classList.toggle('locked', lock);
     $('frNew').classList.toggle('hidden', !hasNewPatch());
     $('appTitle').classList.toggle('hidden', lobbyTab !== 'set');
@@ -47,27 +72,31 @@ function frontDraw() {
 /* ---- 길 바꾸기: 지금 화면을 사진으로 떠서 밀어내고, 새 길이 같은 쪽에서 들어옴 ---- */
 const SLIDE = 380;
 function goCourse(k, dir) {
-    if (pendingTheme || gameState !== 'LOBBY' || intro || k === selectedTheme || !COURSE_INFO[k]) return;
-    pendingTheme = k; dir = dir || 1; prepareTrack(k); hidePetBubble();
+    const story = k === 'story', was = Story.on;
+    if (pendingTheme || gameState !== 'LOBBY' || intro || k === nowCourse() || !(story || COURSE_INFO[k])) return;
+    pendingTheme = k; dir = dir || 1; if (story) Story.load(); else prepareTrack(k); hidePetBubble();
     const cv = document.createElement('canvas'), W = canvas.width, H = canvas.height, s = Math.min(1, 900 / Math.max(W, H));
     cv.width = W * s; cv.height = H * s; cv.className = 'fr-old';
-    try { renderer.render(scene, camera); cv.getContext('2d').drawImage(canvas, 0, 0, cv.width, cv.height); } catch (e) {}
-    canvas.after(cv);
+    try { const g = cv.getContext('2d'); if (was) Story.snap(g, cv.width, cv.height); else { renderer.render(scene, camera); g.drawImage(canvas, 0, 0, cv.width, cv.height); } } catch (e) {}
+    (Story.el || canvas).after(cv);
     // 사진이 화면에 올라온 다음 길을 바꿈 (새 길을 짓는 동안 잠깐 멈춰도 사진이 가려 줌)
     requestAnimationFrame(() => setTimeout(() => {
-        if (gameState === 'LOBBY') {
+        if (gameState === 'LOBBY') Story.show(story);
+        if (gameState === 'LOBBY' && story) updateLobbyUI();
+        else if (gameState === 'LOBBY') {
             selectedTheme = userData.lastCourse = k;
             try { localStorage.setItem(dataKey(), JSON.stringify(userData)); } catch (e) {}
             applyTheme(); RoadCars.fill(); updateLobbyUI(); LiveRank.load(k);
         }
         requestAnimationFrame(() => requestAnimationFrame(() => {
             const o = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : SLIDE, easing: 'cubic-bezier(.25,.8,.3,1)' };
-            canvas.animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'none' }], o);
+            (Story.on ? Story.el : canvas).animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'none' }], o);
             cv.animate([{ transform: 'none' }, { transform: `translateX(${-dir * 100}%)` }], o).onfinish = () => { cv.remove(); pendingTheme = null; };
         }));
     }, 0));
 }
-function stepCourse(d) { const n = COURSE_KEYS.length; goCourse(COURSE_KEYS[(COURSE_KEYS.indexOf(selectedTheme) + d + n) % n], d); }
+const nowCourse = () => Story.on ? 'story' : selectedTheme;
+function stepCourse(d) { const L = STORY_IN_LIST ? [...COURSE_KEYS, 'story'] : COURSE_KEYS, n = L.length; goCourse(L[(L.indexOf(nowCourse()) + d + n) % n], d); }
 
 /* ---- 손가락·마우스: 빈 곳을 누르면 출발, 옆으로 밀면 길 바꾸기 ---- */
 (function gesture() {
@@ -168,7 +197,7 @@ const PANEL = {
         }).join('') + `<p class="lk-note">${userData.pet ? '타는 중인 친구를 한 번 더 누르면 내려요' : '지금은 혼자 달려요'}</p>`;
     },
     set() {
-        const me = window.Smash && Smash.me, news = hasNewPatch(), story = window.Smash && Smash.inPlaza;   // 마지막 퇴근길은 광장에서 열었을 때만 (launch.md)
+        const me = window.Smash && Smash.me, news = hasNewPatch(), story = !STORY_IN_LIST && window.Smash && Smash.inPlaza;   // 마지막 퇴근길: 길 목록에서 빼면 광장에서 열었을 때만 여기에 (launch.md)
         return lkRow({ b: '내 이름', s: me ? '순위에 이 닉네임으로 올라가요' : '로그인하면 닉네임으로 순위에 올라가요', fn: 'openNickname(false)', end: esc(me ? me.nick : window.Account && Account.on ? '가입, 로그인' : '손님') })
             + lkRow({ b: '그래픽', s: '느리면 낮춰 보세요', fn: 'cycleGfx();renderLobbyPanel()', end: GFX[gfxLevel][0] })
             + lkRow({ b: '소리', s: '음악과 효과음', fn: 'toggleMute();renderLobbyPanel()', end: isMuted ? '꺼짐' : '켜짐' })

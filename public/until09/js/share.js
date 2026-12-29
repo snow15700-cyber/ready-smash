@@ -176,7 +176,7 @@
         } catch (e) {}
     })();
     // 창으로 묻지 않고 바로 그 길을 보여 줌. 새로 온 게 없으면 이 창에서 아까 받은 것
-    if (incoming) { setChallenge(incoming); selectedTheme = userData.lastCourse = incoming.c; }
+    if (incoming) { setChallenge(incoming); Story.show(false); selectedTheme = userData.lastCourse = incoming.c; }
     challenge = getChallenge();
     if (challenge && (COURSES.indexOf(challenge.c) < 0 || !isFinite(challenge.t))) challenge = null;
     if (incoming) { applyTheme(); RoadCars.fill(); LiveRank.load(selectedTheme); }
