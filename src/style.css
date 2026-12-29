@@ -35,5 +35,6 @@
 @import './styles/quietMobileEtc.css'; /* 📱 휴대폰 접속 화면·선물·소원·도장판·트럭·단골 (quiet-mobile.md 12장) */
 @import './styles/quietDrive.css'; /* 🚗 새 광장 섬 드라이브 안내줄 (plaza/redesign.md) */
 @import './styles/judge.css'; /* 탁구 판정 글자 (gameplay-spin.md) */
+@import './styles/pingNews.css'; /* 🏓 탁구 새 규칙 안내 창 */
 @import './styles/quietKim.css'; /* 🍞 김제빵을 이겨라 (kimch.md) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

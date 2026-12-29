@@ -36,7 +36,7 @@ addEventListener('pointerdown', next, true);
 const scene = (f) => f().catch((e) => { if (e !== 'stop') console.warn('[kimch]', e); });
 
 // ───── 메뉴 ─────
-export function openMenu(h, sel = null) {
+export function openMenu(h, sel = null, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
   if (h) host = h;
   menuOn = true;
   let win = null;
@@ -49,6 +49,7 @@ export function openMenu(h, sel = null) {
   };
   const draw = () => { win = menuWin({ sel, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: () => { const inGame = !!cur; close(); leave(); host.rally(inGame); }, onClose: () => { close(); if (cur) exit(); } }); };
   draw();
+  if (auto) launch(() => startLesson(1));
   const s0 = prog().stage, l0 = prog().lessons;
   sync().then(() => { if (menuOn && win && (prog().stage !== s0 || prog().lessons !== l0) && !document.querySelector('#kc-win .kc-main:disabled')) draw(); });
 }
