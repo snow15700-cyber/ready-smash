@@ -3,6 +3,7 @@ import { rng, canvasTex, envCube, TOON } from './outfits.js';
 import { shared } from './util.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lite } from './plazaLook.js';
+import { meshBatch } from './fxBatch.js';
 
 /* ───────────── 머리 꾸미기 (한 개씩) ─────────────
    좌표 = 캐릭터 머리 중심(scene.js makeCharacter의 head: y 1.17, 반지름 0.16). 앞 = -z, 오른쪽(탁구채 쪽) = +x.
@@ -1277,20 +1278,28 @@ BUILD.flame = (g) => {
   for (let i = 0; i < 5; i++) { const ph = Math.PI * 0.6 + (i / 4) * Math.PI * 0.8; spots.push([1.45, ph, 0.8]); } // 뒤통수 아래
   for (const [th, ph, k] of spots) {
     const dir = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), -Math.sin(th) * Math.cos(ph));
-    const f = grp(root);
+    const f = new THREE.Object3D(); // 자리 계산용 (그리기는 아래 묶음 세 개)
     f.position.copy(dir).multiplyScalar(0.15);
     // 바깥쪽 + 위쪽 사이로 기울여 위로 타오르게
     f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.75, 0)).normalize());
-    const ci = mesh(geo, core, 0, 0.004, 0, f); ci.scale.set(0.6, 0.72, 0.6); ci.renderOrder = 1;
-    const hi = mesh(geo, heart, 0, 0.002, 0, f); hi.scale.set(0.32, 0.42, 0.32); hi.renderOrder = 1;
-    const o = mesh(geo, outer, 0, 0, 0, f); o.renderOrder = 2;
-    for (const m of [o, ci, hi]) { m.userData.fx = true; m.castShadow = false; }
     f.userData.k = k; f.userData.ph = Math.random() * 6;
     flames.push(f);
   }
   // 바탕 (머리 위·옆·뒤를 덮는 주황 머리, 앞은 이마 위까지)
   const base = mesh(capGeo(0.164, Math.PI * 0.6), lam('#ff7a1a', { emissive: '#ff4a00', emissiveIntensity: 0.6 }), 0, 0, 0, root);
   base.rotation.x = 0.68; // 앞 가장자리 y ≈ 0.06 (얼굴 자리)
+  // 불꽃 21가닥 × 3겹 = 그리기 3번. 겉불만 반투명으로 겹치므로 먼 것부터 (카메라는 바탕 메시가 알려 줌 — 효과 메시의 onBeforeRender는 scene.js가 씀)
+  const local = (y, x, h) => new THREE.Matrix4().makeScale(x, h, x).setPosition(0, y, 0);
+  const layers = [[core, local(0.004, 0.6, 0.72), 1], [heart, local(0.002, 0.32, 0.42), 1], [outer, null, 2]].map(([m, at, ro]) => {
+    const b = meshBatch(geo, m, flames.length, root, { fx: true, sort: !at, eye: base, radius: 0.9 });
+    b.mesh.renderOrder = ro;
+    return { b, at };
+  });
+  const place = () => {
+    flames.forEach((f, i) => { f.updateMatrix(); for (const { b, at } of layers) { const m = b.at(i).copy(f.matrix); if (at) m.multiply(at); } });
+    for (const { b } of layers) b.done();
+  };
+  place();
   const glow = fxSprite('glow', '#ff9a3d', 0.5); glow.material.opacity = 0.35; glow.position.y = 0.08; root.add(glow);
   const fx = bursts(g);
   let size = 1, target = 1, boost = 0, emberAcc = 0;
@@ -1303,6 +1312,7 @@ BUILD.flame = (g) => {
         const flick = 1 + Math.sin(t * 11 + ph) * 0.1 + Math.sin(t * 17.3 + ph * 2) * 0.06;
         f.scale.set(k * (1 - (flick - 1) * 0.5) * Math.sqrt(size), k * flick * size, k * (1 - (flick - 1) * 0.5) * Math.sqrt(size));
       });
+      place();
       glow.material.opacity = 0.25 + (size - 1) * 0.25 + Math.sin(t * 9) * 0.05;
       glow.scale.setScalar(0.45 * size);
       emberAcc += dt * (3 + size * 4);

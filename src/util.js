@@ -59,6 +59,7 @@ export function disposeTree(obj, ...keep) {
   const done = new Set();
   const free = (x) => { if (!x || done.has(x) || skip(x)) return; done.add(x); x.dispose(); };
   obj.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose(); // 조각 자리 버퍼
     free(o.geometry);
     for (const m of matsOf(o)) { for (const t of texOf(m)) free(t); free(m); }
   });

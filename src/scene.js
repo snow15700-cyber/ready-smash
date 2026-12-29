@@ -1043,6 +1043,7 @@ export function makeCharacter(paddleColor) {
     if (outfit) {
       body.remove(outfit.group);
       outfit.group.traverse((m) => {
+        if (m.isInstancedMesh) m.dispose();
         if (m.geometry) m.geometry.dispose();
         // 옷이 만든 그림(map·normalMap·emissiveMap·alphaMap)은 버린다. 반사 그림(envMap)은 옷끼리 같이 쓰므로 남긴다
         for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
@@ -1118,6 +1119,7 @@ export function makeCharacter(paddleColor) {
     if (hat) {
       hatAt.remove(hat.group);
       hat.group.traverse((m) => {
+        if (m.isInstancedMesh) m.dispose();
         if (m.geometry) m.geometry.dispose();
         for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
       });
