@@ -4,11 +4,11 @@
      Trail  내가 누른 것(차선·점프·감속·보험·사고)을 길 시계로 적음. '1' + (글자 + 앞 일과의 간격 1/100초를 36진수로)…
      Ghost  받은 자취대로 달리는 친구 차. 부딪히지 않고, 친구가 부딪힌 자리에서 멈춤
    ⚠️ 차가 나오는 규칙을 바꾸면 옛 자취와 길이 어긋남 → TRAIL_VER를 올리면 옛 도전장은 초 숫자만 겨룸 (SQL 179의 글자 규칙도 같이) */
-const TRAIL_VER = '1';
+const TRAIL_VER = '2';   // 2 = 12/29 맵마다 다른 차 규칙 (10b-traffic.js)
 
 const Road = {
     seed: 0, t: 0, next: 0, a: 0,
-    start(seed) { this.seed = this.a = seed >>> 0; this.t = this.next = 0; },
+    start(seed) { this.seed = this.a = seed >>> 0; this.t = this.next = 0; this.free = 1; this.van = this.vanEnd = -1; this.vanNext = 10; },
     newSeed: () => Math.floor(Math.random() * 0x7fffffff),
     rnd() { let t = this.a = (this.a + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; },
     pick(a) { return a[Math.floor(this.rnd() * a.length)]; },
@@ -25,7 +25,7 @@ const Trail = (function () {
     const add = c => { if (!on) return; const t = Math.max(last, Math.round(Road.now() * 100)); s += c + (t - last).toString(36); last = t; if (c === 'X') on = false; };
     // 글자 → [{ k, t초 }] · 모르는 판이거나 이상하면 null
     function read(x) {
-        if (typeof x !== 'string' || x.length > 12000 || !/^1(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(x)) return null;
+        if (typeof x !== 'string' || x.length > 12000 || x[0] !== TRAIL_VER || !/^.(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(x)) return null;
         let t = 0; return x.slice(1).match(/[A-Z][0-9a-z]+/g).map(m => ({ k: m[0], t: (t += parseInt(m.slice(1), 36)) / 100 }));
     }
     return { start() { s = TRAIL_VER; last = 0; on = true; }, add, read, get text() { return on || s.length > 12000 ? null : s; } };

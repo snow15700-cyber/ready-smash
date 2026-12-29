@@ -31,7 +31,7 @@ declare
 begin
   -- 자취 글자 규칙은 public/until09/js/10a-ghost.js Trail과 같게
   if p_run is null or p_seed is null or p_seed < 0 or p_trail is null or length(p_trail) > 12000
-     or p_trail !~ '^1([LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$' then
+     or p_trail !~ '^[1-9a-z]([LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$' then
     return json_build_object('status', 'bad');
   end if;
   if pl.id is not null then
