@@ -189,7 +189,7 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
   const p = jitter(0.04);
   const v = jitter(0.04);
   const out = chain(t, pos, 0.9, true);
-  if (curve >= 0.4) {
+  if (curve >= 0.3) {
     const ck = Math.min(1, curve);
     burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }

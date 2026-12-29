@@ -17,7 +17,7 @@ import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './gam
 
 // PC 스윙 동작은 클릭 전 PRE초 ~ 클릭 후 HOLD초 동안의 마우스 궤적으로, 모바일은 터치 대고-그리고-떼기 궤적으로 판단한다.
 // 위로 올렸으면 스윙(아니면 블록), 시작→끝 방향은 좌·중·우(dir), 중간이 활처럼 휜 정도는 스핀(spin)으로 분리 판정한다.
-const PRE = 0.15;
+const PRE = 0.24;
 const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
 // 타이밍 링이 화면 밖으로 나가지 않게: 카메라에서 최소 이만큼(m) 떨어뜨려 너무 커지지 않게 하고,
 // 가운데 흰 링의 SAFE배 크기가 화면 안에 다 들어오도록 가장자리에서 띄운다
@@ -152,7 +152,7 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.mouse.hist.push({ t, x: e.clientX, y: e.clientY });
-      while (this.mouse.hist.length && this.mouse.hist[0].t < t - 0.4) this.mouse.hist.shift();
+      while (this.mouse.hist.length && this.mouse.hist[0].t < t - 0.55) this.mouse.hist.shift();
       if (this.touchStroke && e.pointerId === this.touchStroke.id) {
         const pts = this.touchStroke.pts;
         pts.push({ t, x: e.clientX, y: e.clientY });
@@ -189,8 +189,7 @@ export class Game {
       st.pts.push({ t, x: e.clientX, y: e.clientY });
       let activePts = st.pts.filter((p) => p.t >= t - 0.45);
       if (activePts.length < 2) activePts = st.pts.slice(-2);
-      const s0 = activePts[0];
-      while (activePts.length > 2 && Math.hypot(activePts[1].x - s0.x, activePts[1].y - s0.y) < 3) activePts.shift();
+      activePts = this.trimStroke(activePts);
       const { dir, up, spin } = this.parseStroke(activePts);
       const me = this.mySide;
       const ex = this.expect;
@@ -261,6 +260,26 @@ export class Game {
     return a.side === side ? a.slot : this.order[(this.turn + 1) % n].slot;
   }
 
+  // 궤적 정리: 시작·끝 정지 점과 아래로 뺐다 위로 휘두르는 준비 동작을 잘라 호 모양을 살린다
+  trimStroke(pts) {
+    if (!pts || pts.length < 2) return pts;
+    const out = pts.slice();
+    const s0 = out[0];
+    while (out.length > 2 && Math.hypot(out[1].x - s0.x, out[1].y - s0.y) < 3) out.shift();
+    const e0 = out[out.length - 1];
+    while (out.length > 2 && Math.hypot(out[out.length - 2].x - e0.x, out[out.length - 2].y - e0.y) < 3) out.pop();
+    if (out.length >= 3) {
+      let bottomIdx = 0;
+      for (let i = 1; i < out.length - 1; i++) {
+        if (out[i].y >= out[bottomIdx].y) bottomIdx = i;
+      }
+      if (bottomIdx > 0 && out[bottomIdx].y - out[0].y >= 12 && out[bottomIdx].y - out[out.length - 1].y >= 18) {
+        return out.slice(bottomIdx);
+      }
+    }
+    return out;
+  }
+
   // 궤적 점 배열 → { dir: -1|0|1(코스), up: 스윙 여부, spin: -1~1(호 곡률, dir과 완전 독립) }
   parseStroke(pts) {
     if (!pts || pts.length < 2) return { dir: 0, up: false, spin: 0 };
@@ -285,10 +304,10 @@ export class Game {
           const sd = (pts[i].x - first.x) * nx + (pts[i].y - first.y) * ny;
           if (Math.abs(sd) > Math.abs(best)) best = sd;
         }
-        const bow = best / Math.max(L, 40);
-        if (Math.abs(bow) >= 0.12 && Math.abs(best) >= 10) {
-          spin = Math.sign(bow) * Math.min(1, (Math.abs(bow) - 0.12) / 0.28);
-          spin = Math.round(spin * 100) / 100;
+        const bow = best / Math.max(L, 36);
+        if (Math.abs(bow) >= 0.07 && Math.abs(best) >= 6) {
+          const mag = 0.38 + 0.62 * Math.min(1, (Math.abs(bow) - 0.07) / 0.15);
+          spin = Math.sign(bow) * Math.round(mag * 100) / 100;
         }
       }
     }
@@ -300,7 +319,7 @@ export class Game {
     const pts = this.mouse.hist.filter((s) => s.t >= t - PRE && s.t <= t + HOLD + 0.01);
     if (!pts.some((s) => s.t === t && s.x === x && s.y === y)) pts.push({ t, x, y });
     pts.sort((a, b) => a.t - b.t);
-    return this.parseStroke(pts);
+    return this.parseStroke(this.trimStroke(pts));
   }
 
   click(t, x, y) {
@@ -951,7 +970,7 @@ export class Game {
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
     // 💥 받는 스매시: 출발 뒤에야 원이 생기고 날아오는 시간 동안 줄어듦.
-    // 🌀 일반 랠리(SPIN_CFG.ringSync): 실제 비행 시간(직선·FAST=빠름, 스핀=느림)에 맞춰 링 수축 속도 동기화
+    // 🌀 일반 랠리(SPIN_CFG.ringSync): 공이 네트를 넘은 뒤(ringLate) 원이 떠서 남은 비행 시간 동안 줄어듦
     const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
     let ringSpan = 0.95, ringReady = true;
     if (sm0 != null && ex) {
@@ -959,10 +978,13 @@ export class Game {
       ringReady = now >= sm0;
     } else if (SPIN_CFG.ringSync && this.phase === 'rally' && this.segs && ex) {
       const tLaunch = this.segs[0].t0;
-      ringSpan = Math.max(0.35, Math.min(1.35, ex.t - tLaunch));
-      ringReady = now >= tLaunch;
+      const totalFly = Math.max(0.30, ex.t - tLaunch);
+      const minSpan = 0.24;
+      const tAppear = Math.min(ex.t - minSpan, tLaunch + totalFly * SPIN_CFG.ringLate);
+      ringSpan = Math.max(minSpan, Math.min(1.10, ex.t - tAppear));
+      ringReady = now >= tAppear;
     }
-    if (showRing && remain <= ringSpan && remain > -WIN_LATE.bad && ringReady) {
+    if (showRing && remain <= ringSpan + 1e-4 && remain > -WIN_LATE.bad && ringReady) {
       w.ring.visible = true;
       // 칠 자리가 화면 밖(사이드)이어도 링은 화면 안 가장자리에 붙여서 보이게 한다 (스핀 공이어도 ex.pos에 고정)
       const p = w.ring.position.set(ex.pos[0], ex.pos[1], ex.pos[2]);
@@ -1000,7 +1022,7 @@ export class Game {
       if (ahead < -0.25) continue; // 너무 지난 소리는 생략 (네트워크로 늦게 온 소리는 0.25초까지 바로 재생)
       const when = A.audioNow() + Math.max(0, ahead);
       if (s.ev === 'hit') {
-        const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 2.6) : 0;
+        const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 4.2) : 0;
         A.playHit(s.fast ? 'fast' : s.grade, s.p, when, s.sound, sCurve);
         if (s.by) this.w.hitFx(s.by, s.p, s.grade);
       }
