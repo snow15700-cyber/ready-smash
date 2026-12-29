@@ -26,7 +26,7 @@ const Juice = (function () {
         }
     }
     const limit = (v, top) => top * Math.tanh(v / top);
-    const yaw = spring(), roll = spring(), pitch = spring(), sq = spring(), cam = spring();
+    const yaw = spring(), roll = spring(), pitch = spring(), sq = spring(), cam = spring(), kx = spring(), ky = spring();   // kx·ky = 부딪힌 쪽으로 밀리는 화면
     let steer = 0, held = 0, lastX = null, wasUp = false, glided = false;
     function rest() { [yaw, roll, pitch, sq, cam].forEach(s => { s.x = s.v = 0; }); steer = held = 0; lastX = null; wasUp = glided = false; }
 
@@ -76,11 +76,11 @@ const Juice = (function () {
 
     /* ---- 소리 (모두 코드로 만든 짧은 소리). 차선 변경은 자주 나므로 작게, 매번 높이를 조금 다르게 ---- */
     let noise = null;
-    function hiss(from, to, sec, vol, pan, q) {
+    function hiss(from, to, sec, vol, pan, q, wait = 0) {
         if (!actx || isMuted) return;
         try {
             if (!noise) { noise = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-            const t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+            const t = actx.currentTime + wait, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
             src.buffer = noise; f.type = 'bandpass'; f.Q.value = q;
             f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + sec);
             g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
@@ -89,13 +89,14 @@ const Juice = (function () {
             out.connect(sfxGain || masterGain); src.start(t, Math.random() * 0.5); src.stop(t + sec + 0.02);
         } catch (e) {}
     }
-    function tone(from, to, sec, vol, type) {
+    function tone(from, to, sec, vol, type, wait = 0, pan = 0) {
         if (!actx || isMuted) return;
         try {
-            const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+            const t = actx.currentTime + wait, o = actx.createOscillator(), g = actx.createGain();
             o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + sec);
             g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
-            o.connect(g); g.connect(sfxGain || masterGain); o.start(t); o.stop(t + sec + 0.02);
+            o.connect(g); let out = g; if (pan && actx.createStereoPanner) { out = actx.createStereoPanner(); out.pan.value = pan; g.connect(out); }
+            out.connect(sfxGain || masterGain); o.start(t); o.stop(t + sec + 0.02);
         } catch (e) {}
     }
 
@@ -146,9 +147,16 @@ const Juice = (function () {
         if (st && was !== 'P') { mat.uniforms.c.value.setHex(DUST[selectedTheme] || 0xcccccc); mat.uniforms.h.value = renderer.domElement.height * 0.75; }
         if (!st && was === 'P' && player.meshGroup) { rest(); player.meshGroup.scale.set(1, 1, 1); }
         was = st ? 'P' : '';
+        if (gameState === 'COUNTDOWN' || gameState === 'LOBBY') kx.x = kx.v = ky.x = ky.v = 0;
+        pull(kx, 0, 34, 0.17, dt); pull(ky, 0, 38, 0.17, dt);
         if (st) pull(cam, 0, 17, 0.42, dt);
         tickDust(dt);
     }
     if (!on) scene.remove(pts);
-    return { on, car, frame, get camY() { return on && !calm ? Math.max(-0.45, Math.min(0.2, cam.x)) : 0; }, get state() { return { yaw: yaw.x, roll: roll.x, pitch: pitch.x, sq: sq.x, cam: cam.x, steer }; } };
+    // 화면을 (x, y)만큼 밀었다가 출렁이며 돌아오게 (12c-wreck.js)
+    function kick(x, y) { kx.x += x * 0.5; kx.v += x * 22; ky.x += y * 0.5; ky.v += y * 24; }
+    function bump(dir) { roll.v += dir * -3; sq.v -= 2.4; }   // 달리는 중 한 번 휘청 (보험)
+    const lim = v => on && !calm ? Math.max(-1, Math.min(1, v)) : 0;
+    return { on, calm, car, frame, kick, bump, puff, hiss, tone, smokeColor(c) { mat.uniforms.c.value.setHex(c); },
+        get camX() { return lim(kx.x); }, get camY() { return lim(ky.x + Math.max(-0.45, Math.min(0.2, cam.x))); }, get state() { return { yaw: yaw.x, roll: roll.x, pitch: pitch.x, sq: sq.x, cam: cam.x, steer }; } };
 })();

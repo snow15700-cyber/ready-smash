@@ -564,6 +564,7 @@ function startCrash(e) {
     const pColor = CAR_DB[currentCarIndex].color;
     let eColor = 0x888888; e.meshGroup.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.metalness === 0.35) eColor = o.material.color.getHex(); });
     Result.crashed(e, eColor);
+    if (Wreck.on) { Wreck.hit(e, pColor, eColor); return; }   // 새 충돌 연출 (12c-wreck.js). 아래는 ?juice=0 때만
     // 차체 파편
     for (let i = 0; i < 26; i++) {
         const col = [pColor, eColor, 0x1c2a38, 0x18181b, 0xdddddd][i % 5];
@@ -588,6 +589,7 @@ function startCrash(e) {
     if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (er) {}
 }
 function updateCrash(realDt) {
+    if (Wreck.on) { Wreck.tick(realDt); return; }
     crash.t += realDt;
     const slow = crash.t < 0.75 ? 0.22 : 0.55;           // 처음 0.75초는 강한 슬로모션
     const dt = realDt * slow;

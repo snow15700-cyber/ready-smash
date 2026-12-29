@@ -127,11 +127,11 @@ function gameLoop() {
     TunedCar.tick(dt);
     updateWeather(dt, worldSpeed);
     updateSpeedFx(dt, gameState === 'PLAYING');
-    Juice.frame(dt);
+    Juice.frame(dt); if (Wreck.on) Wreck.frame(dt);
     // 화면 흔들림
-    let sx = 0, sy = Juice.camY;   // 착지할 때 카메라도 살짝 눌림
-    camera.position.y += sy;
-    if (shake > 0.01) { const jy = (Math.random() - 0.5) * shake; sx = (Math.random() - 0.5) * shake; sy += jy; camera.position.x += sx; camera.position.y += jy; shake *= Math.max(0, 1 - 4 * dt); }
+    let sx = Juice.camX, sy = Juice.camY;   // 착지할 때 눌림 · 부딪힌 쪽으로 밀렸다 돌아옴
+    camera.position.x += sx; camera.position.y += sy;
+    if (shake > 0.01) { const jy = (Math.random() - 0.5) * shake; const jx = (Math.random() - 0.5) * shake; sx += jx; sy += jy; camera.position.x += jx; camera.position.y += jy; shake *= Math.max(0, 1 - 4 * dt); }
     renderer.render(scene, camera);
     camera.position.x -= sx; camera.position.y -= sy;
     if (petBubbleUntil && performance.now() > petBubbleUntil) hidePetBubble();
