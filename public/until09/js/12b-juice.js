@@ -155,8 +155,9 @@ const Juice = (function () {
     if (!on) scene.remove(pts);
     // 화면을 (x, y)만큼 밀었다가 출렁이며 돌아오게 (12c-wreck.js)
     function kick(x, y) { kx.x += x * 0.5; kx.v += x * 22; ky.x += y * 0.5; ky.v += y * 24; }
+    function nudge(v) { roll.v += v; }   // 살짝 떨림 (스침)
     function bump(dir) { roll.v += dir * -3; sq.v -= 2.4; }   // 달리는 중 한 번 휘청 (보험)
     const lim = v => on && !calm ? Math.max(-1, Math.min(1, v)) : 0;
-    return { on, calm, car, frame, kick, bump, puff, hiss, tone, smokeColor(c) { mat.uniforms.c.value.setHex(c); },
+    return { on, calm, car, frame, kick, bump, nudge, puff, hiss, tone, smokeColor(c) { mat.uniforms.c.value.setHex(c); },
         get camX() { return lim(kx.x); }, get camY() { return lim(ky.x + Math.max(-0.45, Math.min(0.2, cam.x))); }, get state() { return { yaw: yaw.x, roll: roll.x, pitch: pitch.x, sq: sq.x, cam: cam.x, steer }; } };
 })();

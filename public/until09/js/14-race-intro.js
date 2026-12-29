@@ -114,6 +114,7 @@ function gameLoop() {
     if (Story.tick()) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
 
     if (window.Smooth) Smooth.tick(now);
+    if (Leave.tick(dt)) { renderer.render(scene, camera); animationId = requestAnimationFrame(gameLoop); return; }   // 나갔다 와서 가린 채 3-2-1 (14b-leave.js)
     update(dt);
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
@@ -126,7 +127,9 @@ function gameLoop() {
     if (typeof animateSleigh === 'function') animateSleigh(player.meshGroup, petTime, worldSpeed, player.isJumping, player.isGliding);
     TunedCar.tick(dt);
     updateWeather(dt, worldSpeed);
+    if (Rush.on) Rush.before();
     updateSpeedFx(dt, gameState === 'PLAYING');
+    if (Rush.on) Rush.after(dt);
     Juice.frame(dt); if (Wreck.on) Wreck.frame(dt);
     // 화면 흔들림
     let sx = Juice.camX, sy = Juice.camY;   // 착지할 때 눌림 · 부딪힌 쪽으로 밀렸다 돌아옴

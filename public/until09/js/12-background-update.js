@@ -93,10 +93,10 @@ function update(realDt) {
     // 60초(정각)에 '지각' 알림(시계 파동·late-fx.js)만 주고 계속 달림, 그 뒤 10초마다
     if (gameTime >= 60 && !endlessAnnounced) {
         endlessAnnounced = true; endlessNextBanner = 70;
-        showEndlessBanner(0);
+        showEndlessBanner(0); if (Rush.on) Rush.surge(1);
     }
     if (endlessAnnounced && gameTime >= endlessNextBanner) {
-        showEndlessBanner(endlessNextBanner - 60);
+        showEndlessBanner(endlessNextBanner - 60); if (Rush.on && endlessNextBanner % 60 === 0) Rush.surge(0.5);
         endlessNextBanner += 10;
     }
 

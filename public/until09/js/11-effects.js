@@ -453,7 +453,8 @@ let speedSize = null, speedDrawn = false;
 window.addEventListener('resize', () => { speedSize = null; });
 const speedLines = Array.from({ length: 46 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), v: 0.6 + Math.random() * 0.9, w: 1 + Math.random() * 1.6 }));
 function updateSpeedFx(dt, active) {
-    const intensity = active ? Math.min(1, Math.max(0, (roadSpeed - 135) / 140)) : 0;
+    let intensity = active ? Math.min(1, Math.max(0, (roadSpeed - 135) / 140)) : 0;
+    if (active && Rush.on) intensity = Rush.level(intensity);   // 12d-rush.js
     // 화각
     const fov = BASE_FOV + MAX_FOV_ADD * intensity;
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }

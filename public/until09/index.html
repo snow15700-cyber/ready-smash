@@ -27,6 +27,7 @@
             if (window.__noGL) return; // 3D가 아예 안 켜지면 줄줄이 나는 오류 대신 안내 창만 (아래 noGL)
             // 스크립트 오류와 스크립트/스타일 파일 로드 실패만 표시
             if (!(e instanceof ErrorEvent) && !(e.target && e.target.tagName === 'SCRIPT')) return; // 글꼴 못 받은 건 오류 아님
+            (window.__errs = window.__errs || []).push((e.message || '파일 못 받음 ' + (e.target.src || '')) + (e.lineno ? ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno : ''));   // 서버로도 (stats-collect.js)
             var box = document.getElementById('errBox');
             if (!box) { box = document.createElement('div'); box.id = 'errBox';
                 box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-all';
@@ -110,6 +111,7 @@
         try { var c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); ok = !!g; if (g) { var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) {}
         if (ok) return;
         window.__noGL = true;
+        (window.__errs = window.__errs || []).push('3D를 켤 수 없음');
         if (window.__hideSplash) try { window.__hideSplash(); } catch (e) {}
         var d = document.createElement('div');
         d.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:#14181c;font-family:Pretendard Variable,system-ui,sans-serif';
@@ -286,8 +288,10 @@
 <script src="js/12-background-update.js"></script>
 <script src="js/12b-juice.js"></script>
 <script src="js/12c-wreck.js"></script>
+<script src="js/12d-rush.js"></script>
 <script src="js/13-lobby-cinema.js"></script>
 <script src="js/14-race-intro.js"></script>
+<script src="js/14b-leave.js"></script>
 <script src="js/18-neon-city.js"></script>
 <script src="js/19-curve-road.js"></script>
 <script src="js/20-gaiden-vehicles.js"></script>

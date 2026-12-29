@@ -8,7 +8,7 @@
     const notes = [];
     const note = t => { if (notes.includes(t)) return; notes.push(t); box.textContent = '🩺 ' + notes.slice(-4).join('\n🩺 '); box.style.display = 'block'; };
     let lost = 0;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost++; note(`3D 꺼짐 ${lost}번 (그래픽 메모리 부족)`); try { showToast('⚠️ 그래픽 메모리가 부족해 3D가 잠깐 꺼졌어요'); } catch (er) {} });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost++; Use.err('3D가 꺼짐'); note(`3D 꺼짐 ${lost}번 (그래픽 메모리 부족)`); try { showToast('⚠️ 그래픽 메모리가 부족해 3D가 잠깐 꺼졌어요'); } catch (er) {} });
     canvas.addEventListener('webglcontextrestored', () => note('3D 다시 켜짐'));
     const ce = console.error;
     console.error = function (...a) {
