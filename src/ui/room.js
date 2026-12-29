@@ -1,4 +1,3 @@
-import { roomLab } from '../spinLab.js';
 import { noteMatch } from './plazaChat.js';
 import { onMatchSay } from './matchChat.js';
 import { account, annivEvent, getH2H, matchAch, matchFinish, matchJoin, matchKim, matchPeople, myEquip, myTitle, newMatchId } from '../account.js';
@@ -148,7 +147,7 @@ function onRoomMsg(m) {
       if (room.hostM && m.from && m.from !== room.hostM.id) break;
       const p = m.players.find((x) => x.id === myId);
       if (!p) { endRoom('timeout', '다른 사람들이 먼저 시작했어요'); break; }
-      startGuestGame(m.mode === '2v2' ? '2v2' : '1v1', m.players, p, m.mid, !!m.lab);
+      startGuestGame(m.mode === '2v2' ? '2v2' : '1v1', m.players, p, m.mid);
       break;
     }
     case 'prep': // 🎒 참가자 준비물 가방이 비었음 → 방장이 3·2·1을 기다림 (intro.js gate)
@@ -260,11 +259,10 @@ function startOnline(mode, players) {
   const mine = players.find((p) => p.id === myId);
   const mid = newMatchId();
   beginRoomGame(players, mode, mine, mid);
-  const lab = roomLab(mode); // 새 규칙(spinLab.js)인지 방장이 정해서 알림 → 두 화면이 같은 규칙
-  room.link.send({ k: 'go', mode, players, mid, ...(lab ? { lab: true } : null) });
+  room.link.send({ k: 'go', mode, players, mid });
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, lab,
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code,
     send: {
       toss: (side, t, x, slot) => match.toss(side, t, x, slot),
       swing: (side, t, dir, up, slot, spin, power) => match.swing(side, t, dir, up, slot, null, spin, power),
@@ -273,7 +271,6 @@ function startOnline(mode, players) {
   }));
   setMatch(new Match({
     mode,
-    lab,
     isRemote: (side, slot) => !(side === mine.side && slot === (mine.slot || 0)) && !players.some((p) => p.id === KIM_ID && p.side === side && (p.slot || 0) === slot),
     bots: players.filter((p) => p.id === KIM_ID),
     fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic', // 💥 친 사람의 스매시 연출 (멈춤 시간)
@@ -292,14 +289,14 @@ function startOnline(mode, players) {
 }
 
 // 참가자 PC: 방장의 시작 신호를 받으면 경기 화면으로
-function startGuestGame(mode, players, mine, mid, lab = false) {
+function startGuestGame(mode, players, mine, mid) {
   beginRoomGame(players, mode, mine, mid);
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false, lab,
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false,
     send: {
       toss: (s, t, x) => room && room.link.send({ k: 'in', kind: 'toss', t, x, from: myId }),
-      swing: (s, t, dir, up, slot, spin, power) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, spin, from: myId, ...(lab ? { pw: power } : null) }), // pw = 세기 0 톡 · 1 팡!
+      swing: (s, t, dir, up, slot, spin, power) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, spin, from: myId, pw: power }), // pw = 세기 0 톡 · 1 팡!
       late: (idx) => room && room.link.send({ k: 'in', kind: 'late', idx, from: myId }),
       pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },

@@ -58,19 +58,21 @@ const TABS = [
     title: '🏓 치는 방법은 딱 하나!',
     pic: 'swing', book: 'table',
     items: M ? [
-      '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>대자마자 위로 쓱</b> 밀어요 → Perfect!',
-      QUIET_M ? '미리 대 놓고 나중에 밀면 안 돼요. <b>타이밍에 톡 대면서 바로 위로</b> 밀어요' : '❌ 미리 대 놓고 나중에 밀기 &nbsp;⭕ <b>타이밍에 톡 대면서 바로 위로</b>',
-      '미는 방향(↖ ↑ ↗)으로 공이 날아가요',
+      '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>위로 쓱 밀면서 떼요</b> → Perfect!',
+      '손가락은 미리 대고 있어도 돼요. <b>떼는 순간</b>이 치는 순간이에요',
+      '<b>옆으로(← →) 밀면 스핀</b>이에요. 낮고 느리게 가다가 <b>민 쪽의 반대로</b> 크게 휘어요',
+      '위로 밀면 그 방향(↖ ↑ ↗)으로 곧게 가요. 평소보다 <b>빠르게</b> 밀면 빠른 공 <b>팡!</b>, 아니면 느린 공 <b>톡</b>',
       '서브: <b>한 번 톡</b> 하면 공이 떠요 → 떨어질 때 똑같이',
-      '캐릭터는 자동으로 움직여요. 밀지 않고 톡만 하면 약한 블록',
+      '캐릭터는 자동으로 움직여요. 밀지 않고 톡만 하면 <b>블록</b> — Perfect로 막아야 하고, 어긋나면 상대 찬스볼이 돼요',
+      '랠리가 길어지면 <b>찬스볼</b>이 와요. ‘똑똑똑띵’의 <b>띵</b>에 Perfect로 치면 스매시!',
       '휴대폰은 🍞 김제빵이랑 칠 수 있어요 (사람 대결은 PC에서)',
     ] : [
       '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 마우스를 <b>위로 밀면서 딸깍</b> 눌러요 → Perfect!',
-      '❌ 먼저 누른 채로 위로 밀어 올리기 &nbsp;⭕ <b>위로 미는 도중에 타이밍 맞춰 누르기</b>',
-      '<b>글자를 복사할 때 아래에서 위로 드래그</b>하듯이 — 손은 이미 위로 움직이고 있고, 그 사이에 딸깍!',
-      '미는 방향(↖ ↑ ↗)으로 공이 날아가요',
+      '❌ 먼저 누른 채로 밀기 &nbsp;⭕ <b>미는 도중에 타이밍 맞춰 누르기</b> (글자를 복사할 때 드래그하듯이)',
+      '<b>옆으로(← →) 밀면 스핀</b>이에요. 낮고 느리게 가다가 <b>민 쪽의 반대로</b> 크게 휘어요',
+      '위로 밀면 그 방향(↖ ↑ ↗)으로 곧게 가요. 평소보다 <b>빠르게</b> 밀면 빠른 공 <b>팡!</b>, 아니면 느린 공 <b>톡</b>',
       '서브: <b>한 번 클릭</b>하면 공이 떠요 → 떨어질 때 똑같이',
-      '캐릭터는 자동으로 움직여요. 밀지 않고 누르기만 하면 약한 블록',
+      '캐릭터는 자동으로 움직여요. 밀지 않고 누르기만 하면 <b>블록</b> — Perfect로 막아야 하고, 어긋나면 상대 찬스볼이 돼요',
       '랠리가 길어지면 <b>찬스볼</b>이 와요. ‘똑똑똑띵’의 <b>띵</b>에 Perfect로 치면 스매시!',
     ],
   },
@@ -156,12 +158,12 @@ const TABS = [
 // 탁구 탭 그림: 마우스(휴대폰은 손가락)가 아래에서 위로 올라가는 중에 딸깍 → 지나간 자리가 글자 고르듯 파랗게 (CSS만, tu-sw-*)
 const SWING = `<div class="tu-sw">
   <div class="tu-sw-stage" aria-hidden="true">
-    <i class="tu-sw-sel"></i><i class="tu-sw-dot"></i><span class="tu-sw-pop">${M ? '톡!' : '딸깍!'}</span>
+    <i class="tu-sw-sel"></i><i class="tu-sw-dot"></i><span class="tu-sw-pop">${M ? '떼기!' : '딸깍!'}</span>
     <div class="tu-sw-ptr">${M ? '<span class="tu-sw-finger">☝️</span>' : '<svg viewBox="0 0 24 34" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="31" rx="10.5" fill="#fff" stroke="#2b2a33" stroke-width="2"/><path class="tu-sw-btn" d="M12 2.5v11H2.5v-1.5A9.5 9.5 0 0 1 12 2.5z" fill="#cfd6e0"/><path d="M2.5 13.5h19M12 2.5v11" stroke="#2b2a33" stroke-width="1.6"/></svg>'}</div>
   </div>
-  <p><b>타이밍에 맞춰<br />위로 밀면서 ${M ? '톡' : '누르기'}</b><small>${M ? '대자마자 바로 위로 쓱' : '글자 복사할 때 아래→위로 드래그하듯'}</small></p>
+  <p><b>타이밍에 맞춰<br />위로 밀면서 ${M ? '떼기' : '누르기'}</b><small>${M ? '떼는 순간이 치는 순간' : '글자 복사할 때 아래→위로 드래그하듯'}</small></p>
 </div>
-<div class="dirs"><span>↖<small>왼쪽으로</small></span><span>↑<small>가운데로</small></span><span>↗<small>오른쪽으로</small></span></div>`;
+<div class="dirs"><span>←<small>스핀</small></span><span>↖<small>왼쪽</small></span><span>↑<small>가운데</small></span><span>↗<small>오른쪽</small></span><span>→<small>스핀</small></span></div>`;
 
 let cur = 0;
 const box = $('howto');

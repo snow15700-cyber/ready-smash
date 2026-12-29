@@ -1,7 +1,7 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
 import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD, cleanSpin, spinAx, G } from './physics.js';
-import { blockGrade, labCfg, labOn, labShot, smashFly, LAB_MAX_X } from './spinLab.js';
+import { blockGrade, shotOf, MAX_X } from './stroke.js';
 
 export const WIN_SCORE = 5;
 // 랠리 3회마다 공 속도 4%씩 증가 (최대 10단계 = 40%)
@@ -11,7 +11,7 @@ export const SPEED_MAX_LV = 10;
 // 찬스볼·스매시 (1v1·2v2·AI 모두)
 // 랠리가 CHANCE_RALLY회를 넘은 뒤 BAD로 친 공 = 찬스볼 (받는 사람에게 타이밍 소리를 들려줌)
 // 찬스볼을 PERFECT로 받아치면 스매시: 공이 라켓 앞에 잠깐 멈췄다가(멈춤 = 연출) 빠르게 날아간다 (docs/dev/smash.md)
-// 스매시를 어설프게(BAD, 또는 GOOD 범위 밖 블록) 받으면 아웃
+// 스매시를 BAD로(블록도) 받으면 네트에 걸리거나 아웃
 export const CHANCE_RALLY = 6;
 // 💥 멈춤 시간(초): 스매시 연출마다 구간이 조금씩 다름(사용자 확정 12/12 — '보기만 다름'의 예외).
 // 모든 연출은 SMASH_PAUSE_LIMIT 안에서만 정한다(차이를 작게). 멈춤 동안 공 소식이 받는 사람에게 도착해서 인터넷이 느려도 끊김 없이 보인다
@@ -24,8 +24,8 @@ export const SMASH_CUT_MAX = 4;
 // 연출 id(items.js smash_*의 fx) → [최소, 최대] (사용자 확정 12/12: 번개는 번쩍 빠르게, 만화는 뜸 들이기)
 export const SMASH_PAUSE = { basic: [0.8, 1.0], fire: [0.85, 1.05], bolt: [0.7, 0.9], comic: [0.9, 1.1], winter: [1.0, 1.1], samurai: [1.0, 1.1], western: [1.0, 1.1], bakery: [1.0, 1.1], fishing: [1.0, 1.1], neon: [1.0, 1.1], meteor: [1.0, 1.1], triangle: [1.0, 1.1], blackout: [1.0, 1.1], incursion: [1.0, 1.1], prism: [1.0, 1.1] };
 // 💥 날아가는 시간(초): 공 출발 → 받는 사람이 칠 이상적인 순간. 연출과 상관없이 모두 같음(사용자 확정 12/12)
-export const SMASH_FLY = [0.35, 0.5];
-// 테스트 버전·개발 중에만: 주소 끝 ?smashpause=0.8,1.0&smashfly=0.35,0.5&smashcut=1 로 바꿔 보기 (두 창 모두 같은 주소로)
+export const SMASH_FLY = [0.27, 0.35]; // 12/29 사용자 확정(예전 0.35~0.5). 0.27초보다 빠르면 네트를 못 넘는 자리가 있음
+// 테스트 버전·개발 중에만: 주소 끝 ?smashpause=0.8,1.0&smashfly=0.27,0.35&smashcut=1 로 바꿔 보기 (두 창 모두 같은 주소로)
 const TUNE = (() => {
   try {
     const env = import.meta.env || {};
@@ -41,10 +41,10 @@ const TUNE = (() => {
   } catch { return {}; }
 })();
 // 스매시 하나의 멈춤·날아가는 시간 (seed로 정해서 모든 PC가 같은 값). fx = 친 사람의 스매시 연출 id, cut = 🎬 컷신으로 멈추나
-export function smashTiming(s, fx = 'basic', cut = false, flyOf = null) {
+export function smashTiming(s, fx = 'basic', cut = false) {
   const r = rng((s ^ 0x5bd1e995) >>> 0);
   const [p0, p1] = TUNE.pause || SMASH_PAUSE[fx] || SMASH_PAUSE.basic;
-  const [f0, f1] = flyOf || TUNE.fly || SMASH_FLY; // flyOf = 🧪 김제빵 실험실 값
+  const [f0, f1] = TUNE.fly || SMASH_FLY;
   const pause = p0 + r() * (p1 - p0), fly = f0 + r() * (f1 - f0);
   return { pause: cut && SMASH_CUT[fx] ? Math.min(SMASH_CUT_MAX, SMASH_CUT[fx]) : pause, fly };
 }
@@ -53,32 +53,6 @@ export function smashTiming(s, fx = 'basic', cut = false, flyOf = null) {
 export const CUT_SCORE = 4;
 export const CUT_RALLY = 30;
 export const smashCut = (fx, score, shown) => !!SMASH_CUT[fx] && (TUNE.cut || (score?.[0] ?? 0) >= CUT_SCORE || (score?.[1] ?? 0) >= CUT_SCORE || shown >= CUT_RALLY);
-export const SMASH_OUT = true;
-
-// 테스트 버전·개발 중에만: ?spin=0 · ?ringsync=0 · ?fast=0 · ?spint=0.55~1.20 · ?ringlate=0~0.75 로 바꿔 보기
-const SPIN_TUNE = (() => {
-  try {
-    const env = import.meta.env || {};
-    if (!(env.DEV || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production'))) return {};
-    const q = new URLSearchParams(location.search);
-    const out = {};
-    if (q.get('spin') === '0') out.spin = false;
-    if (q.get('ringsync') === '0') out.ringSync = false;
-    if (q.get('fast') === '0') out.fast = false;
-    const rawSpinT = q.get('spint');
-    if (rawSpinT !== null && rawSpinT !== '') {
-      const spint = Number(rawSpinT);
-      if (Number.isFinite(spint)) out.spinT = Math.max(0.55, Math.min(1.20, spint));
-    }
-    const rawRingLate = q.get('ringlate');
-    if (rawRingLate !== null && rawRingLate !== '') {
-      const rl = Number(rawRingLate);
-      if (Number.isFinite(rl)) out.ringLate = Math.max(0, Math.min(0.75, rl));
-    }
-    return out;
-  } catch { return {}; }
-})();
-export const SPIN_CFG = { spin: SPIN_TUNE.spin ?? true, ringSync: SPIN_TUNE.ringSync ?? true, fast: SPIN_TUNE.fast ?? true, spinT: SPIN_TUNE.spinT ?? 0.84, ringLate: SPIN_TUNE.ringLate ?? 0.52 };
 
 // 인터넷 지연: 네트워크 너머 선수의 타격이 방장에게 늦게 도착하면, 공이 이미 그만큼 날아간 것으로 계산돼
 // 받는 사람 화면에 공이 '날아오지도 않았는데' 놓침이 될 수 있다. 그래서 늦게 온 타격은 공이 라켓에 조금 더
@@ -99,53 +73,40 @@ export const SERVE_CD = 3;
 // 한 번의 타격 결과 계산. 방장과 상대 PC가 같은 입력이면 똑같은 결과가 나온다 (상대 PC의 예측용)
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
 // fx: 친 사람의 스매시 연출 id (멈춤 시간 구간이 연출마다 조금 다름, SMASH_PAUSE)
-export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null, spin = 0, spinScale = 1, power = 0.5, feed = null, lab = labOn(mode) }) {
-  const L = lab, cfg = labCfg(mode); // 🧪 김제빵 실험실 규칙 (spinLab.js). power = 0 느리게 · 1 빠르게 휘두름, feed = 김제빵이 보낼 공 고정
+// spin: -1 왼쪽으로 · 1 오른쪽으로 휨 · 0 직선, power: 0 톡 · 1 팡! · 0.5 그 밖 (stroke.js readFive)
+export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null, spin = 0, power = 0.5 }) {
   const from = ballPos(segs, t);
   const d = dir > 0.3 ? 1 : dir < -0.3 ? -1 : 0;
-  const sp = (SPIN_CFG.spin && grade !== 'block' && !(L && grade === 'bad')) ? cleanSpin(spin) : 0; // 🧪 BAD면 안 휘는 약한 공
-  const hasSpin = Math.abs(sp) > 0;
+  const block = grade === 'block', clean = grade === 'perfect' || grade === 'good';
+  const sp = clean ? cleanSpin(spin) : 0; // BAD·블록이면 안 휘는 약한 공
   const s = (seed + shotIdx * 7919) >>> 0;
   // 랠리 수: AI 모드는 내가 친 횟수, 1v1은 양쪽 합계
   const rallyNow = rally + 1;
   const shown = mode === 'ai' ? Math.ceil(rallyNow / 2) : rallyNow;
   const speedLv = SPEED_STEP > 0 ? Math.min(SPEED_MAX_LV, Math.floor(shown / 3)) : 0;
-  const tier = rallyTier(mode, rally); // 랠리 단계 (physics.js TIER_RALLY)
   let kind = null;
   if (!serve) {
-    const looseBlock = grade === 'block' && Math.abs(dt) > winFor(dt, tier).good;
-    const poor = grade === 'bad' || looseBlock;
-    // 블록도 찬스볼이 되는 경우: 1단계부터 GOOD 범위 밖 블록, 2단계부터 모든 블록
-    const weak = grade === 'bad' || (grade === 'block' && (tier >= 2 || (tier >= 1 && looseBlock)));
-    if (incoming === 'smash' && SMASH_OUT && poor) kind = 'out';
+    // 블록도 스윙과 같은 타이밍으로 판정: PERFECT만 살아남고(느리고 높은 공) GOOD·BAD는 약한 공
+    const q = block ? blockGrade(dt, winFor(dt, rallyTier(mode, rally))) : grade;
+    if (incoming === 'smash' && q === 'bad') kind = 'out';
     else if (incoming === 'chance' && grade === 'perfect') kind = 'smash';
-    else if (weak && rallyNow > CHANCE_RALLY) kind = 'chance';
-    else if (SPIN_CFG.fast && !L && incoming === 'spin' && grade === 'perfect' && !hasSpin) kind = 'fast'; // 초고속 역습 직선
-    else if (hasSpin && (grade === 'perfect' || grade === 'good')) kind = 'spin';
-  } else if (hasSpin && (grade === 'perfect' || grade === 'good')) {
-    kind = 'spin';
+    else if ((q === 'bad' || (block && q === 'good')) && rallyNow > CHANCE_RALLY) kind = 'chance';
   }
-  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD·BAD = 찬스볼, 스매시를 BAD로 막으면 네트에 걸리거나 나감(스윙 BAD와 같음). 랠리 단계와 상관없이 늘 같음, 아직 찬스볼이 안 나오는 초반의 GOOD·BAD는 느리고 높은 공
-  let pg = grade; // 공을 보낼 때 쓰는 등급
-  if (L && !serve && grade === 'block') {
-    const bq = blockGrade(dt, winFor(dt, tier));
-    kind = bq === 'bad' && incoming === 'smash' && SMASH_OUT ? 'out' : bq !== 'perfect' && rallyNow > CHANCE_RALLY ? 'chance' : null;
-    pg = kind === 'chance' ? 'bad' : 'block';
-  }
-  if (feed === 'chance' || feed === 'smash') kind = serve ? kind : feed;
-  const lb = L ? labShot(pg, kind === 'spin', power, cfg) : null;
-  const speed = (1 + speedLv * SPEED_STEP) * (lb ? lb.speed : 1);
+  if (!kind && sp) kind = 'spin';
+  const pg = block && kind === 'chance' ? 'bad' : grade; // 공을 보낼 때 쓰는 등급
+  const so = shotOf(pg, kind === 'spin', power);
+  const speed = (1 + speedLv * SPEED_STEP) * so.speed;
   const cut = kind === 'smash' && smashCut(fx, score, shown);
-  const sm = kind === 'smash' ? smashTiming(s, fx, cut, L ? smashFly(cfg.smashT) : null) : null;
-  const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale * (lb?.bend ?? 1), d) : 0;
+  const sm = kind === 'smash' ? smashTiming(s, fx, cut) : null;
+  const ax = kind === 'spin' ? spinAx(side, grade, sp, so.bend, d) : 0;
   const spPlan = serve ? planServe(from, side, grade, d, s, ax, sp) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, d, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
-  // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
-  const po = kind === 'out' ? planOut(from, side, d, s, (grade === 'block' && !L) || dt < 0) : null;
-  const v = spPlan ? spPlan.v : ps ? ps.v : po ? po.v : kind === 'fast' ? planShot(from, side, 'fast', d, s, false, speed, G, null, 0, 0) : planShot(from, side, pg, d, s, false, speed, lb?.g ?? G, null, ax, sp, lb ? lb.T ?? null : grade === 'perfect' ? SPIN_CFG.spinT : null);
-  const sg = ps ? ps.g : !serve && lb?.g ? lb.g : null; // 🧪 스핀은 중력을 약하게 해서 느려도 낮게
+  // 스매시를 어설프게 받음: 일찍 쳤으면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
+  const po = kind === 'out' ? planOut(from, side, d, s, dt < 0) : null;
+  const v = (spPlan || ps || po)?.v || planShot(from, side, pg, d, s, false, speed, so.g ?? G, null, ax, sp, so.T ?? null);
+  const sg = ps ? ps.g : !serve && so.g ? so.g : null; // 스핀은 중력을 약하게 해서 느려도 낮게
   const sv = spPlan ? spPlan.sv : null;
-  const outAx = (!serve && !sm && kind !== 'out' && kind !== 'fast' && ax) ? ax : null;
+  const outAx = !serve && ax ? ax : null;
   const serveAx = spPlan?.serveAx || null;
   // 스매시: 멈춤 시간 동안 라켓 앞에 머문다. 인터넷 지연 때문에 늘어난 hold(LATE_OK·RECV_LAG_MAX)는 멈춤 안에 흡수
   const t0 = t + (sm ? Math.max(hold, sm.pause) : hold);
@@ -155,7 +116,8 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     ...(outAx ? { ax: outAx } : null),
     ...(serveAx ? { serveAx } : null),
   });
-  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, L ? LAB_MAX_X : undefined), ...(L ? { lab: true, hard: !serve && power === 1 && kind !== 'spin' && kind !== 'smash' && kind !== 'chance' && (grade === 'perfect' || grade === 'good') } : null) };
+  const hard = !serve && !kind && clean && power === 1; // 팡!
+  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, MAX_X), ...(hard ? { hard } : null) };
 }
 
 // AI(탁구왕 김제빵): 연습 상대라서 절대 실수하지 않는다 (헛스윙·아웃 없음, 스매시도 다 받아냄)
@@ -183,26 +145,16 @@ function aiPlan(incoming, rally = 0, mode = 'ai') {
   }
   if (incoming === 'smash' && grade === 'bad') grade = 'good'; // 스매시를 BAD로 받으면 아웃이 되므로
   const [a, b] = AI_DT[grade];
-  const dt = (a + Math.random() * (b - a)) * (Math.random() < 0.5 ? -1 : 1);
+  let dt = (a + Math.random() * (b - a)) * (Math.random() < 0.5 ? -1 : 1);
+  // 블록도 가끔 어설프게(찬스볼). 스매시를 막을 땐 늘 정확하게(BAD면 아웃)
+  if (grade === 'block' && incoming !== 'smash' && Math.random() < 1 / 3) dt = Math.sign(dt) * 0.055;
   const rd = Math.random();
-  const dir = rd < cfg.dir[0] ? -1 : rd < cfg.dir[0] + cfg.dir[1] ? 0 : 1;
-  let spin = 0, spinScale = 1;
-  if (grade === 'perfect' || grade === 'good') {
-    if (shown <= 3) {
-      if (Math.random() < 0.30) {
-        spin = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.20);
-        spinScale = 0.8;
-      }
-    } else if (incoming === 'spin' && shown >= 7 && grade === 'perfect' && Math.random() < 0.45) {
-      spin = 0; // 상대 스핀에 역습 직선(FAST!) 반격
-    } else if (Math.random() >= 0.45) {
-      const mag = 0.65 + Math.random() * 0.35;
-      const sign = dir !== 0 ? (Math.random() < 0.65 ? Math.sign(dir) : -Math.sign(dir)) : (Math.random() < 0.5 ? -1 : 1);
-      spin = sign * mag;
-      spinScale = 1.0;
-    }
-  }
-  return { grade, dt, dir, spin, spinScale };
+  let dir = rd < cfg.dir[0] ? -1 : rd < cfg.dir[0] + cfg.dir[1] ? 0 : 1;
+  let spin = 0;
+  // 스핀은 처음엔 가끔, 나중엔 자주. 스핀을 받으면 직선으로 받아치기도 한다
+  const spinP = shown <= 3 ? 0.3 : incoming === 'spin' && shown >= 7 && grade === 'perfect' ? 0.3 : 0.55;
+  if ((grade === 'perfect' || grade === 'good') && Math.random() < spinP) dir = spin = dir || (Math.random() < 0.5 ? -1 : 1);
+  return { grade, dt, dir, spin, power: spin ? 0.5 : Math.random() < 0.5 ? 0 : 1 };
 }
 
 // 치는 순서 (선수 = {side, slot}). 1v1·AI는 두 명이 번갈아.
@@ -220,8 +172,7 @@ export class Match {
   // lagOf(side, slot): 그 선수 PC까지 방장 소식이 가는 데 걸리는 시간(초, 편도). 이 PC 선수는 0
   // bots: 김제빵이 대신 치는 자리 [{side, slot}] (광장 2대2에 3명일 때 김제빵 부르기, docs/dev/plaza.md 4장). 방장 PC가 AI로 친다
   // fxOf(side, slot): 그 선수의 스매시 연출 키 (smashLook.js smashLookId — 멈춤 시간이 연출마다 조금 다름)
-  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic', lab = null }) {
-    this.rule = lab; // 새 규칙(spinLab.js)으로 하나. null = 혼자 하기의 조절판 스위치대로
+  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic' }) {
     this.isRemote = isRemote;
     this.fxOf = fxOf;
     this.bots = new Set(bots.map((b) => `${b.side}:${b.slot || 0}`));
@@ -246,7 +197,6 @@ export class Match {
     this.autoAt = null; // ⏱️ 자동 서브 시각 (사람이 서브할 차례일 때만)
   }
 
-  get L() { return this.rule ?? labOn(this.mode); }
   isBot(side, slot = 0) { return this.bots.has(`${side}:${slot}`); }
 
   start(now) {
@@ -289,14 +239,14 @@ export class Match {
     this.emit({ type: 'toss', side, slot, t, x, ...(auto ? { auto: true } : null) });
   }
 
-  // 스윙 입력 (t = 클릭 시각, dir = 화면 좌우 -1~1, isSwing = 위로 올리며 클릭, spin = 궤적 곡률 -1~1)
+  // 스윙 입력 (t = 클릭 시각, dir = 화면 좌우 -1~1, isSwing = 위로 올리며 클릭, spin = 왼쪽 -1 · 오른쪽 1로 휨, power = 0 톡 · 1 팡!)
   // now = 네트워크로 받은 입력이 방장에게 도착한 시각 (주면 늦게 온 만큼 공 출발을 늦춘다, LATE_OK 참고)
   swing(side, t, dir, isSwing, slot = 0, now = null, spin = 0, power = 0.5) {
     const ex = this.expect;
     if (!ex || ex.side !== side || ex.slot !== slot || ex.whiffed || ex.ai?.auto) return;
     if (this.phase !== 'toss' && this.phase !== 'rally') return;
     const d = dir > 0.3 ? 1 : dir < -0.3 ? -1 : 0;
-    const sp = (isSwing && SPIN_CFG.spin) ? cleanSpin(spin) : 0;
+    const sp = isSwing ? cleanSpin(spin) : 0;
     power = power === 0 || power === 1 ? power : 0.5; // 상대 PC가 보낸 값도 셋 중 하나로만
     const grade = judge(t - ex.t, isSwing, rallyTier(this.mode, this.rally));
     if (grade === 'early') return;
@@ -308,32 +258,20 @@ export class Match {
       return;
     }
     const hold = now === null ? HOLD : Math.max(HOLD, now - LATE_OK - t);
-    this.hit(side, t, grade, d, hold, slot, t - ex.t, false, sp, 1, power);
+    this.hit(side, t, grade, d, hold, slot, t - ex.t, false, sp, power);
   }
 
   // hold: 사람이 친 공은 방향을 읽는 동안 잠깐 라켓에 머문 뒤 출발
-  hit(side, t, grade, dir, hold = 0, slot = 0, dt = 0, auto = false, spin = 0, spinScale = 1, power = 0.5) {
+  hit(side, t, grade, dir, hold = 0, slot = 0, dt = 0, auto = false, spin = 0, power = 0.5) {
     // 받는 사람이 네트워크 너머면 소식이 도착할 시간만큼 출발을 늦춘다 (RECV_LAG_MAX 참고)
     const recv = this.order[(this.turn + 1) % this.order.length];
     hold += Math.min(RECV_LAG_MAX, Math.max(0, this.lagOf(recv.side, recv.slot) || 0));
     this.late = null;
     this.missed = null;
-    let feed = null;
-    if (this.L) {
-      if ((side === 1 && this.mode === 'ai') || (this.isBot(side, slot) && !auto)) { // 🧪 김제빵도 같은 5방향으로 (스핀이면 그 쪽 코스로 끝까지)
-        feed = labCfg(this.mode).feed;
-        if (feed) grade = feed === 'chance' ? 'bad' : 'perfect';
-        if (feed === 'spin' && !cleanSpin(spin)) spin = dir || (Math.random() < 0.5 ? -1 : 1);
-        else if (feed && feed !== 'spin') spin = 0;
-        spinScale = 1;
-        power = Math.random() < 0.5 ? 0 : 1;
-        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.055][Math.floor(Math.random() * 3)]; // 블록도 가끔 어설프게(찬스볼). BAD는 스매시를 받을 때 아웃이라 안 냄
-      }
-      if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin);
-    }
+    if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin); // 스핀은 왼쪽·오른쪽 둘뿐, 그쪽 코스로
     const shot = computeShot({
       mode: this.mode, seed: this.seed, shotIdx: this.shotIdx, rally: this.rally,
-      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), score: this.score, spin, spinScale, power, feed, lab: this.L,
+      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), score: this.score, spin, power,
     });
     this.incoming = shot.kind === 'out' ? null : shot.kind;
     this.shotIdx++;
@@ -345,7 +283,7 @@ export class Match {
     this.expect = shot.next ? { ...shot.next, slot: nextSlot, whiffed: false } : null;
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
     if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming, this.rally, this.mode);
-    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, ...(shot.ax ? { ax: shot.ax } : null), ...(shot.serveAx ? { serveAx: shot.serveAx } : null), ...(shot.spin ? { spin: shot.spin } : null), fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(shot.lab ? { lab: true } : null), ...(shot.hard ? { hard: true } : null), ...(auto ? { auto: true } : null) });
+    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, ...(shot.ax ? { ax: shot.ax } : null), ...(shot.serveAx ? { serveAx: shot.serveAx } : null), ...(shot.spin ? { spin: shot.spin } : null), fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(shot.hard ? { hard: true } : null), ...(auto ? { auto: true } : null) });
     if (!shot.next) {
       // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
       const land = shot.kind === 'out' ? shot.segs.find((g, i) => i > 0 && g.ev !== 'net') : null;
@@ -423,7 +361,7 @@ export class Match {
     if (!ex) return;
     // AI가 받아침 (항상 받아냄)
     if (ex.ai && now >= ex.t + ex.ai.dt) {
-      this.hit(ex.side, ex.t + ex.ai.dt, ex.ai.grade, ex.ai.dir, 0, ex.slot || 0, ex.ai.dt, !!ex.ai.auto, ex.ai.spin || 0, ex.ai.spinScale ?? 1);
+      this.hit(ex.side, ex.t + ex.ai.dt, ex.ai.grade, ex.ai.dir, 0, ex.slot || 0, ex.ai.dt, !!ex.ai.auto, ex.ai.spin || 0, ex.ai.power);
       return;
     }
     const margin = this.isRemote(ex.side, ex.slot) ? 0.45 : 0.12; // 네트워크 지연 여유

@@ -5,30 +5,29 @@ import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
 import { bakedFree, bakeMatchChar } from './charBake.js';
 import { applyLook, smashFx } from './items.js';
-import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE, SPIN_CFG } from './match.js';
+import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId, SMASH_LOOKS } from './smashLook.js';
 import { CUT_INFO } from './smashCut.js';
 import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
-import { blockGrade, labCfg, labOn, labCustom, learnSpeed, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
-import { walkX, labCamX } from './labWalk.js';
+import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
+import { walkX, followX } from './matchWalk.js';
 import { stanceOff, stancePose, resetStance } from './frontStance.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
 // PC 스윙 동작은 클릭 전 PRE초 ~ 클릭 후 HOLD초 동안의 마우스 궤적으로, 모바일은 터치 대고-그리고-떼기 궤적으로 판단한다.
-// 위로 올렸으면 스윙(아니면 블록), 시작→끝 방향은 좌·중·우(dir), 중간이 활처럼 휜 정도는 스핀(spin)으로 분리 판정한다.
-const PRE = 0.24;
-const LAB_PRE = 0.6; // 🧪 실험실: 더 길게 보고, 스윙이 시작된 곳은 findStroke가 찾는다
-// 🧪 실험실 판정 글자: 공 이름 한 단어(색 = 판정) + 작은 타이밍 안내 (gameplay-spin.md 5장)
-const labWord = (grade, smash, spin, hard, serve) => (smash ? '스매시!' : grade === 'block' ? '블록' : grade === 'bad' ? '빗맞음' : serve ? '서브' : spin ? '스핀!' : hard ? '팡!' : '톡'); // 톡 = 느린 직선(작은 글자) · 팡! = 빠른 직선(큰 글자)
-const labTip = (grade, dt) => (grade === 'good' || grade === 'bad' ? `타이밍이 ${grade === 'good' ? '조금' : '많이'} ${dt < 0 ? '빨라요' : '느려요'}` : '');
-const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
+// 읽는 법은 stroke.js readFive: 11~1시로 밀면 직선(빠르면 팡!, 아니면 톡), 9시·3시로 밀면 스핀, 거의 안 움직이면 블록.
+const PRE = 0.6; // 넉넉히 보고, 스윙이 시작된 곳은 findStroke가 찾는다
+// 판정 글자: 공 이름 한 단어(색 = 판정) + 작은 타이밍 안내 (gameplay-spin.md 4장)
+const shotWord = (grade, smash, spin, hard, serve) => (smash ? '스매시!' : grade === 'block' ? '블록' : grade === 'bad' ? '빗맞음' : serve ? '서브' : spin ? '스핀!' : hard ? '팡!' : '톡'); // 톡 = 느린 직선(작은 글자) · 팡! = 빠른 직선(큰 글자)
+const shotTip = (grade, dt) => (grade === 'good' || grade === 'bad' ? `타이밍이 ${grade === 'good' ? '조금' : '많이'} ${dt < 0 ? '빨라요' : '느려요'}` : '');
 // 타이밍 링이 화면 밖으로 나가지 않게: 카메라에서 최소 이만큼(m) 떨어뜨려 너무 커지지 않게 하고,
 // 가운데 흰 링의 SAFE배 크기가 화면 안에 다 들어오도록 가장자리에서 띄운다
-const LAB_RING = 1.35; // 🧪 실험실의 타이밍 원 크기 배수 (보기만, 12/29 사용자 확정)
+const RING_K = 1.35; // 타이밍 원 크기 배수 (보기만, 12/29 사용자 확정)
+const RING_LATE = 0.52; // 공이 날아가는 시간의 이만큼이 지나면 타이밍 원이 뜬다 (네트를 넘은 뒤)
 const RING = { minDist: 1.1, safe: 3, pad: 0.03 };
 // 찬스볼 신호음 간격(초): 칠 타이밍 3박 전부터 똑·똑·똑, 그 타이밍에 높은 '띵'
 const CUE_GAP = 0.3;
@@ -65,13 +64,12 @@ const SWING = {
 const swingTmp = new Vector3();
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
 // 랠리 단계 알림 — 숫자는 physics.js TIER_RALLY(10·20·30)에서 (예전 20·40·60 문구가 남아 있던 것 12/13 고침)
-const TIER_TOAST = ['', `🔥 랠리 ${TIER_RALLY[0]}! 판정이 빡빡해져요`, `🔥🔥 랠리 ${TIER_RALLY[1]}! 이제 블록도 찬스볼`, `🔥🔥🔥 랠리 ${TIER_RALLY[2]}! 최고 난이도`];
+const TIER_TOAST = ['', `🔥 랠리 ${TIER_RALLY[0]}! 판정이 빡빡해져요`, `🔥🔥 랠리 ${TIER_RALLY[1]}! 판정이 더 빡빡해져요`, `🔥🔥🔥 랠리 ${TIER_RALLY[2]}! 최고 난이도`];
 
 export class Game {
   // authority: 이 PC가 경기를 계산하는지 (혼자 모드, 방장). 아니면 방장 이벤트를 받아 그리고 내 타격은 예측해서 먼저 보여준다
   // playerNames[side][slot]: 2v2 이름표용
-  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false, code = '', lab = null }) {
-    this.rule = lab; // 새 규칙(spinLab.js)으로 하나 (1대1 = 방장이 정함, 관전 = 온 공을 보고). null = 혼자 하기의 조절판 스위치대로
+  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false, code = '' }) {
     // spectator: 관전(광장 경기장 거품) — 입력 없음, 모든 선수가 '남'(불투명·이름표)
     // view: 'free' 걸어 다니며 보기(카메라는 광장이 정함) | 'me' 관중석 내 자리 1인칭 (src/ui/plazaBubble.js가 바꿈)
     this.spectator = spectator;
@@ -198,7 +196,7 @@ export class Game {
       st.pts.push({ t, x: e.clientX, y: e.clientY });
       let activePts = st.pts.filter((p) => p.t >= t - 0.45);
       if (activePts.length < 2) activePts = st.pts.slice(-2);
-      const { dir, up, spin, power } = this.L ? (this.lastRead = readFive(activePts, t, innerHeight, true, labCfg(this.mode))) : this.parseStroke(this.trimStroke(activePts));
+      const { dir, up, spin, power } = (this.lastRead = readFive(activePts, t, innerHeight, true));
       const me = this.mySide;
       const ex = this.expect;
       const char = this.charOf(me, this.mySlot);
@@ -269,67 +267,12 @@ export class Game {
     return a.side === side ? a.slot : this.order[(this.turn + 1) % n].slot;
   }
 
-  // 궤적 정리: 시작·끝 정지 점과 아래로 뺐다 위로 휘두르는 준비 동작을 잘라 호 모양을 살린다
-  trimStroke(pts) {
-    if (!pts || pts.length < 2) return pts;
-    const out = pts.slice();
-    const s0 = out[0];
-    while (out.length > 2 && Math.hypot(out[1].x - s0.x, out[1].y - s0.y) < 3) out.shift();
-    const e0 = out[out.length - 1];
-    while (out.length > 2 && Math.hypot(out[out.length - 2].x - e0.x, out[out.length - 2].y - e0.y) < 3) out.pop();
-    if (out.length >= 3) {
-      let bottomIdx = 0;
-      for (let i = 1; i < out.length - 1; i++) {
-        if (out[i].y >= out[bottomIdx].y) bottomIdx = i;
-      }
-      if (bottomIdx > 0 && out[bottomIdx].y - out[0].y >= 12 && out[bottomIdx].y - out[out.length - 1].y >= 18) {
-        return out.slice(bottomIdx);
-      }
-    }
-    return out;
-  }
-
-  // 궤적 점 배열 → { dir: -1|0|1(코스), up: 스윙 여부, spin: -1~1(호 곡률, dir과 완전 독립) }
-  parseStroke(pts) {
-    if (!pts || pts.length < 2) return { dir: 0, up: false, spin: 0 };
-    const first = pts[0], last = pts[pts.length - 1];
-    let maxY = -Infinity, minY = Infinity;
-    for (const s of pts) {
-      if (s.y > maxY) maxY = s.y;
-      if (s.y < minY) minY = s.y;
-    }
-    const up = maxY - minY >= Math.max(18, innerHeight * 0.022) && last.y < first.y;
-    const dx = last.x - first.x, dy = last.y - first.y;
-    const thr = Math.max(18, innerWidth * 0.012);
-    let dir = 0;
-    if (Math.abs(dx) >= thr && Math.abs(dx) >= Math.abs(dy) * 0.3) dir = dx > 0 ? 1 : -1;
-    let spin = 0;
-    if (up && SPIN_CFG.spin && pts.length >= 3) {
-      const L = Math.hypot(dx, dy);
-      if (L >= 18) {
-        const ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-        let best = 0;
-        for (let i = 1; i < pts.length - 1; i++) {
-          const sd = (pts[i].x - first.x) * nx + (pts[i].y - first.y) * ny;
-          if (Math.abs(sd) > Math.abs(best)) best = sd;
-        }
-        const bow = best / Math.max(L, 36);
-        if (Math.abs(bow) >= 0.07 && Math.abs(best) >= 6) {
-          const mag = 0.38 + 0.62 * Math.min(1, (Math.abs(bow) - 0.07) / 0.15);
-          spin = Math.sign(bow) * Math.round(mag * 100) / 100;
-        }
-      }
-    }
-    return { dir, up, spin };
-  }
-
-  // PC 마우스 클릭 전 PRE ~ 클릭 후 HOLD초 궤적 → { dir, up, spin }
+  // PC 마우스 클릭 전 PRE ~ 클릭 후 HOLD초 궤적 → { dir, up, spin, power }
   readStroke(t, x, y) {
-    const L = this.L;
-    const pts = this.mouse.hist.filter((s) => s.t >= t - (L ? LAB_PRE : PRE) && s.t <= t + HOLD + 0.01);
+    const pts = this.mouse.hist.filter((s) => s.t >= t - PRE && s.t <= t + HOLD + 0.01);
     if (!pts.some((s) => s.t === t && s.x === x && s.y === y)) pts.push({ t, x, y });
     pts.sort((a, b) => a.t - b.t);
-    return L ? (this.lastRead = readFive(pts, t, innerHeight, false, labCfg(this.mode))) : this.parseStroke(this.trimStroke(pts));
+    return (this.lastRead = readFive(pts, t, innerHeight));
   }
 
   click(t, x, y) {
@@ -373,12 +316,12 @@ export class Game {
     else {
       const bp = ballPos(this.segs, t);
       const pre = this.readStroke(t, x, y);
-      const preSp = (pre.up && SPIN_CFG.spin) ? cleanSpin(pre.spin) : 0;
-      const preFast = this.L ? this.phase === 'rally' && pre.up && !preSp && pre.power === 1 && (grade === 'perfect' || grade === 'good') : this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && !preSp;
-      const preCurve = !preFast && preSp && (grade === 'perfect' || grade === 'good') ? Math.abs(preSp) : 0;
-      A.playHit(preFast ? (this.L ? 'hard' : 'fast') : grade, bp, undefined, char.sound, preCurve);
+      const preSp = pre.up ? cleanSpin(pre.spin) : 0;
+      const preHard = this.phase === 'rally' && pre.up && !preSp && pre.power === 1 && (grade === 'perfect' || grade === 'good');
+      const preCurve = preSp && (grade === 'perfect' || grade === 'good') ? Math.abs(preSp) : 0;
+      A.playHit(preHard ? 'hard' : grade, bp, undefined, char.sound, preCurve);
       this.w.hitFx(char, bp, grade);
-      this.w.kick(preFast ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+      this.w.kick(preHard ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
     }
     this.localHitT = t;
     this.holdPos = ballPos(this.segs, t);
@@ -403,51 +346,44 @@ export class Game {
     const grade = judge(t - ex.t, up, this.tier());
     const char = this.charOf(me, this.mySlot);
     if (!up) char.swingBlock = true;
-    const sp = (up && SPIN_CFG.spin) ? cleanSpin(spin) : 0;
+    const sp = up ? cleanSpin(spin) : 0;
     const smash = this.phase === 'rally' && this.net.incoming === 'chance' && grade === 'perfect';
-    const fast = !this.L && !smash && this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && !sp;
-    const isSpinShot = !smash && !fast && !!sp && (grade === 'perfect' || grade === 'good');
+    const clean = grade === 'perfect' || grade === 'good';
+    const rally = this.phase === 'rally' && up && this.net.incoming !== 'chance';
+    const hard = rally && !sp && power === 1 && clean; // 팡! = 내 평소보다 빠른 직선
+    const isSpinShot = !smash && !!sp && clean;
     if (immediate) {
       this.localHitT = t;
       if (smash) A.playCue(undefined, false);
       else {
         const bp = ballPos(this.segs, t);
         this.startSwing(char, t, !up);
-        A.playHit(fast ? 'fast' : this.L && this.phase === 'rally' && up && !sp && power === 1 && (grade === 'perfect' || grade === 'good') ? 'hard' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
+        A.playHit(hard ? 'hard' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
         this.w.hitFx(char, bp, grade);
-        this.w.kick(fast ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+        this.w.kick(grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
       }
     } else if (deferHit && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
       const p = ballPos(this.segs, t);
       this.startSwing(char, t, !up);
-      A.playHit(fast ? 'fast' : grade, p, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
+      A.playHit(grade, p, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
       this.w.hitFx(char, p, grade);
-      this.w.kick(fast ? 1.15 : 0.6);
+      this.w.kick(0.6);
     }
-    // 🧪 랠리에서 내 평소보다 빠르게 휘두름 → 글자로 알리고(직선은 'fast' 타구음) 이번 속도를 배운다
-    const L = this.L && this.phase === 'rally' && up && this.net.incoming !== 'chance';
-    const hard = L && power === 1 && (grade === 'perfect' || grade === 'good');
     if (hard) this.w.kick(1.15);
-    if (L && !sp) learnSpeed(this.lastRead?.vel, this.lastRead?.touch);
-    const spinTag = isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '';
-    const bg = this.L && grade === 'block' && this.phase === 'rally' ? blockGrade(t - ex.t, winFor(t - ex.t, this.tier())) : grade; // 🧪 블록도 색·안내로 판정을 알림
-    if (this.L) this.hud.judge(smash ? 'perfect' : bg, labWord(grade, smash, isSpinShot, hard && !sp, this.phase !== 'rally'), labTip(bg, t - ex.t));
-    else if (fast) this.hud.judge('fast', 'FAST!' + ARROW[dir]);
-    else if (smash) this.hud.judge('perfect', 'SMASH!' + ARROW[dir]);
-    else this.hud.judge(grade, ({ perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK' })[grade] + ARROW[dir] + spinTag);
+    if (rally && !sp) learnSpeed(this.lastRead?.vel, this.lastRead?.touch); // 이번 속도를 배운다 (톡/팡!의 기준 = 내 평소)
+    const bg = grade === 'block' && this.phase === 'rally' ? blockGrade(t - ex.t, winFor(t - ex.t, this.tier())) : grade; // 블록도 색·안내로 판정을 알림
+    this.hud.judge(smash ? 'perfect' : bg, shotWord(grade, smash, isSpinShot, hard, this.phase !== 'rally'), shotTip(bg, t - ex.t));
     if (grade === 'perfect') {
       this.stats.perfectStreak++;
       this.stats.perfects++;
       if (this.stats.perfectStreak % 3 === 0) this.stats.perfect3++;
     } else this.stats.perfectStreak = 0;
     this.hud.stats(this.stats);
-    this.lastLocal = { t, dir, dt: t - ex.t, up, spin: sp, power, read: this.L ? this.lastRead : null };
-    char.swipe = this.lastLocal.read; // 🧪 탁구채가 민 방향으로 움직이게
+    this.lastLocal = { t, dir, dt: t - ex.t, up, spin: sp, power, read: this.lastRead };
+    char.swipe = this.lastLocal.read; // 탁구채가 민 방향으로 움직이게
     if (!this.authority) this.predictHit(t, grade, dir, t - ex.t, sp, power);
     this.send.swing(me, t, dir, up, this.mySlot, sp, power);
   }
-
-  get L() { return this.rule ?? labOn(this.mode); }
 
   // 다음 타격의 랠리 단계 (방장의 match.rally와 같은 값인 net.rally로 계산)
   tier() { return rallyTier(this.mode, this.net.rally); }
@@ -457,9 +393,9 @@ export class Game {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
-      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), score: this.score, spin, power, lab: this.L, // 🎬 컷신 조건(점수)도 방장과 같게
+      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), score: this.score, spin, power, // 🎬 컷신 조건(점수)도 방장과 같게
     });
-    if ((shot.kind === 'fast' || shot.hard) && shot.segs[0]) shot.segs[0].fast = true;
+    if (shot.hard && shot.segs[0]) shot.segs[0].fast = true;
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn, prevKind: this.ballKind };
     this.ballKind = shot.kind; // 🟥 테두리용: 지금 날아가는 공의 종류
     this.segs = shot.segs;
@@ -519,8 +455,8 @@ export class Game {
   startSwing(char, t, block = false) {
     char.swingT = performance.now() / 1000;
     char.swingBlock = block;
-    // 🧪 누르는 순간까지의 방향으로 먼저 움직이고, 확정되면(commitHit) 고친다
-    if (this.L && char === this.charOf(this.mySide, this.mySlot) && !this.touchStroke) char.swipe = this.readStroke(t, this.mouse.x, this.mouse.y);
+    // 누르는 순간까지의 방향으로 먼저 움직이고, 확정되면(commitHit) 고친다
+    if (char === this.charOf(this.mySide, this.mySlot) && !this.touchStroke) char.swipe = this.readStroke(t, this.mouse.x, this.mouse.y);
   }
 
   // ⏱️ 자동 서브 카운트다운: 마지막 SERVE_CD초에 3·2·1 (모든 화면, match.js SERVE_AUTO)
@@ -668,7 +604,6 @@ export class Game {
         this.server = ev.server;
         if (ev.order || ev.score) this.order = orderOf(ev, this.mode); // 방장이 보낸 순서 그대로 (2v2는 1점마다 받는 짝이 바뀜)
         this.turn = ev.turn ?? 0;
-        this.labDirty = false;
         this.segs = null;
         this.expect = null;
         this.w.clearTrail();
@@ -703,24 +638,23 @@ export class Game {
           const mineAuto = this.isMe(ev.side, slot);
           if (mineAuto) { this.expect = null; this.hud.hint(''); }
           if (!this.spectator) this.hud.toast(mineAuto ? `⏱️ ${SERVE_AUTO}초가 지나서 자동으로 서브했어요` : '⏱️ 자동 서브!', 2200);
-        } else if (this.isMe(ev.side, slot)) this.hud.hint(this.L ? '공이 떨어질 때 11시·12시·1시로 쓱(직선) · 9시·3시로 쓱(느린 스핀)' : IS_MOBILE ? '손가락을 대고 그려서 타이밍에 떼기! (곧게=직선 · 휘어 긋기=느린 스핀)' : '공이 떨어질 때 위로 쓱(직선) · 활처럼 휘어 쓱(느린 스핀)');
+        } else if (this.isMe(ev.side, slot)) this.hud.hint(IS_MOBILE ? '공이 떨어질 때 맞춰 위로 쓱 긋고 떼기 · 옆으로 그으면 스핀' : '공이 떨어질 때 위로 밀면서 클릭 · 옆으로 밀면 스핀');
         break;
       }
       case 'shot': {
         this.phase = 'rally';
         this.chatGap = false;
-        if (this.spectator) this.rule = !!ev.lab;
         this.net.nextIdx = (ev.idx ?? this.net.nextIdx) + 1;
         this.net.rally = ev.rally;
         this.focusRally = ev.rally;
         this.w.tableRally = ev.rally;
-        this.net.incoming = ['chance', 'smash', 'spin', 'fast'].includes(ev.kind) ? ev.kind : null;
+        this.net.incoming = ['chance', 'smash', 'spin'].includes(ev.kind) ? ev.kind : null;
         this.ballKind = ev.kind;
         this.lastSmashFx = ev.kind === 'smash' ? ev.fx || this.fxOf(ev.side, ev.slot ?? 0) : null; // 💫 못 받으면 마무리 장면
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.kind === 'fast' || ev.hard ? { fast: true } : null), ...(ev.hard ? { hard: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.hard ? { fast: true } : null), ...(ev.hard ? { hard: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
@@ -737,8 +671,7 @@ export class Game {
         if (ev.kind === 'smash') hitter.react?.('smash');
         else if (ev.grade === 'perfect') hitter.react?.('perfect');
         for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].react?.('rally', ev.rally);
-        if (this.mode === 'ai' && this.L && labCustom()) this.labDirty = true;
-        const next = findIdealHit(this.segs, 1 - ev.side, ev.lab ? LAB_MAX_X : undefined);
+        const next = findIdealHit(this.segs, 1 - ev.side, MAX_X);
         if (this.hatched) { this.w.clearHatch(); this.hatched = null; } // 알이 깨진 뒤에 받아쳤다는 결과가 옴 → 되돌림
         this.smashWatch = ev.kind === 'smash' && next ? { segs: this.segs, t: next.t } : null;
         this.markChance(ev.kind, next);
@@ -752,7 +685,7 @@ export class Game {
         }
         // 랠리 단계가 오르면 알림 (찬스볼 알림과 겹치면 한 줄로)
         const tier = rallyTier(this.mode, ev.rally);
-        const tierMsg = tier > this.rallyTierShown ? (tier === 2 && this.L ? `랠리 ${TIER_RALLY[1]}! 판정이 더 빡빡해져요` : TIER_TOAST[tier]) : ''; // 🧪 실험실 블록은 늘 같은 규칙
+        const tierMsg = tier > this.rallyTierShown ? TIER_TOAST[tier] : '';
         this.rallyTierShown = Math.max(this.rallyTierShown, tier);
         if (ev.kind === 'chance' && toMe) {
           this.hud.toast((tierMsg ? tierMsg + ' · ' : '') + '찬스볼! 소리에 맞춰 쳐 보세요', tierMsg ? 2600 : undefined);
@@ -811,9 +744,8 @@ export class Game {
         // 🌨️ 배경 득점 연출 (혼자 하기는 점수 대신 랠리 끝): 마지막으로 친 사람이 득점한 것으로
         if (this.lastShot) this.arenaScore(this.lastShot.side, false);
         const r = this.stats.rally;
-        if (this.labDirty) this.hud.toast('조절한 값으로 친 랠리라 기록과 코인은 남지 않아요', 2000);
-        else this.onRally?.(r);
-        if (!this.labDirty && r > this.stats.best) {
+        this.onRally?.(r);
+        if (r > this.stats.best) {
           this.stats.best = r;
           this.onBest?.(r);
           if (r >= 3) this.hud.toast(`최고 기록! ${r}회 랠리`);
@@ -909,7 +841,7 @@ export class Game {
       for (let sl = 0; sl < (two ? 2 : 1); sl++) {
         const c = this.charOf(s, sl);
         if (victoryOwns(this.vic, c)) continue; // 경기 끝: 이긴 사람은 승리 화면이 움직임 (도열 → 포즈)
-        const off = stanceOff(c); // 공에서 옆으로 비켜 서는 거리 (🧪 몸 앞 자세면 0)
+        const off = stanceOff(c); // 공에서 옆으로 비켜 서는 거리 (몸 앞 자세면 0)
         let tx = -off * m * 0.5;
         let tz = CHAR_Z;
         let ballY = TY + 0.25;
@@ -934,18 +866,17 @@ export class Game {
         if (sw) { tx = sw.tx; tz = sw.tz; }
         const ox = this.charX[s][sl];
         const kc = sw || w.timeScale >= 1 ? k : kSlow;
-        const walk = this.L && !sw && this.phase === 'rally' && ex && ex.side === s && ex.slot === sl && !ex.whiffed && this.ballKind !== 'smash';
+        const walk = !sw && this.phase === 'rally' && ex && ex.side === s && ex.slot === sl && !ex.whiffed && this.ballKind !== 'smash';
         if (walk) this.charX[s][sl] = walkX(c, ex, this.ballKind, this.segs, now, ox, tx, off * m);
         else { c.walk = null; this.charX[s][sl] += (tx - ox) * kc; }
         this.charZ[s][sl] += (tz - this.charZ[s][sl]) * kc;
         c.group.position.x = this.charX[s][sl];
         c.group.position.z = m * this.charZ[s][sl];
         c.smashSwing = sw;
-        if ((this.mode === 'ai' || this.L) && this.isMe(s, sl)) {
-          // 🧪 랠리에서는 채를 몸 앞에, 찬스볼이 오면 원래 자세로 (frontStance.js)
-          const L = this.L, cfg = labCfg(this.mode), mineNow = ex && ex.side === s && ex.slot === sl;
-          stancePose(c, L && cfg.front && this.phase === 'rally' && !(mineNow && this.net.incoming === 'chance'), dt, remain, () => this.animArm(c, now, remain, ballY));
-          if (!this.cutOpaque) c.setOpacity(L ? cfg.bodyOp : 0.38, L ? cfg.padOp : 0.9);
+        if (this.isMe(s, sl)) {
+          // 랠리에서는 채를 몸 앞에, 찬스볼이 오면 원래 자세로 (frontStance.js)
+          const mineNow = ex && ex.side === s && ex.slot === sl;
+          stancePose(c, this.phase === 'rally' && !(mineNow && this.net.incoming === 'chance'), dt, remain, () => this.animArm(c, now, remain, ballY));
         } else this.animArm(c, now, remain, ballY);
         offHandPose(c, serving ? this.tossPos(s) : null, k, now);
         c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006;
@@ -989,7 +920,7 @@ export class Game {
         A.setListener([cam.position.x, cam.position.y, cam.position.z], [1, 0, 0]);
       }
     } else {
-      w.updateCamera(me, this.L ? labCamX(this, me, dt, now) : this.charX[me][this.mySlot], dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot]);
+      w.updateCamera(me, followX(this, me, dt, now), dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot]);
       A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
     }
 
@@ -1004,31 +935,30 @@ export class Game {
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
     // 💥 받는 스매시: 출발 뒤에야 원이 생기고 날아오는 시간 동안 줄어듦.
-    // 🌀 일반 랠리(SPIN_CFG.ringSync): 공이 네트를 넘은 뒤(ringLate) 원이 떠서 남은 비행 시간 동안 줄어듦
+    // 🌀 일반 랠리: 공이 네트를 넘은 뒤(RING_LATE) 원이 떠서 남은 비행 시간 동안 줄어듦
     const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
     let ringSpan = 0.95, ringReady = true;
     if (sm0 != null && ex) {
       ringSpan = Math.max(0.1, ex.t - sm0);
       ringReady = now >= sm0;
-    } else if (SPIN_CFG.ringSync && this.phase === 'rally' && this.segs && ex) {
+    } else if (this.phase === 'rally' && this.segs && ex) {
       const tLaunch = this.segs[0].t0;
       const totalFly = Math.max(0.30, ex.t - tLaunch);
       const minSpan = 0.24;
-      const tAppear = Math.min(ex.t - minSpan, tLaunch + totalFly * (this.L ? labCfg(this.mode).ring : SPIN_CFG.ringLate));
+      const tAppear = Math.min(ex.t - minSpan, tLaunch + totalFly * RING_LATE);
       ringSpan = Math.max(minSpan, Math.min(1.10, ex.t - tAppear));
       ringReady = now >= tAppear;
     }
     if (showRing && remain <= ringSpan + 1e-4 && remain > -winFor(1, this.tier()).bad && ringReady) {
-      const rk = this.L ? LAB_RING : 1;
       w.ring.visible = true;
-      w.ring.scale.setScalar(rk);
+      w.ring.scale.setScalar(RING_K);
       // 칠 자리가 화면 밖(사이드)이어도 링은 화면 안 가장자리에 붙여서 보이게 한다 (스핀 공이어도 ex.pos에 고정)
       const p = w.ring.position.set(ex.pos[0], ex.pos[1], ex.pos[2]);
       cam.updateMatrixWorld();
       cam.worldToLocal(p);
       const depth = Math.max(RING.minDist, -p.z);
       const th = Math.tan((cam.fov * Math.PI) / 360), tw = th * cam.aspect;
-      const r = (0.072 * rk * RING.safe) / (depth * th); // 화면 높이 기준 링 반지름
+      const r = (0.072 * RING_K * RING.safe) / (depth * th); // 화면 높이 기준 링 반지름
       const ey = Math.max(0.3, 1 - r - RING.pad), ex2 = Math.max(0.3, 1 - r / cam.aspect - RING.pad);
       const nx = p.z < 0 ? p.x / (-p.z * tw) : Math.sign(p.x) * 9; // 화면 가로 위치 (-1~1이 화면 안)
       const ny = p.z < 0 ? p.y / (-p.z * th) : Math.sign(p.y) * 9;
@@ -1059,7 +989,7 @@ export class Game {
       const when = A.audioNow() + Math.max(0, ahead);
       if (s.ev === 'hit') {
         const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 4.2) : 0;
-        A.playHit(s.hard ? 'hard' : s.fast ? 'fast' : s.grade, s.p, when, s.sound, sCurve);
+        A.playHit(s.hard ? 'hard' : s.grade, s.p, when, s.sound, sCurve);
         if (s.by) this.w.hitFx(s.by, s.p, s.grade);
       }
       else if (s.ev === 'table' || s.ev === 'floor') {

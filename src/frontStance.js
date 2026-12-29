@@ -1,4 +1,4 @@
-// 🧪 탁구채를 몸 앞에 두는 자세 (docs/dev/gameplay-spin.md 5장, 김제빵 실험실에서 내 캐릭터만, 보기만)
+// 탁구채를 몸 앞에 두는 자세 (docs/dev/gameplay-spin.md, 내 캐릭터만, 보기만)
 // 평소엔 가슴 앞 가운데 → 내가 민 방향 그대로 쓸어 침. 서브·찬스볼·스매시는 원래 자세(옆에서 크게 휘두르기)로 자연스럽게 돌아간다.
 import { PADDLE_OFFSET } from './scene.js';
 

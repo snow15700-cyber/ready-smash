@@ -22,8 +22,7 @@ export const WIN = { perfect: 0.040, good: 0.082, bad: 0.130, whiff: 0.5 };
 // 늦게 친 쪽은 더 좁게 (공이 몸을 지나간 뒤에 넘어가지 않게). bad를 넘기면 블록도 놓침
 export const WIN_LATE = { perfect: 0.040, good: 0.068, bad: 0.105 };
 // 랠리 단계 (사용자 확정): 화면에 보이는 랠리가 10·20·30회를 넘으면 한 단계씩 올라간다.
-// 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져BAD → 찬스볼이 늘고, BAD 범위도 조금씩 좁아져 놓치기 쉬워진다 (PERFECT는 그대로).
-// 블록: 1단계부터 GOOD 범위 밖 블록 = 찬스볼, 2단계부터 모든 블록 = 찬스볼 (match.js computeShot)
+// 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져 BAD → 찬스볼이 늘고, BAD 범위도 조금씩 좁아져 놓치기 쉬워진다 (PERFECT는 그대로).
 export const TIER_RALLY = [10, 20, 30]; // 12/12 사용자 확정 (예전 20·40·60)
 const GOOD_BY_TIER = [[0.082, 0.068], [0.070, 0.058], [0.058, 0.048], [0.048, 0.042]]; // [일찍, 늦게]
 const BAD_BY_TIER = [[0.130, 0.105], [0.120, 0.095], [0.110, 0.085], [0.100, 0.080]]; // 12/29 사용자 확정: BAD도 조금씩 → 넘으면 헛스윙·놓침
@@ -168,7 +167,7 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
 
 // 받는 쪽(side)의 이상적인 타격 시각과 위치. 받는 쪽 테이블에 바운드하지 않으면 null
 // 서브(segs[0].serve)는 친 사람 쪽 탁구대에 한 번 먼저 튀어야 한다
-// maxX: 옆으로 이보다 멀리 빠지는 공은 그 전에 앞에서 받는다(m, 🧪 spinLab.js)
+// maxX: 옆으로 이보다 멀리 빠지는 공은 그 전에 앞에서 받는다(m, stroke.js MAX_X)
 export function findIdealHit(segs, side, maxX = Infinity) {
   const sg = sideSign(side);
   let own = segs[0].serve ? 1 : 0; // 서브: 친 사람 쪽 첫 바운드 1번은 정상
@@ -215,11 +214,10 @@ export function tossSegs(side, t0, x) {
 export { rng };
 
 const SHOT = {
-  perfect: { T: 0.46, Tspin: 0.84, depth: 1.05, aim: 0.69, jit: 0.03, spin: 4.2 },
-  good:    { T: 0.58, Tspin: 0.92, depth: 0.95, aim: 0.58, jit: 0.12, spin: 3.2 },
-  bad:     { T: 0.94, Tspin: 1.04, depth: 0.50, aim: 0.36, jit: 0.20, spin: 1.1 },
-  block:   { T: 0.82, Tspin: 0.88, depth: 0.62, aim: 0.44, jit: 0.08, spin: 0.5 },
-  fast:    { T: 0.38, Tspin: 0.38, depth: 1.12, aim: 0.71, jit: 0.02, spin: 0 },
+  perfect: { T: 0.46, depth: 1.05, aim: 0.69, jit: 0.03, spin: 4.2 },
+  good:    { T: 0.58, depth: 0.95, aim: 0.58, jit: 0.12, spin: 3.2 },
+  bad:     { T: 0.94, depth: 0.50, aim: 0.36, jit: 0.20, spin: 1.1 },
+  block:   { T: 0.82, depth: 0.62, aim: 0.44, jit: 0.08, spin: 0.5 },
 };
 
 // 스핀 입력 정리 (-1~1, 작은 값은 0으로)
@@ -254,7 +252,7 @@ export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 
   x = Math.max(-0.74, Math.min(0.74, x));
   const dep = depth ?? Math.max(0.55, cfg.depth - (sameSide ? 0.16 * as : 0));
   const target = [x, TY + R, rs * dep];
-  const tMax = spinT ?? cfg.Tspin ?? cfg.T;
+  const tMax = spinT ?? cfg.T;
   const baseT = cfg.T + (tMax - cfg.T) * as;
   let T = (baseT + (serve ? 0.1 : 0)) / speed;
   let v;
@@ -272,8 +270,8 @@ export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 
   return v;
 }
 
-// 💥 스매시를 어설프게 받았을 때(BAD·GOOD 밖 블록) 공이 나가는 모습 (docs/dev/gameplay.md 3장, 12/12 사용자 확정)
-// 내가 친 대로: 일찍 침·블록 → 🥅 네트 / 늦게 침 → 🚀 길게(65%) 또는 ☁️ 하늘로(35%). 좌·중·우는 내 스윙 방향(dir)
+// 💥 스매시를 어설프게 받았을 때(BAD, 블록도 같음) 공이 나가는 모습 (docs/dev/gameplay.md 3장, 12/12 사용자 확정)
+// 내가 친 대로: 일찍 침 → 🥅 네트 / 늦게 침 → 🚀 길게(65%) 또는 ☁️ 하늘로(35%). 좌·중·우는 내 스윙 방향(dir)
 // 결정론적(seed) → { v, type: 'net'|'long'|'sky' }. 어떤 경우든 받는 쪽 탁구대에는 떨어지지 않는다
 export function planOut(from, hitter, dir, seed, early) {
   const r = rng(seed ^ 0x5bd1e995);

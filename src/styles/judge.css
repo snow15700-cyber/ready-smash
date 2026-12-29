@@ -1,0 +1,8 @@
+/* (!important = 조용한 화면 판정 글자 크기 quietMatch.css를 이김) 판정 글자: 상대 얼굴 위쪽에 한 단어 + 작은 타이밍 안내 */
+#judge.shot { top: 11%; text-align: center; line-height: 1.1; }
+#scoreboard:not(:empty) ~ #judge.shot { top: max(22%, 170px); } /* 1대1·2대2: 점수판 바로 아래, 상대 머리 위 */
+#judge.shot:is(.perfect, .good, .bad, .block) { font-size: 60px !important; }
+#judge.shot.soft:is(.perfect, .good) { font-size: 44px !important; }
+#judge.shot.hard:is(.perfect, .good) { font-size: 76px !important; }
+#judge.shot small { display: block; margin-top: 4px; font-size: 18px; font-weight: 600; letter-spacing: 0; color: #f7efdf; text-shadow: 0 1px 3px #120e20, 0 0 10px #120e20; }
+@media (max-width: 900px), (max-height: 500px) { #judge.shot:is(.perfect, .good, .bad, .block) { font-size: 40px !important; } #judge.shot small { font-size: 14px !important; } #judge.shot.soft:is(.perfect, .good) { font-size: 32px !important; } #judge.shot.hard:is(.perfect, .good) { font-size: 52px !important; } }

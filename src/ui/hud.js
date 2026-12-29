@@ -10,7 +10,7 @@ import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, QUIET_M, esc, game } from './state.js';
 import { countUp } from '../util.js';
 
-const GRADE_TEXT = { fast: 'FAST!', perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
+const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
 let toastTimer = 0;
 
 let lastScore = null; // 점수가 바뀌면 관중 함성
@@ -131,14 +131,14 @@ export const hud = {
     el.textContent = text;
     el.className = 'show';
   },
-  // tip: 🧪 실험실에서만 — 아래 작은 글자. ''라도 주면 상대 얼굴 위쪽 자리에 뜬다
+  // tip: 판정 아래 작은 글자. ''라도 주면 상대 얼굴 위쪽 자리에 뜬다
   judge(grade, text, tip) {
     const el = $('judge');
     el.className = '';
     void el.offsetWidth; // 애니메이션 다시 시작
     el.textContent = text || GRADE_TEXT[grade];
     if (tip) el.append(Object.assign(document.createElement('small'), { textContent: tip }));
-    el.className = `show ${grade}${tip != null ? ' lab' : ''}${text === '톡' ? ' soft' : text === '팡!' ? ' hard' : ''}`;
+    el.className = `show ${grade}${tip != null ? ' shot' : ''}${text === '톡' ? ' soft' : text === '팡!' ? ' hard' : ''}`;
   },
   toast(text, ms = 1800) {
     const el = $('toast');

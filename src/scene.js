@@ -838,7 +838,7 @@ export function createWorld(canvas) {
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.lookAt(camLook);
     },
-    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 역습 직선(FAST!)
+    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 팡!(빠른 직선)
     setBall(p, visible = true, smash = false, spinAx = 0, fast = false) {
       ballSmash = smash;
       ballSpinAx = visible ? (spinAx || 0) : 0;

@@ -68,7 +68,6 @@
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate3d(-50%, -62%, 0) scale(1); }
 }
-#judge.fast { --g: 123,227,255; font-size: 66px; }
 #judge.perfect { --g: 62,224,122; font-size: 64px; }
 #judge.good { --g: 255,200,40; }
 #judge.bad { --g: 255,138,31; }
@@ -90,7 +89,7 @@
 #result span { font-size: 30px; opacity: .95; }
 @keyframes resultIn { 0% { opacity: 0; transform: translateY(-50%) scaleY(.3); } 100% { opacity: 1; transform: translateY(-50%); } }
 @keyframes resultTitleIn { 0% { opacity: 0; transform: scale(1.24, 1.16); } 60% { opacity: 1; transform: scale(.98); } 100% { opacity: 1; transform: none; } }
-@media (max-width: 600px) { #scoreboard { top: 64px; } .st-rally { min-width: 64px; padding: 4px 10px 6px; } .st-rally b { font-size: 30px; } .sbA { gap: 6px; padding: 12px 10px 5px; } #scoreboard .fc { width: 42px; height: 50px; font-size: 38px; line-height: 50px; } #scoreboard .fc.two { font-size: 26px; } #scoreboard .fc .fh span { height: 50px; } #scoreboard .fc .dn span { margin-top: -25px; } .sb-colon { font-size: 24px; line-height: 50px; } .sb-name { font-size: 11px; max-width: 70px; } #judge { font-size: 42px; } #judge.perfect { font-size: 47px; } #judge.fast { font-size: 49px; } #hint { font-size: 16px; } }
+@media (max-width: 600px) { #scoreboard { top: 64px; } .st-rally { min-width: 64px; padding: 4px 10px 6px; } .st-rally b { font-size: 30px; } .sbA { gap: 6px; padding: 12px 10px 5px; } #scoreboard .fc { width: 42px; height: 50px; font-size: 38px; line-height: 50px; } #scoreboard .fc.two { font-size: 26px; } #scoreboard .fc .fh span { height: 50px; } #scoreboard .fc .dn span { margin-top: -25px; } .sb-colon { font-size: 24px; line-height: 50px; } .sb-name { font-size: 11px; max-width: 70px; } #judge { font-size: 42px; } #judge.perfect { font-size: 47px; } #hint { font-size: 16px; } }
 
 /* 휴대폰: PC 안내, 온라인 버튼 잠금, 화면에서 밀어도 스크롤·확대 안 되게 */
 button.locked, button.blue.locked { opacity: .4; filter: grayscale(1); box-shadow: none; transform: none; }
