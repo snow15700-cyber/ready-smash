@@ -88,7 +88,7 @@ export function labShot(grade, isSpin, power) {
   return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend };
 }
 
-// 블록의 판정 (12/29 사용자 확정): 스윙과 같은 타이밍 범위. perfect = 느리고 높은 공 · good = 상대 찬스볼 · bad = 네트·아웃
+// 블록의 판정 (12/29 사용자 확정): 스윙과 같은 타이밍 범위. perfect = 느리고 높은 공 · good·bad = 상대 찬스볼, 스매시를 bad로 막으면 네트·아웃(스윙 BAD와 같음)
 export const blockGrade = (dt, w) => (Math.abs(dt) <= w.perfect ? 'perfect' : Math.abs(dt) <= w.good ? 'good' : 'bad');
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

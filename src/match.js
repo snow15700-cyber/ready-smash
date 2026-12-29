@@ -125,11 +125,11 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   } else if (hasSpin && (grade === 'perfect' || grade === 'good')) {
     kind = 'spin';
   }
-  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD = 찬스볼, BAD = 네트에 걸리거나 나감. 랠리 단계·받은 공과 상관없이 늘 같음, 아직 찬스볼이 안 나오는 초반의 GOOD은 느리고 높은 공
+  // 🧪 실험실 블록: PERFECT만 살아남는다(느리고 높은 공). GOOD·BAD = 찬스볼, 스매시를 BAD로 막으면 네트에 걸리거나 나감(스윙 BAD와 같음). 랠리 단계와 상관없이 늘 같음, 아직 찬스볼이 안 나오는 초반의 GOOD·BAD는 느리고 높은 공
   let pg = grade; // 공을 보낼 때 쓰는 등급
   if (L && !serve && grade === 'block') {
     const bq = blockGrade(dt, winFor(dt, tier));
-    kind = bq === 'bad' ? 'out' : bq === 'good' && rallyNow > CHANCE_RALLY ? 'chance' : null;
+    kind = bq === 'bad' && incoming === 'smash' && SMASH_OUT ? 'out' : bq !== 'perfect' && rallyNow > CHANCE_RALLY ? 'chance' : null;
     pg = kind === 'chance' ? 'bad' : 'block';
   }
   if (feed === 'chance' || feed === 'smash') kind = serve ? kind : feed;
@@ -324,7 +324,7 @@ export class Match {
         else if (feed && feed !== 'spin') spin = 0;
         spinScale = 1;
         power = Math.random() < 0.5 ? 0 : 1;
-        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.055][Math.floor(Math.random() * 3)]; // 블록도 가끔 어설프게(찬스볼). BAD는 아웃이라 안 냄
+        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.055][Math.floor(Math.random() * 3)]; // 블록도 가끔 어설프게(찬스볼). BAD는 스매시를 받을 때 아웃이라 안 냄
       }
       if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin);
     }
