@@ -253,19 +253,6 @@
         </div>
     </div>
 
-    <!-- 닉네임 (광장에서 손님으로 열었을 때만. 바로 연 창은 33-account.js 가입 창) -->
-    <div id="nickModal" class="gm hidden" onclick="if(event.target===this)closeNickname()">
-        <div class="gm-box" role="dialog" aria-labelledby="nickTitle">
-            <div class="gm-bar"><h2 id="nickTitle">내 이름</h2><button type="button" class="gm-x" onclick="closeNickname()">닫기</button></div>
-            <div class="gm-body">
-                <p>순위에 보이는 이름이에요. 2~10자, 한글·영문·숫자. 다른 사람과 겹쳐도 돼요.</p>
-                <input id="nickInput" maxlength="10" placeholder="닉네임" aria-label="닉네임" onkeydown="if(event.key==='Enter')saveNickname()">
-                <p id="nickMsg" class="err" role="alert"></p>
-                <button type="button" class="gm-go" onclick="saveNickname()">확인</button>
-            </div>
-        </div>
-    </div>
-
     <!-- 화면 전환 페이드 -->
     <div id="fadeOverlay" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:200;transition:opacity 0.5s ease;"></div>
 </div>

@@ -169,7 +169,7 @@ const PANEL = {
     },
     set() {
         const me = window.Smash && Smash.me, news = hasNewPatch(), story = window.Smash && Smash.inPlaza;   // 마지막 퇴근길은 광장에서 열었을 때만 (launch.md)
-        return lkRow({ b: '내 이름', s: me ? '랭킹에 이 이름으로 올라가요' : '랭킹에 이름을 올리려면', fn: 'openNickname(false)', end: esc(me ? me.nick : userData.nickname || (window.Account && Account.on ? '가입, 로그인' : '정하기')) })
+        return lkRow({ b: '내 이름', s: me ? '순위에 이 닉네임으로 올라가요' : '로그인하면 닉네임으로 순위에 올라가요', fn: 'openNickname(false)', end: esc(me ? me.nick : window.Account && Account.on ? '가입, 로그인' : '손님') })
             + lkRow({ b: '그래픽', s: '느리면 낮춰 보세요', fn: 'cycleGfx();renderLobbyPanel()', end: GFX[gfxLevel][0] })
             + lkRow({ b: '소리', s: '음악과 효과음', fn: 'toggleMute();renderLobbyPanel()', end: isMuted ? '꺼짐' : '켜짐' })
             + lkRow({ b: '업데이트 소식', s: news ? '새로 바뀐 것이 있어요' : '그동안 바뀐 것', fn: 'openUpdates()', end: news ? '<em>새 소식</em>' : '' })

@@ -51,7 +51,7 @@ window.Account = (() => {
         el.id = 'acModal';
         el.className = 'gm hidden';
         el.innerHTML = '<form class="gm-box" role="dialog" aria-labelledby="acTitle" novalidate><div class="gm-bar"><h2 id="acTitle"></h2><button type="button" id="acX" class="gm-x">닫기</button></div><div id="acBody" class="gm-body"></div></form>';
-        $('nickModal').after(el);
+        $('rankModal').after(el);
         el.addEventListener('click', e => { if (e.target === el && !changed) { close(); return; } const g = e.target.closest('[data-go]'); if (g && !busy) draw(g.dataset.go); });
         el.firstChild.addEventListener('submit', e => { e.preventDefault(); submit(); });
         $('acX').addEventListener('click', close);

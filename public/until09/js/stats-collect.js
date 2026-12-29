@@ -53,7 +53,7 @@ function statSnap(force) {
     const info = {
         v: GAME_BUILD, pf: statPlatform(), hi: hiMode ? 1 : 0,
         cr: userData.credits, cars: userData.ownedCars.slice(), pets: userData.pets.slice(), pet: userData.pet || '',
-        nick: userData.nickname ? 1 : 0, fame: Object.keys(userData.fameDone || {}).filter(k => userData.fameDone[k]),
+        nick: window.Smash && Smash.me ? 1 : 0, fame: Object.keys(userData.fameDone || {}).filter(k => userData.fameDone[k]),
         best: userData.best, eb: userData.endlessBest,
         runs: st.runs || 0, jumps: st.jumps || 0, slows: st.slows || 0, quotes: (st.quotes || []).length,
         gp: st.gachaPulls || 0, gn: st.gachaNew || 0,

@@ -31,6 +31,13 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.pingpong__cm_week() from public, anon, authenticated;
 
+-- 순위를 새로 시작한 때 (182가 적음, 아직이면 처음부터 다 셈). 네온은 안 비움
+create or replace function public.pingpong__cm_since(p_course text) returns timestamptz
+language sql stable security definer set search_path = public, extensions as $$
+  select case when p_course = 'gaiden' then '-infinity' else coalesce((select value from pingpong_config where key = 'cm_since')::timestamptz, '-infinity') end
+$$;
+revoke all on function public.pingpong__cm_since(text) from public, anon, authenticated;
+
 create or replace function public.pingpong__cm_ranks(p_course text, p_week boolean)
 returns table(rank int, player_id uuid, name text, tag text, secs numeric, car text, at timestamptz, title text, title_x text)
 language sql stable security definer set search_path = public, extensions as $$
@@ -282,7 +289,7 @@ grant execute on function public.pingpong_my_ranks(text) to anon, authenticated;
 insert into public.pingpong_commute_week (week, course, player_id, secs, car, at)
   select distinct on (r.course, r.player_id) pingpong__cm_week(), r.course, r.player_id, r.secs, r.car, r.finished_at
     from public.pingpong_commute_runs r
-   where r.finished_at >= (pingpong__cm_week()::timestamp at time zone 'Asia/Seoul') and not r.dropped and r.secs >= 0.1
+   where r.finished_at >= (pingpong__cm_week()::timestamp at time zone 'Asia/Seoul') and not r.dropped and r.secs >= 0.1 and r.finished_at >= pingpong__cm_since(r.course)
    order by r.course, r.player_id, r.secs desc, r.finished_at
 on conflict (week, course, player_id) do update set secs = excluded.secs, car = excluded.car, at = excluded.at
   where pingpong_commute_week.secs < excluded.secs;
@@ -290,7 +297,7 @@ on conflict (week, course, player_id) do update set secs = excluded.secs, car = 
 insert into public.pingpong_commute_top (course, player_id, secs, car, at)
   select distinct on (r.course, r.player_id) r.course, r.player_id, r.secs, r.car, r.finished_at
     from public.pingpong_commute_runs r
-   where r.finished_at is not null and not r.dropped and r.secs >= 0.1 and r.secs < 60
+   where r.finished_at is not null and not r.dropped and r.secs >= 0.1 and r.secs < 60 and r.finished_at >= pingpong__cm_since(r.course)
    order by r.course, r.player_id, r.secs desc, r.finished_at
 on conflict (course, player_id) do update set secs = excluded.secs, car = excluded.car, at = excluded.at
   where pingpong_commute_top.secs < excluded.secs;
@@ -301,7 +308,7 @@ insert into public.pingpong_commute_fame (course, player_id, fame_name, car, cle
          min(r.finished_at) over (partition by r.course, r.player_id),
          case when r.mode = 'endless' then r.secs end, case when r.mode = 'endless' then r.finished_at end
     from public.pingpong_commute_runs r join public.pingpong_players p on p.id = r.player_id
-   where r.finished_at is not null and not r.dropped and r.secs >= 60
+   where r.finished_at is not null and not r.dropped and r.secs >= 60 and r.finished_at >= pingpong__cm_since(r.course)
    order by r.course, r.player_id, (case when r.mode = 'endless' then r.secs else 60 end) desc, r.finished_at
 on conflict (course, player_id) do nothing;
 

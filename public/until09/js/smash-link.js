@@ -97,9 +97,6 @@
     // 01-data.js loadData 끝에서 부름
     S.afterLoad = function () {
         if (!S.acct) { applyGuest(); return; }
-        // 처음 열면 09시 닉네임(랭킹 이름)을 탁구 닉네임으로 — '닉네임을 정해주세요' 창을 안 띄움 (이미 있으면 그대로)
-        const n = String(S.me.nick || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
-        if (!userData.nickname && n.length >= 2) userData.nickname = n;
         if (S.me && S.me.save) S.apply(S.me.save, S.me.coins, true);
         else { userData.credits = (S.me && S.me.coins) || 0; applyPreview(); }
     };

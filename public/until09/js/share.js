@@ -9,7 +9,7 @@
     var cardFile = null, cardFor = null;   // 미리 만들어 둔 기록 카드 (공유 버튼을 누르는 즉시 쓰려고)
 
     function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function nickText() { var n = (userData.nickname || '').trim(); return n ? n : '친구'; }
+    function nickText() { return (window.Smash && Smash.me && Smash.me.nick) || '친구'; }   // 이름은 계정 닉네임만 (손님 = 친구)
     function fmt(s) { return (Math.round(s * 10) / 10).toFixed(1); }
     function gameUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
     function getChallenge() { try { return JSON.parse(sessionStorage.getItem(CH_KEY) || 'null'); } catch (e) { return null; } }
@@ -113,7 +113,7 @@
         if (!R || !R.trail || !R.run) return Promise.resolve(null);
         if (R.code) return Promise.resolve(R.code);
         if (saving && saving.key === R.trail) return saving.p;
-        var p = Promise.resolve(R.run).then(function (id) { return id ? Smash.ghostSave(id, R.seed, R.trail, userData.nickname || '') : null; })
+        var p = Promise.resolve(R.run).then(function (id) { return id ? Smash.ghostSave(id, R.seed, R.trail, '') : null; })
             .then(function (x) { if (x && x.status === 'ok') { R.code = x.code; return x.code; } return null; }).catch(function () { return null; })
             .then(function (c) { if (!c) saving = null; return c; });
         saving = { key: R.trail, p: p }; return p;

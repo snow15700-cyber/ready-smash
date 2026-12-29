@@ -7,8 +7,7 @@ if (!COURSE_KEYS.includes(userData.lastCourse) || courseLocked(userData.lastCour
 selectedTheme = userData.lastCourse; updateLobbyUI(); LiveRank.load(selectedTheme);   // 지난번에 달리던 길 그대로
 applyTie();   // 이스터에그로 받은 김부장 넥타이 (착용 중이면)
 RoadCars.fill();
-if (!userData.nickname) openNickname(true);
-showNotice();   // 기존 플레이어: 업데이트 안내 (닉네임 창보다 위에 뜸)
+showNotice();   // 기존 플레이어: 업데이트 안내 
 // 시네마틱 로비 시작: 코스 배경 + 내 차 + 반려동물
 applyTheme();
 refreshLobbyCar(true);

@@ -186,10 +186,12 @@ declare
   top_new boolean := false;
   fame_up boolean := false;
   today date := (now() at time zone 'Asia/Seoul')::date;
+  live boolean;   -- 182: 순위를 새로 시작하기 전 판(보류했다 나중에 통과)은 순위에 안 올림
 begin
   select * into pl from pingpong_players where id = p_player for update;
   select * into r from pingpong_commute_runs where id = p_run and player_id = pl.id for update;
   sv := pingpong__cm_save(pl.id);
+  live := p_at >= pingpong__cm_since(r.course);
   base := floor((case when r.mode = 'endless' then s else least(s, 60) end) / 1.5)::int;   -- 107: 1.5초에 1코인 (일반 60초 = 40)
   if r.car in ('roadster', 'sleigh') then base := floor(base * 1.2)::int; end if;   -- 83: 루돌프 눈썰매도 +20%
   cb := pingpong__carup_bonus_pct(pl.id, r.car);   -- 155: 강화 덤(동 +5 · 은 +10 · 금 +15 · 백금 +20, 찌그러지면 0)
@@ -224,7 +226,7 @@ begin
       then jsonb_set(best, array[r.course], to_jsonb(least(s, 60))) else best end,
     updated_at = now()
     where player_id = pl.id returning * into sv;
-  if s >= 0.1 and s < 60 then   -- 180: 끝없이 달리는 판도
+  if live and s >= 0.1 and s < 60 then   -- 180: 끝없이 달리는 판도
     insert into pingpong_commute_top (course, player_id, secs, car, at) values (r.course, pl.id, s, r.car, p_at)
     on conflict (course, player_id) do update set secs = excluded.secs, car = excluded.car, at = excluded.at
       where pingpong_commute_top.secs < excluded.secs
@@ -232,17 +234,17 @@ begin
     top_new := coalesce(top_new, false);
   end if;
   -- 180: 60초를 넘기면 이름을 따로 안 적어도 닉네임으로 저절로 · 이미 있으면 더 멀리 간 판일 때만
-  if s >= 60 then
+  if live and s >= 60 then
     insert into pingpong_commute_fame (course, player_id, fame_name, car, endless_best, endless_at, rename_until)
       values (r.course, pl.id, coalesce(pingpong__cm_fame_name(pl.nick), left(pl.nick, 10)), r.car,
-              case when r.mode = 'endless' then s end, case when r.mode = 'endless' then p_at end, now() + interval '30 minutes')
+              case when r.mode = 'endless' then s end, case when r.mode = 'endless' then p_at end, null)   -- 이름 바꾸기 없음 (순위 이름 = 닉네임)
     on conflict (course, player_id) do update set endless_best = excluded.endless_best, endless_at = excluded.endless_at, car = excluded.car, rename_until = excluded.rename_until
       where excluded.endless_best is not null and coalesce(pingpong_commute_fame.endless_best, 0) < excluded.endless_best
       returning true into fame_up;
     fame_up := coalesce(fame_up, false);
   end if;
   -- 180: 이번 주 최고
-  if s >= 0.1 then
+  if live and s >= 0.1 then
     insert into pingpong_commute_week (week, course, player_id, secs, car, at) values (date_trunc('week', p_at at time zone 'Asia/Seoul')::date, r.course, pl.id, s, r.car, p_at)
     on conflict (week, course, player_id) do update set secs = excluded.secs, car = excluded.car, at = excluded.at
       where pingpong_commute_week.secs < excluded.secs;
@@ -397,15 +399,15 @@ begin
   insert into pingpong_commute_week (week, course, player_id, secs, car, at)
     select distinct on (w) w, p_course, p_player, secs, car, finished_at from (
       select date_trunc('week', finished_at at time zone 'Asia/Seoul')::date w, * from pingpong_commute_runs
-       where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 0.1) t order by w, secs desc, finished_at
+       where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 0.1 and finished_at >= pingpong__cm_since(p_course)) t order by w, secs desc, finished_at
     on conflict (week, course, player_id) do nothing;
   insert into pingpong_commute_top (course, player_id, secs, car, at)
     select course, player_id, secs, car, finished_at from pingpong_commute_runs
-     where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 0.1 and secs < 60 order by secs desc, finished_at limit 1
+     where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 0.1 and secs < 60 and finished_at >= pingpong__cm_since(p_course) order by secs desc, finished_at limit 1
     on conflict (course, player_id) do nothing;
   insert into pingpong_commute_fame (course, player_id, fame_name, car, cleared_at, endless_best, endless_at)
     select course, player_id, coalesce(pingpong__cm_fame_name(who), left(who, 10)), car, finished_at, case when mode = 'endless' then secs end, case when mode = 'endless' then finished_at end
-      from pingpong_commute_runs where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 60
+      from pingpong_commute_runs where player_id = p_player and course = p_course and finished_at is not null and not dropped and secs >= 60 and finished_at >= pingpong__cm_since(p_course)
      order by (case when mode = 'endless' then secs else 60 end) desc, finished_at limit 1
     on conflict (course, player_id) do nothing;
   select endless_best into hi from pingpong_commute_fame where player_id = p_player and course = p_course;

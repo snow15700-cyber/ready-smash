@@ -123,26 +123,14 @@ async function loadRankingTab() {
 function openNickname(first) {
     if (isAcct()) { if (!first && window.Account && Account.on) Account.open('me'); else if (!first) showToast('순위에는 탁구 닉네임으로 올라가요'); return; }
     if (first) return;
-    if (window.Account && Account.on) { Account.open('signup'); return; }   // 바로 연 창: 닉네임만 정하는 대신 가입·로그인 (33-account.js)
-    const m = document.getElementById('nickModal');
-    document.getElementById('nickInput').value = userData.nickname || '';
-    document.getElementById('nickMsg').textContent = '';
-    m.classList.remove('hidden');
-    setTimeout(() => document.getElementById('nickInput').focus({ preventScroll: true }), 50);
-}
-function closeNickname() { document.getElementById('nickModal').classList.add('hidden'); }
-function saveNickname() {
-    const c = checkName(document.getElementById('nickInput').value);
-    if (!c.ok) { document.getElementById('nickMsg').textContent = c.msg; return; }
-    userData.nickname = c.name; saveData();
-    closeNickname();
-    showToast(`반가워요, ${c.name}#${userData.tag} 님!`);
+    if (window.Account && Account.on) Account.open('signup');   // 바로 연 창: 가입·로그인 (33-account.js)
+    else showToast('광장에서 로그인하면 닉네임으로 순위에 올라가요');
 }
 function updateNickUI() {
     const el = document.getElementById('nickLabel');
     if (el && !isAcct() && window.Account && Account.on) { el.textContent = '로그인'; return; }
     if (el && isAcct() && Smash.me) { el.textContent = Smash.me.nick; return; }   // 탁구 닉네임 (태그 없음)
-    if (el) el.innerHTML = userData.nickname ? `${esc(userData.nickname)}<span class="text-gray-400 text-xs">#${userData.tag}</span>` : '닉네임 설정';
+    if (el) el.textContent = '손님';
 }
 
 
