@@ -64,6 +64,7 @@ applyTheme = function () {
         dirLight.intensity = ownGlobals.dirI;
         curveTick(0, 100, BPM, 0, false);                         // 다른 코스는 곧은 길
         if (wheelTrails) wheelTrails.visible = false;
+        if (fxRoot) fxRoot.visible = false;                       // 빛 망울·조각·불티 (neonFx는 네온 길에서만 불려서 여기서 끔)
         if (player.meshGroup) player.meshGroup.rotation.y = 0;
     }
 };
