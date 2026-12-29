@@ -33,21 +33,25 @@ export function sameLookKey(m, noColor = false) {
 export const attrSig = (g, skip = null) => Object.keys(g.attributes).filter((n) => n !== skip).sort().map((n) => { const a = g.attributes[n]; return `${n}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}`; }).join(',') + (g.index ? '|i' : '|n');
 
 // root 아래에서 효과 함수(tick)가 움직이는 물건·재질 찾기. sim(i): 시험 i번째 단계에서 캐릭터 상태 바꾸기(휘두르기·걷기 흉내)
-function probe(root, tick, sim) {
+// match = 경기용: 칠 때 잠깐(0.1초) 움직이는 조각도 놓치지 않게 매 단계 비교 · 재질을 갈아 끼우는 것도 움직임으로 ·
+// 시험 시각은 모두 지난 시각으로 (시험 때 '친 시각'이 미래로 남으면 경기 시작 뒤 십몇 초 동안 친 모습에 멈춤)
+const matId = (o) => [].concat(o.material || []).map((m) => m.uuid).join();
+function probe(root, tick, sim, match = false) {
   const objs = [], mats = new Set(), geos = new Set();
   root.traverse((o) => { objs.push(o); for (const m of [].concat(o.material || [])) mats.add(m); if (o.geometry) geos.add(o.geometry); });
-  const o0 = objs.map(objKey), m0 = new Map([...mats].map((m) => [m, matKey(m)])), g0 = new Map([...geos].map((g) => [g, geoKey(g)]));
+  const o0 = objs.map(objKey), mt0 = match ? objs.map(matId) : null, m0 = new Map([...mats].map((m) => [m, matKey(m)])), g0 = new Map([...geos].map((g) => [g, geoKey(g)]));
   const moved = new Set(), matMoved = new Set(), geoMoved = new Set();
   if (tick) {
-    const t0 = performance.now() / 1000 + 1;
     const N = 180, DT = 1 / 12; // 15초 치
+    const t0 = performance.now() / 1000 + (match ? -N * DT - 8 : 1);
     for (let i = 0; i < N; i++) {
       sim?.(i);
-      try { tick(t0 + i * DT, DT); } catch { return null; }
-      if (i % 4 === 3 || i === N - 1) {
-        objs.forEach((o, j) => { if (objKey(o) !== o0[j]) moved.add(o); });
-        for (const [m, k] of m0) if (matKey(m) !== k) matMoved.add(m);
-        for (const [g, k] of g0) if (geoKey(g) !== k) geoMoved.add(g);
+      try { tick(t0 + (match ? i + ((i * 0.618) % 1) * 0.9 : i) * DT, DT); } // 경기용은 걸음을 조금씩 어긋나게 (칠 때 물결처럼 차례로 눌리는 키보드 키 등)
+      catch { return null; }
+      if (match || i % 4 === 3 || i === N - 1) {
+        objs.forEach((o, j) => { if (!moved.has(o) && (objKey(o) !== o0[j] || (mt0 && matId(o) !== mt0[j]))) moved.add(o); });
+        for (const [m, k] of m0) if (!matMoved.has(m) && matKey(m) !== k) matMoved.add(m);
+        for (const [g, k] of g0) if (!geoMoved.has(g) && geoKey(g) !== k) geoMoved.add(g);
       }
     }
   }
@@ -65,11 +69,48 @@ export function flipWinding(g) {
   }
 }
 
+// 경기 중 내 캐릭터는 반투명 → 겹쳐 그리는 순서가 바뀌면 색이 달라진다. 그래서 경기용은 순서가 안 바뀌는 조각끼리만 묶는다
+// 순서 = three의 반투명 순서(내 카메라에서 먼 것부터, 같으면 번호 순). 합친 것은 묶음의 첫 조각 차례에 그려지므로,
+// 첫 조각과 그 조각 사이 차례에 '화면에서 겹치는 다른 조각'이 있으면 새 묶음으로 나눈다
+const orderV = new THREE.Vector3(), orderB = new THREE.Box3();
+const VZ = 0.35; // 캐릭터 앞 = -z, 내 카메라는 뒤쪽 조금 위
+function keepOrder(root, groups) {
+  const all = [];
+  root.traverseVisible((o) => {
+    if (!o.isMesh || !o.geometry?.attributes.position) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    orderB.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const { min, max } = orderB;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    orderV.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); // three가 순서를 재는 자리 = 모양의 가운데
+    all.push({ o, far: orderV.z + orderV.y * VZ, x0: min.x, x1: max.x, u0: min.y - max.z * VZ, u1: max.y - min.z * VZ });
+  });
+  all.sort((a, b) => a.o.renderOrder - b.o.renderOrder || (Math.abs(a.far - b.far) > 1e-5 ? a.far - b.far : a.o.id - b.o.id));
+  const at = new Map(all.map((e, i) => [e.o, i]));
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.u0 < b.u1 && b.u0 < a.u1;
+  const out = [];
+  for (const grp of groups.values()) {
+    const two = grp.mat.side === THREE.DoubleSide; // 양면 재질은 뒷면 전부 → 앞면 전부로 그려짐: 겹치면 따로
+    const runs = [];
+    for (const i of grp.list.map((o) => at.get(o)).filter((i) => i != null).sort((a, b) => a - b)) {
+      const e = all[i];
+      if (Math.abs(e.o.matrixWorld.determinant()) < 1e-12) continue;
+      const ok = runs.find((run) => {
+        for (let j = run[0]; j < i; j++) if (hit(all[j], e) && (two || !run.includes(j))) return false;
+        return true;
+      });
+      if (ok) ok.push(i); else runs.push([i]);
+    }
+    for (const run of runs) out.push({ ...grp, list: run.map((i) => all[i].o) });
+  }
+  return out;
+}
+
 // root(옷·모자·얼굴·탁구채 그룹) 하나 합치기. keep: 합치면 안 되는 물건(모자 쓰면 숨기는 옷 조각 등). 돌려주는 값: 줄어든 그리기 수
-export function bakePart(root, { tick = null, sim = null, keep = [], dry = false } = {}) {
+export function bakePart(root, { tick = null, sim = null, keep = [], dry = false, match = false } = {}) {
   if (!BAKE_ON || !root || root.userData.baked) return 0;
   root.userData.baked = true;
-  const pr = probe(root, tick, sim);
+  const pr = probe(root, tick, sim, match);
   if (!pr || dry) return 0; // dry: 시험만 (점검에서 합치지 않은 쪽도 같은 상태로 맞추기)
   const { moved, matMoved, geoMoved } = pr;
   const keepSet = new Set();
@@ -111,7 +152,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
   });
   let saved = 0;
   const gone = [];
-  for (const grp of groups.values()) {
+  for (const grp of match ? keepOrder(root, groups) : groups.values()) {
     const { anchor, tint, list } = grp;
     let { mat } = grp;
     if (list.length < 2) continue;
@@ -119,8 +160,9 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
     const multi = tint && new Set(list.map((o) => o.material.color.getHex())).size > 1;
     if (multi) { mat = mat.clone(); mat.color.set(0xffffff); mat.vertexColors = true; }
     else if (tint) mat = list[0].material; // 색이 하나뿐: 그 색 재질 그대로 (묶음 대표 재질은 다른 색일 수 있음)
-    if (!invOf.has(anchor)) invOf.set(anchor, new THREE.Matrix4().copy(anchor.matrixWorld).invert());
-    const inv = invOf.get(anchor);
+    const rep = match ? list[0] : null; // 경기용: 첫 조각의 메시를 그대로 씀 (번호·모양 가운데 = 반투명 그리는 순서)
+    if (!rep && !invOf.has(anchor)) invOf.set(anchor, new THREE.Matrix4().copy(anchor.matrixWorld).invert());
+    const inv = rep ? new THREE.Matrix4().copy(rep.matrixWorld).invert() : invOf.get(anchor);
     const geos = list.map((o) => {
       const g = o.geometry.clone();
       g.morphAttributes = {};
@@ -139,6 +181,17 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     if (!merged) continue;
+    if (rep) { // 대표 메시의 모양만 합친 것으로 바꿈
+      gone.push({ geometry: rep.geometry, material: rep.material });
+      // 모양의 가운데는 첫 조각 것 그대로(순서), 크기만 모두 담게(화면 밖 판정)
+      merged.computeBoundingSphere();
+      const own = rep.geometry.boundingSphere.center, sp = merged.boundingSphere;
+      sp.radius += sp.center.distanceTo(own); sp.center.copy(own);
+      rep.geometry = merged; rep.material = mat; rep.userData.bakedFrom = list.length;
+      for (const o of list) if (o !== rep) { o.parent.remove(o); gone.push(o); }
+      saved += list.length - 1;
+      continue;
+    }
     const mesh = new THREE.Mesh(merged, mat);
     const o0 = list[0];
     mesh.renderOrder = o0.renderOrder; mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.frustumCulled = o0.frustumCulled; mesh.layers.mask = o0.layers.mask;
@@ -158,9 +211,9 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
 }
 
 // 캐릭터 하나(makeCharacter)의 꾸미기 모두. 바뀐 부분만 다시 (applyLook은 바뀐 부분만 새로 만듦 — 새 그룹은 아직 안 합쳐짐)
-export function bakeChar(c, dry = false) {
+export function bakeChar(c, dry = false, match = false) {
   if (!BAKE_ON) return 0;
-  const { outfit, hat, face } = c.parts();
+  const { outfit, hat, face, acc } = c.parts();
   const g = c.group, p0 = g.position.clone(), sw0 = c.swingT;
   // 시험하는 동안 캐릭터가 걷고 가끔 휘두르는 것처럼 (걸음에 반응하는 망토·휘두르면 움직이는 장식 찾기)
   const sim = (i) => {
@@ -169,15 +222,52 @@ export function bakeChar(c, dry = false) {
     if (i % 50 === 10) c.swingT = performance.now() / 1000;
     else if (i % 50 > 10 && i % 50 < 40) c.swingT = performance.now() / 1000 - (i % 50 - 10) / 12; // 휘두른 뒤 시간이 흐르는 것처럼
   };
+  // 경기용: 칠 때·득점·실점·랠리·감정표현에 반응하는 조각도 흉내 내어 찾는다
+  const KINDS = ['perfect', 'smash', 'score', 'miss', 'rally', 'end'];
+  const simM = (part, bump) => (i) => {
+    sim(i);
+    if (i < 140 && i % 11 === 5) part.react?.(KINDS[((i - 5) / 11) % 6], i);
+    if (i === 145) part.react?.('end', 0);
+    if (bump && i < 140 && i % 40 === 20) c.cheerT = (c.cheerT || 0) + 1;
+  };
+  const opt = (part, bump) => ({ tick: part.update, sim: match ? simM(part, bump) : sim, dry, match });
   let n = 0;
   try {
-    if (outfit) n += bakePart(outfit.group, { tick: outfit.update, sim, keep: outfit.hatHide, dry });
-    if (hat) n += bakePart(hat.group, { tick: hat.update, sim, dry });
-    if (face) n += bakePart(face.group, { tick: face.update, sim, dry });
+    if (outfit) n += bakePart(outfit.group, { ...opt(outfit, true), keep: outfit.hatHide });
+    if (hat) n += bakePart(hat.group, opt(hat));
+    if (face) n += bakePart(face.group, opt(face));
+    if (acc && match) n += bakePart(acc.group, opt(acc));
     // 탁구채 효과(userData.tick)는 경기 화면에서만 불림 → 광장에서는 그대로 서 있는 모양 (시험으로 돌리면 그 모습에 멈춰 버림)
-    if (c.paddleModel) n += bakePart(c.paddleModel, { dry });
+    if (c.paddleModel) {
+      const u = c.paddleModel.userData;
+      n += bakePart(c.paddleModel, match ? { tick: u.tick, sim: (i) => { if (i < 140 && i % 9 === 4) u.hit?.(i % 2 ? 'perfect' : 'good'); }, dry, match } : { dry });
+    }
   } finally {
     g.position.copy(p0); g.updateMatrixWorld(true); c.swingT = sw0;
   }
+  return n;
+}
+
+// 🏓 경기 선수용 (optimization.md 17번): 합치기 + 못 합친 아주 작은 조각(설탕 알갱이 등)의 그림자 끄기. 이미 한 꾸미기는 건너뜀 → 여러 번 불러도 됨
+// 반투명(경기 중 나)이면 못 합치므로 잠깐 진하게 바꿨다가 되돌린다
+const TINY = 0.015; // m — 그림자 그림의 두 점 크기라 원래 거의 안 보임
+const tinyV = new THREE.Vector3();
+export function bakeMatchChar(c) {
+  if (!BAKE_ON || !c) return 0;
+  const { outfit, hat, face, acc } = c.parts();
+  const todo = [outfit?.group, hat?.group, face?.group, acc?.group, c.paddleModel].filter((g) => g && !g.userData.baked);
+  if (!todo.length) return 0;
+  const op = c.opacity();
+  if (op) c.setOpacity(1, 1);
+  let n = 0;
+  try { n = bakeChar(c, false, true); } catch (e) { console.warn('[꾸미기 합치기 실패, 그대로 씀]', e); }
+  c.group.updateMatrixWorld(true);
+  for (const g of todo) g.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    tinyV.setFromMatrixScale(o.matrixWorld);
+    if (o.geometry.boundingSphere.radius * Math.max(tinyV.x, tinyV.y, tinyV.z) < TINY) o.castShadow = false;
+  });
+  if (op) { c.group.userData.op = null; c.setOpacity(...op); }
   return n;
 }
