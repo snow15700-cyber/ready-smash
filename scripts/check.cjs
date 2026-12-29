@@ -2385,6 +2385,28 @@ async function sqlCheck() {
     must(psql(DB, `select public.pingpong__item_lock('body_npc_late');`).trim() === 'ach', '159: 단골 옷을 관리자가 팔 수 있어요');
     psql(DB, `delete from public.pingpong_players where id = '${id8}';`);
   }
+  { // 184 🚗 09시 이용 기록: 표 잠금 · 이상한 값은 다듬음 · 마구 부르면 busy · 관리자만 봄 · 시험은 따로 · 날마다 숫자
+    const V = (n) => `00000000-0000-4000-8000-00000000000${n}`, log = (v, k, i = {}) => json(`public.pingpong_commute_log('${v}', '${k}', '${JSON.stringify(i)}'::jsonb)`);
+    let shut = true; try { q(`select count(*) from public.pingpong_commute_use;`); shut = false; } catch { /* 막힘 */ }
+    must(shut && json(`public.pingpong_admin_commute_use('', 7, false)`).status === 'no_admin', '184: 이용 기록이 안 잠겼어요');
+    must(log(V(1), 'hack').status === 'bad' && json(`public.pingpong_commute_log(null, 'open', null)`).status === 'bad' && json(`public.pingpong_commute_log('${V(9)}', 'open', '[1]'::jsonb)`).status === 'ok', '184: 이상한 부름을 받아요');
+    log(V(1), 'open', { pf: 'ios', app: 'kakao', src: 'Tik<b>Tok' }); log(V(1), 'ready', { pf: 'ios', app: 'kakao', secs: '4.2' });
+    for (const s of [3, 20, 70]) log(V(1), 'run', { pf: 'ios', app: 'kakao', course: 'morning', secs: s, fps: 25, hit: s === 3 ? 'left' : 'pair' });
+    log(V(2), 'open', { pf: 'x<x', src: 'plaza' }); log(V(2), 'go', { course: 'zzz', secs: '1e9', fps: -5 }); log(V(2), 'err', { msg: '가'.repeat(900) }); log(V(3), 'open', { test: true });
+    must(psql(DB, `select src || '|' || pf from public.pingpong_commute_use where vid = '${V(1)}' and kind = 'open';`).trim() === 'tikbtok|ios'
+      && psql(DB, `select count(*) from public.pingpong_commute_use where vid = '${V(2)}' and kind = 'go' and course is null and secs is null and fps is null and pf = 'etc';`).trim() === '1', '184: 값을 안 다듬어요');
+    psql(DB, `insert into public.pingpong_commute_use (day, at, vid, kind) select (now() at time zone 'Asia/Seoul')::date - d, now() - d * interval '1 day', '${V(4)}', 'open' from unnest(array[3, 2]) d;`);
+    psql(DB, `insert into public.pingpong_admins (name, pass_hash) values ('점검이용', 'x') on conflict do nothing; insert into public.pingpong_admin_sessions (token_hash, admin_id, expires_at) select encode(extensions.digest('tok184', 'sha256'), 'hex'), id, now() + interval '1 hour' from public.pingpong_admins where name = '점검이용';`);
+    const u = json(`public.pingpong_admin_commute_use('tok184', 7, false)`), d = u.days?.[0], c = u.courses?.[0];
+    must(u.status === 'ok' && d.people === 3 && d.fresh === 3 && d.went === 2 && d.ran === 1 && d.ran3 === 1 && d.runs === 3 && d.back === null, '184: 날마다 숫자가 이상해요 ' + JSON.stringify(d));
+    must(u.days.length === 3 && u.days[2].back === 1 && u.days[2].fresh === 1 && u.days[1].fresh === 0, '184: 또 온 사람이 이상해요 ' + JSON.stringify(u.days));
+    must(c.runs === 3 && +c.mid === 20 && c.early === 1 && c.over60 === 1 && c.gone === 1, '184: 길마다 숫자가 이상해요 ' + JSON.stringify(c));
+    const k = u.devices.find((x) => x.app === 'kakao'); must(k.fps === 25 && k.slow === 3 && +k.load === 4.2 && u.errors[0].msg.length === 240 && u.sources.some((x) => x.src === 'tikbtok' && x.ran3 === 1), '184: 기기·오류·들어온 길이 이상해요 ' + JSON.stringify(u.sources));
+    must(json(`public.pingpong_admin_commute_use('tok184', 7, true)`).days[0].people === 1, '184: 시험 기록이 섞여요');
+    let busy = 0; for (let i = 0; i < 45; i++) if (log(V(5), 'send').status === 'busy') busy++;
+    must(busy === 5, '184: 마구 불러도 받아요 ' + busy);
+    psql(DB, `delete from public.pingpong_admins where name = '점검이용'; delete from public.pingpong_commute_use;`);
+  }
   { // 183 🍞 김제빵을 이겨라: 손님 X · 순서대로 · 시작 안 하거나 너무 빠르면 X · 첫 통과만 코인 · 끝까지 = 1780코인 + 칭호 (단계 코인은 brain.js와 같게)
     const s = json(`public.pingpong_signup('점검제빵', '1234')`), t = `'${s.token}'`, id = psql(DB, `select id from public.pingpong_players where nick = '점검제빵';`).trim();
     const k = (act, n) => json(`public.pingpong_kimch(${t}, '${act}', ${n})`), coins = () => +psql(DB, `select coins from public.pingpong_players where id = '${id}';`).trim(), c0 = coins();

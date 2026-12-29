@@ -96,6 +96,7 @@
     }
     // 결과 화면 '기록 카드 저장' 버튼 (기존 함수 이름 그대로 덮어씀)
     window.shareScreenshot = function () {
+        Use.log('send');
         var R = window.lastResult;
         if (cardFile && cardFor === R) { shareFile(cardFile); return; }   // 미리 만들어 둔 카드 → 바로 공유창
         prepareCard().then(function (f) { if (f) shareFile(f); else showToast('그림을 만들지 못했어요'); });
@@ -139,6 +140,7 @@
     };
     function send(R) {
         if (!R) return;
+        Use.log('send');
         var ch = getChallenge(), reply = ch && ch.c === R.course, road = COURSE_NAMES[R.course], me = nickText(), s = fmt(R.secs);
         var text = !reply ? (me === '친구' ? '' : me + '님이 ') + road + '에서 ' + s + '초까지 갔어요. 더 멀리 갈 수 있어요?'
             : R.secs > ch.t ? road + ' ' + s + '초. ' + ch.by + '님보다 ' + fmt(R.secs - ch.t) + '초 더 갔어요'

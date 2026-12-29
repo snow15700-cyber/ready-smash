@@ -60,7 +60,7 @@ function initGame(opts = {}) {
     player.slowTimer = 0;
     player.slowLeft = SLOW_USES;
     if (window.Smash) Smash.start(selectedTheme, 'endless', CAR_DB[currentCarIndex].id, userData.pet);   // 🏓 탁구 코인 판 번호 (smash-link.js)
-    statRunStart();   // 관리자 통계용 이번 판 기록 (stats-collect.js)
+    statRunStart();   // 이용 기록용 이번 판 숫자 (stats-collect.js)
     endlessAnnounced = false;
     player.invincibleTimer = 0;
     player.meshGroup.visible = true;
@@ -271,7 +271,7 @@ function onGameOver() {
     userData.best[course] = Math.max(userData.best[course] || 0, Math.min(secs, 60));
     if (secs >= 60) userData.endlessBest[course] = Math.max(userData.endlessBest[course] || 0, secs);
     saveData();
-    statSnap();   // 관리자 통계용 이용자 요약
+    statRunEnd(course, secs);   // 이용 기록 (stats-collect.js)
     const newlyMet = PET_INFO.filter(p => !userData.pets.includes(p.id) && p.met() && !metBefore.includes(p.id));
     if (newlyMet.length) setTimeout(() => showToast(`${newlyMet.map(p => p.species).join(', ')} 입양 조건을 채웠어요. 할인가로 데려올 수 있어요`), 900);
 

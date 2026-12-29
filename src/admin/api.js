@@ -53,6 +53,7 @@ export const api = {
   // 📮 건의·버그 제보 (SQL 166)
   feedbacks: (openOnly, limit) => call('pingpong_admin_feedbacks', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   commute: (course, week) => call('pingpong_admin_commute', { p_token: tok(), p_course: course, p_week: week }), // 181
+  commuteUse: (days, test) => call('pingpong_admin_commute_use', { p_token: tok(), p_days: days, p_test: test }), // 184
   commuteHeld: (id, pass, reason) => call('pingpong_admin_commute_held', { p_token: tok(), p_id: id, p_pass: pass, p_reason: reason }),
   commuteDrop: (player, course, secs, reason) => call('pingpong_admin_commute_drop', { p_token: tok(), p_player: player, p_course: course, p_secs: secs, p_reason: reason }),
   commuteStrict: (on, reason) => call('pingpong_admin_commute_strict', { p_token: tok(), p_on: on, p_reason: reason }),
