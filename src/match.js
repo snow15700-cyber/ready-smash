@@ -1,7 +1,7 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
 import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD, cleanSpin, spinAx, G } from './physics.js';
-import { lab, labOn, labShot, smashFly, LAB_MAX_X } from './spinLab.js';
+import { blockGrade, lab, labOn, labShot, smashFly, LAB_MAX_X } from './spinLab.js';
 
 export const WIN_SCORE = 5;
 // 랠리 3회마다 공 속도 4%씩 증가 (최대 10단계 = 40%)
@@ -125,8 +125,16 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   } else if (hasSpin && (grade === 'perfect' || grade === 'good')) {
     kind = 'spin';
   }
+  // 🧪 실험실 블록: 잘 막을수록 받기 어려운 공. BAD면 랠리 단계·받은 공과 상관없이 늘 찬스볼(아웃 없음), 아직 찬스볼이 안 나오는 초반엔 느리고 높은 공
+  let pg = grade; // 공을 보낼 때 쓰는 등급
+  if (L && !serve && grade === 'block') {
+    const bq = blockGrade(dt, winFor(dt, tier));
+    kind = bq === 'bad' && rallyNow > CHANCE_RALLY ? 'chance' : null;
+    pg = bq === 'perfect' ? 'perfect' : kind ? 'bad' : 'block';
+    power = 0;
+  }
   if (feed === 'chance' || feed === 'smash') kind = serve ? kind : feed;
-  const lb = L ? labShot(grade, kind === 'spin', power) : null;
+  const lb = L ? labShot(pg, kind === 'spin', power) : null;
   const speed = (1 + speedLv * SPEED_STEP) * (lb ? lb.speed : 1);
   const cut = kind === 'smash' && smashCut(fx, score, shown);
   const sm = kind === 'smash' ? smashTiming(s, fx, cut, L ? smashFly() : null) : null;
@@ -135,7 +143,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const ps = sm ? planSmash(from, side, d, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
   // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
   const po = kind === 'out' ? planOut(from, side, d, s, grade === 'block' || dt < 0) : null;
-  const v = spPlan ? spPlan.v : ps ? ps.v : po ? po.v : kind === 'fast' ? planShot(from, side, 'fast', d, s, false, speed, G, null, 0, 0) : planShot(from, side, grade, d, s, false, speed, lb?.g ?? G, null, ax, sp, lb ? lb.T ?? null : grade === 'perfect' ? SPIN_CFG.spinT : null);
+  const v = spPlan ? spPlan.v : ps ? ps.v : po ? po.v : kind === 'fast' ? planShot(from, side, 'fast', d, s, false, speed, G, null, 0, 0) : planShot(from, side, pg, d, s, false, speed, lb?.g ?? G, null, ax, sp, lb ? lb.T ?? null : grade === 'perfect' ? SPIN_CFG.spinT : null);
   const sg = ps ? ps.g : !serve && lb?.g ? lb.g : null; // 🧪 스핀은 중력을 약하게 해서 느려도 낮게
   const sv = spPlan ? spPlan.sv : null;
   const outAx = (!serve && !sm && kind !== 'out' && kind !== 'fast' && ax) ? ax : null;
@@ -317,6 +325,7 @@ export class Match {
         else if (feed && feed !== 'spin') spin = 0;
         spinScale = 1;
         power = Math.random() < 0.5 ? 0 : 1;
+        if (grade === 'block') dt = Math.sign(dt || 1) * [0.02, 0.02, 0.02, 0.055, 0.095][Math.floor(Math.random() * 5)]; // 블록도 가끔 어설프게
       }
       if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin);
     }

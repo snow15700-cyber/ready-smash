@@ -88,6 +88,9 @@ export function labShot(grade, isSpin, power) {
   return { speed: 1, T, g: (HALF_G * lab.spinH) / (T * T), bend: lab.bend };
 }
 
+// 블록의 판정 (12/29 사용자 확정): 스윙과 같은 타이밍 범위. perfect = 톡과 같은 공 · good = 느리고 높은 공 · bad = 상대 찬스볼
+export const blockGrade = (dt, w) => (Math.abs(dt) <= w.perfect ? 'perfect' : Math.abs(dt) <= w.good ? 'good' : 'bad');
+
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // 궤적 점들(시간순)과 친 순간 t → 이번 스윙의 점들(시작~끝). 스윙이 없으면 null
 // 되돌아온 곳(뒤로 뺀 준비 동작·치고 나서 되돌리기)과 멈춘 곳에서 자른다. restMax초 넘게 멈췄다 누르면 스윙이 아님
