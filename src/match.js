@@ -320,7 +320,7 @@ export class Match {
     this.missed = null;
     let feed = null;
     if (this.L) {
-      if (side === 1 && this.mode === 'ai') { // 🧪 김제빵도 같은 5방향으로 (스핀이면 그 쪽 코스로 끝까지)
+      if ((side === 1 && this.mode === 'ai') || (this.isBot(side, slot) && !auto)) { // 🧪 김제빵도 같은 5방향으로 (스핀이면 그 쪽 코스로 끝까지)
         feed = labCfg(this.mode).feed;
         if (feed) grade = feed === 'chance' ? 'bad' : 'perfect';
         if (feed === 'spin' && !cleanSpin(spin)) spin = dir || (Math.random() < 0.5 ? -1 : 1);

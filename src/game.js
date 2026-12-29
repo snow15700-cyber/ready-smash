@@ -934,7 +934,7 @@ export class Game {
         if (sw) { tx = sw.tx; tz = sw.tz; }
         const ox = this.charX[s][sl];
         const kc = sw || w.timeScale >= 1 ? k : kSlow;
-        const walk = this.L && !sw && this.phase === 'rally' && ex && ex.side === s && !ex.whiffed && this.ballKind !== 'smash';
+        const walk = this.L && !sw && this.phase === 'rally' && ex && ex.side === s && ex.slot === sl && !ex.whiffed && this.ballKind !== 'smash';
         if (walk) this.charX[s][sl] = walkX(c, ex, this.ballKind, this.segs, now, ox, tx, off * m);
         else { c.walk = null; this.charX[s][sl] += (tx - ox) * kc; }
         this.charZ[s][sl] += (tz - this.charZ[s][sl]) * kc;
@@ -943,7 +943,7 @@ export class Game {
         c.smashSwing = sw;
         if ((this.mode === 'ai' || this.L) && this.isMe(s, sl)) {
           // 🧪 랠리에서는 채를 몸 앞에, 찬스볼이 오면 원래 자세로 (frontStance.js)
-          const L = this.L, cfg = labCfg(this.mode), mineNow = ex && ex.side === s;
+          const L = this.L, cfg = labCfg(this.mode), mineNow = ex && ex.side === s && ex.slot === sl;
           stancePose(c, L && cfg.front && this.phase === 'rally' && !(mineNow && this.net.incoming === 'chance'), dt, remain, () => this.animArm(c, now, remain, ballY));
           if (!this.cutOpaque) c.setOpacity(L ? cfg.bodyOp : 0.38, L ? cfg.padOp : 0.9);
         } else this.animArm(c, now, remain, ballY);
