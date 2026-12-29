@@ -442,6 +442,8 @@ const kimHost = {
   },
 };
 
+plazaApi.learnKim = () => openKim(kimHost, true); // 🏓 탁구 안내 창 [김제빵에게 배우기] → 수업 1
+
 // ───── 탁구대 (plaza.md 2장) ─────
 // 탁구대 t의 지금 모습: 모든 PC가 같은 명단으로 같은 결과를 낸다 (같은 칸 → 먼저 선 사람, 시각이 같으면 id 순)
 // 🔀 랜덤 매칭으로 예약된 자리 (ui/randomMatch.js — 매칭 성공 ~ 순간이동 6초 동안. 아직 거기 서 있진 않지만 남이 못 섬). p = null이면 나

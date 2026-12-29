@@ -17,6 +17,7 @@ import { newsCard, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 �
 import { cmLinkDue, openCmLink } from './cmLink.js';
 import { createUpdWin, updWinTop } from './updWin.js'; // 업데이트 내역 창 모양 (design.md 5장)
 import { news3Card, news3Auto, news3Unseen, openNews3 } from './news3.js'; // 🌅 새해 맞이 대단장 (9-3장)
+import { markPingSeen, openPingNews, pingAuto, pingCard } from './pingNews.js'; // 🏓 탁구 새 규칙 안내 (gameplay-spin.md 9장)
 import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -174,6 +175,7 @@ const loadUpdates = () => (updMod ? Promise.resolve(updMod) : (updLoad ||= impor
 let updFresh = false;
 try { updFresh = !localStorage.getItem(UPD_KEY) && !localStorage.getItem(HOWTO_KEY); } catch { /* 무시 */ }
 const FRESH = updFresh; // 처음 해 보는 사람 (첫 접속엔 대단장 창도 안 띄움)
+if (FRESH) markPingSeen(); // 옛 탁구를 모르니 '치는 법이 새로워졌어요' 창은 앞으로도 안 뜸
 export function updSeen(latest = updMod?.LATEST_UPDATE) {
   if (!latest) return true;
   try {
@@ -194,11 +196,11 @@ addEventListener('news3:seen', () => { refreshUpdDot(); syncUpdDots(); });
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  createUpdWin($('upd-list'), m.UPDATES, { links: news3Card() + MOVE_CARD, extra: (u) => (u.id === '2026-12-15' ? newsCard() : '') });
+  createUpdWin($('upd-list'), m.UPDATES, { links: pingCard() + news3Card() + MOVE_CARD, extra: (u) => (u.id === '2026-12-15' ? newsCard() : '') });
 }
 $('upd-list').addEventListener('click', (e) => {
   const nw = e.target.closest('[data-news]');
-  if (nw) { playUI('click'); closeUpdates(); (nw.dataset.news === '3' ? openNews3 : openNews)(); return; } // ❄️ 대단장 다시 보기
+  if (nw) { playUI('click'); closeUpdates(); ({ 3: openNews3, ping: openPingNews }[nw.dataset.news] || openNews)(); return; } // ❄️ 대단장 다시 보기
   if (!e.target.closest('[data-cm]')) return;
   playUI('click');
   closeUpdates(); openCmLink();
@@ -233,7 +235,7 @@ export function autoNews() {
   if (!updAutoAt) { updAutoAt = now; return; }
   if (now - updAutoAt < 1200) return;
   updAutoDone = true;
-  news3Auto();
+  pingAuto().then((on) => { if (!on) news3Auto(); }); // 🏓 탁구 안내가 떴으면 대단장은 다음 접속부터
 }
 const homeNewsT = setInterval(() => { if (updAutoDone) clearInterval(homeNewsT); else if (document.body.classList.contains('home-on')) autoNews(); }, 400);
 const closeUpdates = () => $('updates').classList.add('hidden');
