@@ -54,7 +54,7 @@ export const CUT_RALLY = 30;
 export const smashCut = (fx, score, shown) => !!SMASH_CUT[fx] && (TUNE.cut || (score?.[0] ?? 0) >= CUT_SCORE || (score?.[1] ?? 0) >= CUT_SCORE || shown >= CUT_RALLY);
 export const SMASH_OUT = true;
 
-// 테스트 버전·개발 중에만: ?spin=0 · ?ringsync=0 · ?fast=0 · ?spint=0.55~1.20 로 바꿔 보기
+// 테스트 버전·개발 중에만: ?spin=0 · ?ringsync=0 · ?fast=0 · ?spint=0.55~1.20 · ?ringlate=0~0.75 로 바꿔 보기
 const SPIN_TUNE = (() => {
   try {
     const env = import.meta.env || {};
@@ -69,10 +69,15 @@ const SPIN_TUNE = (() => {
       const spint = Number(rawSpinT);
       if (Number.isFinite(spint)) out.spinT = Math.max(0.55, Math.min(1.20, spint));
     }
+    const rawRingLate = q.get('ringlate');
+    if (rawRingLate !== null && rawRingLate !== '') {
+      const rl = Number(rawRingLate);
+      if (Number.isFinite(rl)) out.ringLate = Math.max(0, Math.min(0.75, rl));
+    }
     return out;
   } catch { return {}; }
 })();
-export const SPIN_CFG = { spin: SPIN_TUNE.spin ?? true, ringSync: SPIN_TUNE.ringSync ?? true, fast: SPIN_TUNE.fast ?? true, spinT: SPIN_TUNE.spinT ?? 0.84 };
+export const SPIN_CFG = { spin: SPIN_TUNE.spin ?? true, ringSync: SPIN_TUNE.ringSync ?? true, fast: SPIN_TUNE.fast ?? true, spinT: SPIN_TUNE.spinT ?? 0.84, ringLate: SPIN_TUNE.ringLate ?? 0.52 };
 
 // 인터넷 지연: 네트워크 너머 선수의 타격이 방장에게 늦게 도착하면, 공이 이미 그만큼 날아간 것으로 계산돼
 // 받는 사람 화면에 공이 '날아오지도 않았는데' 놓침이 될 수 있다. 그래서 늦게 온 타격은 공이 라켓에 조금 더
@@ -121,7 +126,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const speed = 1 + speedLv * SPEED_STEP;
   const cut = kind === 'smash' && smashCut(fx, score, shown);
   const sm = kind === 'smash' ? smashTiming(s, fx, cut) : null;
-  const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale) : 0;
+  const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale, d) : 0;
   const spPlan = serve ? planServe(from, side, grade, d, s, ax, sp) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, d, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
   // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
@@ -148,37 +153,42 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
 export const AI_NAME = '탁구왕 김제빵';
 export const AI_LOOK = { paddle: 'paddle_pan', head: 'head_npc_baker', body: 'body_npc_baker', face: 'face_mustache' }; // 김제빵 꾸미기 (프라이팬 + '제빵 명장' 옷 = 숨은 단골 보상과 같은 옷, npc.md 6장)
 export const KIM_ID = 'kim'; // 광장 2대2에서 김제빵이 선 자리의 선수 id (방장 PC의 AI)
-export const AI = { perfect: 0.22, good: 0.42, block: 0.18, bad: 0.18, smash: 0.5, dir: [0.35, 0.3, 0.35] };
-const AI_DT = { perfect: [0, 0.02], good: [0.05, 0.09], bad: [0.11, 0.16], block: [0, 0.04] };
+export const AI = { perfect: 0.44, good: 0.36, block: 0.10, bad: 0.10, smash: 0.75, dir: [0.42, 0.16, 0.42] };
+const AI_DT = { perfect: [0, 0.018], good: [0.045, 0.064], bad: [0.085, 0.100], block: [0, 0.035] };
 
 function aiPlan(incoming, rally = 0, mode = 'ai') {
+  const shown = mode === 'ai' ? Math.ceil(rally / 2) : rally;
+  const cfg = (shown <= 3 && AI.bad < 0.9)
+    ? { perfect: 0.26, good: 0.44, block: 0.15, bad: 0.15, dir: [0.38, 0.24, 0.38], smash: 0.6 }
+    : AI;
   let grade;
-  if (incoming === 'chance' && Math.random() < AI.smash) grade = 'perfect';
+  if (incoming === 'chance' && Math.random() < cfg.smash) grade = 'perfect';
   else {
-    let r = Math.random() * (AI.perfect + AI.good + AI.block + AI.bad);
+    let r = Math.random() * (cfg.perfect + cfg.good + cfg.block + cfg.bad);
     for (const g of ['perfect', 'good', 'block', 'bad']) {
       grade = g;
-      if ((r -= AI[g]) < 0) break;
+      if ((r -= cfg[g]) < 0) break;
     }
   }
   if (incoming === 'smash' && grade === 'bad') grade = 'good'; // 스매시를 BAD로 받으면 아웃이 되므로
   const [a, b] = AI_DT[grade];
   const dt = (a + Math.random() * (b - a)) * (Math.random() < 0.5 ? -1 : 1);
   const rd = Math.random();
-  const dir = rd < AI.dir[0] ? -1 : rd < AI.dir[0] + AI.dir[1] ? 0 : 1;
-  const shown = mode === 'ai' ? Math.ceil(rally / 2) : rally;
+  const dir = rd < cfg.dir[0] ? -1 : rd < cfg.dir[0] + cfg.dir[1] ? 0 : 1;
   let spin = 0, spinScale = 1;
   if (grade === 'perfect' || grade === 'good') {
-    if (shown <= 5) {
-      if (Math.random() >= 0.75) {
-        spin = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.20);
-        spinScale = 0.6;
+    if (shown <= 3) {
+      if (Math.random() < 0.30) {
+        spin = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.20);
+        spinScale = 0.8;
       }
-    } else {
-      if (Math.random() >= 0.45) {
-        spin = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.45);
-        spinScale = 1.0;
-      }
+    } else if (incoming === 'spin' && shown >= 7 && grade === 'perfect' && Math.random() < 0.45) {
+      spin = 0; // 상대 스핀에 역습 직선(FAST!) 반격
+    } else if (Math.random() >= 0.45) {
+      const mag = 0.65 + Math.random() * 0.35;
+      const sign = dir !== 0 ? (Math.random() < 0.65 ? Math.sign(dir) : -Math.sign(dir)) : (Math.random() < 0.5 ? -1 : 1);
+      spin = sign * mag;
+      spinScale = 1.0;
     }
   }
   return { grade, dt, dir, spin, spinScale };

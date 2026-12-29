@@ -854,8 +854,8 @@ export function createWorld(canvas) {
       const absSpin = Math.abs(ballSpinAx);
       const tCol = (!smash && !chance && fast)
         ? TRAIL_FAST
-        : (!smash && !chance && absSpin >= 1.2)
-          ? _trailCol.copy(TRAIL_WHITE).lerp(ballSpinAx < 0 ? TRAIL_CURVE_L : TRAIL_CURVE_R, 0.28 + 0.42 * Math.min(1, (absSpin - 1.2) / 1.4))
+        : (!smash && !chance && absSpin >= 1.0)
+          ? _trailCol.copy(TRAIL_WHITE).lerp(ballSpinAx < 0 ? TRAIL_CURVE_L : TRAIL_CURVE_R, 0.42 + 0.50 * Math.min(1, (absSpin - 1.0) / 3.2))
           : TRAIL_WHITE;
       const tHex = tCol.getHex();
       if (tHex !== lastTrailHex) {
