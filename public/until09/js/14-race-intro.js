@@ -127,7 +127,9 @@ function gameLoop() {
     if (typeof animateSleigh === 'function') animateSleigh(player.meshGroup, petTime, worldSpeed, player.isJumping, player.isGliding);
     TunedCar.tick(dt);
     updateWeather(dt, worldSpeed);
+    if (Rush.on) Rush.before();
     updateSpeedFx(dt, gameState === 'PLAYING');
+    if (Rush.on) Rush.after(dt);
     Juice.frame(dt); if (Wreck.on) Wreck.frame(dt);
     // 화면 흔들림
     let sx = Juice.camX, sy = Juice.camY;   // 착지할 때 눌림 · 부딪힌 쪽으로 밀렸다 돌아옴
