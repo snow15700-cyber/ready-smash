@@ -490,6 +490,8 @@ export function createWorld(canvas) {
   const trailHist = []; // [x, y, z, 초]
   const TRAIL_GAP = 2 / 60; // 잔상 하나당 간격(초) — 예전 60fps에서 2장 간격과 같음
   const tv1 = new THREE.Vector3(), tv2 = new THREE.Vector3();
+  const TRAIL_WHITE = new THREE.Color('#ffffff'), TRAIL_CURVE_L = new THREE.Color('#b8e6ff'), TRAIL_CURVE_R = new THREE.Color('#ffe39a'), _trailCol = new THREE.Color();
+  let ballSpinAx = 0, lastTrailHex = 0xffffff;
   // 찬스볼 물결 잔상 (gameplay.md 찬스볼): 친 순간 ~ 공이 가장 높이 올라갈 때(정점, c.tb)까지 하얀 줄이 살랑살랑. 그 뒤 사라지고 상대가 칠 때까지 잔상 없음.
   // 색은 안 쓴다(나중에 궤적 아이템이 색을 바꿔도 모양으로 알아보게). '똑 똑 똑 띵' 박자에 맞춰 튀기 전엔 물결이, 튄 뒤엔 공이 반짝
   const WAVE = { amp: 0.045, freq: 20, speed: 9, w: 0.022, alpha: 0.75, fade: 0.12, max: 240 };
@@ -835,9 +837,10 @@ export function createWorld(canvas) {
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.lookAt(camLook);
     },
-    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등)
-    setBall(p, visible = true, smash = false) {
+    // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 커브 가속도
+    setBall(p, visible = true, smash = false, spinAx = 0) {
       ballSmash = smash;
+      ballSpinAx = visible ? (spinAx || 0) : 0;
       ball.visible = visible;
       ball.position.set(p[0], p[1], p[2]);
       // 잔상: '몇 장 전 화면'이 아니라 '몇 초 전 위치'로 (모니터 화면 수가 달라도 꼬리 길이가 같게).
@@ -847,6 +850,15 @@ export function createWorld(canvas) {
       trailHist.unshift([p[0], p[1], p[2], now]);
       while (trailHist.length > 2 && now - trailHist[trailHist.length - 1][3] > TRAIL_GAP * (trail.length + 2)) trailHist.pop();
       if (trailHist.length > 120) trailHist.length = 120;
+      const absSpin = Math.abs(ballSpinAx);
+      const tCol = (!smash && !chance && absSpin >= 1.5)
+        ? _trailCol.copy(TRAIL_WHITE).lerp(ballSpinAx < 0 ? TRAIL_CURVE_L : TRAIL_CURVE_R, 0.25 + 0.4 * Math.min(1, (absSpin - 1.5) / 1.9))
+        : TRAIL_WHITE;
+      const tHex = tCol.getHex();
+      if (tHex !== lastTrailHex) {
+        lastTrailHex = tHex;
+        for (const m of trail) m.material.color.setHex(tHex);
+      }
       let j = 0;
       trail.forEach((m, i) => {
         const age = TRAIL_GAP * (i + 1);
@@ -905,8 +917,14 @@ export function createWorld(canvas) {
         ballPrevVy = vy; ballPrevY = ball.position.y;
         arena.tick?.(st, sdt, ball.visible ? ball.position : null, bounce);
       }
-      // 탁구공: 스스로 움직임(굴러감·얼굴 방향·반짝이) + 튈 때 효과 + 스매시 꼬리
+      // 탁구공: 스스로 움직임(굴러감·얼굴 방향·반짝이) + 튈 때 효과 + 스매시 꼬리 + 커브 스핀
       if (ballModel) {
+        if (ball.visible && Math.abs(ballSpinAx) > 0.3) {
+          ball.rotation.y += ballSpinAx * dt * 2.8;
+          ball.rotation.z += ballSpinAx * dt * 1.1;
+        } else if (ball.rotation.y !== 0 || ball.rotation.z !== 0) {
+          ball.rotation.set(0, 0, 0);
+        }
         ballVel.copy(ball.position).sub(ballPrev).divideScalar(dt);
         if (ballVel.lengthSq() > 900) ballVel.set(0, 0, 0); // 공이 순간 이동(새 서브)하면 무시
         ballPrev.copy(ball.position);

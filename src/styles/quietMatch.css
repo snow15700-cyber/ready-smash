@@ -4,6 +4,7 @@
    흐림(backdrop-filter)·filter는 안 씀(경기 중 렉 방지). */
 html.quiet-hud:not(#q) {
   /* ── 크기·바탕: 위아래만 살짝 어둡게(밝은 경기장에서도 글자가 읽히게) ── */
+  /* #aim-guide는 viewport CSS px(--ag-x/--ag-hx/--ag-w)를 그대로 쓰므로 zoom: var(--qh-s)에 넣지 않음 */
   #hud > :is(#scoreboard, #stats, #hint, #exit, #hud-snd, #crowd-pill, #net-pill, #net-diag), #ach-pop { zoom: var(--qh-s); }
   #hud { color: var(--qh-c); }
   #hud::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--sa-t)) calc(-1 * var(--sa-r)) calc(-1 * var(--sa-b)) calc(-1 * var(--sa-l)); pointer-events: none;

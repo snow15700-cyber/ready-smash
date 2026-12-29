@@ -203,7 +203,7 @@ function onRoomMsg(m) {
       if (!p) break;
       if (m.kind === 'toss') match.toss(p.side, m.t, m.x, p.slot || 0);
       else if (m.kind === 'late') match.reportLate(p.side, p.slot || 0, m.idx, performance.now() / 1000); // 공 소식을 늦게 받았어요 (네트워크 렛)
-      else if (m.kind === 'swing') match.swing(p.side, m.t, m.dir, m.up, p.slot || 0, performance.now() / 1000); // 도착 시각: 늦게 왔으면 공 출발을 늦춤
+      else if (m.kind === 'swing') match.swing(p.side, m.t, m.dir, m.up, p.slot || 0, performance.now() / 1000, m.aim === 2 ? 2 : m.aim === 1 ? 1 : 0); // 도착 시각: 늦게 왔으면 공 출발을 늦춤
       break;
     }
   }
@@ -262,7 +262,7 @@ function startOnline(mode, players) {
     mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code,
     send: {
       toss: (side, t, x, slot) => match.toss(side, t, x, slot),
-      swing: (side, t, dir, up, slot) => match.swing(side, t, dir, up, slot),
+      swing: (side, t, dir, up, slot, aim) => match.swing(side, t, dir, up, slot, null, aim === 2 ? 2 : aim === 1 ? 1 : 0),
       pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },
   }));
@@ -293,7 +293,7 @@ function startGuestGame(mode, players, mine, mid) {
     mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false,
     send: {
       toss: (s, t, x) => room && room.link.send({ k: 'in', kind: 'toss', t, x, from: myId }),
-      swing: (s, t, dir, up) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, from: myId }),
+      swing: (s, t, dir, up, _slot, aim) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, aim: aim === 2 ? 2 : aim === 1 ? 1 : 0, from: myId }),
       late: (idx) => room && room.link.send({ k: 'in', kind: 'late', idx, from: myId }),
       pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },

@@ -400,8 +400,22 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
   40% { transform: scale(1.14); }
   100% { transform: scale(1); }
 }
+/* 🎯 가로 에임 가이드 (#aim-guide, src/game.js, docs/dev/gameplay-aim.md) — zoom 밖 viewport px, transform만 사용 */
+#aim-guide { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+#aim-guide.hidden { display: none; }
+#aim-guide .ag-line { position: absolute; top: 0; left: 0; width: 2px; height: 100vh; margin-left: -1px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ag-c, #efe0c2) 34%, transparent) 24%, color-mix(in srgb, var(--ag-c, #efe0c2) 34%, transparent) 76%, transparent); will-change: transform, opacity; transform: translate3d(var(--ag-x, 0px), 0, 0); }
+@supports not (color: color-mix(in srgb, #fff 50%, transparent)) {
+  #aim-guide .ag-line { background: linear-gradient(to bottom, transparent, var(--ag-c, #efe0c2) 24%, var(--ag-c, #efe0c2) 76%, transparent); opacity: 0.34; }
+}
+#aim-guide .ag-mark { position: absolute; left: 0; bottom: calc(16% + env(safe-area-inset-bottom, 0px)); height: 4px; width: var(--ag-w, 80px); margin-left: calc(var(--ag-w, 80px) * -0.5); border-radius: 2px; background: var(--ag-c, #efe0c2); opacity: 0.72; box-shadow: 0 1px 0 rgba(27,18,32,0.85); will-change: transform, opacity; transform: translate3d(var(--ag-x, 0px), 0, 0); }
+#aim-guide .ag-hit { position: absolute; left: 0; bottom: calc(16% + env(safe-area-inset-bottom, 0px) - 7px); width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; opacity: 0; transition: opacity .22s ease-out; will-change: transform, opacity; transform: translate3d(var(--ag-hx, 0px), 0, 0); }
+#aim-guide .ag-hit.on { opacity: 0.95; }
+#aim-guide .ag-hit.ok { background: #a9e08f; }
+#aim-guide .ag-hit.edge { background: #ffd48a; }
+#aim-guide .ag-hit.miss { background: #ff8a84; }
 @media (prefers-reduced-motion: reduce) {
   #judge.show, #serve-cd.show, #result b { animation-name: hudReducedFade !important; }
   #result b, .st-rally b.bump, .st-rally.tier-pop { animation: none !important; opacity: 1 !important; transform: none !important; }
+  #aim-guide .ag-hit { transition: none; }
 }
 @keyframes hudReducedFade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
