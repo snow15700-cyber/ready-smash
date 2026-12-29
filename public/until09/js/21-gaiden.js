@@ -24,7 +24,7 @@ QUOTES[K] = [
     "오류 404: 이 사원의 성실함을 찾을 수 없음!", "버퍼링 걸린 것처럼 굴지 말고 달려!"
 ];
 CHAR_INFO[K] = { name: '김부장.exe', color: 'neon-face' };
-COURSE_INFO[K] = { front: '네온 출근길', startH: 8, neon: true,
+COURSE_INFO[K] = { title: '꿈에서도<br>출근하세요', front: '네온 출근길', startH: 8, neon: true,
     // 열리는 조건(사용자 확정 12/6): 출근길 60초(12/28, 서버 178. 옛 규칙으로 2개를 깬 사람도 그대로) · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
     unlock: () => GAIDEN_ON || (userData.best.morning || 0) >= 60 || clearedCount() >= 2,
     lockText: () => '출근길에서 60초를 버티면 열려요' };

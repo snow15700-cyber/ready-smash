@@ -211,7 +211,7 @@
         const pRow = document.getElementById('smashParts');   // 강화 부품 (155 · 얼마를 줄지는 서버가 정함). 받은 게 없으면 칸을 숨김
         const show = h => { if (row) row.textContent = h; }, showParts = h => { if (pRow) pRow.textContent = h; };
         if (!S.acct) {
-            show('로그인 전');
+            show('');
             if (window.Account) Account.offer(null);
             if (r && r.p && secs >= 1) (async () => {
                 const id = await r.p, x = id && await api.guestFinish(id, secs);

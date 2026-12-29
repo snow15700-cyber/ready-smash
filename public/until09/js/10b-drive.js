@@ -6,7 +6,7 @@
    보기만 하는 것(판정·속도에 영향 없음). Drive.tick()은 gameLoop가 매 프레임 부름 */
 const Drive = (function () {
     const line = document.getElementById('hudLine');
-    let missed = 0, who = '', until = 0, shown = '', wait = null;
+    let missed = 0, said = [], who = '', until = 0, shown = '', wait = null;
     const name = () => `${esc(who)} (${missed})`;
     function put(html, pop) {
         if (html === shown) return;
@@ -22,8 +22,8 @@ const Drive = (function () {
         else put(missed ? name() : '');
     }
 
-    /* ---- 길바닥의 '최고 61.2초' ---- 1km = 3600칸 */
-    const KM = 3600, FAR = 215, mult = () => tConfig.speedMult, fixed = () => !!tConfig.fixedSpeed;   // 네온은 속도가 늘 같음
+    /* ---- 길바닥의 '최고 61.2초' ---- */
+    const FAR = 215, mult = () => tConfig.speedMult, fixed = () => !!tConfig.fixedSpeed;   // 네온은 속도가 늘 같음
     // t초부터 정각까지 남은 칸 수 (12-background-update.js의 속도 식을 더한 것). 정각을 넘기면 음수
     const left = t => t < 60 ? mult() * (120 * (60 - t) + 3600 - t * t) : -240 * mult() * (t - 60);
     const mark = (() => {
@@ -41,13 +41,12 @@ const Drive = (function () {
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
         mark.material.map.needsUpdate = true; mark.position.z = z; mark.visible = true;
     }
-    const kmText = v => v < 0.95 ? Math.round(v * 1000) + 'm' : (Math.round(v * 10) / 10) + 'km';
-    let last = null, gone = 0, best = 0, on = false;
+    let last = null, best = 0, on = false;
     function tick() {
         const d = last === null ? 0 : roadOffset - last; last = roadOffset;
-        if (d > 0 && d < 120) { gone += d; if (mark.visible) { mark.position.z += d; if (mark.position.z > 26) mark.visible = false; } }
+        if (d > 0 && d < 120) { if (mark.visible) { mark.position.z += d; if (mark.position.z > 26) mark.visible = false; } }
         if (gameState !== 'PLAYING') { on = false; return; }
-        if (!on) { on = true; gone = 0; best = myBest(selectedTheme); }
+        if (!on) { on = true; best = myBest(selectedTheme); }
         const t = Math.floor(gameTime * 10) / 10;
         setText('hudSecs', t.toFixed(1) + '초'); setText('hudRank', LiveRank.text(selectedTheme, t));
         if (until && performance.now() > until) until = 0;
@@ -62,13 +61,13 @@ const Drive = (function () {
 
     return {
         tick,
-        km(t) { const L = left(t); return fixed() ? kmText(Math.max(gone, 0) / KM) : L < 0 ? '+' + kmText(-L / KM) : kmText(L / KM); },   // t초에 멈췄을 때 남은 거리(정각 뒤엔 지나친 거리, 네온은 달린 거리)
         nag(n, text) {
-            who = n; missed++;
+            who = n; missed++; said.push(text);
             const html = `<b>${name()}</b> ${esc(text)}`;
             if (near()) wait = html; else show(html, rival() ? 2500 : 4000);
         },
         say(n, text) { show(`<b>${esc(n)}</b> ${esc(text)}`, 2600); },
-        reset() { missed = 0; until = 0; wait = null; put(''); setText('hudSecs', ''); setText('hudRank', ''); mark.visible = false; last = null; on = false; }
+        nags: () => said.slice(),   // 이번 판에 온 재촉 (결과 문자에서 다시 봄)
+        reset() { missed = 0; said = []; until = 0; wait = null; put(''); setText('hudSecs', ''); setText('hudRank', ''); mark.visible = false; last = null; on = false; }
     };
 })();

@@ -48,7 +48,7 @@ function initGame(opts = {}) {
 
     // 능력 초기화
     player.ability = carInfo.ability;
-    player.lane = 1;
+    player.lane = 1; player.laneAt = player.landAt = -99;
     player.targetX = laneCenters[player.lane];
     player.meshGroup.position.set(player.targetX, 0, 0);
     player.isJumping = false;
@@ -121,11 +121,11 @@ function initGame(opts = {}) {
 // 컨트롤 이벤트
 function moveLeft() {
     if (gameState !== 'PLAYING') return;
-    if (player.lane > 0) { player.lane--; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
+    if (player.lane > 0) { player.lane--; player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
 }
 function moveRight() {
     if (gameState !== 'PLAYING') return;
-    if (player.lane < NUM_LANES - 1) { player.lane++; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
+    if (player.lane < NUM_LANES - 1) { player.lane++; player.laneAt = gameTime; player.targetX = laneCenters[player.lane]; if (RS) RS.lc++; }
 }
 function doJump() {
     if (gameState !== 'PLAYING' || player.ability === 'TIME_SLOW') return;
@@ -319,9 +319,9 @@ function onGameOver() {
     if (newlyMet.length) setTimeout(() => showToast(`${newlyMet.map(p => p.species).join(', ')} 입양 조건을 채웠어요. 할인가로 데려올 수 있어요`), 900);
 
     resultShownAt = performance.now();
-    Result.show({ course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest) });   // 큰 글자 → 종이 (10c-result.js)
+    Result.show({ course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest) });   // 문자 (10c-result.js)
     if (window.Smash) Smash.finish(secs);   // 🏓 탁구 코인 정산 (서버가 계산, smash-link.js)
-    window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), title: Result.word() };   // 기록 카드·도전장용
+    window.lastResult = { course, endless: true, secs, isRecord, prevBest, best: Math.max(secs, prevBest), chat: Result.chat };   // 보낼 그림·도전장용
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
     renderEndlessOnline(secs, isRecord);
     LiveRank.load(course, afterFinish());   // 다음 판의 '지금 n위'에 쓸 순위표를 새로

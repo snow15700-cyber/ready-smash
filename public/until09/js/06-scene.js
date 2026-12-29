@@ -18,8 +18,9 @@ const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: startHiMod
 renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, startHiMode ? 1.75 : 1.25));
 // 해상도 배율: 고사양 1.75배 / 저사양 1.25배
+let prScale = 1;   // 기기가 힘들어하면 34-smooth.js가 낮춤
 function applyQuality() {
-    const pr = Math.min(window.devicePixelRatio, hiMode ? 1.75 : 1.25);
+    const pr = Math.min(window.devicePixelRatio, hiMode ? 1.75 : 1.25) * prScale;
     if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); renderer.setSize(container.clientWidth, container.clientHeight); }
 }
 renderer.shadowMap.enabled = true;

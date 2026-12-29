@@ -36,7 +36,7 @@ function frontDraw() {
     const $ = id => document.getElementById(id), k = selectedTheme, lock = courseLocked(k), R = rival(), best = myBest(k), rank = best ? LiveRank.text(k, best) : '';
     $('lobbyScreen').dataset.k = k;
     const h = R ? `<h1 class="who">${esc(R.by)}님이<br>${R.t.toFixed(1)}초까지 갔어요</h1><p>${best ? `내 최고 ${best.toFixed(1)}초${rank ? ', ' + rank : ''}` : '더 멀리 가면 이겨요'}</p>`
-        : '<h1>09시까지<br>출근하세요</h1>';
+        : `<h1>${COURSE_INFO[k].title}</h1>`;
     if (h !== headHtml) $('frHead').innerHTML = headHtml = h;
     $('frName').textContent = COURSE_INFO[k].front;
     $('startBtn').textContent = lock ? COURSE_INFO[k].lockText() : '눌러서 출발';

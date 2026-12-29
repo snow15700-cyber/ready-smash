@@ -112,6 +112,7 @@ function gameLoop() {
 
     if (window.Smash) Smash.drew();   // 🎬 광장 '지각이다!' 연출에 '다 그렸다' 알림
 
+    if (window.Smooth) Smooth.tick(now);
     update(dt);
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);

@@ -1,5 +1,5 @@
 /* share.js — 기록 카드 저장 · 카톡 도전장 보내기 · 도전장 받기
-   - 보낼 그림: 게임 장면 위에 큰 글자와 그 길의 종이(시각·이름·기록·차·반려동물)
+   - 보낼 그림: 사고 장면 + 오늘의 지각 사유 문자
    - 도전장: 내 기록이 담긴 링크를 공유 → 친구가 열면 첫 화면이 바로 그 길, 이겨야 할 기록이 크게 (03b-front.js)
    - 결과 화면에서 도전 성공/실패를 알려주고, 결과로 답장할 수 있음
    ※ 10-destination.js 의 결과 처리 끝에서 window.lastResult 를 채우고 onResultShown() 을 부름 */
@@ -15,44 +15,44 @@
     function getChallenge() { try { return JSON.parse(sessionStorage.getItem(CH_KEY) || 'null'); } catch (e) { return null; } }
     function setChallenge(c) { try { if (c) sessionStorage.setItem(CH_KEY, JSON.stringify(c)); else sessionStorage.removeItem(CH_KEY); } catch (e) {} }
 
-    /* ---------------- 보낼 그림 (1080 x 1350): 큰 글자 + 그 길의 종이 ---------------- */
-    var SHEET = { morning: ['#dce6d3', '#22553f', '#c5271d', '출근카드'], evening: ['#fdf3a9', '#2a2d3a', '#c5271d', '늦으면 전화해'], night: ['#ffffff', '#12283f', '#0d6fc4', '09항공 탑승권'], gaiden: ['#17181b', '#e4e6e8', '#ff6a5c', '출근카드'] };
-    function fitText(g, text, maxW, size, font) { var s = size; do { g.font = font.replace('{s}', s); s -= 2; } while (g.measureText(text).width > maxW && s > 12); }
+    /* ---------------- 보낼 그림 (1080 x 1350): 사고 장면 + 문자 ---------------- */
+    var CHAT = { morning: ['#b4c6d3', '#fff', '#15181a', '#40525f'], evening: ['#e2cbb5', '#fff', '#15181a', '#6b5341'], night: ['#bcdcec', '#fff', '#15181a', '#3c5a6b'], gaiden: ['#1f1b30', '#37314f', '#f1eefb', '#a9a1c8'] };
     function drawCard() {
-        var R = window.lastResult; if (!R) return Promise.resolve(null);
-        var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-        var g = cv.getContext('2d'), S = SHEET[R.course], BF = "{w} {s}px 'Pretendard Variable', -apple-system, sans-serif", f = function (w) { return BF.replace('{w}', w); };
-        // 1) 게임 장면: 차가 종이 위로 보이게 위쪽 2/3에
+        var R = window.lastResult; if (!R || !R.chat) return Promise.resolve(null);
+        var W = 1080, H = 1350, FOOT = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var g = cv.getContext('2d'), S = CHAT[R.course], f = function (w, s) { return w + ' ' + s + "px 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif"; };
+        // 말풍선: 줄을 나눠 크기를 먼저 셈
+        g.font = f(550, 42);
+        var L = R.chat.nags.slice(-1).map(function (t) { return [0, t]; }).concat(R.chat.me.map(function (t) { return [1, t]; }), [[0, R.chat.reply]]).map(function (m) {
+            var rows = [''];
+            m[1].split(' ').forEach(function (w) { var t = rows[rows.length - 1], n = t ? t + ' ' + w : w; if (g.measureText(n).width > 760 && t) rows.push(w); else rows[rows.length - 1] = n; });
+            return { me: m[0], rows: rows, w: Math.max.apply(null, rows.map(function (r) { return g.measureText(r).width; })) + 72, h: rows.length * 56 + 40 };
+        });
+        var chatH = L.reduce(function (a, m) { return a + m.h + 18; }, 0) + 118, top = H - FOOT - chatH;
+        // 사고 장면: 문자에 가리지 않은 부분만
         try {
             renderer.render(scene, camera);
-            var src = renderer.domElement, sw = src.width, sh = src.height, k = Math.max(W / sw, 760 / sh);
-            g.drawImage(src, (W - sw * k) / 2, 0, sw * k, sh * k);
-        } catch (e) { g.fillStyle = '#33363b'; g.fillRect(0, 0, W, H); }
-        // 2) 큰 글자
-        var ok = R.secs >= 60 && R.course !== 'gaiden';
-        g.save(); g.translate(W / 2, 270); g.rotate(-6 * Math.PI / 180); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        fitText(g, R.title, W * .86, 400, "{s}px 'Black Han Sans', sans-serif");
-        g.strokeStyle = '#fff'; g.lineWidth = 34; g.strokeText(R.title, 0, 0); g.fillStyle = ok ? '#1a4fb4' : '#d8281a'; g.fillText(R.title, 0, 0); g.restore();
-        // 3) 종이
-        g.save(); g.translate(W / 2, 1010); g.rotate(-1.3 * Math.PI / 180);
-        g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 40; g.fillStyle = S[0]; g.fillRect(-490, -330, 980, 900); g.shadowBlur = 0; g.shadowColor = 'transparent';
-        g.textBaseline = 'alphabetic'; g.fillStyle = S[1]; g.textAlign = 'left'; g.font = f(800).replace('{s}', 50); g.fillText(S[3], -430, -240);
-        g.textAlign = 'right'; g.font = f(650).replace('{s}', 38); g.fillText(COURSE_NAMES[R.course], 430, -242);
-        g.fillRect(-430, -212, 860, 3);
-        g.textAlign = 'left'; g.fillStyle = S[2]; g.font = "150px DotGothic16, monospace"; g.fillText(Result.clock(R.course, R.secs), -436, -60);
-        var car = (CAR_DB[currentCarIndex] || {}).name || '', pet = userData.pet ? petDisplayName(userData.pet) : '';
-        [['이름', nickText()], ['달린 시간', fmt(R.secs) + '초' + (R.isRecord ? ', 최고 기록' : '')], ['차', car + (pet ? ', ' + pet + ' 태움' : '')]].forEach(function (r, i) {
-            var y = 24 + i * 66; g.fillStyle = S[1]; g.textAlign = 'left'; g.font = f(500).replace('{s}', 36); g.fillText(r[0], -430, y);
-            g.textAlign = 'right'; fitText(g, r[1], 620, 40, f(700)); g.fillText(r[1], 430, y);
+            var src = renderer.domElement, box = document.getElementById('endScreen'), P = document.getElementById('resPanel'), wide = box.classList.contains('wide');
+            var sw = src.width * (wide ? 1 - P.offsetWidth / box.clientWidth : 1), sh = src.height * (wide ? 1 : 1 - P.offsetHeight / box.clientHeight), k = Math.max(W / sw, top / sh);
+            g.drawImage(src, (sw - W / k) / 2, (sh - top / k) / 2, W / k, top / k, 0, 0, W, top);
+        } catch (e) { g.fillStyle = '#33363b'; g.fillRect(0, 0, W, top); }
+        g.fillStyle = S[0]; g.fillRect(0, top, W, chatH); g.textBaseline = 'middle';
+        g.fillStyle = S[3]; g.font = f(750, 42); g.fillText(R.chat.name, 52, top + 58);
+        g.textAlign = 'right'; g.font = f(600, 36); g.fillText(COURSE_NAMES[R.course], W - 52, top + 58); g.textAlign = 'left';
+        var y = top + 100;
+        L.forEach(function (m) {
+            var x = m.me ? W - 48 - m.w : 48, r = 40; g.fillStyle = m.me ? '#ffdc42' : S[1];
+            g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + m.w, y, x + m.w, y + m.h, r); g.arcTo(x + m.w, y + m.h, x, y + m.h, r); g.arcTo(x, y + m.h, x, y, r); g.arcTo(x, y, x + m.w, y, r); g.fill();
+            g.fillStyle = m.me ? '#15181a' : S[2]; g.font = f(550, 42); m.rows.forEach(function (t, i) { g.fillText(t, x + 36, y + 50 + i * 56); }); y += m.h + 18;
         });
-        g.textAlign = 'left'; g.fillStyle = S[1]; g.font = f(650).replace('{s}', 34); g.fillText('09시까지 출근하세요', -430, 268);
-        g.textAlign = 'right'; g.font = f(500).replace('{s}', 28); g.fillText(location.host, 430, 266); g.restore();
+        g.fillStyle = '#14181c'; g.fillRect(0, H - FOOT, W, FOOT); g.fillStyle = '#ffd23c'; g.font = "56px 'Black Han Sans', sans-serif"; g.fillText('09시까지 출근하세요', 48, H - FOOT / 2 + 4);
+        g.textAlign = 'right'; g.fillStyle = '#eef1f3'; g.font = f(550, 30); g.fillText(location.host, W - 48, H - FOOT / 2 + 4);
         return new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
     }
     function prepareCard() {
         var R = window.lastResult; if (!R) return Promise.resolve(null);
         if (cardFile && cardFor === R) return Promise.resolve(cardFile);
-        var fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load("100px 'Black Han Sans'", R.title), document.fonts.load('100px DotGothic16', '09:.'), document.fonts.load("600 36px 'Pretendard Variable'", '출근')]).catch(function () {}) : Promise.resolve();
+        var fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load("56px 'Black Han Sans'", '09시까지 출근하세요'), document.fonts.load("600 36px 'Pretendard Variable'", '출근')]).catch(function () {}) : Promise.resolve();
         return fontsReady.then(drawCard).then(function (blob) {
             if (!blob) return null;
             var name = '09시까지출근하세요_' + (COURSE_NAMES[R.course] || '') + '_' + fmt(R.secs) + '초.png';
@@ -149,6 +149,6 @@
             } else { box.className = 'hidden'; box.innerHTML = ''; if (btn) btn.textContent = '도전장 보내기'; }
         }
         Result.layout();
-        setTimeout(prepareCard, 1600);   // 종이가 다 올라온 뒤 미리 만들어 둠
+        setTimeout(prepareCard, 3200);   // 문자가 다 올라온 뒤 미리 만들어 둠
     };
 })();

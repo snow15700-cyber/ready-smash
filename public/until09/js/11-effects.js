@@ -62,7 +62,7 @@ function applyHiMode() {
     }
 }
 function setGfx(v) {
-    gfxLevel = v; hiMode = v > 0;
+    gfxLevel = v; hiMode = v > 0; if (window.Smooth) Smooth.reset();
     try { localStorage.setItem('racingHiMode', hiMode ? '1' : '0'); localStorage.setItem('racingGfx', String(v)); } catch (e) {}
     applyTheme(); applyHiMode();   // 풍경을 먼저 바꾼 뒤 그림자·선명도
 }
@@ -219,20 +219,22 @@ function tickDust(d, dt, emitting, rate, worldSpeed) {
     }
     d.pts.geometry.attributes.position.needsUpdate = true;
 }
+// 길마다 한 번만 만들고 넣었다 뺐다 함 (지웠다 다시 만들면 그래픽카드 준비도 다시 해서 길을 넘길 때 멈칫함)
+const weatherKept = {};
 function clearWeather() {
     while (weatherGroup.children.length) {
-        const o = weatherGroup.children.pop();
-        o.traverse(c => {
-            if (c.geometry) c.geometry.dispose();
-            // 재질·텍스처도 정리 (공용 빛 텍스처 GLOW_TEX는 남겨둠)
-            const mats = c.material ? (Array.isArray(c.material) ? c.material : [c.material]) : [];
-            mats.forEach(m => { if (m.map && m.map !== GLOW_TEX) m.map.dispose(); m.dispose(); });
-        });
+        weatherGroup.remove(weatherGroup.children[0]);
     }
     weather = null;
 }
 function buildWeather(theme) {
     clearWeather();
+    const kept = weatherKept[theme];
+    if (kept) { weather = kept.w; kept.list.forEach(o => weatherGroup.add(o)); return; }
+    makeWeather(theme);
+    weatherKept[theme] = { w: weather, list: weatherGroup.children.slice() };
+}
+function makeWeather(theme) {
     weather = { theme };
     if (theme === 'morning') {
         // 빗줄기 (기울어진 짧은 선)
@@ -561,6 +563,7 @@ function startCrash(e) {
     const hit = new THREE.Vector3(player.meshGroup.position.x, 0.9, player.meshGroup.position.z - player.length * 0.45);
     const pColor = CAR_DB[currentCarIndex].color;
     let eColor = 0x888888; e.meshGroup.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.metalness === 0.35) eColor = o.material.color.getHex(); });
+    Result.crashed(e, eColor);
     // 차체 파편
     for (let i = 0; i < 26; i++) {
         const col = [pColor, eColor, 0x1c2a38, 0x18181b, 0xdddddd][i % 5];
@@ -599,7 +602,6 @@ function updateCrash(realDt) {
     const eg = crash.enemy.meshGroup;
     eg.rotation.y += crash.spinE * dt; eg.position.z -= 10 * dt; eg.position.y = Math.max(0, Math.sin(Math.min(1, crash.t / 0.9) * Math.PI) * 0.9);
     crash.fxSlow = slow;
-    if (crash.t > 0.8 && !crash.word) { crash.word = true; Result.slam(); }   // 파편이 나는 동안 큰 글자가 쾅
     if (crash.t > 1.35) { crash = null; onGameOver(); }
 }
 

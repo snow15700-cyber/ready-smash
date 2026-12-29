@@ -29,19 +29,44 @@ function fx() {
 function run() {
     const k = key(); if (!idle() || done.has(k)) return;
     if (selectedTheme === 'gaiden') { NeonHi.warm(() => showOnce([])); done.add(k); return; }
-    const t = selectedTheme, jobs = [...new Set(BASE_CARS.map(c => c.model))].map(m => () => make('car' + m, () => createEnemyCar(m, 0x8899aa).mesh));
-    jobs.push(() => make('fx', fx));
-    if (t === 'night') jobs.push(() => { showOnce(natureMovers); return null; });
-    jobs.push(() => {                                             // 출발할 때 prewarmFx가 하는 일(장면 전체 셰이더)도 지금
-        try { renderer.compile(scene, camera); } catch (e) {} return null;
-    });
+    const jobs = carJobs(selectedTheme);
     const step = () => {
         if (!idle() || key() !== k) return;                       // 출발했거나 코스를 바꿈 → 다음 로비에서 다시
         const o = jobs.shift()(); if (o) drawOnce(o); if (jobs.length) timer = setTimeout(step, 90); else done.add(k);
     };
     step();
 }
+function carJobs(t) {
+    const jobs = [...new Set(BASE_CARS.map(c => c.model))].map(m => () => make('car' + m, () => createEnemyCar(m, 0x8899aa).mesh));
+    jobs.push(() => make('fx', fx));
+    if (t === 'night') jobs.push(() => { showOnce(natureMovers); return null; });
+    jobs.push(() => {                                             // 출발할 때 prewarmFx가 하는 일(장면 전체 셰이더)도 지금
+        try { renderer.compile(scene, camera); } catch (e) {} return null;
+    });
+    return jobs;
+}
 const _applyTheme = applyTheme;
 applyTheme = function () { _applyTheme(); clearTimeout(timer); timer = setTimeout(run, 700); };
+
+/* ---------- 로딩 화면 뒤에서 네 길을 한 번씩 (12/29) ----------
+   길을 처음 넘길 때 풍경 만들기 + 그래픽카드 준비가 몰려 0.4~1.7초 멈추던 것을 여기서 미리 함. 지금 볼 길을 맨 먼저, 느린 기기는 6초까지만 */
+const sleep = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+async function warmAll() {
+    const mine = selectedTheme, t0 = performance.now(), i = COURSE_KEYS.indexOf(mine);
+    try {
+        for (const k of [0, 1, 3, 2].map(n => COURSE_KEYS[(i + n) % COURSE_KEYS.length])) {
+            if (performance.now() - t0 > 6000 || gameState !== 'LOBBY') break;
+            selectedTheme = k; applyTheme(); clearTimeout(timer); await sleep();   // 화면에도 한 번 그려짐 (로딩 화면이 가림)
+            const now = key(); if (k === 'gaiden' ? !idle() : done.has(now)) { if (k === 'gaiden') prewarmFx(); continue; }
+            if (k === 'gaiden') { NeonHi.warm(() => showOnce([])); prewarmFx(); }
+            else { carJobs(k).forEach(f => { const o = f(); if (o) drawOnce(o); }); }
+            done.add(now); await sleep();
+        }
+    } catch (e) { console.warn('미리 준비', e); }
+    selectedTheme = mine; applyTheme(); clearTimeout(timer); RoadCars.fill(); updateLobbyUI(); await sleep();
+    hiWarm.ms = Math.round(performance.now() - t0);
+    if (window.__hideSplash) window.__hideSplash();
+}
 window.hiWarm = { done };
+addEventListener('DOMContentLoaded', () => setTimeout(warmAll, 0));
 })();

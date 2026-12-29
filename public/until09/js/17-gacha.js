@@ -230,5 +230,5 @@ applyTheme();
 refreshLobbyCar(true);
 lastTime = performance.now();
 gameLoop();
-if (window.__hideSplash) window.__hideSplash();
+// 로딩 화면은 네 길을 다 준비한 뒤 31-warm.js가 닫음
 

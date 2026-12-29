@@ -152,7 +152,7 @@ function update(realDt) {
             player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, targetPitch, Math.min(1, realDt * 10));
         }
         if (player.jumpTimer <= 0) {
-            player.isJumping = false; player.isGliding = false; player.glideLeft = 0;
+            player.isJumping = false; player.isGliding = false; player.glideLeft = 0; player.landAt = gameTime;
             player.meshGroup.position.y = 0; player.meshGroup.rotation.x = 0;
             updateScreenFx();
         }

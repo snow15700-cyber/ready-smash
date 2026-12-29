@@ -3,11 +3,11 @@
 let currentCarIndex = 0;
 let selectedTheme = 'morning';
 
-// 길마다: 첫 화면에 뜨는 이름 · 시계 (끝은 없음: 부딪힐 때까지)
+// 길마다: 첫 화면의 큰 제목 · 길 이름 · 시계 (끝은 없음: 부딪힐 때까지)
 const COURSE_INFO = {
-    morning: { front: '비 오는 출근길', startH: 8 },
-    evening: { front: '노을 지는 퇴근길', startH: 17 },
-    night:   { front: '화창한 여행길', startH: 11 }
+    morning: { title: '09시까지<br>출근하세요', front: '비 오는 출근길', startH: 8 },
+    evening: { title: '18시까지<br>퇴근하세요', front: '노을 지는 퇴근길', startH: 17 },
+    night:   { title: '12시까지<br>탑승하세요', front: '화창한 여행길', startH: 11 }
 };
 const COURSE_KEYS = ['morning', 'evening', 'night', 'gaiden'];   // gaiden = 네온 출근길 (21-gaiden.js)
 const courseLocked = k => !!(COURSE_INFO[k] && COURSE_INFO[k].unlock && !COURSE_INFO[k].unlock());

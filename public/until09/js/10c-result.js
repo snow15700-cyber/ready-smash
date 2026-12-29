@@ -1,173 +1,170 @@
-/* 10c-result.js — 결과 화면. ⚠️ 임시: 2단계에서 '오늘의 지각 사유' 문자로 바꿈 (docs/dev/commute/endless.md)
-   · 부딪히면 큰 글자가 먼저 쾅(slam) → 0.95초 뒤 종이가 아래에서 올라옴(paper). 한 번 누르면 바로 올라옴
-   · 종이 = 출근길 출근카드 / 퇴근길 냉장고 메모 / 여행길 탑승권 / 네온은 아직 안 정해서 검은 출근카드(임시)
-   · 코인·순위·도전장·이름 올리기는 원래 파일(smash-link · 02 · share · 33)이 같은 id에 써 넣음. 여기는 겉모습과 단추만 */
+/* 10c-result.js — 결과 화면 = '오늘의 지각 사유' 문자 (12/29 사용자 확정, docs/dev/commute/endless.md 그림 2의 2번)
+   · 부딪힌 장면을 화면 전체로 먼저 → 0.6초 뒤 문자가 아래에서 올라옴 (한 번 누르면 바로)
+   · 그 판에 놓친 잔소리 → 내 변명(방금 난 사고) → 내 기록 → 상대의 대꾸(지난 변명을 기억해 놀림)
+   · 코인·순위·도전장·이름 올리기는 원래 파일(smash-link · 02 · share · 33)이 같은 id에 써 넣음. 여기는 글과 겉모습만 */
 const Result = (function () {
-    const $ = id => document.getElementById(id), box = $('endScreen');
-    const pick = a => a[userData.stats.runs % a.length];
-    let slamAt = 0, inAt = 0, timer = 0, R = null, k = 0, paperTop = 0, wide = false, colW = 0;
+    const $ = id => document.getElementById(id), box = $('endScreen'), talk = $('resTalk');
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    let R = null, chat = null, inAt = 0, k = 0, timer = 0, steps = [];
 
-    /* ---- 큰 글자 ---- */
-    const WORD = { morning: '지각', evening: '또 늦음', night: '놓침' };
-    function word(secs) {
-        if (selectedTheme === 'gaiden') return [`${secs.toFixed(1)}초`, 'no edge'];
-        if (secs >= 60) return [`+${(secs - 60).toFixed(1)}초`, 'ok edge'];
-        return [WORD[selectedTheme], selectedTheme === 'morning' ? 'no' : 'no edge'];
+    /* ---- 부딪힌 순간 (11-effects.js startCrash가 부름) → 사고 이유 ---- */
+    let hit = null;
+    // 차 색 → 말로 부르는 색
+    function colorWord(hex) {
+        const h = {}; new THREE.Color(hex).getHSL(h); const d = h.h * 360;
+        if (h.l < 0.13) return '검은'; if (h.l > 0.88) return '흰'; if (h.s < 0.16) return '회색';
+        if (d >= 15 && d < 42 && h.l < 0.36) return '갈색';
+        return d < 15 || d >= 345 ? '빨간' : d < 42 ? '주황색' : d < 68 ? '노란' : d < 165 ? '초록' : d < 200 ? '하늘색' : d < 255 ? '파란' : d < 292 ? '보라색' : '분홍';
     }
-    function slam() {
-        clearTimeout(timer); inAt = 0; k = 0; slamAt = performance.now();
-        const [t, cls] = word(Math.floor(gameTime * 10) / 10);
-        $('hud').classList.add('hidden'); hidePetBubble();
-        box.className = ''; $('resWord').className = 'rs-word ' + cls; $('resWord').firstElementChild.textContent = t;
-        $('resPaper').innerHTML = ''; closeSheet(); fitWord();
-        thump(0.22, 120, 42, 0.8);
-        if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {}
+    function crashed(e, color) {
+        const kind = e.kind || 'single', since = t => gameTime - (t == null ? -99 : t);
+        const why = e.noJump ? 'bus' : kind === 'bike' ? 'bike' : gameTime < 6 ? 'early' : since(player.landAt) < 0.6 ? 'jump' : since(player.laneAt) < 0.55 ? 'lane' : kind === 'triple' ? 'triple' : kind === 'pair' ? 'pair' : 'car';
+        hit = { why, other: e.meshGroup, c: why === 'bus' || why === 'bike' ? '' : colorWord(color) };
+        $('hud').classList.add('hidden'); hidePetBubble(); inAt = 0; k = 0;
     }
 
-    /* ---- 종이 ---- */
-    const pad = n => String(n).padStart(2, '0');
-    const clock = (c, s) => { const h = COURSE_INFO[c].startH, over = s - 60, a = over < 0 ? s : over % 60; return `${pad(h + (over < 0 ? 0 : 1))}:${pad(over < 0 ? 59 : Math.floor(over / 60))}:${pad(Math.floor(a + 1e-6))}.${Math.floor(a * 10 + 1e-6) % 10}`; };
-    const cell = (l, h) => `<div><small>${l}</small>${h}</div>`, row = (l, h) => `<div><span>${l}</span><span>${h}</span></div>`;
-    const name = () => esc((window.Smash && Smash.acct && Smash.me && Smash.me.nick) || userData.nickname || '정대리');
-    const best = () => R.best.toFixed(1) + '초';
-    const bestOf = f => R.isRecord ? f('기록', '<b class="new">최고 기록</b>') : f('내 최고', best());
-    const COIN = '<span id="smashCoin">-</span>', PARTS = '<span id="smashParts"></span>', RANK = '<button type="button" class="rs-rank" onclick="Result.list()">-</button>';
-    function pen() {
-        if (R.course === 'gaiden') return '출근하세요 출근하세요';
-        if (R.secs >= 60) return pick(['9시는 아까 지났어', '회사 지나쳤잖아', '점심은 먹고 올 거지?']);
-        if (R.secs >= 57) return '코앞에서 뭐 했어';
-        if (R.isRecord && R.prevBest) return '빨라졌네. 그래도 지각';
-        return R.last == null ? '9시 회의라니까' : R.secs < R.last ? '아까보다 더 늦네?' : '아까보단 낫네';
-    }
-    function card() {
-        const L = R.log, n = L[L.length - 1].i, from = Math.max(1, n - 3), neon = R.course === 'gaiden';
-        const rows = [0, 1, 2, 3, 4].map(j => { const x = L.find(o => o.i === from + j), c = x && (neon || x.s < 60) ? 'p r' : 'p'; return `<tr><td>${from + j}</td><td class="${c}">${x ? clock(R.course, x.s) : ''}</td><td class="${c}">${x ? x.k : ''}</td></tr>`; }).join('');
-        return `<div class="tc${neon ? ' neon' : ''}"><h2>출근카드</h2><div class="who"><span>성명</span><b>${name()}</b><span>날짜</span><b>${neon ? '꿈' : '월요일'}</b></div>
-            <table><tr><th>번째</th><th>찍은 시각</th><th>${neon ? '달린 거리' : '회사까지'}</th></tr>${rows}</table>
-            <div class="st"><span class="pen">${pen()}</span><span>${R.isRecord ? '<b class="new">최고 기록</b>' : '최고 ' + best()}</span></div><div class="st"><span>일당 ${COIN}${PARTS}</span><span>전체 ${RANK}</span></div></div>`;
-    }
-    const PLANE = '<svg width="58" height="40" viewBox="0 0 58 40" aria-hidden="true"><path d="M2 20l6-2 5 0-6-8 5 0 12 8h16c8 0 14 1 14 3s-6 3-14 3H28L18 38h-6l7-14h-7l-5 3H3z" fill="#0d6fc4"/></svg>';
-    const KID = '<svg width="140" height="158" viewBox="0 0 140 158" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" aria-hidden="true"><circle cx="112" cy="30" r="11" stroke="#f2a01d"/><path d="M112 10v-3M130 18l4-3M94 18l-4-4M132 34l3 1" stroke="#f2a01d"/><path d="M18 74c18-18 66-24 92-10 8 5 3 13-8 14-32 5-62 6-84-4zM20 72L10 50l12 1 13 13M58 78l-12 24 13-1 24-24" stroke="#2f7fd0"/><path d="M50 67h1M66 65h1M82 65h1" stroke="#e23b2e" stroke-width="7"/><path d="M14 146c10-10 20-10 30 0M46 146c10-10 20-10 30 0M80 146c10-10 20-10 30 0" stroke="#39a35c"/><circle cx="34" cy="118" r="6" stroke="#e23b2e"/><circle cx="58" cy="115" r="7" stroke="#e23b2e"/><circle cx="82" cy="121" r="4.5" stroke="#e23b2e"/></svg>';
-    const NOTE = {
-        late: [['먼저 먹었어', '찌개 데워 먹어', '짐은 내가', '다 쌌다'], ['지금 몇 시야', '밥은 냉장고에', '아이는 잔다', '조용히 들어와'], ['또 부장님이야?', '찌개 다 졸았어', '물 넣고 끓여', '설거지도 해']],
-        over: [['드라이브 갔어?', '집 지나치더라', '찌개 식었어', '빨리 돌려']]
+    /* ---- 글: {c} = '초록 차' ---- */
+    const EXCUSE = {
+        morning: {
+            car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 하필 제 앞에 있었습니다', '{c}가 갑자기 느려져서 못 갔습니다'],
+            pair: ['{c}가 옆 차랑 나란히 가서 못 갔습니다', '두 대가 길을 막아서 못 갔습니다'],
+            triple: ['세 대가 한꺼번에 막아서 못 갔습니다', '빈 차선이 하나 있었는데 못 봤습니다'],
+            jump: ['잘 뛰어넘었는데 내려온 자리에 {c}가 있었습니다', '점프는 좋았는데 {c} 위에 내렸습니다'],
+            lane: ['옆 차선이 빨라 보였는데 {c}가 있었습니다', '차선을 바꾸자마자 {c}를 만났습니다'],
+            early: ['출발하자마자 {c}를 만났습니다', '아직 집 앞입니다']
+        },
+        evening: {
+            car: ['{c}가 안 비켜줘서 늦어', '{c}가 내 앞에서 꾸물거렸어', '가고 있었는데 {c}가 막았어'],
+            pair: ['{c}가 옆 차랑 나란히 가서 늦어', '두 대가 길을 막고 안 비켜'],
+            triple: ['세 대가 한꺼번에 막았어', '빈 차선이 있었는데 못 봤어'],
+            jump: ['뛰어넘었는데 내려온 자리에 {c}가 있었어', '점프는 잘했는데 {c} 위에 내렸어'],
+            lane: ['옆 차선이 빨라 보여서 갔는데 {c}가 있었어', '차선 바꾸자마자 {c}를 만났어'],
+            early: ['회사 앞에서 {c}를 만났어', '아직 회사 앞이야']
+        },
+        night: {
+            car: ['{c}가 안 비켜줘서 못 갔어', '아빠 앞에 {c}가 있었어', '{c}가 너무 천천히 갔어'],
+            pair: ['{c}가 친구랑 나란히 가서 못 갔어', '두 대가 길을 막았어'],
+            triple: ['차 세 대가 한꺼번에 막았어', '빈 길이 있었는데 아빠가 못 봤어'],
+            jump: ['멋지게 뛰었는데 내려온 자리에 {c}가 있었어', '아빠가 {c} 위에 내렸어'],
+            lane: ['옆길이 빨라 보였는데 {c}가 있었어', '비키자마자 {c}를 만났어'],
+            early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야']
+        },
+        gaiden: {
+            car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 박자를 놓쳤습니다'], pair: ['두 대가 길을 막아서 못 갔습니다'], triple: ['세 대가 한꺼번에 막아서 못 갔습니다'],
+            jump: ['박자에 맞춰 뛰었는데 {c} 위에 내렸습니다'], lane: ['차선을 바꾸자마자 {c}를 만났습니다'], early: ['첫 박자부터 {c}를 만났습니다'],
+            bus: ['버스가 길을 다 막았습니다', '버스는 점프로 못 넘었습니다'], bike: ['오토바이가 갑자기 차선을 바꿨습니다', '오토바이가 끼어들었습니다']
+        }
     };
-    function fridge() {
-        const s = R.secs >= 60 ? 'over' : 'late', T = pick(NOTE[s]), end = '내일은 일찍 와';
-        return `<div class="fridge"><div class="kid">${KID}</div><i class="mag" style="left:264px;top:22px;background:#2f9e5b"></i>
-            <div class="note">${T.concat(end).join('<br>')}</div><i class="mag" style="left:94px;top:14px;background:#d8382b"></i><div class="ad">09치킨<small>9시까지 배달</small></div>
-            <div class="slip"><b>${clock(R.course, R.secs)}</b>${row('집까지', R.km)}${row('늦은 횟수', R.lates + '번')}${row('일당', COIN)}${row('강화 부품', PARTS)}${bestOf(row)}${row('전체', RANK)}</div>
-            <i class="mag" style="left:252px;top:200px;background:#2a5fc0"></i></div>`;
+    const SCORE = {
+        morning: (s, r) => R.isRecord && R.prevBest ? `${s}초면 제 최고 기록입니다` : r ? `${s}초 버텼는데 ${r}였습니다` : `그래도 ${s}초 버텼습니다`,
+        evening: (s, r) => R.isRecord && R.prevBest ? `${s}초면 내 최고 기록이야` : r ? `${s}초 버텼는데 ${r}래` : `그래도 ${s}초 버텼어`,
+        night: (s, r) => R.isRecord && R.prevBest ? `${s}초면 아빠 최고 기록이야` : r ? `${s}초 버텼는데 ${r}래` : `그래도 ${s}초 버텼어`
+    };
+    SCORE.gaiden = SCORE.morning;
+    // 대꾸. w = 아까는 · 어제는 · 지난번엔 / p = 지난번 차 / c = 이번 차 / n = 같은 핑계를 댄 횟수
+    const REPLY = {
+        morning: {
+            diff: ['{w} {p}라며', '{w} {p} 때문이라더니'], same: ['또 {c}야?', '{c}한테 뭐 잘못했나?'], again: ['그 핑계 {n}번째야', '{n}번 들었어. 다른 걸로 해 봐'],
+            rec: ['기록 말고 출근을 하라고', '그 열정으로 일을 해 봐'], over: ['9시는 아까 지났어', '회사 지나친 거 아니야?', '점심은 먹고 올 거지?'], near: ['코앞에서 뭐 했어'], early: ['주차장은 나왔어?', '집 앞이잖아'],
+            any: ['9시 회의라니까', '변명은 와서 해', '시말서에 그대로 써', '그래서 지금 어디야']
+        },
+        evening: {
+            diff: ['{w} {p}라며', '{w} {p} 때문이라고 했잖아'], same: ['또 {c}야? 아는 사이야?', '{c}랑 살아 그냥'], again: ['그 말 {n}번째야', '{n}번 들었어. 새로운 거 없어?'],
+            rec: ['기록 세울 시간에 오지', '축하해. 설거지는 남겨 뒀어'], over: ['집 지나친 거 아니야?', '6시 넘었어', '밥 다 식었어'], near: ['다 와서 왜 그래'], early: ['출발은 했네', '아직 회사 앞이잖아'],
+            any: ['찌개 다 졸았어', '밥은 냉장고에 있어', '나 먼저 먹는다', '걸어와도 그것보단 빠르겠다']
+        },
+        night: {
+            diff: ['{w} {p}라고 했잖아', '아빠 {w} {p}였어'], same: ['또 {c}야? 친구야?', '아빠 {c} 좋아해?'], again: ['아빠 그 말 {n}번 했어', '{n}번째야. 나 다 세고 있어'],
+            rec: ['우와. 근데 비행기는?', '아빠 최고! 근데 여기 어디야?'], over: ['비행기 저기 날아간다', '공항 지나쳤어!', '저거 우리 비행기 아니야?'], near: ['공항 보였는데!'], early: ['아직 우리 집 보여', '엄마가 운전하래'],
+            any: ['엄마가 운전하면 안 돼?', '나 화장실 가고 싶어', '비행기 갔잖아', '나 안 울었어']
+        },
+        gaiden: {
+            diff: ['{w} {p}였음. 기록 확인됨', '지난 변명과 일치하지 않음: {p}'], same: ['중복된 변명: {c}', '{c}, 또 {c}'], again: ['같은 변명 {n}회 감지'],
+            rec: ['최고 기록 저장됨. 출근은 저장 안 됨'], over: ['9시를 찾을 수 없음', '퇴근 단추가 없습니다'], near: ['출근 99%에서 멈춤'], early: ['출근 1%에서 멈춤'],
+            any: ['변명.txt를 열 수 없음', '출근하세요 출근하세요', '다시 시도하는 중', '이 꿈은 끝나지 않습니다']
+        }
+    };
+    const day = off => { const d = new Date(); d.setDate(d.getDate() - off); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+    function write() {
+        const c = R.course, h = hit || { why: 'car', c: '' }, car = h.c ? h.c + ' 차' : '앞차', E = EXCUSE[c], T = REPLY[c];
+        const all = userData.excuse || (userData.excuse = {}), last = all[c], fill = (s, o) => s.replace(/\{(\w)\}/g, (_, x) => o[x]);
+        const n = last && last.why === h.why ? (last.n || 1) + 1 : 1;
+        const o = { c: car, n, p: last && last.c ? last.c + ' 차' : '', w: !last ? '' : last.day === day(0) ? '아까는' : last.day === day(1) ? '어제는' : '지난번엔' };
+        // 지금 판에 맞는 대꾸를 모아 하나 (같은 말이 두 번 이어지지 않게)
+        const may = [];
+        if (h.c && last && last.c) may.push(last.c === h.c ? 'same' : 'diff', last.c === h.c ? 'same' : 'diff');
+        if (n >= 3 && !h.c || n >= 4) may.push('again');
+        if (R.isRecord && R.prevBest) may.push('rec', 'rec');
+        if (R.secs >= 60) may.push('over'); else if (R.secs >= 55) may.push('near', 'near'); else if (R.secs < 6) may.push('early', 'early');
+        may.push('any');
+        const say = a => { const L = a.filter(s => !last || s !== last.said); return pick(L.length ? L : a); }, raw = say(T[pick(may)]);
+        const ex = (E[h.why] || E.car).filter(s => !last || s !== last.ex), exRaw = pick(ex.length ? ex : E[h.why] || E.car);
+        all[c] = { why: h.why, c: h.c, n, day: day(0), said: raw, ex: exRaw }; saveData();
+        const rank = LiveRank.text(c, R.secs);
+        return { name: CHAR_INFO[c].name, nags: Drive.nags(), me: [fill(exRaw, o), SCORE[c](R.secs.toFixed(1), rank)], reply: fill(raw, o) };
     }
-    const BARS = (() => { let x = 0, s = ''; for (let i = 0; x < 300; i++) { const w = [3, 2, 2, 3, 6, 4, 5, 2, 2][i % 9]; s += `<rect x="${x}" width="${w}" height="46"/>`; x += w + [2, 5, 4, 3, 2, 3, 5][i % 7]; } return s; })();
-    function pass() {
-        const say = R.secs >= 60 ? '공항 지나쳤어!' : pick(['아빠 때문이야', '비행기 갔잖아', '나 안 울었어']);
-        return `<div class="pass"><div class="p1"><div class="hd"><span>09항공</span><span>탑승권</span></div><div class="fr"><span>김포</span>${PLANE}<span>제주</span></div>
-            <div class="g">${cell('이름', name() + ' 외 2명')}${cell('날짜', '토요일')}${cell('출발', '12:00')}${cell('좌석', '14A 14B 14C')}${cell('탑승구', '9')}</div><div class="crayon">${say}</div></div>
-            <div class="p2"><div class="g2">${cell('멈춤', clock(R.course, R.secs))}${cell('공항까지', R.km)}${cell('놓침', R.lates + '번')}${bestOf(cell)}</div>
-            <div class="g2">${cell('일당', COIN)}${cell('강화 부품', PARTS)}${cell('전체', RANK)}</div><svg class="bars" width="314" height="34" viewBox="0 0 300 46" preserveAspectRatio="none" fill="#12283f" aria-hidden="true">${BARS}</svg></div></div>`;
+
+    /* ---- 화면 ---- */
+    const bub = (who, t) => { const p = document.createElement('p'); p.className = who; p.textContent = t; talk.append(p); talk.scrollTop = 1e6; return p; };
+    function show(r) {
+        R = r; chat = write(); inAt = 0; k = 0;
+        box.className = ''; box.dataset.k = r.course; closeSheet();
+        $('resWho').textContent = chat.name; talk.textContent = ''; chat.nags.forEach(t => bub('you', t));
+        $('smashCoin').textContent = $('smashParts').textContent = ''; $('payDay').textContent = '';
+        $('fameAsk').classList.add('hidden'); $('joinOffer').classList.add('hidden');
+        clearTimeout(timer); timer = setTimeout(rise, 600);
     }
-    const PAPER = { morning: card, gaiden: card, evening: fridge, night: pass };
+    function rise() {
+        clearTimeout(timer); if (inAt || !R) return; inAt = performance.now(); layout(); box.classList.add('in'); talk.scrollTop = 1e6;
+        let dots = null;
+        steps = [[420, () => bub('me', chat.me[0])], [620, () => bub('me', chat.me[1])], [350, () => { dots = bub('you dots', ''); dots.innerHTML = '<i></i><i></i><i></i>'; }], [800, () => { dots.remove(); bub('you', chat.reply); }]];
+        next();
+    }
+    function next() { const s = steps[0]; if (s) timer = setTimeout(() => { steps.shift(); s[1](); next(); }, s[0]); }
+    function rush() { clearTimeout(timer); steps.splice(0).forEach(s => s[1]()); }   // 문자를 누르면 남은 말이 한꺼번에
+    box.addEventListener('pointerdown', e => { if (!R) return; if (!inAt) rise(); else if (steps.length && $('resPanel').contains(e.target) && !e.target.closest('button')) rush(); });
 
     /* ---- 단추 ---- */
-    const AGAIN = { morning: '다시 출근', evening: '다시 퇴근', night: '다시 공항으로', gaiden: '다시 출근' };
-    const SEND = { morning: '카드', gaiden: '카드', evening: '메모', night: '탑승권' };
     const ready = () => inAt && performance.now() - inAt > 300 && !fading;
-    function main() { if (!inAt) rise(); else if (ready()) startRace(); }
-    function phone() { if (ready()) backToLobby(); }
+    function main() { if (!inAt) rise(); else if (ready()) { clearTimeout(timer); startRace(); } }
+    function home() { if (ready()) { clearTimeout(timer); backToLobby(); } }
+    $('resSubA').onclick = send; $('resSubB').onclick = list; $('resSubC').onclick = home;
 
-    // 판이 끝난 숫자를 받아 종이를 만들어 둠 (올라오는 것은 0.95초 뒤)
-    function show(r) {
-        const T = userData.tries || (userData.tries = {}), t = T[r.course] || (T[r.course] = { n: 0, late: 0, log: [] });
-        const prev = t.log[t.log.length - 1];
-        r.km = Drive.km(r.secs); r.last = prev ? prev.s : null;
-        t.n++; if (r.secs < 60) t.late++;
-        t.log.push({ i: t.n, s: r.secs, k: r.km }); t.log = t.log.slice(-4);
-        r.lates = t.late; r.log = t.log; saveData();
-        R = r;
-        if (!slamAt || performance.now() - slamAt > 5000) slam();
-        box.className = ''; box.dataset.k = r.course;
-        $('resPaper').innerHTML = PAPER[r.course]();
-        $('resMain').textContent = AGAIN[r.course];
-        $('resSubA').textContent = `${SEND[r.course]} 보내기`; $('resSubA').onclick = send;
-        $('resSubB').textContent = '다른 길'; $('resSubB').onclick = phone;
-        $('fameAsk').classList.add('hidden'); $('joinOffer').classList.add('hidden'); $('payDay').textContent = '';
-        layout(); clearTimeout(timer);
-        timer = setTimeout(rise, Math.max(0, 950 - (performance.now() - slamAt)));
-    }
-    function rise() { clearTimeout(timer); if (inAt || !R) return; inAt = performance.now(); layout(); box.classList.add('in'); }
-    box.addEventListener('pointerdown', () => { if (!inAt && R && $('resPaper').firstChild && performance.now() - slamAt > 400) rise(); });
-
-    /* ---- 크기 맞추기: 종이는 390칸 폭으로 그려 두고 통째로 키우고 줄임 ---- */
-    const NEED = { morning: 446, gaiden: 446, evening: 446, night: 458 };
-    function fitWord() {
-        const w = $('resWord'), s = w.firstElementChild, W = box.clientWidth || container.clientWidth, H = box.clientHeight || container.clientHeight;
-        const zw = wide ? W - colW : W, zh = wide ? H * 0.6 : paperTop || H * 0.3;
-        w.style.width = zw + 'px'; s.style.fontSize = '100px';
-        const f = Math.min(zw * 0.9 / s.offsetWidth * 100, zh * (/ok/.test(w.className) ? 0.56 : 0.68), 240);
-        s.style.fontSize = f + 'px'; w.style.top = (wide ? H * 0.06 : Math.max(8, (zh - f) * 0.3)) + 'px';
-    }
+    /* ---- 문자가 가리지 않는 자리 한가운데로 사고 장면을 옮김 ---- */
+    let free = { x: 0.5, y: 0.5 };
     function layout() {
         const W = box.clientWidth, H = box.clientHeight; if (!W || !R) return;
-        wide = W > H * 1.05; box.classList.toggle('wide', wide);
-        const foot = $('resFoot').offsetHeight, need = NEED[R.course];
-        let s;
-        if (wide) { s = Math.min(1.35, (H - 10) / (need + 14)); colW = 390 * s; paperTop = Math.max(8, (H - need * s) * 0.5); }
-        else {
-            const full = Math.min(W / 390, 1.5), room = H - foot, want = H * 0.318;
-            s = Math.min(full, Math.max((room - want * 0.86) / need, W > 460 ? 0.5 : full * 0.84));   // 폰은 글씨가 작아지지 않게, PC 창은 종이가 다 보이게
-            paperTop = Math.min(want, Math.max(H * 0.16, room - need * s));
-            colW = 390 * s;
-        }
-        const P = $('resPaper'); P.style.top = paperTop + 'px'; P.style.width = '390px'; P.style.height = (H - paperTop) / s + 'px';
-        P.style.left = (wide ? W - colW : (W - colW) / 2) + 'px'; P.style.setProperty('--s', s);
-        $('resFoot').style.right = wide ? colW + 'px' : '0';
-        fitWord();
+        const wide = W > H * 1.05; box.classList.toggle('wide', wide);
+        const P = $('resPanel'); free = wide ? { x: (W - P.offsetWidth) / 2 / W, y: 0.55 } : { x: 0.5, y: (H - P.offsetHeight) * 0.6 / H };
+        talk.scrollTop = 1e6;
     }
-    window.addEventListener('resize', () => { if (!box.classList.contains('hidden')) { layout(); } });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!box.classList.contains('hidden')) fitWord(); });
-
-    /* ---- 종이가 올라오면 장면도 같이 밀어 차가 종이 위로 보이게 ---- */
+    window.addEventListener('resize', layout);
     const V = new THREE.Vector3();
     function tick(dt) {
         if (gameState !== 'GAMEOVER' || !inAt) return;
         k = Math.min(1, k + dt / 0.34);
         const e = 1 - Math.pow(1 - k, 3), W = container.clientWidth, H = container.clientHeight;
         camera.clearViewOffset(); camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-        V.copy(player.meshGroup.position); V.y += 0.8; V.project(camera);
-        // 차가 종이 위쪽 가장자리에 오게.
-        const z = 1 + 0.12 * e, x = (V.x + 1) / 2 * W, y = (0.5 - V.y / 2) * H;
-        const tx = wide ? (W - colW) / 2 : W / 2, ty = wide ? H * 0.55 : paperTop * 0.8;
-        camera.setViewOffset(W, H, (x - tx * z) * e, Math.max(0, y - ty * z) * e, W * z, H * z);
+        V.copy(player.meshGroup.position); if (hit) V.lerp(hit.other.position, 0.42); V.y += 0.8;   // 두 차 사이
+        V.project(camera);
+        const s = 1 - 0.3 * e, x = (V.x + 1) / 2 * W * s, y = (0.5 - V.y / 2) * H * s;   // s배로 물러나 두 차가 다 들어오게
+        camera.setViewOffset(W * s, H * s, (x - free.x * W) * e - W * (1 - s) / 2 * (1 - e), (y - free.y * H) * e - H * (1 - s) / 2 * (1 - e), W, H);
     }
 
-    /* ---- 아래에서 올라오는 창: 명단 · 보내기 ---- */
+    /* ---- 아래에서 올라오는 창: 순위 · 보내기 ---- */
     function openSheet(title, which) { $('resSheetT').textContent = title; $('onlinePanel').classList.toggle('hidden', which !== 'list'); $('resSend').classList.toggle('hidden', which !== 'send'); $('payDay').classList.toggle('hidden', which !== 'list' || !$('payDay').textContent); $('resSheet').classList.remove('hidden'); }
-    // 오늘 받은 것 (smash-link.js가 정산이 끝나면 부름) → 명단 창 맨 아래
+    // 오늘 받은 것 (smash-link.js가 정산이 끝나면 부름) → 순위 창 맨 아래
     function pay(x) {
         const w = x.parts, a = [x.day_coins != null ? `오늘 받은 코인 ${x.day_coins}` : '', w && w.max ? `강화 부품 ${w.day}/${w.max}` : '', w && w.pct ? `강화 덤 ${w.pct}%` : ''].filter(Boolean);
         $('payDay').textContent = a.join(', ');
     }
     function closeSheet() { $('resSheet').classList.add('hidden'); }
     const sheetOpen = () => !$('resSheet').classList.contains('hidden');
-    function list() { if (ready()) openSheet('회사 명단', 'list'); }
-    function send() { if (ready()) openSheet(`${SEND[R.course]} 보내기`, 'send'); }
+    function list() { if (ready()) openSheet('순위', 'list'); }
+    function send() { if (ready()) openSheet('보내기', 'send'); }
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
+    // 02-online-ranking.js가 순위를 알면 부름 · ask = 순위에 이름을 남길 수 있음
+    function rank(n, ask) { $('fameAsk').classList.toggle('hidden', !ask); }
 
-    // 02-online-ranking.js가 순위를 알면 부름 · ask = 명단에 이름을 남길 수 있음
-    function rank(n, ask) {
-        const b = box.querySelector('.rs-rank'); if (b) b.textContent = n ? `${n}번째` : '명단 보기';
-        $('fameAsk').classList.toggle('hidden', !ask); layout();
-    }
-
-    // 손글씨·찍힌 숫자 글꼴: 위에 적힌 글에 쓰는 글자만 받아 둠
-    const uniq = s => encodeURIComponent([...new Set(s)].sort().join(''));
-    const say = [card, pen, pass, fridge].map(String).join('') + JSON.stringify(NOTE);
-    [['Nanum+Pen+Script', say], ['Gaegu:wght@700', String(pass) + '아빠 다 왔어?'], ['DotGothic16', '0123456789:.+km도착']].forEach(([f, t]) => {
-        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f}&text=${uniq(f[0] === 'D' ? t : t.replace(/[^가-힣0-9 .,!?]/g, ''))}&display=swap`;
-        l.onload = () => { const n = f.split(':')[0].replace(/\+/g, ' '); document.fonts.load(`${/:/.test(f) ? 700 : 400} 30px '${n}'`, f[0] === 'D' ? t : '아빠').catch(() => {}); };
-        document.head.appendChild(l);
-    });
-
-    return { KID, slam, show, tick, main, list, send, closeSheet, sheetOpen, rank, pay, layout, word: () => $('resWord').textContent.trim(), clock };
+    return { crashed, show, tick, main, list, send, closeSheet, sheetOpen, rank, pay, layout, get chat() { return chat; } };
 })();

@@ -44,7 +44,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
     <!-- 길바닥 글씨 · 결과 큰 글자: 쓰는 글자만 -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&text=%20%2B.0123456789%3Akm%EA%B0%81%EA%B3%A0%EA%B7%BC%EA%B9%8C%EB%86%93%EB%8A%A6%EB%98%90%EC%83%81%EC%84%B8%EC%8A%B9%EC%8B%9C%EC%9A%94%EC%9D%8C%EC%A0%95%EC%A7%80%EC%B4%88%EC%B5%9C%EC%B6%9C%EC%B9%98%EC%B9%A8%EC%B9%BC%ED%82%A8%ED%83%91%ED%87%B4%ED%95%98&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&text=%20%2B.0123456789%3Akm%EA%B0%81%EA%B3%A0%EA%B7%BC%EA%B9%8C%EA%BF%88%EB%86%93%EB%8A%A6%EB%8F%84%EB%98%90%EC%83%81%EC%84%9C%EC%84%B8%EC%8A%B9%EC%8B%9C%EC%97%90%EC%9A%94%EC%9D%8C%EC%A0%95%EC%A7%80%EC%B4%88%EC%B5%9C%EC%B6%9C%EC%B9%98%EC%B9%A8%EC%B9%BC%ED%82%A8%ED%83%91%ED%87%B4%ED%95%98&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="css/game.css">
 
@@ -65,7 +65,7 @@
 <!-- ===== 로딩 화면 (게임이 준비되면 자동으로 사라짐) ===== -->
 <div id="splash">
     <div class="sp-clock"><div class="sp-hand sp-h"></div><div class="sp-hand sp-m"></div></div>
-    <div class="sp-title">9시까지<br><span>출근하세요</span></div>
+    <div class="sp-title">09시까지<br><span>출근하세요</span></div>
     <div class="sp-bar"><div id="spFill"></div></div>
     <div id="spTip" class="sp-tip">출근길 준비 중…</div>
     <div class="sp-team">HINT 2조</div>
@@ -212,16 +212,18 @@
 
     <!-- 4. 결과 화면 (10c-result.js, css/result.css) -->
     <div id="endScreen" class="hidden">
-        <div id="resWord" class="rs-word"><span></span></div>
-        <div id="resPaper" class="rs-paper"></div>
-        <div id="resFoot" class="rs-foot">
-            <div class="rs-line">
-                <div id="fameAsk" class="hidden"><span>회사 명단에 이름을 올릴 수 있어요</span><button type="button" onclick="Result.list()">이름 적기</button></div>
-                <div id="challengeResult" class="hidden"></div>
-                <div id="joinOffer" class="hidden"></div>
+        <div id="resPanel" class="rs-panel">
+            <div class="rs-top"><b id="resWho"></b><span><span id="smashCoin"></span><span id="smashParts"></span></span></div>
+            <div id="resTalk" class="rs-talk" aria-live="polite"></div>
+            <div class="rs-foot">
+                <div class="rs-line">
+                    <div id="fameAsk" class="hidden"><span>순위에 이름을 올릴 수 있어요</span><button type="button" onclick="Result.list()">이름 적기</button></div>
+                    <div id="challengeResult" class="hidden"></div>
+                    <div id="joinOffer" class="hidden"></div>
+                </div>
+                <button type="button" class="rs-main" onclick="Result.main()">다시 달리기</button>
+                <div class="rs-sub"><button type="button" id="resSubA">보내기</button><button type="button" id="resSubB">순위</button><button type="button" id="resSubC">처음으로</button></div>
             </div>
-            <button type="button" id="resMain" class="rs-main" onclick="Result.main()"></button>
-            <div class="rs-sub"><button type="button" id="resSubA"></button><button type="button" id="resSubB"></button></div>
         </div>
         <div id="resSheet" class="rs-sheet hidden">
             <div class="out" onclick="Result.closeSheet()"></div>
@@ -232,7 +234,7 @@
                     <p id="payDay" class="hidden"></p>
                     <div id="resSend" class="hidden">
                         <button type="button" class="rs-row" onclick="sendChallenge()"><span id="challengeBtnText">도전장 보내기</span><small>링크를 누르면 같은 길에서 붙어요</small></button>
-                        <button type="button" class="rs-row" onclick="shareScreenshot()">사진으로 보내기<small>기록이 찍힌 그림 한 장</small></button>
+                        <button type="button" class="rs-row" onclick="shareScreenshot()">사진으로 보내기<small>오늘의 지각 사유 한 장</small></button>
                     </div>
                 </div>
             </div>
@@ -367,6 +369,7 @@
 <script src="js/30-city-hi.js"></script>
 <script src="js/32-neon-hi.js"></script>
 <script src="js/31-warm.js"></script>
+<script src="js/34-smooth.js"></script>
 <script src="js/late-fx.js"></script>
 <script src="js/16-car-preview.js"></script>
 <script src="js/17-gacha.js"></script>
