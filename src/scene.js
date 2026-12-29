@@ -389,7 +389,7 @@ export function createWorld(canvas) {
   const meshesOf = (objs) => {
     const list = [], seen = new Set();
     for (const r of objs) r?.traverse?.((o) => {
-      if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine) || !o.material) return;
+      if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine) || !o.material || !o.layers.mask) return; // 층(layers)이 꺼진 것 = 묶어서 그리는 원래 조각 (안 그림)
       const g = o.geometry;
       const key = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : 'M')
         + (g ? Object.keys(g.attributes).join() + (g.morphAttributes.position ? 'm' : '') : '') + (o.receiveShadow ? 'r' : '');
@@ -435,9 +435,9 @@ export function createWorld(canvas) {
     tableId = id;
     if (table) {
       scene.remove(table);
-      table.traverse((o) => { o.geometry?.dispose?.(); for (const mt of [].concat(o.material || [])) mt.dispose?.(); });
+      table.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.skeleton?.dispose(); o.geometry?.dispose?.(); for (const mt of [].concat(o.material || [])) mt.dispose?.(); });
     }
-    table = makeTable(id); table.userData.look = table.name; table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
+    table = makeTable(id, !/[?&]bake=0/.test(location.search)); table.userData.look = table.name; table.name = 'game-table'; // 이름 = 렉 찾기 판(perfPanel.js)이 찾음
     table.visible = !plazaOn;
     if (table.userData.plain) dressTable(table);
     dimTable(table);

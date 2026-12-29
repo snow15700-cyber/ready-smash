@@ -6,6 +6,7 @@ import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H } from './physics.js';
 import { rng, canvasTex } from './table-kit.js';
 import { RARE } from './tables-rare.js';
 import { LEGEND } from './tables-legend.js';
+import { bakeTable } from './table-bake.js';
 import { XMAS_TABLES } from './xmas/tables.js';
 
 export const TABLES = [
@@ -120,12 +121,13 @@ function netTexture() {
   return netTex;
 }
 
-export function makeTable(id) {
+export function makeTable(id, bake = false) {
   const build = TABLE[id]?.build;
   if (build) {
     const root = new THREE.Group();
     root.name = 'table:' + id;
     Object.assign(root.userData, (RARE[build] || LEGEND[build] || XMAS_TABLES[build])(root));
+    if (bake) try { bakeTable(root, id, () => makeTable(id)); } catch (e) { console.warn('[탁구대 합치기 실패, 만든 그대로 씀]', id, e); return makeTable(id); } // 경기 화면: 조각 합치기 (table-bake.js)
     return root;
   }
   const L = LOOK[id] || LOOK.blue;
