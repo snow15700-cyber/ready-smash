@@ -160,6 +160,8 @@ function update(realDt) {
         player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, 0, Math.min(1, realDt * 12));
     }
 
+    if (Juice.on) Juice.car(realDt);   // 기울기·출렁임·착지 (보기만, 12b-juice.js)
+
     // [수정3] 쉴드 발동 후 무적 (점프와 별개, 차량 깜빡임)
     if (player.invincibleTimer > 0) {
         player.invincibleTimer -= realDt;
