@@ -309,7 +309,7 @@ function toggleMute() {
     } else { musicEl.muted = isMuted; sfxEl.muted = isMuted; }
     document.getElementById('muteBtn').innerHTML = isMuted ? '<svg class="ic big" aria-hidden="true"><use href="#i-volume-x"/></svg>' : '<svg class="ic big" aria-hidden="true"><use href="#i-volume-2"/></svg>';
     try { localStorage.setItem('racingMuted', isMuted ? '1' : '0'); } catch (e) {}
-    if (!isMuted && currentMusic && musicEl.paused) tryPlay(musicEl);
+    if (!isMuted && currentMusic && musicEl.paused && gameState !== 'PAUSED') tryPlay(musicEl);
 }
 // 로비 = 지금 고른 길의 곡이 라디오에서. 방송처럼 계속 흐르고 있어서, 채널을 돌렸다 오면 그만큼 지나가 있음
 const radioKey = () => Story.on ? 'lobby' : selectedTheme;   // ❄️ 이야기 길은 곡이 없어 옛 로비 곡
@@ -335,6 +335,7 @@ function onUserGesture() {
         } catch (e) { sfxUnlocked = false; }
     }
     if (gameState === 'LOBBY' && !fading && !pendingTheme && !radioOn()) { playRadio(); return; }
+    if (gameState === 'PAUSED') return;   // 3-2-1이 끝나면 길과 같이 다시 나옴 (14b-leave.js)
     if (currentMusic && musicEl.paused) { tryPlay(musicEl); return; }
     if (!currentMusic && !musicEl.src) {      // 음악 없는 화면에서 첫 터치: 요소만 잠금 해제
         musicEl.src = SILENT_SRC; musicEl.dataset.key = '_silent';
@@ -345,7 +346,7 @@ function onUserGesture() {
 ['touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, onUserGesture, true));
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) musicEl.pause();
-    else if (currentMusic) { if (actx) try { actx.resume(); } catch (e) {} tryPlay(musicEl); }
+    else if (currentMusic && gameState !== 'PAUSED') { if (actx) try { actx.resume(); } catch (e) {} tryPlay(musicEl); }
 });
 
 /* ---------- 화면 전환 페이드 (0.5초 어두워짐 → 전환 → 0.5초 밝아짐) ---------- */

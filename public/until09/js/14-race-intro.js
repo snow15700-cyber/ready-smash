@@ -114,6 +114,7 @@ function gameLoop() {
     if (Story.tick()) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
 
     if (window.Smooth) Smooth.tick(now);
+    if (Leave.tick(dt)) { renderer.render(scene, camera); animationId = requestAnimationFrame(gameLoop); return; }   // 나갔다 와서 가린 채 3-2-1 (14b-leave.js)
     update(dt);
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);

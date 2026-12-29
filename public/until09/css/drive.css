@@ -17,6 +17,12 @@ html #hud:not(.hidden) ~ #muteBtn { top: calc(5px + env(safe-area-inset-top, 0px
 /* 출발 숫자 */
 #countText { color: #fff; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-size: 128px; font-weight: 700; letter-spacing: -.05em; text-shadow: 0 2px 18px #1a222acc; }
 
+/* 나갔다 오면 길을 가림 (14b-leave.js). 시계와 조작 단추는 위에 그대로 */
+#leaveCover { position: fixed; z-index: 19; inset: 0; background: #14181c; color: #d3d9dd; text-align: center; font: 600 17px/1.5 'Pretendard Variable', Pretendard, sans-serif; word-break: keep-all; }
+#leaveCover.hidden { display: none; } #leaveCover.out { opacity: 0; transition: opacity .5s linear; }
+#leaveCover:not(.hidden) ~ #countdown .count-pop { animation-duration: .8s; }
+#leaveCover p { position: absolute; left: 24px; right: 24px; top: calc(50% + 84px); }
+
 /* 조작 단추: 얇은 선(12/28 사용자 확정). 화면 아래쪽 전체가 세 칸이라 그림보다 누르는 곳이 훨씬 넓음 */
 #controls { position: absolute; z-index: 20; left: 0; right: 0; bottom: 0 !important; display: flex; align-items: flex-end; pointer-events: none; --safe: env(safe-area-inset-bottom, 0px); }
 #controls.hidden, #controls .hidden { display: none; }

@@ -82,7 +82,7 @@ function initGame(opts = {}) {
 
     // 캐릭터 팝업 초기화
     nextPopupTime = 5;
-    Drive.reset();
+    Drive.reset(); Leave.reset();
 
     // 상태 초기화
     gameTime = 0;

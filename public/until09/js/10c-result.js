@@ -23,9 +23,13 @@ const Result = (function () {
         $('hud').classList.add('hidden'); hidePetBubble(); inAt = 0; k = 0;
     }
 
+    // 두 번째로 화면을 나가서 끝난 판 (14b-leave.js): 부딪힌 차 없음
+    function left() { hit = { why: 'left', other: player.meshGroup, c: '' }; hidePetBubble(); inAt = 0; k = 0; }
+
     /* ---- 글: {c} = '초록 차' ---- */
     const EXCUSE = {
         morning: {
+            left: ['전화 받느라 잠깐 세웠다가 못 갔습니다', '휴대폰을 보다가 못 갔습니다'],
             car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 하필 제 앞에 있었습니다', '{c}가 갑자기 느려져서 못 갔습니다'],
             pair: ['{c}가 옆 차랑 나란히 가서 못 갔습니다', '두 대가 길을 막아서 못 갔습니다'],
             triple: ['세 대가 한꺼번에 막아서 못 갔습니다', '빈 차선이 하나 있었는데 못 봤습니다'],
@@ -35,6 +39,7 @@ const Result = (function () {
             bus: ['버스가 앞을 막고 있었습니다', '버스는 뛰어넘을 수가 없었습니다']
         },
         evening: {
+            left: ['전화 받느라 늦어', '휴대폰 보다가 늦었어'],
             car: ['{c}가 안 비켜줘서 늦어', '{c}가 내 앞에서 꾸물거렸어', '가고 있었는데 {c}가 막았어'],
             pair: ['{c}가 옆 차랑 나란히 가서 늦어', '두 대가 길을 막고 안 비켜'],
             triple: ['세 대가 한꺼번에 막았어', '빈 차선이 있었는데 못 봤어'],
@@ -44,6 +49,7 @@ const Result = (function () {
             cut: ['{c}가 갑자기 끼어들었어', '{c}가 깜빡이 켜고 바로 들어왔어']
         },
         night: {
+            left: ['아빠가 전화 받느라 못 갔어', '아빠가 휴대폰 보다가 못 갔어'],
             car: ['{c}가 안 비켜줘서 못 갔어', '아빠 앞에 {c}가 있었어', '{c}가 너무 천천히 갔어'],
             pair: ['{c}가 친구랑 나란히 가서 못 갔어', '두 대가 길을 막았어'],
             triple: ['차 세 대가 한꺼번에 막았어', '빈 길이 있었는데 아빠가 못 봤어'],
@@ -52,6 +58,7 @@ const Result = (function () {
             early: ['출발하자마자 {c}를 만났어', '아빠 아직 집 앞이야']
         },
         gaiden: {
+            left: ['전화를 받느라 꿈에서 나갔다 왔습니다', '휴대폰을 보다가 못 갔습니다'],
             car: ['{c}가 안 비켜줘서 못 갔습니다', '{c}가 박자를 놓쳤습니다'], pair: ['두 대가 길을 막아서 못 갔습니다'], triple: ['세 대가 한꺼번에 막아서 못 갔습니다'],
             jump: ['박자에 맞춰 뛰었는데 {c} 위에 내렸습니다'], lane: ['차선을 바꾸자마자 {c}를 만났습니다'], early: ['첫 박자부터 {c}를 만났습니다'],
             bus: ['버스가 길을 다 막았습니다', '버스는 점프로 못 넘었습니다'], bike: ['오토바이가 갑자기 차선을 바꿨습니다', '오토바이가 끼어들었습니다']
@@ -66,21 +73,25 @@ const Result = (function () {
     // 대꾸. w = 아까는 · 어제는 · 지난번엔 / p = 지난번 차 / c = 이번 차 / n = 같은 핑계를 댄 횟수
     const REPLY = {
         morning: {
+            left: ['통화할 시간은 있었네', '휴대폰은 회사 와서 봐'],
             diff: ['{w} {p}라며', '{w} {p} 때문이라더니'], same: ['또 {c}야?', '{c}한테 뭐 잘못했나?'], again: ['그 핑계 {n}번째야', '{n}번 들었어. 다른 걸로 해 봐'],
             rec: ['기록 말고 출근을 하라고', '그 열정으로 일을 해 봐'], over: ['9시는 아까 지났어', '회사 지나친 거 아니야?', '점심은 먹고 올 거지?'], near: ['코앞에서 뭐 했어'], early: ['주차장은 나왔어?', '집 앞이잖아'],
             any: ['9시 회의라니까', '변명은 와서 해', '시말서에 그대로 써', '그래서 지금 어디야']
         },
         evening: {
+            left: ['내 전화는 안 받더니', '누구 전화인데?'],
             diff: ['{w} {p}라며', '{w} {p} 때문이라고 했잖아'], same: ['또 {c}야? 아는 사이야?', '{c}랑 살아 그냥'], again: ['그 말 {n}번째야', '{n}번 들었어. 새로운 거 없어?'],
             rec: ['기록 세울 시간에 오지', '축하해. 설거지는 남겨 뒀어'], over: ['집 지나친 거 아니야?', '6시 넘었어', '밥 다 식었어'], near: ['다 와서 왜 그래'], early: ['출발은 했네', '아직 회사 앞이잖아'],
             any: ['찌개 다 졸았어', '밥은 냉장고에 있어', '나 먼저 먹는다', '걸어와도 그것보단 빠르겠다']
         },
         night: {
+            left: ['아빠 또 휴대폰 봐', '나한텐 휴대폰 그만 보라며'],
             diff: ['{w} {p}라고 했잖아', '아빠 {w} {p}였어'], same: ['또 {c}야? 친구야?', '아빠 {c} 좋아해?'], again: ['아빠 그 말 {n}번 했어', '{n}번째야. 나 다 세고 있어'],
             rec: ['우와. 근데 비행기는?', '아빠 최고! 근데 여기 어디야?'], over: ['비행기 저기 날아간다', '공항 지나쳤어!', '저거 우리 비행기 아니야?'], near: ['공항 보였는데!'], early: ['아직 우리 집 보여', '엄마가 운전하래'],
             any: ['엄마가 운전하면 안 돼?', '나 화장실 가고 싶어', '비행기 갔잖아', '나 안 울었어']
         },
         gaiden: {
+            left: ['자리 비움으로 표시됨', '꿈에서는 나갈 수 없습니다'],
             diff: ['{w} {p}였음. 기록 확인됨', '지난 변명과 일치하지 않음: {p}'], same: ['중복된 변명: {c}', '{c}, 또 {c}'], again: ['같은 변명 {n}회 감지'],
             rec: ['최고 기록 저장됨. 출근은 저장 안 됨'], over: ['9시를 찾을 수 없음', '퇴근 단추가 없습니다'], near: ['출근 99%에서 멈춤'], early: ['출근 1%에서 멈춤'],
             any: ['변명.txt를 열 수 없음', '출근하세요 출근하세요', '다시 시도하는 중', '이 꿈은 끝나지 않습니다']
@@ -95,6 +106,7 @@ const Result = (function () {
         // 지금 판에 맞는 대꾸를 모아 하나 (같은 말이 두 번 이어지지 않게)
         const may = [];
         if (h.c && last && last.c) may.push(last.c === h.c ? 'same' : 'diff', last.c === h.c ? 'same' : 'diff');
+        if (h.why === 'left') may.push('left', 'left', 'left');
         if (n >= 3 && !h.c || n >= 4) may.push('again');
         if (R.isRecord && R.prevBest) may.push('rec', 'rec');
         if (R.secs >= 60) may.push('over'); else if (R.secs >= 55) may.push('near', 'near'); else if (R.secs < 6) may.push('early', 'early');
@@ -166,5 +178,5 @@ const Result = (function () {
     function send() { if (ready()) { $('resSheet').classList.remove('hidden'); readyGhost(); } }
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
 
-    return { crashed, show, tick, main, list, send, closeSheet, sheetOpen, pay, layout, get payText() { return payText; }, get chat() { return chat; } };
+    return { crashed, left, show, tick, main, list, send, closeSheet, sheetOpen, pay, layout, get payText() { return payText; }, get chat() { return chat; } };
 })();
