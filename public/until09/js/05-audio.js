@@ -63,6 +63,40 @@ let currentMusic = null;      // 지금 틀어야 하는 곡
 let isMuted = false;
 try { isMuted = localStorage.getItem('racingMuted') === '1'; } catch (e) {}
 
+/* ---------- 차 안 라디오 (로비 = 라디오 · 달릴 때 = 트임 · 부딪히면 = 먹먹) ----------
+   lo~hi 사이 소리만 남기고 가운데(mid)를 키움. vol = 곡 음량에 곱하는 값 */
+const TONES = {
+    open:  { lo: 10,  hi: 20000, mid: 0, vol: 1 },
+    radio: { lo: 320, hi: 2600,  mid: 5, vol: 0.85 },
+    crash: { lo: 10,  hi: 520,   mid: 0, vol: 0.9 }
+};
+let tone = 'open', toneFx = null;
+function buildTone() {
+    const f = (type, hz, q) => { const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; return b; };
+    toneFx = { lo: f('highpass', 10, 0.7), mid: f('peaking', 1300, 0.8), hi: f('lowpass', 20000, 0.7), hi2: f('lowpass', 20000, 0.7) };
+    toneFx.mid.gain.value = 0;
+    musicSrc.connect(toneFx.lo); toneFx.lo.connect(toneFx.mid); toneFx.mid.connect(toneFx.hi); toneFx.hi.connect(toneFx.hi2); toneFx.hi2.connect(musicGain);
+}
+function setTone(name, sec = 0) {
+    tone = name; if (!toneFx) return;
+    const T = TONES[name], t = actx.currentTime, to = (p, v, exp) => {
+        const now = p.value; p.cancelScheduledValues(t); p.setValueAtTime(now, t);
+        if (sec <= 0) p.setValueAtTime(v, t); else if (exp) p.exponentialRampToValueAtTime(v, t + sec); else p.linearRampToValueAtTime(v, t + sec);
+    };
+    to(toneFx.lo.frequency, T.lo, true); to(toneFx.hi.frequency, T.hi, true); to(toneFx.hi2.frequency, T.hi, true); to(toneFx.mid.gain, T.mid);
+}
+const musicVol = k => (VOLUME[k] || 0.55) * TONES[tone].vol;
+// 채널 돌리는 '치직'
+let hissBuf = null;
+function playHiss() {
+    if (!actx || isMuted || actx.state !== 'running') return;
+    if (!hissBuf) { hissBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = hissBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(i / 260) * Math.sin(i / 47)); }
+    const t = actx.currentTime, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    s.buffer = hissBuf; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.32);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.03); g.gain.setValueAtTime(0.11, t + 0.18); g.gain.linearRampToValueAtTime(0, t + 0.38);
+    s.connect(f); f.connect(g); g.connect(masterGain); s.start(t); s.stop(t + 0.4);
+}
+
 // Web Audio 그래프 (미지원 브라우저면 audio.volume으로 대체)
 let actx = null, masterGain = null, musicGain = null, sfxGain = null, musicSrc = null;
 try {
@@ -72,7 +106,7 @@ try {
         masterGain = actx.createGain(); masterGain.gain.value = isMuted ? 0 : 1; masterGain.connect(actx.destination);
         musicGain = actx.createGain(); musicGain.gain.value = 0; musicGain.connect(masterGain);
         sfxGain = actx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
-        musicSrc = actx.createMediaElementSource(musicEl); musicSrc.connect(musicGain);   // musicSrc: 다른 코스가 소리 처리를 이 사이에 끼울 수 있게 남겨 둠
+        musicSrc = actx.createMediaElementSource(musicEl); buildTone();   // 음악 → 소리 거르기(setTone) → 음량
         actx.createMediaElementSource(sfxEl).connect(sfxGain);
     }
 } catch (e) { actx = null; }
@@ -106,11 +140,13 @@ function stopAllMusic(fadeSec = 0) {
     } else { rampMusic(0, 0.01); musicEl.pause(); }
 }
 // 곡 재생 (fadeSec만큼 페이드인)
-function playMusic(key, fadeSec = FADE_IN) {
+// at = 곡의 어디부터 (초), sound = 소리 거르기 (TONES)
+function playMusic(key, fadeSec = FADE_IN, at = 0, sound = 'open') {
     if (key === 'gacha') { playGachaSound(); return; }
     if (!AUDIO_KEYS.includes(key)) return;
     clearTimeout(musicTimer);
     currentMusic = key;
+    setTone(sound);
     const src = BGM_SRC[key];
     if (!src) {
         // 아직 음악을 받는 중: 소리 없는 소리로 재생기를 열어두고, 받아지는 순간 onAudioReady에서 재생
@@ -120,11 +156,11 @@ function playMusic(key, fadeSec = FADE_IN) {
     }
     if (musicEl.dataset.key !== key) { musicEl.src = src; musicEl.dataset.key = key; }
     setMusicRate(1);   // 새로 틀 땐 항상 원래 빠르기 (무한모드 1.1배 해제)
-    try { musicEl.currentTime = 0; } catch (e) {}
+    try { musicEl.currentTime = at; } catch (e) {}
     musicEl.muted = isMuted && !actx;
     if (actx) { musicEl.volume = 1; musicGain.gain.cancelScheduledValues(actx.currentTime); musicGain.gain.setValueAtTime(0, actx.currentTime); }
     tryPlay(musicEl);
-    rampMusic(VOLUME[key] || 0.55, fadeSec);
+    rampMusic(musicVol(key), fadeSec);
 }
 /* ---------- 코스 음악 끊김 없이 반복 ----------
    60초에 터진 뒤의 구간만 되풀이: end에 닿으면 똑같은 소리가 나는 start로 돌아감 (숫자 = scripts/cm-music.py가 알려 준 자리).
@@ -145,7 +181,7 @@ function tickMusicLoop() {
         loopJumping = false;
         if (currentMusic !== k || musicEl.dataset.key !== k) return;   // 그 사이 곡이 바뀌었거나 멈췄으면 그대로
         try { musicEl.currentTime = lp.start; } catch (e) {}
-        if (!musicEl.paused) rampMusic(VOLUME[k] || 0.55, 0.12);
+        if (!musicEl.paused && gameState !== 'COUNTDOWN') rampMusic(musicVol(k), 0.12);
     }, 100);
 }
 
@@ -275,8 +311,13 @@ function toggleMute() {
     try { localStorage.setItem('racingMuted', isMuted ? '1' : '0'); } catch (e) {}
     if (!isMuted && currentMusic && musicEl.paused) tryPlay(musicEl);
 }
-function playLobbyMusic(fadeSec = FADE_IN) {
-    if (currentMusic !== 'lobby' || musicEl.paused) playMusic('lobby', fadeSec);
+// 로비 = 지금 고른 길의 곡이 라디오에서. 방송처럼 계속 흐르고 있어서, 채널을 돌렸다 오면 그만큼 지나가 있음
+const radioKey = () => Story.on ? 'lobby' : selectedTheme;   // ❄️ 이야기 길은 곡이 없어 옛 로비 곡
+const radioOn = () => tone === 'radio' && currentMusic === radioKey();
+function playRadio(fadeSec = FADE_IN) {
+    if (radioOn()) { if (musicEl.paused) tryPlay(musicEl); return; }
+    const k = radioKey(), lp = MUSIC_LOOP[k], now = performance.now() / 1000;
+    playMusic(k, fadeSec, lp ? lp.start + now % (lp.end - lp.start - 2) : now % 110, 'radio');
 }
 
 // 터치할 때마다: 처음이면 오디오 잠금 해제, 이후엔 막혀서 멈춘 음악이 있으면 다시 재생
@@ -293,7 +334,7 @@ function onUserGesture() {
                               .catch(() => { sfxEl.muted = prevMuted; sfxUnlocked = false; });
         } catch (e) { sfxUnlocked = false; }
     }
-    if (gameState === 'LOBBY' && !fading && currentMusic !== 'lobby') { playMusic('lobby'); return; }
+    if (gameState === 'LOBBY' && !fading && !pendingTheme && !radioOn()) { playRadio(); return; }
     if (currentMusic && musicEl.paused) { tryPlay(musicEl); return; }
     if (!currentMusic && !musicEl.src) {      // 음악 없는 화면에서 첫 터치: 요소만 잠금 해제
         musicEl.src = SILENT_SRC; musicEl.dataset.key = '_silent';
@@ -329,9 +370,9 @@ function startRace() {               // 로비 '레이싱 시작' / 결과 '다�
     if (Story.on && gameState === 'LOBBY') { if (window.Smash) Smash.openStory(); return; }   // ❄️ 마지막 퇴근길 (03b-front.js)
     if (courseLocked(selectedTheme)) { showToast(COURSE_INFO[selectedTheme].lockText()); return; }
     closeApp();
+    // 로비에서 출발: 라디오가 3-2-1 동안 작아지고 출발과 함께 곡이 처음부터 트여서 나옴 / 다시 시도하기: 기존 페이드
+    if (gameState === 'LOBBY' && player.meshGroup) { rampMusic(0, 3 * COUNT_STEP); startIntro(); return; }
     stopAllMusic(FADE_OUT);
-    // 로비에서 출발: 페이드 없이 카메라가 돌아 차 뒤로 붙으며 시작 / 다시 시도하기: 기존 페이드
-    if (gameState === 'LOBBY' && player.meshGroup) { startIntro(); return; }
     fadeTransition(() => initGame());
 }
 function backToLobby() {             // 결과 '로비로 이동'
@@ -345,7 +386,6 @@ const typing = e => e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
 window.addEventListener('keydown', (e) => { if (typing(e)) return; if (e.key === 'm' || e.key === 'M') toggleMute(); });
 
 function goLobby() {
-    playMusic('lobby');
     document.getElementById('endScreen').classList.add('hidden');
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('controls').classList.add('hidden');
@@ -359,6 +399,7 @@ function goLobby() {
     document.getElementById('screenFx').className = "absolute inset-0 pointer-events-none hidden z-10";
     document.getElementById('lobbyScreen').classList.remove('hidden');
     gameState = 'LOBBY';
+    playRadio();
     applyTheme();
     refreshLobbyCar(true);
     lobbyCut(0); lobbySpeed = FRONT_SPEED; frontK = 1; lobbySheetH = 0; RoadCars.fill();

@@ -63,7 +63,7 @@ async function warmAll() {
             done.add(now); await sleep();
         }
     } catch (e) { console.warn('미리 준비', e); }
-    selectedTheme = mine; applyTheme(); clearTimeout(timer); RoadCars.fill(); updateLobbyUI(); await sleep();
+    selectedTheme = mine; applyTheme(); clearTimeout(timer); RoadCars.fill(); updateLobbyUI(); if (currentMusic && gameState === 'LOBBY') playRadio(); await sleep();
     hiWarm.ms = Math.round(performance.now() - t0);
     if (window.__hideSplash) window.__hideSplash();
 }

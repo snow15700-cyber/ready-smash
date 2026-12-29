@@ -44,6 +44,12 @@ The drop must land exactly at 1:00. Keep one steady tempo from start to finish. 
 It is background music for an endless arcade driving game that players restart many times, so keep the lead melody simple and pleasant. No harsh dubstep growls, no piercing high leads, no sound effects.
 ```
 
+## 📻 로비 = 차 안 라디오 (test 12/29, 사용자 테스트 전)
+- 첫 화면: 고른 길의 곡이 작은 라디오 소리로(9시 뒤 터진 구간). 길을 밀면 '치직' 하고 채널이 바뀜. 방송처럼 흐르고 있어 돌아오면 그만큼 지나가 있음.
+- 출발: 3-2-1 동안 작아지고 출발과 함께 곡이 처음부터 트여서. 부딪히면 먹먹, 다시 달리면 트임, 첫 화면으로 가면 라디오.
+- 코드 `05-audio.js`: 소리 값 = `TONES`(라디오 320~2600Hz · 먹먹 520Hz 아래), `setTone`·`playRadio`·`playHiss`. 곡 파일을 바꿔도 그대로 됨.
+- 네온은 첫 화면에서 곡이 나와도 풍경 박자는 따로(`21-gaiden.js musicOn`). 이야기 길만 옛 로비 곡(`lobby.mp3`)이 라디오로.
+
 ## 지금 test에 있는 곡 (원래 곡을 늘린 것 · 사용자 '별로')
 - 새 곡을 찾지 않고 **원래 곡을 재활용**: 앞부분을 더 반복해 **터지는 자리를 60초(9시 정각)**에 맞추고, 그 뒤는 터진 구간만 되풀이.
 - 파일 `public/until09/audio/{morning,evening,night}-long.mp3`(약 2분). 원래 파일은 역사관의 옛 09시가 쓰므로 지우지 않기.
@@ -57,11 +63,11 @@ It is background music for an endless arcade driving game that players restart m
 
 - 터지는 느낌이 나게 앞부분 소리를 조금 낮춤(퇴근길 맨 앞은 너무 작아서 올림). 빠르기는 0.5%까지만 바뀜.
 - 게임(`05-audio.js syncMusicToClock`): 곡이 늦게 틀어지면 게임 시계에 맞춤. 9시에 1.1배 빨라지던 것과 뱃고동 때 음악을 줄이던 것은 세 길에서 뺌.
-- 네온 출근길(차가 곡 박자에 맞춰 나옴, `gaiden.md`)과 로비 곡은 그대로.
+- 네온 출근길(차가 곡 박자에 맞춰 나옴, `gaiden.md`)은 그대로.
 
 ## 남은 일
-- 제미나이 곡 받기(출근길 먼저) → 60초 맞추기·반복 자리 → `05-audio.js AUDIO_FILE`·`MUSIC_LOOP` 바꾸기 → 늘린 곡과 `scripts/cm-music.py` 지우기.
-- 로비 '차 안 라디오'(고른 길의 곡이 먹먹하게 → 출발하면 트임) = Claude 안, 안 정함.
+- 원래 곡의 멜로디를 살리려면 곡 파일(`{morning,evening,night}.mp3`)을 Flow Music의 Cover나 제미나이(AI Ultra)에 같이 올림(12/29 사용자: 기존 버전을 최대한 살리고 싶음).
+- 곡 받기(출근길 먼저) → 60초 맞추기·반복 자리 → `05-audio.js AUDIO_FILE`·`MUSIC_LOOP` 바꾸기 → 늘린 곡과 `scripts/cm-music.py` 지우기.
 - 나중에 새 곡을 찾는다면(사용자 취향 = NCS·지오메트리 대쉬 느낌, 출근 긴박·퇴근 후련·여행 신남): `electro house`·`complextro` / `uplifting progressive house`·`melodic house` / `future house`·`happy edm`. Pixabay 먼저, 다른 곳은 CC0·CC BY만.
 
 ## 안 하기로 한 것

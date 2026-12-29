@@ -42,7 +42,7 @@ function updateCountdown(realDt) {
             playBeep(true);
             gameState = 'PLAYING';
             document.getElementById('controls').classList.remove('hidden');
-            playMusic(selectedTheme); // 출발과 동시에 코스별 배경음악
+            playMusic(selectedTheme, 0.12); // 출발과 동시에 코스별 배경음악
             setTimeout(() => { if (countdownStep === 3) document.getElementById('countdown').classList.add('hidden'); }, 500);
         }
     }

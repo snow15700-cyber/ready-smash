@@ -79,7 +79,7 @@ const APPROACH = 84;                  // 차가 다가오는 빠르기 m/s (모�
 const BEAT_M = APPROACH * SPB;
 const LOOP_LEN = MUSIC_LOOP[K].end - MUSIC_LOOP[K].start;
 let songPos = 0, lastMT = null, lastGT = Infinity, curDt = 0;
-const musicOn = () => currentMusic === K && !musicEl.paused && musicEl.dataset.key === K;
+const musicOn = () => tone !== 'radio' && currentMusic === K && !musicEl.paused && musicEl.dataset.key === K;
 window.neonClock = () => songPos;   // 네온의 길 시계 (10a-ghost.js)
 const beatOf = t => (t - BEAT0) / SPB;
 function tickSong(dtGame) {

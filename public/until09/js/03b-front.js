@@ -74,7 +74,7 @@ const SLIDE = 380;
 function goCourse(k, dir) {
     const story = k === 'story', was = Story.on;
     if (pendingTheme || gameState !== 'LOBBY' || intro || k === nowCourse() || !(story || COURSE_INFO[k])) return;
-    pendingTheme = k; dir = dir || 1; if (story) Story.load(); else prepareTrack(k); hidePetBubble();
+    pendingTheme = k; dir = dir || 1; if (currentMusic) { playHiss(); rampMusic(0, 0.1); } if (story) Story.load(); else prepareTrack(k); hidePetBubble();
     const cv = document.createElement('canvas'), W = canvas.width, H = canvas.height, s = Math.min(1, 900 / Math.max(W, H));
     cv.width = W * s; cv.height = H * s; cv.className = 'fr-old';
     try { const g = cv.getContext('2d'); if (was) Story.snap(g, cv.width, cv.height); else { renderer.render(scene, camera); g.drawImage(canvas, 0, 0, cv.width, cv.height); } } catch (e) {}
@@ -92,6 +92,7 @@ function goCourse(k, dir) {
             const o = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : SLIDE, easing: 'cubic-bezier(.25,.8,.3,1)' };
             (Story.on ? Story.el : canvas).animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'none' }], o);
             cv.animate([{ transform: 'none' }, { transform: `translateX(${-dir * 100}%)` }], o).onfinish = () => { cv.remove(); pendingTheme = null; };
+            if (gameState === 'LOBBY' && currentMusic) playRadio(0.35);   // 라디오 채널도 새 길로
         }));
     }, 0));
 }
