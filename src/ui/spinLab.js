@@ -3,7 +3,7 @@
 import { LAB_DEF, LAB_ENV, LAB_KNOBS, lab, labCustom, resetLab, saveLab } from '../spinLab.js';
 import { IS_MOBILE, game } from './state.js';
 
-const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['휘두르는 속도에 따라', ['fastPow', 'spinPow', 'bendPow', 'slowV', 'fastV']], ['타이밍 원', ['ring']]];
+const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['휘두르는 속도에 따라', ['fastPow', 'spinPow', 'bendPow', 'slowV', 'fastV']], ['보이기', ['bodyOp', 'padOp', 'ring']]];
 const FEEDS = [[null, '평소대로'], ['straight', '직선'], ['spin', '스핀'], ['chance', '찬스볼'], ['smash', '스매시']];
 let open = !IS_MOBILE, timer = 0;
 
@@ -24,6 +24,9 @@ export function openSpinLab() {
     <div class="sl-body">
       <label class="sl-on"><input type="checkbox" data-chk="on"> 새 규칙 쓰기 <small>끄면 지금까지의 김제빵</small></label>
       <p class="sl-now"></p>
+      <h4>자세와 방향</h4>
+      <label class="sl-on"><input type="checkbox" data-chk="front"> 탁구채를 몸 앞에 두기</label>
+      <label class="sl-on"><input type="checkbox" data-chk="flip"> 스핀 좌우 뒤집기 <small>9시로 쓸면 오른쪽</small></label>
       <h4>김제빵이 보낼 공</h4>${seg('feed', FEEDS)}
       ${GROUPS.map(([t, ks]) => `<h4>${t}</h4>${ks.map((k) => {
     const [, lo, hi, step, name] = LAB_KNOBS[k];
@@ -70,7 +73,7 @@ export function openSpinLab() {
     else if (b.dataset.act === 'fold') open = !open;
     else if (b.dataset.act === 'reset') resetLab();
     else if (b.dataset.act === 'copy') {
-      const txt = '스핀 조절값\n' + Object.entries(LAB_KNOBS).map(([k, a]) => `- ${a[4]}: ${a[5](lab[k])} (${k}=${lab[k]}${Math.abs(lab[k] - a[0]) > 1e-9 ? `, 처음 ${a[5](a[0])}` : ''})`).join('\n');
+      const txt = `스핀 조절값 (좌우 뒤집기 ${lab.flip ? '켬' : '끔'}, 몸 앞 자세 ${lab.front ? '켬' : '끔'})\n` + Object.entries(LAB_KNOBS).map(([k, a]) => `- ${a[4]}: ${a[5](lab[k])} (${k}=${lab[k]}${Math.abs(lab[k] - a[0]) > 1e-9 ? `, 처음 ${a[5](a[0])}` : ''})`).join('\n');
       try { await navigator.clipboard.writeText(txt); b.textContent = '복사했어요'; setTimeout(() => { b.textContent = '값 복사'; }, 1500); }
       catch { window.prompt('아래 글을 복사해 주세요', txt.replace(/\n/g, ' ')); }
     }
@@ -80,7 +83,7 @@ export function openSpinLab() {
   timer = setInterval(() => {
     if (!el.isConnected) { clearInterval(timer); return; }
     if (!open || !game) return;
-    const l = game.lastLocal, r = game.lastRead;
-    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? (l.spin > 0 ? '3시 스핀' : '9시 스핀') : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'} · 세기 ${Math.round(l.power * 100)}%${r?.up ? ` (속도 ${r.vel.toFixed(1)}배)` : ''}`;
+    const l = game.lastLocal, r = l?.read;
+    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? `${r?.mx > 0 ? '3시' : '9시'}로 밀어 ${l.spin > 0 ? '오른쪽' : '왼쪽'} 스핀` : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'} · 세기 ${Math.round(l.power * 100)}%${r?.up ? ` (속도 ${r.vel.toFixed(1)}배)` : ''}`;
   }, 150);
 }
