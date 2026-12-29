@@ -147,7 +147,7 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
         continue;
       }
       const e = segs[0].smash && !segs.some((g) => g.ev === 'table') ? E_SMASH : E_TABLE;
-      const nax = ax ? ax * 0.35 : 0;
+      const nax = ax ? ax * 0.30 : 0;
       segs.push({ t0: t, p: np, v: [nv[0] * 0.98, -nv[1] * e, nv[2] * 0.98], ev: 'table', speed, ...(nax ? { ax: nax } : null) });
     } else if (best.type === 'net') {
       np[2] = -Math.sign(vz) * 0.02;
@@ -198,22 +198,6 @@ export function findIdealHit(segs, side) {
   return null;
 }
 
-// 커브 볼의 예측 링 위치: 출발 시 직선 외삽 위치에서 시작해 바운드(또는 타격 0.12초 전)까지 실제 착점으로 매끄럽게 수렴
-export function ringPosAt(segs, ideal, now) {
-  if (!ideal) return null;
-  if (!segs || !ideal.ax) return ideal.pos;
-  const cs = segs[0]?.serve && segs[1] ? segs[1] : segs[0];
-  if (!cs || !cs.ax) return ideal.pos;
-  const tStart = cs.t0;
-  const tLock = Math.min(ideal.t - 0.12, ideal.bounceT ?? ideal.t - 0.14);
-  if (now >= tLock) return ideal.pos;
-  const u = Math.max(0, Math.min(1, (now - tStart) / Math.max(0.05, tLock - tStart)));
-  const dtHit = ideal.t - tStart;
-  const fakeX = Math.max(-0.78, Math.min(0.78, cs.p[0] + cs.v[0] * dtHit));
-  const e = u * u;
-  return [fakeX + (ideal.pos[0] - fakeX) * e, ideal.pos[1], ideal.pos[2]];
-}
-
 // 서브 토스 궤적과 타격 예정
 export function tossSegs(side, t0, x) {
   const p = [x, TY + 0.1, sideSign(side) * HIT_Z];
@@ -228,42 +212,32 @@ export function tossSegs(side, t0, x) {
 export { rng };
 
 const SHOT = {
-  perfect: { T: 0.58, Tcurve: 0.68, depth: 1.05, aim: 0.64, jit: 0.03, spin: 3.4 },
-  good:    { T: 0.70, Tcurve: 0.80, depth: 0.95, aim: 0.54, jit: 0.12, spin: 2.5 },
-  bad:     { T: 1.02, Tcurve: 1.08, depth: 0.50, aim: 0.30, jit: 0.20, spin: 0.6 },
-  block:   { T: 0.90, Tcurve: 0.94, depth: 0.62, aim: 0.38, jit: 0.08, spin: 0.4 },
+  perfect: { T: 0.50, Tspin: 0.84, depth: 1.05, aim: 0.62, jit: 0.03, spin: 2.6 },
+  good:    { T: 0.62, Tspin: 0.94, depth: 0.95, aim: 0.50, jit: 0.15, spin: 2.0 },
+  bad:     { T: 0.98, Tspin: 1.06, depth: 0.50, aim: 0.30, jit: 0.22, spin: 0.7 },
+  block:   { T: 0.85, Tspin: 0.90, depth: 0.62, aim: 0.38, jit: 0.08, spin: 0.4 },
+  fast:    { T: 0.42, Tspin: 0.42, depth: 1.12, aim: 0.64, jit: 0.02, spin: 0 },
 };
 
-// 방향(|dir| >= 0.18)에 따른 커브 강도 (0~1)
-export function curveAmount(dir) {
-  const ad = Math.min(1, Math.abs(dir || 0));
-  return ad < 0.18 ? 0 : Math.min(1, (ad - 0.18) / 0.82);
+// 스핀 입력 정리 (-1~1, 작은 값은 0으로)
+export function cleanSpin(spin) {
+  const s = Number.isFinite(+spin) ? Math.max(-1, Math.min(1, +spin)) : 0;
+  return Math.abs(s) < 0.05 ? 0 : s;
 }
 
-// 치는 사람·등급·방향·배율에 따른 결정론적 가로 가속도(ax)
-export function curveAx(hitter, grade, dir, scale = 1) {
-  const ck = curveAmount(dir);
-  if (!ck || !scale) return 0;
+// 치는 사람·등급·스핀·배율에 따른 결정론적 가로 가속도(ax)
+export function spinAx(hitter, grade, spin, scale = 1) {
+  const s = cleanSpin(spin);
+  if (!s || !scale) return 0;
   const mirror = hitter === 0 ? 1 : -1;
-  return Math.sign(dir) * mirror * (SHOT[grade]?.spin ?? 0) * ck * scale;
-}
-
-export const AIM_GRADE = { ok: 0, edge: 1, miss: 2 };
-
-// 가로 조준 오차(0=정중앙, 1=가장자리, 2=빗나감)를 타격 등급에 반영
-export function applyAim(grade, aim = 0) {
-  if (grade === 'early' || grade === 'miss' || !aim) return grade;
-  if (aim >= 2) return 'miss';
-  if (grade === 'perfect') return 'good';
-  if (grade === 'good') return 'bad';
-  return grade;
+  return s * mirror * (SHOT[grade]?.spin ?? 0) * scale;
 }
 
 // 등급과 방향으로 공의 출발 속도를 계획한다
 // dir: 치는 사람 화면 기준 -1(왼쪽) ~ 1(오른쪽)
 // speed: 1이면 기본, 1.04면 4% 빠르게 (비행 시간이 그만큼 짧아짐)
-// g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN), ax: 가로 커브 가속도
-export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null, ax = 0) {
+// g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN), ax: 가로 스핀 가속도, spin: 스핀 세기(-1~1)
+export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null, ax = 0, spin = 0, spinT = null) {
   const r = rng(seed);
   const cfg = SHOT[grade];
   const rs = sideSign(1 - hitter); // 받는 쪽 z 부호
@@ -271,8 +245,9 @@ export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 
   let x = dir * cfg.aim * mirror + (r() * 2 - 1) * cfg.jit;
   x = Math.max(-0.66, Math.min(0.66, x));
   const target = [x, TY + R, rs * (depth ?? cfg.depth)];
-  const ck = ax ? curveAmount(dir) : 0;
-  const baseT = cfg.T + ((cfg.Tcurve ?? cfg.T) - cfg.T) * ck;
+  const as = Math.min(1, Math.abs(cleanSpin(spin)));
+  const tMax = (spinT != null && grade === 'perfect') ? spinT : (cfg.Tspin ?? cfg.T);
+  const baseT = cfg.T + (tMax - cfg.T) * as;
   let T = (baseT + (serve ? 0.1 : 0)) / speed;
   let v;
   for (let k = 0; k < 25; k++) {
@@ -353,8 +328,8 @@ export function planSmash(from, hitter, dir, seed, fly) {
 // sv는 'shot' 이벤트에 실려 모든 PC가 같은 궤적을 만든다 (simulate의 extra.serve).
 // SERVE_T2: 첫 바운드 → 상대 탁구대까지 걸리는 시간 (등급별, 짧을수록 낮고 빠름)
 const SERVE_Z1 = 1.0; // 첫 바운드 자리 (친 사람 쪽 네트에서 거리)
-const SERVE_T2 = { perfect: 0.52, good: 0.62, bad: 0.86, block: 0.76 };
-export function planServe(from, hitter, grade, dir, seed, ax = 0, pace = 1) {
+const SERVE_T2 = { perfect: 0.46, good: 0.55, bad: 0.80, block: 0.70 };
+export function planServe(from, hitter, grade, dir, seed, ax = 0, spin = 0) {
   const r = rng(seed);
   const cfg = SHOT[grade] || SHOT.good;
   const rs = sideSign(1 - hitter);
@@ -366,9 +341,9 @@ export function planServe(from, hitter, grade, dir, seed, ax = 0, pace = 1) {
   const z1 = -rs * SERVE_Z1;
   const k = (z1 - from[2]) / (tz - from[2]); // 위에서 본 직선 위에 첫 바운드
   const x1 = from[0] + (x - from[0]) * k;
-  const ck = ax ? curveAmount(dir) : 0;
+  const as = Math.min(1, Math.abs(cleanSpin(spin)));
   // 두 번째 구간: 네트를 넉넉히 넘을 때까지 시간을 늘린다
-  let T2 = ((SERVE_T2[grade] || SERVE_T2.good) + 0.08 * ck) * pace;
+  let T2 = (SERVE_T2[grade] || SERVE_T2.good) + 0.26 * as;
   for (let i = 0; i < 20; i++) {
     const tn = T2 * (-z1) / (tz - z1); // 네트 지나는 때
     if (0.5 * G * tn * (T2 - tn) > NET_H + 0.05) break;

@@ -68,6 +68,7 @@
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate3d(-50%, -62%, 0) scale(1); }
 }
+#judge.fast { --g: 123,227,255; font-size: 66px; }
 #judge.perfect { --g: 62,224,122; font-size: 64px; }
 #judge.good { --g: 255,200,40; }
 #judge.bad { --g: 255,138,31; }
@@ -89,7 +90,7 @@
 #result span { font-size: 30px; opacity: .95; }
 @keyframes resultIn { 0% { opacity: 0; transform: translateY(-50%) scaleY(.3); } 100% { opacity: 1; transform: translateY(-50%); } }
 @keyframes resultTitleIn { 0% { opacity: 0; transform: scale(1.24, 1.16); } 60% { opacity: 1; transform: scale(.98); } 100% { opacity: 1; transform: none; } }
-@media (max-width: 600px) { #scoreboard { top: 64px; } .st-rally { min-width: 64px; padding: 4px 10px 6px; } .st-rally b { font-size: 30px; } .sbA { gap: 6px; padding: 12px 10px 5px; } #scoreboard .fc { width: 42px; height: 50px; font-size: 38px; line-height: 50px; } #scoreboard .fc.two { font-size: 26px; } #scoreboard .fc .fh span { height: 50px; } #scoreboard .fc .dn span { margin-top: -25px; } .sb-colon { font-size: 24px; line-height: 50px; } .sb-name { font-size: 11px; max-width: 70px; } #judge { font-size: 42px; } #judge.perfect { font-size: 47px; } #hint { font-size: 16px; } }
+@media (max-width: 600px) { #scoreboard { top: 64px; } .st-rally { min-width: 64px; padding: 4px 10px 6px; } .st-rally b { font-size: 30px; } .sbA { gap: 6px; padding: 12px 10px 5px; } #scoreboard .fc { width: 42px; height: 50px; font-size: 38px; line-height: 50px; } #scoreboard .fc.two { font-size: 26px; } #scoreboard .fc .fh span { height: 50px; } #scoreboard .fc .dn span { margin-top: -25px; } .sb-colon { font-size: 24px; line-height: 50px; } .sb-name { font-size: 11px; max-width: 70px; } #judge { font-size: 42px; } #judge.perfect { font-size: 47px; } #judge.fast { font-size: 49px; } #hint { font-size: 16px; } }
 
 /* 휴대폰: PC 안내, 온라인 버튼 잠금, 화면에서 밀어도 스크롤·확대 안 되게 */
 button.locked, button.blue.locked { opacity: .4; filter: grayscale(1); box-shadow: none; transform: none; }
@@ -400,22 +401,8 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
   40% { transform: scale(1.14); }
   100% { transform: scale(1); }
 }
-/* 🎯 가로 에임 가이드 (#aim-guide, src/game.js, docs/dev/gameplay-aim.md) — zoom 밖 viewport px, transform만 사용 */
-#aim-guide { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
-#aim-guide.hidden { display: none; }
-#aim-guide .ag-line { position: absolute; top: 0; left: 0; width: 2px; height: 100vh; margin-left: -1px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ag-c, #efe0c2) 34%, transparent) 24%, color-mix(in srgb, var(--ag-c, #efe0c2) 34%, transparent) 76%, transparent); will-change: transform, opacity; transform: translate3d(var(--ag-x, 0px), 0, 0); }
-@supports not (color: color-mix(in srgb, #fff 50%, transparent)) {
-  #aim-guide .ag-line { background: linear-gradient(to bottom, transparent, var(--ag-c, #efe0c2) 24%, var(--ag-c, #efe0c2) 76%, transparent); opacity: 0.34; }
-}
-#aim-guide .ag-mark { position: absolute; left: 0; bottom: calc(16% + env(safe-area-inset-bottom, 0px)); height: 4px; width: var(--ag-w, 80px); margin-left: calc(var(--ag-w, 80px) * -0.5); border-radius: 2px; background: var(--ag-c, #efe0c2); opacity: 0.72; box-shadow: 0 1px 0 rgba(27,18,32,0.85); will-change: transform, opacity; transform: translate3d(var(--ag-x, 0px), 0, 0); }
-#aim-guide .ag-hit { position: absolute; left: 0; bottom: calc(16% + env(safe-area-inset-bottom, 0px) - 7px); width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; opacity: 0; transition: opacity .22s ease-out; will-change: transform, opacity; transform: translate3d(var(--ag-hx, 0px), 0, 0); }
-#aim-guide .ag-hit.on { opacity: 0.95; }
-#aim-guide .ag-hit.ok { background: #a9e08f; }
-#aim-guide .ag-hit.edge { background: #ffd48a; }
-#aim-guide .ag-hit.miss { background: #ff8a84; }
 @media (prefers-reduced-motion: reduce) {
   #judge.show, #serve-cd.show, #result b { animation-name: hudReducedFade !important; }
   #result b, .st-rally b.bump, .st-rally.tier-pop { animation: none !important; opacity: 1 !important; transform: none !important; }
-  #aim-guide .ag-hit { transition: none; }
 }
 @keyframes hudReducedFade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
