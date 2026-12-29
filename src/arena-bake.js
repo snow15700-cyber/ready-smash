@@ -104,6 +104,34 @@ function matKey(m) {
   parts.push(JSON.stringify(m.userData || {}));
   return parts.join('&');
 }
+// 광택·금속·스스로 빛나는 색만 다른 무늬 없는 재질(MeshStandard)과 빛을 안 받는 단색(MeshBasic)은 그 값을 꼭짓점으로 옮겨 한 덩어리로
+// (opt.surf — 차 한 대가 타이어·유리·크롬·전조등으로 7~9번 그려지던 것을 1번으로). 셰이더 셈은 값만 꼭짓점에서 읽고 그대로
+const SURF_KEYS = new Set(['roughness', 'metalness', 'emissive', 'emissiveIntensity', 'fog', 'toneMapped', 'flatShading']);
+const surfBase = { MeshStandardMaterial: new THREE.MeshStandardMaterial(), MeshBasicMaterial: new THREE.MeshBasicMaterial() };
+const flatVal = (v) => (v == null || typeof v !== 'object' ? v : v.isColor ? v.getHexString() : v.toArray ? v.toArray().join() : JSON.stringify(v));
+function surfKey(m) {
+  const d = surfBase[m.type];
+  if (!d || m.onBeforeCompile !== baseCompile || m.customProgramCacheKey !== baseCacheKey || Object.keys(m.userData || {}).length) return null;
+  for (const k of Object.keys(m)) {
+    if (SKIP_KEYS.has(k) || SURF_KEYS.has(k) || k.startsWith('_') || typeof m[k] === 'function') continue;
+    if (m[k]?.isTexture || flatVal(m[k]) !== flatVal(d[k])) return null;
+  }
+  return ['surf', m.fog, m.toneMapped, !!m.flatShading].join();
+}
+function surfMat(m0) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, fog: m0.fog, toneMapped: m0.toneMapped, flatShading: !!m0.flatShading });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSurf;\nattribute vec3 aGlow;\nvarying vec3 vSurf;\nvarying vec3 vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf; vGlow = aGlow;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf;\nvarying vec3 vGlow;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vGlow;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, diffuseColor.rgb, vSurf.z);\n#include <opaque_fragment>'); // z = 1 → 빛을 안 받는 단색
+  };
+  m.customProgramCacheKey = () => 'arena-surf';
+  return m;
+}
 const usesUV = (m) => MAP_KEYS.some((k) => m[k]);
 // 여러 재질 메시의 면 묶음 하나만 떼어 낸 모양 (꼭짓점은 같이 쓰고 순서표만 잘라 냄)
 function subGeo(g, gr) {
@@ -142,6 +170,7 @@ function prepGeo(src, mat, m4, col, keepUV, piv = null) {
   return g;
 }
 
+// opt.surf = 광택만 다른 재질도 한 덩어리로 (위 surfKey)
 // opt.keep = 합친 뒤 옛 모양·재질을 지우지 않음 (🏘️ 내 집 마을: 만화 재질을 내 집·광장 건물과 같이 씀)
 export function bakeArena(a, id, opt = {}) {
   const root = a.root;
@@ -192,7 +221,7 @@ export function bakeArena(a, id, opt = {}) {
       cell = Math.floor(c.x / cellSz) + ',' + Math.floor(c.z / cellSz);
     }
     for (const { mat, geo } of parts) {
-      const key = [anchor.uuid, cell, matKey(mat), usesUV(mat), o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled, o.layers.mask, !!o.userData.noFocus, !!o.userData.noOutline].join('#');
+      const key = [anchor.uuid, cell, (opt.surf && surfKey(mat)) || matKey(mat), usesUV(mat), o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled, o.layers.mask, !!o.userData.noFocus, !!o.userData.noOutline].join('#');
       if (!groups.has(key)) groups.set(key, { anchor, list: [], multi: false });
       const G = groups.get(key);
       G.list.push({ o, mat, geo, m: m4.clone(), piv: anchor === root ? unitOf.get(topOf(o)) || [0, 0, 0, 1] : null });
@@ -205,7 +234,8 @@ export function bakeArena(a, id, opt = {}) {
   for (const { anchor, list, multi } of groups.values()) {
     if (list.length < 2 && !multi) continue;
     const m0 = list[0].mat;
-    const oneColor = list.every(({ mat }) => !mat.vertexColors && (!m0.color || mat.color.equals(m0.color)));
+    const surf = opt.surf && surfKey(m0) && new Set(list.map(({ mat }) => matKey(mat))).size > 1; // 재질이 정말 섞였을 때만
+    const oneColor = !surf && list.every(({ mat }) => !mat.vertexColors && (!m0.color || mat.color.equals(m0.color)));
     const keepUV = usesUV(m0);
     const geos = list.map(({ mat, geo, m, piv }) => prepGeo(geo, mat, m, oneColor || !mat.color ? null : mat.color, keepUV, piv));
     // 꼭짓점 색이 없는 것과 있는 것이 섞이면 못 합치므로 맞춘다
@@ -213,12 +243,18 @@ export function bakeArena(a, id, opt = {}) {
       const c = new Float32Array(geos[i].attributes.position.count * 3).fill(1);
       geos[i].setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
+    if (surf) list.forEach(({ mat }, i) => {
+      const n = geos[i].attributes.position.count, s = new Float32Array(n * 3), e = new Float32Array(n * 3), lit = !mat.isMeshBasicMaterial, em = lit ? mat.emissive.clone().multiplyScalar(mat.emissiveIntensity) : null;
+      for (let k = 0; k < n; k++) { s.set(lit ? [mat.roughness, mat.metalness, 0] : [1, 0, 1], k * 3); if (lit) e.set([em.r, em.g, em.b], k * 3); }
+      geos[i].setAttribute('aSurf', new THREE.BufferAttribute(s, 3)); geos[i].setAttribute('aGlow', new THREE.BufferAttribute(e, 3));
+    });
     const merged = mergeGeometries(geos, false);
     geos.forEach((g) => g.dispose());
     if (!merged) { console.warn('[bake] 합치기 실패', list.length); continue; }
     merged.computeBoundingSphere();
     let mat = m0;
-    if (!oneColor) { mat = m0.clone(); mat.vertexColors = true; mat.color?.set(0xffffff); }
+    if (surf) mat = surfMat(m0);
+    else if (!oneColor) { mat = m0.clone(); mat.vertexColors = true; mat.color?.set(0xffffff); }
     else if (anchor === root) mat = m0.clone(); // piv가 있는 합친 메시는 재질을 따로 (거품 효과 셰이더를 이 메시에만)
     const src = list[0].o;
     const mesh = new THREE.Mesh(merged, mat);

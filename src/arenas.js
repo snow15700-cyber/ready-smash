@@ -5,6 +5,7 @@
 import { measureWalls } from './arenaWalls.js';
 import * as THREE from 'three';
 import { bakeArena } from './arena-bake.js';
+import { batchArena } from './arena-batch.js';
 
 import { buildCommute } from './arena-commute.js';
 import { buildEvening } from './arena-evening.js';
@@ -34,7 +35,9 @@ export function buildArena(id, opt = {}) {
   if (!/[?&]nobake=1/.test(location.search)) {
     const t0 = performance.now();
     // 합치다가 문제가 생기면 합치지 않은 그대로 쓴다 (게임이 멈추지 않게)
-    try { a.bake = { ...bakeArena(a, id), ms: Math.round(performance.now() - t0), buildMs }; } catch (e) { console.warn('[배경 합치기 실패, 그대로 씀]', id, e); }
+    try { a.bake = { ...bakeArena(a, id, { surf: !opt.keepOut }), ms: Math.round(performance.now() - t0), buildMs }; } catch (e) { console.warn('[배경 합치기 실패, 그대로 씀]', id, e); }
+    // 불빛 번짐·반투명 장식 묶기 (내 집 바깥 배경은 물건을 골라 숨기는 곳이 있어 그대로)
+    if (!opt.keepOut) try { a.batch = batchArena(a); } catch (e) { console.warn('[배경 장식 묶기 실패, 그대로 씀]', id, e); }
   }
   return a;
 }
