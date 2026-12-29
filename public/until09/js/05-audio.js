@@ -10,13 +10,15 @@
 // - 파일 하나 방식: 음악 데이터가 파일 '맨 뒤'에 들어 있음 → 화면은 먼저 뜨고 음악은 뒤이어 받아짐
 // - 폴더 방식: 같은 폴더의 audio/*.mp3
 const AUDIO_KEYS = ['morning', 'evening', 'night', 'gacha', 'lobby'];
+// 세 길은 앞부분을 더 반복해 60초(9시 정각)에 터지게 늘린 곡 (scripts/cm-music.py). 원래 파일은 역사관의 옛 09시가 써서 남겨 둠
+const AUDIO_FILE = { morning: 'morning-long', evening: 'evening-long', night: 'night-long' };
 const EMBEDDED_AUDIO = !!window.AUDIO_EMBEDDED;
 window.__audReady = window.__audReady || {};
 const trackUrl = {};
 // 곡 주소 얻기 (파일 하나 방식이면 처음 필요할 때 한 번만 풀어서 씀). 아직 받는 중이면 null
 function getTrack(k) {
     if (trackUrl[k]) return trackUrl[k];
-    if (!EMBEDDED_AUDIO) return (trackUrl[k] = 'audio/' + k + '.mp3');
+    if (!EMBEDDED_AUDIO) return (trackUrl[k] = 'audio/' + (AUDIO_FILE[k] || k) + '.mp3');
     if (!window.__audReady[k]) return null;
     const el = document.getElementById('aud-' + k);
     if (!el || !el.textContent) return null;
@@ -51,7 +53,7 @@ const SILENT_SRC = (() => {
    - 카운트다운 "뚜": 오실레이터로 합성 (음원 파일 없음) */
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOS 17+: 무음 스위치 무시
 
-const VOLUME = { lobby: 0.9, morning: 0.55, evening: 0.55, night: 0.55 };
+const VOLUME = { lobby: 0.9, morning: 0.6, evening: 0.6, night: 0.6 };
 const FADE_OUT = 0.5, FADE_IN = 0.8;
 const musicEl = new Audio();
 musicEl.loop = true; musicEl.preload = 'auto'; musicEl.setAttribute('playsinline', '');
@@ -125,13 +127,12 @@ function playMusic(key, fadeSec = FADE_IN) {
     rampMusic(VOLUME[key] || 0.55, fadeSec);
 }
 /* ---------- 코스 음악 끊김 없이 반복 ----------
-   음원 끝에 페이드아웃·무음(2~5초)이 있어서, 음악이 실제로 끝나는 지점(end)에서 바로 처음(start)으로 넘어감.
-   넘어갈 때 0.1초만 살짝 줄였다 키워 튀는 소리를 감춤.
-   일반 모드 주행 중엔 원곡 그대로 (60초 안에 끝나므로), 무한모드·결과 화면에서만 적용 */
+   60초에 터진 뒤의 구간만 되풀이: end에 닿으면 똑같은 소리가 나는 start로 돌아감 (숫자 = scripts/cm-music.py가 알려 준 자리).
+   넘어갈 때 0.1초만 살짝 줄였다 키워 튀는 소리를 감춤. */
 const MUSIC_LOOP = {
-    morning: { start: 0,   end: 65.2 },   // 65.4초부터 2.7초 무음
-    evening: { start: 0.2, end: 56.0 },   // 55.5초부터 페이드아웃 + 1.8초 무음
-    night:   { start: 0,   end: 62.4 }    // 63.2초부터 2.3초 무음
+    morning: { start: 61.762, end: 132.603 },
+    evening: { start: 62.298, end: 129.486 },
+    night:   { start: 62.493, end: 118.475 }
 };
 let loopJumping = false;
 function tickMusicLoop() {
@@ -148,7 +149,19 @@ function tickMusicLoop() {
     }, 100);
 }
 
-// 음악 빠르기: 무한모드 60초부터 1.1배 (템포와 음이 함께 살짝 올라가 긴박감)
+// 터지는 자리가 시계의 9시 정각과 맞게: 처음에 늦게 틀어졌으면 그만큼 건너뛰고, 그 뒤 작은 차이는 귀에 안 띄게(1.5%까지) 빠르기로 맞춤
+let syncSeekAt = 0;
+function syncMusicToClock(t) {
+    const k = currentMusic;
+    if (!AUDIO_FILE[k] || EMBEDDED_AUDIO || t >= 60 || musicEl.paused || musicEl.dataset.key !== k || musicEl.readyState < 3) return;
+    const off = t - musicEl.currentTime;
+    if (Math.abs(off) > 1 || (t < 3 && Math.abs(off) > 0.12)) {
+        if (!musicEl.seeking && performance.now() - syncSeekAt > 700) { syncSeekAt = performance.now(); try { musicEl.currentTime = t; } catch (e) {} }
+        return;
+    }
+    setMusicRate(Math.abs(off) < 0.03 ? 1 : 1 + Math.max(-0.015, Math.min(0.015, off * 0.1)));
+}
+// 음악 빠르기
 function setMusicRate(r) {
     try {
         musicEl.preservesPitch = false; musicEl.webkitPreservesPitch = false; musicEl.mozPreservesPitch = false;
