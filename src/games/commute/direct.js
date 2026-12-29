@@ -73,7 +73,7 @@ async function logout() {
 }
 // 177 손님의 방금 한 판: 시작·끝은 이름 없이 서버에 재 두고, 가입·로그인하면 그 계정에 올림 (계정마다 한 번)
 const guestStart = (course, mode) => call('pingpong_commute_guest_start', { p_course: course, p_mode: mode });
-const guestFinish = (run, secs) => call('pingpong_commute_guest_finish', { p_run: run, p_secs: Math.floor(secs * 10) / 10 });
+const guestFinish = (run, secs, seed, trail) => call('pingpong_commute_guest_finish', { p_run: run, p_secs: Math.floor(secs * 10) / 10, p_seed: seed ?? null, p_trail: trail || null });
 const claim = (run) => mine('pingpong_commute_guest_claim', { p_run: run });
 
 // 179 유령 차 1대1: 끝난 판(손님 판도)의 자취 → 도전장 번호 · 번호 → 친구의 자취

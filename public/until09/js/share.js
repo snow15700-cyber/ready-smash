@@ -60,7 +60,24 @@
             cardFor = R; return cardFile;
         });
     }
+    /* 카톡·인스타 안 브라우저: 파일 내려받기·공유창이 막혀 있음 → 그림이나 글을 창에 띄워 길게 눌러 저장·복사 */
+    var UA = navigator.userAgent || '', inApp = /KAKAOTALK|Instagram|FBAN|FBAV|Barcelona|NAVER\(|Line\/|DaumApps|Twitter|; wv\)/i.test(UA);
+    function holdBox(title, note, node, done) {
+        var el = document.createElement('div'); el.className = 'gm hold'; Smash.hold = true;
+        el.innerHTML = '<div class="gm-box" role="dialog" aria-label="' + title + '"><div class="gm-bar"><h2>' + title + '</h2><button type="button" class="gm-x">닫기</button></div><div class="gm-body"><p>' + note + '</p></div></div>';
+        el.querySelector('.gm-body').append(node); document.body.append(el);
+        function close() { el.remove(); Smash.hold = false; if (done) done(); }
+        el.onclick = function (e) { if (e.target === el) close(); }; el.querySelector('.gm-x').onclick = close;
+    }
+    function showPic(file) {
+        var url = URL.createObjectURL(file), im = new Image(); im.alt = '오늘의 지각 사유'; im.src = url;
+        holdBox('사진 저장', '사진을 길게 누르면 저장할 수 있어요.', im, function () { URL.revokeObjectURL(url); });
+    }
+    // 크롬·사파리에서 열기 (설정 창). 되는 길이 있을 때만: 카톡 = 카톡이 주는 주소, 안드로이드 = intent
+    window.openOutside = !inApp || Smash.inPlaza ? null : /KAKAOTALK/i.test(UA) ? function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(gameUrl()); }
+        : /Android/.test(UA) ? function () { location.href = 'intent://' + gameUrl().replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end'; } : null;
     function download(file) {
+        if (inApp) { showPic(file); return; }
         var url = URL.createObjectURL(file), a = document.createElement('a');
         a.href = url; a.download = file.name || 'record.png'; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
@@ -139,7 +156,9 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(ok, fallback); else fallback();
         function fallback() {
             var ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
-            try { document.execCommand('copy'); ok(); } catch (e) { showToast('복사하지 못했어요'); } ta.remove();
+            var y = false; try { y = document.execCommand('copy'); } catch (e) {} ta.remove();
+            if (y) { ok(); return; }
+            ta.style.cssText = ''; ta.readOnly = true; holdBox('도전장 보내기', '글을 길게 눌러 복사한 다음 카톡에 붙여 넣으세요.', ta);
         }
     }
 
