@@ -1,9 +1,9 @@
 // 🧪 김제빵 연습 화면의 테스트용 조절판 (docs/dev/gameplay-spin.md 5장). 값·규칙은 src/spinLab.js
 // 내 PC·개발·미리보기에서만 뜬다. 바꾼 값은 다음 공부터 적용.
-import { LAB_DEF, LAB_ENV, LAB_KNOBS, lab, labCustom, resetLab, saveLab } from '../spinLab.js';
+import { LAB_DEF, LAB_ENV, LAB_KNOBS, lab, labCustom, mySpeed, resetLab, saveLab } from '../spinLab.js';
 import { IS_MOBILE, game } from './state.js';
 
-const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['휘두르는 속도에 따라', ['fastPow', 'spinPow', 'bendPow', 'slowV', 'fastV']], ['보이기', ['bodyOp', 'padOp', 'ring']]];
+const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['직선·스매시', ['fastPow', 'smashT']], ['보이기', ['bodyOp', 'padOp', 'ring']]];
 const FEEDS = [[null, '평소대로'], ['straight', '직선'], ['spin', '스핀'], ['chance', '찬스볼'], ['smash', '스매시']];
 let open = !IS_MOBILE, timer = 0;
 
@@ -73,7 +73,7 @@ export function openSpinLab() {
     else if (b.dataset.act === 'fold') open = !open;
     else if (b.dataset.act === 'reset') resetLab();
     else if (b.dataset.act === 'copy') {
-      const txt = `스핀 조절값 (좌우 뒤집기 ${lab.flip ? '켬' : '끔'}, 몸 앞 자세 ${lab.front ? '켬' : '끔'})\n` + Object.entries(LAB_KNOBS).map(([k, a]) => `- ${a[4]}: ${a[5](lab[k])} (${k}=${lab[k]}${Math.abs(lab[k] - a[0]) > 1e-9 ? `, 처음 ${a[5](a[0])}` : ''})`).join('\n');
+      const txt = `스핀 조절값 (좌우 뒤집기 ${lab.flip ? '켬' : '끔'}, 몸 앞 자세 ${lab.front ? '켬' : '끔'}, 내 속도 기준 ${mySpeed(IS_MOBILE).at.toFixed(1)})\n` + Object.entries(LAB_KNOBS).map(([k, a]) => `- ${a[4]}: ${a[5](lab[k])} (${k}=${lab[k]}${Math.abs(lab[k] - a[0]) > 1e-9 ? `, 처음 ${a[5](a[0])}` : ''})`).join('\n');
       try { await navigator.clipboard.writeText(txt); b.textContent = '복사했어요'; setTimeout(() => { b.textContent = '값 복사'; }, 1500); }
       catch { window.prompt('아래 글을 복사해 주세요', txt.replace(/\n/g, ' ')); }
     }
@@ -84,6 +84,6 @@ export function openSpinLab() {
     if (!el.isConnected) { clearInterval(timer); return; }
     if (!open || !game) return;
     const l = game.lastLocal, r = l?.read;
-    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? `${r?.mx > 0 ? '3시' : '9시'}로 밀어 ${l.spin > 0 ? '오른쪽' : '왼쪽'} 스핀` : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'} · 세기 ${Math.round(l.power * 100)}%${r?.up ? ` (속도 ${r.vel.toFixed(1)}배)` : ''}`;
+    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? `${r?.mx > 0 ? '3시' : '9시'}로 밀어 ${l.spin > 0 ? '오른쪽' : '왼쪽'} 스핀` : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'}${l.spin ? '' : l.power ? ' · 빠르게' : ' · 느리게'}${r?.up && !l.spin ? ` (속도 ${r.vel.toFixed(1)} · 내 기준 ${r.at.toFixed(1)})` : ''}`;
   }, 150);
 }

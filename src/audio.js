@@ -32,7 +32,8 @@ export function prepAudio() {
   comp.ratio.value = 3;
   comp.attack.value = 0.002;
   comp.release.value = 0.1;
-  master.connect(comp).connect(ac.destination);
+  master.connect(comp);
+  softLimit(ac, comp).connect(ac.destination);
 
   dryBus = ac.createGain();
   dryBus.connect(master);
@@ -63,6 +64,19 @@ export function prepAudio() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   ready = ac;
   pmark(`소리 틀 준비 ${(performance.now() - t0).toFixed(0)}ms`);
+}
+// 안전장치: 0.8까지는 그대로, 그 위는 둥글게 눌러 1을 넘지 않게 (여러 소리가 겹치면 잘려서 찢어지던 것, 12/29)
+function softLimit(ac, from) {
+  const N = 4097, IN = 4, KNEE = 0.8, curve = new Float32Array(N); // IN = 받아 주는 가장 큰 소리
+  for (let i = 0; i < N; i++) {
+    const x = ((i / (N - 1)) * 2 - 1) * IN, a = Math.abs(x);
+    curve[i] = a <= KNEE ? x : Math.sign(x) * (KNEE + (0.98 - KNEE) * Math.tanh((a - KNEE) / (0.98 - KNEE)));
+  }
+  const pre = ac.createGain(), ws = ac.createWaveShaper();
+  pre.gain.value = 1 / IN;
+  ws.curve = curve;
+  from.connect(pre).connect(ws);
+  return ws;
 }
 export const audioOn = () => ctx?.state === 'running';
 export function initAudio() {
@@ -182,7 +196,7 @@ function at(when) {
   return when == null ? ctx.currentTime : Math.max(ctx.currentTime, when);
 }
 
-// 라켓 타구음. grade: perfect | fast | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 스핀 세기 (0~1)
+// 라켓 타구음. grade: perfect | fast | hard(🧪 강타) | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 스핀 세기 (0~1)
 export function playHit(grade, pos, when, skin = null, curve = 0) {
   if (!ctx) return;
   const t = at(when);
@@ -195,14 +209,15 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
   }
   if (skin && HIT_SKINS[skin]) {
     // 등급: 패스트·퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
-    const isFast = grade === 'fast';
-    const sg = isFast ? 'perfect' : grade;
-    const k = { fast: 1.16, perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
-    const bright = { fast: 1.15, perfect: 1, good: 0.8, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
+    const isFast = grade === 'fast', isHard = grade === 'hard';
+    const sg = isFast || isHard ? 'perfect' : grade;
+    const k = { fast: 1.16, hard: 1.05, perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
+    const bright = { fast: 1.15, hard: 0.9, perfect: 1, good: 0.8, bad: 0.7, block: 0.5 }[grade] ?? 0.8;
     if (isFast) {
       mode(out, t, 1520 * p, 0.22 * v, 0.012, 0.08);
       tick(out, t, 4600 * p, 1.8, 0.32 * v, 0.003);
     }
+    if (isHard) mode(out, t, 118 * p, 0.42 * v, 0.032, 0.5);
     const soft = ctx.createBiquadFilter(); // 모든 특수 소리는 부드럽게 (귀 아픈 고음 컷)
     soft.type = 'lowpass';
     soft.frequency.value = 2500 + 5500 * bright;
@@ -220,6 +235,13 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
     mode(out, t, 280 * p, 0.44 * v, 0.011);
     tick(out, t, 4400 * p, 1.7, 0.72 * v, 0.0035);
     burst(out, t, { type: 'bandpass', f: 3200 * p, f2: 1800 * p, q: 1.6, amp: 0.16 * v, a: 0.001, d: 0.016, sweep: 0.03 });
+  } else if (grade === 'hard') {
+    // 🧪 강타: 퍼펙트의 고음을 줄이고 묵직한 저음을 더한 "팡"
+    mode(out, t, 1060 * p, 0.46 * v, 0.018, 0.08);
+    mode(out, t, 2300 * p, 0.2 * v, 0.008);
+    mode(out, t, 230 * p, 0.42 * v, 0.018, 0.2);
+    mode(out, t, 118 * p, 0.42 * v, 0.032, 0.5);
+    tick(out, t, 2300 * p, 1.1, 0.42 * v, 0.005);
   } else if (grade === 'perfect') {
     // 맑고 단단한 "톡"
     mode(out, t, 1180 * p, 0.55 * v, 0.016, 0.06);
