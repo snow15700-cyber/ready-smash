@@ -2590,6 +2590,19 @@ async function sqlCheck() {
     for (const x of [`select public.pingpong_commute_fame_join(${t}, 'night', '딴이름')`, `select public.pingpong_commute_fame_rename(${t}, 'gaiden', '딴이름')`, 'select 1 from public.pingpong_commute_old_ranks', "select public.pingpong__cm_since('night')"]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '182: 브라우저가 돼요: ' + x); }
     psql(DB, `delete from public.pingpong_players where id = ${id}; delete from public.pingpong_config where key = 'cm_since';`); must(kept() === '0', '182: 계정을 지웠는데 옛 순위가 남아요');
   }
+  { // 🏅 09시 업적 11개: 새 09시(무한 하나)로만 달려도 모두 받는지 · 받을 때 딱 한 번 (이야기 업적 7개 = 152)
+    const A = json(`public.pingpong_signup('업적점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, got = [], ids = (l) => { const n = (l || []).map((x) => x.id).filter((x) => x.startsWith('cm_')); got.push(...n); return n.sort().join(); };
+    const run = (c, s) => { const r = json(`public.pingpong_commute_start(${t}, '${c}', 'endless', 'roadster', null)`); if (r.status !== 'ok') return r.status; psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '${Math.ceil(s) + 5} seconds' where id = '${r.run}';`); const f = json(`public.pingpong_commute_finish(${t}, '${r.run}', ${s}, '{}'::jsonb)`); return f.status === 'ok' ? ids(f.new) : f.status; };
+    const is = (a, b, w) => must(a === b, `09시 업적: ${w} — ${a} (${b}이어야)`);
+    is(run('gaiden', 60) === 'ok', false, '네온이 처음부터 열려요'); is(run('morning', 2.5), 'cm_quit3', '3초 안'); is(run('morning', 59.9), '', '59.9초'); is(run('morning', 60), 'cm_morning', '출근길 60초'); is(run('evening', 60), 'cm_evening', '퇴근길 60초'); is(run('night', 60), 'cm_night', '여행길 60초');
+    is(run('night', 119.9), '', '119.9초'); is(run('night', 120), 'cm_endless', '120초'); is(run('gaiden', 60), 'cm_neon', '네온 60초'); is(run('gaiden', 163.4), 'cm_neon_lap', '네온 한 바퀴'); is(run('gaiden', 436.8), 'cm_neon_max', '네온 1.3배');
+    psql(DB, `update public.pingpong_commute_save set runs = 49 where player_id = ${id}; update public.pingpong_players set coins = 100000 where id = ${id};`); is(run('morning', 10), 'cm_runs50', '50판');
+    is(['suv', 'light', 'drift', 'time'].map((c) => ids(json(`public.pingpong_commute_buy_car(${t}, '${c}')`).ach)).join('|'), '|||cm_cars', '차 5대');
+    psql(DB, `update public.pingpong_commute_save set runs = 999, jumps = 999, slows = 999, quotes = 999, ee = 999, mclear = true, pet_time = '{"corgi":99999,"cat":99999,"hamster":99999,"rabbit":99999,"parrot":99999,"turtle":99999}' where player_id = ${id};`);
+    is(['corgi', 'cat', 'hamster', 'rabbit', 'parrot', 'turtle'].map((c) => ids(json(`public.pingpong_commute_adopt(${t}, '${c}')`).ach)).filter(Boolean).join('|'), 'cm_pets', '반려동물 6마리');
+    must(got.length === 11 && new Set(got).size === 11 && psql(DB, `select count(*) from public.pingpong_ach_got where player_id = ${id} and ach_id like 'cm\\_%';`).trim() === '11', '09시 업적: 11개가 한 번씩이 아니에요 ' + got);
+    psql(DB, `delete from public.pingpong_players where id = ${id};`);
+  }
   { // 175 📖 공부 시간: 앉기 → 확인(55분부터) → 90분 넘으면 그 구간만 버림 → 일어나기 · 자정 나누기 · 일 바꾸기 · 표 잠금 · 계정 지우면 같이 지움
     const A = json(`public.pingpong_signup('공부점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, F = (f, more = '', tk = t) => json(`public.pingpong_study_${f}(${tk}${more})`), start = (k, l) => F('start', `, '${k}', '${l}'`);
     const back = (m) => psql(DB, `update public.pingpong_study_now set ok_at = ok_at - interval '${m} minutes', start_at = start_at - interval '${m} minutes' where player_id = ${id};`), near = (a, b) => Math.abs(a - b) <= 3;
