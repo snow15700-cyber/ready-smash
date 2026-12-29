@@ -13,7 +13,7 @@ import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { lab, labOn, labCustom, learnSpeed, readFive, LAB_MAX_X } from './spinLab.js'; // 🧪 김제빵 실험실
-import { walkX } from './labWalk.js';
+import { walkX, labCamX } from './labWalk.js';
 import { stanceOff, stancePose, resetStance } from './frontStance.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
@@ -374,7 +374,7 @@ export class Game {
       const preSp = (pre.up && SPIN_CFG.spin) ? cleanSpin(pre.spin) : 0;
       const preFast = labOn(this.mode) ? this.phase === 'rally' && pre.up && !preSp && pre.power === 1 && (grade === 'perfect' || grade === 'good') : this.phase === 'rally' && SPIN_CFG.fast && this.net.incoming === 'spin' && grade === 'perfect' && pre.up && !preSp;
       const preCurve = !preFast && preSp && (grade === 'perfect' || grade === 'good') ? Math.abs(preSp) : 0;
-      A.playHit(preFast ? 'fast' : grade, bp, undefined, char.sound, preCurve);
+      A.playHit(preFast ? (labOn(this.mode) ? 'hard' : 'fast') : grade, bp, undefined, char.sound, preCurve);
       this.w.hitFx(char, bp, grade);
       this.w.kick(preFast ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
     }
@@ -714,7 +714,7 @@ export class Game {
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.kind === 'fast' || ev.hard ? { fast: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.kind === 'fast' || ev.hard ? { fast: true } : null), ...(ev.hard ? { hard: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
@@ -983,7 +983,7 @@ export class Game {
         A.setListener([cam.position.x, cam.position.y, cam.position.z], [1, 0, 0]);
       }
     } else {
-      w.updateCamera(me, this.charX[me][this.mySlot], dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot]);
+      w.updateCamera(me, labOn(this.mode) ? labCamX(this, me, dt, now) : this.charX[me][this.mySlot], dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot]);
       A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
     }
 
@@ -1051,7 +1051,7 @@ export class Game {
       const when = A.audioNow() + Math.max(0, ahead);
       if (s.ev === 'hit') {
         const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 4.2) : 0;
-        A.playHit(s.fast ? 'fast' : s.grade, s.p, when, s.sound, sCurve);
+        A.playHit(s.hard ? 'hard' : s.fast ? 'fast' : s.grade, s.p, when, s.sound, sCurve);
         if (s.by) this.w.hitFx(s.by, s.p, s.grade);
       }
       else if (s.ev === 'table' || s.ev === 'floor') {
