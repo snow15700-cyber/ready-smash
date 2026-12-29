@@ -1,0 +1,24 @@
+/* 🧪 김제빵 연습 테스트용 조절판 (src/ui/spinLab.js, 내 PC·미리보기에서만) — design.md 0장 '조용한 모양' */
+#spinlab { position: absolute; right: 20px; top: 100px; z-index: 6; width: 290px; box-sizing: border-box; pointer-events: auto; zoom: var(--qh-s, 1); border-radius: 6px; background: var(--qw-pop, #1e182de8); color: var(--qh-c, #efe0c2); font: 400 14px/1.4 var(--font-ui); text-align: left; text-shadow: none; }
+#spinlab.fold { width: auto; }
+#spinlab.fold .sl-body { display: none; }
+#spinlab .sl-body { max-height: calc((100vh - 200px) / var(--qh-s, 1)); overflow-y: auto; padding: 0 14px 12px; scrollbar-width: thin; }
+#spinlab button { min-height: 30px; margin: 0; padding: 4px 8px; border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim, #efe0c25c); color: inherit; font: 500 13px/1.3 var(--font-ui); text-shadow: none; cursor: pointer; }
+#spinlab button:focus-visible, #spinlab input:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
+#spinlab .sl-head { width: 100%; min-height: 38px; padding: 0 14px; box-shadow: none; text-align: left; font-size: 14px; }
+#spinlab h4 { margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--qw-line, #efe0c226); font: 500 13px/1.3 var(--font-ui); color: var(--qw-dim, #c9bda9); }
+#spinlab p { margin: 6px 0 0; font-size: 12.5px; color: var(--qw-dim, #c9bda9); font-variant-numeric: tabular-nums; }
+#spinlab .sl-on { display: flex; align-items: center; gap: 7px; }
+#spinlab .sl-on small { color: var(--qw-dim, #c9bda9); font-size: 12px; }
+#spinlab input { accent-color: var(--qh-c, #efe0c2); margin: 0; }
+#spinlab .sl-seg { display: flex; gap: 5px; }
+#spinlab .sl-seg button { flex: 1; padding: 4px 2px; white-space: nowrap; }
+#spinlab .sl-seg .sel { color: var(--qh-gold, #ffd48a); box-shadow: inset 0 0 0 1px var(--qh-gold, #ffd48a); }
+#spinlab .sl-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; margin-top: 7px; }
+#spinlab .sl-row b { font-weight: 500; font-variant-numeric: tabular-nums; }
+#spinlab .sl-row b.ch { color: var(--qh-gold, #ffd48a); }
+#spinlab .sl-row input { grid-column: 1 / -1; width: 100%; height: 20px; }
+#spinlab.off .sl-body > :not(.sl-on) { opacity: .4; pointer-events: none; }
+#spinlab .sl-foot { display: flex; gap: 7px; margin-top: 8px; }
+#spinlab .sl-foot button { flex: 1; min-height: 34px; }
+#spinlab .sl-foot .main { background: var(--qh-c, #efe0c2); color: var(--qw-ink, #3a2c3f); box-shadow: none; }

@@ -3,6 +3,7 @@ import { initAudio, playUI } from '../audio.js';
 import { Game } from '../game.js';
 import { AI_LOOK, AI_NAME, Match } from '../match.js';
 import { hud } from './hud.js';
+import { openSpinLab } from './spinLab.js'; // 🧪 테스트용 조절판
 import { show, stopGame } from './screen.js';
 import { game, match, setGame, setMatch, world } from './state.js';
 import { gotAch, runAchCheck } from './titles.js';
@@ -60,5 +61,6 @@ export function startAI() {
   }));
   setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev), fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic' }));
   hud.stats(game.stats);
+  openSpinLab();
   match.start(performance.now() / 1000);
 }
