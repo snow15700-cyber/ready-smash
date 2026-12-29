@@ -1,6 +1,6 @@
 // 🍞 김제빵을 이겨라 — 시작·진행·연출 (docs/dev/kimch.md). 경기 자체는 보통 1대1(match.js)이고, 김제빵 자리를 brain.js가 친다
 // 네트워크를 안 쓴다(혼자). 진 횟수·연출은 이 화면에서만, 코인·칭호는 서버(progress.js)
-import { myEquip } from '../../account.js';
+import { aiStart, kimchRally, myEquip } from '../../account.js';
 import { audioBus, initAudio, playUI } from '../../audio.js';
 import { Game } from '../../game.js';
 import { applyLook } from '../../items.js';
@@ -12,6 +12,8 @@ import { waveMoving } from '../../ui/plazaBubble.js';
 import { show, stopGame } from '../../ui/screen.js';
 import { game, match, myNick, setGame, setMatch, world } from '../../ui/state.js';
 import { runAchCheck } from '../../ui/titles.js';
+import { markStep } from '../../ui/firstSteps.js';
+import { npcDoneToast } from '../npc/done.js';
 import { LAST, SHOWN, STAGES, lessonBrain, stageBrain } from './brain.js';
 import { SHELF_MAX, SHOT, createBackroom } from './backroom.js';
 import { kc } from './hook.js';
@@ -67,7 +69,14 @@ function build(mode, names, look, brain, extra = {}) {
   });
   g.solo = 'kimch'; g.paused = true; document.documentElement.classList.add('kc-on');
   setGame(g);
-  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { game?.onEvent(ev); if (tok === id) extra.on?.(ev); } }));
+  aiStart(); markStep('kim'); // 랠리 시계 시작(서버) · 🧭 처음 할 일
+  let hits = 0; // 이번 랠리에서 내가 친 횟수 → 🧭 김제빵의 부탁 (185)
+  const count = (ev) => {
+    if (ev.type === 'shot' && ev.side === 0) hits++;
+    if (ev.type !== 'point' && ev.type !== 'rallyEnd') return;
+    kimchRally(hits).then(() => { if (tok === id && !extra.noPose) npcDoneToast(); }); hits = 0; // 9·10단계는 알림을 안 띄움 (광장에서 뜸)
+  };
+  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
   hud.stats(g.stats);
   room ||= createBackroom(world);
   menuOn = false;
