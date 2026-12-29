@@ -24,6 +24,9 @@ html.quiet-m:not(#q) {
   #judge { top: 27.5%; filter: none; background: none; -webkit-text-fill-color: currentColor; color: var(--j); font-family: var(--font-ui); font-size: 46px; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 3px 0 #1b1220e6, 0 0 18px #120e2080; --j: #f7efdf; }
   #judge.perfect { --j: #a9e08f; font-size: 52px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
   body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 128px); }
+  /* ── 가로 에임 가이드: 한 손 엄지 높이(19%) · zoom 밖 viewport px ── */
+  #aim-guide .ag-mark { bottom: calc(19% + var(--sa-b, 0px)); opacity: 0.85; }
+  #aim-guide .ag-hit { bottom: calc(19% + var(--sa-b, 0px) - 7px); }
 
   /* ── 관전: 위 = 두 사람과 점수(이름을 누르면 응원), 아래 줄 위 = 앉아서 보기·응원 ── */
   #lobby #pz-bub { position: fixed; z-index: 1; inset: 0; bottom: 0; width: auto; max-width: none; margin: 0; padding: 0; transform: none; display: block; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; pointer-events: none; zoom: calc(1 / var(--ui-scale)); color: var(--qh-c); font: 400 var(--tx)/1.35 var(--font-ui); text-align: center; } #lobby #pz-bub.hidden { display: none; }

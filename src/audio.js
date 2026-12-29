@@ -182,13 +182,17 @@ function at(when) {
   return when == null ? ctx.currentTime : Math.max(ctx.currentTime, when);
 }
 
-// 라켓 타구음. grade: perfect | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본)
-export function playHit(grade, pos, when, skin = null) {
+// 라켓 타구음. grade: perfect | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 커브 세기 (0~1)
+export function playHit(grade, pos, when, skin = null, curve = 0) {
   if (!ctx) return;
   const t = at(when);
   const p = jitter(0.04);
   const v = jitter(0.04);
   const out = chain(t, pos, 0.9, true);
+  if (curve >= 0.5) {
+    const ck = Math.min(1, curve);
+    burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
+  }
   if (skin && HIT_SKINS[skin]) {
     // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
     const k = { perfect: 1, good: 0.8, bad: 0.55, block: 0.6 }[grade] ?? 0.8;
