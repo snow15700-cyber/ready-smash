@@ -6,7 +6,7 @@ import { openChange } from './change.js';
 const COURSE = { morning: '출근길', evening: '퇴근길', night: '여행길', gaiden: '네온 출근길' };
 const CAR = { roadster: '로드스터', suv: 'SUV', light: '해치백', drift: '드리프트', time: '타임', sleigh: '눈썰매' };
 const WHY = {
-  no_trail: '달린 자취가 없는데 아주 길어요', bad_trail: '자취가 엉터리예요', time: '자취보다 기록이 길어요',
+  new_ver: '서버가 아직 모르는 새 길 규칙으로 달렸어요', no_trail: '달린 자취가 없는데 아주 길어요', bad_trail: '자취가 엉터리예요', time: '자취보다 기록이 길어요',
   skill: '그 차가 못 하는 점프·보험·감속을 썼어요', still: '거의 안 움직였는데 오래 버텼어요', hits: '차를 뚫고 지나갔어요',
 };
 let course = 'morning', week = true;
@@ -51,7 +51,7 @@ export async function renderCommute(box, ctx) {
     </section>
     <section class="adm-card">
       <h2>엄격하게 보기: ${r.strict ? '켜짐' : '꺼짐'}</h2>
-      <p class="adm-dim">달린 자취를 안 보낸 판을 ${r.strict ? '60초부터' : '180초부터'} 보류하고 있어요. 새 09시가 본 서비스에 올라간 뒤에 켜세요. 그 전에 켜면 옛 화면으로 달린 60초 넘는 기록이 모두 보류돼요.</p>
+      <p class="adm-dim">달린 자취를 안 보낸 판을 ${r.strict ? '60초부터' : '180초부터(네온 출근길은 빼고)'} 보류하고 있어요. 새 09시가 본 서비스에 올라간 뒤에 켜세요. 그 전에 켜면 옛 화면으로 달린 60초 넘는 기록이 모두 보류돼요.</p>
       <button class="adm-btn blue" id="cm-strict" type="button">${r.strict ? '끄기' : '켜기'}</button>
     </section>`;
   box.querySelectorAll('[name=cm-c]').forEach((e) => { e.onchange = () => { course = e.value; renderCommute(box, ctx); }; });

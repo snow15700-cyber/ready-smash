@@ -18,7 +18,7 @@
 > ```
 
 ## 실행할 것
-- **`181_commute_check.sql`**(12/29, test, ⏳ **아직 실행 안 함**) — 🚗 09시 이상한 기록 보류 + 관리자 '09시 기록' 칸(`commute/endless.md` 3-7): 새 표 `pingpong_commute_held`(RLS 잠금) + `pingpong_commute_finish`(180 정산을 안쪽 함수 `pingpong__cm_award`로 옮기고 앞에 확인) + 손님 판 함수 둘(177 기반) + 관리자 함수 넷. **이미 있는 기록·코인은 안 건드림.** main의 옛 화면은 자취를 안 보내서 180초를 넘긴 판만 보류. 확인 = 'ok 181'.
+- **`181_commute_check.sql`**(12/29, test, ⏳ **아직 실행 안 함**) — 🚗 09시 이상한 기록 보류 + 관리자 '09시 기록' 칸(`commute/endless.md` 3-7): 새 표 `pingpong_commute_held`(RLS 잠금) + `pingpong_commute_finish`(180 정산을 안쪽 함수 `pingpong__cm_award`로 옮기고 앞에 확인) + 손님 판 함수 둘(177 기반) + 관리자 함수 넷. **이미 있는 기록·코인은 안 건드림.** main의 옛 화면은 자취를 안 보내서 180초를 넘긴 판만 보류(네온 출근길은 안 막음). 확인 = 'ok 181'.
 - **`180_commute_rank.sql`**(12/29, test, ⏳ **아직 실행 안 함**) — 🚗 09시 순위 하나로·이번 주 순위·차 정가(`commute/endless.md` 3-6): 새 표 `pingpong_commute_week`(RLS 잠금) + 새 함수 `pingpong_commute_rank`·`_buy_car` + `pingpong_commute_finish`(172 기반)·`pingpong_my_ranks`(116 기반) 다시 만듦 + 지금까지의 판으로 빠진 순위 채우기. **코인·가진 차는 안 건드림.** main 화면도 그대로 돌고, 달라지는 것은 60초를 넘긴 회원이 이름을 안 적어도 명예의 전당에 닉네임으로 올라가는 것(30분 안에 바꿀 수 있음). 확인 = 'ok 180'.
 - **`179_commute_ghost.sql`**(12/29, test, ⏳ **아직 실행 안 함**) — 🚗 09시 유령 차 1대1(`commute/endless.md` 3-5): 새 표 `pingpong_commute_ghosts`(RLS 잠금, 60일 안 열면 지움) + 새 함수 `pingpong_commute_ghost_save`·`_get`. **177 뒤에**(손님 판 표를 읽음). 기존 표·함수·코인·순위는 안 건드려서 먼저 실행해도 됨. **실행 전엔** 도전장이 전처럼 초 숫자만 겨룸.
 - **`178_neon_after_morning.sql`**(12/28, test, ⏳ **아직 실행 안 함**) — 🌃 네온 출근길을 '출근길을 깨면' 열기(사용자 확정). 판 시작 함수 `pingpong_commute_start` 하나만 다시 만듦(조건 한 줄), 표·코인·기록은 안 건드림. 옛 조건(코스 2개)으로 연 사람도 그대로라 먼저 실행해도 됨. **실행 전엔** 출근길만 깬 회원이 네온을 달려도 코인·기록이 안 남음 → main에 올리기 전에 꼭. 확인 = 'ok 178'.

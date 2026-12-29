@@ -2,7 +2,7 @@
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 안전합니다. 180 뒤에.
 --  · 판이 끝나면 길 번호와 자취(언제 차선을 바꾸고 뛰었는지)도 같이 받아 서버가 그 길을 다시 달려 봄 → 말이 안 되면 '보류': 순위·코인에 안 들어감
 --  · 관리자 화면 '09시 기록' 칸에서 통과(원래 받을 코인·순위 그대로) 또는 지우기. 이미 올라간 기록도 지울 수 있음
---  · 이미 있는 기록·코인은 안 건드림. 자취를 안 보내는 옛 화면(main)은 180초를 넘긴 판만 보류
+--  · 이미 있는 기록·코인은 안 건드림. 자취를 안 보내는 옛 화면(main)은 180초를 넘긴 판만 보류(네온 출근길은 안 막음)
 --  · 새 화면이 main에 올라간 뒤 관리자 화면에서 '엄격하게'를 켜면 자취 없는 판은 60초부터 보류
 
 create table if not exists public.pingpong_commute_held (
@@ -42,12 +42,12 @@ begin
 end $$;
 revoke all on function public.pingpong__cm_rnd(bigint, int) from public, anon, authenticated;
 
--- 이상하면 이유, 괜찮으면 null.  no_trail 자취 없이 오래 · bad_trail 자취가 엉터리 · time 자취보다 긴 초 · skill 능력을 더 씀 · still 거의 안 움직임 · hits 차를 뚫고 지나감
+-- 이상하면 이유, 괜찮으면 null.  no_trail 자취 없이 오래 · new_ver 서버가 모르는 길 규칙 · bad_trail 자취가 엉터리 · time 자취보다 긴 초 · skill 능력을 더 씀 · still 거의 안 움직임 · hits 차를 뚫고 지나감
 -- ⚠️ 차가 나오는 규칙(10-destination.js spawnAt·spawnTriple, 10a-ghost.js Road)·차 능력(09-game-state.js)과 같게. 바꾸면 여기도 (점검: scripts/cm-trail.cjs)
 create or replace function public.pingpong__cm_doubt(p_course text, p_car text, p_secs numeric, p_stat jsonb) returns text
 language plpgsql stable set search_path = public as $$
 declare
-  tr text := p_stat->>'trail'; sd bigint;
+  tr text := p_stat->>'trail'; sd bigint; tight boolean := coalesce(pingpong__cfg('cm_strict') = 'true', false);
   dig constant text := '0123456789abcdefghijklmnopqrstuvwxyz';
   m text[]; ch text; v bigint; acc bigint := 0; t double precision; xt double precision := 0; extra double precision := 0;
   ln int := 1; lt double precision[] := array[-9.0]; lv int[] := array[1];
@@ -58,8 +58,11 @@ declare
   hits int := 0; li int := 1; ok boolean;
 begin
   if tr is null then
-    return case when p_secs >= (case when pingpong__cfg('cm_strict') = 'true' then 60 else 180 end) then 'no_trail' end;
+    -- 네온은 180초를 넘기는 판이 흔해서, 자취를 안 보내는 옛 화면이 남아 있는 동안(엄격하게 = 꺼짐)은 안 막음
+    return case when tight and p_secs >= 60 or p_course <> 'gaiden' and p_secs >= 180 then 'no_trail' end;
   end if;
+  -- 길 규칙 판(10a-ghost.js TRAIL_VER)이 서버가 모르는 새것이면 다시 달려 볼 수 없음 → 멀쩡한 사람을 막지 않게 통과, 엄격하게일 때만 보류
+  if tr ~ '^[2-9a-z][A-Z]' then return case when tight and p_secs >= 60 then 'new_ver' end; end if;
   if length(tr) > 12000 or tr !~ '^1([LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$' or coalesce(p_stat->>'seed', '') !~ '^[0-9]{1,10}$' then return 'bad_trail'; end if;
   sd := (p_stat->>'seed')::bigint;
   -- 자취 읽기

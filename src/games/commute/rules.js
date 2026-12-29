@@ -8,9 +8,10 @@ export const CM_MODES = ['normal', 'endless'];
 export const CM_BASE_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];   // 원래 5대 ('차고 완성' 기준)
 export const CM_CARS = [...CM_BASE_CARS, 'sleigh'];                          // + 🎄 83: 루돌프 눈썰매
 // 181 이상한 기록 보류. 로컬 가짜 서버는 자취가 없거나 초가 안 맞는 것만 봄 (길을 다시 달려 보는 것은 진짜 서버 pingpong__cm_doubt)
-export function cmDoubt(secs, stat) {
+export function cmDoubt(course, secs, stat) {
   const tr = stat?.trail;
-  if (!tr) return secs >= 180 ? 'no_trail' : null;
+  if (!tr) return course !== 'gaiden' && secs >= 180 ? 'no_trail' : null;
+  if (/^[2-9a-z][A-Z]/.test(tr)) return null;
   if (!/^1(?:[LRJDST][0-9a-z]{1,5})*X[0-9a-z]{1,6}$/.test(tr)) return 'bad_trail';
   return secs > tr.slice(1).match(/[A-Z][0-9a-z]+/g).reduce((t, m) => t + parseInt(m.slice(1), 36), 0) / 100 + 8 + secs * 0.05 ? 'time' : null;
 }

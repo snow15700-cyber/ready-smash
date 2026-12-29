@@ -1609,7 +1609,7 @@ function localServerCore(fn, a) {
       else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, car_bonus_pct: 0, car_coins: 0, car_parts: 0, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
-        const why = CM.cmDoubt(s, a.p_stat); // 181 보류: 버린 판으로 두면 순위·미션이 안 셈
+        const why = CM.cmDoubt(r.course, s, a.p_stat); // 181 보류: 버린 판으로 두면 순위·미션이 안 셈
         if (why) { Object.assign(r, { fin: now, secs: s, coins: 0, dropped: true, held: why }); out = { status: 'held', secs: s, coins: 0, course: r.course, mode: r.mode, new: [], player: pj(p), save: save() }; }
         else {
         const bp = boostAt(nowMs()) ? 150 : 0;
