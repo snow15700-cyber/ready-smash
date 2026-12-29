@@ -1268,8 +1268,8 @@ export function makeCharacter(paddleColor) {
     glow.material.color.set(color);
     glow.visible = true;
   };
-  const parts = () => ({ outfit, hat, face }); // 지금 입은 옷·모자·얼굴 (charBake.js가 안 움직이는 조각 합치기)
-  const api = { parts, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, accAt, setAcc, react };
+  const parts = () => ({ outfit, hat, face, acc }); // 지금 입은 옷·모자·얼굴 (charBake.js가 안 움직이는 조각 합치기)
+  const api = { parts, opacity: () => lastOp, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, accAt, setAcc, react };
   // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
   const hands = makeHands(api);
   api.hands = hands;
