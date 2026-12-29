@@ -422,7 +422,7 @@ export class Game {
     const L = labOn(this.mode) && this.phase === 'rally' && up && this.net.incoming !== 'chance';
     const hard = L && power === 1 && (grade === 'perfect' || grade === 'good');
     if (hard) this.w.kick(1.15);
-    if (L) learnSpeed(this.lastRead?.vel, this.lastRead?.touch);
+    if (L && !sp) learnSpeed(this.lastRead?.vel, this.lastRead?.touch);
     const spinTag = (isSpinShot ? (sp > 0 ? ' ↻' : ' ↺') : '') + (hard ? ' 빠르게' : '');
     if (fast) this.hud.judge('fast', 'FAST!' + ARROW[dir]);
     else if (smash) this.hud.judge('perfect', 'SMASH!' + ARROW[dir]);

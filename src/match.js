@@ -1,7 +1,7 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
 import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD, cleanSpin, spinAx, G } from './physics.js';
-import { lab, labOn, labShot, LAB_MAX_X } from './spinLab.js';
+import { lab, labOn, labShot, smashFly, LAB_MAX_X } from './spinLab.js';
 
 export const WIN_SCORE = 5;
 // 랠리 3회마다 공 속도 4%씩 증가 (최대 10단계 = 40%)
@@ -41,10 +41,10 @@ const TUNE = (() => {
   } catch { return {}; }
 })();
 // 스매시 하나의 멈춤·날아가는 시간 (seed로 정해서 모든 PC가 같은 값). fx = 친 사람의 스매시 연출 id, cut = 🎬 컷신으로 멈추나
-export function smashTiming(s, fx = 'basic', cut = false) {
+export function smashTiming(s, fx = 'basic', cut = false, flyOf = null) {
   const r = rng((s ^ 0x5bd1e995) >>> 0);
   const [p0, p1] = TUNE.pause || SMASH_PAUSE[fx] || SMASH_PAUSE.basic;
-  const [f0, f1] = TUNE.fly || SMASH_FLY;
+  const [f0, f1] = flyOf || TUNE.fly || SMASH_FLY; // flyOf = 🧪 김제빵 실험실 값
   const pause = p0 + r() * (p1 - p0), fly = f0 + r() * (f1 - f0);
   return { pause: cut && SMASH_CUT[fx] ? Math.min(SMASH_CUT_MAX, SMASH_CUT[fx]) : pause, fly };
 }
@@ -129,7 +129,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const lb = L ? labShot(grade, kind === 'spin', power) : null;
   const speed = (1 + speedLv * SPEED_STEP) * (lb ? lb.speed : 1);
   const cut = kind === 'smash' && smashCut(fx, score, shown);
-  const sm = kind === 'smash' ? smashTiming(s, fx, cut) : null;
+  const sm = kind === 'smash' ? smashTiming(s, fx, cut, L ? smashFly() : null) : null;
   const ax = (SPIN_CFG.spin && hasSpin && kind !== 'smash' && kind !== 'out' && kind !== 'fast') ? spinAx(side, grade, sp, spinScale * (lb?.bend ?? 1), d) : 0;
   const spPlan = serve ? planServe(from, side, grade, d, s, ax, sp) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, d, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)

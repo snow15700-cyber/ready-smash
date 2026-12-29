@@ -3,7 +3,7 @@
 import { LAB_DEF, LAB_ENV, LAB_KNOBS, lab, labCustom, mySpeed, resetLab, saveLab } from '../spinLab.js';
 import { IS_MOBILE, game } from './state.js';
 
-const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['빠르게 휘둘렀을 때', ['fastPow', 'spinPow', 'bendPow']], ['보이기', ['bodyOp', 'padOp', 'ring']]];
+const GROUPS = [['스핀 (9시·3시)', ['spinAng', 'spinT', 'spinH', 'bend']], ['직선·스매시', ['fastPow', 'smashT']], ['보이기', ['bodyOp', 'padOp', 'ring']]];
 const FEEDS = [[null, '평소대로'], ['straight', '직선'], ['spin', '스핀'], ['chance', '찬스볼'], ['smash', '스매시']];
 let open = !IS_MOBILE, timer = 0;
 
@@ -84,6 +84,6 @@ export function openSpinLab() {
     if (!el.isConnected) { clearInterval(timer); return; }
     if (!open || !game) return;
     const l = game.lastLocal, r = l?.read;
-    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? `${r?.mx > 0 ? '3시' : '9시'}로 밀어 ${l.spin > 0 ? '오른쪽' : '왼쪽'} 스핀` : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'} · ${l.power ? '빠르게' : '느리게'}${r?.up ? ` (속도 ${r.vel.toFixed(1)} · 내 기준 ${r.at.toFixed(1)})` : ''}`;
+    $('.sl-now').textContent = !l ? '아직 친 공이 없어요' : !l.up ? '방금: 블록' : `방금: ${l.spin ? `${r?.mx > 0 ? '3시' : '9시'}로 밀어 ${l.spin > 0 ? '오른쪽' : '왼쪽'} 스핀` : ['11시', '12시', '1시'][l.dir + 1] + ' 직선'}${l.spin ? '' : l.power ? ' · 빠르게' : ' · 느리게'}${r?.up && !l.spin ? ` (속도 ${r.vel.toFixed(1)} · 내 기준 ${r.at.toFixed(1)})` : ''}`;
   }, 150);
 }
