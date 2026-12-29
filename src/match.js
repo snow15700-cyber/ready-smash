@@ -100,7 +100,7 @@ export const SERVE_CD = 3;
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
 // fx: 친 사람의 스매시 연출 id (멈춤 시간 구간이 연출마다 조금 다름, SMASH_PAUSE)
 export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null, spin = 0, spinScale = 1, power = 0.5, feed = null }) {
-  const L = labOn(mode); // 🧪 김제빵 실험실 규칙 (spinLab.js). power = 스윙 길이(0~1), feed = 김제빵이 보낼 공 고정
+  const L = labOn(mode); // 🧪 김제빵 실험실 규칙 (spinLab.js). power = 0 느리게 · 1 빠르게 휘두름, feed = 김제빵이 보낼 공 고정
   const from = ballPos(segs, t);
   const d = dir > 0.3 ? 1 : dir < -0.3 ? -1 : 0;
   const sp = (SPIN_CFG.spin && grade !== 'block' && !(L && grade === 'bad')) ? cleanSpin(spin) : 0; // 🧪 BAD면 안 휘는 약한 공
@@ -148,7 +148,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     ...(outAx ? { ax: outAx } : null),
     ...(serveAx ? { serveAx } : null),
   });
-  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, L ? LAB_MAX_X : undefined), ...(L ? { lab: true } : null) };
+  return { from, v, sv, sg, ax: outAx, serveAx, spin: kind === 'spin' ? sp : 0, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side, L ? LAB_MAX_X : undefined), ...(L ? { lab: true, hard: !serve && power === 1 && kind !== 'spin' && kind !== 'smash' && kind !== 'chance' && (grade === 'perfect' || grade === 'good') } : null) };
 }
 
 // AI(탁구왕 김제빵): 연습 상대라서 절대 실수하지 않는다 (헛스윙·아웃 없음, 스매시도 다 받아냄)
@@ -316,7 +316,7 @@ export class Match {
         if (feed === 'spin' && !cleanSpin(spin)) spin = dir || (Math.random() < 0.5 ? -1 : 1);
         else if (feed && feed !== 'spin') spin = 0;
         spinScale = 1;
-        power = Math.random();
+        power = Math.random() < 0.5 ? 0 : 1;
       }
       if (cleanSpin(spin)) dir = spin = Math.sign(dir || spin);
     }
@@ -334,7 +334,7 @@ export class Match {
     this.expect = shot.next ? { ...shot.next, slot: nextSlot, whiffed: false } : null;
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
     if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming, this.rally, this.mode);
-    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, ...(shot.ax ? { ax: shot.ax } : null), ...(shot.serveAx ? { serveAx: shot.serveAx } : null), ...(shot.spin ? { spin: shot.spin } : null), fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(shot.lab ? { lab: true } : null), ...(auto ? { auto: true } : null) });
+    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, ...(shot.ax ? { ax: shot.ax } : null), ...(shot.serveAx ? { serveAx: shot.serveAx } : null), ...(shot.spin ? { spin: shot.spin } : null), fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(shot.lab ? { lab: true } : null), ...(shot.hard ? { hard: true } : null), ...(auto ? { auto: true } : null) });
     if (!shot.next) {
       // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
       const land = shot.kind === 'out' ? shot.segs.find((g, i) => i > 0 && g.ev !== 'net') : null;
