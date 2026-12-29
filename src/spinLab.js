@@ -144,7 +144,7 @@ export function readFive(all, t, height, touch = false) {
   if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
   const side = Math.sign(dx);
   const vel = touch ? (strokeSpeed(st.filter((q) => q.t >= t - TOUCH.win)) / TOUCH.px) * TOUCH.k : strokeSpeed(st) / height;
-  const power = vel >= mySpeed(touch).at ? 1 : 0;
+  const at = mySpeed(touch).at, power = vel >= at ? 1 : 0; // at = 이번에 견준 기준(화면 표시용)
   const L = Math.hypot(dx, dy), isSpin = ang >= lab.spinAng, to = isSpin && lab.flip ? -side : side;
-  return { dir: ang >= 17 ? to : 0, up: true, spin: isSpin ? to : 0, power, vel, touch, mx: dx / L, my: -dy / L };
+  return { dir: ang >= 17 ? to : 0, up: true, spin: isSpin ? to : 0, power, vel, at, touch, mx: dx / L, my: -dy / L };
 }
