@@ -23,8 +23,11 @@
 #spinlab .sl-foot button { flex: 1; min-height: 34px; }
 #spinlab .sl-foot .main { background: var(--qh-c, #efe0c2); color: var(--qw-ink, #3a2c3f); box-shadow: none; }
 
-/* 판정 글자: 상대 얼굴 위쪽에 한 단어 + 작은 타이밍 안내 */
+/* (!important = 조용한 화면 판정 글자 크기 quietMatch.css를 이김) 판정 글자: 상대 얼굴 위쪽에 한 단어 + 작은 타이밍 안내 */
 #judge.lab { top: 11%; text-align: center; line-height: 1.1; }
-#judge.lab:is(.perfect, .good, .bad, .block) { font-size: 60px; }
-#judge.lab small { display: block; margin-top: 4px; font-size: 24px; font-weight: 600; letter-spacing: 0; color: #f7efdf; text-shadow: 0 1px 3px #120e20, 0 0 10px #120e20; }
-@media (max-width: 900px), (max-height: 500px) { #judge.lab:is(.perfect, .good, .bad, .block) { font-size: 40px; } #judge.lab small { font-size: 17px; } }
+#scoreboard:not(:empty) ~ #judge.lab { top: max(22%, 170px); } /* 1대1: 점수판 바로 아래, 상대 머리 위 */
+#judge.lab:is(.perfect, .good, .bad, .block) { font-size: 60px !important; }
+#judge.lab.soft:is(.perfect, .good) { font-size: 44px !important; }
+#judge.lab.hard:is(.perfect, .good) { font-size: 76px !important; }
+#judge.lab small { display: block; margin-top: 4px; font-size: 18px; font-weight: 600; letter-spacing: 0; color: #f7efdf; text-shadow: 0 1px 3px #120e20, 0 0 10px #120e20; }
+@media (max-width: 900px), (max-height: 500px) { #judge.lab:is(.perfect, .good, .bad, .block) { font-size: 40px !important; } #judge.lab small { font-size: 14px !important; } #judge.lab.soft:is(.perfect, .good) { font-size: 32px !important; } #judge.lab.hard:is(.perfect, .good) { font-size: 52px !important; } }
