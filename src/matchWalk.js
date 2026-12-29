@@ -1,4 +1,4 @@
-// 🧪 김제빵 실험실의 발걸음 (docs/dev/gameplay-spin.md 5장, 보기만 — 칠 자리·판정·타이밍 원은 그대로)
+// 경기 중 발걸음과 내 카메라 자리 (docs/dev/gameplay-spin.md, 보기만 — 칠 자리·판정·타이밍 원은 그대로)
 // 직선 = 칠 때 딱 맞춰 도착 · 스핀 = 처음엔 안 휠 줄 알고 가다가 휘는 쪽으로 따라가서 조금 먼저 도착 · 찬스볼 = 조금 먼저. 스매시는 원래대로(최대한 빨리)
 const LEAD = { line: 0.06, slow: 0.25 }; // 치기 몇 초 전에 도착하나
 const TURN = 0.32;                       // 스핀: 길의 이만큼에서 속은 걸 알고 방향을 바꿈
@@ -22,7 +22,7 @@ export function walkX(c, ex, kind, segs, now, x, tx, off) {
 
 // 카메라가 따라갈 내 자리: 스핀을 받을 땐 캐릭터(속았다가 달려감)를 그대로 따라가지 않고, 되돌아가는 일 없이 조금만 부드럽게 옮긴다 (어지러움 줄이기)
 const CAM_SPIN = 0.35; // 스핀 자리의 이만큼만 (카메라는 공도 따로 35% 따라가서, 합치면 칠 자리의 약 60%. 전엔 110%)
-export function labCamX(g, me, dt, now) {
+export function followX(g, me, dt, now) {
   const x = g.charX[me][g.mySlot], c = g.charOf(me, g.mySlot), w = c.walk;
   if (g.camX == null) g.camX = x;
   if (w?.fake != null && w.ex.side === me) {

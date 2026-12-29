@@ -49,7 +49,7 @@ html.quiet-hud:not(#q) {
 
   /* ── 판정: 꽉 찬 등급 색 + 단단한 그림자 (빛 번짐 없음) ── */
   #judge { filter: none; background: none; -webkit-text-fill-color: currentColor; color: var(--j); font-weight: 800; letter-spacing: -.01em; text-shadow: 0 3px 0 #1b1220e6, 0 0 18px #120e2080; --j: #f7efdf; }
-  #judge.fast { --j: #7be3ff; font-size: 72px; } #judge.perfect { --j: #a9e08f; font-size: 70px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
+  #judge.perfect { --j: #a9e08f; font-size: 70px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
 
   /* ── 내 차례·자동 서브 ── */
   #turn { font: 700 54px/1.2 var(--qw-serif); color: var(--qh-gold); -webkit-text-stroke: 0; filter: none; text-shadow: 0 3px 0 #1b1220d9, 0 0 18px #120e2099; }

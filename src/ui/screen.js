@@ -60,7 +60,6 @@ export function stopGame(keepCrowd = false) {
   clearMatchChat(); // 💬 경기 중 말풍선 정리
   if (!keepCrowd) crowdLeave();
   if (game) game.destroy();
-  document.getElementById('spinlab')?.remove(); // 🧪 김제빵 조절판
   world.crowd.setFirstPerson(false); // 관전 1인칭에서 숨긴 내 캐릭터 되돌리기
   setGame(null);
   setMatch(null);

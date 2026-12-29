@@ -22,7 +22,7 @@ html.quiet-m:not(#q) {
   /* ── 안내 글·판정 (등급 색은 PC와 같음) ── */
   #hint { bottom: calc(26px * var(--m)); width: max-content; max-width: 88vw; box-sizing: border-box; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; color: var(--qh-c); font: 600 calc(var(--tx) + 2px)/1.4 var(--font-ui); text-shadow: var(--qh-sh); text-align: center; white-space: normal; text-wrap: balance; word-break: keep-all; }
   #judge { top: 27.5%; filter: none; background: none; -webkit-text-fill-color: currentColor; color: var(--j); font-family: var(--font-ui); font-size: 46px; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 3px 0 #1b1220e6, 0 0 18px #120e2080; --j: #f7efdf; }
-  #judge.fast { --j: #7be3ff; font-size: 54px; } #judge.perfect { --j: #a9e08f; font-size: 52px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
+  #judge.perfect { --j: #a9e08f; font-size: 52px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
   body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 128px); }
 
   /* ── 관전: 위 = 두 사람과 점수(이름을 누르면 응원), 아래 줄 위 = 앉아서 보기·응원 ── */
@@ -47,7 +47,7 @@ html.quiet-m:not(#q) {
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) {
   html.quiet-m:not(#q) {
     #stats { left: auto; right: calc(var(--edge) * 2 + 30px); top: 6px; align-items: flex-end; } .st-rally, .st-rally:is(.hot, .lv1, .lv2, .lv3) { flex-direction: row; align-items: baseline; gap: 8px; } .st-rally b { font-size: 38px; } .st-sub { justify-content: flex-end; max-width: 210px; }
-    #judge { font-size: 38px; top: 26%; } #judge.perfect { font-size: 42px; } #judge.fast { font-size: 44px; }
+    #judge { font-size: 38px; top: 26%; } #judge.perfect { font-size: 42px; } 
     body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 12px); max-width: 44vw; }
     .wb-row { left: auto; right: calc(var(--sa-r) + 6px); bottom: calc(var(--sa-b) + 4px); width: calc((100% - var(--sa-l) - var(--sa-r)) * .56); margin: 0; } #lobby #pz-bub .wb-row button { font-size: 21px; }
     body.pz-bubble:not(.tt-watch) #qhm .qh-act { right: auto; width: calc((100% - var(--sa-l) - var(--sa-r)) * .4); } /* 왼쪽 = 늘 있는 것, 오른쪽 = 응원 */
