@@ -407,3 +407,9 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 @keyframes cxPuff { 0% { transform: translate(calc(var(--x) * .2vw), calc(var(--y) * .2vh)) scale(.25); opacity: 0; } 45% { opacity: .5; } 100% { transform: translate(calc(var(--x) * 1.9vw), calc(var(--y) * 1.9vh)) scale(1.9); opacity: 0; } }
 /* 🛋️ 마을 가구점 안 (village.md 30장): 마을 놀이 단추는 숨김 */
 .home-cover.in-store :is(.hm-fight, .hm-dance, .hm-car, .hm-snow) { display: none !important; }
+/* 👕 서랍장·옷걸이에서 연 옷장 (plazaHome.js openCloset): 광장과 같은 창을 집 화면 위에 · 왼쪽은 집이 그대로 보이고 끌어서 둘러봄 */
+body.home-dress #dress { z-index: 40; pointer-events: none; background: none; backdrop-filter: none; }
+html:not(.quiet-m) body.home-dress #btn-dress-back { font-size: 0 !important; gap: 0; } html:not(.quiet-m) body.home-dress #btn-dress-back::after { content: '집으로'; font-size: 15px; }
+body.home-dress #dress > * { pointer-events: auto; }
+body.home-dress #dress .dress-panel > .seg, body.home-dress #dress .group-tabs { display: none !important; }
+body.home-dress .home-cover > :not(.hm-cv):not(.hm-knocks) { visibility: hidden; }

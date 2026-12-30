@@ -159,7 +159,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   $('gacha-result').innerHTML = '';
   setMsg('');
   // 🎁 지난번 뽑기 연출을 끝까지 못 봤으면(오류·새로고침) 그 결과를 뽑기 탭에 다시 보여 준다 (gachaUnseen.js)
-  const unseen = peekUnseen();
+  const unseen = HOME() ? null : peekUnseen();
   if (unseen) { dressTab = 'gacha'; if (POOLS[unseen.pool]) shopTab = unseen.pool; }
   show('dress');
   renderDress();
@@ -246,12 +246,13 @@ const GEAR_SEP = ['가지고 있어요', '지금 살 수 있어요', '아직 잠
 const gearLocked = (it) => !!it.gear && !owns(it.id) && !gearState(it.gear, myGear()).open;
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
+const HOME = () => document.body.classList.contains('home-dress'); // 👕 내 집 서랍장에서 연 옷장 (plazaHome.js openCloset): 캐릭터 옷만
 const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
 function renderChips() {
   const cats = catsOf(closetGroup);
   if (QUIET_M) { // 📱 큰 탭 없이 한 줄로 (밀어 보기). 묶음 사이엔 얇은 금
     const old = $('cat-chips').querySelector('.chip-row')?.scrollLeft || 0;
-    $('cat-chips').innerHTML = '<div class="chip-row">' + Object.keys(GROUPS).map((g) => { const has = catsOf(g); return GROUPS[g].cats.filter((c) => c === closetCat || has.includes(c)).map((c) =>
+    $('cat-chips').innerHTML = '<div class="chip-row">' + (HOME() ? ['char'] : Object.keys(GROUPS)).map((g) => { const has = catsOf(g); return GROUPS[g].cats.filter((c) => c === closetCat || has.includes(c)).map((c) =>
       `<button class="${c === closetCat ? 'on' : ''}" data-cat="${c}">${CATS[c].name}</button>`).join(''); }).join('<i class="chip-gap"></i>') + '</div>';
     const row = $('cat-chips').querySelector('.chip-row'), on = row.querySelector('.on');
     row.scrollLeft = old;

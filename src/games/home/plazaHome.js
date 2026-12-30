@@ -25,6 +25,7 @@ import { warmScenes } from './homeWarm.js';
 import { clubSong, toggleClubSong } from '../village/clubSwitch.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
 import { cleanUse } from './furnUse.js';
+import { cleanPlay } from './furnPlay.js';
 import { cleanLight, cleanLights } from './homeLight.js';
 import { createWalkSender, cleanWalkMsg, HOME_SPEED } from './homeWalk.js';
 import { playUI, playMeow } from '../../audio.js';
@@ -444,7 +445,7 @@ let pinNear = () => {}; // 🌙 안내를 문·물건 옆에 (ui/nearPin.js)
 function setNear(k) {
   nearK = k; if (k === 'sh:furn') view?.prepStore(); // 🛋️ 문 앞에 서면 가게 안을 미리 준비
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('lt:') ? { text: view?.light().text(), go: () => view?.light().act() } : k?.startsWith('us:') ? { text: k.startsWith('us:up') ? '일어나기' : k.startsWith('us:lie') ? '눕기' : '앉기', go: () => view?.furn().act() } : k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('lt:') ? { text: view?.light().text(), go: () => view?.light().act() } : k?.startsWith('pl:') ? { text: view?.play().text(), go: () => view?.play().act() } : k?.startsWith('us:') ? { text: k.startsWith('us:up') ? '일어나기' : k.startsWith('us:lie') ? '눕기' : '앉기', go: () => view?.furn().act() } : k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${noIcon(D ? D.text : NEAR_TXT[k])}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
   const lt = cover.querySelector('.hm-lt'), lie = !!k?.startsWith('us:up:lie'); lt.classList.toggle('on', lie); if (lie) lt.innerHTML = `방 불 ${k.endsWith('1') ? '끄기' : '켜기'}${TOUCH() ? '' : ' <kbd>F</kbd>'}`; // 💡 침대에서
@@ -485,6 +486,7 @@ function useNear(k = nearK) {
   else if (k === 'park') view?.car()?.park();
   else if (k === 'tt') shelter.info()?.go?.();
   else if (k?.startsWith('lt:')) view?.light().act(); // 💡 스위치·스탠드·벽난로
+  else if (k?.startsWith('pl:')) view?.play().act(); // 🧸 머그잔·스노볼·옷장
   else if (k?.startsWith('us:')) view?.furn().act(); // 🪑 앉기·눕기·일어나기 (furniture-use.md)
   else if (k?.startsWith('np:')) view?.npc()?.talk(k.slice(3)); // 🧭 숨은 단골 (npc.md)
   else if (k?.startsWith('tp:')) openBook(k.slice(3), outNow); // 📖 길잡이 책 (tips.md)
@@ -770,7 +772,7 @@ async function swapDoor(way) {
 const sendAway = () => link?.send({ k: 'away' });
 addEventListener('keydown', (e) => {
   if ((e.code === 'KeyE' || e.code === 'Space') && view?.sled()?.on && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) { e.preventDefault(); if (!e.repeat) view.sled().act(); return; } // 🛷 밀기
-  if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !nearK || !inHome || moving || shooting()) return;
+  if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dressT || !nearK || !inHome || moving || shooting()) return;
   if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable || view?.deco.editing) return;
   useNear();
 });
@@ -805,6 +807,31 @@ function setHelp(editing = false) {
     : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요 · 🚗 주차장의 차도 타 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요 · 🚗 주차장의 차도 타 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : `끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 ${mode === 'model' ? '부동산으로' : '마을로'}`);
+}
+
+// 👕 서랍장·옷걸이 = 내 옷장 (furniture-use.md 4단계): 광장과 같은 창을 집 위에. 캐릭터 옷만 (탁구·낚시·뽑기·칭호는 광장에서)
+let dressT = 0;
+async function openCloset() {
+  if (dressT || mode !== 'own' || !inHome || moving || shooting() || view?.deco.editing) return;
+  const v = view, D = document.body.classList; let S, G, M, was = '', emoAt = 0;
+  dressT = -1; D.add('home-dress');
+  try { [S, G, M] = await Promise.all([import('../../ui/screen.js'), import('../../ui/state.js'), import('../../ui/dress.js')]); } catch { dressT = 0; D.remove('home-dress'); hud.toast('옷장을 열지 못했어요', 1600); return; }
+  if (view !== v || !inHome || moving) { dressT = 0; D.remove('home-dress'); return; }
+  M.openDress('closet', 'body'); v.dress(true);
+  const esc1 = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); S.closeWindow(); } };
+  addEventListener('keydown', esc1, true);
+  const wear = (look) => { const k = JSON.stringify(look); if (k !== was) { was = k; v.wear(look); } };
+  const end = () => {
+    clearInterval(dressT); dressT = 0; removeEventListener('keydown', esc1, true); D.remove('home-dress'); if (view !== v) return;
+    const look = withCarry(myEquip()); wear(look); v.dress(false); v.inset(0, 0); link?.relook(look);
+  };
+  dressT = setInterval(() => {
+    if (view !== v || !inHome || moving) { if (S.curScreen === 'dress') S.closeWindow(); end(); return; }
+    if (S.curScreen !== 'dress') { end(); return; }
+    const r = document.querySelector('#dress .dress-panel').getBoundingClientRect(), low = r.width > innerWidth * 0.8; v.inset(low ? 0 : innerWidth - r.left, low ? innerHeight - r.top : 0); // 창을 피해 내가 가운데
+    const p = G.preview; wear(withCarry(p?.look || myEquip()));
+    if (p?.emote && p.emote.at !== emoAt) { emoAt = p.emote.at; v.emote('me', p.emote.id, true); }
+  }, 90);
 }
 
 // 집에서 놓인 가구를 누름 (꾸미기 아닐 때) → true면 걷지 않음
@@ -1144,7 +1171,7 @@ const sendPos = () => {
 function tellHere() {
   if (view?.isAway()) { sendAway(); return; }
   walker?.reset(); sendPos();
-  const q = view?.furn().wire(); if (q?.f) link?.send({ k: 'use', ...q });
+  const q = view?.furn().wire(), c = view?.play().wire(); if (q?.f) link?.send({ k: 'use', ...q }); if (c) link?.send({ k: 'mug', ...c });
 }
 // 💡 집 불은 주인 화면이 기준: 손님이 켜고 끈 것도 주인이 모아 모두에게 전부 다시 알림 (잇달아 바뀌면 한 번에)
 let ltT = 0;
@@ -1333,6 +1360,7 @@ function onHomeMsg(m) {
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
   if (m.k === 'use') { const a = cleanUse(m); if (a) view?.useOther(p.id, a); return; } // 🪑 앉음·일어남
   if (m.k === 'lt') { const a = mode === 'own' && cleanLight(m); if (a && view) { view.light().put(...a); sendLights(); } return; } // 💡 손님이 불을 켜고 끔 (주인만 받아 모두에게)
+  if (m.k === 'mug' || m.k === 'snow') { const a = cleanPlay(m); if (a) view?.playOther(p.id, a); return; } // 🧸 잔을 듦·스노볼
   if (m.k === 'cpet') { // 🐱 누가 우리 집 고양이를 쓰다듬음 (연출만 · 주인에게 알림)
     const now = performance.now(), id = m.c;
     if (!isHomeCat(id) || now - (petGot.get(p.id) ?? -9e9) < 2500) return;
@@ -1706,7 +1734,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
     view = createHomeView(cv, { plan, land, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : m === 'visit' ? vis.lights : null,
-      onLights: (s, i, v) => { if (m === 'own') { keepLights(plan.id, s); sendLights(); } else if (m === 'visit') link?.send({ k: 'lt', i, v }); }, onSeat: (q) => { if (people.length) link?.send({ k: 'use', ...q }); }, // 💡🪑 같은 집 친구에게
+      onLights: (s, i, v) => { if (m === 'own') { keepLights(plan.id, s); sendLights(); } else if (m === 'visit') link?.send({ k: 'lt', i, v }); }, onSeat: (q) => { if (people.length) link?.send({ k: 'use', ...q }); }, onPlay: (k, q) => { if (people.length) link?.send({ k, ...q }); }, onDress: m === 'own' ? openCloset : null, // 💡🪑🧸 같은 집 친구에게
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../../arena-kit.js';
 import { rbox, toon, glassMat } from './homeBuild.js';
+import { makeTvScreen } from './furnTv.js';
 import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 
 const K = { coral: 0xe9806e, coralDark: 0xcf6656, pillow: 0xf3e4c4, teal: 0x8ec9cf, tvBlue: 0x6fa6b8, stone: 0xb9b4ad, stone2: 0xa29d97, stone3: 0xcac5bd, knit: 0xd9645a, fur: 0xf7f3ea, log: 0x9a6a42, logEnd: 0xe8c99a, netTeal: 0x3f9a8f, board: 0x4f7fbf };
@@ -91,9 +92,10 @@ export const NEW_BUILD = {
     legs(g, w, [-0.26, 0.26], [-0.26, 0.26], 0.38, 0.035, 0.12);
     cyl(g, 0.44, 0.44, 0.06, w, 0, 0.41, 0, 32);
     rbox(g, 0.13, 0.012, 0.13, toon(C.ball), 0.16, 0.446, 0.08, 0.004);
-    lathe(g, [[0.001, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.042, 0.09], [0.04, 0.02], [0.001, 0.02]], toon(C.cream), 0.16, 0.452, 0.08, 16);
-    cyl(g, 0.04, 0.04, 0.005, toon(0x6b4226), 0.16, 0.53, 0.08, 14);
-    const h = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12, Math.PI), toon(C.cream)); h.position.set(0.21, 0.5, 0.08); h.rotation.z = -Math.PI / 2; g.add(h);
+    const mug = new THREE.Group(); g.add(mug); g.userData.mug = mug; // 누가 들고 마시는 동안 숨김 (furnPlay.js)
+    lathe(mug, [[0.001, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.042, 0.09], [0.04, 0.02], [0.001, 0.02]], toon(C.cream), 0.16, 0.452, 0.08, 16);
+    cyl(mug, 0.04, 0.04, 0.005, toon(0x6b4226), 0.16, 0.53, 0.08, 14);
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12, Math.PI), toon(C.cream)); h.position.set(0.21, 0.5, 0.08); h.rotation.z = -Math.PI / 2; mug.add(h);
   },
   // 📚 책장 (1.0 × 0.5, 높이 1.6) — 3칸 · 알록달록 책(세운 것·눕힌 것)
   // 📚 도감 책장 (6-2, 12/18 사용자: 책장을 도감 책장으로) — 3칸 나무 책장 · 낚시 도감을 채운 만큼 책이 아래 칸부터 꽂힘(물고기 띠)
@@ -173,6 +175,7 @@ export const NEW_BUILD = {
     const tv = new THREE.Group(); tv.position.set(0, 0.47, 0.02); g.add(tv);
     rbox(tv, 0.56, 0.42, 0.36, toon(K.tvBlue), 0, 0.23, 0, 0.09);
     rbox(tv, 0.36, 0.3, 0.04, toon(0x4c5459), -0.06, 0.24, 0.17, 0.06);
+    const scr = makeTvScreen(0.31, 0.25); scr.mesh.position.set(-0.06, 0.24, 0.1925); tv.add(scr.mesh); scr.light.position.set(-0.06, 0.3, 0.55); tv.add(scr.light); g.userData.lamp = (v) => { scr.lamp(v); gl.visible = v < 0.5; }; // 켜고 끄기 = homeLight.js (켜지면 유리 반사 조각은 숨김)
     const gl = rbox(tv, 0.12, 0.08, 0.01, new THREE.MeshBasicMaterial({ color: 0x7d878d }), -0.15, 0.32, 0.19, 0.03); gl.rotation.z = 0.4;
     for (const [y, col] of [[0.32, C.ball], [0.24, C.ball]]) ball(tv, 0.022, toon(col), 0.19, y, 0.18, 8);
     for (let i = 0; i < 3; i++) rbox(tv, 0.06, 0.008, 0.01, toon(0x4c7d8e), 0.19, 0.14 - i * 0.022, 0.18, 0.003);
@@ -381,13 +384,13 @@ export const NEW_BUILD = {
     }
     const top = y + 0.025;
     // 스노볼
-    const sx = -0.22;
-    lathe(g, [[0.001, 0], [0.075, 0], [0.08, 0.02], [0.065, 0.05], [0.001, 0.05]], toon(0xb98450), sx, top, 0.12, 18);
-    cyl(g, 0.055, 0.055, 0.015, toon(0xffffff), sx, top + 0.055, 0.12, 14);
-    const tr = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 7), toon(0x3f8a55)); tr.position.set(sx, top + 0.1, 0.12); g.add(tr);
-    const gb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), glassMat()); gb.position.set(sx, top + 0.11, 0.12); g.add(gb);
+    const sx = -0.22, globe = new THREE.Group(); g.add(globe);
+    lathe(globe, [[0.001, 0], [0.075, 0], [0.08, 0.02], [0.065, 0.05], [0.001, 0.05]], toon(0xb98450), sx, top, 0.12, 18);
+    cyl(globe, 0.055, 0.055, 0.015, toon(0xffffff), sx, top + 0.055, 0.12, 14);
+    const tr = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 7), toon(0x3f8a55)); tr.position.set(sx, top + 0.1, 0.12); globe.add(tr);
+    const gb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), glassMat()); gb.position.set(sx, top + 0.11, 0.12); globe.add(gb);
     const snow = []; const r = seeded(7);
-    for (let i = 0; i < 10; i++) { const s = ball(g, 0.006, new THREE.MeshBasicMaterial({ color: 0xffffff }), sx, top + 0.11, 0.12, 5); s.userData.ns = true; snow.push([s, r() * 6, r() * 0.05, r() * 6]); }
+    for (let i = 0; i < 10; i++) { const s = ball(globe, 0.006, new THREE.MeshBasicMaterial({ color: 0xffffff }), sx, top + 0.11, 0.12, 5); s.userData.ns = true; snow.push([s, r() * 6, r() * 0.05, r() * 6]); }
     // 머그잔 (줄무늬)
     const mx = 0.04;
     lathe(g, [[0.001, 0], [0.05, 0], [0.052, 0.1], [0.045, 0.1], [0.044, 0.01], [0.001, 0.01]], toon(0x86b6d4), mx, top, 0.13, 18);
@@ -398,7 +401,17 @@ export const NEW_BUILD = {
     const px = 0.2, pm = toon(0x8a5a36);
     for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.035 - i * 0.007, 0.03, 7), pm); c.position.set(px, top + 0.035 + i * 0.016, 0.14); c.rotation.x = Math.PI; g.add(c); }
     for (const a of [-0.6, -0.2, 0.3]) { const n = cyl(g, 0.004, 0.004, 0.08, toon(0x4f8a42), px - 0.06, top + 0.01, 0.15, 4); n.rotation.set(Math.PI / 2, 0, a); }
-    g.userData.tick = (t) => { for (const [s, a, rad, b] of snow) { const yy = ((t * 0.08 + a) % 1); s.position.set(sx + Math.sin(t + b) * (0.02 + rad), top + 0.17 - yy * 0.1, 0.12 + Math.cos(t * 0.7 + b) * 0.03); } };
+    // ❄️ 흔들면(furnPlay.js) 스노볼이 달그락, 안의 눈이 휘몰아치고 둘레로도 눈이 확 날림
+    const fly = []; for (let i = 0; i < 26; i++) { const s = ball(g, 0.007 + (i % 3) * 0.003, snow[0][0].material, sx, top + 0.11, 0.12, 5); s.userData.ns = true; s.visible = false; fly.push([s, r() * Math.PI * 2, 0.12 + r() * 0.4, 0.15 + r() * 0.3, 0.6 + r() * 0.8]); }
+    let last = -9, t0 = -99, busy = false;
+    g.userData.shake = () => { const n = performance.now() / 1000; if (n - last < 1) return false; last = n; t0 = null; return true; };
+    g.userData.tick = (t) => {
+      t0 ??= t; const e = t - t0, w = Math.exp(-e * 0.6), sp = 9 * (1 - w); // w = 휘몰아치는 정도 1 → 0
+      globe.position.x = Math.sin(e * 38) * 0.008 * Math.exp(-e * 4);
+      for (const [s, a, rad, b] of snow) { const yy = (t * 0.08 + a + 2.4 * (1 - w)) % 1, R = 0.02 + rad + 0.02 * w; s.position.set(sx + Math.sin(t + b + sp) * R, top + 0.17 - yy * 0.1, 0.12 + Math.cos(t * 0.7 + b + sp) * (0.03 + 0.02 * w)); }
+      if (e > 3 && !busy) return; busy = e <= 3;
+      for (const [s, a, rad, up, dn] of fly) { const q = 1 - Math.exp(-e * 3), k = Math.min(1, Math.max(0, (3 - e) / 0.8)); s.visible = busy; s.scale.setScalar(Math.max(0.01, k)); s.position.set(sx + Math.cos(a) * rad * q + Math.sin(e * 3 + a) * 0.03 * q, top + 0.15 + up * q - e * e * 0.12 * dn, 0.14 + Math.abs(Math.sin(a)) * rad * q); }
+    };
   },
 };
 

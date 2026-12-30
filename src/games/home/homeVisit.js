@@ -1,7 +1,7 @@
 // 🚪 친구 놀러 오기 (docs/dev/home.md 5단계 5-1) — 집 채널(net.js joinHome) 한 개를 주인·손님이 같이 씀.
 //  · 집 코드 = 주인이 집에 들어갈 때마다 새로 만든 무작위 6자 → 광장 상태 칸 'hc'로 알림(👥 목록 [🚪 놀러 가기])
 //  · 명단(presence, 들어올 때 한 번) = { id(광장 id), nick, look, title, g(손님), own(주인 1), at }
-//  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'w'·'p'(걷기: 갈 길·선 자리, homeWalk.js) · 'use'(가구에 앉음·일어남) · 'lt'(손님이 불 켜고 끔)·'lts'(주인: 집 불 전부) · 'emo'(감정표현) · 'bye'(주인 나감)
+//  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'w'·'p'(걷기: 갈 길·선 자리, homeWalk.js) · 'use'(가구에 앉음·일어남) · 'lt'(손님이 불 켜고 끔)·'lts'(주인: 집 불 전부) · 'mug'(잔을 듦·내려놓음)·'snow'(스노볼 흔듦) · 'emo'(감정표현) · 'bye'(주인 나감)
 //  · 받은 것은 믿지 않고 모양·길이를 확인 (보기만 다름 — 서버 기록은 안 바뀜). 집 모습은 주인 화면이 보낸 것 (서버를 안 거침: 주인이 있을 때만이라)
 import { cleanLook } from '../carup/lookCode.js';
 import { joinHome } from '../../net.js';
@@ -88,12 +88,14 @@ export function openHomeLink(code, me, { onPeople, onMsg }, join = (a, b) => joi
     onPeople(list.filter((p) => p.id !== me.id));
   }, (m) => { if (m && typeof m === 'object' && okId(m.id) && m.id !== me.id) onMsg(m); });
   const at = Date.now();
-  link.track({ id: me.id, nick: me.nick, look: me.look, title: me.title, g: me.g ? 1 : 0, own: me.own ? 1 : 0, at });
+  const track = () => link.track({ id: me.id, nick: me.nick, look: me.look, title: me.title, g: me.g ? 1 : 0, own: me.own ? 1 : 0, at });
+  let sent = JSON.stringify(me.look); track();
   return {
     at,
     // 명단 전체 (나 포함) — 먼저 들어온 순서
     all: () => [...list].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
     send: (m) => link.send({ ...m, id: me.id }),
+    relook(look) { const k = JSON.stringify(look); if (k !== sent) { sent = k; me.look = JSON.parse(k); track(); } }, // 👕 집에서 옷을 갈아입음
     leave() { link.leave(); },
   };
 }

@@ -38,9 +38,20 @@ if (SEASON_WINTER) {
   for (const f of FOODS) if (XMAS_FOOD[f.id]) Object.assign(f, XMAS_FOOD[f.id]);
 }
 export const FOOD = Object.fromEntries(FOODS.map((f) => [f.id, f]));
+const COL = { mug: '#f7ecd6' };
 export const TRUCK_MENU = ['coffee', 'ade', 'bungeo', 'hotdog'];
 
 const BUILD = {
+  // ☕ 내 집 둥근 탁자의 머그잔 (home/furnPlay.js) — 크림색 잔 + 코코아 + 김
+  mug(g, a) {
+    const cream = lam(0xf7ecd6);
+    add(g, lathe([[0.001, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.042, 0.09], [0.04, 0.02], [0.001, 0.02]]), cream);
+    add(g, new THREE.CylinderGeometry(0.041, 0.041, 0.005, 16), lam(0x6b4226), 0, 0.078, 0);
+    const ear = add(g, new THREE.TorusGeometry(0.025, 0.008, 6, 12, Math.PI), cream, -0.05, 0.047, 0); ear.rotation.z = Math.PI / 2;
+    const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }), puffs = [0, 1].map(() => add(g, new THREE.SphereGeometry(0.012, 8, 6), m.clone()));
+    a.push((t) => puffs.forEach((p, i) => { const k = (t * 0.5 + i / 2) % 1; p.position.set(Math.sin(k * 6 + i) * 0.012, 0.1 + k * 0.11, 0); p.scale.setScalar(0.6 + k * 1.2); p.material.opacity = 0.5 * Math.sin(k * Math.PI); }));
+    g.userData.cup = true;
+  },
   // ☕ 종이컵 + 갈색 홀더 + 흰 뚜껑 + 김 3줄기
   coffee(g, a) {
     const cup = lam(0xfaf7f0), kraft = lam(0xb07a45), lid = lam(0xf2efe8);
@@ -264,7 +275,8 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
   const icon = st.icon ? iconSprite(id) : null;
   if (icon) { icon.position.set(0, 1.62, 0); char.body.add(icon); }
   const rest = new THREE.Vector3(st.x, st.y, st.z), p = new THREE.Vector3();
-  const crumbs = [0, 1, 2, 3].map(() => add(char.body, new THREE.IcosahedronGeometry(0.008, 0), lam(FOOD[id].col)));
+  const cup = !!food.userData.cup; // 잔 = 줄어들지 않고 부스러기도 없음
+  const crumbs = [0, 1, 2, 3].map(() => add(char.body, new THREE.IcosahedronGeometry(0.008, 0), lam(FOOD[id]?.col || COL[id])));
   crumbs.forEach((c) => (c.visible = false));
   const tick = (t) => {
     const age = t - t0, life = EAT.life;
@@ -274,13 +286,13 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
     if (age > life + 1.6) { root.visible = false; if (icon) icon.visible = false; return; }
     if (age > life) { // 다 먹음: 살짝 커졌다가 뿅
       const k = (age - life) / 0.35;
-      root.visible = k < 1; food.scale.setScalar(st.k * 0.6 * (k < 0.4 ? 1 + k : Math.max(0, 1.4 - (k - 0.4) * 2.3)));
+      root.visible = k < 1; food.scale.setScalar(st.k * (cup ? 1 : 0.6) * (k < 0.4 ? 1 + k : Math.max(0, 1.4 - (k - 0.4) * 2.3)));
       if (icon) icon.visible = k < 1;
       return;
     }
     root.visible = true;
     const bites = Math.floor(age / EAT.every), ph = age - bites * EAT.every; // 이번 한 입 진행(초)
-    const size = 1 - 0.07 * Math.min(bites, 5) - (ph > 0.55 && ph < EAT.bite ? 0.07 : 0) * (bites < 6 ? 1 : 0);
+    const size = cup ? 1 : 1 - 0.07 * Math.min(bites, 5) - (ph > 0.55 && ph < EAT.bite ? 0.07 : 0) * (bites < 6 ? 1 : 0);
     let m = 0, dip = 0, chew = 0;
     if (age >= 1 && ph < EAT.bite) { // 첫 1초는 받는 중
       if (ph < 0.22) dip = Math.sin((ph / 0.22) * Math.PI); // 준비: 살짝 아래로
@@ -295,7 +307,7 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
     food.scale.set(st.k * size / Math.sqrt(squash), st.k * size * squash, st.k * size / Math.sqrt(squash));
     api.nod = chew ? -Math.sin(chew * Math.PI) * 0.06 : 0; // 냠: 고개 까딱 (몸 기울기에 더함)
     crumbs.forEach((c, i) => {
-      c.visible = chew > 0.1;
+      c.visible = !cup && chew > 0.1;
       if (!c.visible) return;
       const k = chew;
       c.position.set(MOUTH.x + (i - 1.5) * 0.03 * k, MOUTH.y - 0.05 - k * k * 0.25, MOUTH.z - 0.03 - k * 0.04);
@@ -303,7 +315,7 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
     if (icon) { icon.visible = true; icon.userData.draw(1 - age / life); }
   };
   const drop = () => { if (hd?.holding === root) hd.release(); char.body.remove(root); if (icon) char.body.remove(icon); crumbs.forEach((c) => char.body.remove(c)); };
-  const api = { tick, drop, food, nod: 0 };
+  const api = { tick, drop, food, root, nod: 0 };
   return api;
 }
 

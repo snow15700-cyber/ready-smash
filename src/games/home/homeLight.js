@@ -1,4 +1,4 @@
-// 💡 집 불 켜고 끄기 (docs/dev/furniture-use.md 2단계): 방 전체 불(현관문 옆 스위치) · 스탠드 · 탁구공 등 · 벽난로
+// 💡 집 불 켜고 끄기 (docs/dev/furniture-use.md 2단계): 방 전체 불(현관문 옆 스위치) · 스탠드 · 탁구공 등 · 벽난로 · TV
 //  ⚠️ three.js는 켜진 불빛 '개수'가 바뀌면 재질을 다시 준비해 멈칫함 → 보이는 불빛 수(최대 3)는 그대로 두고 밝기만 바꿈.
 //     등이 4개 이상이면 켜진 것 중 나와 가까운 3개가 둘레를 비춤(스르르 넘어감), 나머지는 갓만 빛남.
 import * as THREE from 'three';
@@ -7,16 +7,16 @@ import { COL, WALL_T, rbox, toon } from './homeBuild.js';
 // 🌙 방 불을 끈 빛 (✅ 12/30 사용자 B '밤') — 시안(furnUseMock.js)과 같이 씀. lamp = 켜 둔 등 밝기 배수
 export const NIGHT = { name: '밤', sky: '#7676c0', ground: '#3a3358', hemi: 0.75, sun: '#7f95e0', sunI: 0.35, bg: '#2f2d50', lamp: 3 };
 // 켜고 끄는 가구: r = E 안내가 뜨는 거리(m) · y = 안내 높이
-const LAMPS = { lamp: { name: '스탠드', r: 0.85, y: 1.2 }, ballLamp: { name: '탁구공 등', r: 0.6, y: 1.6 }, fireplace: { name: '벽난로', r: 0.95, y: 0.75 } };
+const LAMPS = { lamp: { name: '스탠드', r: 0.85, y: 1.2 }, ballLamp: { name: '탁구공 등', r: 0.6, y: 1.6 }, fireplace: { name: '벽난로', r: 0.95, y: 0.75 }, tvStand: { name: 'TV', r: 0.95, y: 1.2, off: true } }; // off = 처음에 꺼져 있음 → 목록(o)에는 '켠 것'으로 적힘
 const MAX = 3, SW_Y = 1.2, SW_R = 0.8;
 const keyOf = (it) => `${it.f}:${Math.round(it.x * 4)}:${Math.round(it.z * 4)}`; // 가구를 옮기면 새 자리 = 켜진 채로
 
 // 받은 것 확인: 하나 'lt' { i, v } → [무엇, 켜짐] | 전부 'lts' { r, o } → { r, o } (아니면 null)
-const okKey = (q) => typeof q === 'string' && /^(lamp|ballLamp|fireplace):-?\d{1,2}:-?\d{1,2}$/.test(q);
+const okKey = (q) => typeof q === 'string' && /^(lamp|ballLamp|fireplace|tvStand):-?\d{1,2}:-?\d{1,2}$/.test(q);
 export const cleanLight = (m) => ((m?.i === 'room' || okKey(m?.i)) && (m.v === 0 || m.v === 1) ? [m.i, m.v === 1] : null);
 export const cleanLights = (m) => ((m?.r === 0 || m?.r === 1) && Array.isArray(m.o) ? { r: m.r, o: m.o.slice(0, 40).filter(okKey) } : null);
 
-/* o: { deco, hemi, sun, winLights(), door(문 자리|null), walls, scene, st, seen(a, b), state: { r: 방 불 1|0, o: [꺼 둔 가구] } | null, onChange(내가 정한 상태, 무엇, 켜짐) }
+/* o: { deco, hemi, sun, winLights(), door(문 자리|null), walls, scene, st, seen(a, b), state: { r: 방 불 1|0, o: [처음과 다른 가구 = 꺼 둔 등·켜 둔 TV] } | null, onChange(내가 정한 상태, 무엇, 켜짐) }
    같은 집 친구와: 지금 상태(room·offs)는 모두 같게, 기억하는 것(mine)은 이 화면에서 내가 켜고 끈 것만 */
 export function createHomeLight(o) {
   const { deco, hemi, sun, door } = o, C = (c) => new THREE.Color(c), N = { s: C(NIGHT.sky), g: C(NIGHT.ground), u: C(NIGHT.sun) };
@@ -24,8 +24,8 @@ export function createHomeLight(o) {
   let room = o.state?.r !== 0, k = room ? 0 : 1, held = null, B = null, boost = 1; // k = 어두운 정도 0~1 · held = 잠깐 정해 둔 k(접속 사진)
   let ver = -1, L = [], slots = [], at = null, scanT = 0; // L = 불빛마다 { m, it, v 켜짐 0~1 } · slots = 진짜로 비추는 자리 { c, w }
   const mine = { r: room ? 1 : 0, o: new Set(offs) };
-  const isOn = (it) => !offs.has(keyOf(it));
-  const put = (id, v) => { if (id === 'room') room = v; else { if (v) offs.delete(id); else offs.add(id); scanT = 0; } };
+  const base1 = (q) => !!LAMPS[q.split(':')[0]]?.off, isOn = (it) => { const q = keyOf(it); return offs.has(q) === base1(q); }; // offs = 처음과 다른 가구
+  const put = (id, v) => { if (id === 'room') room = v; else { if (v !== base1(id)) offs.delete(id); else offs.add(id); scanT = 0; } };
 
   // 🔘 현관문 옆 벽 스위치: 문 양옆 중 창·벽 액자와 안 겹치는 쪽
   const sw = new THREE.Group(); let nub = null, dot = null; sw.visible = false; o.scene.add(sw);
@@ -92,7 +92,7 @@ export function createHomeLight(o) {
   }
   function toggle(id) { // 'room' | 놓인 가구
     const q = id === 'room' ? id : keyOf(id), v = id === 'room' ? !room : !isOn(id); put(q, v);
-    if (q === 'room') mine.r = v ? 1 : 0; else if (v) mine.o.delete(q); else mine.o.add(q);
+    if (q === 'room') mine.r = v ? 1 : 0; else if (v !== base1(q)) mine.o.delete(q); else mine.o.add(q);
     o.onChange?.({ r: mine.r, o: [...mine.o] }, q, v ? 1 : 0);
   }
   const api = {

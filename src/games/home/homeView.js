@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { createUse } from './furnUse.js';
+import { createPlay } from './furnPlay.js';
 import { createHomeLight } from './homeLight.js';
 import { tickCarry } from '../../carry.js';
 import { camInvert } from '../../camPrefs.js';
@@ -405,7 +406,7 @@ export function createHomeView(canvas, o) {
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    furn.forget(id); stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
+    furn.forget(id); play.forget(id); stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -474,9 +475,12 @@ export function createHomeView(canvas, o) {
   let useDist = null; // [앉기 전 카메라 거리, 앉았을 때 거리]
   const furn = createUse({
     deco, kit, st, me, blob, myId: () => o.myId?.() || 'me', send: (m) => o.onSeat?.(m), onPal: (pts) => cats.shoo(pts, st), cross: segCross, rules: () => homeRules, walkTo: (x, z) => walkTo(x, z), onMsg: (t) => o.onMsg?.(t),
-    onOn(kind, pts) { if (kind === 'lie') stopEmote(meF); useDist = [cam.dist, Math.min(cam.dist, 4.8)]; if (!cam.fp) cam.dist = useDist[1]; else cam.yaw = furn.view().yaw; cats.shoo(pts, st); playUI('click'); },
+    onOn(kind, pts) { if (kind === 'lie') { stopEmote(meF); play.down(); } useDist = [cam.dist, Math.min(cam.dist, 4.8)]; if (!cam.fp) cam.dist = useDist[1]; else cam.yaw = furn.view().yaw; cats.shoo(pts, st); playUI('click'); },
     onOff() { stopEmote(meF); if (useDist && !cam.fp && cam.dist === useDist[1]) cam.dist = useDist[0]; useDist = null; },
   });
+  // 🧸 머그잔·스노볼·옷장 (furnPlay.js)
+  let dressing = null; // 👕 옷장을 연 동안 { 원래 카메라 }
+  const play = createPlay({ deco, st, me, seen: furn.seen, seated: () => !!furn.on, standUp: () => furn.stand(), walkTo: (x, z) => walkTo(x, z), dress: o.onDress || null, onMsg: (t) => o.onMsg?.(t), onAct: () => { stopEmote(meF); playUI('click'); }, send: (k, m) => o.onPlay?.(k, m) });
   // 걷기 표시 (누른 곳 동그라미)
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
   mark.rotation.x = -Math.PI / 2; mark.position.y = 0.07; mark.visible = false; scene.add(mark);
@@ -695,7 +699,8 @@ export function createHomeView(canvas, o) {
     if (deco.editing || drive) return canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     const dd = door ? d(door.x, door.z) : 9, L = lit.near(st, dd); if (L?.room) return L.key;
     if (canOut() && dd < 1.5) return 'out';
-    const f = furn.near(); return L && (!f || L.d < furn.atD) ? L.key : f;
+    const f = furn.near(), P = play.near(); let best = f && { key: f, d: furn.atD }; for (const q of [L, P]) if (q && (!best || q.d < best.d)) best = q;
+    return best?.key || null;
   }
   function lookNear() {
     if (store) { lookStore(); return; }
@@ -724,6 +729,7 @@ export function createHomeView(canvas, o) {
     const [t, v] = [k?.slice(0, 3), k?.slice(3)];
     if (t === 'us:') return furn.pin(); // 🪑
     if (t === 'lt:') return lit.pin(); // 💡
+    if (t === 'pl:') return play.pin(); // 🧸
     if (t === 'tp:') return bookPin(v); // 📖
     if (t === 'sh:') { const d = v === 'furn' ? doorAt('out') : realAt(); return [d.x, d.y + 1.5, d.z]; }
     if (t === 'sl:' && v !== 'up') { const p = sled.spot(+v); return [p[0], walkY(...p) + 0.8, p[1]]; }
@@ -823,7 +829,7 @@ export function createHomeView(canvas, o) {
     }
     if (!deco.editing) { const cid = cats.hit(ray); if (cid) { o.onCatClick?.(cid); return; } } // 🐱 고양이 누르기 = 쓰다듬기
     if (shot) { if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z); return; } // 📸 사진 찍는 중 = 걷기·고양이만
-    if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && lit.has(it)) { lit.toggle(it); return; } if (it && (furn.tap(it, ray.ray) || o.onUse(it))) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
+    if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && lit.has(it)) { lit.toggle(it); return; } if (it && (furn.tap(it, ray.ray) || play.tap(it) || o.onUse(it))) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
     if (!deco.editing && garage.visible && hitsGarage(ray.ray)) { garT = performance.now() / 1000 + 8; return; } // 🚗 집 안에서 차고 = [광장으로 가기] 단추 (바로 나가지 않게)
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
@@ -845,6 +851,7 @@ export function createHomeView(canvas, o) {
   const keys = new Set();
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
   const onKey = (e) => {
+    if (dressing) return; // 👕
     if (e.code === 'Space' && on && out && sk.on && !sled?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) skatePush(); return; } // ⛸️ 힘주기
     if (on && car?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.code === 'KeyB')) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Space' && car.canJump) car.jump(); else car.horn(); } return; } // 🚗 빵빵 · 🛹 10강부터 Space = 점프, 빵빵은 B
     if (on && car?.on && !typing(e) && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) { if (!e.repeat) car.boost(true); return; } // 🔥 9강 부스터 (누르는 동안)
@@ -1090,6 +1097,7 @@ export function createHomeView(canvas, o) {
     party?.body(o.myId?.() || 'me', me, meBlades, !st.emo, dt);
     furn.pose(now, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now, playEmoteSfx); }
+    play.tick(now, !out && !store && !drive && !deco.editing && !doorCut.on);
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
       if (f.out !== !!out || !!f.shop !== !!store) continue; // f.shop = 🛋️ 가구점 안 사람
@@ -1244,7 +1252,7 @@ export function createHomeView(canvas, o) {
       if (winter) village?.dispose();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
-      furn.dispose(); lit.dispose(); cats.dispose();
+      furn.dispose(); play.dispose(); lit.dispose(); cats.dispose();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('contextmenu', onMenu); // 하나라도 남으면 치운 그림판 → 집·마을 전체가 메모리에 남음 (optimization.md 14번)
@@ -1337,7 +1345,16 @@ export function createHomeView(canvas, o) {
       f.fresh = false;
     },
     useOther(id, m) { const f = others.get(id); if (f && !f.out && !f.shop) furn.other(id, f, m); }, // 🪑 친구가 앉거나 일어남
-    awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); furn.forget(id); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
+    awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); furn.forget(id); play.forget(id); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
+    playOther(id, m) { const f = others.get(id); if (f && !f.out && !f.shop) { if (m.a === 'mug' && m.f) stopEmote(f); play.other(id, f.c, m); } }, // 🧸 친구가 잔을 듦·스노볼을 흔듦
+    play: () => play,
+    // 👕 옷장: 내가 화면 쪽으로 돌아서고 가까이서 봄 (끄면 원래 카메라로) · wear = 옷 갈아입기
+    dress(v) {
+      if (!v === !dressing) return;
+      if (v) { furn.stand(true); play.down(); setFP(false); keys.clear(); st.path = []; mark.visible = false; dressing = { yaw: cam.yaw, dist: cam.dist, pitch: cam.pitch }; st.yaw = cam.yaw + Math.PI; cam.dist = 2.9; cam.pitch = 0.2; }
+      else { stopEmote(meF); cam.yaw = dressing.yaw; cam.dist = dressing.dist; cam.pitch = dressing.pitch; dressing = null; }
+    },
+    wear(look) { o.look = look; stopEmote(meF); applyLook(me, look); },
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
     walkInfo: () => ({ x: st.x + flDx(), z: st.z, yaw: st.yaw, moving: st.moving, path: store && storeFl ? st.path.map(([x, z]) => [x + flDx(), z]) : st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || inCar(), car: inCar(), carried: Math.abs(pals?.mine?.v || 0) > STILL, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, dance: !!party?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, slow: sk.slow || 0, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + flDx() + dx * d, st.z + dz * d]; },
@@ -1347,6 +1364,7 @@ export function createHomeView(canvas, o) {
       if (id === 'me' && furn.on === 'lie') furn.stand(true); // 🛏️ 누운 채로는 못 하니 일어나서
       if (!f || (f.shop && (!store || floorOf(f) !== store.at))) return false; // 다른 층 = 안 보이고 안 들림
       if (fleet?.of(id) || (id === 'me' ? st.moving || inCar() : pals?.riding(id.slice(2)))) return false;
+      if (id === 'me') play.down(); else play.forget(id); // ☕ 손을 비움
       stopEmote(f);
       f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
       return true;
