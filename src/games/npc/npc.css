@@ -82,7 +82,7 @@
 .nq-talk .nq-main[disabled] { opacity: .55; pointer-events: none; }
 
 /* 게임 안 (plazaNpc.js): 화면을 덮지 않는 층 · 말 걸기 글쇠 = quietAct.css의 동그란 글쇠와 같은 모양 */
-#npc-ui { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+#npc-ui { position: fixed; inset: 0; z-index: 16; pointer-events: none; } /* 마을 화면(.home-cover 15)보다 위 — 같으면 광장에서 먼저 연 날 마을에서 뒤에 깔림 */
 #npc-ui :is(.nq-main, .nq-sub, .nb, .nb-back) { pointer-events: auto; }
 .npc-pin { all: unset; position: fixed; left: 0; top: 0; z-index: 4; display: none; align-items: center; gap: calc(11px * var(--s, 1)); height: calc(44px * var(--s, 1)); cursor: pointer; white-space: nowrap; font: 600 calc(21px * var(--s, 1))/1 'Pretendard Variable', Pretendard, sans-serif; color: #fff3d8; text-shadow: 0 0 2px #181226, 0 1px 3px #181226, 0 0 9px #181226d9, 0 0 18px #18122699; }
 .npc-pin.on { display: flex; animation: npcIn .15s ease-out; }
