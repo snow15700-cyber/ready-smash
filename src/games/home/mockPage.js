@@ -9,6 +9,7 @@ import { FURN_VIEWS } from './furnishMock.js';
 import { BUILDING_VIEWS } from './buildingsMock.js';
 import { SURF_VIEWS } from './surfacesMock.js';
 import { NEW_FURN_VIEWS } from './newFurnMock.js';
+import { USE_VIEWS } from './furnUseMock.js';
 
 const REFS = {
   '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
@@ -26,8 +27,8 @@ const REFS = {
   'E-2': ['전시 — 🐟 수조 (작은·큰)', new URL('../../../docs/dev/ref/home/E-2-big-tank.jpg', import.meta.url).href],
   'E-3': ['전시 — 🐋 대어잡이 폴라로이드', new URL('../../../docs/dev/ref/home/E-3-polaroid.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시' };
-const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS];
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시', U: '쓰는 가구' };
+const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS, ...USE_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -39,7 +40,7 @@ ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
 ren.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#f4ead8');
-scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5));
+const hemi = new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
@@ -84,7 +85,10 @@ function show(id) {
   for (const r of kit.rooms) { const n = r.name || '거실'; byName[n] = (byName[n] || 0) + r.area; }
   document.getElementById('nums').innerHTML = (Object.keys(byName).length > 1 ? Object.entries(byName).map(([n, a]) => `<span>${n} ${a.toFixed(1).replace('.0', '')}㎡</span>`).join('') : '')
     + (total ? `<span class="tot">바닥 ${total.toFixed(1).replace('.0', '')}㎡ · 0.5m 칸 ${Math.round(total / 0.25)}개</span>` : '');
-  const [rt, src] = REFS[plan.ref];
+  const L = info.light; // 🌙 불 끈 방 시안 (없으면 낮 빛)
+  hemi.color.set(L?.sky || '#fff8ec'); hemi.groundColor.set(L?.ground || '#c9a57c'); hemi.intensity = L?.hemi ?? 1.5; sun.color.set(L?.sun || '#fff0d8'); sun.intensity = L?.sunI ?? 1.9; scene.background.set(L?.bg || '#f4ead8');
+  lampK = info.lampK || 1;
+  const [rt, src] = REFS[plan.ref] || ['', ''];
   const img = document.getElementById('refimg'); img.style.visibility = src ? 'visible' : 'hidden'; if (src) img.src = src;
   const note = document.getElementById('refnote'); note.style.display = src ? 'none' : 'block';
   note.textContent = '';
@@ -100,11 +104,11 @@ function show(id) {
   if (q.get('fov')) { cam.fov = +q.get('fov'); cam.updateProjectionMatrix(); }
   char.group.visible = !info.noChar;
   setView();
-  if (plan.size === 'M' || plan.size === 'W' || plan.size === 'L' || plan.size === 'S') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
+  if (plan.size === 'U' || plan.size === 'M' || plan.size === 'W' || plan.size === 'L' || plan.size === 'S') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
   if (!q.get('ct')) history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
 }
-let home = null;
+let home = null, lampK = 1;
 function setView() {
   if (eye) {
     const p = char.group.position.clone();
@@ -118,7 +122,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'N', 'E', 'B', 'M', 'W', 'L', 'S']) {
+for (const s of [1, 2, 3, 'F', 'N', 'E', 'U', 'B', 'M', 'W', 'L', 'S']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);
@@ -137,7 +141,7 @@ show(q.get('v') || HOUSE_PLANS[0].id);
 let frames = 0;
 ren.setAnimationLoop(() => {
   resize(); orbit.update();
-  const t = performance.now() / 1000; house?.traverse((o) => o.userData.tick?.(t)); // 수조 물고기·시계·불·흔들의자
+  const t = performance.now() / 1000; house?.traverse((o) => o.userData.tick?.(t)); if (lampK > 1) house?.traverse((o) => { if (o.isPointLight && o.intensity < 1.2) o.intensity *= lampK; }); // 수조 물고기·시계·불·흔들의자
   ren.render(scene, cam);
   if (++frames === 3) window.__ready = true; // 스크린샷 신호
 });
