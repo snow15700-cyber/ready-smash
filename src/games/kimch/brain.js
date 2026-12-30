@@ -20,9 +20,9 @@ export const STAGES = [
   { n: 7, rank: '부주방장', weak: '톡과 팡! 섞기', coins: 200, miss: M(0.045, { soft: 0.09, hard: 0.05, spin: 0.03, turn: 0.02, smash: 0.75 }), grade: [0.5, 0.36, 0.04, 0.1], spin: 0.3, hard: 0.5, smash: 0.85, trick: true,
     look: { paddle: 'paddle_pan', body: 'body_apron', head: 'head_chef', face: 'face_mustache', smash: 'smash_comic' }, line: '빠를까요, 느릴까요?', win: '제 박자를 뺏겼습니다.', lose: '박자를 놓치셨네요.' },
   { n: 8, rank: '주방장', weak: '찬스볼 스매시', coins: 200, miss: M(0.038, { soft: 0.02, spin: 0.05, turn: 0.015, smash: 0.75, tired: 0.014 }), grade: [0.56, 0.32, 0.04, 0.08], spin: 0.55, hard: 0.6, smash: 0.92,
-    look: { paddle: 'paddle_pan', body: 'body_npc_baker', head: 'head_npc_baker', face: 'face_mustache', smash: 'smash_comic' }, line: '이 가게의 주인은 접니다.', win: '…훌륭합니다. 오늘 장사는 여기까지예요.', lose: '빵 하나 드시고 가세요.' },
+    look: { paddle: 'paddle_pan', body: 'body_npc_baker', head: 'head_npc_baker', face: 'face_mustache', smash: 'smash_bakery' }, line: '이 가게의 주인은 접니다.', win: '…훌륭합니다. 오늘 장사는 여기까지예요.', lose: '빵 하나 드시고 가세요.' },
   { n: 9, rank: '밤의 김제빵', weak: '알 수 없음', coins: 300, dark: 1, miss: M(0.022, { soft: 0.015, spin: 0.025, turn: 0.01, smash: 0.55, tired: 0.008 }), grade: [0.62, 0.28, 0.05, 0.05], spin: 0.5, hard: 0.65, smash: 0.95, trick: true,
-    look: { paddle: 'kd_pan', body: 'kd_apron', head: 'kd_hat0', face: 'kd_eyes', smash: 'smash_comic' } },
+    look: { paddle: 'kd_pan', body: 'kd_apron', head: 'kd_hat0', face: 'kd_eyes', smash: 'smash_samurai' } },
   { n: 10, rank: '흑막 김제빵', weak: '알 수 없음', coins: 400, dark: 2, miss: M(0.012, { soft: 0.008, spin: 0.012, turn: 0.006, smash: 0.4, tired: 0.005 }), grade: [0.7, 0.23, 0.04, 0.03], spin: 0.5, hard: 0.7, smash: 0.98, trick: true,
     look: { paddle: 'kd_pan', body: 'kd_coat', head: 'kd_hat', face: 'kd_smile', smash: 'kd_smash' } },
 ];
