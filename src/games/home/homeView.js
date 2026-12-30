@@ -405,7 +405,7 @@ export function createHomeView(canvas, o) {
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
+    furn.forget(id); stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -473,7 +473,7 @@ export function createHomeView(canvas, o) {
   // 🪑 가구에 앉기·눕기 (furnUse.js, furniture-use.md)
   let useDist = null; // [앉기 전 카메라 거리, 앉았을 때 거리]
   const furn = createUse({
-    deco, kit, st, me, blob, cross: segCross, rules: () => homeRules, walkTo: (x, z) => walkTo(x, z), onMsg: (t) => o.onMsg?.(t),
+    deco, kit, st, me, blob, myId: () => o.myId?.() || 'me', send: (m) => o.onSeat?.(m), onPal: (pts) => cats.shoo(pts, st), cross: segCross, rules: () => homeRules, walkTo: (x, z) => walkTo(x, z), onMsg: (t) => o.onMsg?.(t),
     onOn(kind, pts) { if (kind === 'lie') stopEmote(meF); useDist = [cam.dist, Math.min(cam.dist, 4.8)]; if (!cam.fp) cam.dist = useDist[1]; else cam.yaw = furn.view().yaw; cats.shoo(pts, st); playUI('click'); },
     onOff() { stopEmote(meF); if (useDist && !cam.fp && cam.dist === useDist[1]) cam.dist = useDist[0]; useDist = null; },
   });
@@ -543,7 +543,7 @@ export function createHomeView(canvas, o) {
     return null;
   })();
   // 💡 불 켜고 끄기: 현관문 옆 스위치 · 스탠드 · 탁구공 등 · 벽난로 (furniture-use.md 2단계)
-  lit = createHomeLight({ deco, hemi, sun, scene, door, walls: kit.walls, st, winLights: () => win.lights, seen: furn.seen, state: o.lights, onChange: (s) => { playUI('click'); o.onLights?.(s); } }); lit.base(lampUp);
+  lit = createHomeLight({ deco, hemi, sun, scene, door, walls: kit.walls, st, winLights: () => win.lights, seen: furn.seen, state: o.lights, onChange: (...a) => { playUI('click'); o.onLights?.(...a); } }); lit.base(lampUp);
   const canOut = () => !!(door && winter && village && !deco.editing && !drive && !store);
   // 문까지 걸어가서 → o.onDoor('out' | 'in') (화면을 잠깐 덮고 goOut/goIn 부르는 것은 plazaHome.js)
   //  lot = 🔔 이웃 집 문 앞으로
@@ -1137,6 +1137,7 @@ export function createHomeView(canvas, o) {
       if (fIce && f.moving) trails?.put(id, f.x, f.z, tr ? tr.head : sv ? Math.atan2(-f.sk.v[0], -f.sk.v[1]) : f.yaw, ph, now); else if (f.out) trails?.lift(id);
       f.c.tickOutfit(now, dt);
       party?.body(id.slice(2), f.c, f.blades, !f.emo, dt);
+      if (!f.out && !f.shop) furn.posePal(id, f, now, dt); // 🪑 앉은 친구
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now, playEmoteSfx); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
@@ -1149,7 +1150,7 @@ export function createHomeView(canvas, o) {
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now); lit.tick(now, dt, deco.editing);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
-    if (cam.fp && !st.moving) { let d = cam.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * (1 - Math.exp(-dt * 10)); }
+    if (cam.fp && !st.moving && !furn.on) { let d = cam.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * (1 - Math.exp(-dt * 10)); }
     cam.fpK += ((cam.fp ? 1 : 0) - cam.fpK) * (1 - Math.exp(-dt * 8));
     const fpE = ease(clampN(cam.fpK, 0, 1));
     g.visible = cam.fpK < 0.72;
@@ -1328,14 +1329,15 @@ export function createHomeView(canvas, o) {
     walkOther(id, s, pts) {
       const f = others.get(id);
       if (!f) return;
-      offCar(id, f); f.away = false; f.sk = null;
+      offCar(id, f); f.away = false; f.sk = null; furn.walked(id);
       f.walk = { pts: [s, ...pts], t: performance.now() };
       shift(f, s[0], s[1]);
       const e = alongPath(f.walk.pts, Infinity);
       f.ty = e.yaw; if (f.fresh) f.yaw = alongPath(f.walk.pts, 0).yaw;
       f.fresh = false;
     },
-    awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
+    useOther(id, m) { const f = others.get(id); if (f && !f.out && !f.shop) furn.other(id, f, m); }, // 🪑 친구가 앉거나 일어남
+    awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); furn.forget(id); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
     walkInfo: () => ({ x: st.x + flDx(), z: st.z, yaw: st.yaw, moving: st.moving, path: store && storeFl ? st.path.map(([x, z]) => [x + flDx(), z]) : st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || inCar(), car: inCar(), carried: Math.abs(pals?.mine?.v || 0) > STILL, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, dance: !!party?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, slow: sk.slow || 0, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + flDx() + dx * d, st.z + dz * d]; },

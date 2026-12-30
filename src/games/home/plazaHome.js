@@ -24,6 +24,8 @@ import { createPhones, palHold } from '../../ui/photoPhone.js';
 import { warmScenes } from './homeWarm.js';
 import { clubSong, toggleClubSong } from '../village/clubSwitch.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
+import { cleanUse } from './furnUse.js';
+import { cleanLight, cleanLights } from './homeLight.js';
 import { createWalkSender, cleanWalkMsg, HOME_SPEED } from './homeWalk.js';
 import { playUI, playMeow } from '../../audio.js';
 import { CAT_NAME, HOME_CAT_HEART, heartOf, heartProgress, heartsText } from '../cats/rules.js';
@@ -1131,12 +1133,22 @@ function openLink(code, own, K = null) {
   link = K?.link || openHomeLink(code, myLinkMe(own), { onPeople, onMsg: onHomeMsg });
   // 내 걷기 보내기: 자리를 계속 보내지 않고 '갈 길'만 (homeWalk.js)
   walker = createWalkSender((m) => link?.send(m), HOME_SPEED);
-  posTimer = setInterval(() => {
-    if (!view || !link || !inHome) return;
-    if (!people.length || view.isAway()) { walker.reset(); return; } // 혼자거나 마을에 나가 있으면 안 보냄
-    walker.tick(view.walkInfo(), view.walkAhead, performance.now());
-  }, 80);
+  posTimer = setInterval(sendPos, 80);
 }
+const sendPos = () => {
+  if (!view || !link || !inHome) return;
+  if (!people.length || view.isAway()) { walker.reset(); return; } // 혼자거나 마을에 나가 있으면 안 보냄
+  walker.tick(view.walkInfo(), view.walkAhead, performance.now());
+};
+// 새로 온 사람에게 지금 내 모습: 선 자리 → 앉은 자리 (마을에 나가 있으면 '없음')
+function tellHere() {
+  if (view?.isAway()) { sendAway(); return; }
+  walker?.reset(); sendPos();
+  const q = view?.furn().wire(); if (q?.f) link?.send({ k: 'use', ...q });
+}
+// 💡 집 불은 주인 화면이 기준: 손님이 켜고 끈 것도 주인이 모아 모두에게 전부 다시 알림 (잇달아 바뀌면 한 번에)
+let ltT = 0;
+const sendLights = () => { clearTimeout(ltT); ltT = setTimeout(() => { if (link && people.length && mode === 'own' && inHome && view) link.send({ k: 'lts', ...view.light().wire() }); }, 120); };
 function closeLink(bye = false) {
   clearInterval(posTimer); posTimer = 0;
   clearTimeout(goneT); goneT = 0;
@@ -1147,7 +1159,7 @@ function closeLink(bye = false) {
   people = [];
 }
 let walker = null, hdT = 0;
-const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); for (const [id, g] of view?.catGoals() || []) link.send({ k: 'cat', ...packCatGoal(id, g) }); } }, 250); }; // 🐱 고양이 지금 할 일도 // 여럿이 한꺼번에 물어도 한 번
+const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); sendLights(); for (const [id, g] of view?.catGoals() || []) link.send({ k: 'cat', ...packCatGoal(id, g) }); } }, 250); }; // 🐱 고양이 지금 할 일도 // 여럿이 한꺼번에 물어도 한 번
 const sendIn = () => { if (link && mode === 'own' && inHome) link.send({ k: 'in', ids: [...admit] }); }; // 들여보낸 손님 명단 (손님 화면은 이 사람들만 그림)
 const reply = (to, why) => link?.send({ k: 'no', to, why }); // 못 들어옴: lock · full · ban · busy(다음에)
 // 화면에 그릴 사람: 주인 = 들여보낸 손님 · 손님 = 주인 + 들어온 손님 (문 앞에서 기다리는 사람은 안 그림)
@@ -1160,7 +1172,7 @@ function refreshPeople() {
 function onPeople(list) {
   const known = new Set(people.map((p) => p.id));
   people = list;
-  if (list.some((p) => !known.has(p.id))) if (view?.isAway()) sendAway(); else walker?.reset(); // 새 사람에게 내 자리(걷는 중이면 갈 길)를 바로 한 번 더
+  if (list.some((p) => !known.has(p.id))) tellHere(); // 새 사람에게 내 자리(걷는 중이면 갈 길)를 바로 한 번 더
   if (vis) {
     // 주인이 명단에서 빠지면 조금 기다렸다가 (새로고침·잠깐 끊김)
     if (list.some((p) => p.id === vis.host)) { clearTimeout(goneT); goneT = 0; }
@@ -1309,15 +1321,18 @@ function onHomeMsg(m) {
     if (m.k === 'hd') { view.applyHome(vis.home); renderBtnName(); view.setCats(vis.home.cats); }
     else if (m.k === 'cat') { for (const [id, g] of [cleanCatGoal(m, vis.home.cats.map((c) => c.id))]) view.catGoal(id, g); } // 🐱 주인 화면이 정한 고양이 할 일
     else if (m.k === 'in') refreshPeople();
+    else if (m.k === 'lts') view.light().set(vis.lights);
     else if (m.k === 'out' && m.to === plazaApi.myId?.()) { hud.toast(`👋 ${vis.home?.nick || '주인'}님이 집에서 내보냈어요`, 2400); vis.gone = true; leave(true); }
     return;
   }
   const p = people.find((q) => q.id === m.id && shown(q.id));
   if (!p && m.k !== 'bye') return;
   if (m.k === 'away') { view?.awayOther(p.id); return; } // 🚶 그 사람이 마을에 나감
-  if (m.k === 'pq') { if (view?.isAway()) sendAway(); else walker?.reset(); return; } // 막 들어온 사람에게 내 자리 다시
+  if (m.k === 'pq') { tellHere(); sendLights(); return; } // 막 들어온 사람에게 내 자리 다시
   if (m.k === 'w') { const a = cleanWalkMsg(m); if (a) view?.walkOther(p.id, a.s, a.p); return; }
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
+  if (m.k === 'use') { const a = cleanUse(m); if (a) view?.useOther(p.id, a); return; } // 🪑 앉음·일어남
+  if (m.k === 'lt') { const a = mode === 'own' && cleanLight(m); if (a && view) { view.light().put(...a); sendLights(); } return; } // 💡 손님이 불을 켜고 끔 (주인만 받아 모두에게)
   if (m.k === 'cpet') { // 🐱 누가 우리 집 고양이를 쓰다듬음 (연출만 · 주인에게 알림)
     const now = performance.now(), id = m.c;
     if (!isHomeCat(id) || now - (petGot.get(p.id) ?? -9e9) < 2500) return;
@@ -1362,6 +1377,7 @@ function hostSays(V, m) {
   const me = plazaApi.myId?.();
   if (m.k === 'hd') { const h = cleanHome(m); if (!h) return false; V.home = h; }
   else if (m.k === 'cat') { const r = cleanCatGoal(m, (V.home?.cats || []).map((c) => c.id)); if (!r) return false; V.catGoals.set(r[0], r[1]); return true; } // 들어가기 전에 온 것도 기억
+  else if (m.k === 'lts') { const s = cleanLights(m); if (!s) return false; V.lights = s; return true; } // 💡 들어가기 전에 온 것도 기억
   else if (m.k === 'in') { const ids = cleanIds(m.ids); if (!ids) return false; V.ins = new Set(ids); }
   else if (m.k === 'no' || m.k === 'wait' || m.k === 'out') {
     if (m.to !== me) return true;
@@ -1689,7 +1705,8 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : null, onLights: m === 'own' ? (s) => keepLights(plan.id, s) : null,
+    view = createHomeView(cv, { plan, land, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : m === 'visit' ? vis.lights : null,
+      onLights: (s, i, v) => { if (m === 'own') { keepLights(plan.id, s); sendLights(); } else if (m === 'visit') link?.send({ k: 'lt', i, v }); }, onSeat: (q) => { if (people.length) link?.send({ k: 'use', ...q }); }, // 💡🪑 같은 집 친구에게
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
@@ -1930,4 +1947,4 @@ function homeRow(p) {
   return { where: inv && d !== 1 ? `${at} · 📩 초대받음` : at, btn: '🚪 놀러 가기', go: () => visitFriend(p) };
 }
 
-export const homeDebug = { get api() { return view; }, rideAsk, shelter, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { get api() { return view; }, sendHome, rideAsk, shelter, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };

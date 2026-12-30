@@ -11,13 +11,21 @@ const LAMPS = { lamp: { name: '스탠드', r: 0.85, y: 1.2 }, ballLamp: { name: 
 const MAX = 3, SW_Y = 1.2, SW_R = 0.8;
 const keyOf = (it) => `${it.f}:${Math.round(it.x * 4)}:${Math.round(it.z * 4)}`; // 가구를 옮기면 새 자리 = 켜진 채로
 
-/* o: { deco, hemi, sun, winLights(), door(문 자리|null), walls, scene, st, seen(a, b), state: { r: 방 불 1|0, o: [꺼 둔 가구] } | null, onChange(state) } */
+// 받은 것 확인: 하나 'lt' { i, v } → [무엇, 켜짐] | 전부 'lts' { r, o } → { r, o } (아니면 null)
+const okKey = (q) => typeof q === 'string' && /^(lamp|ballLamp|fireplace):-?\d{1,2}:-?\d{1,2}$/.test(q);
+export const cleanLight = (m) => ((m?.i === 'room' || okKey(m?.i)) && (m.v === 0 || m.v === 1) ? [m.i, m.v === 1] : null);
+export const cleanLights = (m) => ((m?.r === 0 || m?.r === 1) && Array.isArray(m.o) ? { r: m.r, o: m.o.slice(0, 40).filter(okKey) } : null);
+
+/* o: { deco, hemi, sun, winLights(), door(문 자리|null), walls, scene, st, seen(a, b), state: { r: 방 불 1|0, o: [꺼 둔 가구] } | null, onChange(내가 정한 상태, 무엇, 켜짐) }
+   같은 집 친구와: 지금 상태(room·offs)는 모두 같게, 기억하는 것(mine)은 이 화면에서 내가 켜고 끈 것만 */
 export function createHomeLight(o) {
   const { deco, hemi, sun, door } = o, C = (c) => new THREE.Color(c), N = { s: C(NIGHT.sky), g: C(NIGHT.ground), u: C(NIGHT.sun) };
   const offs = new Set(Array.isArray(o.state?.o) ? o.state.o.filter((k) => typeof k === 'string') : []);
   let room = o.state?.r !== 0, k = room ? 0 : 1, held = null, B = null, boost = 1; // k = 어두운 정도 0~1 · held = 잠깐 정해 둔 k(접속 사진)
   let ver = -1, L = [], slots = [], at = null, scanT = 0; // L = 불빛마다 { m, it, v 켜짐 0~1 } · slots = 진짜로 비추는 자리 { c, w }
-  const isOn = (it) => !offs.has(keyOf(it)), save = () => o.onChange?.({ r: room ? 1 : 0, o: [...offs] });
+  const mine = { r: room ? 1 : 0, o: new Set(offs) };
+  const isOn = (it) => !offs.has(keyOf(it));
+  const put = (id, v) => { if (id === 'room') room = v; else { if (v) offs.delete(id); else offs.add(id); scanT = 0; } };
 
   // 🔘 현관문 옆 벽 스위치: 문 양옆 중 창·벽 액자와 안 겹치는 쪽
   const sw = new THREE.Group(); let nub = null, dot = null; sw.visible = false; o.scene.add(sw);
@@ -83,12 +91,16 @@ export function createHomeLight(o) {
     boost = b; B = { hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, win: o.winLights().map((pl) => [pl, pl.intensity]) }; apply();
   }
   function toggle(id) { // 'room' | 놓인 가구
-    if (id === 'room') room = !room; else { const q = keyOf(id); if (!offs.delete(q)) offs.add(q); scanT = 0; }
-    save();
+    const q = id === 'room' ? id : keyOf(id), v = id === 'room' ? !room : !isOn(id); put(q, v);
+    if (q === 'room') mine.r = v ? 1 : 0; else if (v) mine.o.delete(q); else mine.o.add(q);
+    o.onChange?.({ r: mine.r, o: [...mine.o] }, q, v ? 1 : 0);
   }
   const api = {
     sw, base, toggle, wall: null, // wall = 스위치가 붙은 벽 (흐려지면 같이 숨김)
     get room() { return room; },
+    put, // 친구가 켜고 끔 (기억은 안 함)
+    wire: () => ({ r: room ? 1 : 0, o: [...offs].slice(-40) }), // 지금 집 불 전부
+    set(s) { room = s.r !== 0; offs.clear(); for (const q of s.o) offs.add(q); scanT = 0; },
     has: (it) => !!LAMPS[it?.f], isOn,
     // 스위치를 눌렀나 (벽이 흐려져 숨었으면 X)
     hit(ray, r = 0.17) { return !!door && sw.visible && sw.scale.x > 0 && ray.distanceSqToPoint(sw.position) < r * r && ray.direction.x * face[0] + ray.direction.z * face[1] > 0; },
