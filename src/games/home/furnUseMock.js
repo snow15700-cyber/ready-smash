@@ -6,6 +6,7 @@ import { sitPose } from '../props/models.js';
 import { HOUSE_PLANS } from './plans.js';
 import { makeFurniture } from './furniture.js';
 import { COL, rbox, toon } from './homeBuild.js';
+import { NIGHT } from './homeLight.js';
 import { LIE, SEATS_OF, liePose, makeCover } from './furnUse.js';
 
 const Y = 0.05;
@@ -29,7 +30,7 @@ function floor(k, w, d) {
 // 🌙 방 불 끈 빛 3안 (까맣게 X, 짙은 남보라) — hemi·sun 세기와 색, lamp = 켜 둔 등·벽난로 밝기 배수
 export const DARK = {
   A: { name: '어스름', sky: '#8f8fd0', ground: '#4d4468', hemi: 1.15, sun: '#8ea2e6', sunI: 0.5, bg: '#4a4870', lamp: 2.4 },
-  B: { name: '밤', sky: '#7676c0', ground: '#3a3358', hemi: 0.75, sun: '#7f95e0', sunI: 0.35, bg: '#2f2d50', lamp: 3 },
+  B: NIGHT, // ✅ 게임과 같은 숫자 (homeLight.js)
   C: { name: '깊은 밤', sky: '#6262ac', ground: '#2c2748', hemi: 0.42, sun: '#7088d8', sunI: 0.22, bg: '#211f3b', lamp: 3.6 },
 };
 function room(k, dark) {

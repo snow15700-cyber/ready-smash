@@ -313,7 +313,7 @@ function build() {
     <div class="hm-chat qc-match pz-chat"><div class="hm-row"><button type="button" class="hm-say">💬 채팅</button><button type="button" class="hm-fight"></button></div></div>
     <p class="hm-help"></p>
     <button type="button" class="hm-out">🏘️ 마을로 나가기</button>
-    <button type="button" class="hm-near"></button>
+    <button type="button" class="hm-near"></button><button type="button" class="hm-near hm-lt"></button>
     <button type="button" class="hm-dance"></button>
     <div class="lobby hm-tt"></div>
     <div class="hm-goal"><b></b><p></p></div>
@@ -359,6 +359,7 @@ function build() {
   fightLink.paint(false); cover.querySelector('.hm-fight').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); fightLink.toggle(); });
   cover.querySelector('.hm-dance').addEventListener('click', (e) => { e.currentTarget.blur(); danceLink.toggle(); });
   cover.querySelector('.hm-near').addEventListener('click', () => { playUI('click'); useNear(); });
+  cover.querySelector('.hm-lt').addEventListener('click', () => view?.light().toggle('room')); // 💡 누운 채 방 불
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
   { const b = cover.querySelector('.hm-song'), paint = () => { b.innerHTML = clubSong() ? '🎵 노래 켬' : '🔇 노래 끔'; b.title = clubSong() ? '얼음 클럽 노래 끄기' : '얼음 클럽 노래 켜기'; }; paint(); b.addEventListener('click', () => { playUI('click'); toggleClubSong(); paint(); b.blur(); }); } // 🪩 스케이트장에서만 보임
@@ -441,9 +442,10 @@ let pinNear = () => {}; // 🌙 안내를 문·물건 옆에 (ui/nearPin.js)
 function setNear(k) {
   nearK = k; if (k === 'sh:furn') view?.prepStore(); // 🛋️ 문 앞에 서면 가게 안을 미리 준비
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('us:') ? { text: k === 'us:up' ? '일어나기' : k.startsWith('us:lie') ? '눕기' : '앉기', go: () => view?.furn().act() } : k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('lt:') ? { text: view?.light().text(), go: () => view?.light().act() } : k?.startsWith('us:') ? { text: k.startsWith('us:up') ? '일어나기' : k.startsWith('us:lie') ? '눕기' : '앉기', go: () => view?.furn().act() } : k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${noIcon(D ? D.text : NEAR_TXT[k])}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
+  const lt = cover.querySelector('.hm-lt'), lie = !!k?.startsWith('us:up:lie'); lt.classList.toggle('on', lie); if (lie) lt.innerHTML = `방 불 ${k.endsWith('1') ? '끄기' : '켜기'}${TOUCH() ? '' : ' <kbd>F</kbd>'}`; // 💡 침대에서
 }
 // 🏓 마을 탁구 쉼터에서 사람끼리 한 판 (village/shelterPlay.js, village.md 31장)
 const shelter = createShelterPlay({
@@ -480,6 +482,7 @@ function useNear(k = nearK) {
   else if (k === 'plaza') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
   else if (k === 'park') view?.car()?.park();
   else if (k === 'tt') shelter.info()?.go?.();
+  else if (k?.startsWith('lt:')) view?.light().act(); // 💡 스위치·스탠드·벽난로
   else if (k?.startsWith('us:')) view?.furn().act(); // 🪑 앉기·눕기·일어나기 (furniture-use.md)
   else if (k?.startsWith('np:')) view?.npc()?.talk(k.slice(3)); // 🧭 숨은 단골 (npc.md)
   else if (k?.startsWith('tp:')) openBook(k.slice(3), outNow); // 📖 길잡이 책 (tips.md)
@@ -769,6 +772,16 @@ addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable || view?.deco.editing) return;
   useNear();
 });
+// 💡 침대에 누운 채 F = 방 불
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || shooting() || !nearK?.startsWith('us:up:lie')) return;
+  if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
+  e.preventDefault(); view?.light().toggle('room');
+});
+// 💡 내 집 불은 이 브라우저에만 기억 (furniture-use.md 3장). 손님이 보는 집은 늘 켜진 채로 시작
+const LIGHT_KEY = 'smash-home-lights';
+const readLights = (id) => { try { const s = JSON.parse(localStorage.getItem(LIGHT_KEY)); return s?.h === id ? s : null; } catch { return null; } };
+const keepLights = (id, s) => { try { localStorage.setItem(LIGHT_KEY, JSON.stringify({ h: id, r: s.r, o: s.o.slice(-60) })); } catch {} };
 const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
   const t = TOUCH();
@@ -1676,7 +1689,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : null, onLights: m === 'own' ? (s) => keepLights(plan.id, s) : null,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
@@ -1917,4 +1930,4 @@ function homeRow(p) {
   return { where: inv && d !== 1 ? `${at} · 📩 초대받음` : at, btn: '🚪 놀러 가기', go: () => visitFriend(p) };
 }
 
-export const homeDebug = { rideAsk, shelter, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { get api() { return view; }, rideAsk, shelter, get trip() { return trip; }, garage: (dx = 0, dz = 0) => plazaApi.jump([GARAGE_FRONT[0] + dx, GARAGE_FRONT[1] + dz]), petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };

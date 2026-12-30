@@ -12,7 +12,6 @@ export const FURN_BY_ID = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));
 const Y = 0.05; // 마루 윗면
 const DESK_TOP = 0.67; // 책상 윗면 (furniture.js deskB)
 const WALL_Y = 1.55; // 벽 액자 가운데 높이
-const LAMP_LIGHTS = 3; // 스탠드 불빛은 3개까지만 (불빛이 많으면 그리기가 무거워짐)
 const EPS = 1e-3;
 const TANKS = new Set(['tank', 'tankBig']); // 🐟 6-3 물고기를 넣는 수조 (번호 n)
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // r → 앞 방향 (rotation.y = r·90°)
@@ -185,8 +184,8 @@ export function createDeco(o) {
     place(it.obj, it);
     root.add(it.obj);
   }
-  let lampBoost = 1; // 🌙 밤 창밖(마법 창)이면 스탠드를 더 밝게
-  function lights() { let n = 0; for (const it of items) it.obj?.traverse((m) => { if (m.isLight) { m.visible = n++ < LAMP_LIGHTS; m.userData.i0 ??= m.intensity; m.intensity = m.userData.i0 * lampBoost; } }); }
+  let lightVer = 0; // 놓은 가구가 바뀔 때마다 +1 → homeLight.js가 불빛을 다시 고름
+  const lights = () => { lightVer++; };
 
   // 서버 목록 ↔ 화면
   function setLayout(list) {
@@ -345,7 +344,7 @@ export function createDeco(o) {
 
   const api = {
     root, items, layout, setLayout, blocks, state,
-    setLampBoost(k) { lampBoost = k; lights(); },
+    get lightVer() { return lightVer; },
     pick: (ndc) => pickAt(ndc),
     redraw(f) { for (const it of items) if (it.f === f) draw(it); }, // 🐟 수조 물고기가 바뀌면 다시 그림 // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
     get editing() { return editing; },

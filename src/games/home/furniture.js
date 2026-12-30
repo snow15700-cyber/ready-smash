@@ -75,9 +75,12 @@ const BUILD = {
     const shade = new THREE.MeshToonMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.3, side: THREE.DoubleSide });
     const sh = new THREE.Mesh(new THREE.LatheGeometry(smoothPts([[0.24, 0], [0.22, 0.12], [0.17, 0.26], [0.13, 0.32]], 16).map(([r, yy]) => new THREE.Vector2(r, yy)), 24, 0, Math.PI * 2), shade);
     sh.position.y = 1.08; g.add(sh);
-    ball(g, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), 0, 1.12, 0);
+    const bulb = ball(g, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), 0, 1.12, 0);
     cyl(g, 0.004, 0.004, 0.22, toon(C.woodDark), 0.1, 1.0, 0.06, 4); ball(g, 0.022, w, 0.1, 0.88, 0.06);
     const pl = new THREE.PointLight(0xffd59a, 0.45, 2.4, 2); pl.position.y = 1.0; g.add(pl);
+    // 💡 켜고 끄기 (homeLight.js): v = 켜짐 0~1 · k = 방이 어두운 정도 0~1
+    const B0 = new THREE.Color(0x8d8577), B1 = new THREE.Color(0xfff3c4), S0 = new THREE.Color(0xd9cdb6), S1 = new THREE.Color(0xfff1d6);
+    g.userData.lamp = (v, k) => { shade.emissiveIntensity = v * (0.3 + 0.35 * k); shade.color.copy(S0).lerp(S1, v); bulb.material.color.copy(B0).lerp(B1, v); };
   },
   // 🪴 화분 (0.5 × 0.5) — 테라코타 화분 + 넓은 잎 7장
   plant(g) {

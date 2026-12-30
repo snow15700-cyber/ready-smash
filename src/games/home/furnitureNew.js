@@ -68,7 +68,8 @@ function fire(p, x, y, z, s = 1) {
   }
   for (const a of [-0.5, 0.5]) { const l = cyl(g, 0.025, 0.025, 0.24 * s, toon(K.log), 0, 0.02, 0, 8); l.rotation.set(0, a, Math.PI / 2); }
   const light = new THREE.PointLight(0xffa04a, 0.6, 3, 2); light.position.y = 0.25 * s; g.add(light);
-  return (t) => { for (const [f, k, h] of flames) { const v = 1 + Math.sin(t * (7 + k) + k * 1.7) * 0.12 + Math.sin(t * 13 + k) * 0.06; f.scale.set(1, v, 1); f.position.y = h * v / 2; } light.intensity = 0.55 + Math.sin(t * 9) * 0.08; };
+  p.userData.lamp = (v) => { for (const [f] of flames) { f.visible = v > 0.02; f.userData.v = v; } }; // 🔥 불 피우고 끄기 (homeLight.js)
+  return (t) => { for (const [f, k, h] of flames) { const v = 1 + Math.sin(t * (7 + k) + k * 1.7) * 0.12 + Math.sin(t * 13 + k) * 0.06; const q = f.userData.v ?? 1; f.scale.set(0.4 + 0.6 * q, v * q || 1e-3, 0.4 + 0.6 * q); f.position.y = h * v * q / 2; } const i = 0.55 + Math.sin(t * 9) * 0.08; if (light.userData.run) light.userData.flick = i / 0.6; else light.intensity = i; }; // run = 집 화면(homeLight.js가 밝기를 정함)
 }
 
 export const NEW_BUILD = {
@@ -249,6 +250,8 @@ export const NEW_BUILD = {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,210,140,0.55)'); gr.addColorStop(1, 'rgba(255,210,140,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false }));
     halo.scale.set(0.9, 0.9, 1); halo.position.y = cy; g.add(halo);
     const pl = new THREE.PointLight(0xffb066, 0.5, 2.8, 2); pl.position.y = cy - 0.1; g.add(pl);
+    const c0 = new THREE.Color(0xd9803f), c1 = new THREE.Color(0xff9440); // 💡 켜고 끄기 (homeLight.js)
+    g.userData.lamp = (v, k) => { bm.emissiveIntensity = v * (0.16 + 0.4 * k); bm.color.copy(c0).lerp(c1, v); halo.material.opacity = v; halo.visible = v > 0.01; };
   },
   // 🪑 탁구채 의자 (1.0 × 1.0) — 나무 팔걸이 의자 · 하늘색 방석 · 등받이 = 큰 빨간 탁구채
   paddleChair(g) {
@@ -308,7 +311,7 @@ export const NEW_BUILD = {
     const cx = -0.36, cy = H + 0.08;
     cyl(g, 0.06, 0.065, 0.015, toon(C.cream), cx, cy + 0.008, 0.14, 14);
     cyl(g, 0.035, 0.035, 0.09, toon(0xf6dca0), cx, cy + 0.06, 0.14, 12);
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 6), new THREE.MeshBasicMaterial({ color: 0xffc04a })); fl.position.set(cx, cy + 0.13, 0.14); g.add(fl);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 6), new THREE.MeshBasicMaterial({ color: 0xffc04a })); fl.position.set(cx, cy + 0.13, 0.14); g.add(fl); { const lamp = g.userData.lamp; g.userData.lamp = (v, k) => { lamp(v, k); fl.visible = v > 0.5; }; }
     ball(g, 0.055, toon(0x6fa6c8), 0.38, cy + 0.06, 0.1, 14); cyl(g, 0.015, 0.015, 0.02, toon(C.gold), 0.38, cy + 0.12, 0.1, 6);
   },
   // 🪑 흔들의자 (0.5 × 1.0) — 나무 살 등받이 · 빨간 뜨개 담요 · 앉으면 흔들림

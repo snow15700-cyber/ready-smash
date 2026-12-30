@@ -114,6 +114,7 @@ export function createUse(o) {
     start({ it, s });
   }
   return {
+    seen, atD: 9, // atD = 안내가 뜬 자리까지 거리
     get on() { return on ? on.s.kind : null; },
     stand,
     drop() { go = null; }, // 다른 곳으로 걸어감
@@ -128,7 +129,7 @@ export function createUse(o) {
       if (on) return 'us:up';
       let best = null, bd = REACH;
       for (const it of deco.items) for (const s of SEATS_OF[it.f] || []) { if (!it.obj) continue; const w = world(it, s), d = dist(w, s); if (d < bd && seen([st.x, st.z], [w.x, w.z])) { bd = d; best = { it, s, w }; } }
-      this.at = best; return best && !go ? `us:${best.s.kind}:${best.w.x.toFixed(2)}:${best.w.z.toFixed(2)}` : null;
+      this.at = best; this.atD = bd; return best && !go ? `us:${best.s.kind}:${best.w.x.toFixed(2)}:${best.w.z.toFixed(2)}` : null;
     },
     act() { if (on) stand(); else if (this.at && deco.items.includes(this.at.it)) { const { it, s } = this.at; use(it, [s, ...SEATS_OF[it.f].filter((q) => q !== s)]); } },
     pin() { const q = on || this.at; return q && [q.w.x, q.s.y + (on ? 0.75 : 0.45), q.w.z]; },

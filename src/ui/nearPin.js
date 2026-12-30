@@ -7,11 +7,11 @@ const mix = (a, b, k) => a + (b - a) * k;
 
 // cover = 단추들이 들어 있는 화면 · at(k) = { x, y, me: { l, r, t, b } | null } | null (화면 px)
 export function createNearPin(cover, at) {
-  const near = cover.querySelector('.hm-near'), car = cover.querySelector('.hm-car'), dance = cover.querySelector('.hm-dance');
+  const near = cover.querySelector('.hm-near'), lt = cover.querySelector('.hm-lt'), car = cover.querySelector('.hm-car'), dance = cover.querySelector('.hm-dance');
   let ox = 0, last = 0, key = ''; // ox = 내 몸을 비켜 오른쪽으로 민 만큼 (부드럽게)
   return function tick(k) {
     if (!QUIET()) return;
-    const L = [near, car, dance].filter((e) => e.classList.contains('on') && !e.classList.contains('drive') && !e.classList.contains('stop'));
+    const L = [near, lt, car, dance].filter((e) => e?.classList.contains('on') && !e.classList.contains('drive') && !e.classList.contains('stop'));
     if (!L.length) { key = ''; return; }
     const p = at(L[0] === near ? k : L[0] === car ? 'car' : 'me'); if (!p) return;
     const css = getComputedStyle(document.documentElement), num = (k) => parseFloat(css.getPropertyValue(k)) || 0, M = document.documentElement.classList.contains('quiet-m');
