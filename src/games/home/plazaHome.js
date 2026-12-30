@@ -441,7 +441,7 @@ let pinNear = () => {}; // 🌙 안내를 문·물건 옆에 (ui/nearPin.js)
 function setNear(k) {
   nearK = k; if (k === 'sh:furn') view?.prepStore(); // 🛋️ 문 앞에 서면 가게 안을 미리 준비
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('us:') ? { text: k === 'us:up' ? '일어나기' : k.startsWith('us:lie') ? '눕기' : '앉기', go: () => view?.furn().act() } : k?.startsWith('np:') ? { text: '말 걸기', go: () => {} } : k?.startsWith('tp:') ? { text: BOOK_TXT[k.slice(3)], go: () => {} } : k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : k?.startsWith('sh:') ? shopInfo(k.slice(3)) : k === 'tt' ? shelter.info() : k && view?.inStore() ? storeInfo(k) : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${noIcon(D ? D.text : NEAR_TXT[k])}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
 }
@@ -480,6 +480,7 @@ function useNear(k = nearK) {
   else if (k === 'plaza') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
   else if (k === 'park') view?.car()?.park();
   else if (k === 'tt') shelter.info()?.go?.();
+  else if (k?.startsWith('us:')) view?.furn().act(); // 🪑 앉기·눕기·일어나기 (furniture-use.md)
   else if (k?.startsWith('np:')) view?.npc()?.talk(k.slice(3)); // 🧭 숨은 단골 (npc.md)
   else if (k?.startsWith('tp:')) openBook(k.slice(3), outNow); // 📖 길잡이 책 (tips.md)
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();

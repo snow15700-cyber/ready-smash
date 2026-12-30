@@ -311,7 +311,7 @@ export const NEW_BUILD = {
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 6), new THREE.MeshBasicMaterial({ color: 0xffc04a })); fl.position.set(cx, cy + 0.13, 0.14); g.add(fl);
     ball(g, 0.055, toon(0x6fa6c8), 0.38, cy + 0.06, 0.1, 14); cyl(g, 0.015, 0.015, 0.02, toon(C.gold), 0.38, cy + 0.12, 0.1, 6);
   },
-  // 🪑 흔들의자 (0.5 × 1.0) — 나무 살 등받이 · 빨간 뜨개 담요 · 천천히 흔들림
+  // 🪑 흔들의자 (0.5 × 1.0) — 나무 살 등받이 · 빨간 뜨개 담요 · 앉으면 흔들림
   rockingChair(g) {
     const w = toon(C.wood), R = new THREE.Group(); g.add(R);
     const rc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.1, -0.44), new THREE.Vector3(0, -0.06, 0), new THREE.Vector3(0, 0.1, 0.44));
@@ -334,7 +334,8 @@ export const NEW_BUILD = {
     const drop = rbox(R, 0.34, 0.24, 0.035, km, -0.04, 0.37, 0.18, 0.012); drop.rotation.x = 0.05;
     for (let i = 0; i < 7; i++) cyl(R, 0.005, 0.005, 0.06, toon(K.knit), -0.19 + i * 0.05, 0.22, 0.19, 4);
     void seat;
-    g.userData.tick = (t) => { R.rotation.x = Math.sin(t * 1.3) * 0.05; };
+    let k = 0; // 누가 앉아 있을 때만 흔들림 (userData.sat — furnUse.js, ✅ 12/30 사용자)
+    g.userData.tick = (t) => { k += ((g.userData.sat ? 1 : 0) - k) * 0.03; R.rotation.x = k < 0.004 ? 0 : Math.sin(t * 1.9) * 0.085 * k; };
   },
   // ☁️ 구름 털 러그 (바닥, 1.5 × 1.0) — 하얗고 복슬복슬
   furRug(g) {
@@ -414,7 +415,7 @@ export const NEW_FURNITURE = [
   { id: 'paddleChair', name: '탁구채 의자', icon: '🪑', w: 1.0, d: 1.0, h: 1.4, set: 'pong', note: '등받이가 큰 빨간 탁구채인 팔걸이 의자' },
   { id: 'scoreClock', name: '점수판 시계', icon: '🔢', w: 1.0, d: 0, h: 0.85, wall: true, set: 'pong', note: '넘기는 점수판 + 지금 시각 시계 · 벽 칸에만 놓여요' },
   { id: 'fireplace', name: '돌 벽난로', icon: '🔥', w: 1.0, d: 0.5, h: 1.6, set: 'winter', note: '둥근 돌 벽난로 · 불이 일렁여요' },
-  { id: 'rockingChair', name: '흔들의자', icon: '🪑', w: 0.5, d: 1.0, h: 1.15, set: 'winter', note: '빨간 뜨개 담요 · 천천히 흔들려요' },
+  { id: 'rockingChair', name: '흔들의자', icon: '🪑', w: 0.5, d: 1.0, h: 1.15, set: 'winter', note: '빨간 뜨개 담요 · 앉으면 천천히 흔들려요' },
   { id: 'furRug', name: '구름 털 러그', icon: '☁️', w: 1.5, d: 1.0, h: 0.06, flat: true, set: 'winter', note: '구름 모양 하얀 털 러그 · 위에 가구를 놓을 수 있어요' },
   { id: 'firewood', name: '장작 더미', icon: '🪵', w: 1.0, d: 0.5, h: 0.75, set: 'winter', note: '나무 틀에 쌓은 장작' },
   { id: 'wallShelf', name: '벽 선반', icon: '🧸', w: 1.0, d: 0, h: 0.4, wall: true, set: 'winter', note: '스노볼(눈이 내려요)·머그잔·솔방울 · 벽 칸에만 놓여요' },

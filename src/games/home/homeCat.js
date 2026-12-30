@@ -54,7 +54,7 @@ export function createHomeCats(o) {
   }
 
   // 다른 고양이들이 차지한 자리 (지금 자리 + 가는 자리, 높이 같이)
-  const taken = (me) => [...cats.values()].filter((c) => c !== me).flatMap((c) => [[c.x, c.z, c.y], ...(c.goal ? [[c.goal.x, c.goal.z, c.goal.y]] : [])]);
+  const taken = (me) => [...cats.values()].filter((c) => c !== me).flatMap((c) => [[c.x, c.z, c.y], ...(c.goal ? [[c.goal.x, c.goal.z, c.goal.y]] : [])]).concat(o.busy?.() || []); // busy = 🪑 내가 앉거나 누운 자리
   const free = (x, z, y, list) => list.every(([ax, az, ay]) => Math.abs(ay - y) > 0.25 || Math.hypot(ax - x, az - z) >= SPACE);
 
   function routeTo(c, gx, gz) {
@@ -157,6 +157,8 @@ export function createHomeCats(o) {
     set,
     tick(t, dt, me) { for (const c of cats.values()) tickOne(c, t, dt, me); },
     setGoal(id, goal, snap) { const c = cats.get(id); if (c) setGoal(c, goal, snap); },
+    // 🪑 사람이 앉거나 누운 자리(pts)에 있던·가던 고양이는 다른 데로 (할 일을 정하는 주인 화면만)
+    shoo(pts, me) { if (!o.auth) return; const hit = (q) => q && q.y > 0.1 && pts.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 0.4); for (const c of cats.values()) if (hit(c) || hit(c.goal)) { pick(c, me); c.nextT = performance.now() / 1000 + (c.goal?.stay || 10) + 3; } },
     goals: () => [...cats.values()].filter((c) => c.goal).map((c) => [c.id, c.goal]),
     pos(id) { const c = cats.get(id); return c && { x: c.x, z: c.z, y: c.y }; },
     ids: () => [...cats.keys()],
