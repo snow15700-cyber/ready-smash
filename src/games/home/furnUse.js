@@ -64,16 +64,29 @@ export function makeCover() {
   return mesh;
 }
 
-/* 🪑 집 안에서 가구에 앉기·눕기 (1단계 = 내 화면만).
+/* 🪑 집 안에서 가구에 앉기·눕기 (나 + 같은 집 친구들).
    ⚠️ 내 '진짜 자리'(st)는 가구 옆에 선 자리 그대로 두고 보이는 몸만 옮김 → 걷기 규칙·친구에게 보내는 자리·일어날 자리가 안 바뀜
-   o: { deco, kit, rules(), st, me, blob, cross(a, b, c, d), walkTo(x, z), onMsg(글), onOn(kind), onOff() } */
+   친구에게는 앉고 일어날 때만 한 건: { f: '가구:x:z', s: 자리 번호, n: 앉은 지 ms } · { f: '' } = 일어남 (plazaHome 'use')
+   o: { deco, kit, rules(), st, me, blob, myId(), cross(a, b, c, d), walkTo(x, z), onMsg(글), onOn(kind), onOff(), onPal(pts), send(m) } */
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);
 const HOP = 0.3, LAY = 0.45, REACH = 1.2; // 폴짝 앉기 · 뒤로 눕기(초) · E 안내가 뜨는 거리(m)
+const TIE = 1500; // 이 안(ms)에 같은 자리에 앉으면 '거의 같이' → 두 화면이 똑같이 고르게 id가 앞선 사람이 앉음
+const keyOf = (it) => `${it.f}:${Math.round(it.x * 4)}:${Math.round(it.z * 4)}`;
+// 받은 'use' → { f, s, n } | { f: '' } | null
+export function cleanUse(m) {
+  if (m?.f === '') return { f: '' };
+  const q = typeof m?.f === 'string' && /^([A-Za-z]{2,16}):-?\d{1,2}:-?\d{1,2}$/.exec(m.f), L = q && Object.hasOwn(SEATS_OF, q[1]) && SEATS_OF[q[1]];
+  return L && Number.isInteger(m.s) && L[m.s] ? { f: m.f, s: m.s, n: Number.isFinite(m.n) ? Math.max(0, m.n) : 0 } : null;
+}
 export function createUse(o) {
-  const { deco, st, me } = o;
-  let on = null, go = null, off = null; // on = { it, obj, s, w, pose, t, from, cover } · go = 걸어가는 중 { it, s, at } · off = 일어나는 중 { t, x, y, z }
+  const { deco, st } = o;
+  // 앉는 사람마다 { c, blob, on, off } — on = { it, obj, key, i, s, w, pose, t, at, from, cover } · off = 일어나는 중 { t, x, y, z }
+  const Me = { c: o.me, blob: o.blob, on: null, off: null }, pals = new Map(); // pals: id → 사람 + want(곧 앉을 자리)
+  let go = null; // 걸어가는 중 { key, i, at }
   const walls = o.kit.walls.filter((w) => !w.beam).map((w) => [w.sa || w.a, w.sb || w.b]);
   const seen = (a, b) => !walls.some(([c, d]) => o.cross(a, b, c, d)); // 사이에 벽이 없나
+  const find = (key) => deco.items.find((it) => it.obj && keyOf(it) === key);
+  const taken = (it, i) => { const k = keyOf(it); for (const A of pals.values()) { const q = A.on || A.want; if (q && q.key === k && q.i === i) return true; } return false; }; // 친구가 앉은 자리
   // 가구 자리 → 방 자리 { x, z, yaw(가구 앞쪽) }
   const world = (it, s) => { const p = it.obj.position, a = (it.r * Math.PI) / 2, c = Math.cos(a), n = Math.sin(a); return { x: p.x + s.x * c + s.z * n, z: p.z - s.x * n + s.z * c, yaw: a + s.yaw }; };
   // 몸이 차지하는 점들 [x, z, y] (침대 = 머리부터 발까지)
@@ -89,80 +102,128 @@ export function createUse(o) {
     L.sort((a, b) => Math.hypot(a[0] - st.x, a[1] - st.z) - Math.hypot(b[0] - st.x, b[1] - st.z));
     return L.find((p) => R.route([st.x, st.z], p)) || null;
   }
-  function start({ it, s }) {
-    go = null; st.path = []; st.moving = false;
-    const w = world(it, s), pose = s.kind === 'sit' ? sitPose(me, 'A', s.y) : liePose(me);
-    on = { it, obj: it.obj, s, w, pose, t: 0, from: [st.x, st.z, st.yaw], cover: null }; off = null;
-    if (pose.cover) { on.cover = makeCover(); on.cover.visible = false; it.obj.add(on.cover); }
-    it.obj.userData.sat = true; o.onOn(s.kind, body(w, s));
+
+  // ── 사람 하나를 앉히고·일으키고·매 프레임 놓기 (나·친구 같이 씀)
+  function begin(A, it, i, from, age = 0) {
+    const s = SEATS_OF[it.f][i], pose = s.kind === 'sit' ? sitPose(A.c, 'A', s.y) : liePose(A.c);
+    A.off = null; A.on = { it, obj: it.obj, key: keyOf(it), i, s, w: world(it, s), pose, t: age / 1000, at: performance.now() - age, from, cover: null };
+    if (pose.cover) { A.on.cover = makeCover(); A.on.cover.visible = false; it.obj.add(A.on.cover); }
+    it.obj.userData.sat = true;
+  }
+  function finish(A, now) {
+    const q = A.on, g = A.c.group.position; A.on = null;
+    q.pose.stand(); q.obj.userData.sat = false; if (q.cover) { q.cover.removeFromParent(); q.cover.geometry.dispose(); }
+    A.off = now ? null : { t: 0, x: g.x, y: g.y - 0.05, z: g.z };
+  }
+  // 집을 다시 그려(새 손님이 와서 집 모습을 또 받음 등) 가구 모형이 바뀌었으면 새 모형으로 옮겨 앉음. 가구가 없어졌으면 false
+  function hold(A) {
+    const q = A.on; if (deco.items.includes(q.it) && q.it.obj === q.obj) return true;
+    const it = find(q.key); if (!it) return false;
+    q.it = it; q.obj = it.obj; q.w = world(it, q.s); it.obj.userData.sat = true; if (q.cover) it.obj.add(q.cover);
+    return true;
+  }
+  function place(A, now, dt) {
+    const g = A.c.group, { blob } = A;
+    if (A.off) { const f = A.off; f.t += dt / 0.22; const k = 1 - ease(Math.min(1, f.t)); g.position.x += (f.x - g.position.x) * k; g.position.z += (f.z - g.position.z) * k; g.position.y += f.y * k; if (f.t >= 1) A.off = null; }
+    const on = A.on; if (!on) return;
+    on.t += dt;
+    const { s, w, from } = on, lie = s.kind === 'lie', h = Math.min(1, on.t / HOP), k = ease(h), arc = Math.sin(h * Math.PI) * 0.12;
+    const yaw = lie ? w.yaw : w.yaw + Math.PI, y1 = lie ? s.y + on.pose.up : 0;
+    on.pose.tick(now, lie ? ease(Math.min(1, Math.max(0, (on.t - HOP) / LAY))) : 0);
+    let x = w.x, z = w.z, y = lie ? y1 : g.position.y; // sitPose가 앉은 높이를 g.position.y에 적음
+    const rock = on.it.f === 'rockingChair' ? on.obj.children[0].rotation.x : 0;
+    if (rock) { const c = Math.cos(rock), n = Math.sin(rock), lz = s.z * c + y * n - s.z; y = y * c - s.z * n; x += Math.sin(w.yaw) * lz; z += Math.cos(w.yaw) * lz; A.c.body.rotation.x -= rock; } // 흔들의자와 같이 기울기
+    g.position.set(from[0] + (x - from[0]) * k, 0.05 + y * k + arc, from[1] + (z - from[1]) * k);
+    const face = lie ? from[2] - Math.PI : from[2]; g.rotation.y = face + wrap(yaw - face) * k; // 누울 땐 몸이 이미 반 바퀴 돌아 있음
+    if (on.cover) on.cover.visible = on.t > HOP + LAY * 0.7;
+    blob.position.x = g.position.x; blob.position.z = g.position.z; if (h >= 1) blob.visible = false;
+  }
+
+  // ── 나
+  const wire = () => (Me.on ? { f: Me.on.key, s: Me.on.i, n: Math.round(performance.now() - Me.on.at) } : { f: '' });
+  function start(it, i) {
+    go = null;
+    if (taken(it, i)) { o.onMsg('친구가 먼저 앉았어요'); return; }
+    st.path = []; st.moving = false;
+    begin(Me, it, i, [st.x, st.z, st.yaw]); o.onOn(Me.on.s.kind, body(Me.on.w, Me.on.s)); o.send?.(wire());
   }
   function stand(now = false) {
-    go = null; if (!on) return;
-    const q = on, g = me.group.position; on = null;
-    q.pose.stand(); q.obj.userData.sat = false; if (q.cover) { q.cover.removeFromParent(); q.cover.geometry.dispose(); }
-    off = now ? null : { t: 0, x: g.x, y: g.y - 0.05, z: g.z }; st.yaw = Math.atan2(-(st.x - q.w.x), -(st.z - q.w.z)); o.onOff();
+    go = null; if (!Me.on) return;
+    const w = Me.on.w; finish(Me, now); st.yaw = Math.atan2(-(st.x - w.x), -(st.z - w.z)); o.onOff(); o.send?.(wire());
   }
-  // L = 앉고 싶은 차례로 늘어놓은 자리들 (첫 자리가 막혔으면 다음 자리)
+  // L = 앉고 싶은 차례로 늘어놓은 자리 번호 (첫 자리가 막혔거나 친구가 앉았으면 다음 자리)
   function use(it, L) {
-    let s = L[0];
-    if (on?.it === it && on.s === s) { stand(); return; }
-    if (on) stand(true);
-    s = L.find((q) => standAt(world(it, q), q));
-    if (!s) { o.onMsg('둘레가 막혀 있어요. 가구 옆을 조금 비워 주세요'); return; }
-    const w = world(it, s), at = standAt(w, s);
-    if (Math.hypot(at[0] - st.x, at[1] - st.z) > 0.12 && !(dist(w, s) < 0.95 && seen([st.x, st.z], [w.x, w.z]))) { o.walkTo(...at); go = { it, s, at }; return; }
-    start({ it, s });
+    const S = SEATS_OF[it.f];
+    if (Me.on?.key === keyOf(it) && Me.on.i === L[0]) { stand(); return; }
+    const free = L.filter((i) => !taken(it, i)); if (!free.length) { o.onMsg('친구가 앉아 있어요'); return; }
+    if (Me.on) stand(true);
+    const i = free.find((q) => standAt(world(it, S[q]), S[q]));
+    if (i == null) { o.onMsg('둘레가 막혀 있어요. 가구 옆을 조금 비워 주세요'); return; }
+    const s = S[i], w = world(it, s), at = standAt(w, s);
+    if (Math.hypot(at[0] - st.x, at[1] - st.z) > 0.12 && !(dist(w, s) < 0.95 && seen([st.x, st.z], [w.x, w.z]))) { o.walkTo(...at); go = { key: keyOf(it), i, at }; return; }
+    start(it, i);
   }
   return {
-    seen, atD: 9, // atD = 안내가 뜬 자리까지 거리
-    get on() { return on ? on.s.kind : null; },
+    seen, atD: 9, wire, // atD = 안내가 뜬 자리까지 거리
+    get on() { return Me.on ? Me.on.s.kind : null; },
     stand,
-    drop() { go = null; }, // 다른 곳으로 걸어감
     // 가구를 누름 → 앉거나 눕는 가구면 true (자리가 여럿이면 누른 곳에 가까운 자리)
     tap(it, ray) {
-      const L = SEATS_OF[it.f]; if (!L) return false;
-      const v = new THREE.Vector3(), d = (s) => { const w = world(it, s); return ray.distanceSqToPoint(v.set(w.x, s.y + 0.1, w.z)); };
-      use(it, [...L].sort((a, b) => d(a) - d(b))); return true;
+      const S = SEATS_OF[it.f]; if (!S) return false;
+      const v = new THREE.Vector3(), d = S.map((s) => { const w = world(it, s); return ray.distanceSqToPoint(v.set(w.x, s.y + 0.1, w.z)); });
+      use(it, S.map((_, i) => i).sort((a, b) => d[a] - d[b])); return true;
     },
-    // 가까운 자리 → 안내 이름 'us:sit:…' | 앉아 있으면 'us:up' | null
+    // 가까운 빈자리 → 안내 이름 'us:sit:…' | 앉아 있으면 'us:up' | null
     near() {
-      if (on) return 'us:up';
+      if (Me.on) return 'us:up';
       let best = null, bd = REACH;
-      for (const it of deco.items) for (const s of SEATS_OF[it.f] || []) { if (!it.obj) continue; const w = world(it, s), d = dist(w, s); if (d < bd && seen([st.x, st.z], [w.x, w.z])) { bd = d; best = { it, s, w }; } }
+      for (const it of deco.items) (SEATS_OF[it.f] || []).forEach((s, i) => { if (!it.obj) return; const w = world(it, s), d = dist(w, s); if (d < bd && !taken(it, i) && seen([st.x, st.z], [w.x, w.z])) { bd = d; best = { it, i, s, w }; } });
       this.at = best; this.atD = bd; return best && !go ? `us:${best.s.kind}:${best.w.x.toFixed(2)}:${best.w.z.toFixed(2)}` : null;
     },
-    act() { if (on) stand(); else if (this.at && deco.items.includes(this.at.it)) { const { it, s } = this.at; use(it, [s, ...SEATS_OF[it.f].filter((q) => q !== s)]); } },
-    pin() { const q = on || this.at; return q && [q.w.x, q.s.y + (on ? 0.75 : 0.45), q.w.z]; },
+    act() { if (Me.on) stand(); else if (this.at && deco.items.includes(this.at.it)) { const { it, i } = this.at; use(it, [i, ...SEATS_OF[it.f].map((_, q) => q).filter((q) => q !== i)]); } },
+    pin() { const q = Me.on || this.at; return q && [q.w.x, q.s.y + (Me.on ? 0.75 : 0.45), q.w.z]; },
     // 걷기 뒤에 매 프레임: 다 걸어왔으면 앉기 · 가구가 없어졌거나 집 안이 아니면 일어나기
     tick(here) {
+      for (const A of pals.values()) if (A.on && !hold(A)) finish(A, true);
       if (!here) { stand(true); return; }
-      if (on && (!deco.items.includes(on.it) || on.it.obj !== on.obj)) stand(true);
-      if (go && !st.path.length) { const q = go; go = null; if (deco.items.includes(q.it) && Math.hypot(q.at[0] - st.x, q.at[1] - st.z) < 0.2) start(q); }
+      if (Me.on && !hold(Me)) stand(true);
+      if (go && !st.path.length) { const q = go, it = find(q.key); go = null; if (it && Math.hypot(q.at[0] - st.x, q.at[1] - st.z) < 0.2) start(it, q.i); }
     },
     // 캐릭터 모양을 다 정한 뒤 덮어씀
-    pose(now, dt) {
-      const g = me.group;
-      if (off) { off.t += dt / 0.22; const k = 1 - ease(Math.min(1, off.t)); g.position.x += (off.x - g.position.x) * k; g.position.z += (off.z - g.position.z) * k; g.position.y += off.y * k; if (off.t >= 1) off = null; }
-      if (!on) return;
-      on.t += dt;
-      const { s, w, from } = on, lie = s.kind === 'lie', h = Math.min(1, on.t / HOP), k = ease(h), arc = Math.sin(h * Math.PI) * 0.12;
-      const yaw = lie ? w.yaw : w.yaw + Math.PI, y1 = lie ? s.y + on.pose.up : 0;
-      on.pose.tick(now, lie ? ease(Math.min(1, Math.max(0, (on.t - HOP) / LAY))) : 0);
-      let x = w.x, z = w.z, y = lie ? y1 : g.position.y; // sitPose가 앉은 높이를 g.position.y에 적음
-      const rock = on.it.f === 'rockingChair' ? on.obj.children[0].rotation.x : 0;
-      if (rock) { const c = Math.cos(rock), n = Math.sin(rock), lz = s.z * c + y * n - s.z; y = y * c - s.z * n; x += Math.sin(w.yaw) * lz; z += Math.cos(w.yaw) * lz; me.body.rotation.x -= rock; } // 흔들의자와 같이 기울기
-      g.position.set(from[0] + (x - from[0]) * k, 0.05 + y * k + arc, from[1] + (z - from[1]) * k);
-      const face = lie ? from[2] - Math.PI : from[2]; g.rotation.y = face + wrap(yaw - face) * k; // 누울 땐 몸이 이미 반 바퀴 돌아 있음
-      if (on.cover) on.cover.visible = on.t > HOP + LAY * 0.7;
-      if (lie && h >= 1) o.blob.visible = false; else { o.blob.position.x = g.position.x; o.blob.position.z = g.position.z; if (h >= 1) o.blob.visible = false; }
+    pose(now, dt) { place(Me, now, dt); },
+
+    // ── 친구 (id, f = homeView others의 사람)
+    // 받은 소식 m = cleanUse 결과
+    other(id, f, m) {
+      let A = pals.get(id); if (!A) pals.set(id, A = { c: f.c, blob: f.blob, on: null, off: null, want: null });
+      A.want = null; if (!m.f) { if (A.on) finish(A, false); return; }
+      const on = Me.on;
+      if (on && on.key === m.f && on.i === m.s) { // 같은 자리: 확실히 먼저 앉은 사람 → 거의 같이면 id 차례. 이긴 쪽은 다시 알림
+        const d = m.n - (performance.now() - on.at); // + = 친구가 먼저
+        if (Math.abs(d) < TIE ? o.myId() < id : d < 0) { o.send?.(wire()); return; }
+        stand(); o.onMsg('친구가 먼저 앉았어요');
+      }
+      if (A.on && (A.on.key !== m.f || A.on.i !== m.s)) finish(A, true);
+      if (!A.on) A.want = { key: m.f, i: m.s, n: m.n, t: performance.now() };
     },
+    walked(id) { const A = pals.get(id); if (A) { A.want = null; if (A.on) finish(A, false); } }, // 걷기 시작함
+    forget(id) { const A = pals.get(id); if (A) { if (A.on) finish(A, true); pals.delete(id); } }, // 나감
+    posePal(id, f, now, dt) {
+      const A = pals.get(id); if (!A) return; const q = A.want;
+      if (q && ((!f.walk && !f.fresh) || performance.now() - q.t > 1500)) { // 걸어오던 길을 마저 온 뒤에
+        const it = find(q.key); A.want = null;
+        if (it) { f.walk = null; f.moving = false; begin(A, it, q.i, [f.x, f.z, f.yaw], q.n > TIE ? q.n : 0); o.onPal?.(body(A.on.w, A.on.s)); }
+      }
+      place(A, now, dt);
+    },
+
     // 카메라가 볼 곳 { x, z, dy(보는 높이 더하기), ex, ey, ez(1인칭 눈) } | null
     view() {
-      if (!on) return null; const { s, w } = on, lie = s.kind === 'lie', e = lie ? -0.62 : 0;
+      if (!Me.on) return null; const { s, w } = Me.on, lie = s.kind === 'lie', e = lie ? -0.62 : 0;
       return { x: w.x, z: w.z, yaw: w.yaw + Math.PI, dy: lie ? -0.3 : 0.05, ex: w.x + Math.sin(w.yaw) * e, ez: w.z + Math.cos(w.yaw) * e, ey: lie ? s.y + 0.66 : s.y + 1.05 };
     },
-    busy: () => (on ? body(on.w, on.s) : []), // 고양이가 비킬 자리
-    dispose() { stand(true); },
-    debug: () => ({ on: on?.it.f || null, go: go?.it.f || null, y: me.group.position.y, x: me.group.position.x, z: me.group.position.z }),
+    busy: () => [Me, ...pals.values()].flatMap((A) => (A.on ? body(A.on.w, A.on.s) : [])), // 고양이가 비킬 자리
+    dispose() { o.send = null; stand(true); for (const id of [...pals.keys()]) this.forget(id); },
+    debug: () => ({ on: Me.on?.it.f || null, go: go?.key || null, y: o.me.group.position.y, x: o.me.group.position.x, z: o.me.group.position.z, pals: [...pals].map(([id, A]) => ({ id, on: A.on && `${A.on.key}/${A.on.i}`, want: !!A.want, y: +A.c.group.position.y.toFixed(2) })) }),
   };
 }
