@@ -5,11 +5,11 @@
 // grade = 완벽·좋음·블록·어설픔(6번 넘은 랠리면 내 찬스볼) · spin·hard = 스핀·팡!으로 치는 비율 · smash = 내 찬스볼을 스매시로 받아칠 확률
 const M = (base, o = {}) => ({ base, turn: 0, soft: 0, hard: 0, spin: 0, block: 0, smash: 0.8, tired: 0.02, ...o });
 export const STAGES = [
-  { n: 1, rank: '빵집 알바생', weak: '좌우로 보내기', coins: 60, miss: M(0.22, { turn: 0.24, smash: 0.95 }), grade: [0.1, 0.5, 0.1, 0.3], spin: 0, hard: 0.05, smash: 0.1,
+  { n: 1, rank: '빵집 알바생', weak: '좌우로 보내기', coins: 60, miss: M(0.11, { turn: 0.2, smash: 0.93 }), grade: [0.15, 0.55, 0.08, 0.22], spin: 0, hard: 0.05, smash: 0.1,
     look: { paddle: 'paddle_toast' }, line: '오늘 첫 출근이에요. 살살 부탁드려요.', win: '와, 저 이제 반죽하러 가도 되는 거죠?', lose: '어라, 제가 이겼네요?' },
-  { n: 2, rank: '반죽 담당', weak: '좌우로 보내기', coins: 60, miss: M(0.17, { turn: 0.2, smash: 0.92 }), grade: [0.15, 0.55, 0.08, 0.22], spin: 0.05, hard: 0.15, smash: 0.2, side: 0.95,
+  { n: 2, rank: '반죽 담당', weak: '좌우로 보내기', coins: 60, miss: M(0.095, { turn: 0.16, smash: 0.91 }), grade: [0.2, 0.55, 0.06, 0.19], spin: 0.05, hard: 0.15, smash: 0.2, side: 0.95,
     look: { paddle: 'paddle_scoop' }, line: '반죽은 좌우로 치대야 쫄깃해요.', win: '제가 치대였네요.', lose: '손목이 다르죠?' },
-  { n: 3, rank: '배달 담당', weak: '느린 톡', coins: 100, miss: M(0.13, { soft: 0.22, turn: 0.05, smash: 0.9 }), grade: [0.25, 0.5, 0.05, 0.2], spin: 0.05, hard: 0.8, smash: 0.3,
+  { n: 3, rank: '배달 담당', weak: '느린 톡', coins: 100, miss: M(0.085, { soft: 0.18, turn: 0.04, smash: 0.89 }), grade: [0.25, 0.5, 0.05, 0.2], spin: 0.05, hard: 0.8, smash: 0.3,
     look: { paddle: 'paddle_baguette', body: 'body_apron' }, line: '빠른 배달 갑니다. 느린 건 못 기다려요.', win: '너무 느려서 지나쳤어요.', lose: '배달 완료!' },
   { n: 4, rank: '꽈배기 담당', weak: '스핀 돌려주기', coins: 100, miss: M(0.11, { spin: 0.24, turn: 0.04, smash: 0.88 }), grade: [0.32, 0.46, 0.04, 0.18], spin: 0.7, hard: 0.4, smash: 0.4,
     look: { paddle: 'paddle_donut', body: 'body_apron' }, line: '꼬는 건 제가 제일 잘해요.', win: '제가 꼬였네요.', lose: '눈이 빙글빙글하죠?' },
@@ -28,6 +28,7 @@ export const STAGES = [
 ];
 export const LAST = STAGES.length, SHOWN = 8; // 8단계를 깨기 전에는 8단계까지만 보임
 export const LESSON_COINS = 20;
+export const SERVE_MISS = 0.04; // 내 서브를 놓칠 확률의 상한 (약점 공 서브만 넣어도 점수가 나던 것 막기)
 export const EASY = { mul: 1.5, add: 0.07 }; // 3번 지면 '조금 살살' (1~8단계만)
 
 const DT = { perfect: [0, 0.018], good: [0.045, 0.064], bad: [0.085, 0.1], block: [0, 0.035] };
@@ -49,6 +50,7 @@ export function missOf(st, ball, easy = false) {
     if (L.grade === 'good') p *= 0.75; // 잘 친 공일수록 받기 어려움
     p += Math.max(0, ball.rally - 8) * m.tired;
   }
+  if (ball.rally === 1) p = Math.min(p, SERVE_MISS);
   return Math.min(0.97, easy ? p * EASY.mul + EASY.add : p);
 }
 

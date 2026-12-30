@@ -8,7 +8,7 @@ const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * M
 const HARD = { spin: 1.25, smash: 1.7, chance: 0.85 };
 function play(st, sig, easy, info) {
   let now = 0, over = null, plan = null, last = null;
-  const m = new Match({ mode: '1v1', bots: [{ side: 1, slot: 0 }], brain: stageBrain(st, { easy }), emit: (e) => { if (e.type === 'gameOver') over = e; if (e.type === 'shot') { last = e; if (e.kind === 'smash') info.sm[e.side]++; } if (e.type === 'point') { info.pts++; info.ral += m.rally; } } });
+  const m = new Match({ mode: '1v1', bots: [{ side: 1, slot: 0 }], brain: stageBrain(st, { easy }), emit: (e) => { if (e.type === 'gameOver') over = e; if (e.type === 'shot') { last = e; if (e.kind === 'smash') info.sm[e.side]++; if (e.side === 0 && e.rally === 1) info.sv[0]++; } if (e.type === 'whiff' && e.side === 1 && m.rally === 1) info.sv[1]++; if (e.type === 'point') { info.pts++; info.ral += m.rally; } } });
   m.start(0);
   for (let i = 0; i < 2e5 && !over; i++) {
     now += 1 / 60;
@@ -24,16 +24,16 @@ function play(st, sig, easy, info) {
     }
     m.update(now);
   }
-  info.time += now;
+  info.time += now; info.lost += over?.score[1] || 0;
   return over?.winner === 0;
 }
 const spin01 = (p) => (p.spin ? 0.5 : p.power);
 const SIG = [0.03, 0.037, 0.045, 0.055, 0.068, 0.085];
-console.log('단계  ' + SIG.map((s) => `σ${Math.round(s * 1000)}ms`.padStart(7)).join('') + '   | 한 점 랠리 · 한 판 초 · 스매시(나/김)');
+console.log('단계  ' + SIG.map((s) => `σ${Math.round(s * 1000)}ms`.padStart(7)).join('') + '   | 한 점 랠리 · 한 판 초 · 스매시(나/김) · 내 서브를 놓침 | 내준 점수(σ 차례로)');
 for (const easy of [false, true]) for (const st of STAGES) {
   if ((easy && st.dark) || (ONLY && !ONLY.includes(st.n))) continue;
-  const info = { pts: 0, ral: 0, time: 0, sm: [0, 0] };
-  const row = SIG.map((s) => { let w = 0; for (let i = 0; i < N; i++) w += play(st, s, easy, info); return `${Math.round((w / N) * 100)}%`.padStart(7); });
+  const info = { pts: 0, ral: 0, time: 0, sm: [0, 0], sv: [0, 0], lost: 0 }, lost = [];
+  const row = SIG.map((s) => { let w = 0; for (let i = 0; i < N; i++) w += play(st, s, easy, info); lost.push((info.lost / N).toFixed(1)); info.lost = 0; return `${Math.round((w / N) * 100)}%`.padStart(7); });
   const g = N * SIG.length;
-  console.log(`${easy ? '살살' : '    '}${String(st.n).padStart(2)}  ${row.join('')}   | ${(info.ral / info.pts).toFixed(1)} · ${(info.time / g).toFixed(0)} · ${(info.sm[0] / g).toFixed(1)}/${(info.sm[1] / g).toFixed(1)}`);
+  console.log(`${easy ? '살살' : '    '}${String(st.n).padStart(2)}  ${row.join('')}   | ${(info.ral / info.pts).toFixed(1)} · ${(info.time / g).toFixed(0)} · ${(info.sm[0] / g).toFixed(1)}/${(info.sm[1] / g).toFixed(1)} · ${Math.round((info.sv[1] / info.sv[0]) * 100)}% | ${lost.join(' ')}`);
 }
