@@ -38,6 +38,7 @@
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
 | 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **본 서비스에도 열림**(12/24, 닫는 스위치 = `src/games/home/rules.js`의 `HOME_SWITCH`) | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |
+| 🪑 쓰는 가구(앉기·눕기·불 끄기) | `docs/dev/furniture-use.md` |
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | 🪩 얼음 클럽(마을 가운데 호수에 노래·춤추며 돌아다니는 펭귄, 시안 `/village-mock.html?v=rink`) | `docs/dev/iceclub.md` · 그림 프롬프트 `home-prompts.md` |
 | 🎬 이동·기능 연출(가구점·집 문 열고 들어가기, 계단, 출근길, 집 사기 — 5단계 순서 확정) | `docs/dev/cutscene.md` |

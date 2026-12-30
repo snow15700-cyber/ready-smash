@@ -257,6 +257,14 @@
 
 ---
 
+## 🪑 쓰는 가구 (12/30 — `furniture-use.md` 0단계 시안의 목표 그림)
+### U-1. 불 끈 방 (어둡기·빛 정하기)
+`Interior of a small cozy one-room home at night with the ceiling light turned off, deep indigo-violet ambient light, furniture still clearly readable, one floor lamp glowing warm beside a bed and a small stone fireplace casting orange light on the wooden floor, three-quarter view` (꼬리말 빛 줄 → `dim indigo night light with warm lamp pools`)
+### U-2. 침대에 누운 모습
+`A chubby round-headed toy figure character with no legs lying on its back on top of the blanket of a small wooden bed, head on a white pillow, mint blanket with a red stripe, peaceful sleepy face, camera from above the side of the bed` (꼬리말 빛 줄 → `warm cozy night light`)
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
