@@ -26,7 +26,7 @@
     main { position: relative; max-width: 1500px; margin: 0 auto; padding: 18px 22px 30px; }
     h1 { font-size: 22px; margin: 0 0 4px; } p { margin: 0 0 12px; font-size: 14px; color: #c9bda9; }
     .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 10px; font-size: 14px; }
-    .bar > span { color: #c9bda9; width: 44px; }
+    .bar > span { color: #c9bda9; width: 46px; }
     button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; color: #eadfca; padding: 5px 1px; cursor: pointer; }
     button.on { color: #ffd48a; border-color: #ffd48a; }
     select { font: inherit; background: #2b2340; color: #efe0c2; border: 1px solid #5a4d6b; border-radius: 5px; padding: 5px 8px; }
@@ -38,9 +38,9 @@
 <body>
   <canvas id="c"></canvas>
   <main>
-    <h1>몸이 얼마나 휘면 좋을까요?</h1>
-    <p>칸을 좌우로 끌면 돌아가요. 마음에 드는 세기(가·나·다)를 골라 주세요. 게임에는 아직 안 들어갔어요.</p>
-    <div class="bar" id="b-view"></div><div class="bar" id="b-move"></div><div class="bar" id="b-speed"></div><div class="bar" id="b-wear"></div><div class="bar" id="b-amt"></div>
+    <h1>새 탁구 동작 시안</h1>
+    <p>채를 몸 앞에 두고 밀어 치는 동작과, 멀리 빠지는 공을 받는 동작이에요. 칸을 좌우로 끌면 돌아가요. 게임에는 아직 안 들어갔어요.</p>
+    <div class="bar" id="b-view"></div><div class="bar" id="b-move"></div><div class="bar" id="b-dir"></div><div class="bar" id="b-cam"></div><div class="bar" id="b-speed"></div><div class="bar" id="b-wear"></div><div class="bar" id="b-amt"></div>
     <div id="cells"></div>
   </main>
   <script type="module" src="/src/dev/motionMock.js"></script>

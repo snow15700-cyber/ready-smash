@@ -1,8 +1,8 @@
 // 🦴 동작 = 자세(열쇠 장면)를 이어 붙인 것 (docs/dev/motion.md). 새 동작은 자세 표만 적으면 됨
-// 자세 값: 허리 fwd·side·twist·squash·gaze (bend.js) · 몸 전체 up(뜨기 m)·go(앞으로 m)
+// 자세 값: 허리 fwd·side·twist·squash·gaze (bend.js) · 몸 전체 up(뜨기 m)·go(앞으로 m)·x(오른쪽으로 m)·roll(오른쪽으로 눕기)
 //   탁구채 손: ay(좌우 돌리기)·ap(위아래)·ar(손목 돌리기)·ax·ayy·az(어깨 자리에서 옮기기 m) · 반대 손: ox·oy·oz(평소 자리에서 옮기기 m)
 // how: 그 자세로 가는 빠르기 — 'io' 부드럽게 · 'in' 점점 빠르게(치기) · 'out' 확 갔다가 천천히(마무리)
-const REST = { fwd: 0, side: 0, twist: 0, squash: 1, gaze: 1, up: 0, go: 0, ay: -0.35, ap: -0.3, ar: 0, ax: 0, ayy: 0, az: 0, ox: 0, oy: 0, oz: 0 };
+const REST = { fwd: 0, side: 0, twist: 0, squash: 1, gaze: 1, up: 0, go: 0, x: 0, roll: 0, ay: -0.35, ap: -0.3, ar: 0, ax: 0, ayy: 0, az: 0, ox: 0, oy: 0, oz: 0 };
 const EASE = { io: (u) => u * u * (3 - 2 * u), in: (u) => u * u, out: (u) => 1 - (1 - u) ** 3, lin: (u) => u };
 const READY = { squash: 0.95, fwd: 0.16 };
 
@@ -42,8 +42,8 @@ export function poseAt(motion, t) {
 export function applyPose(char, rig, p, amt = 1) {
   const m = (v) => v * amt;
   rig.set({ fwd: m(p.fwd), side: m(p.side), twist: m(p.twist), squash: 1 + (p.squash - 1) * amt, gaze: amt ? p.gaze : 0 });
-  char.body.position.set(0, p.up, -p.go);
-  char.body.rotation.set(amt ? 0 : -p.fwd * 0.45, amt ? 0 : p.twist * 0.3, amt ? 0 : -p.side * 0.5);
+  char.body.position.set(p.x, p.up, -p.go);
+  char.body.rotation.set(amt ? 0 : -p.fwd * 0.45, amt ? 0 : p.twist * 0.3, amt ? -p.roll : -p.side * 0.5);
   char.arm.rotation.order = 'YXZ';
   char.arm.rotation.set(p.ap, p.ay, p.ar);
   char.arm.position.set(0.19 + p.ax, 0.98 + p.ayy, p.az);

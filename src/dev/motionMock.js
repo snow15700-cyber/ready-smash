@@ -1,5 +1,5 @@
-// 🦴 몸 움직임 1단계 시안 (motion-mock.html, docs/dev/motion.md): 허리를 얼마나 휠지 고르기 + 옷이 같이 잘 휘는지 보기. 게임에는 아직 안 들어감
-// 주소: ?view=amt|wear · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
+// 🦴 몸 움직임 시안 (motion-mock.html, docs/dev/motion.md): 새 탁구 동작(밀어 치기·뻗기·다이빙, 6장) + 허리 세기·옷 모아 보기(1단계). 게임에는 아직 안 들어감
+// 주소: ?view=stroke|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
 import * as THREE from 'three';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { makeCharacter } from '../scene.js';
@@ -9,14 +9,19 @@ import { makeFace } from '../faces.js';
 import { bakeMatchChar } from '../charBake.js';
 import { makeBend } from '../motion/bend.js';
 import { MOTIONS, applyPose, poseAt } from '../motion/poses.js';
+import { STROKES, ballAt, meetBall, meetK, mirrorPose } from '../motion/strokes.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const AMTS = [[0, '지금', '통째로 기울기만'], [0.55, '가', '조금'], [1, '나', '보통'], [1.4, '다', '많이']];
 const WEAR = ['', ...OUTFITS.map((o) => o.id)], nameOf = (id) => OUTFITS.find((o) => o.id === id)?.name || '기본 몸';
 const TRICKY = ['suit', 'apron', 'padding', 'gimbap', 'banana', 'milk', 'chick', 'cape', 'duck', 'knight', 'bear', 'xmas_tree'];
-const S = { view: Q.get('view') || 'amt', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
+const S = { view: Q.get('view') || 'stroke', dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
 const freeze = Q.has('t') ? +Q.get('t') : null;
-let yaw = Q.has('yaw') ? +Q.get('yaw') : 2.3;
+const YAW = { side: 1.75, front: 2.35, mine: 0 };
+let yaw = Q.has('yaw') ? +Q.get('yaw') : S.view === 'stroke' ? YAW[S.cam] : 2.3;
+// 새 동작 6칸: 지금 경기의 휘두르기 + 새 동작 5가지
+const NOW = { ...MOTIONS.swing, hit: 0.72, ball: [0.38, 1.0, -0.42], out: [-0.5, 1.5, -4.4] };
+const SIX = [['now', { ...NOW, name: '지금', sub: '오른쪽 뒤에서 휘두르기' }], ...Object.entries(STROKES)];
 
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setScissorTest(true);
@@ -38,13 +43,21 @@ function makeCell(wear, amt, title, sub) {
   const rig = makeBend(char), stat = rig.refresh();
   return { el, view: el.firstChild, scene, char, rig, amt, stat, wear };
 }
+// 탁구대 끝쪽 절반 + 공(지나온 자리 점)
+function addTable(c) {
+  const put = (w, h, d, col, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.receiveShadow = m.castShadow = true; c.scene.add(m); return m; };
+  put(1.525, 0.03, 1.37, '#2f62b5', 0, 0.745, -1.355); put(1.525, 0.004, 0.02, '#f4f1ea', 0, 0.762, -0.68); for (const x of [-0.752, 0.752]) put(0.02, 0.004, 1.37, '#f4f1ea', x, 0.762, -1.355);
+  for (const x of [-0.6, 0.6]) put(0.05, 0.73, 0.05, '#3a3a44', x, 0.365, -0.95); put(1.7, 0.15, 0.01, '#39414f', 0, 0.835, -2.04);
+  const geo = new THREE.SphereGeometry(0.028, 16, 12); c.balls = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i ? '#ffffff' : '#ff9d3c', transparent: !!i, opacity: i ? 0.5 - i * 0.065 : 1 })); m.scale.setScalar(i ? 1 - i * 0.1 : 1.15); c.scene.add(m); return m; });
+}
 let cells = [];
 function build() {
   for (const c of cells) { c.char.setOutfit(null); c.char.setHat(null); c.scene.traverse((o) => { o.shadow?.map?.dispose(); }); }
-  cells = S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
-  $('cells').style.gridTemplateColumns = `repeat(${S.view === 'amt' ? 4 : 6}, 1fr)`;
+  const stroke = S.view === 'stroke';
+  cells = stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
+  $('cells').style.gridTemplateColumns = `repeat(${stroke ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
   $('cells').replaceChildren(...cells.map((c) => c.el));
-  for (const c of cells) c.view.style.height = S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
+  for (const c of cells) c.view.style.height = stroke ? 'min(36vh, 380px)' : S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
   window.__motion = { cells, S, stats: cells.map((c) => ({ wear: c.wear, ...c.stat })) };
 }
 const bar = (id, label, list, key, after) => {
@@ -52,9 +65,11 @@ const bar = (id, label, list, key, after) => {
     const b = document.createElement('button'); b.textContent = n; b.className = S[key] === v ? 'on' : ''; b.onclick = () => { S[key] = v; draw(); after?.(); }; return b;
   })); draw();
 };
-const show = () => { $('b-wear').hidden = S.view !== 'amt'; $('b-amt').hidden = S.view === 'amt'; for (const i of ['b-wear', 'b-amt']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
+const show = () => { const st = S.view === 'stroke'; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
 let t0 = performance.now() / 1000, last = t0, clock = 0;
-bar('b-view', '보기', [['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', show);
+bar('b-view', '보기', [['stroke', '새 탁구 동작'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : 2.3; clock = 0; show(); });
+bar('b-dir', '방향', [[1, '오른쪽으로'], [-1, '왼쪽으로']], 'dir', () => { clock = 0; });
+bar('b-cam', '카메라', [['front', '상대 쪽에서'], ['side', '옆에서'], ['mine', '내 화면']], 'cam', () => { yaw = YAW[S.cam]; build(); });
 bar('b-move', '동작', Object.entries(MOTIONS).map(([k, m]) => [k, m.name]), 'm', () => { clock = 0; });
 bar('b-speed', '빠르기', [[1, '원래대로'], [0.3, '느리게']], 'speed');
 { const sel = document.createElement('select'); for (const w of WEAR) sel.add(new Option(nameOf(w), w)); sel.value = S.wear; sel.onchange = () => { S.wear = sel.value; build(); };
@@ -62,6 +77,7 @@ bar('b-speed', '빠르기', [[1, '원래대로'], [0.3, '느리게']], 'speed');
 bar('b-amt', '세기', AMTS.slice(1).map(([a, n, d]) => [a, `${n} (${d})`]), 'amt', () => { for (const c of cells) c.amt = S.amt; });
 show();
 
+const tmp = new THREE.Vector3();
 let drag = null;
 $('cells').addEventListener('pointerdown', (e) => { drag = e.clientX; $('cells').setPointerCapture(e.pointerId); });
 $('cells').addEventListener('pointermove', (e) => { if (drag != null) { yaw -= (e.clientX - drag) * 0.01; drag = e.clientX; } });
@@ -70,17 +86,29 @@ for (const n of ['pointerup', 'pointercancel']) $('cells').addEventListener(n, (
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
-  const m = MOTIONS[S.m]; clock = (clock + dt * S.speed) % m.len;
-  const t = freeze ?? clock;
+  clock += dt * S.speed;
   if (R.domElement.width !== Math.round(innerWidth * R.getPixelRatio()) || R.domElement.height !== Math.round(innerHeight * R.getPixelRatio())) R.setSize(innerWidth, innerHeight, false);
   R.setScissor(0, 0, innerWidth, innerHeight); R.setViewport(0, 0, innerWidth, innerHeight); R.setClearColor(0, 0); R.clear();
   for (const c of cells) {
     const r = c.view.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+    const m = c.m || MOTIONS[S.m], t = freeze != null ? Math.min(freeze, m.len) : clock % m.len;
     const paddle = m.paddle !== false && c.char.arm; c.char.handle.visible = c.char.blade.visible = !!paddle;
-    applyPose(c.char, c.rig, poseAt(m, t), c.amt);
+    let p = poseAt(m, t); if (m.side && S.dir < 0) p = mirrorPose(p);
+    applyPose(c.char, c.rig, p, c.amt);
+    if (c.balls) {
+      const at = ballAt(m, t, S.dir);
+      if (at) meetBall(c.char, c.rig, p, tmp.set(t < m.hit ? m.ball[0] * (m.side ? S.dir : 1) : at[0], t < m.hit ? m.ball[1] : at[1], (t < m.hit ? m.ball[2] : Math.max(at[2], m.ball[2] - 0.25)) + 0.03), meetK(m, t));
+      c.balls.forEach((o, i) => { const q = ballAt(m, t - i * 0.022, S.dir); o.visible = !!q && !(i && q && at && Math.hypot(q[0] - at[0], q[2] - at[2]) < 0.03); if (q) o.position.set(...q); });
+    }
     c.char.tickOutfit(now - t0, dt);
-    cam.aspect = r.width / r.height; const far = Math.max(m.tall ? 3.9 : 3.3, 2.75 / cam.aspect); cam.updateProjectionMatrix();
-    const cz = -0.16; cam.position.set(Math.sin(yaw) * far, 1.25, cz + Math.cos(yaw) * far); cam.lookAt(0, m.tall ? 0.95 : 0.7, cz);
+    cam.aspect = r.width / r.height;
+    if (c.balls && S.cam === 'mine') { // 경기 중 내 화면과 같은 자리 (scene.js CAM) — 옆으로는 조금만 따라가고, 눕거나 넘어지지 않음
+      const ss = THREE.MathUtils.smoothstep, k = m.side ? ss(t, 0.3, 1) * (1 - ss(t, m.len - 1.5, m.len - 0.5)) : 0, x = m.ball[0] * S.dir * 0.72 * k, d = m.wide ? k : k * 0.3; // 멀리 뛸 때만 공 쪽으로 따라가며 살짝 물러남
+      cam.fov = 60; cam.position.set(x + 0.3 * (1 - k), 1.5 + d * 0.25, 0.78 + d * 0.9); cam.lookAt(x * 0.85, 0.86 - d * 0.35, -3.04);
+    } else if (c.balls) {
+      cam.fov = 30; const y = (yaw + (m.side && S.cam === 'front' ? 0.4 : 0)) * (m.side ? S.dir : 1), w = m.side ? S.dir * (m.wide ? 0.85 : 0.5) : 0, far = (m.wide ? 5.1 : m.side ? 4.3 : 3.7) * Math.max(1, 1.3 / cam.aspect); cam.position.set(w + Math.sin(y) * far, 1.5, -0.35 + Math.cos(y) * far); cam.lookAt(w, 0.72, -0.35);
+    } else { cam.fov = 30; const far = Math.max(m.tall ? 3.9 : 3.3, 2.75 / cam.aspect); const cz = -0.16; cam.position.set(Math.sin(yaw) * far, 1.25, cz + Math.cos(yaw) * far); cam.lookAt(0, m.tall ? 0.95 : 0.7, cz); }
+    cam.updateProjectionMatrix();
     R.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); R.setScissor(r.left, innerHeight - r.bottom, r.width, r.height);
     R.render(c.scene, cam);
   }
