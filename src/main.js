@@ -44,6 +44,7 @@ import { crowd } from './ui/cheer.js';
 import { hud } from './ui/hud.js';
 import { entryDebug, entrySplash } from './ui/entrySplash.js';
 import { INTRO, intro, introFrame } from './ui/intro.js';
+import { replayFrame, replayOn } from './ui/replayView.js';
 import { checkDaily, showLobby, showLogin } from './ui/login.js';
 import { endRoom, room } from './ui/room.js';
 import { show, stopGame } from './ui/screen.js';
@@ -244,8 +245,8 @@ function loop() {
   }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
   let pt = pnow();
-  if (game) game.decideHit(now + game.offset);
-  if (match) match.update(now);
+  if (game && !replayOn()) game.decideHit(now + game.offset);
+  if (match && !replayOn()) match.update(now); // 🎬 다시 보는 동안(혼자 하기)은 쉼
   kc.frame?.(now); // 🍞 김제빵 챌린지 (games/kimch/run.js — 김제빵 탁구대를 누른 뒤에만)
   plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
@@ -273,7 +274,7 @@ function loop() {
     setQuiet(1);
     pt = pnow();
     kc.before?.();
-    if (!(intro && introFrame(now))) {
+    if (!(intro && introFrame(now)) && !replayFrame(now)) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
       kc.cam?.(now); // 🍞 김제빵 챌린지 연출 카메라
       aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)

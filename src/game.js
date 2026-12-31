@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { bakedFree } from './charBake.js';
 import { dressMatchChar } from './motion/bend.js';
+import { Recorder } from './replay.js';
 import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
@@ -86,6 +87,7 @@ export class Game {
     this.code = code; // 방(경기 채널) 코드 — 승리 포즈 고르기 (모든 화면에서 같게)
     this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸 · 💥 스매시 연출)
     this.vic = null; // 경기 끝 승리 포즈 (src/victory.js)
+    this.rec = new Recorder(); // 🎬 다시 보기용 기록 (보기만)
     this.view = 'free';
     if (spectator) { authority = false; mySlot = -1; }
     this.authority = authority;
@@ -600,6 +602,7 @@ export class Game {
   }
 
   onEvent(ev) {
+    this.rec.event(ev, this);
     this.trackAch(ev);
     const me = this.mySide;
     if (!this.spectator) matchCatEvent(ev, me);
@@ -1026,6 +1029,7 @@ export class Game {
     } else w.ring.visible = false;
 
     w.aim.visible = false;
+    this.rec.frame(this, now);
   }
 
   scheduleSounds(now) {
