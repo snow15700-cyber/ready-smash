@@ -945,7 +945,7 @@ export function plazaFrame(now) {
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
   pt = pnow();
-  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat, rememberPlazaEnv());
+  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat && !addons().some((a) => a.noBubble?.()), rememberPlazaEnv());
   plap('경기장 거품', pt);
   return true;
 }
