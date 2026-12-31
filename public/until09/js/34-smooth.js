@@ -10,7 +10,7 @@ window.Smooth = (function () {
     function tick(now) {
         const dt = (now - last) / 1000; last = now;
         if (off) return;
-        const st = gameState === 'LOBBY' && !pendingTheme && !document.getElementById('splash') ? 'L' : gameState === 'PLAYING' ? 'P' : '';
+        const st = gameState === 'LOBBY' && !pendingTheme && now - hiWarm.at > 300 && !document.getElementById('splash') ? 'L' : gameState === 'PLAYING' ? 'P' : '';
         if (st !== was || !st || dt > 0.25) { was = st; sum = n = 0; skip = WAIT; return; }   // 화면이 바뀌는 순간·딴 데 다녀온 것은 안 셈
         if ((skip -= dt) > 0) return;
         sum += dt; n++; if (sum < SPAN) return;

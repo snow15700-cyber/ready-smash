@@ -245,6 +245,14 @@
         </form>
     </div>
 
+    <!-- 건의·버그 제보 (js/35-feedback.js) -->
+    <div id="fbkModal" class="gm hidden">
+        <form class="gm-box" role="dialog" aria-labelledby="fbkTitle" novalidate>
+            <div class="gm-bar"><h2 id="fbkTitle">건의·버그 제보</h2><button type="button" class="gm-x" onclick="Feedback.close()">닫기</button></div>
+            <div class="gm-body fbk" id="fbkBody"></div>
+        </form>
+    </div>
+
     <!-- 업데이트 소식 (js/patch-notes.js). 새 소식이 있으면 접속할 때 한 번 저절로 열림 -->
     <div id="newsModal" class="gm hidden" onclick="if(event.target===this)closeUpdates()">
         <div class="gm-box" role="dialog" aria-label="업데이트 소식">
@@ -276,6 +284,7 @@
 <script src="js/33-account.js"></script>
 <script src="js/02-online-ranking.js"></script>
 <script src="js/02b-friends.js"></script>
+<script src="js/35-feedback.js"></script>
 <script src="js/lastride-hints.js"></script>
 <script src="js/03-lobby-ui.js"></script>
 <script src="js/03b-front.js"></script>

@@ -38,7 +38,7 @@ const Use = (function () {
     log('open', { src: window.parent !== window ? 'plaza' : q.get('c') ? 'challenge' : q.get('from') || '' });
     const hide = window.__hideSplash; let ready = false, went = false;
     if (hide) window.__hideSplash = function () { if (!ready && !window.__noGL) { ready = true; log('ready', { secs: (performance.now() / 1000).toFixed(1) }); } hide(); };
-    return { log, err, go() { if (!went) { went = true; log('go', { course: selectedTheme }); } } };
+    return { log, err, errs: () => [...seen], go() { if (!went) { went = true; log('go', { course: selectedTheme }); } } };
 })();
 // 판 시작 (initGame)
 function statRunStart() { RS = { j: 0, sl: 0, sh: 0, lc: 0, ov: 0, cr: 0, hit: '', fr: 0, ft: 0 }; Use.go(); }

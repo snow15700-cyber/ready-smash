@@ -205,8 +205,9 @@ const PANEL = {
             + lkRow({ b: '친구', s: '친구끼리 순위를 볼 수 있어요', fn: 'Friends.open()', end: Friends.n ? `<em>신청 ${Friends.n}</em>` : '' })
             + lkRow({ b: '그래픽', s: '느리면 낮춰 보세요', fn: 'cycleGfx();renderLobbyPanel()', end: GFX[gfxLevel][0] })
             + lkRow({ b: '소리', s: '음악과 효과음', fn: 'toggleMute();renderLobbyPanel()', end: isMuted ? '꺼짐' : '켜짐' })
+            + lkRow({ b: '건의·버그 제보', s: '운영자가 직접 읽어요', fn: 'Feedback.open()' })
             + lkRow({ b: '업데이트 소식', s: news ? '새로 바뀐 것이 있어요' : '그동안 바뀐 것', fn: 'openUpdates()', end: news ? '<em>새 소식</em>' : '' })
             + (window.openOutside ? lkRow({ b: '크롬이나 사파리에서 열기', s: '더 넓게 볼 수 있어요. 로그인은 거기서 한 번 더 해요', fn: 'openOutside()' }) : '')
-            + `<p class="lk-note">${[['contact', '문의'], ['privacy', '개인정보처리방침'], ['terms', '이용약관']].map(([f, t]) => `<a href="/${f}.html" target="_blank" rel="noopener">${t}</a>`).join('')}</p>`;
+            + `<p class="lk-note">${[['privacy', '개인정보처리방침'], ['terms', '이용약관']].map(([f, t]) => `<a href="/${f}.html" target="_blank" rel="noopener">${t}</a>`).join('')}</p>`;
     }
 };

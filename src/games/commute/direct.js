@@ -58,6 +58,9 @@ const friendAnswer = (nick, yes) => mine('pingpong_friend_answer', { p_nick: nic
 const friendDrop = (nick) => mine('pingpong_friend_drop', { p_nick: nick });
 const friendCode = (code, add) => call('pingpong_friend_code', { p_token: key(), p_code: code, p_add: !!add });
 
+// 166 📮 건의·버그 제보 (account.js sendFeedback과 같음, 화면 = public/until09/js/35-feedback.js)
+const feedback = (kind, text, info) => mine('pingpong_feedback', { p_kind: kind, p_text: String(text || '').trim().slice(0, 500), p_info: info ? { ...info, ver: TEST ? 'test' : 'main' } : null });
+
 // 🔑 2단계: 09시 안에서 가입·로그인·PIN 찾기 (규칙·결과 이름은 account.js와 같음, 화면 = public/until09/js/33-account.js)
 const cleanNick = (s) => String(s || '').trim().slice(0, 10);
 function enter(r) {
@@ -97,4 +100,4 @@ async function storyFinish(run, ending, hits) { const r = await mine('pingpong_c
 const ENV = import.meta.env.VITE_VERCEL_ENV, TEST = ENV ? ENV !== 'production' : /^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname);
 const log = (vid, kind, info) => call('pingpong_commute_log', { p_vid: vid, p_kind: kind, p_info: { ...info, test: TEST } }, true);
 
-window.smashDirect = { log, storyMe, storyStart, storyFinish, me, start, finish, buyCar, adopt, pet, rank, friendRank, friends, friendAsk, friendAnswer, friendDrop, friendCode, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };
+window.smashDirect = { log, storyMe, storyStart, storyFinish, me, start, finish, buyCar, adopt, pet, rank, friendRank, friends, friendAsk, friendAnswer, friendDrop, friendCode, feedback, login, signup, recover, logout, guestStart, guestFinish, claim, ghostSave, ghostGet };

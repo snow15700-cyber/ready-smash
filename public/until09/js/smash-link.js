@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'friendRank', 'friends', 'friendAsk', 'friendAnswer', 'friendDrop', 'friendCode', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet', 'storyMe'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'friendRank', 'friends', 'friendAsk', 'friendAnswer', 'friendDrop', 'friendCode', 'feedback', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet', 'storyMe'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();

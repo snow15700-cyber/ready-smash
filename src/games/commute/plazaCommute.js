@@ -7,7 +7,8 @@
 import { cmLinkDone } from '../../ui/cmLink.js';
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteBuyCar, commuteAdopt, commutePet, commuteFriendRank, commuteRank, friendAnswer, friendAsk, friendCode, friendDrop, friendList, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
+import { IS_TEST } from '../../net.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteBuyCar, commuteAdopt, commutePet, commuteFriendRank, commuteRank, friendAnswer, friendAsk, friendCode, friendDrop, friendList, sendFeedback, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -406,6 +407,7 @@ window.smashCommute = {
   async friendAsk(nick) { return plain(await friendAsk(nick)); },
   async friendAnswer(nick, yes) { return plain(await friendAnswer(nick, yes)); },
   async friendDrop(nick) { return plain(await friendDrop(nick)); },
+  async feedback(kind, text, info) { return plain(await sendFeedback(kind, text, info ? { ...info, ver: IS_TEST ? 'test' : 'main' } : null)); },
   async friendCode(code, add) { return plain(await friendCode(code, add)); },
   // 179: 유령 차 1대1
   async ghostSave(run, seed, trail, name) { return plain(await commuteGhostSave(run, seed, trail, name)); },
