@@ -73,14 +73,14 @@ export class Recorder {
     this.base = null;
   }
   // 오늘의 명장면: 점수마다 매긴 값이 가장 높은 것 (같으면 나중 것). 없으면 null
-  pickBest() {
+  pickBest(two = false) {
     this.finish();
     let best = null;
     for (const [n, c] of [...this.list].sort((a, b) => a[0] - b[0])) {
       const r = rate(c, n === Math.max(...this.list.keys()));
       if (r && (!best || r.v >= best.v)) best = { ...r, n };
     }
-    return best && { n: best.n, side: best.side, slot: best.slot, why: best.why, len: best.len };
+    return best && { n: best.n, side: best.side, slot: best.slot, why: best.why, len: best.len, rec: records(this.list, two) };
   }
 }
 // 이번에 치는 사람이 몸을 날려 쳤나 ('reach' 뻗기 · 'dive' 다이빙, motion/lunge.js)
@@ -106,8 +106,38 @@ function rate(c, last) {
   return { v, side: w, slot: key.slot, why: add.sort((a, b) => b[0] - a[0])[0]?.[1] || '깔끔한 한 점', len: Math.round(len * 10) / 10 };
 }
 
+// 모두의 한 줄 기록 [{ side, slot, text }]: 선수마다 가장 자랑할 만한 것 하나, 되도록 서로 다른 것으로 (서브는 뺌)
+export function records(list, two) {
+  const clips = [...list.values()], seats = two ? [[0, 0], [0, 1], [1, 0], [1, 1]] : [[0, 0], [1, 0]], all = [];
+  for (const [side, slot] of seats) {
+    const rallies = clips.map((c) => c.hits.filter((h) => h.side === side && h.slot === slot && h.rally > 1)), hits = rallies.flat();
+    const n = (f) => hits.filter(f).length;
+    let run = 0; // 한 랠리 안에서 퍼펙트가 가장 길게 이어진 것
+    for (const r of rallies) { let k = 0; for (const h of r) run = Math.max(run, k = h.grade === 'perfect' ? k + 1 : 0); }
+    const won = clips.filter((c) => c.end.winner === side && planReplay(c).key.slot === slot).map((c) => c.hits.length); // 이 사람이 딴 점의 랠리
+    const add = (kind, v, text) => { if (v > 0) all.push({ side, slot, kind, v, text }); };
+    const dive = n((h) => h.lunge === 'dive'), smash = n((h) => h.kind === 'smash'), hard = n((h) => h.hard && h.kind !== 'smash'), spin = n((h) => h.spin), block = n((h) => h.grade === 'block'), reach = n((h) => h.lunge === 'reach'), long = Math.max(0, ...won);
+    add('dive', dive * 10, `다이빙 ${dive}번`);
+    add('smash', smash * 8, `스매시 ${smash}번`);
+    add('block', block * 4, `블록 ${block}번`);
+    add('reach', reach * 3, `끝까지 뻗기 ${reach}번`);
+    add('hard', hard * 2.5, `팡! ${hard}번`);
+    add('spin', spin * 2.5, `스핀 ${spin}번`);
+    if (run >= 3) add('perf', run * 3, `퍼펙트 ${run}번 연속`);
+    if (long >= 8) add('long', long, `${long}번 이어진 랠리 승리`);
+    const sv = clips.filter((c) => c.hits[0]?.side === side && c.hits[0].slot === slot).length;
+    add('hits', 0.1, hits.length ? `받아친 공 ${hits.length}개` : sv ? `넣은 서브 ${sv}개` : '끝까지 함께 경기'); // 0개는 안 보여 줌
+  }
+  const out = [], used = new Set();
+  for (const a of all.sort((x, y) => y.v - x.v)) {
+    if (out.some((o) => o.side === a.side && o.slot === a.slot) || (a.kind !== 'hits' && used.has(a.kind))) continue;
+    used.add(a.kind); out.push({ side: a.side, slot: a.slot, text: a.text });
+  }
+  return out.sort((a, b) => a.side - b.side || a.slot - b.slot);
+}
+
 // ── 되감기
-const LEN = 4.8, SLOW = 0.3, AFTER = 0.85, PRE = 0.3, TAIL = 0.45; // 화면 길이 목표(초) · 결정타 때 빠르기 · 그 뒤 빠르기 · 첫 치기 전 여유 · 공을 놓친 뒤 더 보여 주는 시간
+const LEN = 4.4, SLOW = 0.3, AFTER = 0.85, PRE = 0.3, TAIL = 0.45; // 화면 길이 목표(초) · 결정타 때 빠르기 · 그 뒤 빠르기 · 첫 치기 전 여유 · 공을 놓친 뒤 더 보여 주는 시간
 const cl = (v) => Math.max(0, Math.min(1, v)), ease = (u) => { u = cl(u); return u * u * (3 - 2 * u); };
 const FOV = 45;
 

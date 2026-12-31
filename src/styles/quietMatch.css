@@ -133,5 +133,13 @@ body.fin :is(#hud, #judge, #toast) { visibility: hidden; }
 #fin-skip button:hover:not(:disabled) { background: #1e182de6; } #fin-skip button:disabled { color: #f7efdf99; cursor: default; }
 #fin-skip div { display: flex; gap: 7px; } #fin-skip i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #f7efdf80; } #fin-skip i.on { background: #ffd98a; border-color: #ffd98a; }
 body.fin #vpick { top: auto; bottom: 16px; zoom: .8; } /* 명장면을 안 가리게 포즈 고르기는 아래로 */
-@media (prefers-reduced-motion: reduce) { #fin.flash > i, #fin.flash .hero > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #fin.flash > i, #fin.flash .hero > *, #fin-rec p > * { animation: none; } }
 @media (max-width: 760px) { #fin-skip { right: 16px; bottom: auto; top: calc(16px + var(--notice-h, 0px)); } #fin p { left: 16px; top: calc(20px + var(--notice-h, 0px)); font-size: 15px; max-width: 60vw; } #fin .hero { bottom: 30%; max-width: 70vw; } }
+/* 모두의 한 줄 기록: 승리 포즈·끝 악수 동안 왼쪽 아래 */
+#fin-rec { position: fixed; left: 50px; bottom: 44px; z-index: 12; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 8px 18px; align-items: baseline; color: #f7efdf; font-family: var(--font-ui, system-ui); text-shadow: 0 2px 4px #1b1220cc, 0 0 20px #120e2099; }
+#fin-rec.hidden { display: none; } #fin-rec p { display: contents; }
+#fin-rec b { font-size: 19px; font-weight: 500; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #fin-rec span { font-size: 25px; font-weight: 700; white-space: nowrap; } #fin-rec .me > * { color: #ffd98a; }
+body.fin-watch #lobby { visibility: hidden !important; } body.fin-watch #lobby * { visibility: hidden !important; }
+#fin-rec strong { grid-column: 1 / -1; margin-bottom: 8px; font-size: 34px; font-weight: 700; color: #ffd98a; }
+#fin-rec p > * { animation: finIn .4s cubic-bezier(.2,.8,.3,1) both; }
+@media (max-width: 760px) { #fin-rec { left: 16px; bottom: 20px; gap: 5px 12px; } #fin-rec b { font-size: 15px; max-width: 34vw; } #fin-rec span { font-size: 18px; } }

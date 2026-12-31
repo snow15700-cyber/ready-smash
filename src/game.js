@@ -5,7 +5,7 @@ import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { bakedFree } from './charBake.js';
 import { dressMatchChar } from './motion/bend.js';
 import { Recorder } from './replay.js';
-import { Finale } from './ui/finale.js';
+import { FINALE, Finale } from './ui/finale.js';
 import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
@@ -963,7 +963,7 @@ export class Game {
 
     if (this.vic) {
       tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
-      if (this.vic.dur != null && !this.vic.told && !this.vic.held) { this.vic.told = true; if (!this.spectator) { const v = this.vic, o = v.off; this.hud.resultTime(o + v.dur, v.line == null ? null : o + v.line + (o ? 1.2 : 0), v.hideResult ? { myth: true, showAt: o + v.resultShowAt } : null); } }
+      if (this.vic.dur != null && !this.vic.told && !this.vic.held) { this.vic.told = true; if (!this.spectator) { const v = this.vic, o = v.off; this.hud.resultTime(o + v.dur + (this.fin ? FINALE.shake : 0), v.line == null ? null : o + v.line + (o ? 1.2 : 0), v.hideResult ? { myth: true, showAt: o + v.resultShowAt } : null); } }
     }
     if (!this.spectator) syncVictoryPick(this); // 🙋 이긴 사람: 포즈 고르기 단추
 

@@ -283,7 +283,7 @@ function startOnline(mode, players) {
       return p && p.id !== myId ? room?.lag[p.id] || 0 : 0;
     },
     emit: (ev) => {
-      if (ev.type === 'gameOver' && game) ev.best = game.rec.pickBest(); // 🎬 오늘의 명장면은 방장이 골라 모두 같게
+      if (ev.type === 'gameOver' && game) ev.best = game.rec.pickBest(mode === '2v2'); // 🎬 오늘의 명장면은 방장이 골라 모두 같게
       if (game) game.onEvent(ev);
       if (room) room.link.send({ k: 'ev', ev, th: performance.now() / 1000 }); // th = 보낸 시각 (관전 시계 맞추기, plazaBubble.js)
       if (room && ev.type === 'point') { room.score = ev.score; announceRoom(); } // 로비 방 목록의 점수
