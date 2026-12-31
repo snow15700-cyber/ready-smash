@@ -32,7 +32,8 @@ export const BENDY = {
       fwd: (-0.1 * (1 - wa) + 0.42 * pre - wa * (0.5 + 0.07 * puff + 0.12 * pop)) * k, squash: 1 + (-0.16 * pre + 0.05 * (1 - pre) + 0.05 * pop) * k - 0.08 * c.dip, gaze: 1,
     });
     c.body.rotation.z = 0.1 * s * k; // 엉덩이는 반대쪽으로 (짝다리)
-    c.look(-0.55 * s * (1 - pre) * k, 0, (0.12 * wa - 0.2 * pre) * k); // 자랑하는 팔을 봄
+    c.body.rotation.y = 0.65 * wa * k; // 가슴 펴기는 비스듬히 서야 정면 카메라에서도 보임 (얼굴은 앞)
+    c.look((-0.55 * s * (1 - pre) - 0.6 * wa) * k, 0, (0.12 * wa - 0.2 * pre) * k); // 자랑하는 팔을 봄
     const HEAD = (q) => V(0.36 * q, 1.2, -0.04), WAIST = (q) => V(0.21 * q, 0.62, -0.07), sh = (q) => V(0.15 * q, 0.84, 0);
     c.R.set(a >= 1 ? 'fist' : 'ball');
     c.L.to(c.L.from.clone().lerp(HEAD(-1), lu).lerp(WAIST(-1), wa), [0, 0, -0.4 * (1 - wa)]);
@@ -75,7 +76,7 @@ export const BENDY = {
     const arch = ramp(a, 1.26, 0.16) * (1 - ramp(a, L - 0.16, 0.16)); // 공중에서 활처럼
     const sq = a >= L ? bump(a, L - 0.09, 0.36) : 0, proud = ramp(a, L + 0.12, 0.2), pop = spring(a, L + 0.3, 14, 5), br = proud * Math.sin((a - L) * 5);
     const turn = smoothstep(p);
-    c.body.rotation.y = Math.PI * turn;
+    c.body.rotation.y = Math.PI * turn + 0.45 * proud * k; // 마지막엔 살짝 비스듬히 (내민 가슴이 보이게)
     c.lift(((air ? 4 * p * (1 - p) : 0) + 0.06 * Math.abs(step) * runW) * k);
     c.body.position.z -= c.run * go * k;
     c.bend({
@@ -83,7 +84,7 @@ export const BENDY = {
       twist: (0.42 * step * runW - 0.8 * crouch + 0.55 * arch * (1 - p)) * k,
       squash: 1 + (-0.36 * crouch + 0.12 * arch - 0.36 * sq + 0.03 * pop) * k - 0.08 * c.dip, gaze: 1 - 0.5 * arch * k,
     });
-    c.look(0, 0, (0.2 * arch + 0.16 * proud - 0.2 * sq) * k);
+    c.look(-0.4 * proud * k, 0, (0.2 * arch + 0.16 * proud - 0.2 * sq) * k);
     const up = ramp(a, 1.24, 0.16) * (1 - ramp(a, L - 0.14, 0.14)), down = ramp(a, L - 0.1, 0.14);
     const hand = (q, from) => from.clone().lerp(V(0.27 * q, 0.76, -0.06 + 0.2 * q * step), runW).lerp(V(0.27 * q, 0.62, 0.26), crouch).lerp(V(0.36 * q, 1.42, -0.02), up).lerp(V(0.46 * q, 0.5, 0.1), down);
     const rz = 0.5 * up * (1 - down) + 2.45 * down;
