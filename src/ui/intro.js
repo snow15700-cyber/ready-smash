@@ -10,13 +10,15 @@ import { BOOST, boostAt, breakBonusAt } from '../breaks.js';
 import { ic } from '../icons.js';
 import { TEAM_NAME, looks, myId, playerNames, room, roomTpill, streakOf } from './room.js';
 import { holdPose } from './stage.js';
+import { dressMatchChar } from '../motion/bend.js';
+import { GREET, NOD_AT, greetCam, greetEnd, greetNod, greetPair } from '../motion/greet.js';
 import { $, esc, game, lerp3, match, world } from './state.js';
 import { smoothstep as ease } from '../util.js';
 import { prepBusy } from '../matchPrep.js';
 
 /* ───────── 경기 시작 전 연출 (약 10초, 1v1·2v2) ─────────
    ① 경기장(방장 배경)이 어둠 속에서 심장 소리 (1초) → ② VS 소개 5초: 상대 팀 → 우리 팀을 차례로 비추며
-   각자 탁구채를 한 번 휘두르고 (그 탁구채 소리), 마지막에 옆에서 크게 보며 VS →
+   각자 탁구채를 한 번 휘두르고 고개 인사 (그 탁구채 소리), 번쩍 하고 네트 옆에서 악수(motion/greet.js, match-show.md) + VS →
    ③ 3·2·1 카운트다운 (심장 소리가 빨라짐) → 정적 '준비하시고…' → '스매시!' + 함성.
    모든 PC가 'go'를 받은 순간부터 같은 시간표. 선수 모두가 오른쪽 아래 '건너뛰기'를 누르면
    정적(hush)으로 바로 넘어간다 (누른 사람 수는 초록 불). 방장은 연출이 끝나야 경기를 시작한다(match.start)
@@ -62,7 +64,7 @@ export function startIntro(players, mySide, mode, spec = null) {
   $('vi-opp').innerHTML = team(1 - mySide);
   $('vi-us').innerHTML = team(mySide);
   $('vi-num').innerHTML = '';
-  $('vi-stake').innerHTML = (spec ? specStakes(seats, stOf) : stakes(seats, mySide, mode)).map((x, i) => `<div class="vs-chip" style="animation-delay:${0.15 + i * 0.18}s">${x}</div>`).join('')
+  $('vi-stake').innerHTML = (spec ? specStakes(seats, stOf) : stakes(seats, mySide, mode)).map((x, i) => `<div class="vs-chip" style="animation-delay:${0.9 + i * 0.18}s">${x}</div>`).join('')
     + '<div id="vi-eyes" class="vs-chip hidden"></div>'; // 관전자 수 (관중 목록이 늦게 올 수 있어 매 프레임 확인)
   intro.eyes = 0;
   $('vs-intro').className = 'vs-intro';
@@ -180,8 +182,9 @@ export function introFrame(now) {
   const seg = segOf(t);
   if (seg !== intro.seg) {
     intro.seg = seg;
-    const flash = seg === 'p2' || seg === 'p3' || seg.endsWith('go');
-    el.className = `vs-intro ${seg}${flash ? ' flash' : ''}`;
+    const flash = seg === 'p2' || seg === 'p3' || seg === 'p3 cd' || seg.endsWith('go');
+    intro.fb = !intro.fb; // 번쩍이 연달아 와도 다시 움직이게 이름을 번갈아 씀
+    el.className = `vs-intro ${seg}${flash ? ` flash${intro.fb ? ' fb' : ''}` : ''}`;
     if (seg === 'p3') playUI('rare');
     if (seg === 'p3 cd') world.crowd.roar(now); // 관중석이 있으면 다 같이 들썩
     if (seg.endsWith('go')) { playUI('smash'); playCrowd('roar', 1, null, 8, false); world.crowd.roar(now); }
@@ -216,6 +219,7 @@ export function introFrame(now) {
 
   // 선수: 실제 경기 자리에 서서 탁구채를 몸 옆에 들고, 자기 팀이 소개될 때 한 번 휘두른다
   const used = new Set();
+  const shaking = t >= I.p3 && t < I.cd, u = t - I.p3 + (shaking && intro.holdAt && !intro.open ? now - intro.holdAt : 0); // 🤝 악수 (상대 준비를 기다리는 동안은 잡은 채로)
   intro.seats.forEach((s, i) => {
     const c = world.team[s.side][s.slot];
     used.add(c);
@@ -227,7 +231,11 @@ export function introFrame(now) {
     c.setHold(true);
     c.group.position.set(x, 0, m * CHAR_Z);
     c.group.rotation.y = s.side === 0 ? 0 : Math.PI;
-    c.body.position.y = Math.sin(now * 2.6 + i) * 0.008;
+    c.body.position.set(0, Math.sin(now * 2.6 + i) * 0.008, 0);
+    if (!c.rig) dressMatchChar(c);
+    c.arm.rotation.order = 'XYZ';
+    greetEnd(c);
+    if (shaking) return;
     const at = (s.side === intro.mySide ? I.p2 : I.vs) + I.swing + I.gap * s.slot;
     if (t >= at && !intro.swung.has(i)) {
       intro.swung.add(i);
@@ -238,7 +246,10 @@ export function introFrame(now) {
       }
     }
     holdPose(c, now, i);
+    if (t < I.p3) greetNod(c, t - at - NOD_AT);
   });
+  const sx = intro.mySide === 0 ? 1 : -1; // 카메라 쪽 = 우리 팀이 왼쪽에 보이는 쪽
+  if (shaking) for (const slot of intro.mode === '2v2' ? [0, 1] : [0]) greetPair(world.team[0][slot], world.team[1][slot], u, { x: sx * GREET.x * (slot ? -1 : 1) }); // 2대2는 탁구대 양옆에서 한 쌍씩
   for (const side of world.team) for (const c of side) if (!used.has(c)) c.group.visible = false;
   serveRoutine(t, now);
 
@@ -251,9 +262,9 @@ export function introFrame(now) {
     const d = I.far + (I.near - I.far) * k;
     pos = [(0.3 - 0.6 * k) * m, I.y, m * (CHAR_Z - d)];
     look = [0, I.lookY, m * CHAR_Z];
-  } else {
-    const k = ease(Math.min(1, (t - I.p3) / (I.smash - I.p3))); // VS·카운트다운 내내 천천히 다가감
-    const sx = intro.mySide === 0 ? 1 : -1;
+  } else if (shaking) ({ pos, look } = greetCam(u, sx, intro.mode === '2v2'));
+  else {
+    const k = ease(Math.min(1, (t - I.p3) / (I.smash - I.p3))); // 카운트다운 내내 천천히 다가감
     pos = [sx * (I.wide - 0.5 * k), I.wideY - 0.2 * k, 0];
     look = [0, I.wideLook, 0];
     // 카운트다운: 첫 서브하는 사람(A팀 1번) 어깨 너머로 옮겨 가서 공 튀기기를 가까이
@@ -287,7 +298,7 @@ function serveRoutine(t, now) {
   const I = INTRO;
   const s = intro.seats.find((x) => x.side === 0 && x.slot === 0);
   const fall = Math.sqrt((2 * (I.bounceH - R)) / G); // 손 → 탁구대 걸리는 시간
-  if (!s || t < I.cd - fall || t >= I.hush) return;
+  if (!s || t < I.cd || t >= I.hush) return; // 그 전은 네트 옆에서 악수 중
   const c = world.team[0][0];
   const m = sideSign(0);
   const x = c.group.position.x + PADDLE_OFFSET.right * m * 0.5;
@@ -309,7 +320,7 @@ export function endIntro(start = true) {
   intro = null;
   document.body.classList.remove('intro');
   $('vs-intro').className = 'vs-intro hidden';
-  for (const side of world.team) for (const c of side) c.setHold(false);
+  for (const side of world.team) for (const c of side) { if (c.rig) greetEnd(c); c.body.position.set(0, 0, 0); c.setHold(false); }
   world.camera.fov = fov;
   world.camera.updateProjectionMatrix();
   if (!start || !game) return;

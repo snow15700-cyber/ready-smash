@@ -1,8 +1,8 @@
 // 🤝 '인사·악수' 시안 (motion-mock.html ?view=greet): 경기 소개(ui/intro.js)와 같은 자리·시간·카메라로 처음부터 이어 보기 + 악수만 되풀이
-import { INTRO_T, NOD_AT } from './greetTime.js';
+import { INTRO_T } from './greetTime.js';
 import { CHAR_Z } from '../scene.js';
 import { holdPose } from '../ui/stage.js';
-import { GREET, greetCam, greetEnd, greetNod, greetPair } from '../motion/greet.js';
+import { GREET, NOD_AT, greetCam, greetEnd, greetNod, greetPair } from '../motion/greet.js';
 
 export const GREET_CELLS = [ // [이름, 설명, 옷들(내 편·상대, 2대2는 넷), 이어 보기]
   ['1대1', '상대 소개 → 우리 소개 → 악수 → 3·2·1', ['', ''], true], ['2대2', '네 명: 탁구대 양옆에서 두 쌍이 같이', ['', '', '', ''], true],
