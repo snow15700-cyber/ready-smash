@@ -67,6 +67,19 @@ const finish = {
   spin: (hit, end, sd) => ({ ...mixPose(hit, end, 0.3), squash: 0.95, side: sd * 0.2, twist: -sd * 0.55, ar: -sd * 0.95, ax: hit.ax + sd * 0.3, ayy: 0.08, ox: hit.ox - sd * 0.08 }),
   block: (hit) => ({ ...hit, squash: 0.89, fwd: 0.3, side: 0, twist: 0, go: -0.05 }),
 };
+// 정면(내 화면에서 본 상대)에서도 한눈에 갈리는 톡·팡! (o.clear일 때만 — 지금은 시안에서만, motion.md 6장)
+// 앞으로 미는 건 정면에서 안 보이므로 위아래·옆·몸 모양으로 나눔. stay = 끝 자세로 멈춰 있는 때까지
+const CLEAR = {
+  tok: { dist: 0.08, time: 0.13, back: 0.42, keep: 0 },
+  pang: { dist: 0.16, time: 0.1, stay: 0.36, back: 0.8, keep: 0 },
+};
+// 팡! 끝: 백핸드는 채가 바깥 위로, 포핸드는 반대쪽 이마 옆으로 감겨 올라감 (둘 다 얼굴을 안 가림)
+const UP_BACK = P({ squash: 1.09, fwd: 0.02, side: 0.1, twist: -0.62, ay: -0.15, ap: 0.75, ar: -0.35, ax: -0.06, ayy: 0.02, az: -0.1, ox: -0.1, oy: -0.1, oz: 0.12, go: 0.12 });
+const UP_FORE = P({ squash: 1.09, fwd: 0.04, side: -0.12, twist: 0.75, ay: 0.3, ap: 0.75, ar: 0.35, ax: -0.14, ayy: 0.02, az: -0.12, ox: -0.06, oy: -0.1, oz: 0.16, go: 0.12 });
+const clearEnd = {
+  tok: (hit) => ({ ...hit, squash: 0.88, fwd: 0.27, side: 0, twist: hit.twist * 0.5, az: hit.az - 0.05 }),
+  pang: (hit, end, sd, fore) => mixPose(UP_BACK, UP_FORE, fore),
+};
 const T = { wind: 0.45, strike: 0.14, snap: 0.045, near: 0.2 }; // 뒤로 빼기 시작 · 휘두르기 시작(칠 때까지) · 누른 뒤 공에 닿기까지 · 내 채가 공 쪽으로 다가가기 시작
 const REACH = 0.75; // 팔을 이보다 더 옮기지는 않음 (m)
 
@@ -85,7 +98,7 @@ function frontFollow(sw) {
 export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, k = 'tok', sd = 0, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, k: smash ? 'smash' : k, sd, smash, hs }; }
 
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
-// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), serveBall(서브 전 받치는 공) }
+// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공) }
 export function rallyPose(c, o) {
   const { now, dt, ex } = o, rig = c.rig;
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
@@ -98,10 +111,10 @@ export function rallyPose(c, o) {
   const pose = (k) => (st <= 0 ? side[k] : mixPose(side[k], push(k), st));
   const m = c.group.rotation.y ? -1 : 1; // 이 선수가 보는 쪽 (0번 편은 -z를 봄)
   let h = c.hit;
-  if (h && now > h.t0 + KINDS[h.k].back) h = c.hit = null;
-  const H = KINDS[h?.k || 'tok'];
+  if (h && now > h.t0 + (o.clear && !o.me && CLEAR[h.k] || KINDS[h.k]).back) h = c.hit = null;
+  const kind = h?.k || 'tok', clr = o.clear && !o.me ? CLEAR[kind] : null, H = clr || KINDS[kind], end = clr ? clearEnd[kind] : finish[kind], stay = H.stay || H.time;
   const remain = ex && !ex.whiffed ? (o.at ?? ex.t) - now : 9;
-  let want = pose('ready'), rate = h ? 2 + 9 * cl01((now - h.t0 - H.time) / 0.22) : 10, // 친 뒤엔 천천히 출발해 제자리로
+  let want = pose('ready'), rate = h ? 2 + 9 * cl01((now - h.t0 - stay) / 0.22) : 10, // 친 뒤엔 천천히 출발해 제자리로
     w = 0, wRate = 18, tgt = null, shake = 0, path = 1, wo = 1; // path = 뺀 자리 → 공까지 채가 간 비율, wo = 채 면이 공 쪽을 보는 정도
 
   if (h && now < h.t0) {
@@ -109,8 +122,8 @@ export function rallyPose(c, o) {
       const a = h.hs || h.t, u = cl01((now - a) / Math.max(0.01, h.t0 - a));
       if (u < 0.85) { want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - 0.85) / 0.15) ** 2; wRate = 200; tgt = h.p; }
     } else { want = pose('hit'); rate = 45; if (h.p) { w = 1; wRate = 3 / T.snap; tgt = h.p; } }
-  } else if (h && now < h.t0 + H.time) { // 공이 떠난 쪽으로 밀어 주며 끝까지
-    want = h.smash ? SMASH.follow : finish[h.k] ? finish[h.k](pose('hit'), pose('follow'), h.sd) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;
+  } else if (h && now < h.t0 + stay) { // 공이 떠난 쪽으로 밀어 주며 끝까지
+    want = h.smash ? SMASH.follow : end ? end(pose('hit'), pose('follow'), h.sd, M.fore) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;
     if (h.p) { tgt = h.p; const x = cl01(((now - h.t0) / H.time - H.keep) / (1 - H.keep)); w = 1 - x * x * (3 - 2 * x); wRate = 200; }
   } else if (h && h.smash && now < h.t0 + 0.3) { want = SMASH.follow; rate = 24; }
   else if (o.wait) { want = SMASH.back; rate = 9; shake = 0.03; }

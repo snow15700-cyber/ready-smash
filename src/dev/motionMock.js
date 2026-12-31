@@ -1,5 +1,5 @@
 // 🦴 몸 움직임 시안 (motion-mock.html, docs/dev/motion.md): 새 탁구 동작(밀어 치기·뻗기·다이빙, 6장) + 허리 세기·옷 모아 보기(1단계). 
-// 주소: ?view=stroke|rally|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
+// 주소: ?view=pang|stroke|rally|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
 import * as THREE from 'three';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { makeCharacter } from '../scene.js';
@@ -10,12 +10,13 @@ import { bakeMatchChar } from '../charBake.js';
 import { makeBend } from '../motion/bend.js';
 import { MOTIONS, applyPose, poseAt } from '../motion/poses.js';
 import { STROKES, RALLY_LEN, addSteps, ballAt, meetBall, meetK, mirrorPose, rallyAt } from '../motion/strokes.js';
+import { PANG_CELLS, PANG_LEN, pangCam, setupPang, stepPang } from './pangView.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const AMTS = [[0, '지금', '통째로 기울기만'], [0.55, '가', '조금'], [1, '나', '보통'], [1.4, '다', '많이']];
 const WEAR = ['', ...OUTFITS.map((o) => o.id)], nameOf = (id) => OUTFITS.find((o) => o.id === id)?.name || '기본 몸';
 const TRICKY = ['suit', 'apron', 'padding', 'gimbap', 'banana', 'milk', 'chick', 'cape', 'duck', 'knight', 'bear', 'xmas_tree'];
-const S = { view: Q.get('view') || 'stroke', dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
+const S = { view: Q.get('view') || 'pang', trail: Q.get('trail') === '1', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
 const freeze = Q.has('t') ? +Q.get('t') : null;
 const YAW = { side: 1.75, front: 2.35, mine: 0 };
 let yaw = Q.has('yaw') ? +Q.get('yaw') : S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3;
@@ -44,20 +45,21 @@ function makeCell(wear, amt, title, sub) {
   return { el, view: el.firstChild, scene, char, rig, amt, stat, wear };
 }
 // 탁구대 끝쪽 절반 + 공(지나온 자리 점)
-function addTable(c) {
+function addTable(c, full) {
   const put = (w, h, d, col, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.receiveShadow = m.castShadow = true; c.scene.add(m); return m; };
-  put(1.525, 0.03, 1.37, '#2f62b5', 0, 0.745, -1.355); put(1.525, 0.004, 0.02, '#f4f1ea', 0, 0.762, -0.68); for (const x of [-0.752, 0.752]) put(0.02, 0.004, 1.37, '#f4f1ea', x, 0.762, -1.355);
-  for (const x of [-0.6, 0.6]) put(0.05, 0.73, 0.05, '#3a3a44', x, 0.365, -0.95); put(1.7, 0.15, 0.01, '#39414f', 0, 0.835, -2.04);
+  if (full) { put(1.525, 0.03, 2.74, '#2f62b5', 0, 0.745, 0); for (const z of [-1.36, 1.36]) put(1.525, 0.004, 0.02, '#f4f1ea', 0, 0.762, z); for (const x of [-0.752, 0, 0.752]) put(x ? 0.02 : 0.008, 0.004, 2.74, '#f4f1ea', x, 0.762, 0); const net = put(1.83, 0.152, 0.008, '#dfe5ee', 0, 0.836, 0); net.castShadow = false; net.material.transparent = true; net.material.opacity = 0.35; }
+  else { put(1.525, 0.03, 1.37, '#2f62b5', 0, 0.745, -1.355); put(1.525, 0.004, 0.02, '#f4f1ea', 0, 0.762, -0.68); for (const x of [-0.752, 0.752]) put(0.02, 0.004, 1.37, '#f4f1ea', x, 0.762, -1.355);
+  for (const x of [-0.6, 0.6]) put(0.05, 0.73, 0.05, '#3a3a44', x, 0.365, -0.95); put(1.7, 0.15, 0.01, '#39414f', 0, 0.835, -2.04); }
   const geo = new THREE.SphereGeometry(0.028, 16, 12); c.balls = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i ? '#ffffff' : '#ff9d3c', transparent: !!i, opacity: i ? 0.5 - i * 0.065 : 1 })); m.scale.setScalar(i ? 1 - i * 0.1 : 1.15); c.scene.add(m); return m; });
 }
 let cells = [];
 function build() {
   for (const c of cells) { c.char.setOutfit(null); c.char.setHat(null); c.scene.traverse((o) => { o.shadow?.map?.dispose(); }); }
-  const stroke = S.view === 'stroke', rally = S.view === 'rally';
-  cells = rally ? [['front', '상대 쪽에서'], ['mine', '내 화면']].map(([cam, n]) => { const c = makeCell(S.wear, 1, n, '오른쪽 → 왼쪽 → 먼 왼쪽 → 오른쪽 → 왼쪽 → 아주 먼 오른쪽(다이빙)'); c.rally = true; c.cam = cam; addTable(c); if (cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
-  $('cells').style.gridTemplateColumns = `repeat(${rally ? 2 : stroke ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
+  const stroke = S.view === 'stroke', rally = S.view === 'rally', pang = S.view === 'pang';
+  cells = pang ? PANG_CELLS.map(([k, clear, n, d]) => { const c = makeCell(S.wear, 1, n, d); addTable(c, true); setupPang(c, k, clear, S.dir < 0); return c; }) : rally ? [['front', '상대 쪽에서'], ['mine', '내 화면']].map(([cam, n]) => { const c = makeCell(S.wear, 1, n, '오른쪽 → 왼쪽 → 먼 왼쪽 → 오른쪽 → 왼쪽 → 아주 먼 오른쪽(다이빙)'); c.rally = true; c.cam = cam; addTable(c); if (cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
+  $('cells').style.gridTemplateColumns = `repeat(${rally ? 2 : stroke || pang ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
   $('cells').replaceChildren(...cells.map((c) => c.el));
-  for (const c of cells) c.view.style.height = rally ? 'min(56vh, 560px)' : stroke ? 'min(36vh, 380px)' : S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
+  for (const c of cells) c.view.style.height = rally ? 'min(56vh, 560px)' : stroke || pang ? 'min(36vh, 380px)' : S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
   window.__motion = { cells, S, stats: cells.map((c) => ({ wear: c.wear, ...c.stat })) };
 }
 const bar = (id, label, list, key, after) => {
@@ -65,10 +67,13 @@ const bar = (id, label, list, key, after) => {
     const b = document.createElement('button'); b.textContent = n; b.className = S[key] === v ? 'on' : ''; b.onclick = () => { S[key] = v; draw(); after?.(); }; return b;
   })); draw();
 };
-const show = () => { const ra = S.view === 'rally', st = S.view === 'stroke' || ra; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
+const show = () => { const pg = S.view === 'pang', ra = S.view === 'rally' || pg, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-trail').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-trail', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
 let t0 = performance.now() / 1000, last = t0, clock = 0;
-bar('b-view', '보기', [['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3; clock = 0; show(); });
+bar('b-view', '보기', [['pang', '상대 톡·팡!'], ['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3; clock = 0; show(); });
 bar('b-dir', '방향', [[1, '오른쪽으로'], [-1, '왼쪽으로']], 'dir', () => { clock = 0; });
+bar('b-hand', '받는 손', [[1, '백핸드'], [-1, '포핸드']], 'dir', () => { clock = 0; build(); });
+bar('b-zoom', '크기', [[1, '경기 화면 그대로'], [1.7, '크게']], 'zoom');
+bar('b-trail', '자국', [[false, '없음'], [true, '팡!에만 옅게']], 'trail');
 bar('b-cam', '카메라', [['front', '상대 쪽에서'], ['side', '옆에서'], ['mine', '내 화면']], 'cam', () => { yaw = YAW[S.cam]; build(); });
 bar('b-move', '동작', Object.entries(MOTIONS).map(([k, m]) => [k, m.name]), 'm', () => { clock = 0; });
 bar('b-speed', '빠르기', [[1, '원래대로'], [0.3, '느리게']], 'speed');
@@ -90,7 +95,13 @@ function loop() {
   if (R.domElement.width !== Math.round(innerWidth * R.getPixelRatio()) || R.domElement.height !== Math.round(innerHeight * R.getPixelRatio())) R.setSize(innerWidth, innerHeight, false);
   R.setScissor(0, 0, innerWidth, innerHeight); R.setViewport(0, 0, innerWidth, innerHeight); R.setClearColor(0, 0); R.clear();
   for (const c of cells) {
+    if (c.pg) stepPang(c, freeze ?? clock % PANG_LEN, dt * S.speed, S.trail);
     const r = c.view.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+    if (c.pg) {
+      c.char.tickOutfit(now - t0, dt); pangCam(cam, c.pg.x, r.width, r.height, innerWidth, innerHeight, S.zoom);
+      R.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); R.setScissor(r.left, innerHeight - r.bottom, r.width, r.height); R.render(c.scene, cam);
+      continue;
+    }
     const ral = c.rally && rallyAt((freeze ?? clock) % RALLY_LEN), dir = ral ? ral.dir : S.dir, view = c.cam || S.cam;
     const m = ral ? ral.m : c.m || MOTIONS[S.m], t = ral ? ral.t : freeze != null ? Math.min(freeze, m.len) : clock % m.len;
     const paddle = m.paddle !== false && c.char.arm; c.char.handle.visible = c.char.blade.visible = !!paddle;
@@ -102,7 +113,7 @@ function loop() {
       c.balls.forEach((o, i) => { const q = ballAt(m, t - i * 0.022, dir); o.visible = !!q && !(i && q && at && Math.hypot(q[0] - at[0], q[2] - at[2]) < 0.03); if (q) o.position.set(...q); });
     }
     c.char.tickOutfit(now - t0, dt);
-    cam.aspect = r.width / r.height;
+    cam.clearViewOffset(); cam.aspect = r.width / r.height;
     if (c.balls && view === 'mine') { // 경기 중 내 화면과 같은 자리 (scene.js CAM) — 옆으로는 조금만 따라가고, 눕거나 넘어지지 않음
       const ss = THREE.MathUtils.smoothstep, k = m.side ? ss(t, 0.3, 1) * (1 - ss(t, m.len - 1.5, m.len - 0.5)) : 0, x = m.side ? m.ball[0] * dir * 0.72 * k : p.x * 0.6, d = m.wide ? k : k * 0.3; // 멀리 뛸 때만 공 쪽으로 따라가며 살짝 물러남
       cam.fov = 60; cam.position.set(x + 0.3 * (1 - k), 1.5 + d * 0.25, 0.78 + d * 0.9); cam.lookAt(x * 0.85, 0.86 - d * 0.35, -3.04);
