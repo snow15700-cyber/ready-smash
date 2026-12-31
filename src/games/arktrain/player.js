@@ -13,6 +13,7 @@ import {
 export { WEAPONS, UPGRADE_COSTS, getMasteryGrade };
 
 const BASE_FOV = 62;
+const SLIDE_FOV_BOOST = 10.0;
 const EYE_HEIGHT = 1.56;
 const SLIDE_EYE_DROP = -0.55;
 const SLIDE_ROLL_RAD = 0.14;
@@ -23,6 +24,15 @@ const SLIDE_STAMINA = 24;
 const DOUBLE_TAP_WINDOW = 0.28;
 const JUMP_VELOCITY = 6.8;
 const GRAVITY = -18.0;
+// Quake/q1k3-style arcade FPS movement tuning
+const WALK_SPEED = 6.8;
+const AIM_SPEED = 3.8;
+const GROUND_ACCEL = 44.0;
+const GROUND_FRICTION = 11.5;
+const AIR_ACCEL = 18.0;
+const AIR_CONTROL = 6.5;
+const AIR_FRICTION = 0.85;
+const MAX_AIR_SPEED = 8.4;
 
 // 1인칭 기본 / 조준(ADS) 뷰모델 오프셋
 const FP_OFFSETS = {
@@ -163,8 +173,40 @@ export function createPlayer(scene, tex) {
   let lastSpaceTime = -10;
   let eyeOffsetY = 0;
   let slideRoll = 0;
+  let slideBlend = 0;
+  let strafeRoll = 0;
   let walkPhase = 0;
   let landDip = 0;
+  let landDipVel = 0;
+  // Quake/q1k3-style horizontal velocity
+  let velX = 0;
+  let velZ = 0;
+  // Dynamic FOV kick state (slide boost + shot recoil punch)
+  let slideFovBoost = 0;
+  let fovKick = 0;
+  // 1st-person gun viewmodel look-sway state
+  let prevYaw = 0;
+  let prevPitch = 0;
+  let pendingLookDx = 0;
+  let pendingLookDy = 0;
+  let hasManualLookDelta = false;
+  let swayLagX = 0;
+  let swayLagY = 0;
+  let swayLagRoll = 0;
+  // Damped spring recoil state (Z kickback + upward muzzle climb + roll)
+  let recoilZ = 0;
+  let recoilZVel = 0;
+  let recoilPitch = 0;
+  let recoilPitchVel = 0;
+  let recoilRoll = 0;
+  let recoilRollVel = 0;
+
+  function addLookDelta(dx, dy) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    pendingLookDx += dx;
+    pendingLookDy += dy;
+    hasManualLookDelta = true;
+  }
 
   function currentWeapon() {
     return WEAPONS[state.weaponIdx] || WEAPONS[0];
@@ -254,7 +296,28 @@ export function createPlayer(scene, tex) {
     state.synergyBuffs.markTimer = 0;
     eyeOffsetY = 0;
     slideRoll = 0;
+    slideBlend = 0;
+    strafeRoll = 0;
     landDip = 0;
+    landDipVel = 0;
+    velX = 0;
+    velZ = 0;
+    slideFovBoost = 0;
+    fovKick = 0;
+    prevYaw = state.yaw;
+    prevPitch = 0;
+    pendingLookDx = 0;
+    pendingLookDy = 0;
+    hasManualLookDelta = false;
+    swayLagX = 0;
+    swayLagY = 0;
+    swayLagRoll = 0;
+    recoilZ = 0;
+    recoilZVel = 0;
+    recoilPitch = 0;
+    recoilPitchVel = 0;
+    recoilRoll = 0;
+    recoilRollVel = 0;
     lastSpaceTime = -10;
     state.pitch = 0;
     root.position.set(0.0, 1.0, 2.2);
@@ -348,9 +411,32 @@ export function createPlayer(scene, tex) {
   }
 
   function triggerFireRecoil(weaponId = currentWeapon().id) {
-    const kickByGun = { ar: 0.45, shotgun: 1.0, revolver: 0.85, sniper: 1.15 };
-    state.recoilKick = Math.min(1.4, (state.recoilKick || 0) + (kickByGun[weaponId] || 0.6));
+    const kickByGun = { ar: 0.48, shotgun: 1.05, revolver: 0.88, sniper: 1.2 };
+    const fovPunchByGun = { ar: 1.6, revolver: 3.2, shotgun: 4.5, sniper: 5.0 };
+    const zKickByGun = { ar: 0.055, revolver: 0.095, shotgun: 0.145, sniper: 0.155 };
+    const pitchKickByGun = { ar: 0.13, revolver: 0.30, shotgun: 0.36, sniper: 0.42 };
+    const rollKickByGun = { ar: 0.06, revolver: 0.14, shotgun: 0.18, sniper: 0.15 };
+
+    const k = kickByGun[weaponId] || 0.65;
+    const adsScale = state.aiming ? 0.58 : 1.0;
+
+    state.recoilKick = Math.min(1.45, (state.recoilKick || 0) + k);
     state.swingAnim = Math.max(state.swingAnim, 0.16);
+
+    // Snappy Z-kickback + upward muzzle climb + spring velocity impulse
+    const zImp = (zKickByGun[weaponId] || 0.08) * adsScale;
+    const pImp = (pitchKickByGun[weaponId] || 0.22) * adsScale;
+    const rImp = (rollKickByGun[weaponId] || 0.1) * adsScale;
+
+    recoilZ = Math.min(0.22, recoilZ + zImp * 0.65);
+    recoilZVel += zImp * 9.5;
+    recoilPitch = Math.min(0.55, recoilPitch + pImp * 0.6);
+    recoilPitchVel += pImp * 10.5;
+    recoilRollVel += (Math.random() < 0.5 ? -1 : 1) * rImp * 9.0;
+
+    // Crisp recoil FOV punch (+2.5°..+5° on heavy shots)
+    const fovPunch = (fovPunchByGun[weaponId] || 2.5) * (state.aiming ? 0.55 : 1.0);
+    fovKick = Math.min(6.5, fovKick + fovPunch);
   }
 
   // === 병과 팀 시너지 스킬 (E) ===
@@ -763,7 +849,6 @@ export function createPlayer(scene, tex) {
     state.recoilKick = Math.max(0, state.recoilKick - dt * 6.5);
     state.skillAnim = Math.max(0, state.skillAnim - dt);
     state.justReloadFlash = Math.max(0, state.justReloadFlash - dt);
-    landDip = Math.max(0, landDip - dt * 3.8);
 
     // 무기별 E 스킬 쿨다운 감소
     for (const w of WEAPONS) {
@@ -811,17 +896,92 @@ export function createPlayer(scene, tex) {
     }
 
     const isMoving = move.lengthSq() > 0.001;
-    if (state.slideTimer > 0) {
+    if (isMoving) move.normalize();
+
+    // === Quake/q1k3-style ground acceleration + snappy friction + air control ===
+    if (state.dead) {
+      velX = 0;
+      velZ = 0;
+    } else if (state.slideTimer > 0) {
       state.slideTimer = Math.max(0, state.slideTimer - dt);
       state.rollTimer = state.slideTimer;
-      root.position.addScaledVector(state.slideDir, SLIDE_SPEED * dt);
-    } else if (isMoving) {
-      move.normalize();
-      const spd = state.aiming ? 3.8 : 6.8;
-      root.position.addScaledVector(move, spd * dt);
+      const slideT = state.slideTimer / SLIDE_DURATION;
+      const burstSpd = SLIDE_SPEED * (0.86 + 0.24 * slideT);
+      velX = state.slideDir.x * burstSpd;
+      velZ = state.slideDir.z * burstSpd;
+    } else {
+      const wishSpeed = state.aiming ? AIM_SPEED : WALK_SPEED;
+      if (state.grounded) {
+        // Snappy ground friction
+        const curSpd = Math.hypot(velX, velZ);
+        if (curSpd > 0.001) {
+          const drop = Math.max(curSpd, 1.8) * GROUND_FRICTION * dt;
+          const nextSpd = Math.max(0, curSpd - drop);
+          const scale = nextSpd / curSpd;
+          velX *= scale;
+          velZ *= scale;
+        }
+        // Crisp ground acceleration
+        if (isMoving) {
+          const proj = velX * move.x + velZ * move.z;
+          const addSpd = wishSpeed - proj;
+          if (addSpd > 0) {
+            const acc = Math.min(GROUND_ACCEL * dt * wishSpeed, addSpd);
+            velX += acc * move.x;
+            velZ += acc * move.z;
+          }
+        }
+      } else {
+        // Quake-style air control + minimal air drag
+        const airDrag = Math.max(0, 1 - AIR_FRICTION * dt);
+        velX *= airDrag;
+        velZ *= airDrag;
+        if (isMoving) {
+          const airWish = Math.min(wishSpeed, 5.4);
+          const proj = velX * move.x + velZ * move.z;
+          const addSpd = airWish - proj;
+          if (addSpd > 0) {
+            const acc = Math.min(AIR_ACCEL * dt * airWish, addSpd);
+            velX += acc * move.x;
+            velZ += acc * move.z;
+          }
+          // Responsive mid-air steering toward wish direction (CPMA/Ultrakill feel)
+          const curSpd = Math.hypot(velX, velZ);
+          if (curSpd > 0.25) {
+            const dot = (velX * move.x + velZ * move.z) / curSpd;
+            if (dot > -0.25) {
+              const steer = AIR_CONTROL * dt;
+              velX += move.x * curSpd * steer;
+              velZ += move.z * curSpd * steer;
+              const newSpd = Math.hypot(velX, velZ);
+              if (newSpd > 0.001) {
+                const capSpd = Math.min(Math.max(curSpd, wishSpeed), MAX_AIR_SPEED);
+                const s = Math.min(newSpd, capSpd) / newSpd;
+                velX *= s;
+                velZ *= s;
+              }
+            }
+          }
+        }
+        const totalAir = Math.hypot(velX, velZ);
+        if (totalAir > MAX_AIR_SPEED) {
+          const s = MAX_AIR_SPEED / totalAir;
+          velX *= s;
+          velZ *= s;
+        }
+      }
     }
 
+    const preX = root.position.x + velX * dt;
+    const preZ = root.position.z + velZ * dt;
+    root.position.x = preX;
+    root.position.z = preZ;
+
     clampPosition(root.position, world?.state);
+    if (Math.abs(root.position.x - preX) > 0.0001) velX = 0;
+    if (Math.abs(root.position.z - preZ) > 0.0001) velZ = 0;
+
+    const horizSpeed = Math.hypot(velX, velZ);
 
     // === 수직 중력 (-18 m/s²) + 계단·상자·2호차 옥상 부드러운 착지 ===
     const prevY = root.position.y;
@@ -836,7 +996,9 @@ export function createPlayer(scene, tex) {
 
     if (root.position.y <= groundY + 0.02 && state.vy <= 0) {
       if (!wasGrounded && state.vy < -3.0) {
-        landDip = Math.min(0.12, Math.abs(state.vy) * 0.014);
+        const impact = Math.min(0.14, Math.abs(state.vy) * 0.015);
+        landDip = Math.max(landDip, impact);
+        landDipVel = Math.max(landDipVel, impact * 4.5);
       }
       root.position.y = groundY;
       state.vy = 0;
@@ -852,20 +1014,34 @@ export function createPlayer(scene, tex) {
 
     root.rotation.y = state.yaw;
 
-    // === 1인칭 고정 FPS 카메라 (눈높이 1.56 / 슬라이드 시 -0.55 & ±0.14 rad 롤 틸트) ===
+    // === 1인칭 고정 FPS 카메라 (눈높이 1.56 / 슬라이드 시 -0.55 & ±0.14 rad 롤 틸트 + 미세 스트레이프 틸트) ===
+    const sdt = Math.min(dt, 0.05);
+    // Landing dip spring recovery
+    landDipVel += (-140 * landDip - 18 * landDipVel) * sdt;
+    landDip = Math.max(0, landDip + landDipVel * sdt);
+
     const targetEyeOff = state.slideTimer > 0 ? SLIDE_EYE_DROP : 0;
     eyeOffsetY += (targetEyeOff - eyeOffsetY) * Math.min(1, dt * 16);
 
     const targetSlideRoll = state.slideTimer > 0 ? SLIDE_ROLL_RAD * state.slideTiltDir : 0;
     slideRoll += (targetSlideRoll - slideRoll) * Math.min(1, dt * 14);
 
-    if (isMoving && state.grounded && state.slideTimer <= 0) {
-      walkPhase += dt * (state.aiming ? 6.5 : 10.2);
-    }
-    const bobY =
-      isMoving && state.grounded && state.slideTimer <= 0
-        ? Math.sin(walkPhase) * (state.aiming ? 0.012 : 0.032)
+    const targetSlideBlend = state.slideTimer > 0 ? 1 : 0;
+    slideBlend += (targetSlideBlend - slideBlend) * Math.min(1, dt * 16);
+
+    const strafeVel = velX * right.x + velZ * right.z;
+    const targetStrafeRoll =
+      state.slideTimer <= 0 && !state.aiming
+        ? THREE.MathUtils.clamp(-strafeVel / WALK_SPEED, -1, 1) * 0.016
         : 0;
+    strafeRoll += (targetStrafeRoll - strafeRoll) * Math.min(1, dt * 12);
+
+    const moveFactor =
+      state.grounded && state.slideTimer <= 0 ? Math.min(1.25, horizSpeed / WALK_SPEED) : 0;
+    if (moveFactor > 0.06) {
+      walkPhase += dt * (state.aiming ? 7.2 : 11.2) * Math.max(0.55, moveFactor);
+    }
+    const bobY = moveFactor > 0.06 ? Math.sin(walkPhase * 2.0) * (state.aiming ? 0.01 : 0.028) * moveFactor : 0;
 
     _camTarget.set(
       root.position.x,
@@ -888,50 +1064,106 @@ export function createPlayer(scene, tex) {
       camera.position.z - cosY * cosP * 10
     );
     camera.lookAt(_lookAt);
-    if (Math.abs(slideRoll) > 0.0005) {
-      camera.rotateZ(slideRoll);
+    const totalCamRoll = slideRoll + strafeRoll;
+    if (Math.abs(totalCamRoll) > 0.0004) {
+      camera.rotateZ(totalCamRoll);
     }
 
-    // ADS 시야각(FOV) 줌 (저격소총 62 -> 42, 기타 총기 62 -> 50)
-    const targetFov = state.aiming ? (w.adsFov || (w.id === 'sniper' ? 42 : 50)) : BASE_FOV;
+    // === Dynamic FOV kick: ADS zoom + Slide-Dodge (+10°) + Heavy Shot Recoil Punch (+2.5°..+5°) ===
+    const targetSlideFov = state.slideTimer > 0 ? SLIDE_FOV_BOOST : 0;
+    slideFovBoost += (targetSlideFov - slideFovBoost) * Math.min(1, dt * (state.slideTimer > 0 ? 18 : 9));
+    fovKick *= Math.exp(-dt * 12.5);
+    if (fovKick < 0.01) fovKick = 0;
+
+    const speedFov =
+      !state.aiming && state.slideTimer <= 0 ? THREE.MathUtils.clamp((horizSpeed - 5.4) * 0.65, 0, 2.2) : 0;
+    const baseFov = state.aiming ? (w.adsFov || (w.id === 'sniper' ? 42 : 50)) : BASE_FOV;
+    const targetFov = baseFov + slideFovBoost + fovKick + speedFov;
     if (Math.abs(camera.fov - targetFov) > 0.02) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 14);
+      const fovLerp = targetFov > camera.fov ? Math.min(1, dt * 22) : Math.min(1, dt * 14);
+      camera.fov += (targetFov - camera.fov) * fovLerp;
       camera.updateProjectionMatrix();
     }
 
-    // === 1인칭 총기 뷰모델 동기화 + 반동 / 보행 흔들림 / ADS / 슬라이드 / 재장전 모션 ===
+    // === 1인칭 총기 뷰모델: 마우스 룩 스웨이 + 8자 보행 흔들림 + 스프링 반동 + 슬라이드 틸트 ===
     fpRoot.visible = !state.dead;
     fpRoot.position.copy(camera.position);
     fpRoot.quaternion.copy(camera.quaternion);
 
+    // Track mouse-look velocity (from explicit addLookDelta or automatically from yaw/pitch deltas)
+    let lookDx;
+    let lookDy;
+    if (hasManualLookDelta) {
+      lookDx = pendingLookDx;
+      lookDy = pendingLookDy;
+      pendingLookDx = 0;
+      pendingLookDy = 0;
+      hasManualLookDelta = false;
+    } else {
+      let dYaw = state.yaw - prevYaw;
+      if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      lookDx = dYaw;
+      lookDy = state.pitch - prevPitch;
+    }
+    prevYaw = state.yaw;
+    prevPitch = state.pitch;
+
+    const swayMult = state.aiming ? 0.22 : 1.0;
+    const targetSwayX = THREE.MathUtils.clamp(lookDx * 0.55, -0.055, 0.055) * swayMult;
+    const targetSwayY = THREE.MathUtils.clamp(-lookDy * 0.55, -0.045, 0.045) * swayMult;
+    const targetSwayRoll = THREE.MathUtils.clamp(lookDx * 1.15, -0.14, 0.14) * swayMult;
+    const swaySmooth = Math.min(1, dt * 14);
+    swayLagX += (targetSwayX - swayLagX) * swaySmooth;
+    swayLagY += (targetSwayY - swayLagY) * swaySmooth;
+    swayLagRoll += (targetSwayRoll - swayLagRoll) * swaySmooth;
+
+    // Damped spring recoil recovery (Z kickback + upward muzzle climb + subtle roll)
+    const springK = 215;
+    const springD = 22;
+    recoilZVel += (-springK * recoilZ - springD * recoilZVel) * sdt;
+    recoilZ = THREE.MathUtils.clamp(recoilZ + recoilZVel * sdt, -0.04, 0.24);
+
+    recoilPitchVel += (-springK * recoilPitch - springD * recoilPitchVel) * sdt;
+    recoilPitch = THREE.MathUtils.clamp(recoilPitch + recoilPitchVel * sdt, -0.08, 0.62);
+
+    recoilRollVel += (-springK * recoilRoll - springD * recoilRollVel) * sdt;
+    recoilRoll = THREE.MathUtils.clamp(recoilRoll + recoilRollVel * sdt, -0.25, 0.25);
+
     const baseOff =
       state.aiming && FP_AIM_OFFSETS[w.id] ? FP_AIM_OFFSETS[w.id] : FP_OFFSETS[w.id] || FP_OFFSETS.ar;
-    const swayMult = state.aiming ? 0.25 : 1.0;
-    const swayX = isMoving && state.grounded && state.slideTimer <= 0 ? Math.cos(walkPhase * 0.5) * 0.015 * swayMult : 0;
-    const swayY =
-      isMoving && state.grounded && state.slideTimer <= 0 ? Math.abs(Math.sin(walkPhase * 0.5)) * 0.013 * swayMult : 0;
 
-    let tx = baseOff.x + swayX;
-    let ty = baseOff.y - swayY - landDip * 0.45;
-    let tz = baseOff.z;
-    let rx = baseOff.rx;
-    let ry = baseOff.ry;
-    let rz = baseOff.rz;
+    // Crisp figure-8 walk bob (horizontal 1x, vertical 2x)
+    const fig8X = moveFactor > 0.06 ? Math.sin(walkPhase) * 0.018 * moveFactor * swayMult : 0;
+    const fig8Y = moveFactor > 0.06 ? Math.sin(walkPhase * 2.0) * 0.012 * moveFactor * swayMult : 0;
+    const fig8Roll = moveFactor > 0.06 ? -Math.cos(walkPhase) * 0.022 * moveFactor * swayMult : 0;
 
-    // 사격 반동 킥백
-    const kick = Math.max(state.recoilKick, state.swingAnim > 0 ? (state.swingAnim / 0.16) * 0.65 : 0);
-    if (kick > 0.001) {
+    // Subtle airborne vertical float + strafe cant
+    const airFloatY = !state.grounded ? THREE.MathUtils.clamp(-state.vy * 0.0045, -0.032, 0.032) * swayMult : 0;
+    const strafeGunRoll = THREE.MathUtils.clamp(-strafeVel / WALK_SPEED, -1, 1) * 0.042 * swayMult;
+
+    let tx = baseOff.x + fig8X + swayLagX;
+    let ty = baseOff.y - fig8Y + swayLagY + airFloatY - landDip * 0.48;
+    let tz = baseOff.z + recoilZ;
+    let rx = baseOff.rx + recoilPitch - landDip * 0.35;
+    let ry = baseOff.ry + swayLagX * 1.4;
+    let rz = baseOff.rz + fig8Roll + swayLagRoll + strafeGunRoll + recoilRoll;
+
+    // Fallback recoil kick if swingAnim was triggered externally
+    if (state.swingAnim > 0 && recoilZ < 0.015) {
       const adsRecoil = state.aiming ? 0.6 : 1.0;
-      tz += 0.095 * kick * adsRecoil;
-      ty += 0.018 * kick * adsRecoil;
-      rx += 0.24 * kick * adsRecoil;
+      const fallbackKick = (state.swingAnim / 0.16) * 0.65;
+      tz += 0.06 * fallbackKick * adsRecoil;
+      rx += 0.14 * fallbackKick * adsRecoil;
     }
 
-    // 슬라이드 중 총기 전술 기울기
-    if (state.slideTimer > 0) {
-      tx -= 0.04;
-      ty -= 0.05;
-      rz += 0.28 * state.slideTiltDir;
+    // Subtle tactical slide tilt
+    if (slideBlend > 0.002) {
+      tx -= 0.048 * slideBlend;
+      ty -= 0.055 * slideBlend;
+      tz += 0.028 * slideBlend;
+      ry -= 0.08 * state.slideTiltDir * slideBlend;
+      rz += 0.30 * state.slideTiltDir * slideBlend;
     }
 
     // E 스킬 시전 모션
@@ -949,7 +1181,7 @@ export function createPlayer(scene, tex) {
       rz += 0.45 * tilt;
     }
 
-    const lerpF = Math.min(1, dt * 20);
+    const lerpF = Math.min(1, dt * 24);
     fpPivot.position.x += (tx - fpPivot.position.x) * lerpF;
     fpPivot.position.y += (ty - fpPivot.position.y) * lerpF;
     fpPivot.position.z += (tz - fpPivot.position.z) * lerpF;
@@ -981,6 +1213,7 @@ export function createPlayer(scene, tex) {
     getCritMultiplier,
     getMuzzleWorldPos,
     triggerFireRecoil,
+    addLookDelta,
     startReload,
     tryJustReload,
     triggerClassSkill,

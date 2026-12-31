@@ -1,10 +1,101 @@
-// Web Audio API 기반 합성 효과음 (외부 파일 없이 즉각적인 타격·패링·기차·환경음·필살기 사운드)
+// Web Audio API + ZzFX 기반 합성 효과음 (외부 파일 없이 즉각적인 아케이드 FPS 타격·총성·패링·기차·환경음·필살기 사운드)
+
+// ZzFX v1.4.0 프리셋 (KilledByAPixel/ZzFX 21-파라미터 시그니처)
+// [volume, randomness, frequency, attack, sustain, release, shape, shapeCurve,
+//  slide, deltaSlide, pitchJump, pitchJumpTime, repeatTime, noise, modulation,
+//  bitCrush, delay, sustainVolume, decay, tremolo, filter]
+const ZZFX_PRESETS = {
+  // === 무기별 고유 총성 ===
+  arCrack: [0.95, 0.08, 290, 0.002, 0.015, 0.065, 4, 1.4, -14, -4, 0, 0, 0, 1.6, 0, 0.15, 0, 0.65, 0.02, 0, -1800],
+  arBolt: [0.45, 0.06, 1380, 0.001, 0.005, 0.022, 2, 1.2, -30, 0, 0, 0, 0, 0.3, 0, 0.1, 0, 0.5, 0.008, 0, 800],
+
+  shotgunBlast: [1.35, 0.05, 130, 0.003, 0.045, 0.22, 4, 2.2, -6, -2, 0, 0, 0, 2.4, 0, 0.35, 0.04, 0.72, 0.05, 0, -900],
+  shotgunSub: [1.15, 0.04, 92, 0.002, 0.04, 0.16, 3, 1.6, -8, 0, 0, 0, 0, 0.5, 0, 0.1, 0, 0.6, 0.04, 0, -350],
+  shotgunPump: [0.42, 0.04, 620, 0.002, 0.01, 0.035, 5, 0.6, 18, 0, 240, 0.02, 0, 0.4, 0, 0.1, 0, 0.5, 0.01, 0, 600],
+
+  revolverHammer: [0.5, 0.03, 2100, 0.001, 0.004, 0.018, 5, 0.5, -45, 0, 0, 0, 0, 0.2, 0, 0, 0, 0.5, 0.005, 0, 900],
+  revolverCrack: [1.2, 0.04, 210, 0.002, 0.03, 0.17, 3, 1.8, -11, -2, 0, 0, 0, 1.8, 0, 0.2, 0.03, 0.68, 0.04, 0, -1400],
+  revolverRing: [0.45, 0.02, 1680, 0.002, 0.02, 0.11, 1, 1.1, -6, 0, 0, 0, 0, 0.15, 0, 0, 0.02, 0.45, 0.02, 0, 700],
+
+  sniperCrack: [1.35, 0.03, 185, 0.002, 0.06, 0.34, 4, 2.4, -7, -1.5, 0, 0, 0, 2.8, 0, 0.28, 0.08, 0.78, 0.07, 0, -1200],
+  sniperSub: [1.25, 0.02, 78, 0.004, 0.08, 0.36, 2, 1.9, -4, 0, 0, 0, 0, 0.4, 0, 0.08, 0.06, 0.7, 0.06, 0, -280],
+  sniperWhip: [0.75, 0.03, 1950, 0.001, 0.01, 0.08, 3, 1.4, -40, 0, 0, 0, 0, 1.1, 0, 0.12, 0, 0.5, 0.02, 0, 1100],
+  sniperBoltA: [0.42, 0.02, 1320, 0.001, 0.008, 0.028, 5, 0.7, -18, 0, 0, 0, 0, 0.25, 0, 0, 0, 0.5, 0.01, 0, 800],
+  sniperBoltB: [0.46, 0.02, 1680, 0.001, 0.008, 0.032, 5, 0.6, 14, 0, 220, 0.015, 0, 0.2, 0, 0, 0, 0.5, 0.01, 0, 900],
+
+  rifleCrack: [1.0, 0.05, 340, 0.002, 0.02, 0.11, 4, 1.6, -12, -2, 0, 0, 0, 1.5, 0, 0.18, 0.02, 0.65, 0.03, 0, -1600],
+
+  // === 히트마커 & 약점 크리티컬 ===
+  hitTick: [0.85, 0.04, 1550, 0.001, 0.006, 0.032, 5, 0.5, -28, 0, 0, 0, 0, 0.45, 0, 0.08, 0, 0.6, 0.008, 0, 750],
+  hitThud: [0.7, 0.05, 190, 0.001, 0.012, 0.055, 1, 1.3, -12, 0, 0, 0, 0, 0.25, 0, 0, 0, 0.55, 0.015, 0, -600],
+  critChime: [1.05, 0.01, 1760, 0.002, 0.04, 0.19, 1, 0.8, 0, 0, 880, 0.035, 0, 0.08, 0, 0, 0.04, 0.72, 0.03, 0, 600],
+  critSparkle: [0.75, 0.01, 2637, 0.002, 0.02, 0.15, 0, 1.0, 2, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.6, 0.02, 0, 900],
+
+  // === 저스트 리로드 & 타이밍 QTE 차임 ===
+  reloadLock: [0.7, 0.02, 980, 0.001, 0.008, 0.03, 5, 0.6, -15, 0, 0, 0, 0, 0.3, 0, 0, 0, 0.55, 0.01, 0, 500],
+  reloadChimeA: [0.85, 0.01, 1046.5, 0.003, 0.05, 0.18, 1, 0.9, 0, 0, 272, 0.045, 0, 0, 0, 0, 0.04, 0.75, 0.03, 0, 0],
+  reloadChimeB: [0.9, 0.01, 1568, 0.003, 0.06, 0.24, 0, 0.85, 0, 0, 525, 0.05, 0, 0, 0, 0, 0.05, 0.78, 0.04, 0, 0],
+
+  perfectPunch: [0.95, 0.02, 240, 0.002, 0.025, 0.1, 3, 1.4, -10, 0, 0, 0, 0, 0.5, 0, 0.1, 0, 0.65, 0.02, 0, -900],
+  perfectChimeA: [0.95, 0.01, 1046.5, 0.002, 0.06, 0.24, 1, 0.85, 0, 0, 272, 0.04, 0, 0, 0, 0, 0.05, 0.8, 0.03, 0, 0],
+  perfectChimeB: [1.0, 0.01, 1568, 0.002, 0.07, 0.3, 0, 0.8, 0, 0, 525, 0.045, 0, 0.05, 0, 0, 0.06, 0.82, 0.04, 0, 0],
+  perfectSpark: [0.65, 0.01, 2637, 0.003, 0.04, 0.28, 0, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.65, 0.03, 0.12, 0],
+
+  goodChime: [0.8, 0.02, 784, 0.003, 0.04, 0.16, 1, 0.9, 0, 0, 262.5, 0.06, 0, 0.05, 0, 0, 0.03, 0.72, 0.02, 0, 0],
+  goodWhoosh: [0.45, 0.03, 1200, 0.005, 0.03, 0.09, 4, 1.0, 12, 0, 0, 0, 0, 0.8, 0, 0, 0, 0.5, 0.02, 0, 700],
+
+  missBuzz: [0.95, 0.02, 135, 0.003, 0.05, 0.18, 2, 1.6, -5, -1, -35, 0.06, 0, 0.35, 0, 0.25, 0, 0.65, 0.04, 0, -500],
+  missThud: [0.7, 0.02, 92, 0.002, 0.04, 0.15, 3, 1.4, -4, 0, 0, 0, 0, 0.2, 0, 0.15, 0, 0.6, 0.03, 0, -350],
+
+  // === 필살기 (신화급 시그니처 버스트) ===
+  thunderDraw: [0.65, 0.02, 2200, 0.002, 0.01, 0.05, 1, 0.9, -22, 0, 0, 0, 0, 0.2, 0, 0, 0, 0.55, 0.01, 0, 900],
+  thunderSlash: [1.35, 0.02, 2400, 0.002, 0.06, 0.28, 3, 1.8, -18, -3, -900, 0.05, 0, 1.4, 8, 0.18, 0.06, 0.8, 0.05, 0, 600],
+  thunderBoom: [1.4, 0.02, 95, 0.005, 0.16, 0.55, 4, 2.5, -2.5, -0.5, 0, 0, 0, 2.6, 0, 0.35, 0.09, 0.82, 0.1, 0, -420],
+  thunderArc: [0.65, 0.08, 3600, 0.001, 0.015, 0.065, 4, 1.5, -20, 0, 0, 0, 0, 2.0, 15, 0.28, 0.02, 0.55, 0.015, 0, 1400],
+
+  highNoonBell: [0.95, 0.01, 293.66, 0.004, 0.22, 0.95, 0, 0.9, -0.1, 0, 0, 0, 0, 0.04, 1.5, 0, 0.08, 0.72, 0.15, 0.08, 0],
+
+  solarCore: [1.45, 0.02, 110, 0.004, 0.14, 0.55, 3, 2.2, -3.5, -0.8, 0, 0, 0, 1.4, 0, 0.25, 0.08, 0.85, 0.1, 0, -380],
+  solarRoar: [1.3, 0.03, 220, 0.005, 0.18, 0.5, 4, 2.4, -4, 0, 0, 0, 0, 2.8, 0, 0.4, 0.07, 0.78, 0.12, 0, -900],
+  solarFlare: [0.8, 0.04, 1450, 0.02, 0.18, 0.45, 4, 1.2, 8, 0, 0, 0, 0.05, 1.8, 12, 0.15, 0.04, 0.65, 0.08, 0.25, 1200],
+
+  blizzardChimeA: [0.8, 0.01, 1975.5, 0.003, 0.05, 0.26, 0, 0.85, 0, 0, 661.5, 0.045, 0, 0.05, 0, 0, 0.05, 0.75, 0.03, 0, 800],
+  blizzardChimeB: [0.75, 0.01, 3136, 0.003, 0.05, 0.3, 1, 0.8, 0, 0, 0, 0, 0, 0.08, 0, 0, 0.06, 0.7, 0.04, 0.1, 900],
+  blizzardGale: [1.25, 0.03, 520, 0.01, 0.16, 0.46, 4, 1.8, -8, -1, 0, 0, 0, 2.4, 4, 0.22, 0.07, 0.76, 0.09, 0.18, -1400],
+
+  // === 기동 · 협동 시너지 · 안식처 · 보스 · 피격 ===
+  jumpHop: [0.75, 0.04, 165, 0.002, 0.02, 0.09, 0, 1.1, 14, 2, 0, 0, 0, 0.18, 0, 0, 0, 0.65, 0.02, 0, 0],
+  slideWhoosh: [0.9, 0.04, 780, 0.006, 0.08, 0.19, 4, 1.4, -10, -1, 0, 0, 0, 2.1, 0, 0.12, 0, 0.65, 0.04, 0, 650],
+  slideScrape: [0.5, 0.03, 210, 0.005, 0.05, 0.14, 1, 1.2, -6, 0, 0, 0, 0, 0.3, 0, 0, 0, 0.5, 0.03, 0, -500],
+
+  flareWhistle: [0.75, 0.02, 460, 0.01, 0.09, 0.16, 0, 0.95, 18, 3, 0, 0, 0, 0.35, 0, 0, 0.03, 0.72, 0.03, 0, 400],
+  flareChordA: [0.85, 0.02, 349.23, 0.005, 0.1, 0.32, 1, 0.9, 0, 0, 174, 0.05, 0, 0.1, 0, 0, 0.05, 0.78, 0.04, 0, 0],
+  flareChordB: [0.75, 0.01, 698.46, 0.005, 0.1, 0.34, 0, 0.85, 0, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.7, 0.05, 0.08, 0],
+
+  scanSweep: [0.8, 0.01, 880, 0.005, 0.06, 0.14, 0, 0.9, 16, 2, 0, 0, 0, 0.08, 4, 0, 0.04, 0.72, 0.02, 0, 500],
+  scanPing: [0.85, 0.01, 1960, 0.002, 0.06, 0.28, 0, 0.85, -1, 0, 0, 0, 0.12, 0.05, 0, 0, 0.09, 0.7, 0.04, 0.18, 600],
+
+  rescueA: [0.9, 0.01, 523.25, 0.004, 0.06, 0.14, 1, 0.9, 0, 0, 136, 0.09, 0, 0, 0, 0, 0.03, 0.78, 0.02, 0, 0],
+  rescueB: [1.0, 0.01, 783.99, 0.004, 0.1, 0.34, 1, 0.85, 0, 0, 262.5, 0.085, 0, 0, 0, 0, 0.06, 0.82, 0.04, 0, 0],
+
+  sanctuaryA: [0.78, 0.01, 523.25, 0.015, 0.12, 0.38, 0, 0.9, 0, 0, 136, 0.11, 0, 0, 0, 0, 0.07, 0.74, 0.05, 0.06, 0],
+  sanctuaryB: [0.62, 0.01, 783.99, 0.015, 0.12, 0.42, 0, 0.85, 0, 0, 390.7, 0.12, 0, 0, 0, 0, 0.08, 0.68, 0.06, 0.08, 0],
+
+  bossSlamMain: [1.45, 0.03, 98, 0.003, 0.11, 0.38, 3, 2.2, -4, -0.8, 0, 0, 0, 1.8, 0, 0.35, 0.06, 0.82, 0.08, 0, -450],
+  bossSlamSub: [1.2, 0.03, 62, 0.005, 0.12, 0.4, 2, 1.8, -2.5, 0, 0, 0, 0, 0.6, 0, 0.15, 0.05, 0.75, 0.07, 0, -260],
+
+  hurtHit: [1.05, 0.05, 195, 0.002, 0.035, 0.14, 2, 1.7, -9, -2, -45, 0.04, 0, 0.7, 0, 0.25, 0, 0.7, 0.03, 0, -700],
+};
 
 class ArkSfx {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.chugTimer = 0;
+
+    // ZzFX 지연 로드 상태 (Node/헤드리스 환경에서는 AudioContext 없이도 예외 없이 안전 동작)
+    this._zzfxMod = null;
+    this._zzfxLoading = null;
 
     // 마스터 버스 (천뢰일섬 로우패스 정적 연출 및 음소거 제어)
     this.masterFilter = null;
@@ -23,8 +114,39 @@ class ArkSfx {
     this._crackleTimer = 0.25;
   }
 
+  _hasAudioContext() {
+    return (
+      typeof window !== 'undefined' &&
+      Boolean(window.AudioContext || window.webkitAudioContext)
+    );
+  }
+
+  _ensureZzfx() {
+    if (this._zzfxMod || this._zzfxLoading || !this._hasAudioContext()) return;
+    this._zzfxLoading = import('zzfx')
+      .then((mod) => {
+        this._zzfxMod = mod;
+        if (mod && mod.ZZFX) {
+          const prev = mod.ZZFX.audioContext;
+          if (this.ctx) {
+            if (prev && prev !== this.ctx && typeof prev.close === 'function') {
+              prev.close().catch(() => {});
+            }
+            mod.ZZFX.audioContext = this.ctx;
+            mod.ZZFX.sampleRate = this.ctx.sampleRate || 44100;
+          } else if (prev) {
+            this.ctx = prev;
+            this._setupMaster();
+          }
+          mod.ZZFX.volume = this.muted ? 0 : 0.34;
+        }
+        return mod;
+      })
+      .catch(() => null);
+  }
+
   unlock() {
-    if (!this.ctx) {
+    if (!this.ctx && this._hasAudioContext()) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         this.ctx = new AC();
@@ -33,6 +155,14 @@ class ArkSfx {
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    this._ensureZzfx();
+    if (this._zzfxMod && this._zzfxMod.ZZFX) {
+      if (this.ctx) {
+        this._zzfxMod.ZZFX.audioContext = this.ctx;
+        this._zzfxMod.ZZFX.sampleRate = this.ctx.sampleRate || 44100;
+      }
+      this._zzfxMod.ZZFX.volume = this.muted ? 0 : 0.34;
     }
   }
 
@@ -60,6 +190,58 @@ class ArkSfx {
     this.muted = !!m;
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.03);
+    }
+    if (this._zzfxMod && this._zzfxMod.ZZFX) {
+      this._zzfxMod.ZZFX.volume = this.muted ? 0 : 0.34;
+    }
+  }
+
+  _playZzfxSamples(mod, params, opts = {}) {
+    if (this.muted || !this.ctx || !mod || !mod.ZZFX) return;
+    const { delay = 0, gain = 0.34, bypassFilter = false, pan = 0 } = opts;
+    try {
+      const ZZFX = mod.ZZFX;
+      ZZFX.sampleRate = this.ctx.sampleRate || 44100;
+      const samples = ZZFX.buildSamples(...params);
+      if (!samples || !samples.length) return;
+
+      const t = this.ctx.currentTime + delay;
+      const buffer = this.ctx.createBuffer(1, samples.length, ZZFX.sampleRate);
+      buffer.getChannelData(0).set(samples);
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(Math.max(0.0001, gain), t);
+
+      const dest = this._dest(bypassFilter);
+      if (pan && typeof this.ctx.createStereoPanner === 'function') {
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), t);
+        src.connect(panner).connect(g).connect(dest);
+      } else {
+        src.connect(g).connect(dest);
+      }
+      src.start(t);
+    } catch {
+      // 헤드리스/제한 환경에서 안전 무시
+    }
+  }
+
+  _zzfx(params, opts = {}) {
+    if (this.muted || !this.ctx) return;
+    if (this._zzfxMod) {
+      this._playZzfxSamples(this._zzfxMod, params, opts);
+      return;
+    }
+    this._ensureZzfx();
+    if (this._zzfxLoading) {
+      this._zzfxLoading.then((mod) => {
+        if (mod && !this.muted && this.ctx) {
+          this._playZzfxSamples(mod, params, opts);
+        }
+      });
     }
   }
 
@@ -122,7 +304,7 @@ class ArkSfx {
     src.start(t, offset, dur + 0.02);
   }
 
-  // ===== 기존 전투·기차 효과음 (호환성 유지) =====
+  // ===== 기존 전투·기차 효과음 (ZzFX 아케이드 업그레이드 + 호환성 유지) =====
 
   swing(heavy = false) {
     this._noise(heavy ? 0.22 : 0.12, heavy ? 320 : 680, 1.4, heavy ? 0.18 : 0.12);
@@ -130,18 +312,25 @@ class ArkSfx {
   }
 
   hit(crit = false) {
-    this._tone(crit ? 260 : 165, 55, 0.12, 'triangle', crit ? 0.22 : 0.15);
-    this._noise(0.09, crit ? 1400 : 850, 1.2, crit ? 0.16 : 0.11);
+    // 선명한 아케이드 히트마커 틱 + 약점 크리티컬 시 금속성 하이 차임
+    this._zzfx(ZZFX_PRESETS.hitTick, { gain: crit ? 0.34 : 0.28 });
+    this._zzfx(ZZFX_PRESETS.hitThud, { gain: crit ? 0.3 : 0.24 });
+    if (crit) {
+      this._zzfx(ZZFX_PRESETS.critChime, { gain: 0.34, delay: 0.006 });
+      this._zzfx(ZZFX_PRESETS.critSparkle, { gain: 0.24, delay: 0.022 });
+    }
   }
 
   shotgun() {
-    this._noise(0.24, 520, 0.7, 0.26);
-    this._tone(150, 38, 0.18, 'sawtooth', 0.2);
+    // 묵직한 산탄 흉부 타격음 + 서브 베이스 붐 + 펌프 철컥
+    this._zzfx(ZZFX_PRESETS.shotgunBlast, { gain: 0.38 });
+    this._zzfx(ZZFX_PRESETS.shotgunSub, { gain: 0.36 });
+    this._zzfx(ZZFX_PRESETS.shotgunPump, { gain: 0.22, delay: 0.16 });
   }
 
   rifle() {
-    this._noise(0.14, 1650, 1.1, 0.18);
-    this._tone(420, 85, 0.11, 'sawtooth', 0.14);
+    this._zzfx(ZZFX_PRESETS.rifleCrack, { gain: 0.3 });
+    this._tone(380, 82, 0.09, 'sawtooth', 0.09);
   }
 
   turret() {
@@ -154,9 +343,10 @@ class ArkSfx {
 
   parrySuccess() {
     // 쨍! 하는 금속 패링 공명음
-    this._tone(1180, 880, 0.34, 'triangle', 0.24);
-    this._tone(1760, 1320, 0.28, 'sine', 0.18);
-    this._noise(0.12, 2400, 2.0, 0.16);
+    this._zzfx(ZZFX_PRESETS.critChime, { gain: 0.34 });
+    this._tone(1180, 880, 0.34, 'triangle', 0.22);
+    this._tone(1760, 1320, 0.28, 'sine', 0.16);
+    this._noise(0.12, 2400, 2.0, 0.14);
   }
 
   bossWarn(parryable = false) {
@@ -169,8 +359,9 @@ class ArkSfx {
   }
 
   bossSlam() {
-    this._tone(110, 32, 0.42, 'sawtooth', 0.28);
-    this._noise(0.36, 260, 0.8, 0.25);
+    // 지축을 울리는 보스 지면 강타 + 서브 충격파
+    this._zzfx(ZZFX_PRESETS.bossSlamMain, { gain: 0.42 });
+    this._zzfx(ZZFX_PRESETS.bossSlamSub, { gain: 0.4, delay: 0.01 });
   }
 
   dodge() {
@@ -179,7 +370,8 @@ class ArkSfx {
   }
 
   hurt() {
-    this._tone(180, 65, 0.18, 'sawtooth', 0.18);
+    // 타격감 강한 피격 그라인드 + 저음 충격
+    this._zzfx(ZZFX_PRESETS.hurtHit, { gain: 0.34 });
   }
 
   repair() {
@@ -337,11 +529,10 @@ class ArkSfx {
   // ===== 2단계: 신화 스매시 오마주 무기 & 생활 상호작용 효과음 =====
 
   revolver() {
-    // 해머 스냅 + 금속성 매그넘 파열음
-    this._tone(2600, 920, 0.018, 'square', 0.07, 0);
-    this._noise(0.19, 1480, 0.85, 0.27, 0.012, 'bandpass', 420);
-    this._tone(215, 42, 0.16, 'sawtooth', 0.22, 0.012);
-    this._tone(1920, 1260, 0.11, 'triangle', 0.08, 0.015);
+    // 해머 스냅 + 고화력 매그넘 파열음 + 금속성 울림
+    this._zzfx(ZZFX_PRESETS.revolverHammer, { gain: 0.26 });
+    this._zzfx(ZZFX_PRESETS.revolverCrack, { gain: 0.38, delay: 0.012 });
+    this._zzfx(ZZFX_PRESETS.revolverRing, { gain: 0.24, delay: 0.016 });
   }
 
   reloadStart() {
@@ -356,13 +547,10 @@ class ArkSfx {
   }
 
   justReloadSuccess() {
-    // 저스트 리로드 성공: 철컥 잠금음 + 반짝이는 황금 차임
-    this._tone(1200, 820, 0.03, 'triangle', 0.11, 0);
-    this._tone(1046.5, 1052, 0.26, 'sine', 0.14, 0.02);
-    this._tone(1318.5, 1324, 0.28, 'triangle', 0.13, 0.065);
-    this._tone(1568.0, 1575, 0.32, 'sine', 0.15, 0.11);
-    this._tone(2093.0, 2085, 0.42, 'sine', 0.12, 0.155);
-    this._noise(0.12, 4200, 2.4, 0.06, 0.09, 'highpass');
+    // 저스트 리로드 성공: 철컥 잠금음 + 반짝이는 황금 아케이드 차임
+    this._zzfx(ZZFX_PRESETS.reloadLock, { gain: 0.3 });
+    this._zzfx(ZZFX_PRESETS.reloadChimeA, { gain: 0.32, delay: 0.02 });
+    this._zzfx(ZZFX_PRESETS.reloadChimeB, { gain: 0.34, delay: 0.095 });
   }
 
   katanaSlash() {
@@ -373,7 +561,7 @@ class ArkSfx {
   }
 
   ultThunder() {
-    // 천뢰일섬: 극적인 로우패스 정적 딥 → 뇌전 발도 일섬
+    // 천뢰일섬: 극적인 로우패스 정적 딥 → 뇌전 발도 일섬 (ZzFX 버스트)
     if (this.muted || !this.ctx) return;
     if (!this.masterFilter) this._setupMaster();
     const t = this.ctx.currentTime;
@@ -390,61 +578,82 @@ class ArkSfx {
 
     // 정적 속 발도 호흡 & 칼집 찰칵 (필터 우회)
     this._tone(95, 58, 0.14, 'sine', 0.11, 0, true);
-    this._tone(2200, 1650, 0.05, 'triangle', 0.09, 0.04, true);
+    this._zzfx(ZZFX_PRESETS.thunderDraw, { gain: 0.28, delay: 0.04, bypassFilter: true });
 
-    // 0.18초: 천뢰일섬 뇌전 참격
-    this._noise(0.22, 3600, 1.4, 0.28, 0.18, 'bandpass', 900, true);
-    this._tone(2640, 1320, 0.48, 'triangle', 0.18, 0.18, true);
-    this._tone(1760, 880, 0.45, 'sine', 0.15, 0.19, true);
-    this._tone(115, 28, 0.62, 'sawtooth', 0.28, 0.2, true);
-    this._noise(0.68, 220, 0.7, 0.26, 0.21, 'lowpass', 90, true);
+    // 0.18초: 천뢰일섬 뇌전 참격 + 낙뢰 굉음
+    this._zzfx(ZZFX_PRESETS.thunderSlash, { gain: 0.42, delay: 0.18, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.thunderBoom, { gain: 0.44, delay: 0.19, bypassFilter: true });
 
-    // 고압 전격 파직임 잔향
-    this._noise(0.055, 4800, 2.6, 0.14, 0.22, 'bandpass', 2400, true);
-    this._noise(0.06, 5200, 2.8, 0.12, 0.3, 'bandpass', 2100, true);
-    this._noise(0.07, 4400, 2.4, 0.09, 0.39, 'bandpass', 1800, true);
+    // 고압 전격 파직임 잔향 (좌우 패닝)
+    this._zzfx(ZZFX_PRESETS.thunderArc, { gain: 0.26, delay: 0.24, bypassFilter: true, pan: -0.45 });
+    this._zzfx(ZZFX_PRESETS.thunderArc, { gain: 0.23, delay: 0.33, bypassFilter: true, pan: 0.45 });
+    this._zzfx(ZZFX_PRESETS.thunderArc, { gain: 0.19, delay: 0.43, bypassFilter: true, pan: -0.2 });
   }
 
   ultHighNoon() {
-    // 하이눈 매그넘: 황혼의 서부 종소리 + 6연발 패닝 속사
-    this._tone(293.66, 291, 1.25, 'sine', 0.2, 0);
-    this._tone(352.0, 349, 1.05, 'triangle', 0.11, 0);
-    this._tone(587.3, 584, 0.95, 'sine', 0.12, 0);
-    this._tone(880.0, 872, 0.75, 'triangle', 0.08, 0);
-    this._noise(0.04, 2200, 2.5, 0.12, 0, 'bandpass');
+    // 하이눈 매그넘: 황혼의 서부 종소리 + 6연발 스테레오 패닝 속사
+    this._zzfx(ZZFX_PRESETS.highNoonBell, { gain: 0.36 });
+    this._tone(587.3, 584, 0.85, 'sine', 0.1, 0);
+    this._tone(880.0, 872, 0.65, 'triangle', 0.07, 0);
 
     for (let i = 0; i < 6; i++) {
       const d = 0.28 + i * 0.085;
-      const boost = i === 5 ? 1.25 : 1.0;
-      this._noise(0.14, 1350 + i * 110, 0.9, 0.21 * boost, d, 'bandpass', 420);
-      this._tone(200 + i * 14, 44, 0.12, 'sawtooth', 0.17 * boost, d);
-      this._tone(1850 + i * 90, 1200, 0.07, 'triangle', 0.06 * boost, d + 0.005);
+      const isLast = i === 5;
+      const pan = -0.6 + i * 0.24;
+      const shot = ZZFX_PRESETS.revolverCrack.slice();
+      shot[2] = 205 + i * 20; // 연사할수록 긴장감 상승
+      if (isLast) {
+        shot[0] = 1.45;
+        shot[5] = 0.24;
+      }
+      this._zzfx(shot, { gain: isLast ? 0.42 : 0.33, delay: d, pan });
+      this._zzfx(ZZFX_PRESETS.revolverRing, { gain: isLast ? 0.26 : 0.18, delay: d + 0.008, pan });
     }
   }
 
   ultSolarSlam() {
-    // 반숙 후라이 / 태양핵: 묵직한 용융 폭발 + 지글거리는 플레어
-    this._tone(125, 24, 0.65, 'sawtooth', 0.3, 0);
-    this._tone(88, 22, 0.55, 'sine', 0.26, 0);
-    this._noise(0.55, 320, 0.75, 0.26, 0.01, 'lowpass', 110);
-    this._noise(0.72, 3400, 1.1, 0.16, 0.06, 'highpass', 5200);
-    this._tone(440, 220, 0.5, 'triangle', 0.11, 0.04);
+    // 반숙 후라이 / 태양핵: 묵직한 용융 폭발 + 지글거리는 태양 플레어
+    this._zzfx(ZZFX_PRESETS.solarCore, { gain: 0.44 });
+    this._zzfx(ZZFX_PRESETS.solarRoar, { gain: 0.4, delay: 0.015 });
+    this._zzfx(ZZFX_PRESETS.solarFlare, { gain: 0.3, delay: 0.05 });
   }
 
   ultBlizzard() {
-    // 이터널 블리자드: 수정 서리 차임 + 빙결 파쇄 폭발
-    this._tone(1975.5, 1982, 0.35, 'sine', 0.12, 0);
-    this._tone(2637.0, 2645, 0.38, 'triangle', 0.11, 0.045);
-    this._tone(3135.9, 3145, 0.4, 'sine', 0.1, 0.09);
+    // 이터널 블리자드: 수정 서리 차임 + 빙결 폭풍 + 얼음 파편 파쇄
+    this._zzfx(ZZFX_PRESETS.blizzardChimeA, { gain: 0.32 });
+    this._zzfx(ZZFX_PRESETS.blizzardChimeB, { gain: 0.3, delay: 0.085 });
+    this._zzfx(ZZFX_PRESETS.blizzardGale, { gain: 0.4, delay: 0.13 });
 
-    this._noise(0.62, 1600, 1.2, 0.24, 0.13, 'bandpass', 480);
-    this._tone(140, 42, 0.28, 'triangle', 0.18, 0.13);
-
-    const shards = [0.14, 0.19, 0.25, 0.33];
+    const shards = [0.15, 0.21, 0.28, 0.35];
     for (let i = 0; i < shards.length; i++) {
-      const d = shards[i];
-      this._noise(0.055, 3600 + i * 520, 3.0, 0.13 - i * 0.018, d, 'bandpass', 1900);
-      this._tone(2400 + i * 360, 1500, 0.08, 'triangle', 0.07, d);
+      const shardPreset = [
+        0.65 - i * 0.06,
+        0.05,
+        2400 + i * 380,
+        0.001,
+        0.01,
+        0.075,
+        1,
+        1.2,
+        -25,
+        0,
+        0,
+        0,
+        0,
+        0.9,
+        0,
+        0.15,
+        0,
+        0.55,
+        0.015,
+        0,
+        1200,
+      ];
+      this._zzfx(shardPreset, {
+        gain: 0.26,
+        delay: shards[i],
+        pan: i % 2 === 0 ? -0.4 : 0.4,
+      });
     }
   }
 
@@ -487,33 +696,29 @@ class ArkSfx {
   // ===== 3단계: FPS 무기 · 기동 · 타이밍 QTE · 협동 시너지 효과음 =====
 
   arShot() {
-    // 돌격소총: 짧고 단단한 펀치감 + 기계식 발사음
-    this._noise(0.075, 1950, 1.3, 0.17, 0, 'bandpass', 620);
-    this._tone(310, 72, 0.065, 'sawtooth', 0.15, 0);
-    this._tone(1550, 620, 0.028, 'triangle', 0.06, 0);
+    // 돌격소총: 짧고 단단한 펀치감 + 기계식 볼트 스냅
+    this._zzfx(ZZFX_PRESETS.arCrack, { gain: 0.32 });
+    this._zzfx(ZZFX_PRESETS.arBolt, { gain: 0.2 });
   }
 
   sniperShot() {
     // 저격소총: 대구경 초음속 파열음 + 묵직한 저음 반향 + 볼트액션 철컥
-    this._noise(0.28, 1250, 0.75, 0.3, 0, 'bandpass', 240);
-    this._tone(175, 28, 0.34, 'sawtooth', 0.28, 0);
-    this._tone(95, 24, 0.38, 'sine', 0.24, 0.01);
-    this._noise(0.09, 3400, 1.8, 0.16, 0, 'highpass');
-    this._tone(1420, 920, 0.03, 'triangle', 0.07, 0.28);
-    this._tone(1680, 1180, 0.035, 'square', 0.055, 0.36);
+    this._zzfx(ZZFX_PRESETS.sniperCrack, { gain: 0.42 });
+    this._zzfx(ZZFX_PRESETS.sniperSub, { gain: 0.4, delay: 0.008 });
+    this._zzfx(ZZFX_PRESETS.sniperWhip, { gain: 0.28 });
+    this._zzfx(ZZFX_PRESETS.sniperBoltA, { gain: 0.22, delay: 0.28 });
+    this._zzfx(ZZFX_PRESETS.sniperBoltB, { gain: 0.24, delay: 0.36 });
   }
 
   jump() {
     // 갑판 위 경쾌한 점프 도약음
-    this._tone(140, 290, 0.09, 'sine', 0.09, 0);
-    this._noise(0.08, 420, 1.2, 0.07, 0, 'bandpass', 920);
+    this._zzfx(ZZFX_PRESETS.jumpHop, { gain: 0.26 });
   }
 
   slide() {
-    // 눈발·강철 갑판 슬라이드 스우시
-    this._noise(0.26, 2600, 1.3, 0.15, 0, 'bandpass', 780);
-    this._noise(0.22, 4200, 2.0, 0.07, 0.02, 'highpass', 1800);
-    this._tone(190, 82, 0.18, 'triangle', 0.07, 0);
+    // 눈발·강철 갑판 파워 슬라이드 스우시
+    this._zzfx(ZZFX_PRESETS.slideWhoosh, { gain: 0.3 });
+    this._zzfx(ZZFX_PRESETS.slideScrape, { gain: 0.24 });
   }
 
   timingTrigger() {
@@ -526,66 +731,48 @@ class ArkSfx {
   }
 
   timingPerfect() {
-    // 퍼펙트 스매시: 맑은 크리스탈 차임 + 금속성 공명
-    this._noise(0.07, 3600, 2.4, 0.14, 0, 'bandpass', 1800, true);
-    this._tone(185, 68, 0.12, 'triangle', 0.16, 0, true);
-    this._tone(1046.5, 1052, 0.34, 'triangle', 0.17, 0, true);
-    this._tone(1318.5, 1326, 0.36, 'sine', 0.15, 0.035, true);
-    this._tone(1568.0, 1576, 0.4, 'triangle', 0.15, 0.07, true);
-    this._tone(2093.0, 2088, 0.48, 'sine', 0.14, 0.105, true);
-    this._tone(2637.0, 2625, 0.42, 'sine', 0.08, 0.14, true);
+    // 퍼펙트 스매시: 묵직한 타격 + 맑은 크리스탈 아케이드 차임
+    this._zzfx(ZZFX_PRESETS.perfectPunch, { gain: 0.34, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.perfectChimeA, { gain: 0.34, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.perfectChimeB, { gain: 0.36, delay: 0.07, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.perfectSpark, { gain: 0.26, delay: 0.13, bypassFilter: true });
   }
 
   timingGood() {
-    // 굿 타이밍: 깔끔한 스우시 + 2음 차임
-    this._noise(0.14, 1400, 1.4, 0.11, 0, 'bandpass', 2800, true);
-    this._tone(783.99, 790, 0.18, 'sine', 0.13, 0.01, true);
-    this._tone(1046.5, 1054, 0.24, 'triangle', 0.13, 0.075, true);
+    // 굿 타이밍: 깔끔한 스우시 + 2음 아케이드 차임
+    this._zzfx(ZZFX_PRESETS.goodWhoosh, { gain: 0.24, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.goodChime, { gain: 0.32, delay: 0.01, bypassFilter: true });
   }
 
   timingMiss() {
-    // 미스: 묵직하고 둔탁한 실패 타격음
-    this._tone(125, 42, 0.2, 'triangle', 0.2, 0, true);
-    this._tone(92, 34, 0.18, 'sine', 0.16, 0.01, true);
-    this._noise(0.14, 240, 0.9, 0.14, 0, 'lowpass', 90, true);
+    // 미스: 묵직하고 둔탁한 실패 버저·타격음
+    this._zzfx(ZZFX_PRESETS.missBuzz, { gain: 0.34, bypassFilter: true });
+    this._zzfx(ZZFX_PRESETS.missThud, { gain: 0.3, delay: 0.01, bypassFilter: true });
   }
 
   synergyFlare() {
     // 협동 신호탄: 상승 휘파람 + 따뜻한 버프 화음
-    this._tone(420, 1480, 0.26, 'sine', 0.11, 0);
-    this._noise(0.24, 1600, 2.2, 0.09, 0, 'bandpass', 3600);
-    this._noise(0.08, 2200, 1.2, 0.12, 0.24, 'bandpass', 900);
-    this._tone(349.23, 352, 0.42, 'triangle', 0.11, 0.24);
-    this._tone(440.0, 443, 0.44, 'sine', 0.11, 0.27);
-    this._tone(523.25, 526, 0.46, 'triangle', 0.11, 0.3);
-    this._tone(698.46, 702, 0.5, 'sine', 0.1, 0.33);
+    this._zzfx(ZZFX_PRESETS.flareWhistle, { gain: 0.28 });
+    this._zzfx(ZZFX_PRESETS.flareChordA, { gain: 0.32, delay: 0.23 });
+    this._zzfx(ZZFX_PRESETS.flareChordB, { gain: 0.28, delay: 0.26 });
   }
 
   synergyScan() {
     // 약점 스캔: 미래형 소나 핑 + 공명 에코
-    this._tone(980, 1960, 0.14, 'sine', 0.11, 0);
-    this._tone(1960, 1945, 0.36, 'sine', 0.14, 0.12);
-    this._tone(2940, 2915, 0.28, 'triangle', 0.07, 0.125);
-    this._tone(1960, 1940, 0.24, 'sine', 0.06, 0.32);
-    this._noise(0.06, 3800, 3.0, 0.05, 0.11, 'bandpass');
+    this._zzfx(ZZFX_PRESETS.scanSweep, { gain: 0.28 });
+    this._zzfx(ZZFX_PRESETS.scanPing, { gain: 0.32, delay: 0.11 });
   }
 
   rescueSuccess() {
-    // 생존자·반려동물 구출 성공: 따뜻하고 희망찬 3음 팡파레
-    this._tone(523.25, 525, 0.18, 'triangle', 0.14, 0);
-    this._tone(659.25, 662, 0.2, 'triangle', 0.15, 0.13);
-    this._tone(783.99, 788, 0.42, 'triangle', 0.17, 0.26);
-    this._tone(1046.5, 1052, 0.48, 'sine', 0.13, 0.28);
-    this._tone(392.0, 394, 0.42, 'sine', 0.1, 0.26);
+    // 생존자·반려동물 구출 성공: 따뜻하고 희망찬 아케이드 팡파레
+    this._zzfx(ZZFX_PRESETS.rescueA, { gain: 0.32 });
+    this._zzfx(ZZFX_PRESETS.rescueB, { gain: 0.36, delay: 0.19 });
   }
 
   sanctuaryHeal() {
     // 1번 안식처 객실 회복: 온화한 난로 종소리 + 따뜻한 회복 잔향
-    this._tone(523.25, 521, 0.55, 'sine', 0.13, 0);
-    this._tone(1046.5, 1042, 0.42, 'triangle', 0.06, 0);
-    this._tone(659.25, 663, 0.32, 'sine', 0.09, 0.1);
-    this._tone(783.99, 788, 0.36, 'sine', 0.09, 0.18);
-    this._tone(1174.66, 1180, 0.42, 'sine', 0.07, 0.26);
+    this._zzfx(ZZFX_PRESETS.sanctuaryA, { gain: 0.28 });
+    this._zzfx(ZZFX_PRESETS.sanctuaryB, { gain: 0.24, delay: 0.14 });
   }
 }
 

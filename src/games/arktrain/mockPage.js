@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { animate, stagger, spring } from 'animejs';
 import { createTextures } from './textures.js';
 import { createWorld } from './world.js';
 import { createPlayer, WEAPONS, getMasteryGrade } from './player.js';
@@ -7,6 +8,8 @@ import { createCombatWorld } from './enemies.js';
 import { createFamilyAndDeco, RESCUE_ROSTER } from './family.js';
 import { createPartnerBot } from './partner.js';
 import { createTimingSystem } from './timing.js';
+import { createPostFX } from './postfx.js';
+import { createVfx3D } from './vfx3d.js';
 import {
   NODE_TYPES,
   generateRouteMap,
@@ -35,6 +38,11 @@ const combat = createCombatWorld(scene, tex, world);
 const family = createFamilyAndDeco(scene, tex, world);
 const partner = createPartnerBot(scene, tex, world);
 const timing = createTimingSystem();
+const postfx = createPostFX(renderer, scene, camera);
+const vfx3d = createVfx3D(scene);
+if (world.stoveWorldPos) {
+  vfx3d.createStoveFire(world.stoveWorldPos);
+}
 
 // 초기 고철 (1회 강화 + 가구 배치 체험 가능) & 쾌적도 버프 초기 반영
 player.state.scrap = 35;
@@ -125,7 +133,9 @@ const elEventOutcomeText = document.getElementById('event-outcome-text');
 
 const btnRoute = document.getElementById('btn-route');
 const btnDrawer = document.getElementById('btn-drawer');
+const btnBloom = document.getElementById('btn-bloom');
 const btnMute = document.getElementById('btn-mute');
+let postfxEnabled = true;
 
 // === 게임 및 로그라이크 런 상태 ===
 const engineState = { hp: 200, maxHp: 200 };
@@ -192,6 +202,18 @@ function isAnyModalOpen() {
   );
 }
 
+function animCrosshairRecoil(isHit = false, isCrit = false) {
+  if (!elCross) return;
+  const peak = isHit ? (isCrit ? 1.62 : 1.44) : 1.22;
+  animate(elCross, {
+    translateX: '-50%',
+    translateY: '-50%',
+    scale: [peak, 1],
+    duration: isHit ? 165 : 115,
+    ease: 'outExpo',
+  });
+}
+
 function showBanner(text, dur = 2.6) {
   elBanner.textContent = text;
   elBanner.classList.add('on');
@@ -203,12 +225,25 @@ function showCallout(text, color = '#ffd48a', dur = 1.6) {
   elCallout.style.color = color;
   elCallout.classList.add('on');
   game.calloutTimer = dur;
+  animate(elCallout, {
+    translateX: '-50%',
+    translateY: [-10, 0],
+    opacity: [0, 1],
+    duration: 220,
+    ease: 'outCubic',
+  });
 }
 
 function showPartnerFeed(text, dur = 3.2) {
   elPartnerFeed.textContent = `[민준] ${text}`;
   elPartnerFeed.classList.add('on');
   game.partnerFeedTimer = dur;
+  animate(elPartnerFeed, {
+    translateX: [18, 0],
+    opacity: [0, 1],
+    duration: 240,
+    ease: 'outCubic',
+  });
 }
 
 function triggerUltCinema(weapon) {
@@ -224,6 +259,19 @@ function triggerUltCinema(weapon) {
   elUltQuote.textContent = weapon.ultQuote;
   elUltOverlay.classList.add('on');
   game.ultOverlayTimer = 1.25;
+  animate(elUltName, {
+    scale: [1.55, 1],
+    opacity: [0, 1],
+    duration: 340,
+    ease: 'outExpo',
+  });
+  animate(elUltQuote, {
+    translateY: [14, 0],
+    opacity: [0, 1],
+    delay: 85,
+    duration: 300,
+    ease: 'outCubic',
+  });
 }
 
 function syncPartnerClassUI() {
@@ -448,6 +496,19 @@ function renderRouteMap() {
       selectRouteNode(node);
     });
   });
+
+  const routeNodeEls = elRouteNodes.querySelectorAll('.r-node');
+  if (routeNodeEls.length > 0) {
+    animate(routeNodeEls, {
+      translateX: '-50%',
+      translateY: '-50%',
+      scale: [0.78, 1],
+      opacity: [0, 1],
+      delay: stagger(28),
+      duration: 260,
+      ease: 'outBack',
+    });
+  }
 }
 
 function selectRouteNode(node) {
@@ -600,6 +661,17 @@ function openRewardCardModal(isElite = false) {
   });
 
   elCardOverlay.classList.remove('hidden');
+  const rewardCardEls = elCardGrid.querySelectorAll('.reward-card');
+  if (rewardCardEls.length > 0) {
+    animate(rewardCardEls, {
+      translateY: [24, 0],
+      scale: [0.92, 1],
+      opacity: [0, 1],
+      delay: stagger(75),
+      duration: 360,
+      ease: 'outBack',
+    });
+  }
 }
 
 // === 정비 · 꾸미기 드로어 ===
@@ -941,20 +1013,31 @@ function triggerSoloTiming(threatZombie = null) {
     onResolve: (result) => {
       if (result === 'perfect') {
         sfx.timingPerfect();
+        postfx.pulseChroma(0.006);
+        postfx.pulseBloom(1.4);
         player.state.iFrames = 0.7;
         player.addUltGauge(20);
         if (threatZombie && combat.zombies.includes(threatZombie)) {
+          const zPos = threatZombie.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
           const kb = threatZombie.mesh.position.clone().sub(player.root.position).setY(0).normalize();
           combat.damageZombie(threatZombie, 72, kb, 11, () => handleCombatEvent('zombie_killed'));
           combat.spawnRing(threatZombie.mesh.position, 4.2, 0xffd48a, 0.35);
+          vfx3d.spawnShockwave(threatZombie.mesh.position.clone().setY(0.2), 5.2, 0xffd48a, 0.38);
+          vfx3d.spawnImpactSparks(zPos, 0xffd48a, 14);
+          vfx3d.spawnDmgNum(zPos, 72, true, 'PERFECT!');
+        } else {
+          vfx3d.spawnShockwave(player.root.position.clone().setY(0.2), 4.8, 0xffd48a, 0.36);
         }
         showCallout('PERFECT 회피 반격! 필살 게이지 +20', '#ffd48a', 1.8);
       } else if (result === 'good') {
         sfx.timingGood();
         player.state.iFrames = 0.45;
         if (threatZombie && combat.zombies.includes(threatZombie)) {
+          const zPos = threatZombie.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
           const kb = threatZombie.mesh.position.clone().sub(player.root.position).setY(0).normalize();
           combat.damageZombie(threatZombie, 32, kb, 7, () => handleCombatEvent('zombie_killed'));
+          vfx3d.spawnImpactSparks(zPos, 0x8be6ff, 8);
+          vfx3d.spawnDmgNum(zPos, 32, false, '');
         }
         showCallout('GOOD 긴급 회피!', '#8be6ff', 1.4);
       } else {
@@ -976,13 +1059,22 @@ function triggerCoopBossTiming() {
     onResolve: (result) => {
       if (result === 'perfect') {
         sfx.timingPerfect();
+        postfx.pulseChroma(0.006);
+        postfx.pulseBloom(1.4);
         player.state.iFrames = 0.8;
         player.addUltGauge(28);
         if (combat.boss.active) {
+          const corePos = combat.bossCoreWorldPos();
           combat.triggerBossGroggy(handleCombatEvent, 4.5);
           combat.damageBoss(110, true, handleCombatEvent);
           const pPos = partner.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-          combat.spawnTracer(pPos, combat.bossCoreWorldPos(), 0xffd48a, 0.35);
+          combat.spawnTracer(pPos, corePos, 0xffd48a, 0.35);
+          vfx3d.spawnBeam(pPos, corePos, 0xffd48a, 0.14, 0.34);
+          vfx3d.spawnShockwave(combat.bossGroup.position.clone().setY(0.25), 7.8, 0xffd48a, 0.44);
+          vfx3d.spawnImpactSparks(corePos, 0xffd48a, 16);
+          vfx3d.spawnDmgNum(corePos, 110, true, 'PERFECT!');
+        } else {
+          vfx3d.spawnShockwave(player.root.position.clone().setY(0.25), 6.0, 0xffd48a, 0.4);
         }
         showPartnerFeed('완벽한 타이밍! 보스가 쓰러졌어요, 지금 폭딜!');
         showCallout('PERFECT 합동 반격! 보스 4.5초 그로기!', '#ffd48a', 2.4);
@@ -990,7 +1082,10 @@ function triggerCoopBossTiming() {
         sfx.timingGood();
         player.state.iFrames = 0.55;
         if (combat.boss.active) {
+          const corePos = combat.bossCoreWorldPos();
           combat.damageBoss(55, false, handleCombatEvent);
+          vfx3d.spawnImpactSparks(corePos, 0x8be6ff, 10);
+          vfx3d.spawnDmgNum(corePos, 55, false, '');
           if (combat.boss.state === 'mega_wind') {
             combat.boss.state = 'recover';
             combat.boss.timer = 1.0;
@@ -1017,6 +1112,13 @@ function handleTimingInput() {
     elTimingResult.textContent = res === 'perfect' ? 'PERFECT!' : res === 'good' ? 'GOOD!' : 'MISS';
     elTimingResult.style.color = res === 'perfect' ? '#ffd48a' : res === 'good' ? '#7be8ff' : '#ff7b6b';
     elTimingResult.classList.add('on');
+    animate(elTimingResult, {
+      translateX: '-50%',
+      translateY: '-50%',
+      scale: [res === 'perfect' ? 0.35 : 0.62, 1],
+      opacity: [0, 1],
+      ease: spring({ bounce: res === 'perfect' ? 0.52 : 0.32, duration: 400 }),
+    });
     return true;
   }
   return false;
@@ -1054,19 +1156,38 @@ function handleCombatEvent(ev) {
   } else if (ev === 'parry_boss') {
     game.hitStop = 0.14;
     game.shake = 0.36;
+    postfx.pulseChroma(0.006);
+    postfx.pulseBloom(1.4);
+    if (combat.boss.active) {
+      vfx3d.spawnShockwave(combat.bossGroup.position.clone().setY(0.25), 8.0, 0xffd48a, 0.42);
+      vfx3d.spawnImpactSparks(combat.bossCoreWorldPos(), 0xffd48a, 16);
+    }
   } else if (ev === 'dodge_perfect') {
+    postfx.pulseChroma(0.003);
     showCallout('슬라이드 회피!', '#8be6ff', 1.0);
   } else if (ev === 'boss_warn_red') {
     showCallout('붉은 장판! Space 더블탭 슬라이드로 회피!', '#ff8570', 1.3);
   } else if (ev === 'boss_slam') {
     game.shake = 0.28;
+    postfx.pulseChroma(0.0035);
+    if (combat.boss.active) {
+      const slamPos = combat.bossGroup.position.clone();
+      vfx3d.spawnShockwave(slamPos.clone().setY(0.18), 9.5, 0xff6b52, 0.46);
+      vfx3d.spawnImpactSparks(slamPos.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xff9b6b, 14);
+    }
   } else if (ev === 'player_hit') {
     game.shake = 0.22;
+    postfx.pulseChroma(0.0045);
   } else if (ev === 'engine_hit') {
     game.shake = 0.12;
   } else if (ev === 'boss_killed') {
     game.hitStop = 0.16;
     game.shake = 0.42;
+    postfx.pulseChroma(0.006);
+    postfx.pulseBloom(1.4);
+    const bossPos = combat.bossGroup.position.clone();
+    vfx3d.spawnShockwave(bossPos.clone().setY(0.3), 12.0, 0xffd48a, 0.55);
+    vfx3d.spawnImpactSparks(bossPos.clone().add(new THREE.Vector3(0, 2.0, 0)), 0xffd48a, 18);
     const scrapMult = (player.state.comfortBuffs.scrapMult || 1) * (player.state.runCardBuffs.scrapMult || 1);
     const reward = Math.round(80 * scrapMult);
     player.state.scrap += reward;
@@ -1103,19 +1224,24 @@ function performClassSkill() {
   if (res.type === 'flare') {
     combat.spawnRing(player.root.position, 9.0, 0xffb84d, 0.48);
     combat.spawnSparks(origin.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xffd466, 12);
+    vfx3d.spawnShockwave(player.root.position.clone().setY(0.2), 9.0, 0xffb84d, 0.46);
+    vfx3d.spawnImpactSparks(origin.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xffd466, 12);
     showCallout('화력 신호탄! 아군 연사력·재장전 +30% (7초)', '#ffd48a', 2.0);
     showPartnerFeed('화력 신호탄 확인! 연사 속도 올릴게요!');
   } else if (res.type === 'frost') {
     const dmg = Math.round(player.getWeaponDamage('shotgun') * 2.2);
     combat.freezeInCone(origin, flatFwd, 15, 0.25, 3.8, dmg, () => handleCombatEvent('zombie_killed'), handleCombatEvent);
+    vfx3d.spawnFrostBurst(origin, flatFwd, 15, 0x7be8ff, 0.55);
     showCallout('빙결 충격탄! 전방 적 빙결 둔화', '#7be8ff', 1.8);
     showPartnerFeed('적들이 얼어붙었어요! 집중 사격합니다!');
   } else if (res.type === 'mark') {
     const mRes = combat.markEnemiesInFront(origin, camDir, 42, 0.55, 7.5);
+    vfx3d.spawnBeam(origin, origin.clone().addScaledVector(camDir, 32), 0xffba52, 0.09, 0.2);
     showCallout(`단죄의 표식탄! ${mRes.markedCount}체 표식 (아군 피해 +35%)`, '#ffba52', 1.9);
     showPartnerFeed('표식 확인! 그 녀석부터 집중 사격할게요!');
   } else if (res.type === 'scan') {
     const sRes = combat.scanAllEnemies(origin, 7.5);
+    vfx3d.spawnShockwave(player.root.position.clone().setY(0.25), 14.0, 0xb388ff, 0.52);
     showCallout(`약점 스캔 펄스! 전장 ${sRes.scannedCount}체 약점 노출 (치명타 +35%)`, '#b388ff', 2.0);
     showPartnerFeed('약점 스캔 데이터 수신 완료!');
   }
@@ -1134,9 +1260,12 @@ function performUltimate() {
   if (!ult) return;
 
   player.state.swingAnim = 0.28;
+  player.triggerFireRecoil?.(w.id);
   game.slowMoTimer = 0.72;
   game.ultTimeScale = 0.24;
   game.shake = 0.42;
+  postfx.pulseChroma(0.006);
+  postfx.pulseBloom(1.4);
   triggerUltCinema(w);
 
   const origin = player.getMuzzleWorldPos(new THREE.Vector3());
@@ -1152,6 +1281,8 @@ function performUltimate() {
     player.applySynergyBuff('flare', 6.5);
     game.neonRushTimer = 5.0;
     combat.spawnRing(player.root.position, 10.5, 0x6ef3ff, 0.52);
+    vfx3d.spawnMuzzleFlash(origin, camDir, 0x6ef3ff, 1.75);
+    vfx3d.spawnShockwave(player.root.position.clone().setY(0.2), 10.5, 0x6ef3ff, 0.48);
     const burstDmg = Math.round(ult.dmg * 3.8);
     for (let i = combat.zombies.length - 1; i >= 0; i--) {
       const z = combat.zombies[i];
@@ -1160,17 +1291,28 @@ function performUltimate() {
       if (toZ.length() <= 24 && flatFwd.dot(toZ.clone().normalize()) > 0.35) {
         const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
         combat.spawnTracer(origin, zPos, 0x6ef3ff, 0.28);
+        vfx3d.spawnBeam(origin, zPos, 0x6ef3ff, 0.13, 0.26);
+        vfx3d.spawnImpactSparks(zPos, 0x6ef3ff, 12);
+        vfx3d.spawnDmgNum(zPos, burstDmg, true, 'NEON!');
         combat.damageZombie(z, burstDmg, flatFwd, 6.5, () => handleCombatEvent('zombie_killed'));
       }
     }
     if (combat.boss.active && combat.bossGroup.position.distanceTo(player.root.position) <= 32) {
-      combat.spawnTracer(origin, combat.bossCoreWorldPos(), 0x6ef3ff, 0.35);
+      const corePos = combat.bossCoreWorldPos();
+      combat.spawnTracer(origin, corePos, 0x6ef3ff, 0.35);
+      vfx3d.spawnBeam(origin, corePos, 0x6ef3ff, 0.15, 0.32);
+      vfx3d.spawnImpactSparks(corePos, 0xffd470, 14);
+      vfx3d.spawnDmgNum(corePos, burstDmg, true, 'NEON!');
       combat.damageBoss(burstDmg, true, handleCombatEvent);
     }
     game.hitMarker = 0.25;
+    animCrosshairRecoil(true, true);
   } else if (w.id === 'shotgun') {
     // 이터널 블리자드: 전방 부채꼴 광역 빙결 + 대피해
     sfx.ultBlizzard();
+    vfx3d.spawnMuzzleFlash(origin, camDir, 0x7be8ff, 1.7);
+    vfx3d.spawnFrostBurst(origin, camDir, 18, 0x7be8ff, 0.7);
+    vfx3d.spawnShockwave(player.root.position.clone().setY(0.2), 11.0, 0x7be8ff, 0.5);
     const ultDmg = Math.round(ult.dmg * 5.2);
     const res = combat.freezeInCone(
       player.root.position,
@@ -1182,10 +1324,15 @@ function performUltimate() {
       () => handleCombatEvent('zombie_killed'),
       handleCombatEvent
     );
-    if (res.hits > 0) game.hitMarker = 0.25;
+    if (res.hits > 0) {
+      game.hitMarker = 0.25;
+      animCrosshairRecoil(true, true);
+    }
   } else if (w.id === 'revolver') {
     // 하이눈 매그넘: 황혼 속 6발 자동 조준 약점 연사!
     sfx.ultHighNoon();
+    vfx3d.spawnMuzzleFlash(origin, camDir, 0xffc857, 1.5);
+    vfx3d.spawnShockwave(player.root.position.clone().setY(0.2), 8.0, 0xffc857, 0.42);
     const targets = combat.getTargetsForDeadeye(origin, 6);
     const shotDmg = Math.round(ult.dmg * 1.55);
     game.deadeyeQueue.length = 0;
@@ -1204,6 +1351,9 @@ function performUltimate() {
     const beamEnd = camera.position.clone().addScaledVector(camDir, 72);
     combat.spawnTracer(origin, beamEnd, 0xb388ff, 0.45);
     combat.spawnRing(player.root.position.clone().addScaledVector(flatFwd, 3.0), 8.5, 0xb388ff, 0.5);
+    vfx3d.spawnMuzzleFlash(origin, camDir, 0xb388ff, 1.85);
+    vfx3d.spawnLightningBolt(origin, beamEnd, 0xb388ff, 0.36);
+    vfx3d.spawnShockwave(player.root.position.clone().addScaledVector(flatFwd, 3.0).setY(0.22), 8.5, 0xb388ff, 0.48);
     const railRay = new THREE.Ray(camera.position.clone(), camDir.clone());
     const railDmg = Math.round(ult.dmg * 3.1);
 
@@ -1212,6 +1362,8 @@ function performUltimate() {
       const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
       if (railRay.distanceToPoint(zPos) < 2.2) {
         combat.spawnSparks(zPos, 0xc7a8ff, 10);
+        vfx3d.spawnImpactSparks(zPos, 0xc7a8ff, 14);
+        vfx3d.spawnDmgNum(zPos, railDmg, true, 'CRIT!');
         combat.damageZombie(z, railDmg, flatFwd, 8.0, () => handleCombatEvent('zombie_killed'), { isCrit: true });
       }
     }
@@ -1219,10 +1371,15 @@ function performUltimate() {
       const corePos = combat.bossCoreWorldPos();
       if (railRay.distanceToPoint(corePos) < 3.2 || combat.bossGroup.position.distanceTo(player.root.position) < 42) {
         combat.spawnTracer(origin, corePos, 0xd9c2ff, 0.45);
+        vfx3d.spawnLightningBolt(origin, corePos, 0xd9c2ff, 0.38);
+        vfx3d.spawnShockwave(corePos, 4.5, 0xd9c2ff, 0.38);
+        vfx3d.spawnImpactSparks(corePos, 0xd9c2ff, 16);
+        vfx3d.spawnDmgNum(corePos, railDmg, true, 'CRIT!');
         combat.damageBoss(railDmg, true, handleCombatEvent);
       }
     }
     game.hitMarker = 0.3;
+    animCrosshairRecoil(true, true);
   }
 
   if (ult.masteryLeveledUp) {
@@ -1279,10 +1436,24 @@ function performAttack() {
   else if (w.id === 'revolver') sfx.revolver();
   else if (w.id === 'sniper') sfx.sniperShot();
 
+  player.triggerFireRecoil?.(w.id);
+
   const shakeByGun = { ar: 0.045, shotgun: 0.16, revolver: 0.095, sniper: 0.15 };
   game.shake = Math.max(game.shake, shakeByGun[w.id] || 0.08);
 
   const isShotgun = w.id === 'shotgun';
+  const isNeonRushAr = w.id === 'ar' && game.neonRushTimer > 0;
+  const muzzleColor =
+    w.id === 'sniper'
+      ? 0xb388ff
+      : isShotgun
+      ? 0x8beeff
+      : isNeonRushAr
+      ? 0x6ef3ff
+      : 0xffc864;
+  const muzzleScale = w.id === 'sniper' ? 1.45 : isShotgun ? 1.55 : isNeonRushAr ? 1.35 : w.id === 'revolver' ? 1.25 : 0.95;
+  vfx3d.spawnMuzzleFlash(muzzleOrigin, camDir, muzzleColor, muzzleScale);
+
   const pellets = isShotgun ? (w.pellets || 7) + (lvInfo.evoUnlocked ? 2 : 0) : 1;
   const baseSpread = w.spread || 0.012;
   const spread = player.state.aiming ? baseSpread * (isShotgun ? 0.58 : 0.25) : baseSpread;
@@ -1315,6 +1486,8 @@ function performAttack() {
       if (distToCore < 0.85) {
         const weakDmg = Math.round(dmg * (critMult / 1.6));
         combat.damageBoss(weakDmg, true, handleCombatEvent);
+        vfx3d.spawnDmgNum(corePos, weakDmg, true, 'CRIT!');
+        vfx3d.spawnImpactSparks(corePos, 0x72ebff, 12);
         endPoint = corePos;
         hit = true;
         hitAny = true;
@@ -1330,6 +1503,8 @@ function performAttack() {
         }
       } else if (distToBody < 1.6) {
         combat.damageBoss(dmg, false, handleCombatEvent);
+        vfx3d.spawnDmgNum(bCenter, dmg, false, '');
+        vfx3d.spawnImpactSparks(bCenter, muzzleColor, 6);
         endPoint = bCenter;
         hit = true;
         hitAny = true;
@@ -1360,8 +1535,13 @@ function performAttack() {
           if (w.id === 'sniper' && lvInfo.evoUnlocked) {
             for (const other of combat.zombies) {
               if (other !== z && other.mesh.position.distanceTo(z.mesh.position) <= 4.2) {
-                combat.spawnTracer(zBody, other.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xb388ff, 0.18);
-                combat.damageZombie(other, Math.round(dmg * 0.55), null, 2.0, () => handleCombatEvent('zombie_killed'));
+                const otherPos = other.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+                const chainDmg = Math.round(dmg * 0.55);
+                combat.spawnTracer(zBody, otherPos, 0xb388ff, 0.18);
+                vfx3d.spawnLightningBolt(zBody, otherPos, 0xb388ff, 0.22);
+                vfx3d.spawnImpactSparks(otherPos, 0xb388ff, 6);
+                vfx3d.spawnDmgNum(otherPos, chainDmg, false, '');
+                combat.damageZombie(other, chainDmg, null, 2.0, () => handleCombatEvent('zombie_killed'));
               }
             }
           }
@@ -1381,6 +1561,8 @@ function performAttack() {
             { isCrit: isHead }
           );
           endPoint = isHead ? zHead : zBody;
+          vfx3d.spawnDmgNum(endPoint, dealtDmg, isHead, isHead ? 'CRIT!' : '');
+          vfx3d.spawnImpactSparks(endPoint, isHead ? 0xffd470 : muzzleColor, isHead ? 12 : 6);
           hit = true;
           hitAny = true;
           if (isHead) critAny = true;
@@ -1395,14 +1577,29 @@ function performAttack() {
         ? 0xb388ff
         : isShotgun
         ? 0x8beeff
-        : w.id === 'ar' && game.neonRushTimer > 0
+        : isNeonRushAr
         ? 0x6ef3ff
         : critAny
         ? 0xffb84d
         : 0xffd680;
 
+    const beamWidth =
+      w.id === 'sniper'
+        ? 0.11
+        : isNeonRushAr
+        ? 0.1
+        : isShotgun
+        ? 0.045
+        : w.id === 'revolver'
+        ? 0.085
+        : 0.06;
+    const beamDur = w.id === 'sniper' ? 0.2 : isShotgun ? 0.09 : isNeonRushAr ? 0.14 : 0.11;
+
     combat.spawnTracer(muzzleOrigin, endPoint, tracerColor, w.id === 'sniper' ? 0.16 : isShotgun ? 0.07 : 0.09);
+    vfx3d.spawnBeam(muzzleOrigin, endPoint, tracerColor, beamWidth, beamDur);
   }
+
+  animCrosshairRecoil(hitAny, critAny);
 
   if (hitAny) {
     recordHitFeedback(w.id, { isCrit: critAny });
@@ -1496,6 +1693,7 @@ window.addEventListener('keydown', (e) => {
       const act = player.handleSpacePress(lastMoveVec);
       if (act === 'slide') {
         game.slideVisualTimer = 0.44;
+        postfx.pulseChroma(0.003);
       }
     }
   }
@@ -1533,14 +1731,18 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas || isAnyModalOpen()) return;
   const sens = player.state.aiming ? 0.0014 : 0.0023;
-  player.state.yaw -= e.movementX * sens;
-  player.state.pitch = THREE.MathUtils.clamp(player.state.pitch + e.movementY * sens, -0.68, 0.78);
+  const dx = e.movementX * sens;
+  const dy = e.movementY * sens;
+  player.state.yaw -= dx;
+  player.state.pitch = THREE.MathUtils.clamp(player.state.pitch + dy, -0.68, 0.78);
+  player.addLookDelta?.(dx, dy);
 });
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  postfx.setSize(window.innerWidth, window.innerHeight);
 });
 
 // === UI 버튼 연결 ===
@@ -1614,6 +1816,16 @@ document.getElementById('btn-timing-test').addEventListener('click', (e) => {
   else triggerSoloTiming(null);
 });
 
+if (btnBloom) {
+  btnBloom.addEventListener('click', (e) => {
+    e.stopPropagation();
+    postfxEnabled = !postfxEnabled;
+    postfx.setEnabled(postfxEnabled);
+    btnBloom.textContent = postfxEnabled ? '후처리 켜짐' : '후처리 꺼짐';
+    btnBloom.classList.toggle('accent', postfxEnabled);
+  });
+}
+
 btnMute.addEventListener('click', (e) => {
   e.stopPropagation();
   sfx.setMuted(!sfx.muted);
@@ -1640,17 +1852,20 @@ function tickDeadeyeQueue(rawDt) {
     game.deadeyeQueue.splice(i, 1);
 
     let endPoint = origin.clone().addScaledVector(shot.fallbackDir, 44);
+    let hitTarget = false;
     if (shot.target) {
       if (shot.target.type === 'boss' && combat.boss.active && combat.boss.hp > 0) {
         endPoint = combat.bossCoreWorldPos();
         combat.damageBoss(shot.dmg, true, handleCombatEvent);
         game.hitMarker = 0.2;
+        hitTarget = true;
       } else if (shot.target.type === 'zombie' && combat.zombies.includes(shot.target.target)) {
         const z = shot.target.target;
         endPoint = z.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0));
         const dir = endPoint.clone().sub(origin).setY(0).normalize();
         combat.damageZombie(z, shot.dmg, dir, 5.5, () => handleCombatEvent('zombie_killed'), { isCrit: true });
         game.hitMarker = 0.2;
+        hitTarget = true;
       } else {
         const nextList = combat.getTargetsForDeadeye(origin, 1);
         if (nextList.length > 0) {
@@ -1659,11 +1874,22 @@ function tickDeadeyeQueue(rawDt) {
           if (nt.type === 'boss') combat.damageBoss(shot.dmg, true, handleCombatEvent);
           else combat.damageZombie(nt.target, shot.dmg, null, 4.5, () => handleCombatEvent('zombie_killed'), { isCrit: true });
           game.hitMarker = 0.2;
+          hitTarget = true;
         }
       }
     }
+    const shotDir = endPoint.clone().sub(origin).normalize();
     combat.spawnTracer(origin, endPoint, 0xffad4d, 0.24);
     combat.spawnSparks(endPoint, 0xffcf70, 6);
+    vfx3d.spawnMuzzleFlash(origin, shotDir, 0xffd470, 1.35);
+    vfx3d.spawnBeam(origin, endPoint, 0xffc857, 0.14, 0.24);
+    vfx3d.spawnShockwave(endPoint, 3.6, 0xffc857, 0.32);
+    vfx3d.spawnImpactSparks(endPoint, 0xffcf70, 12);
+    if (hitTarget) {
+      vfx3d.spawnDmgNum(endPoint, shot.dmg, true, 'CRIT!');
+      animCrosshairRecoil(true, true);
+    }
+    player.triggerFireRecoil?.('revolver');
     game.shake = Math.max(game.shake, 0.14);
   }
 }
@@ -1705,7 +1931,7 @@ function loop(now) {
 
   if (game.hitStop > 0) {
     game.hitStop -= rawDt;
-    renderer.render(scene, camera);
+    postfx.render(rawDt);
     return;
   }
 
@@ -1779,6 +2005,7 @@ function loop(now) {
   }
 
   const insideCabin = activePlay && world.isInsideCabin(player.root.position.x, player.root.position.z);
+  postfx.setIndoorWarmth(insideCabin ? 1.0 : 0.0);
   sfx.tickTrain(rawDt, world.state.speed / 14);
   if (game.started) {
     sfx.tickAmbience(rawDt, insideCabin, isDay);
@@ -1843,6 +2070,8 @@ function loop(now) {
       world,
       onShoot: (from, to, target, dmg, color) => {
         combat.spawnTracer(from, to, color, 0.1);
+        vfx3d.spawnBeam(from, to, color, 0.06, 0.11);
+        vfx3d.spawnImpactSparks(to, color, 5);
         const flareBoost = player.state.synergyBuffs.flareTimer > 0 ? 1.25 : 1.0;
         const finalPartnerDmg = Math.round(dmg * (run.cardMods.partnerDmgMult || 1) * flareBoost);
         if (target === combat.boss && combat.boss.active) {
@@ -2016,7 +2245,8 @@ function loop(now) {
   elCross.classList.toggle('ads', hud.aiming);
   elHurtVignette.style.opacity = String(player.state.hurtFlash * 2.2);
 
-  renderer.render(scene, camera);
+  vfx3d.update(dt);
+  postfx.render(rawDt);
 }
 
 requestAnimationFrame(loop);
