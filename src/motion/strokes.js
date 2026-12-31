@@ -1,4 +1,4 @@
-// 🏓 새 탁구 동작 (docs/dev/motion.md 6장): 채를 몸 앞에 두고 밀어 치기 + 멀리 빠지는 공(뻗기·다이빙). 지금은 시안 페이지에서만 씀
+// 🏓 새 탁구 동작 (docs/dev/motion.md 6장): 채를 몸 앞에 두고 밀어 치기 + 멀리 빠지는 공(뻗기·다이빙). 시안 표 — 경기에 들어간 것: 백핸드·포핸드(rally.js)·스텝(steps.js)
 // 자세 값은 poses.js와 같고, 몸 전체 x(오른쪽으로 간 거리 m)·roll(오른쪽으로 눕기, 라디안)을 더 씀
 // hit = 공에 닿는 때(0.1초 머문 뒤 출발) · ball = 닿는 자리(선수 기준) · out = 날아가는 속도 · miss = 못 닿음
 import { Vector3 } from 'three';
@@ -11,7 +11,7 @@ const FLY = { squash: 1.06, fwd: 0.12, side: 0.22, ar: 0, ax: -0.12, ayy: 0.42, 
 const RUN = [K(2.45, { x: 1.42 }), K(3.5, { x: 1.42 })]; // 돌아오기는 스텝(BACK3)으로
 const BACK3 = (t) => [[t, t + 0.19, 0, -0.5], [t + 0.21, t + 0.4, -0.5, -0.98], [t + 0.42, t + 0.6, -0.98, -1.42]];
 // 스텝 = [뜨는 때, 딛는 때, 어디서, 어디로(m), 뜨는 높이]: 치는 동작 위에 얹음. 같은 자리 = 상대가 칠 때 살짝 뛰는 준비 스텝
-const SPLIT = [0.02, 0.17, 0, 0, 0.04];
+const SPLIT = [0.02, 0.17, 0, 0, 0.016];
 
 export const STROKES = {
   back: { name: '백핸드', sub: '몸 앞·왼쪽 공', len: 2.1, hit: 0.8, view: -0.22, flip: true, steps: [SPLIT, [0.21, 0.38, 0, -0.26], [0.41, 0.6, -0.26, -0.5], [1.22, 1.4, -0.5, -0.24], [1.43, 1.62, -0.24, 0]], ball: [-0.54, 1.0, -0.42], out: [0.5, 1.5, -4.4], keys: [
@@ -53,13 +53,13 @@ export function addSteps(p, steps, t) {
   if (!steps) return p;
   const q = { ...p };
   let x = 0;
-  for (const [a, b, x0, x1, h = 0.05] of steps) {
-    if (t < a) { if (h && t > a - 0.05) q.squash -= 0.05 * ((t - a + 0.05) / 0.05); break; }
+  for (const [a, b, x0, x1, h = 0.028] of steps) {
+    if (t < a) { if (h && t > a - 0.05) q.squash -= 0.03 * ((t - a + 0.05) / 0.05); break; }
     const u = Math.min(1, (t - a) / (b - a)), dir = Math.sign(x1 - x0);
     x = x0 + (x1 - x0) * u * u * (3 - 2 * u);
     if (!h) continue;
-    if (u < 1) { const k = Math.sin(Math.PI * u); q.up += h * k; q.side += dir * 0.13 * k; q.squash += -0.05 * (1 - u) ** 3 + 0.03 * k; }
-    else if (t < b + 0.16) { const v = (t - b) / 0.16; q.squash -= 0.075 * Math.sin(Math.PI * Math.min(1, v * 1.5)) * (1 - v); }
+    if (u < 1) { const k = Math.sin(Math.PI * u); q.up += h * k; q.side += dir * 0.08 * k; q.squash += -0.03 * (1 - u) ** 3 + 0.015 * k; }
+    else if (t < b + 0.16) { const v = (t - b) / 0.16; q.squash -= 0.045 * Math.sin(Math.PI * Math.min(1, v * 1.5)) * (1 - v); }
   }
   q.x += x; return q;
 }

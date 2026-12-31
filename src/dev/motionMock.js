@@ -1,4 +1,4 @@
-// 🦴 몸 움직임 시안 (motion-mock.html, docs/dev/motion.md): 새 탁구 동작(밀어 치기·뻗기·다이빙, 6장) + 허리 세기·옷 모아 보기(1단계). 게임에는 아직 안 들어감
+// 🦴 몸 움직임 시안 (motion-mock.html, docs/dev/motion.md): 새 탁구 동작(밀어 치기·뻗기·다이빙, 6장) + 허리 세기·옷 모아 보기(1단계). 
 // 주소: ?view=stroke|rally|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
 import * as THREE from 'three';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -49,7 +49,6 @@ function addTable(c) {
   put(1.525, 0.03, 1.37, '#2f62b5', 0, 0.745, -1.355); put(1.525, 0.004, 0.02, '#f4f1ea', 0, 0.762, -0.68); for (const x of [-0.752, 0.752]) put(0.02, 0.004, 1.37, '#f4f1ea', x, 0.762, -1.355);
   for (const x of [-0.6, 0.6]) put(0.05, 0.73, 0.05, '#3a3a44', x, 0.365, -0.95); put(1.7, 0.15, 0.01, '#39414f', 0, 0.835, -2.04);
   const geo = new THREE.SphereGeometry(0.028, 16, 12); c.balls = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i ? '#ffffff' : '#ff9d3c', transparent: !!i, opacity: i ? 0.5 - i * 0.065 : 1 })); m.scale.setScalar(i ? 1 - i * 0.1 : 1.15); c.scene.add(m); return m; });
-  c.puff = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.21, 40), new THREE.MeshBasicMaterial({ color: '#fff6e4', transparent: true, depthWrite: false })); c.puff.rotation.x = -Math.PI / 2; c.puff.position.y = 0.006; c.scene.add(c.puff); // 발 딛는 자리 표시
 }
 let cells = [];
 function build() {
@@ -98,8 +97,7 @@ function loop() {
     let p = addSteps(poseAt(m, t), m.steps, t); if (m.side && dir < 0) p = mirrorPose(p);
     applyPose(c.char, c.rig, p, c.amt);
     if (c.balls) {
-      const at = ballAt(m, t, dir), st = (m.steps || []).findLast((q) => q[4] !== 0 && t >= q[1]), v = st ? (t - st[1]) / 0.32 : 1;
-      c.puff.visible = v < 1; if (v < 1) { c.puff.position.x = p.x; c.puff.scale.setScalar(0.8 + v * 0.7); c.puff.material.opacity = 0.75 * (1 - v); }
+      const at = ballAt(m, t, dir);
       if (at) meetBall(c.char, c.rig, p, tmp.set(t < m.hit ? m.ball[0] * (m.side ? dir : 1) : at[0], t < m.hit ? m.ball[1] : at[1], (t < m.hit ? m.ball[2] : Math.max(at[2], m.ball[2] - 0.25)) + 0.03), meetK(m, t));
       c.balls.forEach((o, i) => { const q = ballAt(m, t - i * 0.022, dir); o.visible = !!q && !(i && q && at && Math.hypot(q[0] - at[0], q[2] - at[2]) < 0.03); if (q) o.position.set(...q); });
     }

@@ -15,7 +15,8 @@ import { syncVictoryPick } from './ui/victoryPick.js';
 import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
 import { match } from './ui/state.js';
-import { glide, rallyPose, restPose, startHit } from './motion/rally.js';
+import { FORE_OFF, glide, rallyPose, restPose, startHit } from './motion/rally.js';
+import { planSteps, stepNow } from './motion/steps.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -858,16 +859,17 @@ export class Game {
       for (let sl = 0; sl < (two ? 2 : 1); sl++) {
         const c = this.charOf(s, sl);
         if (victoryOwns(this.vic, c)) { if (c.mo) restPose(c); continue; } // 경기 끝: 이긴 사람은 승리 화면이 움직임 (도열 → 포즈)
-        const vz = this.vel[s][sl], off = PADDLE_OFFSET.right * (1 - (c.stance || 0)); // 공에서 옆으로 비켜 서는 거리 (몸 앞 자세면 0)
-        let tx = -off * m * 0.5;
+        const mineNow = sl === act && ex && ex.side === s && ex.slot === sl;
+        if (mineNow && c.foreEx !== ex) { c.foreEx = ex; c.fore = ex.pos[0] * m > 0.12; } // 오른쪽 공 = 짧은 포핸드, 몸 앞·왼쪽 = 백핸드
+        const vz = this.vel[s][sl], side = PADDLE_OFFSET.right * (1 - (c.stance || 0)), off = side + (c.fore ? FORE_OFF * (c.stance || 0) : 0); // 공에서 옆으로 비켜 서는 거리
+        let tx = -side * m * 0.5;
         let tz = CHAR_Z;
         let step = 0; // 공이 깊으면(팡!) 뒤로 물러나고, 짧으면 다가감
-        const mineNow = sl === act && ex && ex.side === s && ex.slot === sl;
         const who = this.order[this.turn];
         const serving = sl === act && this.phase === 'serve' && who.side === s && who.slot === sl;
         const stepTo = (z) => Math.max(STEP.min, Math.min(STEP.max, (Math.abs(z) - HIT_Z) * STEP.k));
         if (sl === act) {
-          if (serving) tx = this.tossX - off * m;
+          if (serving) tx = this.tossX - side * m;
           if (mineNow) { tx = ex.pos[0] - off * m; step = stepTo(ex.pos[2]); }
         } else {
           // 1번은 왼쪽, 2번은 오른쪽 (그 선수가 보는 방향 기준)
@@ -882,9 +884,15 @@ export class Game {
         const dtc = hold || w.timeScale >= 1 ? dt : dt * w.timeScale; // 💥 멈춤 동안 친 사람 말고는 느리게
         const ox = this.charX[s][sl], oz = this.stepZ[s][sl];
         const walk = !hold && this.phase === 'rally' && mineNow && !ex.whiffed && this.ballKind !== 'smash';
+        // 👟 스텝: 새 공이 오면 두 번(팡!은 한 번) 딛고, 치고 나면 두 번에 돌아옴
+        const goal = tx;
+        if (walk && c.stepEx !== ex) { c.stepEx = ex; c.stepTo = goal; c.stepNew = true; }
+        else if (!walk && !hold && this.phase !== 'over' && Math.abs(goal - (c.stepTo ?? goal)) > 0.15) { c.stepTo = goal; planSteps(c, { t0: now, t1: now + 0.55, dx: goal - ox, dz: step - oz }); }
+        c.stepTo ??= goal;
         if (walk) {
           this.charX[s][sl] = walkX(c, ex, this.ballKind, this.segs, now, ox, tx, off * m);
           this.stepZ[s][sl] = walkZ(c, now, oz, step);
+          if (c.stepNew) { c.stepNew = false; const fast = !!this.segs?.[0]?.fast; planSteps(c, { t0: c.walk.t0, t1: c.walk.t1, dx: tx - ox, dz: step - oz, n: fast ? 1 : 2, ready: !fast, split: c.walk.fake == null }); }
           if (dt > 0) { vz.x.v += ((this.charX[s][sl] - ox) / dt - vz.x.v) * (1 - Math.exp(-dt * 20)); vz.z.v = 0; }
         } else {
           c.walk = null;
@@ -893,10 +901,11 @@ export class Game {
           this.stepZ[s][sl] = glide(vz.z, oz, step, time, dtc);
         }
         this.charZ[s][sl] += (tz - this.charZ[s][sl]) * (1 - Math.exp(-dtc * 7));
-        c.group.position.x = this.charX[s][sl];
+        const hop = stepNow(c, now);
+        c.group.position.x = this.charX[s][sl] + hop.x;
         c.group.position.z = m * (this.charZ[s][sl] + this.stepZ[s][sl]);
         vz.tilt += (-Math.max(-0.16, Math.min(0.16, vz.x.v * 0.05)) * m - vz.tilt) * (1 - Math.exp(-dtc * 10));
-        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006;
+        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006 + hop.up;
         if (cut) {
           if (c.mo) { const keep = c.hit; restPose(c); c.hit = keep; }
           c.smashSwing = this.smashPose(c, s, sl, now);
@@ -908,7 +917,8 @@ export class Game {
           const botAt = mineNow && this.authority ? botHitAt(s, sl) : null;
           rallyPose(c, {
             now, dt: dtc, me: this.isMe(s, sl), ball: this.segs && !this.holdPos ? w.ball.position.toArray() : this.holdPos,
-            front: this.isMe(s, sl) && this.phase === 'rally' && !h?.smash && !(mineNow && this.net.incoming === 'chance'), // 내 랠리는 채를 몸 앞에
+            squash: hop.squash,
+            front: this.phase === 'rally' && !h?.smash && !(mineNow && (this.isMe(s, sl) ? this.net.incoming : this.ballKind) === 'chance'), // 랠리는 채를 몸 앞에 (서브·찬스볼·스매시만 옆 자세)
             ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
           });
         }
