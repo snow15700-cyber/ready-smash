@@ -1,4 +1,4 @@
--- 🐋 다 같이 대어잡이 — 189: 🎣 혼자 출항하기 (연습) (docs/dev/bigfish.md 9장, 사용자 확정 12/31)
+-- 🐋 다 같이 대어잡이 — 190: 🎣 혼자 출항하기 (연습) (docs/dev/bigfish.md 9장, 사용자 확정 12/31)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 172 다음에. (188 내용도 들어 있어서 188을 건너뛰고 이것만 실행해도 됨)
 --  · 혼자 탄 배도 막 클리어·귀항·줄 끊김을 받아 줌 (전엔 'alone'으로 거절)
 --  · 혼자 코인 = 귀항 80 · 130 · 220 (+ 크기 보너스 같음) · 2·3막에서 끊기면 앞 막 귀항값 80 · 130 · 1막에서 끊기면 20
@@ -57,7 +57,7 @@ begin
   hi := case p_act when 1 then 7000 when 2 then 8400 else 10400 end;
   c := least(greatest(coalesce(p_cm, lo), lo), hi);
   insert into pingpong_bf_catches(voyage_id, player_id, act, cm) values (v.id, pl.id, p_act, c);
-  -- 189: 막 클리어 업적·사장님 옷은 2명 이상 탄 배만
+  -- 190: 막 클리어 업적·사장님 옷은 2명 이상 탄 배만
   if pingpong__bf_crew_n(v.id) >= 2 then fresh := pingpong__ach_grant(pl.id, array['bf_act' || p_act]); end if;
   out := pingpong__ach_json(pl.id, fresh)::jsonb || jsonb_build_object('cm', c);
   return out::json;
@@ -126,7 +126,7 @@ begin
     select * into c from pingpong_bf_catches where voyage_id = v.id and player_id = pl.id and act = p_act - 1;
     return pingpong__bf_pay(pl.id, v.id, 'lost', p_act, pingpong__bf_base(v.id, c.act), pingpong__bf_bonus(c.act, c.cm));
   end if;
-  if pingpong__bf_crew_n(v.id) < 2 then return pingpong__bf_pay(pl.id, v.id, 'lost', p_act, 20, 0); end if; -- 189: 혼자는 1막에서 끊기면 20
+  if pingpong__bf_crew_n(v.id) < 2 then return pingpong__bf_pay(pl.id, v.id, 'lost', p_act, 20, 0); end if; -- 190: 혼자는 1막에서 끊기면 20
   -- 160: 1막에서 끊기면 80. 출항한 지 2분 30초가 안 된 배는 50 (일부러 바로 끊기 막기)
   return pingpong__bf_pay(pl.id, v.id, 'lost', p_act, case when now() - v.started_at >= interval '150 seconds' then 80 else 50 end, 0);
 end $$;
@@ -145,7 +145,7 @@ begin
       from pingpong_bf_catches c
       join pingpong_players p on p.id = c.player_id
       left join pingpong_bf_crew k on k.voyage_id = c.voyage_id and k.who = c.player_id::text
-      where c.home_at is not null and pingpong__bf_crew_n(c.voyage_id) >= 2 -- 189: 혼자 출항(연습)은 뺌
+      where c.home_at is not null and pingpong__bf_crew_n(c.voyage_id) >= 2 -- 190: 혼자 출항(연습)은 뺌
       group by c.voyage_id
     ), r as (
       select f.*, rank() over (order by f.cm desc, f.at)::int as rank,
@@ -174,7 +174,7 @@ begin
       from pingpong_bf_catches c
       join pingpong_players p on p.id = c.player_id
       left join pingpong_bf_crew k on k.voyage_id = c.voyage_id and k.who = c.player_id::text
-      where c.home_at is not null and pingpong__bf_crew_n(c.voyage_id) >= 2 -- 189: 혼자 출항(연습)은 뺌
+      where c.home_at is not null and pingpong__bf_crew_n(c.voyage_id) >= 2 -- 190: 혼자 출항(연습)은 뺌
       group by c.voyage_id
     ), r as (
       select f.*, rank() over (order by f.cm desc, f.at)::int as rank,
@@ -221,4 +221,4 @@ grant execute on function public.pingpong_bf_fame_all(text) to anon, authenticat
 revoke all on function public.pingpong_fish_dex(text) from public;
 grant execute on function public.pingpong_fish_dex(text) to anon, authenticated;
 
-select 'ok 189' as done;
+select 'ok 190' as done;

@@ -663,7 +663,7 @@ async function sqlCheck() {
     const V = "'7a000000-0000-4000-8000-000000000001'", bf = (act, cm = 500, t = tk) => json(`public.pingpong_bf_clear(${t}, ${V}, ${act}, ${cm})`);
     const ago = (s) => psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '${s} seconds' where id = ${V};`);
     must(json(`public.pingpong_bf_join(${tk}, ${V}, null)`).status === 'ok', '73: 배 타기 실패');
-    must(bf(1).status === 'too_fast', '189: 혼자 탄 배도 막 시간은 지켜야 해요');
+    must(bf(1).status === 'too_fast', '190: 혼자 탄 배도 막 시간은 지켜야 해요');
     must(json(`public.pingpong_bf_join(null, ${V}, 'bad!')`).status === 'bad', '73: 이상한 손님 표로 탈 수 있어요');
     must(json(`public.pingpong_bf_join(null, ${V}, 'guest01')`).status === 'ok', '73: 손님이 못 타요');
     must(bf(1).status === 'too_fast', '73: 배를 만들자마자 1막 클리어가 돼요');
@@ -813,7 +813,7 @@ async function sqlCheck() {
       must(psql(DB, `select sum(coins) from public.pingpong_bf_pay where voyage_id = ${W};`) === '230' && psql(DB, `select count(*) from public.pingpong_bf_catches where voyage_id = ${W} and home_at is not null;`) === '0' && json(`public.pingpong_bf_home(${tl}, ${W}, 2)`).status === 'lost', '188: 끊긴 배의 기록이 남거나 코인을 두 번 받아요');
       psql(DB, `delete from public.pingpong_bf_voyages where id = ${W}; delete from public.pingpong_players where nick = '점검끊김';`);
     }
-    // 189 🎣 혼자 출항하기 (연습): 80·130·220 + 크기 보너스 · 끊기면 앞 막 값(1막 20) · bf_act 업적·옷 없음 · 명예의 전당·도감에 안 올라감
+    // 190 🎣 혼자 출항하기 (연습): 80·130·220 + 크기 보너스 · 끊기면 앞 막 값(1막 20) · bf_act 업적·옷 없음 · 명예의 전당·도감에 안 올라감
     {
       const L = json(`public.pingpong_signup('점검혼자', '1234')`), tl = `'${L.token}'`, vid = (n) => `'7a000000-0000-4000-8000-0000000018${n}'`;
       const { bfHomeCoins, bfLostPay } = await import(path.join(ROOT, 'src', 'games', 'bigfish', 'coins.js'));
@@ -821,15 +821,15 @@ async function sqlCheck() {
       const f0 = JSON.stringify(fame().rows), fa0 = JSON.stringify(json(`public.pingpong_bf_fame_all(null)`).rows);
       for (const act of [1, 2, 3]) {
         const H = vid('9' + act), X2 = vid('8' + act); ship(H, [tl]); ship(X2, [tl]);
-        for (let a = 1; a <= act; a++) { const r = clear(H, a, CM[a - 1]); must(r.status === 'ok' && r.new.length === 0, '189: 혼자 막 클리어가 이상해요(업적은 2명부터): ' + JSON.stringify({ s: r.status, n: r.new })); }
+        for (let a = 1; a <= act; a++) { const r = clear(H, a, CM[a - 1]); must(r.status === 'ok' && r.new.length === 0, '190: 혼자 막 클리어가 이상해요(업적은 2명부터): ' + JSON.stringify({ s: r.status, n: r.new })); }
         for (let a = 1; a < act; a++) clear(X2, a, CM[a - 1]);
         const h = home(H, act, tl), l = lost(X2, act, tl), l2 = lost(X2, act, tl), want = bfLostPay(act, CM[act - 2], 6e5, 1);
-        must(h.pay?.base === [80, 130, 220][act - 1] && h.pay.base === bfHomeCoins(act, 1) && h.pay.bonus === bfSizeBonus(act - 1, CM[act - 1]), `189: 혼자 ${act}막 귀항 코인이 이상해요: ` + JSON.stringify(h.pay));
-        must(l.pay?.base === [20, 80, 130][act - 1] && l.pay.base === want[0] && l.pay.bonus === want[1] && l2.pay.coins === l.pay.coins, `189: 혼자 ${act}막 끊김 코인이 이상해요: ` + JSON.stringify({ p: l.pay, want }));
+        must(h.pay?.base === [80, 130, 220][act - 1] && h.pay.base === bfHomeCoins(act, 1) && h.pay.bonus === bfSizeBonus(act - 1, CM[act - 1]), `190: 혼자 ${act}막 귀항 코인이 이상해요: ` + JSON.stringify(h.pay));
+        must(l.pay?.base === [20, 80, 130][act - 1] && l.pay.base === want[0] && l.pay.bonus === want[1] && l2.pay.coins === l.pay.coins, `190: 혼자 ${act}막 끊김 코인이 이상해요: ` + JSON.stringify({ p: l.pay, want }));
       }
-      must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검혼자' and v.item_id like '%boss%';`).trim() === '0', '189: 혼자 배인데 사장님 옷을 줬어요');
-      must(JSON.stringify(fame().rows) === f0 && JSON.stringify(json(`public.pingpong_bf_fame_all(null)`).rows) === fa0 && fame(tl).me === null, '189: 혼자 배가 명예의 전당에 올라가요');
-      must(json(`public.pingpong_fish_dex(${tl})`).bigfish.length === 0 && json(`public.pingpong_fish_dex(${tk})`).bigfish.length > 0, '189: 도감 대어 칸이 이상해요');
+      must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검혼자' and v.item_id like '%boss%';`).trim() === '0', '190: 혼자 배인데 사장님 옷을 줬어요');
+      must(JSON.stringify(fame().rows) === f0 && JSON.stringify(json(`public.pingpong_bf_fame_all(null)`).rows) === fa0 && fame(tl).me === null, '190: 혼자 배가 명예의 전당에 올라가요');
+      must(json(`public.pingpong_fish_dex(${tl})`).bigfish.length === 0 && json(`public.pingpong_fish_dex(${tk})`).bigfish.length > 0, '190: 도감 대어 칸이 이상해요');
       psql(DB, `delete from public.pingpong_bf_voyages where id::text like '7a000000-0000-4000-8000-0000000018%'; delete from public.pingpong_players where nick = '점검혼자';`);
     }
     // 1막 귀항 5번째 · 출항 30번째 · 같이 탄 사람 10번째 → 안전제일 + 단골 선원 + 뱃사람 + 배 위의 인싸 (1막에서 끊김은 묻고 더블로 아님)
@@ -2366,9 +2366,9 @@ async function sqlCheck() {
     must(!json(`public.pingpong_npc_meet(${t8}, 'late')`).got && purse()[0] === c0 + 100, '159: 찾음 코인을 두 번 받아요');
     must(!json(`public.pingpong_npc_meet(${t8}, 'baker')`).got, '159: 김제빵은 찾음 코인이 없어야 해요');
     must(!rally(50).npc, '159: 부탁을 받기 전 랠리를 세요');
-    const GOAL = { baker: [100, 500, 60, 1000, 200], late: [60, 10, 60, 20, 306], angler: [10, 8, 3, 3, 1], butler: [3, 10, 30, 80, 2], penguin: [60, 10, 1, 3, 4], snowkid: [3, 2, 3, 8, 5], star: [5, 3, 20, 5, 3] }, COIN = [300, 700, 1000, 1400, 2200], FREE = [0, 3, 5, 7, 10]; // 168
+    const GOAL = { baker: [100, 500, 60, 1000, 80], late: [60, 10, 60, 20, 306], angler: [10, 8, 3, 3, 1], butler: [3, 10, 30, 80, 2], penguin: [60, 10, 1, 3, 4], snowkid: [3, 2, 3, 8, 5], star: [5, 3, 20, 5, 3] }, COIN = [300, 700, 1000, 1400, 2200], FREE = [0, 3, 5, 7, 10]; // 168
     const DO = {
-      baker: [() => { krally(50); must(krally(40, '11 seconds').npc.n === 60 && json(`public.pingpong_kimch_rally(${t8}, 0)`).npc === null, '185: 챌린지 랠리 세기·빠르기 제한이 이상해요'); must(rally(39).npc.n === 99, '159: 랠리 합이 이상해요'); rally(5); }, () => rally(500), () => { rally(59); must(rally(30).npc.n === 59, '159: 한 랠리 부탁이 더해져요'); rally(60); }, () => { must(rally(900).npc.n === 900, '186: 랠리 합이 이상해요'); rally(100); }, () => { must(rally(199).npc.n === 199, '186: 한 랠리 200번이 이상해요'); rally(200); }],
+      baker: [() => { krally(50); must(krally(40, '11 seconds').npc.n === 60 && json(`public.pingpong_kimch_rally(${t8}, 0)`).npc === null, '185: 챌린지 랠리 세기·빠르기 제한이 이상해요'); must(rally(39).npc.n === 99, '159: 랠리 합이 이상해요'); rally(5); }, () => rally(500), () => { rally(59); must(rally(30).npc.n === 59, '159: 한 랠리 부탁이 더해져요'); rally(60); }, () => { must(rally(900).npc.n === 900, '186: 랠리 합이 이상해요'); rally(100); }, () => { must(rally(79).npc.n === 79, '189: 한 랠리 80번이 이상해요'); rally(80); }],
       late: [() => { run('evening', 60); run('morning', 59.9); must(row(json(`public.pingpong_npc_me(${t8})`), 'late').n === 59, '159: 출근길 초가 이상해요'); run('morning', 60); },
         () => { run('night', 590); must(row(json(`public.pingpong_npc_me(${t8})`), 'late').n === 9, '159: 달린 분이 이상해요'); run('morning', 10); }, () => run('night', 61), () => { run('gaiden', 600); run('morning', 600); }, () => { run('gaiden', 163.4); run('gaiden', 305.9); must(row(json(`public.pingpong_npc_me(${t8})`), 'late').n === 305, '186: 노래 두 바퀴 초가 이상해요'); run('gaiden', 306); }],
       angler: [() => { fish('mackerel', 40, 9); must(prog('angler') === 9, '161: 잡은 수가 이상해요'); fish('mackerel', 40); }, () => { fish('mackerel', 40, 9); fish('seabream', 40, 7); must(prog('angler') === 7, '161: 희귀만 세야 해요'); fish('dragon', 40); },
