@@ -375,11 +375,10 @@
       transform: translate(-50%, -50%);
       border: 1.5px solid rgba(239, 224, 194, 0.82);
       border-radius: 50%;
-      transition: transform 90ms, border-color 90ms;
+      transition: border-color 90ms, width 90ms, height 90ms;
     }
     #crosshair.hit {
       border-color: #ff6b52;
-      transform: translate(-50%, -50%) scale(1.45);
     }
     #crosshair.ads {
       width: 8px;
@@ -951,6 +950,7 @@
       <button id="btn-drawer" class="q-btn">정비·꾸미기 (Tab)</button>
       <button id="btn-boss" class="q-btn">보스전 테스트</button>
       <button id="btn-timing-test" class="q-btn">타이밍 테스트</button>
+      <button id="btn-bloom" class="q-btn accent">후처리 켜짐</button>
       <button id="btn-mute" class="q-btn">소리</button>
     </div>
 
