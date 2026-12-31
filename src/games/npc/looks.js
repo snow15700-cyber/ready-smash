@@ -232,3 +232,11 @@ addHat('npc_star', (g) => {
   const tube = H.grp(d, 0, 0.05, -0.03); tube.rotation.x = -0.86; mesh(new THREE.CylinderGeometry(0.025, 0.021, 0.2, 18), G, 0, 0.075, 0, tube); mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.024, 18), lam('#4f5a94'), 0, 0.176, 0, tube); const lens = mesh(new THREE.CircleGeometry(0.0245, 20), new THREE.MeshBasicMaterial({ color: '#c9e6ff' }), 0, 0.1885, 0, tube); lens.rotation.x = -PI / 2;
   return (t) => { d.rotation.y = sin(t * 0.42) * 0.62; tube.rotation.x = -0.86 + sin(t * 0.7) * 0.08; };
 });
+
+const hair = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+export function beard(body) { // 낚시 영감 수염 (얼굴의 일부 — 보상 아이템엔 안 들어감)
+  const g = new THREE.Group(), w = new THREE.MeshLambertMaterial({ color: '#eceae4' }), w2 = new THREE.MeshLambertMaterial({ color: '#d9d6cd' }); g.position.set(0, 1.17, 0); body.add(g);
+  for (const [x, y, z, r] of [[0, -0.115, -0.122, 0.062], [-0.06, -0.098, -0.108, 0.048], [0.06, -0.098, -0.108, 0.048], [-0.105, -0.062, -0.09, 0.036], [0.105, -0.062, -0.09, 0.036], [0, -0.16, -0.122, 0.04]]) hair(g, new THREE.SphereGeometry(r, 14, 10), w, x, y, z);
+  for (const s of [-1, 1]) { const m = hair(g, new THREE.SphereGeometry(0.036, 14, 9), w2, s * 0.032, -0.052, -0.158); m.scale.set(1.25, 0.55, 0.6); m.rotation.z = -s * 0.25; hair(g, new THREE.SphereGeometry(0.018, 10, 7), w2, s * 0.058, 0.043, -0.15).scale.set(1.5, 0.5, 0.6); }
+  return g;
+}

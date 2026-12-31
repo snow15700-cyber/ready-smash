@@ -1,6 +1,6 @@
 // 🧭 숨은 단골들 — 한 사람 세우기: 우리 캐릭터 + 새 옷·머리 + 든 물건 + 평소 몸짓 (docs/dev/npc.md 3·7장). 내 화면에만 있음(네트워크 0건)
 import * as THREE from 'three';
-import './looks.js';
+import { beard } from './looks.js';
 import { makeCharacter } from '../../scene.js';
 import { makeOutfit } from '../../outfits.js';
 import { makeHat } from '../../hats.js';
@@ -13,11 +13,6 @@ const { sin, cos, PI, max, min } = Math, TALL = { baker: 1.8, angler: 1.53, late
 const lam = (color) => new THREE.MeshLambertMaterial({ color });
 const add = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
 
-function beard(body) { // 낚시 영감 수염 (얼굴의 일부 — 보상 아이템엔 안 들어감)
-  const g = new THREE.Group(), w = lam('#eceae4'), w2 = lam('#d9d6cd'); g.position.set(0, 1.17, 0); body.add(g);
-  for (const [x, y, z, r] of [[0, -0.115, -0.122, 0.062], [-0.06, -0.098, -0.108, 0.048], [0.06, -0.098, -0.108, 0.048], [-0.105, -0.062, -0.09, 0.036], [0.105, -0.062, -0.09, 0.036], [0, -0.16, -0.122, 0.04]]) add(g, new THREE.SphereGeometry(r, 14, 10), w, x, y, z);
-  for (const s of [-1, 1]) { const m = add(g, new THREE.SphereGeometry(0.036, 14, 9), w2, s * 0.032, -0.052, -0.158); m.scale.set(1.25, 0.55, 0.6); m.rotation.z = -s * 0.25; add(g, new THREE.SphereGeometry(0.018, 10, 7), w2, s * 0.058, 0.043, -0.15).scale.set(1.5, 0.5, 0.6); }
-}
 // 손에 든 물건
 const HOLD = {
   baker(c) { applyLook(c, { paddle: 'paddle_pan' }); },

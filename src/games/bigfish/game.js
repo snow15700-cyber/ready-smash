@@ -17,6 +17,7 @@ import { rodInst } from '../fishing/rodSound.js';
 import { rng } from '../../util.js';
 import { EMOTE_LIST } from '../../items.js';
 import { BIG_FISH } from './models.js';
+import { ANGLER_SAY } from './boss.js';
 import { bfCmOfScore } from './fish.js';
 import { cmOf, luckyU, round1, sizeTier } from '../fishing/rules.js';
 import { mashEnd, mashStart, mashTap, cheerCharged, cheerSigh, cheerTap, distantThunder, encounterBoom, engine, failComic, friendshipPull, heaveClear, heaveTick, loadHorn, niceCoverSfx, rainBeat, realHorn, relayClear, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat, votePick, votePulse } from './sound.js';
@@ -37,7 +38,7 @@ export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax',
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'], gear = [] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
-  const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me], net: null, toG: (l) => l, toL: (g) => g };
+  const G = { mode: 'idle', solo: false /* 🎣 혼자 출항하기 (연습) */, R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me], net: null, toG: (l) => l, toL: (g) => g };
   // 🌐 자리 상태 (배 위 자리 0·1·2마다, 사용자 확정 12/7): h 사람 · e 빈칸(탭 숨김 — 놓침) · b 사장님(나감·튕김)
   //  seat0 = 출항 때 · hist = 바뀐 기록 { k: 막 번호(연습 2a · 진짜 2a+1), b: 박, g: 자리, st } · cur = 지금 · pend = 다시 타기(그 막 k가 시작되면 h)
   G.cur = [0, 1, 2].map((g) => (g === me ? 'h' : 'b')); G.seat0 = G.cur.slice(); G.hist = []; G.pend = [];
@@ -52,6 +53,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   const humansG = () => G.humans.map(G.toG);
   const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, t0: nowS(), life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
   const bubble = (lane, txt, col = '#ffffff', life = 1.6) => { if (!G.R) return; G.R.bubbles = G.R.bubbles.filter((x) => x.lane !== lane); G.R.bubbles.push({ lane, txt, col, t: 0, t0: nowS(), life }); };
+
+  // 🎣 혼자 출항: 왼쪽 칸 낚시 영감의 한마디 (판정·순서표와 상관없는 말풍선)
+  const old = (k, delay = 0) => {
+    if (!G.solo) return;
+    const L = ANGLER_SAY[k], R = G.R, go = () => { if (G.R === R && G.mode === 'play') bubble(0, L[Math.floor(Math.random() * L.length)], '#ffffff', 2.4); };
+    if (delay) setTimeout(go, delay * 1000); else go();
+  };
 
   const makeAward = () => ({ bangP: [0, 0, 0], covers: [0, 0, 0], boosts: [0, 0, 0], falls: [0, 0, 0], goVotes: [0, 0, 0], goStreak: [0, 0, 0], goMax: [0, 0, 0], cheers: [0, 0, 0], mash: [0, 0, 0] });
 
@@ -196,6 +204,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(-1, ACT_CHAPTERS[a] || `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 48, color: '#ffd23a', y: 0.28, life: 1.45, rise: 0, tag: 'banner' });
       say(-1, `${BIG_FISH[a].grade} ${REWARDS[a]} · ${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.38, life: 1.45, rise: 0, tag: 'banner2' });
     }
+    if (tut || !TUNE.tut) old(a ? 'deep' : 'start', 0.4);
     for (let i = 0; i < 3; i++) world.strain(i, false);
     world.fishTo(1); world.setFish(BIG_FISH[a].id);
     if (back.length && G.net && host()) G.onRejoinStart?.(back, { a, practice: tut, at: shared(t0) }); // 🌐 선장: 다시 탄 사람에게 판 상태를 보내 줌
@@ -586,6 +595,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (boost >= 1) say(-1, boost >= 2 ? '🔥 초강력 응원 받아 끌어올리기!' : '📣 응원 받아 끌어올리기!', { size: 42, color: '#ffe875', y: 0.22, life: 1.5, rise: 6, tag: 'boost' });
       else if (!last) say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       if (!last) say(e.lane, `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
+      if (!last && e.lane === me) old('good', 0.5);
       if (last) startMash(R, e); // 💪 끌어올려!! (끝나면 bigSplat)
       else if (TUNE.hype) {
         hypeUp(hypeOf(R)); R.hypeFlash = 1;
@@ -602,6 +612,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       snd.miss(); snd.splash(1); world.fail(e.lane, 'fall');
       say(e.lane, e.lane === me ? '풍덩! 빠졌다…' : `${G.names[e.lane] || '사장님'} 풍덩!`, { size: 30, color: '#c9d3e0', y: 0.46, life: 1.6 });
       if (boost >= 1) { cheerSigh(); for (let l = 0; l < 3; l++) if (l !== e.lane) bubble(l, '에이…', '#dfe8f5', 1.9); }
+      if (e.lane === me) old('miss', boost >= 1 ? 1.4 : 0.5);
     }
   }
 
@@ -895,7 +906,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       }
     }
     if (!R.done) {
-      // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
+      // CPU (🎣 혼자 출항이면 반격은 안 놓침 — 내 잘못 없이 밀리지 않게, bigfish.md 9장): 순서표에 미리 정해진 대로 (사람 칸이 아니면)
       for (const e of R.evs) {
         const s = stOf(e); if (s === 'h') continue; // 🌐 사람이 아닌 칸: 사장님(b) = 미리 정해진 판정 · 빈칸(e, 탭 숨김) = 놓침
         const late = at('goodMs', e.act) / 1000;
@@ -904,7 +915,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
           if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt > e.tEnd + late) resolveTail(e, 'Miss', 0.3);
           continue;
         }
-        if (!e.res && rt >= e.t + (e.cpuOff ?? 0)) resolve(e, e.cpu ?? 'Perfect', e.cpuOff ?? 0);
+        if (!e.res && rt >= e.t + (e.cpuOff ?? 0)) resolve(e, G.solo && e.kind === 'counter' && e.cpu === 'Miss' ? 'Good' : e.cpu ?? 'Perfect', e.cpuOff ?? 0);
         if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt >= e.tEnd + (e.cpuTailOff ?? 0)) resolveTail(e, e.cpuTail ?? 'Perfect', e.cpuTailOff ?? 0);
       }
       // 자동 누르기 (?auto=1 — 시안 점검용: 저프레임 환경에서도 정확히 눌러 한 판이 끝까지 도는지)

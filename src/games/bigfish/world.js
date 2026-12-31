@@ -13,7 +13,7 @@ import { dropGeo, makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from 
 import { makeBigFish, makeMountRack, mountFishPose } from './models.js';
 import { laneFov, laneRects } from './layout.js';
 import { makeBuoy, makeDock } from './scenery.js';
-import { BOSSES, dressBoss } from './boss.js';
+import { BOSSES, dressBoss, undressBeard } from './boss.js';
 import { applyLook, gearOf } from '../../items.js';
 import { SEA_Y } from '../../campusLayout.js';
 import { canvasTex } from '../../util.js';
@@ -720,14 +720,14 @@ export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
     // 🍣 사장님 모습: 판마다 A·B·C 중 무작위(사용자 12/5) — 두 사장님은 서로 다르게, 씨앗으로 정함(온라인에서 모두 같게). 주소 ?boss= 면 고정
     dressBosses(seed) { api.dressLanes(seed, [me]); },
     // 🌐 칸마다 모습: 사람 칸(humans, 내 화면 칸) = 그 사람 꾸미기(looks[칸] = 옷장 equip, 없으면 기본 몸 + 점 눈) · 나머지 = 사장님 — 배 위 자리 순서(toG)로 골라 모든 PC에서 같은 사장님
-    dressLanes(seed, humans, toG = (l) => l, looks = []) {
+    dressLanes(seed, humans, toG = (l) => l, looks = [], guest = null) { // guest = 왼쪽 칸 손님 ('angler' = 🎣 혼자 출항의 낚시 영감)
       const pick = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]][(seed >>> 0) % 6];
-      lanes.filter((L) => !humans.includes(L.i)).sort((x, y) => toG(x.i) - toG(y.i)).forEach((L, j) => { const id = boss || BOSSES[pick[j] ?? 3 - pick[0] - pick[1]].id; /* 사람이 다 빠지면(탭 숨김 등) 세 칸 다 사장님 */ if (L.dressed !== 'boss:' + id) { dressBoss(L.ch, id); L.ch.userData = {}; L.dressed = 'boss:' + id; } }); // userData 비움 = 다시 사람이 되면 꾸미기를 새로 입힘
+      lanes.filter((L) => !humans.includes(L.i)).sort((x, y) => toG(x.i) - toG(y.i)).forEach((L, j) => { const id = guest && L.i === 0 ? guest : boss || BOSSES[pick[j] ?? 3 - pick[0] - pick[1]].id; /* 사람이 다 빠지면(탭 숨김 등) 세 칸 다 사장님 */ if (L.dressed !== 'boss:' + id) { dressBoss(L.ch, id); L.ch.userData = {}; L.dressed = 'boss:' + id; } }); // userData 비움 = 다시 사람이 되면 꾸미기를 새로 입힘
       // 🎣 낚싯대·찌: 사람 = 그 사람 것(없으면 기본) · 사장님 = 기본. 시안 주소(?rod=·?bob=)로 고른 칸은 그대로
       for (const L of lanes) if (!gear[L.i]?.rod && !gear[L.i]?.bob) gearUp(L, humans.includes(L.i) ? gearOf(looks[L.i]) : null);
       for (const L of lanes) {
         if (!humans.includes(L.i)) continue;
-        if (L.dressed !== 'human') { L.dressed = 'human'; L.ch.userData = {}; for (const h of [L.ch.hands.paddle, L.ch.hands.off]) h.material.color.set('#f6f5f1'); }
+        if (L.dressed !== 'human') { L.dressed = 'human'; undressBeard(L.ch); L.ch.userData = {}; for (const h of [L.ch.hands.paddle, L.ch.hands.off]) h.material.color.set('#f6f5f1'); }
         const lk = looks[L.i] || null;
         if (!lk) { if (L.ch.userData.plain) continue; L.ch.userData = { plain: 1 }; L.ch.setOutfit(null); L.ch.setHat(null); L.ch.setFace(makeFace('dots')); continue; }
         if (L.ch.userData.plain) L.ch.userData = {};
