@@ -929,7 +929,7 @@ export class Game {
           const botAt = mineNow && this.authority ? botHitAt(s, sl) : null;
           rallyPose(c, {
             now, dt: dtc, me: this.isMe(s, sl), ball: this.segs && !this.holdPos ? w.ball.position.toArray() : this.holdPos,
-            squash: hop.squash * calm, lunge: lg, serve: serving || (sl === act && this.phase === 'toss' && who.side === s && who.slot === sl),
+            squash: hop.squash * calm, lunge: lg, clear: this.spectator || s !== this.mySide, serve: serving || (sl === act && this.phase === 'toss' && who.side === s && who.slot === sl),
             front: this.phase === 'rally' && !h?.smash && !(mineNow && (this.isMe(s, sl) ? this.net.incoming : this.ballKind) === 'chance'), // 랠리는 채를 몸 앞에 (서브·찬스볼·스매시만 옆 자세)
             ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
           });

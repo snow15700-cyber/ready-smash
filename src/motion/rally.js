@@ -67,7 +67,7 @@ const finish = {
   spin: (hit, end, sd) => ({ ...mixPose(hit, end, 0.3), squash: 0.95, side: sd * 0.2, twist: -sd * 0.55, ar: -sd * 0.95, ax: hit.ax + sd * 0.3, ayy: 0.08, ox: hit.ox - sd * 0.08 }),
   block: (hit) => ({ ...hit, squash: 0.89, fwd: 0.3, side: 0, twist: 0, go: -0.05 }),
 };
-// 정면(내 화면에서 본 상대)에서도 한눈에 갈리는 톡·팡! (o.clear일 때만 — 지금은 시안에서만, motion.md 6장)
+// 정면(내 화면에서 본 상대)에서도 한눈에 갈리는 톡·팡! (o.clear = 상대편·관전일 때만: 나와 내 팀원은 채가 올라가면 내 공을 가림, motion.md 6장)
 // 앞으로 미는 건 정면에서 안 보이므로 위아래·옆·몸 모양으로 나눔. stay = 끝 자세로 멈춰 있는 때까지
 const CLEAR = {
   tok: { dist: 0.08, time: 0.13, back: 0.42, keep: 0 },

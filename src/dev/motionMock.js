@@ -16,7 +16,7 @@ const Q = new URLSearchParams(location.search), $ = (id) => document.getElementB
 const AMTS = [[0, '지금', '통째로 기울기만'], [0.55, '가', '조금'], [1, '나', '보통'], [1.4, '다', '많이']];
 const WEAR = ['', ...OUTFITS.map((o) => o.id)], nameOf = (id) => OUTFITS.find((o) => o.id === id)?.name || '기본 몸';
 const TRICKY = ['suit', 'apron', 'padding', 'gimbap', 'banana', 'milk', 'chick', 'cape', 'duck', 'knight', 'bear', 'xmas_tree'];
-const S = { view: Q.get('view') || 'pang', trail: Q.get('trail') === '1', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
+const S = { view: Q.get('view') || 'pang', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
 const freeze = Q.has('t') ? +Q.get('t') : null;
 const YAW = { side: 1.75, front: 2.35, mine: 0 };
 let yaw = Q.has('yaw') ? +Q.get('yaw') : S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3;
@@ -67,13 +67,12 @@ const bar = (id, label, list, key, after) => {
     const b = document.createElement('button'); b.textContent = n; b.className = S[key] === v ? 'on' : ''; b.onclick = () => { S[key] = v; draw(); after?.(); }; return b;
   })); draw();
 };
-const show = () => { const pg = S.view === 'pang', ra = S.view === 'rally' || pg, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-trail').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-trail', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
+const show = () => { const pg = S.view === 'pang', ra = S.view === 'rally' || pg, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
 let t0 = performance.now() / 1000, last = t0, clock = 0;
 bar('b-view', '보기', [['pang', '상대 톡·팡!'], ['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3; clock = 0; show(); });
 bar('b-dir', '방향', [[1, '오른쪽으로'], [-1, '왼쪽으로']], 'dir', () => { clock = 0; });
 bar('b-hand', '받는 손', [[1, '백핸드'], [-1, '포핸드']], 'dir', () => { clock = 0; build(); });
 bar('b-zoom', '크기', [[1, '경기 화면 그대로'], [1.7, '크게']], 'zoom');
-bar('b-trail', '자국', [[false, '없음'], [true, '팡!에만 옅게']], 'trail');
 bar('b-cam', '카메라', [['front', '상대 쪽에서'], ['side', '옆에서'], ['mine', '내 화면']], 'cam', () => { yaw = YAW[S.cam]; build(); });
 bar('b-move', '동작', Object.entries(MOTIONS).map(([k, m]) => [k, m.name]), 'm', () => { clock = 0; });
 bar('b-speed', '빠르기', [[1, '원래대로'], [0.3, '느리게']], 'speed');
@@ -95,7 +94,7 @@ function loop() {
   if (R.domElement.width !== Math.round(innerWidth * R.getPixelRatio()) || R.domElement.height !== Math.round(innerHeight * R.getPixelRatio())) R.setSize(innerWidth, innerHeight, false);
   R.setScissor(0, 0, innerWidth, innerHeight); R.setViewport(0, 0, innerWidth, innerHeight); R.setClearColor(0, 0); R.clear();
   for (const c of cells) {
-    if (c.pg) stepPang(c, freeze ?? clock % PANG_LEN, dt * S.speed, S.trail);
+    if (c.pg) stepPang(c, freeze ?? clock % PANG_LEN, dt * S.speed);
     const r = c.view.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
     if (c.pg) {
       c.char.tickOutfit(now - t0, dt); pangCam(cam, c.pg.x, r.width, r.height, innerWidth, innerHeight, S.zoom);
