@@ -14,6 +14,7 @@ import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, 
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
+import { match } from './ui/state.js';
 import { glide, rallyPose, restPose, startHit } from './motion/rally.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
@@ -62,6 +63,8 @@ const WAIT_MAX = 0.6;
 const SWING = {
   back: -1.0, pull: -1.75, hit: 0.1, follow: 0.95, ready: -0.35, post: 0.42 };
 const swingTmp = new Vector3();
+// 김제빵이 이번 공을 실제로 칠 시각 (내 PC가 계산하는 경기만 앎. 판정에는 안 씀)
+const botHitAt = (side, slot) => { const e = match?.expect; return e?.ai && !e.ai.miss && e.side === side && (e.slot || 0) === slot ? e.t + e.ai.dt : null; };
 const now0 = (g) => performance.now() / 1000 + g.offset; // 방장 시계
 const STEP = { min: -0.2, max: 0.5, k: 0.85, cam: 0.7 }; // 공 깊이에 맞춰 앞뒤로 움직이는 한계(m) · 공이 깊은 만큼의 비율 · 내 카메라가 같이 물러나는 비율
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
@@ -902,10 +905,11 @@ export class Game {
         } else {
           c.smashSwing = null;
           c.body.rotation.set(0, 0, vz.tilt);
+          const botAt = mineNow && this.authority ? botHitAt(s, sl) : null;
           rallyPose(c, {
             now, dt: dtc, me: this.isMe(s, sl), ball: this.segs && !this.holdPos ? w.ball.position.toArray() : this.holdPos,
             front: this.isMe(s, sl) && this.phase === 'rally' && !h?.smash && !(mineNow && this.net.incoming === 'chance'), // 내 랠리는 채를 몸 앞에
-            ex: mineNow ? ex : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
+            ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
           });
         }
         // 다른 캐릭터가 카메라 가까이(1.3m 안) 오면 흐리게: 화면을 가리지 않게
