@@ -47,3 +47,10 @@
 
 ### 4-6. 소리 늦음 맞춤 (저절로)
 - 보이는 박과 들리는 박을 브라우저가 알려 주는 늦음(`outputLatency + baseLatency`, 0~0.4초)만큼 저절로 맞춤(`sound.js audioLag`). 오디오 시계 차이는 매 프레임 재서 평균(`clockOff`). 직접 맞추던 '박자 맞추기' 창은 12/27 사용자 요청으로 없앰.
+
+### 4-7. 🌊 새 물보라 (시안, 사용자 고르기 전)
+- 비교 화면 `/splash-mock.html`(`splashMock.js`): 왼쪽 지금 · 오른쪽 새 것, 순간 8개(찌 떨어짐 ~ 괴물) · 느리게 · 가까이. 직접 낚시 = `/fishing.html?splash=column|crown`. **광장 낚시는 아직 예전 물보라.**
+- 두 안: **A 통통한 물기둥**(`column`, 위로 솟음) · **B 활짝 왕관**(`crown`, 옆으로 펴짐 — 큰 놈은 아주 잠깐 물고기를 가림).
+- 코드 `splashNew.js makeSplashesNew(scene, style)` = `makeSplashes`와 쓰는 법이 같음(`burst·ring·update`). 물기둥 + 늘어나는 물방울(물에 닿으면 작은 고리) + 물결 타는 거품 고리 + 물안개, 종류마다 한 번에 그림(많아야 4번). 리듬 노트를 맞췄을 때는 `burst(..., true)`로 낮게(노트 원을 안 가리게).
+- 고리·물기둥 높이는 '그려진 바다 판'의 면에 맞춤(`CELL` = `campusFx.js makeSea`의 칸 크기, 거기를 바꾸면 같이).
+- 광장에 넣을 때: `createFishing({ splashes })`에 고른 것 넘기기 · `ui/fishLift.js`(남이 잡은 물고기) · 화질 단계(안개·작은 고리 끄기) · 경기 다녀온 뒤 셰이더 확인 · 밤 색. 대어잡이는 바다 높이가 달라(0) 따로 맞춰야 함.

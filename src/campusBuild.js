@@ -8,7 +8,7 @@ import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
 import { buildIsland } from './campusIsland.js';
-import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, inMuseumYard, LAWNS, MUSEUM, PARKING, PATHS, PITCH, PITCH_TREES, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
+import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, inMuseumYard, LAWNS, MUSEUM, PARKING, PATHS, PITCH, PITCH_TREES, SEA_CALM, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
 import { trailMesh } from './campusTrail.js';
 import { buildPitch } from './campusPitch.js';
 import { buildUnder } from './campusUnder.js';
@@ -103,7 +103,7 @@ export function buildCampus({ game = false } = {}) {
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), seaRock); b.position.set(x, y, z); b.scale.y = 0.8; root.add(b);
   }
   // 바다 (남·동쪽 아래)
-  const sea = makeSea(SEA_Y); sea.group.name = 'sea'; root.add(sea.group); anim.push(sea.update); // 물결 (src/campusFx.js). 낚시 12장: −12 → −6
+  const sea = makeSea(SEA_Y, { calm: SEA_CALM }); sea.group.name = 'sea'; root.add(sea.group); anim.push(sea.update); // 물결 (src/campusFx.js). 낚시 12장: −12 → −6
   const dolphins = makeDolphins(SEA_Y); dolphins.group.name = 'dolphins'; root.add(dolphins.group); anim.push(dolphins.update); // 가끔 점프하는 돌고래
   // 북·서쪽 산 (낮은 산이 겹겹이)
   for (let i = 0; i < 14; i++) {

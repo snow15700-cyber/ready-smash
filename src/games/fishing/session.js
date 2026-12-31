@@ -44,7 +44,7 @@ export function createFishing(opt) {
   const clock = () => (opt.clock ? opt.clock() : Date.now());
   const emit = (ev) => { try { opt.onEvent?.(ev); } catch (e) { console.warn(e); } };
   const zoomCam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); // 찌 확대 창
-  const fx = makeSplashes(scene);
+  const fx = (opt.splashes || makeSplashes)(scene); // opt.splashes = 새 물보라 시안(fishing.html ?splash=column|crown), 광장은 지금 그대로
   const bubbleFx = makeBubbleFx(scene, fx);
   const beatFx = makeBeatFx(scene); // 주변이 박자를 탐 (시안, ⚙️)
 
@@ -521,7 +521,7 @@ export function createFishing(opt) {
     if (p) S.flash = Math.max(S.flash, 0.18 + c * 0.17);
     R.side = -R.side;
     S.hop = { t: 0, h: p ? 1 + c * 0.4 : 0.5 };
-    fx.burst(S.bob.x, y, S.bob.z, p ? 16 + Math.round(c * 10) : 8, p ? 1 + c * 0.3 : 0.6);
+    fx.burst(S.bob.x, y, S.bob.z, p ? 16 + Math.round(c * 10) : 8, p ? 1 + c * 0.3 : 0.6, true);
     buzz(p ? 25 : 15);
   }
 
