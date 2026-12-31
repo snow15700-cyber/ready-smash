@@ -19,3 +19,4 @@
 - `게임 켜기.bat`(글자 깨짐을 피하려고 안은 영어만) → `scripts/play-local.mjs`: `package-lock.json`이 바뀌었을 때만 `npm ci` → `vite build` → `vite preview` 5300번. 실제 배포와 같은 묶음이라 잰 숫자를 믿을 수 있음.
 - **늘 연습용 데이터**(`src/localServer.js`): 서버 주소를 비워서 켜므로 `.env.local`이 있어도 진짜 서버에 안 붙음. 계정은 그 브라우저에만 저장, 다른 사람은 안 보임.
 - Node가 없으면 `docs/local/node-install.txt` 안내와 내려받기 화면을 엶.
+- 옆의 `DB 백업.bat`은 진짜 서버 데이터를 내 PC로 받는 것(읽기만) → `docs/public-launch/safety.md` '백업'.

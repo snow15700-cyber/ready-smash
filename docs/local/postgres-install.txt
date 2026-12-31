@@ -1,0 +1,8 @@
+﻿DB 백업 도구 설치 (처음 한 번만)
+
+1. 열린 화면에서 "Download the installer"를 누르고, 맨 위(가장 새 버전)의 Windows x86-64를 받으세요.
+2. 받은 파일을 실행하고 계속 Next를 누르세요.
+3. "Select Components" 화면에서는 "Command Line Tools"만 남기고 나머지 체크는 모두 끄세요.
+   (백업에는 이것만 필요해요)
+4. 끝까지 Next를 누르고 Finish를 누르세요.
+5. "DB 백업"을 다시 두 번 누르세요.
