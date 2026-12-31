@@ -491,7 +491,7 @@ function drawCine(g, W, H, G) {
     if (P.tp == null && t >= X.hop) lines.push([X.hop, '포즈를 골라요!', `${Math.max(1, Math.ceil(X.hop + X.pick - t))}초 · 아래에서 골라요`]);
     if (P.tp != null) lines.push([P.tp, '하나…', ''], [P.tp + X.snap * 0.4, '둘…', ''], [P.tp + X.snap, '찰칵!', '']);
   }
-  if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, ACT_CHAPTERS[C.next] || `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
+  if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 기록은 그대로 걸고'], [2.6, ACT_CHAPTERS[C.next] || `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
   const cur = (lines || []).filter((l) => t >= l[0]).pop();
   if (cur && M) { // 📱 글자가 화면 폭을 넘지 않게
     const f = C.kind === 'fail' ? 56 : 50; cur[3] = fitPx(g, cur[1], SERIF, f * u, W - 36) ; cur[4] = fitPx(g, cur[2], (p) => PRE(400, p), Math.max(14, 22 * u), W - 36);

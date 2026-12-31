@@ -119,7 +119,7 @@ function showResult() {
   else if (r.outcome === 'kept') { $('rTitle').textContent = '🎣 들고 돌아왔다'; $('rSub').textContent = `가져가는 것: ${got}`; }
   else {
     $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
-    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
+    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}의 기록은 사라졌어요${G.net && account.loggedIn ? ' (코인은 그대로 받아요)' : ''}` : '');
   }
   showCoins();
   // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기·등급 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
@@ -364,7 +364,7 @@ function showCoins() {
   if (G.net && !account.loggedIn) h = '<small>손님은 코인을 못 받아요 (광장에서 로그인하면 받아요)</small>';
   else if (payRes?.status === 'ok' && payRes.pay) {
     const p = payRes.pay;
-    const why = p.kind === 'lost' ? '출항 참여' : `${p.act}막 귀항 ${p.base}` + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
+    const why = (p.kind === 'lost' ? (p.act > 1 ? `${p.act - 1}막까지 번 코인 ${p.base}` : '출항 참여') : `${p.act}막 귀항 ${p.base}`) + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
     h = `💰 <b>+${p.coins}코인</b> <small>(${why})</small>`
       + (payRes.new || []).map((n) => (ACH[n.id] ? `<br>🏆 업적 「${esc(ACH[n.id].name)}」 +${n.coins}코인 · 칭호 [${esc(ACH[n.id].title)}]` : '')).join(''); // 106
   } else if (payRes?.status === 'alone') h = '<small>사람 2명 이상 탄 배만 코인이 나와요</small>';
@@ -393,7 +393,7 @@ G.onPose = (id) => {
   const vid = G.vid;
   homeP.then((r) => r.status === 'ok' && bfPose(vid, id));
 };
-// 💥 줄이 끊김 → 💰 출항 참여 코인 (105)
+// 💥 줄이 끊김 → 💰 1막은 출항 참여, 2·3막은 앞 막까지 번 코인 그대로 (105·188)
 G.onLost = (a) => {
   payRes = null;
   if (!G.net || !G.vid || !account.loggedIn) return;

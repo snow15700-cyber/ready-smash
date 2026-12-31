@@ -23,7 +23,7 @@ import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/prop
 import * as CM from './games/commute/rules.js';
 import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
-import { BF_HOME_COINS, bfLostCoins, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
+import { BF_HOME_COINS, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
 import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, PARTIES as NPC_PARTIES, allStep, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
@@ -1172,18 +1172,18 @@ function localServerCore(fn, a) {
       rows.sort((x, y) => y.at - x.at);
       out = { status: 'ok', rows: rows.slice(0, 60).map((r) => ({ ...r, at: new Date(r.at).toISOString() })) };
     }
-  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 80 (160, 2분 30초가 안 된 배는 50 · 앞 막은 다 잡았고 그 막부터는 안 잡음)
+  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 1막 참여 80 (160, 2분 30초가 안 된 배는 50) · 2·3막은 앞 막 귀항 코인 그대로 (188 · 앞 막은 다 잡았고 그 막부터는 안 잡음)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at));
     else if (v.crew.length < 2) out = { status: 'alone' };
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
     else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
     else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
-    else out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
+    else out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at));
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};

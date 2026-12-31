@@ -800,7 +800,20 @@ async function sqlCheck() {
     const R = "'7a000000-0000-4000-8000-000000000007'";
     ship(R, [tk], 'guestr1');
     json(`public.pingpong_bf_clear(${tk}, ${R}, 1, 400)`); back(R);
-    must(ids(lost(R, 2)) === 'bf_bust', '106: 더 깊이 갔다 끊겼는데 묻고 더블로 업적이 없어요');
+    const cR = coinsNow(), lr = lost(R, 2);
+    must(ids(lr) === 'bf_bust', '106: 더 깊이 갔다 끊겼는데 묻고 더블로 업적이 없어요');
+    // 188: 2막에서 끊김 = 1막 귀항 코인 그대로(400cm는 보너스 0) · 3막에서 끊김 = 2막 귀항 코인 + 크기 보너스 · 한 번만 · 기록(home_at)은 안 남음
+    must(lr.pay.kind === 'lost' && lr.pay.base === 120 && lr.pay.bonus === 0 && coinsNow() === cR + 120 + lr.new.reduce((a, n) => a + n.coins, 0), '188: 2막에서 끊긴 코인이 이상해요: ' + JSON.stringify(lr.pay));
+    {
+      const L = json(`public.pingpong_signup('점검끊김', '1234')`), tl = `'${L.token}'`, W = "'7a000000-0000-4000-8000-000000000188'";
+      ship(W, [tl], 'guestw8');
+      json(`public.pingpong_bf_clear(${tl}, ${W}, 1, 1050)`); back(W); json(`public.pingpong_bf_clear(${tl}, ${W}, 2, 924)`); back(W);
+      const { bfLostPay } = await import(path.join(ROOT, 'src', 'games', 'bigfish', 'coins.js'));
+      const a = lost(W, 3, tl), b = lost(W, 3, tl);
+      must(a.pay?.base === 180 && a.pay.bonus === 50 && b.pay?.coins === 230 && bfLostPay(3, 924, 0).join() === '180,50' && bfLostPay(2, 400, 0).join() === '120,0', '188: 3막에서 끊긴 코인이 이상해요: ' + JSON.stringify(a.pay));
+      must(psql(DB, `select sum(coins) from public.pingpong_bf_pay where voyage_id = ${W};`) === '230' && psql(DB, `select count(*) from public.pingpong_bf_catches where voyage_id = ${W} and home_at is not null;`) === '0' && json(`public.pingpong_bf_home(${tl}, ${W}, 2)`).status === 'lost', '188: 끊긴 배의 기록이 남거나 코인을 두 번 받아요');
+      psql(DB, `delete from public.pingpong_bf_voyages where id = ${W}; delete from public.pingpong_players where nick = '점검끊김';`);
+    }
     // 1막 귀항 5번째 · 출항 30번째 · 같이 탄 사람 10번째 → 안전제일 + 단골 선원 + 뱃사람 + 배 위의 인싸 (1막에서 끊김은 묻고 더블로 아님)
     must(nOf().bf_voy === 6, '106: 출항 수가 안 늘어요');
     const fake = Array.from({ length: 9 }, (_, i) => `"00000000-0000-4000-8000-00000000010${i}"`).join(',');
