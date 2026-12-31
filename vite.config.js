@@ -101,6 +101,7 @@ const devMockInputs = {
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
   emotesNewMock: page('emotes-new-mock.html'), // 🏆 신규 전설·신화 감정표현 시안 (docs/dev/emotes-new-spec.md)
+  horrorMock: page('horror-mock.html'), // 🕯️ 심야 아파트 공포 로그라이크 1단계 시안 (docs/dev/horror.md)
 };
 
 export default defineConfig({
