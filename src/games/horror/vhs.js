@@ -1,5 +1,5 @@
 // 무음 100% 대응 VHS 오버레이 + 방향성 위험 글리치 캔버스
-// 소리가 꺼져 있어도 위협 거리, 방향(좌/우/뒤/정면), 은신 상태를 화면 노이즈와 색수차로 즉각 전달한다.
+// 소리가 꺼져 있어도 위협 거리, 방향(좌/우/뒤/정면), 은신, 노이즈 응시, 안전 쉼터, 새벽 탈출 상태를 화면 노이즈와 색감으로 즉각 전달한다.
 
 export function createVhsOverlay(canvas) {
   const ctx = canvas.getContext('2d', { alpha: true });
@@ -46,6 +46,9 @@ export function createVhsOverlay(canvas) {
    * @param {boolean} state.redAlert 적등의 이웃이 근처 센서등을 붉게 물들이는 중
    * @param {boolean} state.hidden 어둠 속 은신 중
    * @param {boolean} state.mirrorActive 손거울 활성 중
+   * @param {number} [state.staticGlare=0] 0..1 잡음 덩어리(static)를 정면 응시할 때의 TV 노이즈 폭증
+   * @param {boolean} [state.safeWarmth=false] 5F 관리실 안전 쉼터의 따뜻한 백열등 비네트
+   * @param {number} [state.dawnFade=0] 0..1 1F 현관 탈출 시 부드러운 푸른 새벽빛 글로우
    */
   function render(state) {
     frame += 1;
@@ -53,11 +56,15 @@ export function createVhsOverlay(canvas) {
 
     const danger = Math.max(0, Math.min(1, state.danger || 0));
     const scare = Math.max(0, Math.min(1, state.scare || 0));
-    const totalStatic = Math.min(1, danger * 0.7 + scare);
+    const staticGlare = Math.max(0, Math.min(1, state.staticGlare || 0));
+    const dawnFade = Math.max(0, Math.min(1, state.dawnFade || 0));
+    const safeWarmth = Boolean(state.safeWarmth);
+    const totalStatic = Math.min(1, danger * 0.7 + scare + staticGlare * 0.65);
 
-    // 1. 필름 그레인 (2프레임마다 갱신)
+    // 1. 필름 그레인 (2프레임마다 갱신; 안전 쉼터에서는 한층 부드럽게)
     if (frame % 2 === 0) {
-      updateGrain(0.055 + totalStatic * 0.24);
+      const baseGrain = safeWarmth ? 0.032 : 0.055;
+      updateGrain(baseGrain + totalStatic * 0.24);
     }
     const pat = ctx.createPattern(grain, 'repeat');
     if (pat) {
@@ -71,13 +78,18 @@ export function createVhsOverlay(canvas) {
       ctx.fillRect(0, y, w, 1);
     }
 
-    // 3. 비네트 (어둠 속 은신 중엔 가장자리가 깊어져 숨어있는 감각 전달)
+    // 3. 비네트 (5F 안전 쉼터 온기 / 적등 경고 / 어둠 속 은신)
     const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    const edgeAlpha = state.hidden ? 0.68 : (0.45 + danger * 0.28);
-    vig.addColorStop(1, state.redAlert
-      ? `rgba(48, 4, 8, ${Math.min(0.82, edgeAlpha + 0.12)})`
-      : `rgba(5, 4, 10, ${edgeAlpha})`);
+    if (safeWarmth && !state.redAlert && danger < 0.1) {
+      vig.addColorStop(0.7, 'rgba(185, 122, 46, 0.08)');
+      vig.addColorStop(1, 'rgba(130, 74, 22, 0.34)');
+    } else {
+      const edgeAlpha = state.hidden ? 0.68 : (0.45 + danger * 0.28);
+      vig.addColorStop(1, state.redAlert
+        ? `rgba(48, 4, 8, ${Math.min(0.82, edgeAlpha + 0.12)})`
+        : `rgba(5, 4, 10, ${edgeAlpha})`);
+    }
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
@@ -102,6 +114,49 @@ export function createVhsOverlay(canvas) {
       }
     }
 
+    // 5b. 잡음 덩어리(static) 정면 응시 시 중앙 흑백 TV 노이즈 간섭 띠 + 무음 경고
+    if (staticGlare > 0.04) {
+      const centerTop = h * (0.28 - staticGlare * 0.12);
+      const centerSpan = h * (0.44 + staticGlare * 0.24);
+      const bandCount = Math.floor(4 + staticGlare * 22);
+
+      // 중앙부 반투명 흑백 간섭 막
+      ctx.fillStyle = `rgba(220, 225, 232, ${staticGlare * 0.14})`;
+      ctx.fillRect(0, centerTop, w, centerSpan);
+
+      for (let i = 0; i < bandCount; i++) {
+        const by = centerTop + Math.random() * centerSpan;
+        const bh = 1.5 + Math.random() * (4 + staticGlare * 11);
+        const lum = Math.random() > 0.42 ? (185 + ((Math.random() * 70) | 0)) : (15 + ((Math.random() * 55) | 0));
+        const alpha = (0.18 + Math.random() * 0.45) * staticGlare;
+        ctx.fillStyle = `rgba(${lum}, ${lum}, ${Math.min(255, lum + 6)}, ${alpha})`;
+        const bx = (Math.random() - 0.15) * w * 0.25;
+        const bw = w * (0.65 + Math.random() * 0.5);
+        ctx.fillRect(bx, by, bw, bh);
+      }
+
+      // 무음 플레이어용 직관적 경고 문구 ("LOOK AWAY!")
+      if (staticGlare > 0.18 && (frame % 10 < 7 || staticGlare > 0.65)) {
+        const warnAlpha = Math.min(0.95, 0.45 + staticGlare * 0.55);
+        const boxW = Math.min(w * 0.56, 210);
+        const boxH = 22;
+        const boxX = (w - boxW) * 0.5 + (Math.random() - 0.5) * staticGlare * 6;
+        const boxY = h * 0.34 - boxH * 0.5 + (Math.random() - 0.5) * staticGlare * 4;
+
+        ctx.fillStyle = `rgba(8, 10, 14, ${warnAlpha * 0.82})`;
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeStyle = `rgba(235, 240, 248, ${warnAlpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = `rgba(248, 250, 255, ${warnAlpha})`;
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('▲ LOOK AWAY! · 시선을 돌리세요 ▲', boxX + boxW * 0.5, boxY + boxH * 0.5 + 0.5);
+      }
+    }
+
     // 6. 손거울 활성 시 화면 상단 중앙에 미세한 은빛 거울 테두리
     if (state.mirrorActive) {
       ctx.strokeStyle = 'rgba(220, 238, 255, 0.55)';
@@ -111,13 +166,23 @@ export function createVhsOverlay(canvas) {
       ctx.fillRect(w * 0.34, 8, w * 0.32, 18);
     }
 
-    // 7. 섬광 / 부적 발동 플래시
+    // 7. 1F 현관 탈출 시 부드러운 푸른 새벽빛 글로우
+    if (dawnFade > 0.01) {
+      const dawnGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, h * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      dawnGrad.addColorStop(0, `rgba(224, 238, 255, ${Math.min(0.95, dawnFade * 0.92)})`);
+      dawnGrad.addColorStop(0.55, `rgba(176, 206, 242, ${Math.min(0.85, dawnFade * 0.62)})`);
+      dawnGrad.addColorStop(1, `rgba(130, 168, 216, ${Math.min(0.75, dawnFade * 0.38)})`);
+      ctx.fillStyle = dawnGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 8. 섬광 / 부적 발동 플래시
     if (state.flashWhite > 0.01) {
       ctx.fillStyle = `rgba(255, 246, 225, ${Math.min(0.88, state.flashWhite)})`;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 8. 잡힘 순간 강렬한 VHS 근접 노이즈
+    // 9. 잡힘 순간 강렬한 VHS 근접 노이즈
     if (scare > 0.02) {
       for (let i = 0; i < 24; i++) {
         const y = Math.random() * h;
