@@ -17,6 +17,7 @@ import { walkX, walkZ, followX } from './matchWalk.js';
 import { match } from './ui/state.js';
 import { FORE_OFF, glide, rallyPose, restPose, startHit } from './motion/rally.js';
 import { planSteps, stepNow } from './motion/steps.js';
+import { hurryLunge, lungeNow, planLunge } from './motion/lunge.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -901,11 +902,17 @@ export class Game {
           this.stepZ[s][sl] = glide(vz.z, oz, step, time, dtc);
         }
         this.charZ[s][sl] += (tz - this.charZ[s][sl]) * (1 - Math.exp(-dtc * 7));
+        // 🤿 멀리 빠지는 공이면 몸을 날림 (보이는 몸만, lunge.js). 다음에 내가 칠 공 전에 일어남
         const hop = stepNow(c, now);
-        c.group.position.x = this.charX[s][sl] + hop.x;
+        if (walk && c.lungeEx !== ex && !c.lunge) { c.lungeEx = ex; if (this.ballKind !== 'chance') planLunge(c, ex, c.group.position.x, m, now); }
+        if (c.lunge && c.lunge.ex !== ex && ex) hurryLunge(c, mineNow ? ex.t - 0.2 : ex.t + (c.lunge.kind === 'dive' ? 0.35 : 0.1));
+        const lg = cut ? (c.lunge = null) : lungeNow(c, now, this.charX[s][sl] + hop.x, h?.p && Math.abs(h.t - (c.lunge?.ex.t ?? 0)) < 0.3), calm = 1 - (lg?.k || 0);
+        if (lg?.steps) planSteps(c, { t0: now, t1: now + lg.steps, dx: 0.5, n: lg.hops, split: false });
+        c.group.position.x = lg ? lg.x : this.charX[s][sl] + hop.x;
+        if (this.isMe(s, sl)) this.lungeCam = lg?.cam || 0;
         c.group.position.z = m * (this.charZ[s][sl] + this.stepZ[s][sl]);
         vz.tilt += (-Math.max(-0.16, Math.min(0.16, vz.x.v * 0.05)) * m - vz.tilt) * (1 - Math.exp(-dtc * 10));
-        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006 + hop.up;
+        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006 + hop.up * calm + (lg ? lg.p.up * lg.k : 0);
         if (cut) {
           if (c.mo) { const keep = c.hit; restPose(c); c.hit = keep; }
           c.smashSwing = this.smashPose(c, s, sl, now);
@@ -913,11 +920,11 @@ export class Game {
           c.body.rotation.z = 0;
         } else {
           c.smashSwing = null;
-          c.body.rotation.set(0, 0, vz.tilt);
+          c.body.rotation.set(0, 0, vz.tilt * calm - (lg ? lg.p.roll * lg.k : 0));
           const botAt = mineNow && this.authority ? botHitAt(s, sl) : null;
           rallyPose(c, {
             now, dt: dtc, me: this.isMe(s, sl), ball: this.segs && !this.holdPos ? w.ball.position.toArray() : this.holdPos,
-            squash: hop.squash,
+            squash: hop.squash * calm, lunge: lg,
             front: this.phase === 'rally' && !h?.smash && !(mineNow && (this.isMe(s, sl) ? this.net.incoming : this.ballKind) === 'chance'), // 랠리는 채를 몸 앞에 (서브·찬스볼·스매시만 옆 자세)
             ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
           });
@@ -961,7 +968,7 @@ export class Game {
         A.setListener([cam.position.x, cam.position.y, cam.position.z], [1, 0, 0]);
       }
     } else {
-      w.updateCamera(me, followX(this, me, dt, now), dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot], Math.max(0, this.stepZ[me][this.mySlot]) * STEP.cam);
+      w.updateCamera(me, followX(this, me, dt, now), dt, this.segs ? w.ball.position.x : 0, this.charZ[me][this.mySlot], Math.max(0, this.stepZ[me][this.mySlot]) * STEP.cam, this.lungeCam || 0);
       A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
     }
 

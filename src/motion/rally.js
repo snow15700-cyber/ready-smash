@@ -60,7 +60,7 @@ function frontFollow(sw) {
 export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, block = false, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, block, smash, hs }; }
 
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
-// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), serveBall(서브 전 받치는 공) }
+// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), serveBall(서브 전 받치는 공) }
 export function rallyPose(c, o) {
   const { now, dt, ex } = o, rig = c.rig;
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
@@ -100,8 +100,9 @@ export function rallyPose(c, o) {
     }
   }
 
-  const k = damp(rate, dt), q = M.cur;
-  for (const i in REST) q[i] += (want[i] - q[i]) * k;
+  const k = damp(rate, dt), cur = M.cur;
+  for (const i in REST) cur[i] += (want[i] - cur[i]) * k;
+  const q = o.lunge ? mixPose(cur, o.lunge.p, o.lunge.k) : cur; // 몸을 날리는 중이면 그 자세를 덮어씀 (채가 공에 닿는 건 그대로)
   M.w += (w - M.w) * damp(wRate, dt);
   rig.set({ fwd: q.fwd, side: q.side, twist: q.twist, squash: q.squash + (o.squash || 0), gaze: 1 });
   rig.update();
@@ -145,7 +146,7 @@ export function rallyPose(c, o) {
 
 // 뼈대를 원래 모습으로 (경기 소개·승리 포즈·컷신처럼 다른 연출이 몸을 움직일 때)
 export function restPose(c) {
-  c.mo = null; c.hit = null; c.stance = 0; c.steps = null;
+  c.mo = null; c.hit = null; c.stance = 0; c.steps = null; c.lunge = null;
   if (c.rig) { c.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); c.rig.update(); }
   c.arm.position.set(ARM.x, ARM.y, ARM.z); c.arm.rotation.z = 0;
   c.body.rotation.set(0, 0, 0);
