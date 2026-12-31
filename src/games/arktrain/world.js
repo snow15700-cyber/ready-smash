@@ -190,7 +190,9 @@ export function createWorld(scene, tex) {
   beam.rotation.x = -Math.PI / 2 + 0.1;
   beam.position.set(0, 2.2, -23.6);
   loco.add(beam);
-  loco.add(Object.assign(makeGlowSprite(tex.glow, 0x9ce2ff, 4.2), { position: new THREE.Vector3(0, 3.1, -13.9) }));
+  const headGlow = makeGlowSprite(tex.glow, 0x9ce2ff, 4.2);
+  headGlow.position.set(0, 3.1, -13.9);
+  loco.add(headGlow);
 
   // 하부 화로 주황 불빛 (설국열차 화력 느낌)
   for (const sx of [-1.8, 1.8]) {
