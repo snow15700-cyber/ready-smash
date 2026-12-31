@@ -89,6 +89,7 @@ const devMockInputs = {
   fishShopMock: page('fish-shop-mock.html'), // 🍣 횟집 판매창 재디자인 0단계 시안 (docs/dev/fishing/market.md 7-1)
   fishItems: page('fish-items.html'), // 🎣 낚싯대·찌 아이템 0단계 시안 (docs/dev/fishing/items.md)
   turnMock: page('turn-mock.html'), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
+  motionMock: page('motion-mock.html'), // 🦴 몸 움직임(허리) 1단계 시안 (docs/dev/motion.md)
   glbMock: page('glb-mock.html'), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
   songMock: page('song-mock.html'), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
   swordMock: page('sword-mock.html'), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)

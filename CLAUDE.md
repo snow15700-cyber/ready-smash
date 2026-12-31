@@ -42,6 +42,7 @@
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | 🪩 얼음 클럽(마을 가운데 호수에 노래·춤추며 돌아다니는 펭귄, 시안 `/village-mock.html?v=rink`) | `docs/dev/iceclub.md` · 그림 프롬프트 `home-prompts.md` |
 | 🎬 이동·기능 연출(가구점·집 문 열고 들어가기, 계단, 출근길, 집 사기 — 5단계 순서 확정) | `docs/dev/cutscene.md` |
+| 🦴 몸 움직임(허리 휘기·스윙·시선, 나중에 인사·악수·배구, 코드 `src/motion/`, 시안 `/motion-mock.html`) | `docs/dev/motion.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
 | ❄️ 광장 눈싸움·경기 중 탁구대 보호막 (마을 눈싸움·기차 끊기 = `village.md` 28장) | `docs/dev/snowball.md` |
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
