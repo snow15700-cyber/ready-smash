@@ -1,0 +1,546 @@
+import * as THREE from 'three';
+import { sfx } from './sfx.js';
+
+export function createCombatWorld(scene, tex, world) {
+  const zombies = [];
+  const vfxList = [];
+
+  // 공용 재질 (드로우콜·메모리 절약)
+  const zSkinMat = new THREE.MeshStandardMaterial({ color: 0x6f8494, roughness: 0.9 });
+  const zCoatMat = new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.92 });
+  const zEyeMat = new THREE.MeshBasicMaterial({ color: 0xbaf6ff });
+  const zBruteMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.78, metalness: 0.25 });
+
+  // === 경량 VFX 도우미 ===
+  function spawnTracer(from, to, color = 0xffcf70, dur = 0.09) {
+    const geo = new THREE.BufferGeometry().setFromPoints([from.clone(), to.clone()]);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
+    const line = new THREE.Line(geo, mat);
+    scene.add(line);
+    vfxList.push({ mesh: line, age: 0, dur, type: 'line' });
+  }
+
+  function spawnRing(pos, maxR, color = 0xffb84d, dur = 0.32) {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.2, 0.55, 24),
+      new THREE.MeshBasicMaterial({
+        color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(pos.x, pos.y + 0.14, pos.z);
+    scene.add(mesh);
+    vfxList.push({ mesh, age: 0, dur, maxR, type: 'ring' });
+  }
+
+  function spawnSparks(pos, color = 0xffb347, count = 6) {
+    const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+      m.position.copy(pos);
+      scene.add(m);
+      vfxList.push({
+        mesh: m,
+        age: 0,
+        dur: 0.26 + Math.random() * 0.16,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 7, 2.5 + Math.random() * 4, (Math.random() - 0.5) * 7),
+        type: 'spark',
+      });
+    }
+  }
+
+  // === 서리 좀비 생성 ===
+  function spawnZombie(kind = 'normal') {
+    const g = new THREE.Group();
+    const isBrute = kind === 'brute';
+    const isRunner = kind === 'runner';
+    const sc = isBrute ? 1.38 : isRunner ? 0.92 : 1.04;
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.52, 6, 8), isBrute ? zBruteMat : zCoatMat);
+    torso.position.y = 0.82;
+    torso.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), zSkinMat);
+    head.position.y = 1.46;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), zEyeMat);
+    const eyeR = eyeL.clone();
+    eyeL.position.set(-0.09, 1.49, 0.24);
+    eyeR.position.set(0.09, 1.49, 0.24);
+    // 앞으로 뻗은 팔 2개
+    const armGeo = new THREE.CapsuleGeometry(0.085, 0.44, 4, 6);
+    const armL = new THREE.Mesh(armGeo, zSkinMat);
+    const armR = new THREE.Mesh(armGeo, zSkinMat);
+    armL.position.set(-0.36, 1.05, 0.28);
+    armR.position.set(0.36, 1.05, 0.28);
+    armL.rotation.x = Math.PI * 0.42;
+    armR.rotation.x = Math.PI * 0.42;
+
+    g.add(torso, head, eyeL, eyeR, armL, armR);
+    g.scale.setScalar(sc);
+
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const zPos = -3.8 + Math.random() * 9.2;
+    g.position.set(side * (11 + Math.random() * 5), 0.1, zPos);
+    scene.add(g);
+
+    const barIdx = side < 0 ? (zPos < 0.5 ? 0 : 1) : (zPos < 0.5 ? 2 : 3);
+    zombies.push({
+      mesh: g,
+      kind,
+      hp: isBrute ? 120 : isRunner ? 42 : 62,
+      maxHp: isBrute ? 120 : isRunner ? 42 : 62,
+      speed: isBrute ? 2.4 : isRunner ? 5.2 : 3.5,
+      dmg: isBrute ? 18 : 10,
+      atkCd: 0,
+      hitFlash: 0,
+      side,
+      barIdx,
+      onDeck: false,
+      knockVel: new THREE.Vector3(),
+      wobble: Math.random() * 6,
+    });
+  }
+
+  // === 보스: '서리 닻지기' (Frost Anchor Warden) ===
+  const bossGroup = new THREE.Group();
+  bossGroup.visible = false;
+  scene.add(bossGroup);
+
+  const bossArmorMat = new THREE.MeshStandardMaterial({ map: tex.rustMetal, color: 0x5d7085, roughness: 0.55, metalness: 0.62 });
+  const bossIceMat = new THREE.MeshStandardMaterial({ color: 0x8cd3f5, roughness: 0.25, metalness: 0.2 });
+  const bossCoreMat = new THREE.MeshBasicMaterial({ color: 0x70f3ff });
+
+  const bTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 1.3, 8, 12), bossArmorMat);
+  bTorso.position.y = 2.0;
+  bTorso.castShadow = true;
+  const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), bossIceMat);
+  bHead.position.set(0, 3.35, 0.1);
+  // 빛나는 가슴 약점 코어 (원거리 약점 사격 포인트!)
+  const bCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), bossCoreMat);
+  bCore.position.set(0, 2.25, 0.92);
+  // 거대 닻 해머 팔
+  const bArmPivot = new THREE.Group();
+  bArmPivot.position.set(1.25, 2.55, 0.1);
+  const bShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.4, 8), bossArmorMat);
+  bShaft.position.set(0, -1.1, 0.8);
+  bShaft.rotation.x = Math.PI * 0.35;
+  const bAnchor = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.52, 0.65), bossArmorMat);
+  bAnchor.position.set(0, -2.05, 1.85);
+  const bAnchorIce = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.95, 5), bossIceMat);
+  bAnchorIce.position.set(0, -2.05, 2.35);
+  bAnchorIce.rotation.x = Math.PI / 2;
+  // 패링 가능 황금 섬광 스피어
+  const parryFlash = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex.glow,
+      color: 0xffe066,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  parryFlash.position.set(0, -1.8, 1.9);
+  parryFlash.scale.set(4.5, 4.5, 1);
+  bArmPivot.add(bShaft, bAnchor, bAnchorIce, parryFlash);
+
+  bossGroup.add(bTorso, bHead, bCore, bArmPivot);
+
+  // 보스 바닥 경고 장판 (붉은 원형 + 황금 돌진선)
+  const warnDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  warnDisc.rotation.x = -Math.PI / 2;
+  warnDisc.position.y = 0.2;
+  scene.add(warnDisc);
+
+  const warnRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.92, 1.0, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff6b52, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.position.y = 0.22;
+  scene.add(warnRing);
+
+  const boss = {
+    active: false,
+    name: '서리 닻지기',
+    hp: 900,
+    maxHp: 900,
+    groggy: 0,
+    state: 'chase', // chase | slam_wind | parry_wind | cone_wind | recover | groggy
+    timer: 0,
+    atkCd: 1.8,
+    hitFlash: 0,
+    warnPos: new THREE.Vector3(),
+    warnR: 5.5,
+    lungeDir: new THREE.Vector3(),
+    patternIdx: 0,
+  };
+
+  function spawnBoss() {
+    boss.active = true;
+    boss.hp = boss.maxHp;
+    boss.groggy = 0;
+    boss.state = 'chase';
+    boss.timer = 0;
+    boss.atkCd = 1.6;
+    bossGroup.position.set(17.5, 0.15, 0.5);
+    bossGroup.visible = true;
+    warnDisc.material.opacity = 0;
+    warnRing.material.opacity = 0;
+    parryFlash.material.opacity = 0;
+  }
+
+  function clearAll() {
+    for (const z of zombies) scene.remove(z.mesh);
+    zombies.length = 0;
+    boss.active = false;
+    bossGroup.visible = false;
+    warnDisc.material.opacity = 0;
+    warnRing.material.opacity = 0;
+    parryFlash.material.opacity = 0;
+  }
+
+  function triggerBossGroggy(onEvent) {
+    boss.state = 'groggy';
+    boss.groggy = 4.0;
+    boss.timer = 4.0;
+    warnDisc.material.opacity = 0;
+    warnRing.material.opacity = 0;
+    parryFlash.material.opacity = 0;
+    spawnRing(bossGroup.position, 6.2, 0xffdf66, 0.45);
+    spawnSparks(bossGroup.position.clone().add(new THREE.Vector3(0, 2, 0)), 0xffdf66, 14);
+    if (onEvent) onEvent('parry_boss');
+  }
+
+  function damageBoss(amount, isWeakpoint = false, onEvent = null) {
+    if (!boss.active || boss.hp <= 0) return 0;
+    let mult = 1.0;
+    if (boss.state === 'groggy') mult *= 1.8;
+    if (isWeakpoint) mult *= 1.6;
+    const dealt = Math.round(amount * mult);
+    boss.hp = Math.max(0, boss.hp - dealt);
+    boss.hitFlash = 0.14;
+    sfx.hit(isWeakpoint || boss.state === 'groggy');
+    spawnSparks(bossGroup.position.clone().add(new THREE.Vector3(0, 2.0, 0)), isWeakpoint ? 0x70f3ff : 0xffb854, 5);
+    if (boss.hp <= 0) {
+      boss.active = false;
+      bossGroup.visible = false;
+      warnDisc.material.opacity = 0;
+      warnRing.material.opacity = 0;
+      spawnRing(bossGroup.position, 9.0, 0x70f3ff, 0.6);
+      sfx.bossSlam();
+      if (onEvent) onEvent('boss_killed');
+    }
+    return dealt;
+  }
+
+  function damageZombie(z, amount, knockDir = null, knockForce = 4.5, onKill = null) {
+    z.hp -= amount;
+    z.hitFlash = 0.14;
+    if (knockDir) z.knockVel.addScaledVector(knockDir, knockForce);
+    spawnSparks(z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xa8e8ff, 4);
+    if (z.hp <= 0) {
+      scene.remove(z.mesh);
+      const idx = zombies.indexOf(z);
+      if (idx >= 0) zombies.splice(idx, 1);
+      if (onKill) onKill(z);
+      return true;
+    }
+    return false;
+  }
+
+  function update(dt, player, engineState, onEvent) {
+    // 1) VFX 업데이트
+    for (let i = vfxList.length - 1; i >= 0; i--) {
+      const v = vfxList[i];
+      v.age += dt;
+      const t = v.age / v.dur;
+      if (t >= 1) {
+        scene.remove(v.mesh);
+        v.mesh.geometry.dispose();
+        v.mesh.material.dispose();
+        vfxList.splice(i, 1);
+        continue;
+      }
+      if (v.type === 'line') {
+        v.mesh.material.opacity = 1 - t;
+      } else if (v.type === 'ring') {
+        const s = 1 + t * v.maxR;
+        v.mesh.scale.setScalar(s);
+        v.mesh.material.opacity = (1 - t) * 0.85;
+      } else if (v.type === 'spark') {
+        v.vel.y -= 14 * dt;
+        v.mesh.position.addScaledVector(v.vel, dt);
+        v.mesh.material.opacity = 1 - t;
+      }
+    }
+
+    // 2) 자동 포탑 사격 (가장 가까운 좀비 또는 보스 자동 조준)
+    world.state.turretCooldown = Math.max(0, world.state.turretCooldown - dt);
+    if (world.state.turretCooldown <= 0 && (zombies.length > 0 || boss.active)) {
+      let bestTarget = null;
+      let bestDist = 20;
+      for (const z of zombies) {
+        const d = z.mesh.position.distanceTo(world.turretWorldPos);
+        if (d < bestDist) { bestDist = d; bestTarget = z; }
+      }
+      if (bestTarget) {
+        world.state.turretCooldown = 0.58;
+        const aimPos = bestTarget.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+        world.turretHead.lookAt(aimPos);
+        spawnTracer(world.turretWorldPos, aimPos, 0x70f3ff, 0.08);
+        sfx.turret();
+        damageZombie(bestTarget, 14, null, 0, () => onEvent && onEvent('zombie_killed'));
+      } else if (boss.active && bossGroup.position.distanceTo(world.turretWorldPos) < 25) {
+        world.state.turretCooldown = 0.72;
+        const aimPos = bossGroup.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+        world.turretHead.lookAt(aimPos);
+        spawnTracer(world.turretWorldPos, aimPos, 0x70f3ff, 0.08);
+        sfx.turret();
+        damageBoss(9, false, onEvent);
+      }
+    }
+
+    // 3) 서리 좀비 AI
+    for (let i = zombies.length - 1; i >= 0; i--) {
+      const z = zombies[i];
+      z.atkCd = Math.max(0, z.atkCd - dt);
+      z.hitFlash = Math.max(0, z.hitFlash - dt);
+      z.wobble += dt * 9;
+
+      // 넉백 감쇠
+      if (z.knockVel.lengthSq() > 0.02) {
+        z.mesh.position.addScaledVector(z.knockVel, dt);
+        z.knockVel.multiplyScalar(Math.max(0, 1 - dt * 10));
+      }
+
+      const bar = world.barricades[z.barIdx];
+      let targetPos;
+      let targetType = 'barricade';
+
+      if (bar.hp > 0 && !z.onDeck) {
+        targetPos = new THREE.Vector3(bar.x + z.side * 0.75, 0.1, bar.z);
+      } else {
+        z.onDeck = true;
+        // 데크 위로 올라오면 플레이어 또는 기관차 공격
+        const dPlayer = z.mesh.position.distanceTo(player.root.position);
+        if (dPlayer < 6.5 && !player.state.dead) {
+          targetPos = player.root.position.clone();
+          targetType = 'player';
+        } else {
+          targetPos = new THREE.Vector3(0, 1.0, -4.9);
+          targetType = 'engine';
+        }
+      }
+
+      const dir = targetPos.clone().sub(z.mesh.position);
+      dir.y = 0;
+      const dist = dir.length();
+      if (dist > 1.05) {
+        dir.normalize();
+        z.mesh.position.addScaledVector(dir, z.speed * dt);
+        z.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+        z.mesh.rotation.z = Math.sin(z.wobble) * 0.08;
+      } else if (z.atkCd <= 0) {
+        z.atkCd = 1.15;
+        if (targetType === 'barricade') {
+          bar.hp = Math.max(0, bar.hp - z.dmg);
+          spawnSparks(new THREE.Vector3(bar.x, 1.4, bar.z), 0xff8c42, 3);
+        } else if (targetType === 'engine') {
+          engineState.hp = Math.max(0, engineState.hp - z.dmg);
+          spawnSparks(new THREE.Vector3(0, 1.6, -5.2), 0xff6238, 4);
+          if (onEvent) onEvent('engine_hit');
+        } else if (targetType === 'player') {
+          const res = player.takeDamage(z.dmg, true, () => {
+            // 일반 좀비 패링 성공: 강한 반격 + 넉백!
+            const kb = z.mesh.position.clone().sub(player.root.position).setY(0).normalize();
+            damageZombie(z, 48, kb, 10, () => onEvent && onEvent('zombie_killed'));
+            spawnRing(player.root.position, 3.2, 0xffdf66, 0.28);
+            if (onEvent) onEvent('parry_zombie');
+          });
+          if (res === 'hit' && onEvent) onEvent('player_hit');
+        }
+      }
+
+      const gy = z.onDeck ? 1.0 : 0.1;
+      z.mesh.position.y += (gy - z.mesh.position.y) * Math.min(1, dt * 8);
+    }
+
+    // 4) 보스 AI ('서리 닻지기' — 장판 회피 + 황금 섬광 패링 그로기 + 부채꼴)
+    if (boss.active) {
+      boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+      bCore.rotation.y += dt * 2.4;
+
+      const toPlayer = player.root.position.clone().sub(bossGroup.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      const dir = dist > 0.01 ? toPlayer.clone().normalize() : new THREE.Vector3(-1, 0, 0);
+
+      if (boss.state === 'groggy') {
+        boss.timer -= dt;
+        boss.groggy = Math.max(0, boss.timer);
+        bossGroup.position.y = -0.35; // 무릎 꿇기
+        bArmPivot.rotation.x = 0.85;
+        if (boss.timer <= 0) {
+          bossGroup.position.y = 0.15;
+          boss.state = 'chase';
+          boss.atkCd = 1.2;
+        }
+      } else if (boss.state === 'chase') {
+        bossGroup.position.y = 0.15;
+        boss.atkCd -= dt;
+        bossGroup.rotation.y = Math.atan2(dir.x, dir.z);
+        bArmPivot.rotation.x *= Math.max(0, 1 - dt * 8);
+        if (dist > 3.6) {
+          bossGroup.position.addScaledVector(dir, 3.9 * dt);
+        }
+        if (boss.atkCd <= 0 && !player.state.dead) {
+          // 패턴 순환: 붉은 장판 → 황금 패링 강공격 → 서리 부채꼴
+          const pat = boss.patternIdx % 3;
+          boss.patternIdx++;
+          if (pat === 0) {
+            boss.state = 'slam_wind';
+            boss.timer = 1.25;
+            boss.warnPos.copy(player.root.position);
+            boss.warnPos.y = 0.18;
+            boss.warnR = 5.4;
+            warnDisc.position.set(boss.warnPos.x, 0.22, boss.warnPos.z);
+            warnRing.position.set(boss.warnPos.x, 0.24, boss.warnPos.z);
+            warnDisc.material.color.setHex(0xff3838);
+            warnRing.material.color.setHex(0xff6b52);
+            sfx.bossWarn(false);
+            if (onEvent) onEvent('boss_warn_red');
+          } else if (pat === 1) {
+            boss.state = 'parry_wind';
+            boss.timer = 0.95;
+            boss.lungeDir.copy(dir);
+            warnDisc.position.set(bossGroup.position.x + dir.x * 3.5, 0.22, bossGroup.position.z + dir.z * 3.5);
+            warnRing.position.copy(warnDisc.position);
+            warnDisc.material.color.setHex(0xffcf40);
+            warnRing.material.color.setHex(0xffe885);
+            boss.warnR = 4.6;
+            sfx.bossWarn(true);
+            if (onEvent) onEvent('boss_warn_parry');
+          } else {
+            boss.state = 'cone_wind';
+            boss.timer = 1.1;
+            boss.warnPos.copy(bossGroup.position).addScaledVector(dir, 4.8);
+            boss.warnR = 5.8;
+            warnDisc.position.set(boss.warnPos.x, 0.22, boss.warnPos.z);
+            warnRing.position.copy(warnDisc.position);
+            warnDisc.material.color.setHex(0x52c8ff);
+            warnRing.material.color.setHex(0xa8ebff);
+            sfx.bossWarn(false);
+          }
+        }
+      } else if (boss.state === 'slam_wind') {
+        boss.timer -= dt;
+        const p = 1 - Math.max(0, boss.timer) / 1.25;
+        bArmPivot.rotation.x = -1.65 * p;
+        warnRing.scale.setScalar(boss.warnR);
+        warnRing.material.opacity = 0.88;
+        warnDisc.scale.setScalar(boss.warnR * p);
+        warnDisc.material.opacity = 0.34;
+        if (boss.timer <= 0) {
+          warnDisc.material.opacity = 0;
+          warnRing.material.opacity = 0;
+          bArmPivot.rotation.x = 0.9;
+          sfx.bossSlam();
+          spawnRing(boss.warnPos, boss.warnR, 0xff4c38, 0.42);
+          const pd = Math.hypot(player.root.position.x - boss.warnPos.x, player.root.position.z - boss.warnPos.z);
+          if (pd <= boss.warnR) {
+            const res = player.takeDamage(28, false);
+            if (res === 'hit' && onEvent) onEvent('player_hit');
+            if (res === 'dodged' && onEvent) onEvent('dodge_perfect');
+          }
+          if (onEvent) onEvent('boss_slam');
+          boss.state = 'recover';
+          boss.timer = 0.95;
+        }
+      } else if (boss.state === 'parry_wind') {
+        boss.timer -= dt;
+        const p = 1 - Math.max(0, boss.timer) / 0.95;
+        bArmPivot.rotation.x = -1.8 * p;
+        parryFlash.material.opacity = 0.55 + Math.sin(p * Math.PI) * 0.45;
+        warnRing.scale.setScalar(boss.warnR);
+        warnRing.material.opacity = 0.82;
+        warnDisc.scale.setScalar(boss.warnR * p);
+        warnDisc.material.opacity = 0.28;
+        if (boss.timer <= 0) {
+          parryFlash.material.opacity = 0;
+          warnDisc.material.opacity = 0;
+          warnRing.material.opacity = 0;
+          // 돌진 강공격!
+          bossGroup.position.addScaledVector(boss.lungeDir, 4.2);
+          bossGroup.position.x = THREE.MathUtils.clamp(bossGroup.position.x, 5.5, 25);
+          bossGroup.position.z = THREE.MathUtils.clamp(bossGroup.position.z, -13, 14);
+          bArmPivot.rotation.x = 1.0;
+          sfx.bossSlam();
+          spawnRing(bossGroup.position, 4.8, 0xffd452, 0.35);
+          const pd = bossGroup.position.distanceTo(player.root.position);
+          if (pd <= 5.2) {
+            const res = player.takeDamage(32, true, () => triggerBossGroggy(onEvent));
+            if (res === 'hit' && onEvent) onEvent('player_hit');
+            if (res === 'dodged' && onEvent) onEvent('dodge_perfect');
+          }
+          if (boss.state !== 'groggy') {
+            boss.state = 'recover';
+            boss.timer = 1.0;
+          }
+        }
+      } else if (boss.state === 'cone_wind') {
+        boss.timer -= dt;
+        const p = 1 - Math.max(0, boss.timer) / 1.1;
+        bArmPivot.rotation.x = -1.1 * p;
+        warnRing.scale.setScalar(boss.warnR);
+        warnRing.material.opacity = 0.85;
+        warnDisc.scale.setScalar(boss.warnR * p);
+        warnDisc.material.opacity = 0.3;
+        if (boss.timer <= 0) {
+          warnDisc.material.opacity = 0;
+          warnRing.material.opacity = 0;
+          bArmPivot.rotation.x = 0.7;
+          sfx.bossSlam();
+          spawnRing(boss.warnPos, boss.warnR, 0x6ce2ff, 0.4);
+          const pd = Math.hypot(player.root.position.x - boss.warnPos.x, player.root.position.z - boss.warnPos.z);
+          if (pd <= boss.warnR) {
+            const res = player.takeDamage(22, false);
+            if (res === 'hit' && onEvent) onEvent('player_hit');
+            if (res === 'dodged' && onEvent) onEvent('dodge_perfect');
+          }
+          boss.state = 'recover';
+          boss.timer = 0.85;
+        }
+      } else if (boss.state === 'recover') {
+        boss.timer -= dt;
+        if (boss.timer <= 0) {
+          boss.state = 'chase';
+          boss.atkCd = 1.5;
+        }
+      }
+    }
+  }
+
+  return {
+    zombies,
+    boss,
+    bossGroup,
+    bossCoreWorldPos: () => bCore.getWorldPosition(new THREE.Vector3()),
+    spawnZombie,
+    spawnBoss,
+    clearAll,
+    damageZombie,
+    damageBoss,
+    spawnTracer,
+    spawnRing,
+    spawnSparks,
+    update,
+  };
+}
