@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { EMOTES, TIME, emoteCurve, emoteSfx, playEmote } from './emotes.js';
 import { EMOTES_NEW, playNewEmote } from './emotesNew.js';
 import { ITEM, emoteSlots } from './items.js';
+import { BENDY } from './motion/emotePoses.js';
 import { playEmoteSfx } from './audio.js';
 import { sideSign } from './physics.js';
 import { CHAR_Z } from './scene.js';
@@ -182,7 +183,7 @@ export function tickVictory(game, v, now) {
     if (!p.play) {
       v.run = v.cam.r + SIU_BEHIND;
       if (p.id === 'siu') c.group.rotation.y = p.rotY; // SIUUUUUU는 카메라 뒤로 빠졌다가 탁구대 쪽으로 달려옴
-      p.play = playEmote(c, p.id, { run: v.run });
+      p.play = playEmote(c, p.id, { run: v.run, bendy: BENDY[p.id] }); // 🦴 새 몸이 있는 동작은 허리까지 (motion.md 7장)
     }
     if (p.id === 'siu') { c.group.rotation.y = p.rotY; c.group.position.z = m * (CHAR_Z + v.run); }
     // 끝까지 돌아오지 않고 마지막 자세 그대로 (고급·전설은 len초 동작 끝에서 멈춤)
