@@ -206,6 +206,7 @@ const PANEL = {
             + lkRow({ b: '그래픽', s: '느리면 낮춰 보세요', fn: 'cycleGfx();renderLobbyPanel()', end: GFX[gfxLevel][0] })
             + lkRow({ b: '소리', s: '음악과 효과음', fn: 'toggleMute();renderLobbyPanel()', end: isMuted ? '꺼짐' : '켜짐' })
             + lkRow({ b: '업데이트 소식', s: news ? '새로 바뀐 것이 있어요' : '그동안 바뀐 것', fn: 'openUpdates()', end: news ? '<em>새 소식</em>' : '' })
-            + (window.openOutside ? lkRow({ b: '크롬이나 사파리에서 열기', s: '더 넓게 볼 수 있어요. 로그인은 거기서 한 번 더 해요', fn: 'openOutside()' }) : '');
+            + (window.openOutside ? lkRow({ b: '크롬이나 사파리에서 열기', s: '더 넓게 볼 수 있어요. 로그인은 거기서 한 번 더 해요', fn: 'openOutside()' }) : '')
+            + `<p class="lk-note">${[['contact', '문의'], ['privacy', '개인정보처리방침'], ['terms', '이용약관']].map(([f, t]) => `<a href="/${f}.html" target="_blank" rel="noopener">${t}</a>`).join('')}</p>`;
     }
 };
