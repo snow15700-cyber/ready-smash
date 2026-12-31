@@ -1058,7 +1058,7 @@ export class Game {
         if (s.ev === 'table') A.playTable(s.speed, s.p, when, skin);
         if (s.ev === 'table' && segs[0]?.smash && this.smashFly?.segs === segs && !this.smashFly.bounced) { this.smashFly.bounced = true; A.playSmashBounce(s.p, when, this.smashFly.look); }
         else A.playFloor(s.speed, s.p, when, skin);
-        this.w.ballBounce(Math.max(0, ahead), s.p, !!segs[0]?.smash, s.ev === 'floor');
+        this.w.ballBounce(Math.max(0, ahead), s.p, !!segs[0]?.smash, s.ev === 'floor', !!segs[0]?.fast);
       }
       else if (s.ev === 'net') A.playNet(s.p, when);
     }

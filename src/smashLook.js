@@ -369,8 +369,9 @@ function spotDecalTex() {
   });
 }
 
-export function createSmashLook(scene, camera, fx) {
+export function createSmashLook(scene, camera, fx, waves) { // waves = 🏓 또렷한 물결 (tableFx.js) — 기본 스매시 출발·꽂힘
   const glowTex = {};
+  let fresh = false; // 출발하고 아직 안 튐
   const getGlow = (id) => glowTex[id] || (glowTex[id] = canvasTex(64, 64, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     for (const [k, c] of SMASH_LOOKS[id].glow) gr.addColorStop(k, c);
@@ -628,6 +629,8 @@ export function createSmashLook(scene, camera, fx) {
   const ballV = new THREE.Vector3();
   const api = {
     get look() { return look; },
+    // 이번에 튄 것이 이 스매시의 첫 바운드인가 (한 번만 true)
+    land() { const f = fresh; fresh = false; return f; },
     glowMap(id) { return getGlow(id || look); },
     start(id) { look = SMASH_LOOKS[id] ? id : 'basic'; fly = null; },
     // 멈춤 동안 매 프레임 (c = 0~1 모으기, ball = 공 Object3D)
@@ -734,7 +737,7 @@ export function createSmashLook(scene, camera, fx) {
     chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; crystals.visible = false; westScope.visible = false; },
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
-      api.chargeOff();
+      api.chargeOff(); fresh = true;
       if (look === 'winter') { // 쨍! 얼음 결정이 깨지며 시안-화이트 파열
         crystals.visible = false;
         flashT = 0; flashCol = 'radial-gradient(circle, rgba(245,253,255,0.92) 0%, rgba(110,225,255,0.52) 58%, rgba(50,155,255,0.26) 100%)';
@@ -851,13 +854,7 @@ export function createSmashLook(scene, camera, fx) {
         }, p, 2, fz);
         return;
       }
-      if (look === 'basic') { // 하얀·금빛 고리 + 반짝 불꽃 (1단계 기본 효과를 하양·금빛으로)
-        fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
-          emit({ tex: 'ring', n: 1, color: '#ffd77a', size: 0.06, grow: 5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.05 });
-          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#fff3b0', '#ffd77a'], size: 0.05, grow: 0.6, life: 0.45, speed: 2.6, up: 0.6, g: 3, drag: 2.5, add: true, spin: 8 });
-          emit({ tex: 'dot', n: 14, color: ['#ffffff', '#fff3b0', '#ffe08a'], size: 0.014, life: 0.4, speed: 3.2, up: 0.4, g: 5, add: true });
-        }, p, 2, fz);
+      if (look === 'basic') { waves.launch(p, fz); // 하얀·금빛 공기 고리 + 빛줄기
       } else if (look === 'fire') {
         fx.hit((emit) => {
           emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
@@ -889,7 +886,7 @@ export function createSmashLook(scene, camera, fx) {
     flyNow(now) { if (fly) fly.now = now; },
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
-      if (look === 'basic') return; // 기본: '쿵' 소리만
+      if (look === 'basic') return; // 기본: 물결은 scene.js가 (tableFx.js bounce)
       if (look === 'winter') { // 탁구대가 얼어붙음: 6각 눈결정 빙결 자국 + 얼음 가시 + 서리 안개
         pop('frost', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.64, life: 2.5 });
         iceAt(q);

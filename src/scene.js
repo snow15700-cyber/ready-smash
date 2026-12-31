@@ -8,6 +8,7 @@ import { playCrack, playPeep, playRoar, playSmashCut, playSmashFinish, playSmash
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
 import { createSmashLook } from './smashLook.js';
+import { makeTableFx } from './tableFx.js';
 import { createSmashCut } from './smashCut.js';
 import { createSmashFinish } from './smashFinish.js';
 import { createSmashAlert } from './smashAlert.js';
@@ -646,7 +647,8 @@ export function createWorld(canvas) {
   const fx = createFx(scene);
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
   const kids0 = new Set(scene.children);
-  const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
+  const waves = makeTableFx(scene); // 🏓 공이 튈 때 또렷한 물결 (smash.md 6장)
+  const smashLook = createSmashLook(scene, camera, fx, waves); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
   const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
   const smashFinish = createSmashFinish(scene, camera, fx, playSmashFinish); // 💫 전설 스매시 마무리 장면 (못 받은 사람)
   const smashAlert = createSmashAlert(scene, camera, playSmashAlert); // ❗ 전설 스매시 예고 (머리 위 '!' + 히트스톱)
@@ -722,6 +724,7 @@ export function createWorld(canvas) {
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
     smashAlert, // ❗ 전설 스매시 예고 — game.js startSmash·update
     smashFinish, // 💫 전설 스매시 마무리 장면 — game.js 'miss'·update
+    waves, // 🏓 또렷한 물결 (비교 화면이 숨길 때)
     smashLook, // 💥 스매시 연출 꾸미기 (모으기 장식·출발·꼬리·튈 때) — game.js가 부름
     timeScale: 1, // 💥 스매시 멈춤 동안 세상 빠르기 (1 = 보통)
     // 느려지는 시계 (main.js가 매 프레임 맨 앞에서 한 번): 관중·배경 움직임용
@@ -895,8 +898,8 @@ export function createWorld(canvas) {
     arenaFx(type, info) { arena?.fx?.(type, info); },
     get ballSound() { return ballModel?.userData.sound || null; },
     // 공이 delay초 뒤에 튄다 (game.js·lobbyDemo.js가 소리와 같은 세그먼트로 예약): 공의 튈 때 반응 + 효과
-    ballBounce(delay, p, smash, floor) {
-      bounceQ.push({ at: performance.now() / 1000 + Math.max(0, delay), p, smash, floorY: floor ? 0 : TY });
+    ballBounce(delay, p, smash, floor, fast = false) { // fast = 팡!
+      bounceQ.push({ at: performance.now() / 1000 + Math.max(0, delay), p, smash, fast, floorY: floor ? 0 : TY });
     },
     // 스매시로 득점: 알 공이면 깨지고 병아리·아기 용이 나온다 → true (부른 쪽이 공을 숨김)
     hatch(pos, dir) {
@@ -942,6 +945,9 @@ export function createWorld(canvas) {
           if (t - q.at < 0.3 && ball.visible) {
             ballBfx.bounce(ballModel, q.p, q.smash, q.floorY);
             if (q.floorY === TY) table?.userData.bounce?.([q.p[0], TY, q.p[2]], q.smash, fx); // 탁구대도 반응 (고급·전설)
+            const land = q.smash && q.floorY === TY && smashLook.land(); // 이 스매시의 첫 바운드
+            // 🏓 또렷한 물결: 튈 때 자기 효과가 있는 전설 공·산 스매시 연출이 꽂히는 순간에는 겹치지 않게 뺌
+            if (!ballModel.userData.fx?.bounce && !(land && smashLook.look !== 'basic')) waves.bounce(q.p, { smash: land, fast: q.fast, floor: q.floorY !== TY });
             if (q.smash && q.floorY === TY) smashLook.bounce(q.p); // 💥 스매시가 꽂히는 순간
           }
         }
@@ -950,6 +956,7 @@ export function createWorld(canvas) {
       // 탁구대 스스로 움직임 (고급·전설). heat = 몰입 정도(랠리가 길어질수록 화려하게)
       table?.userData.tick?.(st, sdt, fx, { ball: ball.visible ? ball.position.toArray() : null, rally: world.tableRally, heat: Math.max(0, focusK) });
       fx.update(sdt);
+      waves.update(sdt);
       // 첫 화면: 그림 준비(셰이더 컴파일)를 먼저 끝낸다. 그동안 글자·버튼(HTML)은 먼저 보이고 화면이 멈추지 않는다
       if (!warm) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }

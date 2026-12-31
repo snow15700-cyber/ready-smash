@@ -204,7 +204,7 @@ export class Replay {
       else if (g.ev === 'floor') A.playFloor(g.speed, g.p, undefined, this.game.w.ballSound);
       else if (g.ev === 'net') A.playNet(g.p);
       else continue;
-      if (g.ev !== 'net') this.game.w.ballBounce(0, g.p, false, g.ev === 'floor');
+      if (g.ev !== 'net') this.game.w.ballBounce(0, g.p, false, g.ev === 'floor', !!this.clip.segs[s][0]?.fast);
     }
   }
   // 낮은 옆 카메라 → 결정타 때 친 사람 가까이 → 공을 따라 진 쪽으로
