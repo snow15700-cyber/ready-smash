@@ -99,7 +99,7 @@ function frontFollow(sw) {
 export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, k = 'tok', sd = 0, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, k: smash ? 'smash' : k, sd, smash, hs }; }
 
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
-// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공) }
+// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공), say(채팅 동작, sayMotion.js) }
 export function rallyPose(c, o) {
   const { now, dt, ex } = o, rig = c.rig;
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
@@ -144,7 +144,7 @@ export function rallyPose(c, o) {
 
   const k = damp(rate, dt), cur = M.cur;
   for (const i in REST) cur[i] += (want[i] - cur[i]) * k;
-  const q = o.lunge ? mixPose(cur, o.lunge.p, o.lunge.k) : cur; // 몸을 날리는 중이면 그 자세를 덮어씀 (채가 공에 닿는 건 그대로)
+  let q = o.lunge ? mixPose(cur, o.lunge.p, o.lunge.k) : cur; // 몸을 날리는 중이면 그 자세를 덮어씀 (채가 공에 닿는 건 그대로)
   // 몸을 날린 채로도 톡·팡!이 갈리게(공이 떠난 뒤부터). 뻗기 = 팔은 톡·팡!의 끝 자세로, 몸은 절반만 · 다이빙 = 톡은 뻗은 팔 그대로, 팡!은 누운 몸에서 위쪽으로 휘두름
   if (o.lunge && clr && h) {
     const a = now - h.t0, u = cl01(a / 0.08), up = kind === 'pang' ? o.lunge.k : 0;
@@ -155,8 +155,13 @@ export function rallyPose(c, o) {
       q.ayy += 0.08 * u * up; q.ax -= 0.12 * u * up * M.fore; // 기운 머리·모자에 안 가리게 조금 더 위·바깥
     }
   }
+  const say = o.say; // 💬 채팅 동작 (sayMotion.js) — 점수 사이에만
+  if (say) {
+    q = mixPose(q, say.p, say.k);
+    if (o.serveBall) { q.ayy += Math.max(0, say.p.oy - say.p.ayy) * 0.7 * say.k; q.ax += say.p.ox * say.k; } // 서브할 사람은 반대 손에 공을 들고 있음 → 채 든 손을 대신 듦
+  }
   M.w += (w - M.w) * damp(wRate, dt);
-  rig.set({ fwd: q.fwd, side: q.side, twist: q.twist, squash: q.squash + (o.squash || 0), gaze: 1 });
+  rig.set({ fwd: q.fwd, side: q.side, twist: q.twist, squash: q.squash + (o.squash || 0), gaze: say ? 1 + (say.p.gaze - 1) * say.k : 1 });
   rig.update();
 
   // 채가 공을 만나는 자리·방향
@@ -199,7 +204,7 @@ export function rallyPose(c, o) {
 
 // 뼈대를 원래 모습으로 (경기 소개·승리 포즈·컷신처럼 다른 연출이 몸을 움직일 때)
 export function restPose(c) {
-  c.mo = null; c.hit = null; c.stance = 0; c.steps = null; c.lunge = null;
+  c.mo = null; c.say = null; c.hit = null; c.stance = 0; c.steps = null; c.lunge = null;
   if (c.rig) { c.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); c.rig.update(); }
   c.arm.position.set(ARM.x, ARM.y, ARM.z); c.arm.rotation.z = 0;
   c.body.rotation.set(0, 0, 0); c.body.position.z = 0;

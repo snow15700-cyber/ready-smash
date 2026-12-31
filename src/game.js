@@ -19,6 +19,7 @@ import { walkX, walkZ, followX } from './matchWalk.js';
 import { match } from './ui/state.js';
 import { FORE_OFF, glide, rallyPose, restPose, startHit } from './motion/rally.js';
 import { planSteps, stepNow } from './motion/steps.js';
+import { sayNow } from './motion/sayMotion.js';
 import { hurryLunge, lungeNow, planLunge } from './motion/lunge.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
@@ -926,7 +927,8 @@ export class Game {
         if (this.isMe(s, sl)) this.lungeCam = lg?.cam || 0;
         c.group.position.z = m * (this.charZ[s][sl] + this.stepZ[s][sl]);
         vz.tilt += (-Math.max(-0.16, Math.min(0.16, vz.x.v * 0.05)) * m - vz.tilt) * (1 - Math.exp(-dtc * 10));
-        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006 + hop.up * calm + (lg ? lg.p.up * lg.k : 0);
+        const clear = this.spectator || s !== this.mySide, say = c.say && sayNow(c, { dt, on: this.chatGap, calm: !clear }); // 💬 채팅 동작: 점수 사이에만
+        c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006 + hop.up * calm + (lg ? lg.p.up * lg.k : 0) + (say ? say.p.up * say.k : 0);
         if (cut) {
           if (c.mo) { const keep = c.hit; restPose(c); c.hit = keep; }
           c.smashSwing = this.smashPose(c, s, sl, now);
@@ -938,7 +940,7 @@ export class Game {
           const botAt = mineNow && this.authority ? botHitAt(s, sl) : null;
           rallyPose(c, {
             now, dt: dtc, me: this.isMe(s, sl), ball: this.segs && !this.holdPos ? w.ball.position.toArray() : this.holdPos,
-            squash: hop.squash * calm, lunge: lg, clear: this.spectator || s !== this.mySide, serve: serving || (sl === act && this.phase === 'toss' && who.side === s && who.slot === sl),
+            squash: hop.squash * calm, lunge: lg, say, clear, serve: serving || (sl === act && this.phase === 'toss' && who.side === s && who.slot === sl),
             front: this.phase === 'rally' && !h?.smash && !(mineNow && (this.isMe(s, sl) ? this.net.incoming : this.ballKind) === 'chance'), // 랠리는 채를 몸 앞에 (서브·찬스볼·스매시만 옆 자세)
             ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
           });

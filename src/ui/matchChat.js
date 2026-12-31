@@ -3,6 +3,7 @@
 // - 경기 채널에 { k: 'say', c, v } 하나 (판정·match.update와 따로). 받는 쪽은 선수 명단에 있는 사람 + 목록에 있는 번호만
 // - 말풍선은 그 선수 머리 위 2.4초, 탁구대 건너편에서도 읽히게 크게 · 점수 사이 한 번에 2개까지 · 🔇 말 끄기(이 브라우저)
 import { bubble } from '../crowd.js';
+import { startSay } from '../motion/sayMotion.js';
 import { myPhrase, phraseText, setLiveRally } from './plazaChat.js';
 import { room } from './room.js';
 import { game } from './state.js';
@@ -26,9 +27,10 @@ export function matchChat() {
 export const chatMuted = () => muted;
 export function setChatMuted(on) { muted = !!on; try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* 안 됨 */ } }
 
-function show(side, slot, text) {
+function show(side, slot, text, id) {
   const c = game?.charOf(side, slot);
   if (!c?.group) return;
+  startSay(c, id); // 🦴 문구에 맞는 몸짓 (motion.md 8장)
   let b = bubs.get(c);
   if (!b || b.sp.parent !== c.group) {
     const sp = bubble();
@@ -57,7 +59,7 @@ export function matchSay(c) {
   if (!p) return false;
   sentInGap++;
   room.link.send(p.v ? { k: 'say', c: +c, v: p.v } : { k: 'say', c: +c });
-  show(game.mySide, game.mySlot || 0, p.text);
+  show(game.mySide, game.mySlot || 0, p.text, c);
   return true;
 }
 // 경기 채널로 받은 말 (ui/room.js onRoomMsg)
@@ -71,7 +73,7 @@ export function onMatchSay(m) {
   if (now - (lastGot.get(p.id) ?? -9) < GOT_GAP) return; // 너무 잦으면 무시
   lastGot.set(p.id, now);
   if (muted) return;
-  show(p.side, p.slot || 0, text);
+  show(p.side, p.slot || 0, text, c);
   const nick = room.members?.find((x) => x.id === p.id)?.nick || '상대';
   matchChatHooks.heard?.({ id: p.id, nick }, c, m.v);
 }
