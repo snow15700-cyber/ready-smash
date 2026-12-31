@@ -115,11 +115,11 @@ function settle(v) {
 }
 
 // 이 캐릭터는 승리 화면이 움직임 (game.update의 경기 움직임에서 뺌)
-export const victoryOwns = (v, c) => !!v && !v.held && !v.done && v.list.some((p) => p.c === c);
+export const victoryOwns = (v, c) => !!v && !v.held && v.list.some((p) => p.c === c);
 
 // 매 프레임 (game.update에서 캐릭터 움직임 다음에)
 export function tickVictory(game, v, now) {
-  if (v.held || v.done) return;
+  if (v.held) return;
   if (v.t0 == null) v.t0 = now;
   const t = now - v.t0, m = sideSign(v.winner), two = game.mode === '2v2';
   v.t = t;
@@ -196,7 +196,7 @@ export function tickVictory(game, v, now) {
 }
 
 // 결과 화면 동안인지 (관전 거품은 경기 채널이 늦게 닫히면 그 뒤엔 원래 카메라로)
-export const victoryCamOn = (v, now) => !!v && !v.held && !v.done && (v.t0 == null || v.dur == null || now - v.t0 < v.dur);
+export const victoryCamOn = (v, now) => !!v && !v.held && (v.t0 == null || v.dur == null || now - v.t0 < v.dur);
 // 카메라(모든 화면): 이긴 팀 탁구대 뒤쪽으로 부드럽게 (신작 전설·신화급은 playNewEmote가 카메라를 직접 제어)
 const tp = new THREE.Vector3(), tl = new THREE.Vector3();
 export function victoryCam(game, v, dt) {
@@ -222,7 +222,6 @@ export function victoryCam(game, v, dt) {
 
 // 끝 (경기 화면을 닫을 때): 손·탁구채·방향을 원래대로 (캐릭터는 다음 경기에 다시 씀)
 export function endVictory(v) {
-  if (v) v.done = true;
   for (const p of v?.list || []) {
     if (!p.from) continue;
     p.play?.clear();
@@ -231,6 +230,5 @@ export function endVictory(v) {
     p.c.group.rotation.y = p.rotY;
     p.c.setHold(false);
     p.c.setTag(null);
-    p.from = p.play = p.newPlay = null; // 두 번 불러도 되게 (끝 악수 때 먼저 부름, ui/finale.js)
   }
 }

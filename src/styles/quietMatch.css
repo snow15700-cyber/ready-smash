@@ -135,7 +135,7 @@ body.fin :is(#hud, #judge, #toast) { visibility: hidden; }
 body.fin #vpick { top: auto; bottom: 16px; zoom: .8; } /* 명장면을 안 가리게 포즈 고르기는 아래로 */
 @media (prefers-reduced-motion: reduce) { #fin.flash > i, #fin.flash .hero > *, #fin-rec p > * { animation: none; } }
 @media (max-width: 760px) { #fin-skip { right: 16px; bottom: auto; top: calc(16px + var(--notice-h, 0px)); } #fin p { left: 16px; top: calc(20px + var(--notice-h, 0px)); font-size: 15px; max-width: 60vw; } #fin .hero { bottom: 30%; max-width: 70vw; } }
-/* 모두의 한 줄 기록: 승리 포즈·끝 악수 동안 왼쪽 아래 */
+/* 모두의 한 줄 기록: 승리 포즈 동안 왼쪽 아래 */
 #fin-rec { position: fixed; left: 50px; bottom: 44px; z-index: 12; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 8px 18px; align-items: baseline; color: #f7efdf; font-family: var(--font-ui, system-ui); text-shadow: 0 2px 4px #1b1220cc, 0 0 20px #120e2099; }
 #fin-rec.hidden { display: none; } #fin-rec p { display: contents; }
 #fin-rec b { font-size: 19px; font-weight: 500; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #fin-rec span { font-size: 25px; font-weight: 700; white-space: nowrap; } #fin-rec .me > * { color: #ffd98a; }

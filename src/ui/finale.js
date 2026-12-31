@@ -1,18 +1,17 @@
-// 🎬 경기 끝 '오늘의 명장면' (docs/dev/match-show.md 2장): 승패 띠 → 주인공 소개 → 다시 보기 → 승리 포즈(victory.js) + 모두의 한 줄 기록 → 네트 옆 악수
+// 🎬 경기 끝 '오늘의 명장면' (docs/dev/match-show.md 2장): 승패 띠 → 주인공 소개 → 다시 보기 → 승리 포즈(victory.js) + 모두의 한 줄 기록
 // 방장이 gameOver 소식에 best { n 몇 번째 점수, side, slot, why 이유, len 다시 보기 길이, rec 한 줄 기록 }를 실어 보냄(replay.js pickBest) → 모든 화면이 같은 시간표
 // 그동안 game.update 대신 frame()이 그림. 보기만 다름. 그 점수를 못 본 관전자는 주인공 소개를 더 길게 봄
 import { Vector3 } from 'three';
 import { Replay } from '../replay.js';
 import { applyPose, poseAt } from '../motion/poses.js';
-import { GREET, greetCam, greetEnd, greetPair } from '../motion/greet.js';
 import { restPose } from '../motion/rally.js';
 import { CHAR_Z } from '../scene.js';
 import { sideSign } from '../physics.js';
 import { playUI, setEcho, setListener } from '../audio.js';
-import { endVictory, releaseVictory } from '../victory.js';
+import { releaseVictory } from '../victory.js';
 import { syncVictoryPick } from './victoryPick.js';
 
-export const FINALE = { hero: 0.8, replay: 2.2, shake: 1.5 }; // 승패 띠 → 주인공 소개 → 다시 보기 시작 (초, gameOver부터) · 끝 악수 길이
+export const FINALE = { hero: 0.8, replay: 2.2 }; // 승패 띠 → 주인공 소개 → 다시 보기 시작 (초, gameOver부터)
 const HERO = { keys: [ // 주인공 짧은 포즈: 웅크렸다가 채를 번쩍
   { t: 0, squash: 0.95, fwd: 0.12 }, { t: 0.28, squash: 0.86, fwd: 0.3, ap: -0.7 },
   { t: 0.5, how: 'out', squash: 1.05, fwd: -0.18, twist: 0.28, gaze: 1, ap: 0.02, ay: -0.5, ax: 0.14, ayy: 0.06, oy: -0.06, oz: 0.05 },
@@ -52,7 +51,7 @@ export class Finale {
   // 매 프레임. true = 이번 화면은 여기서 그림
   frame() {
     if (this.over) return false;
-    if (this.part !== 'h') return this.after(this.game.vic, wall() - this.t0);
+    if (this.part !== 'h') { this.after(this.game.vic, wall() - this.t0); return false; }
     const t = wall() - this.t0, dt = this.last == null ? 0 : Math.min(0.05, wall() - this.last);
     this.last = wall();
     if (!this.game.spectator) syncVictoryPick(this.game);
@@ -114,40 +113,11 @@ export class Finale {
     g.w.setBall([0, -1, 0], false); g.w.clearTrail(); g.segs = null;
     g.paused = this.paused; this.stage = '';
   }
-  // 승리 포즈 동안(한 줄 기록) → 끝 악수. true = 이번 화면은 여기서 그림
+  // 승리 포즈 동안: 한 줄 기록. 포즈가 끝나면 치움 (그리기는 game.update가)
   after(v, t) {
-    if (v?.dur == null) return false;
-    const end = v.off + v.dur, u = t - end;
-    if (this.hasRec && t > v.off + (v.hideResult ? v.resultShowAt : (v.line ?? 0) + 1.4)) rc.className = '';
-    if (u < 0) return false;
-    if (u > FINALE.shake + (this.game.solo ? 0 : 1)) { this.stop(); return false; } // 방 경기는 화면이 닫힐 때까지 악수한 채로
-    this.shake(u);
-    return true;
-  }
-  shake(u) {
-    const g = this.game, w = g.w, two = g.mode === '2v2', sx = g.spectator || g.mySide === 0 ? 1 : -1;
-    if (this.part !== 's') {
-      this.part = 's'; sk.className = 'hidden';
-      endVictory(g.vic);
-      g.w.clearTrail(); w.setBall([0, -1, 0], false); w.ring.visible = w.aim.visible = false;
-      for (const c of w.team.flat()) { restPose(c); c.setTag(null); c.setOpacity(1, 1); c.setHold(true); c.group.visible = false; }
-      el.className = 'shake'; void el.offsetWidth; el.classList.add('flash');
-    }
-    for (const slot of two ? [0, 1] : [0]) {
-      const a = w.team[0][slot], b = w.team[1][slot];
-      a.group.visible = b.group.visible = true;
-      greetPair(a, b, u, { x: sx * GREET.x * (slot ? -1 : 1) }); // 2대2는 탁구대 양옆에서 한 쌍씩
-    }
-    const cam = w.camera, { pos, look } = greetCam(0.55 + u * 0.7, sx, two); // 시작 악수보다 조금 멀리 (위 결과 띠·왼쪽 아래 기록을 안 가리게)
-    cam.position.set(...pos); cam.lookAt(...look);
-    if (cam.fov !== 45) { cam.fov = 45; cam.updateProjectionMatrix(); }
-    w.setFocus(0); setEcho(0); setListener(pos, [-sx, 0, 0]);
-  }
-  unshake() {
-    for (const [side, team] of this.game.w.team.entries()) for (const c of team) {
-      if (c.rig) greetEnd(c);
-      c.setHold(false); restPose(c); c.group.rotation.y = side ? Math.PI : 0;
-    }
+    if (v?.dur == null) return;
+    if (t > v.off + v.dur) this.stop();
+    else if (this.hasRec && t > v.off + (v.hideResult ? v.resultShowAt : (v.line ?? 0) + 1.4)) rc.className = '';
   }
   fillRec() {
     const g = this.game, list = (Array.isArray(this.best.rec) ? this.best.rec : []).filter((r) => r && [0, 1].includes(r.side) && [0, 1].includes(r.slot) && typeof r.text === 'string').slice(0, 4);
@@ -166,12 +136,12 @@ export class Finale {
     }
   }
   // 경기 화면을 닫음
-  stop() { if (this.over) return; document.body.classList.remove('fin-watch'); if (this.part === 'h') this.clean(); else if (this.part === 's') this.unshake(); this.over = true; if (cur === this) { cur = null; el.className = sk.className = rc.className = 'hidden'; } }
+  stop() { if (this.over) return; document.body.classList.remove('fin-watch'); if (this.part === 'h') this.clean(); this.over = true; if (cur === this) { cur = null; el.className = sk.className = rc.className = 'hidden'; } }
 
-  // ── 건너뛰기: 선수(사람) 모두가 누르면. h = 명장면 → 승리 포즈로, p = 승리 포즈 → 끝 (악수는 건너뛰기 없음)
+  // ── 건너뛰기: 선수(사람) 모두가 누르면. h = 명장면 → 승리 포즈로, p = 승리 포즈 → 끝
   press() {
     const g = this.game;
-    if (this.over || this.part === 's' || g.spectator || this.skips.has(g.myId)) return;
+    if (this.over || g.spectator || this.skips.has(g.myId)) return;
     playUI('click');
     g.send.skip?.(this.part);
     this.skip(g.myId, this.part);
