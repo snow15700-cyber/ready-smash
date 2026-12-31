@@ -28,7 +28,7 @@ function fx() {
 }
 function run() {
     const k = key(); if (!idle() || done.has(k)) return;
-    if (selectedTheme === 'gaiden') { NeonHi.warm(() => showOnce([])); done.add(k); return; }
+    if (selectedTheme === 'gaiden') { NeonHi.warm(showOnce); done.add(k); return; }
     const jobs = carJobs(selectedTheme);
     const step = () => {
         if (!idle() || key() !== k) return;                       // 출발했거나 코스를 바꿈 → 다음 로비에서 다시
@@ -96,7 +96,7 @@ async function warmRest() {
                 visit(k, () => {
                     if (step === 0) step = 1;                                    // 풍경 만들기만
                     else if (step === 1) { if (paintNew(name, 25)) step = 2; }
-                    else if (k === 'gaiden') { if (step++ === 2) prewarmFx(); else { NeonHi.on && NeonHi.warm(() => showOnce([])); done.add(name); } }
+                    else if (k === 'gaiden') { if (step++ === 2) prewarmFx(); else { NeonHi.on && NeonHi.warm(showOnce); done.add(name); } }
                     else { jobs = jobs || carJobs(k); const o = jobs.shift()(); if (o) drawOnce(o); if (!jobs.length) done.add(name); }
                 });
             } catch (e) { console.warn('미리 준비', e); done.add(name); }
@@ -108,7 +108,7 @@ async function warmAll() {
     const t0 = performance.now(), k = key();
     try {
         clearTimeout(timer); await sleep();
-        if (selectedTheme === 'gaiden') { if (window.NeonHi && NeonHi.on) { NeonHi.warm(() => showOnce([])); done.add(k); } prewarmFx(); }
+        if (selectedTheme === 'gaiden') { if (window.NeonHi && NeonHi.on) { NeonHi.warm(showOnce); done.add(k); } prewarmFx(); }
         else if (!done.has(k)) { carJobs(selectedTheme).forEach(f => { const o = f(); if (o) drawOnce(o); }); done.add(k); }
         await sleep();
     } catch (e) { console.warn('미리 준비', e); }

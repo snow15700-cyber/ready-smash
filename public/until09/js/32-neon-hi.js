@@ -4,11 +4,12 @@
    - 도로 반사: 간판·네온관이 있는 자리를 작은 그림(z × 높이)에 찍어 두고, 젖은 길이 그 그림을 비춤 → 실제 간판 자리와 맞음 */
 (function () {
 if (!window.HiKit || !window.CURVE_GLSL || !window.gaidenParts) return;
-const { U, rnd, R, clamp, V3, Pile, M4, envOf, TONE, f } = HiKit;
+const { U, split, rnd, R, clamp, V3, Pile, M4, envOf, TONE, f } = HiKit;
+const SEG = 104, Z0 = -960, LEN2 = 1040;                         // 노을·도심의 건물·간판·가로등: z -960 ~ 80 을 104m 토막 10개로 섞음 (18-neon-city.js mix, 06c-road-mix.js)
 const LEN = 520, TOP = -440, CELL = 16.25;                     // 배경 한 바퀴 (18-neon-city.js SPAN과 같음) · 터널 고리 간격 (32칸)
 const PAL = [[1.0, 0.075, 0.62], [0.06, 0.86, 1.0], [0.44, 0.22, 1.0], [1.0, 0.36, 0.06], [0.08, 0.34, 1.0], [1.0, 0.70, 0.14]];   // 분홍 하늘 보라 주황 파랑 노랑
 const palOf = hex => { const i = { [NEON_KIT.NEON.pink]: 0, [NEON_KIT.NEON.cyan]: 1, [NEON_KIT.NEON.violet]: 2, [NEON_KIT.NEON.orange]: 3, [NEON_KIT.NEON.blue]: 4 }[hex]; return i == null ? 5 : i; };
-const N = { uS: { value: 0 }, uP: { value: 0 }, uE: { value: 0.5 }, uFar: { value: 0 }, uSplit: { value: new V3(-9999, 0, 0) }, uRef: { value: null }, uFogC: { value: new THREE.Color() } };
+const N = { uS: { value: 0 }, uP: { value: 0 }, uE: { value: 0.5 }, uFar: { value: 0 }, uSplit: { value: new V3(-9999, 0, 0) }, uRef: { value: null }, uFogC: { value: new THREE.Color() }, uEdge: { value: 0 }, uMix: { value: new Float32Array(8) } };
 const RANGE = [0, 1, 2, 3].map(() => ({ value: new THREE.Vector2(-9999, 9999) }));
 const KEYS = ['city', 'tunnel', 'bridge', 'downtown'];
 
@@ -17,23 +18,26 @@ vec3 ringCol(float i) { return pal(mod(floor(mod(i, 32.0) / 2.0), 4.0)); }
 float h2(vec2 p) { p = fract(p * vec2(0.1231, 0.4562) + 0.17); p += dot(p, p + 4.532); return fract(p.x * p.y * 7.13); }
 `.replace(/vec3\(([^)a-z]+)\)/g, (m, a) => `vec3(${a.split(',').map(x => f(x)).join(',')})`);
 const WRAP = `uniform float uS; uniform vec2 uZ;\nfloat wrapZ(float o) { return mod(o + uS - (${f(TOP)}), ${f(LEN)}) + (${f(TOP)}); }\n`;
+const MIXED = `uniform float uS; uniform vec2 uZ;\nfloat wrapZ(float o) { return o + modelMatrix[3].z; }\n`;            // 섞는 장면: 토막이 밀린 거리만 더함
+const isMix = scene => scene === 0 || scene === 3;
 // 자리 잡기: q = 굽기 전 자리, z0 = 물체 z. 장면 구간 밖이면 화면 밖으로 보냄
 const PLACE = `vec4 mvPosition = viewMatrix * curveWorld(vec4(q, 1.0)); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
   if (z0 <= uZ.x || z0 > uZ.y) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`;
 function mat(scene, vs, fs, o = {}) {
     const m = new THREE.ShaderMaterial(Object.assign({ fog: true, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), CURVE_U, N, { uT: U.uT, uN: U.uN, uZ: RANGE[scene] }, o.uniforms || {}),
-        vertexShader: CURVE_GLSL + WRAP + '#include <fog_pars_vertex>\n' + vs,
+        vertexShader: CURVE_GLSL + (o.mix ? MIXED : WRAP) + '#include <fog_pars_vertex>\n' + vs,
         fragmentShader: 'uniform sampler2D uN; uniform float uT, uP, uE;\n#include <fog_pars_fragment>\n' + TONE + '\n' + G_PAL + fs }, o.set || {}));
     m.userData.curved = true; return m;
 }
 const geoOf = (list, idx) => { const g = new THREE.BufferGeometry(); Object.entries(list).forEach(([k, [a, n]]) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n))); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); return g; };
 const meshOf = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; if (order) o.renderOrder = order; return o; };
 
-/* ---------- 반사 그림: 가로 = z(520m), 세로 = 장면 4 × 양쪽 2 × 높이 32칸(2m) ---------- */
-const RW = 512, RH = 32, ref = new Float32Array(RW * RH * 8 * 3);
-function glowAt(scene, sd, z, y, w, h, c, k) {                 // z 가운데, y 가운데, 폭, 높이
-    const row = (scene * 2 + (sd > 0 ? 1 : 0)) * RH, u0 = ((z - TOP) % LEN + LEN) % LEN / LEN * RW, v0 = y / 2, su = w / 2 / LEN * RW + 0.6, sv = h / 4 + 0.5;
+/* ---------- 반사 그림: 가로 = z(1040m, 섞지 않는 장면은 520m를 두 번), 세로 = 장면 4 × 양쪽 2 × 높이 32칸(2m) ---------- */
+const RW = 1024, RH = 32, ref = new Float32Array(RW * RH * 8 * 3);
+function glowAt(scene, sd, z, y, w, h, c, k, again) {          // z 가운데, y 가운데, 폭, 높이
+    if (!isMix(scene) && !again) glowAt(scene, sd, z + LEN, y, w, h, c, k, true);
+    const row = (scene * 2 + (sd > 0 ? 1 : 0)) * RH, u0 = ((z - TOP) % LEN2 + LEN2) % LEN2 / LEN2 * RW, v0 = y / 2, su = w / 2 / LEN2 * RW + 0.6, sv = h / 4 + 0.5;
     for (let j = 0; j < RH; j++) { const dv = Math.max(0, Math.abs(j + 0.5 - v0) - sv), a = Math.exp(-dv * dv * 0.6); if (a < 0.02) continue;
         for (let i = Math.floor(u0 - su - 5); i <= u0 + su + 5; i++) { const du = Math.max(0, Math.abs(i + 0.5 - u0) - su), b = a * Math.exp(-du * du * 0.45) * k, q = ((row + j) * RW + (i + RW * 2) % RW) * 3; if (b > 0.01) for (let n = 0; n < 3; n++) ref[q + n] += c[n] * b; } }
 }
@@ -43,14 +47,16 @@ function refTex() {
 }
 
 /* ---------- 도로 (모든 장면 공통) + 도심 인도 ---------- */
-const ROAD_FS = `varying vec3 vW, vGn; uniform sampler2D uRef; uniform float uS, uFar; uniform vec3 uSplit;
-vec3 seen(float sc, float sd, float z, float y) { float v = clamp(y / 2.0, 0.6, 31.4) + (sc * 2.0 + step(0.0, sd)) * 32.0; vec3 c = texture2D(uRef, vec2((z - uS - (${f(TOP)})) / ${f(LEN)}, v / 256.0)).rgb; return c * c * 2.0; }
+const ROAD_FS = `varying vec3 vW, vGn; uniform sampler2D uRef; uniform float uS, uFar, uEdge, uMix[8]; uniform vec3 uSplit;
+float homeZ(float z) { float j = floor((uEdge - z) / ${f(SEG)}), m = uMix[0]; for (int i = 1; i < 8; i++) if (float(i) <= j) m = uMix[i]; return z - m; }   // 화면 자리 → 섞기 전 자리
+vec3 seen(float sc, float sd, float z, float y) { float v = clamp(y / 2.0, 0.6, 31.4) + (sc * 2.0 + step(0.0, sd)) * 32.0; vec3 c = texture2D(uRef, vec2((z - (${f(TOP)})) / ${f(LEN2)}, v / 256.0)).rgb; return c * c * 2.0; }
 vec3 street(vec3 P, vec3 r, float sc, float pud) {
   float tun = step(abs(sc - 1.0), 0.5), bri = step(abs(sc - 2.0), 0.5), W = tun > 0.5 ? 14.8 : bri > 0.5 ? 13.5 : sc < 0.5 ? 25.0 : 19.0, sd = r.x < 0.0 ? -1.0 : 1.0;
   float t = max(sd * W - P.x, 0.0) / 1.0; t = (sd * W - P.x) / (abs(r.x) < 0.0015 ? 0.0015 * sd : r.x); float y = P.y + r.y * t, z = P.z + r.z * t, far = exp(-t / (tun > 0.5 ? 120.0 : 150.0));
   float e = max(r.y, 0.0); vec3 sky = mix(vec3(0.62, 0.17, 0.42), vec3(0.085, 0.045, 0.24), smoothstep(0.0, 0.45, e)); sky += vec3(1.1, 0.42, 0.16) * pow(max(dot(r, normalize(vec3(0.094, 0.05, -1.0))), 0.0), 90.0);
   vec3 wall = sc < 0.5 ? vec3(0.052, 0.032, 0.105) : vec3(0.040, 0.026, 0.085); float H = (sc < 0.5 ? (sd < 0.0 ? 26.0 : 3.0) : 62.0) * (0.6 + 0.8 * texture2D(uN, vec2((z - uS) / 130.0, 0.2 + 0.4 * sd)).r);
-  vec3 lit = (seen(sc, sd, z, y) * 0.5 + seen(sc, sd, z, y * 0.72 + 0.8) * 0.28 + seen(sc, sd, z, y * 1.35 + 1.5) * 0.22) * step(y, 66.0) * (0.75 + 0.5 * uE) * (0.85 + 0.5 * uP);
+  float hz = tun + bri > 0.5 ? z - uS : homeZ(z);
+  vec3 lit = (seen(sc, sd, hz, y) * 0.5 + seen(sc, sd, hz, y * 0.72 + 0.8) * 0.28 + seen(sc, sd, hz, y * 1.35 + 1.5) * 0.22) * step(y, 66.0) * (0.75 + 0.5 * uE) * (0.85 + 0.5 * uP);
   if (tun > 0.5) {
     vec3 c = vec3(0.020, 0.012, 0.052) + lit * far; { vec3 wl = c; float up = smoothstep(7.5, 14.0, y), tc = (12.8 - P.y) / max(r.y, 0.002), x = P.x + r.x * tc, zc = (P.z + r.z * tc - uS - (${f(TOP)})) / ${f(CELL)}, k = abs(fract(zc + 0.5) - 0.5) * ${f(CELL)}; c = vec3(0.020, 0.012, 0.052) + pal(2.0) * exp(-pow(abs(abs(x) - 4.0) * 1.5, 2.0)) * 0.9 + ringCol(floor(zc + 0.5)) * exp(-k * k * 0.30) * (0.28 + 0.6 * uP); c *= exp(-tc / 130.0); c = mix(wl, c, up); }
     return c;
@@ -101,7 +107,9 @@ function roadMeshes() {
 /* ---------- 건물 ----------
    aB(종류, 난수, 면 폭, 꼭대기 y) · aN(모서리 네온 색, 띠 색, 네모 테 색, 난수) — 색 -1 = 없음. 창·벽·네온관은 셰이더가 그림 */
 const FACE_VS = `attribute vec4 aB, aN; attribute vec3 aC; attribute float aO; varying vec3 vN, vP, vC; varying vec2 vU; varying vec4 vB, vNe;
-void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vN = normal; vP = q; vC = aC; vU = uv; vB = aB; vNe = aN; ${PLACE} }`;
+void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vN = normal; vP = q; vU = uv; vB = aB; vNe = aN;
+  float v = modelMatrix[3].y; vB.y = fract(aB.y + v * 0.377); vC = aC * (0.86 + 0.28 * fract(aB.y * 7.3 + v * 0.618));   // 같은 토막이 다시 와도 불 켜진 창·벽 밝기가 다름 (네온관 색은 길에 비치므로 그대로)
+  ${PLACE} }`;
 const FACE_FS = `varying vec3 vN, vP, vC; varying vec2 vU; varying vec4 vB, vNe; uniform float uS, uShop;
 float box(vec2 q, vec2 lo, vec2 hi, vec2 a) { vec2 k = smoothstep(lo - a, lo + a, q) * (1.0 - smoothstep(hi - a, hi + a, q)); return k.x * k.y; }
 vec3 tube(float d, float px, vec3 c) { d = abs(d); float w = 0.11, core = (1.0 - smoothstep(w, w + px * 1.2, d)) * min(1.0, w * 2.4 / px); return (c * (core * 2.4 + 0.55 * exp(-d * 1.5) + 0.12 * exp(-d * 0.42)) + vec3(0.9) * core * 0.45); }
@@ -148,7 +156,7 @@ function Blocks(scene) {
             quad([[x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0]], [0, 1, 0], w, yy);
             if (neon[0] >= 0) { const y1 = Math.min(60, top); [z0, z1].forEach(e => glowAt(scene, sd, z + e * 0.95, y1 / 2, 0.8, Math.max(2, y1), PAL[neon[0]], 0.55)); }
         },
-        mesh: shop => meshOf(geoOf(A, idx), mat(scene, FACE_VS, FACE_FS, { uniforms: { uShop: { value: shop ? 1 : 0 } } })),
+        mesh: shop => split(meshOf(geoOf(A, idx), mat(scene, FACE_VS, FACE_FS, { mix: true, uniforms: { uShop: { value: shop ? 1 : 0 } } })), 'aO', 0, city.mix, true),
     };
 }
 const neonPick = (a, b, c) => { const p = () => [0, 0, 1, 1, 2, 3, 4][Math.floor(rnd() * 7)]; return [rnd() < a ? p() : -1, rnd() < b ? p() : -1, rnd() < c ? p() : -1, rnd()]; };
@@ -188,23 +196,24 @@ function Signs(scene, pile) {
                 `varying vec2 vU; uniform sampler2D tMap; void main() { vec3 c = texture2D(tMap, vU).rgb; vec2 q = vU * vec2(1024.0, 1536.0) / 5.0; float px = max(fwidth(q.x), fwidth(q.y)), led = mix(1.0 - 0.45 * smoothstep(0.30, 0.52, length(fract(q) - 0.5)), 0.86, smoothstep(0.25, 0.7, px)); float sw = fract(vU.y * 6.0 - uT * 0.22 + floor(vU.x * 2.0) * 0.4); c *= led * (1.10 + 0.22 * uP) * (1.0 + 0.5 * smoothstep(0.06, 0.0, abs(sw - 0.5)));
   gl_FragColor = vec4(c, 1.0);
   #include <fog_fragment>
-}`, { uniforms: { tMap: { value: atlas } }, set: { side: THREE.DoubleSide } });
-            return [meshOf(geoOf(A, idx), m), haloMesh(scene, B, bi)];
+}`, { mix: true, uniforms: { tMap: { value: atlas } }, set: { side: THREE.DoubleSide } });
+            return [split(meshOf(geoOf(A, idx), m), 'aO', 0, city.mix), split(haloMesh(scene, B, bi), 'aO', 0, city.mix)];
         },
     };
 }
 function haloMesh(scene, B, bi) {
     return meshOf(geoOf(B, bi), mat(scene, `attribute vec2 aQ; attribute vec3 aH, aC; attribute float aO; varying vec2 vQ; varying vec3 vH, vC; varying float vF; void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vQ = aQ; vH = aH; vC = aC; ${PLACE} vF = 1.0 - smoothstep(120.0, 400.0, -mvPosition.z); }`,
         `varying vec2 vQ; varying vec3 vH, vC; varying float vF; void main() { vec2 d = abs(vQ) - vH.xy; float s = length(max(d, 0.0)) / vH.z, a = max(1.0 - s, 0.0); gl_FragColor = vec4(vC * a * a * a * vF * (0.75 + 0.35 * uE + 0.6 * uP), 1.0); }`,
-        { set: { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, side: THREE.DoubleSide } }), 6);
+        { mix: true, set: { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, side: THREE.DoubleSide } }), 6);
 }
 // 화면을 보는 동그란 빛 (가로등·옥상 등). [x, y, z, 크기, 색]
 function lampMesh(scene, list) {
     const A = { position: [[], 3], aQ: [[], 3], aC: [[], 3], aO: [[], 1] }, idx = [];
     list.forEach(([x, y, z, s, c]) => { const k = A.aO[0].length; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { A.position[0].push(x, y, 0); A.aQ[0].push(a, b, s); A.aC[0].push(...c); A.aO[0].push(z); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); });
-    return meshOf(geoOf(A, idx), mat(scene, `attribute vec3 aQ, aC; attribute float aO; varying vec2 vQ; varying vec3 vC; void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vQ = aQ.xy; ${PLACE.replace('gl_Position = projectionMatrix', 'mvPosition.xy += aQ.xy * aQ.z * 0.5; mvPosition.z += 0.4; vC = aC * (1.0 - smoothstep(100.0, 420.0, -mvPosition.z)); gl_Position = projectionMatrix')} }`,
+    const out = meshOf(geoOf(A, idx), mat(scene, `attribute vec3 aQ, aC; attribute float aO; varying vec2 vQ; varying vec3 vC; void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vQ = aQ.xy; ${PLACE.replace('gl_Position = projectionMatrix', 'mvPosition.xy += aQ.xy * aQ.z * 0.5; mvPosition.z += 0.4; vC = aC * (1.0 - smoothstep(100.0, 420.0, -mvPosition.z)); gl_Position = projectionMatrix')} }`,
         'varying vec2 vQ; varying vec3 vC; void main() { float a = max(0.0, 1.0 - length(vQ)); gl_FragColor = vec4(vC * (a * a * 0.42 + pow(a, 7.0) * 1.2) * (0.85 + 0.35 * uP), 1.0); }',
-        { set: { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } }), 6);
+        { mix: isMix(scene), set: { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } }), 6);
+    return isMix(scene) ? split(out, 'aO', 0, city.mix) : out;
 }
 // 물건 (기둥·난간·간판 틀). 종류 3 = 박자에 맞춰 밝아지는 빛, 4 = 늘 켜진 빛
 const propMat = (scene, tint = [1, 1, 1], extra) => mat(scene, `attribute vec3 aC, aE; varying vec3 vC, vN, vP, vL; varying float vK; void main() { float z0 = wrapZ(aE.x); vec3 q = position; q.z += z0; vC = aC; vN = normal; vP = q; vL = vec3(position.xy, position.z + aE.x); vK = aE.y; ${PLACE} }`,
@@ -216,19 +225,19 @@ const propMat = (scene, tint = [1, 1, 1], extra) => mat(scene, `attribute vec3 a
     c += vec3(0.50, 0.20, 0.62) * pow(1.0 - clamp(dot(V, n), 0.0, 1.0), 4.0) * 0.22; }
   gl_FragColor = vec4(tone(c), 1.0);
   #include <fog_fragment>
-}`, extra);
+}`, Object.assign({ mix: isMix(scene) }, extra));
 const IRON = [0.060, 0.050, 0.105], STEEL = [0.150, 0.120, 0.260], boxG = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 
 /* ---------- 🌇 노을 고가도로 ---------- */
 function cityScene(root) {
     const S = 0, bl = Blocks(S), pile = Pile(), sg = Signs(S, pile), lamps = [];
     const roof = (x, z, w, d, top) => { if (rnd() < 0.7) pile.add(boxG(w * 0.4, 3, d * 0.4), M4(x + R(-2, 2), top + 1.5, 0), z, [0.10, 0.075, 0.20], 0); if (rnd() < 0.5) { const h = R(4, 9); pile.add(new THREE.CylinderGeometry(0.08, 0.16, h, 5), M4(x + w * 0.2, top + h / 2, 0), z, IRON, 0); lamps.push([x + w * 0.2, top + h, z, 5, PAL[Math.floor(rnd() * 3)]]); } };
-    const row = (sd, near, far, fn) => { for (let z = TOP + LEN; z > TOP + 12;) { const d = Math.min(R(13, 22), z - TOP); if (d < 10) break; fn(sd, z - d / 2, d); z -= d + R(1, 4); } };
+    const row = (sd, fn) => city.mix.row(rnd, 5, 13, 22, 1, 4, (z, d) => fn(sd, z, d));
     const board = (sd, x, z, w, d, top, p) => { const X = x - sd * w / 2; if (top > 12 && rnd() < p) { const q = Math.min(d - 2, 11); sg.board(Math.floor(rnd() * 8), X, R(6, Math.max(7, Math.min(top - 5, 20))), z, sd, q); return true; } if (top > 9 && rnd() < p + 0.15) sg.blade(Math.floor(rnd() * 8), X, R(5, Math.max(6, Math.min(top - 5, 13))), z, sd, R(7, 10), d / 2 - 1.5); return false; };
-    row(-1, 0, 0, (sd, z, d) => { const w = R(12, 20), x = -(24 + w / 2 + R(0, 4)), top = R(9, 40); bl.add(x, z, w, d, top, neonPick(0.42, 0.34, board(sd, x, z, w, d, top, 0.30) ? 0 : 0.42), 1); roof(x, z, w, d, top); if (rnd() < 0.85) { const w2 = R(14, 24), t2 = R(34, 84), x2 = -(46 + w2 / 2 + R(0, 6)); bl.add(x2, z, w2, d, t2, neonPick(0.6, 0.45, 0.3), 0.9); roof(x2, z, w2, d, t2); } });
-    row(1, 0, 0, (sd, z, d) => { const w = R(12, 22), tall = rnd() < 0.34, x = 24 + w / 2 + R(0, 8), top = tall ? R(10, 28) : R(-17, -4); bl.add(x, z, w, d, top, neonPick(0.6, 0.4, tall && board(sd, x, z, w, d, top, 0.35) ? 0 : 0.4), 1.05); roof(x, z, w, d, top); if (rnd() < 0.65) { const w2 = R(14, 24), t2 = R(0, 34), x2 = 62 + w2 / 2 + R(0, 10); bl.add(x2, z, w2, d, t2, neonPick(0.55, 0.45, 0.35), 0.95); roof(x2, z, w2, d, t2); } });
+    row(-1, (sd, z, d) => { const w = R(12, 20), x = -(24 + w / 2 + R(0, 4)), top = R(9, 40); bl.add(x, z, w, d, top, neonPick(0.42, 0.34, board(sd, x, z, w, d, top, 0.30) ? 0 : 0.42), 1); roof(x, z, w, d, top); if (rnd() < 0.85) { const w2 = R(14, 24), t2 = R(34, 84), x2 = -(46 + w2 / 2 + R(0, 6)); bl.add(x2, z, w2, d, t2, neonPick(0.6, 0.45, 0.3), 0.9); roof(x2, z, w2, d, t2); } });
+    row(1, (sd, z, d) => { const w = R(12, 22), tall = rnd() < 0.34, x = 24 + w / 2 + R(0, 8), top = tall ? R(10, 28) : R(-17, -4); bl.add(x, z, w, d, top, neonPick(0.6, 0.4, tall && board(sd, x, z, w, d, top, 0.35) ? 0 : 0.4), 1.05); roof(x, z, w, d, top); if (rnd() < 0.65) { const w2 = R(14, 24), t2 = R(0, 34), x2 = 62 + w2 / 2 + R(0, 10); bl.add(x2, z, w2, d, t2, neonPick(0.55, 0.45, 0.35), 0.95); roof(x2, z, w2, d, t2); } });
     // 난간 위 낮은 가로등 (26m마다)
-    for (let i = 0; i < 20; i++) [-1, 1].forEach(sd => { const z = TOP + 13 + i * 26, c = PAL[i % 2 ? 0 : 3]; pile.add(boxG(0.16, 5.6, 0.16), M4(sd * 13.2, 3.6, 0), z, IRON, 0); pile.add(boxG(1.5, 0.12, 0.2), M4(sd * 12.6, 6.4, 0), z, IRON, 0); pile.add(boxG(1.0, 0.08, 0.26), M4(sd * 12.4, 6.31, 0), z, c, 4); lamps.push([sd * 12.4, 6.2, z, 4.2, c]); glowAt(S, sd, z, 6, 0.8, 1.5, c, 0.9); });
+    for (let i = 0; i < 40; i++) [-1, 1].forEach(sd => { const z = Z0 + 13 + i * 26, c = PAL[i % 2 ? 0 : 3]; pile.add(boxG(0.16, 5.6, 0.16), M4(sd * 13.2, 3.6, 0), z, IRON, 0); pile.add(boxG(1.5, 0.12, 0.2), M4(sd * 12.6, 6.4, 0), z, IRON, 0); pile.add(boxG(1.0, 0.08, 0.26), M4(sd * 12.4, 6.31, 0), z, c, 4); lamps.push([sd * 12.4, 6.2, z, 4.2, c]); glowAt(S, sd, z, 6, 0.8, 1.5, c, 0.9); });
     // 아래 시내: 어두운 땅 + 거리 불빛
     const g = strip([[-420, -32], [-120, -32], [0, -32], [120, -32], [420, -32]], 0, 0, 5, 13);
     const gm = mat(S, `attribute float aO; varying vec3 vW; void main() { float z0 = wrapZ(aO); vec3 q = position; q.z += z0; vW = q; ${PLACE} }`,
@@ -237,7 +246,7 @@ function cityScene(root) {
   gl_FragColor = vec4(tone(c), 1.0);
   #include <fog_fragment>
 }`, { set: { side: THREE.DoubleSide } });
-    return [bl.mesh(false), pile.build(propMat(S)), ...sg.meshes(), lampMesh(S, lamps), meshOf(g, gm, 4)];
+    return [bl.mesh(false), split(pile.build(propMat(S)), 'aE', 0, city.mix), ...sg.meshes(), lampMesh(S, lamps), meshOf(g, gm, 4)];
 }
 
 /* ---------- 🌀 빛 터널 ---------- */
@@ -306,20 +315,19 @@ function bridgeScene() {
 /* ---------- 🏙️ 전광판 도심 ---------- */
 function downScene() {
     const S = 3, bl = Blocks(S), pile = Pile(), sg = Signs(S, pile), lamps = [];
-    [-1, 1].forEach(sd => { let last = -1; for (let z = TOP + LEN; z > TOP + 12;) {
-        const d = Math.min(R(14, 23), z - TOP); if (d < 10) break; const w = R(14, 22), top = R(46, 118), x = sd * (19.2 + w / 2 + R(0, 1.2)), X = x - sd * w / 2, zc = z - d / 2, big = rnd() < 0.62;
+    [-1, 1].forEach(sd => { let last = -1; city.mix.row(rnd, 5, 14, 23, 0.5, 2.2, (zc, d) => {
+        const w = R(14, 22), top = R(46, 118), x = sd * (19.2 + w / 2 + R(0, 1.2)), X = x - sd * w / 2, big = rnd() < 0.62;
         bl.add(x, zc, w, d, top, neonPick(0.55, 0.40, big ? 0 : 0.5), 0.95);
         if (big) { let i = Math.floor(rnd() * 8); if (i === last) i = (i + 3) % 8; last = i; sg.board(i, X, R(11, 24), zc, sd, Math.min(d - 2, R(11, 16))); if (rnd() < 0.4) sg.board((i + 5) % 8, X, R(34, 44), zc, sd, Math.min(d - 2, 13)); }
         const n = rnd() < 0.8 ? 1 + (rnd() < 0.35) : 0; for (let k = 0; k < n; k++) sg.blade(Math.floor(rnd() * 8), X, 9.5 + k * 11 + R(0, 3), zc, sd, R(8, 11), d / 2 - 1.2 - k * 1.5);
         // 1층 가게: 간판 띠 + 차양
         const c = PAL[Math.floor(rnd() * 6)]; pile.add(boxG(0.4, 0.9, d - 1), M4(X - sd * 0.2, 4.0, 0), zc, [0.06, 0.04, 0.12], 0); pile.add(boxG(0.14, 0.14, d - 1.4), M4(X - sd * 0.46, 4.42, 0), zc, c, 3); pile.add(boxG(0.14, 0.14, d - 1.4), M4(X - sd * 0.46, 3.58, 0), zc, c, 3); glowAt(S, sd, zc, 2.6, d - 2, 2.6, [1.0, 0.62, 0.34], 0.45); glowAt(S, sd, zc, 4, d - 2, 0.6, c, 0.6);
         for (let k = 0; k < 3; k++) pile.add(boxG(0.5, 0.7, 1.0), M4(X - sd * 0.25, R(16, 40), R(-d / 2 + 1, d / 2 - 1)), zc, STEEL, 0);
-        z -= d + R(0.5, 2.2);
-    } });
-    for (let i = 0; i < 16; i++) [-1, 1].forEach(sd => { const z = TOP + 8 + i * 32.5 + (sd > 0 ? 16 : 0); pile.add(new THREE.CylinderGeometry(0.08, 0.13, 5.4, 6), M4(sd * 14.4, 2.6, 0), z, IRON, 0); pile.add(new THREE.SphereGeometry(0.34, 10, 8), M4(sd * 14.4, 5.5, 0), z, [1.0, 0.55, 0.80], 4); lamps.push([sd * 14.4, 5.5, z, 4.6, [1.0, 0.36, 0.66]]); glowAt(S, sd, z, 5.5, 0.8, 1.4, [1.0, 0.4, 0.7], 0.9); });
+    }); });
+    for (let i = 0; i < 30; i++) [-1, 1].forEach(sd => { const z = Z0 + 8 + i * SEG / 3 + (sd > 0 ? 17 : 0); pile.add(new THREE.CylinderGeometry(0.08, 0.13, 5.4, 6), M4(sd * 14.4, 2.6, 0), z, IRON, 0); pile.add(new THREE.SphereGeometry(0.34, 10, 8), M4(sd * 14.4, 5.5, 0), z, [1.0, 0.55, 0.80], 4); lamps.push([sd * 14.4, 5.5, z, 4.6, [1.0, 0.36, 0.66]]); glowAt(S, sd, z, 5.5, 0.8, 1.4, [1.0, 0.4, 0.7], 0.9); });
     // 길 위를 건너는 작은 등 줄 (표지판보다 높이)
-    for (let i = 0; i < 4; i++) { const z = TOP + 105 + i * 130; for (let k = 0; k <= 18; k++) { const u = k / 18 * 2 - 1, y = 21 + u * u * 4; pile.add(boxG(0.34, 0.42, 0.34), M4(u * 18.5, y, 0), z, PAL[[0, 1, 5][k % 3]], 3); if (k < 18) { const u2 = (k + 1) / 18 * 2 - 1, dy = (u2 * u2 - u * u) * 4, dx = 37 / 18; pile.add(boxG(Math.hypot(dx, dy), 0.05, 0.05), M4((u + u2) / 2 * 18.5, y + dy / 2 + 0.2, 0, 0, 0, Math.atan2(dy, dx)), z, IRON, 0); } } }
-    return [bl.mesh(true), pile.build(propMat(S)), ...sg.meshes(), lampMesh(S, lamps)];
+    for (let i = 0; i < 10; i++) { if (i % 5 === 3) continue; const z = Z0 + 52 + i * SEG; for (let k = 0; k <= 18; k++) { const u = k / 18 * 2 - 1, y = 21 + u * u * 4; pile.add(boxG(0.34, 0.42, 0.34), M4(u * 18.5, y, 0), z, PAL[[0, 1, 5][k % 3]], 3); if (k < 18) { const u2 = (k + 1) / 18 * 2 - 1, dy = (u2 * u2 - u * u) * 4, dx = 37 / 18; pile.add(boxG(Math.hypot(dx, dy), 0.05, 0.05), M4((u + u2) / 2 * 18.5, y + dy / 2 + 0.2, 0, 0, 0, Math.atan2(dy, dx)), z, IRON, 0); } } }
+    return [bl.mesh(true), split(pile.build(propMat(S)), 'aE', 0, city.mix), ...sg.meshes(), lampMesh(S, lamps)];
 }
 
 /* ---------- 하늘: 노을 밤 · 구름 · 별 · 줄무늬 해 · 산 두 겹 · (다리) 먼 도시 ---------- */
@@ -365,9 +373,9 @@ function ranges(beat, bpm) {
 }
 window.NeonHi = {
     get on() { return on; },
-    tick(dist, beat, bpm, pulse, E, farK) { N.uS.value = (N.uS.value + dist) % LEN; N.uP.value = pulse; N.uE.value = E; N.uFar.value = farK; N.uFogC.value.copy(city.fog.color); ranges(beat, bpm); },
+    tick(dist, beat, bpm, pulse, E, farK) { N.uS.value = (N.uS.value + dist) % LEN2; N.uEdge.value = city.mix.edge; N.uMix.value = city.mix.src; N.uP.value = pulse; N.uE.value = E; N.uFar.value = farK; N.uFogC.value.copy(city.fog.color); ranges(beat, bpm); },
     // 로비에서 미리 그려 두기 (31-warm.js): 네 장면을 다 보이게 하고 한 번 그림
-    warm(draw) { if (!on) return; const keep = RANGE.map(r => r.value.clone()), vis = groups.map(g => g.visible); RANGE.forEach(r => r.value.set(-9999, 9999)); groups.forEach(g => { g.visible = true; }); draw(); RANGE.forEach((r, i) => r.value.copy(keep[i])); groups.forEach((g, i) => { g.visible = vis[i]; }); },
+    warm(draw) { if (!on) return; const keep = RANGE.map(r => r.value.clone()), vis = groups.map(g => g.visible); RANGE.forEach(r => r.value.set(-9999, 9999)); groups.forEach(g => { g.visible = true; }); draw(city.mix.all()); RANGE.forEach((r, i) => r.value.copy(keep[i])); groups.forEach((g, i) => { g.visible = vis[i]; }); },
 };
 HiKit.course({ themes: ['gaiden'], build });
 })();

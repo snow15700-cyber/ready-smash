@@ -5,7 +5,7 @@
      bridge   바다 위 다리: 큰 주탑·케이블 · 아래 밤바다 + 먼 시내 불빛 반사
      downtown 전광판 도심: 바짝 붙은 높은 빌딩 · 큰 전광판 · 세로 한글 간판 · 도로 위 표지판
    만들기: buildGaidenScene(kind, city) → { root, update(dz, pulse, energy, beat), fog?, bg? }
-   모두 SPAN(520m)마다 되돌아가며 흐름. 길게 뻗은 것은 굽은 길(19)을 위해 길이 방향으로 잘게 나눔.
+   땅·터널·다리는 SPAN(520m)마다 되돌아가며 흐르고, 건물·간판은 토막을 섞음(city.mix). 길게 뻗은 것은 굽은 길(19)을 위해 길이 방향으로 잘게 나눔.
    docs/dev/commute/gaiden.md 3-8장 */
 (function () {
 const { ROAD_W, SPAN, Z_NEAR, NEON, seeded, canvasTex, glowTex, facadeTex } = NEON_KIT;
@@ -20,7 +20,7 @@ function scroller() {
     return {
         list,
         add(o) { list.push(o); return o; },
-        tick(dz) { list.forEach(o => { let z = o.position.z + dz; if (z > Z_NEAR + 30) z -= SPAN; o.position.z = z; }); },
+        tick(dz) { list.forEach(o => { if (o.userData.home !== undefined) return; let z = o.position.z + dz; if (z > Z_NEAR + 30) z -= SPAN; o.position.z = z; }); },
     };
 }
 // 글자 전광판 그림
@@ -152,7 +152,7 @@ const BILLBOARDS = [
 ];
 const VSIGNS = [['치킨', NEON.orange], ['노래방', NEON.pink], ['PC방', NEON.cyan], ['24시', '#ffe46a'], ['편의점', NEON.blue], ['분식', NEON.pink], ['당구장', NEON.violet], ['호텔', NEON.cyan]];
 function buildDowntown(city) {
-    const root = new THREE.Group(), sc = scroller(), r = seeded(9090), GY = -32;
+    const root = new THREE.Group(), sc = scroller(), r = seeded(9090), GY = -32, mix = city.mix;
     const facades = []; for (let i = 0; i < 6; i++) facades.push(new THREE.MeshBasicMaterial({ color: 0xa8a8b8, map: facadeTex(500 + i * 17, ['#2a2560', '#33285e', '#232657'][i % 3]) }));
     const sideMat = new THREE.MeshLambertMaterial({ color: 0x2c2766 }), roofMat = new THREE.MeshLambertMaterial({ color: 0x221d50 });
     const bbMats = BILLBOARDS.map(([l, c]) => additive(0xffffff, 0.95, signTex(l, c, '#120a30')));
@@ -163,29 +163,31 @@ function buildDowntown(city) {
     for (let z = Z_NEAR; z > Z_NEAR - SPAN; z -= 40) { const t = new THREE.Mesh(new THREE.PlaneGeometry(900, 40, 8, 5), gMat); t.rotation.x = -Math.PI / 2; t.position.set(0, GY, z - 20); root.add(t); sc.add(t); }
     // 바짝 붙은 높은 빌딩 줄 (양쪽)
     [-1, 1].forEach(sd => {
-        for (let z = Z_NEAR; z > Z_NEAR - SPAN; ) {
-            const d = 14 + r() * 10, w = 14 + r() * 8, top = 45 + r() * 80, h = top - GY, x = sd * (HALF + 7 + w / 2 + r() * 2);
+        mix.row(r, 5, 14, 24, 0.5, 2.5, (z, d) => {                 // 건물·간판은 토막을 섞음 (06c-road-mix.js)
+            const put = o => { root.add(o); mix.ride(o, z); sc.list.push(o); }, w = 14 + r() * 8, top = 45 + r() * 80, h = top - GY, x = sd * (HALF + 7 + w / 2 + r() * 2);
             const face = facades[Math.floor(r() * facades.length)];
             const mats = sd < 0 ? [face, sideMat, roofMat, roofMat, face, sideMat] : [sideMat, face, roofMat, roofMat, face, sideMat];
-            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); b.position.set(x, GY + h / 2, z - d / 2); root.add(b); sc.add(b);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); b.position.set(x, GY + h / 2, z); put(b);
             // 큰 전광판 (도로 쪽 면)
             if (r() < 0.55) {
                 const bw = Math.min(d - 2, 10 + r() * 6), bh = bw * 0.5, m = bbMats[Math.floor(r() * bbMats.length)];
-                const p = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), m); p.rotation.y = -sd * Math.PI / 2; p.position.set(x - sd * (w / 2 + 0.2), 10 + r() * 30, z - d / 2); root.add(p); sc.add(p);
+                const p = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), m); p.rotation.y = -sd * Math.PI / 2; p.position.set(x - sd * (w / 2 + 0.2), 10 + r() * 30, z); put(p);
             }
             // 세로 한글 간판 (도로 쪽으로 튀어나옴)
             if (r() < 0.7) {
                 const m = vMats[Math.floor(r() * vMats.length)], vh = 9 + r() * 6;
-                const v = new THREE.Mesh(new THREE.BoxGeometry(0.5, vh, 2.6), [sideMat, sideMat, sideMat, sideMat, m, m]);
-                v.rotation.y = Math.PI / 2; v.position.set(x - sd * (w / 2 + 1.6), 4 + vh / 2 + r() * 6, z - d * 0.2); root.add(v); sc.add(v);
+                const v = new THREE.Mesh(new THREE.BoxGeometry(0.5, vh, 2.6), [m, m, sideMat, sideMat, sideMat, sideMat]);
+                v.rotation.y = Math.PI / 2; v.position.set(x - sd * (w / 2 + 1.6), 4 + vh / 2 + r() * 6, z + d * 0.3); put(v);
             }
-            z -= d + 0.5 + r() * 2;
-        }
+        });
     });
     // 도로 위 초록 표지판 다리 (130m마다) — 출근길 신호등처럼 카메라 위로 지나가게 높이 달고, 가까이 오면 반투명
     //  (06-scene.js fadeTrafficLight와 같음: z -40에서 시작 → z -14에서 35%) · 표지판마다 재질을 따로 둬야 가까운 것만 반투명
     const signs = [['광화문 ↑', '네온시티 →'], ['회사 1.2km ↑', '지각 ←'], ['네온 출근길 ↑', '집 ✕']];
     const signTexs = signs.map(pair => pair.map(t => signTex([t], '#7dffb0', '#0c3a2a', 512, 160)));
+    // 지나간 표지판 다리가 다시 앞에 설 때 다른 문구로 (바로 앞 것과는 다르게)
+    let lastSign = 0;
+    function newSign(t) { lastSign = (lastSign + 1 + Math.floor(Math.random() * (signs.length - 1))) % signs.length; t.mats.slice(1).forEach((m, i) => { m.map = signTexs[lastSign][i]; }); }
     const gantries = [], SIGN_Y = 10.4, BEAM_Y = 11.9;
     for (let k = 0; k < 4; k++) {
         const g = new THREE.Group(), mats = [];
@@ -197,7 +199,7 @@ function buildDowntown(city) {
             const p = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 3), m); p.position.set((i ? 1 : -1) * 5.6, SIGN_Y, 0.5); g.add(p);
         });
         g.position.z = Z_NEAR - 40 - k * SPAN / 4; root.add(g); sc.add(g);
-        g.userData.alone = true; gantries.push({ g, mats, alpha: 1 });
+        g.userData.alone = true; gantries.push({ g, mats, alpha: 1, z: g.position.z });
     }
     function fadeGantry(t) {
         const z = t.g.position.z, a = z < -40 ? 1 : z > -14 ? 0.35 : 1 - 0.65 * (z + 40) / 26;
@@ -209,7 +211,7 @@ function buildDowntown(city) {
         root, items: sc.list, hideCity: true, fog: { color: '#4a2f8a', near: 50, far: 400 },
         update(dz, pulse, E) {
             sc.tick(dz);
-            gantries.forEach(fadeGantry);
+            gantries.forEach(t => { if (t.g.position.z < t.z - 100) newSign(t); t.z = t.g.position.z; fadeGantry(t); });
             bbMats.forEach(m => { m.opacity = 0.75 + 0.25 * pulse; });
             const k = 0.85 + 0.3 * pulse; pulseMats.forEach(m => m.color.setScalar(k));
         },
