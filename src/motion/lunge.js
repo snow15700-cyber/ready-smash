@@ -4,7 +4,7 @@
 import { poseAt } from './poses.js';
 import { STROKES, mirrorPose } from './strokes.js';
 
-export const FAR = { reach: 0.9, dive: 1.5 }; // 칠 자리가 가운데에서 이만큼 옆이면(m)
+export const FAR = { reach: 1.2, dive: 1.5 }; // 칠 자리가 가운데에서 이만큼 옆이면(m)
 const KIND = {
   // at = 닿을 때 몸이 공에서 떨어진 거리 · x = 그때 자세 표의 x · from = 시작 · up = 이때부터 자세를 풂 · walk = 이때부터 제자리로 · end = 끝 · hops = 돌아올 때 스텝 수
   reach: { m: STROKES.reach, at: 0.67, x: 0.48, from: 0.42, up: [1.4, 1.72], walk: 1.5, end: 2.05, hops: 2 },
@@ -18,7 +18,7 @@ export function planLunge(c, ex, x, m, now, v = 0) {
   if (ex.t - now < 0.35) return; // 이미 늦었으면(방금 일어남) 그냥 달려가서 침
   const far = Math.abs(ex.pos[0]), run = Math.abs(ex.pos[0] - x);
   const kind = far >= FAR.dive && run > 1 ? 'dive' : far >= FAR.reach && run > 0.6 ? 'reach' : null;
-  if (kind) c.lunge = { kind, ex, v: Math.max(-5, Math.min(5, v)), d: Math.sign(ex.pos[0]) * m, m, a: kind === 'dive' ? 1 : 0.45 + 0.55 * cl((far - FAR.reach) / 0.4), ph: null, last: 0, by: 0, lie: 0 };
+  if (kind) c.lunge = { kind, ex, v: Math.max(-5, Math.min(5, v)), d: Math.sign(ex.pos[0]) * m, m, a: kind === 'dive' ? 1 : 0.45 + 0.55 * cl((far - FAR.reach) / 0.3), ph: null, last: 0, by: 0, lie: 0 };
 }
 // 다음에 칠 공까지 일어나기: by = 이때까지 제자리에
 export function hurryLunge(c, by) { const L = c.lunge; if (L) L.by = L.by ? Math.min(L.by, by) : by; }
@@ -53,5 +53,5 @@ export function lungeNow(c, now, x, hit) {
   const u = cl((L.ph - L.ph0) / Math.max(0.05, 1 - L.ph0)), back = ease((L.ph - K.walk) / (K.end - K.walk));
   const path = L.x0 + (L.x1 - L.x0) * u * u * (1.6 - 0.6 * u) + (L.v || 0) * u * (1 - L.ph0) * (1 - u) ** 2 /* 달리던 빠르기를 이어서 */ + go * L.d * L.m;
   const k = ease((L.ph - L.ph0) / 0.16) * (1 - ease((L.ph - K.up[0]) / (K.up[1] - K.up[0]))) * L.a;
-  return { x: path + (x - path) * back, k, p, steps, hops: K.hops, cam: L.kind === 'dive' ? ease((L.ph - 1) / 0.5) * (1 - ease((L.ph - 2.1) / 0.8)) : 0 };
+  return { x: path + (x - path) * back, k, p, steps, hops: K.hops, kind: L.kind, d: L.d, cam: L.kind === 'dive' ? ease((L.ph - 1) / 0.5) * (1 - ease((L.ph - 2.1) / 0.8)) : 0 };
 }

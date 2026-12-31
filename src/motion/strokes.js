@@ -26,7 +26,7 @@ export const STROKES = {
     K(0.8, { squash: 0.98, fwd: 0.22, twist: 0.04, ar: -0.6, ax: 0, ayy: 0, az: 0 }, 'in'), K(0.9, { squash: 0.99, fwd: 0.22, twist: 0.1, ar: -0.45, ax: -0.02, ayy: 0.02, az: -0.03 }),
     K(1.08, { squash: 1.03, fwd: 0.2, side: -0.08, twist: 0.52, ar: 0.1, ap: 0.3, ax: -0.08, ayy: 0.2, az: -0.12, oz: 0.04 }, 'out'), K(1.2, { squash: 1.01, fwd: 0.2, side: -0.06, twist: 0.46, ar: 0.1, ap: 0.26, ax: -0.08, ayy: 0.18, az: -0.1, oz: 0.02 }), // 이마 앞에서 끝
     K(1.65), K(2.1)] },
-  reach: { name: '크게 뻗기', sub: '옆으로 0.9~1.5m', len: 2.7, hit: 1.0, side: true, steps: [SPLIT, [1.72, 1.92, 0, -0.32], [1.95, 2.15, -0.32, -0.62]], ball: [1.15, 0.95, -0.4], out: [-1.3, 1.6, -4.2], keys: [
+  reach: { name: '크게 뻗기', sub: '옆으로 1.2~1.5m', len: 2.7, hit: 1.0, side: true, steps: [SPLIT, [1.72, 1.92, 0, -0.32], [1.95, 2.15, -0.32, -0.62]], ball: [1.15, 0.95, -0.4], out: [-1.3, 1.6, -4.2], keys: [
     K(0), K(0.25, { squash: 0.84, side: 0.1 }), K(0.5, { x: 0.2, up: 0.05, side: 0.2, squash: 1 }), K(0.68, { x: 0.32, up: 0, side: 0.22, squash: 0.9 }),
     K(0.86, { x: 0.42, up: 0.05, roll: 0.16, side: 0.3, twist: -0.2, ar: -0.7, ax: 0.14, ayy: -0.05, az: 0.1, ox: -0.06, oy: 0.08, oz: 0 }),
     K(1.0, { x: 0.48, roll: 0.34, side: 0.42, fwd: 0.26, squash: 0.88, twist: -0.05, ar: -0.5, ax: 0.2, ayy: 0.08, az: 0, ox: -0.14, oy: 0.16, oz: 0.06 }, 'in'), K(1.1, { x: 0.52, roll: 0.36, side: 0.42, fwd: 0.26, squash: 0.86, ar: -0.4, ax: 0.2, ayy: 0.1, az: -0.04, ox: -0.14, oy: 0.18, oz: 0.06 }),

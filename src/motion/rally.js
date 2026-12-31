@@ -80,6 +80,7 @@ const clearEnd = {
   tok: (hit) => ({ ...hit, squash: 0.88, fwd: 0.27, side: 0, twist: hit.twist * 0.5, az: hit.az - 0.05 }),
   pang: (hit, end, sd, fore) => mixPose(UP_BACK, UP_FORE, fore),
 };
+const ARMS = ['ay', 'ap', 'ar', 'ax', 'ayy', 'az'], BODY = ['side', 'twist', 'squash', 'fwd'];
 const T = { wind: 0.45, strike: 0.14, snap: 0.045, near: 0.2 }; // 뒤로 빼기 시작 · 휘두르기 시작(칠 때까지) · 누른 뒤 공에 닿기까지 · 내 채가 공 쪽으로 다가가기 시작
 const REACH = 0.75; // 팔을 이보다 더 옮기지는 않음 (m)
 
@@ -144,6 +145,16 @@ export function rallyPose(c, o) {
   const k = damp(rate, dt), cur = M.cur;
   for (const i in REST) cur[i] += (want[i] - cur[i]) * k;
   const q = o.lunge ? mixPose(cur, o.lunge.p, o.lunge.k) : cur; // 몸을 날리는 중이면 그 자세를 덮어씀 (채가 공에 닿는 건 그대로)
+  // 몸을 날린 채로도 톡·팡!이 갈리게(공이 떠난 뒤부터). 뻗기 = 팔은 톡·팡!의 끝 자세로, 몸은 절반만 · 다이빙 = 톡은 뻗은 팔 그대로, 팡!은 누운 몸에서 위쪽으로 휘두름
+  if (o.lunge && clr && h) {
+    const a = now - h.t0, u = cl01(a / 0.08), up = kind === 'pang' ? o.lunge.k : 0;
+    if (o.lunge.kind === 'dive') { const e = u * u * (3 - 2 * u) * (1 - cl01((a - 0.3) / 0.25)) * up; q.ax -= o.lunge.d * 0.4 * e; q.ayy += 0.06 * e; }
+    else {
+      for (const i of ARMS) q[i] += (cur[i] - q[i]) * u;
+      for (const i of BODY) q[i] += (cur[i] - q[i]) * u * 0.5;
+      q.ayy += 0.08 * u * up; q.ax -= 0.12 * u * up * M.fore; // 기운 머리·모자에 안 가리게 조금 더 위·바깥
+    }
+  }
   M.w += (w - M.w) * damp(wRate, dt);
   rig.set({ fwd: q.fwd, side: q.side, twist: q.twist, squash: q.squash + (o.squash || 0), gaze: 1 });
   rig.update();
