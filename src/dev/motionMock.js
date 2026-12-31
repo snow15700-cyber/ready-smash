@@ -12,14 +12,14 @@ import { makeBend } from '../motion/bend.js';
 import { MOTIONS, applyPose, poseAt } from '../motion/poses.js';
 import { STROKES, RALLY_LEN, addSteps, ballAt, meetBall, meetK, mirrorPose, rallyAt } from '../motion/strokes.js';
 import { PANG_CELLS, PANG_LEN, pangCam, setupPang, stepPang } from './pangView.js';
-import { EMOTE_CELLS, emoteCam, setupEmote, stepEmote } from './emoteView.js';
+import { GROUPS, emoteCells, groupOf, emoteCam, setupEmote, stepEmote } from './emoteView.js';
 import { GREET_CELLS, greetLen, setupGreet, stepGreet } from './greetView.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const AMTS = [[0, '지금', '통째로 기울기만'], [0.55, '가', '조금'], [1, '나', '보통'], [1.4, '다', '많이']];
 const WEAR = ['', ...OUTFITS.map((o) => o.id)], nameOf = (id) => OUTFITS.find((o) => o.id === id)?.name || '기본 몸';
 const TRICKY = ['suit', 'apron', 'padding', 'gimbap', 'banana', 'milk', 'chick', 'cape', 'duck', 'knight', 'bear', 'xmas_tree'];
-const S = { view: Q.get('view') || 'emote', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', emo: Q.get('emo') || '', snd: false, amt: +(Q.get('amt') || 1) };
+const S = { view: Q.get('view') || 'emote', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', emo: Q.get('emo') || '', grp: Q.get('grp') || (Q.get('emo') ? groupOf(Q.get('emo')) : 'common'), snd: false, amt: +(Q.get('amt') || 1) };
 let freeze = Q.has('t') ? +Q.get('t') : null;
 const YAW = { side: 1.75, front: 2.35, mine: 0 };
 let yaw = Q.has('yaw') ? +Q.get('yaw') : S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : S.view === 'emote' ? 2.7 : 2.3;
@@ -62,7 +62,7 @@ function addTable(c, full) {
 let cells = [];
 function build() {
   for (const c of cells) { for (const ch of c.chars || [c.char]) { ch.setOutfit(null); ch.setHat(null); } c.scene.traverse((o) => { o.shadow?.map?.dispose(); }); }
-  const stroke = S.view === 'stroke', rally = S.view === 'rally', pang = S.view === 'pang', greet = S.view === 'greet', emote = S.view === 'emote', eL = EMOTE_CELLS.filter((e) => !S.emo || e[0] === S.emo);
+  const stroke = S.view === 'stroke', rally = S.view === 'rally', pang = S.view === 'pang', greet = S.view === 'greet', emote = S.view === 'emote', eL = !emote ? [] : emoteCells(S.grp).filter((e) => !S.emo || e[0] === S.emo);
   cells = emote ? eL.flatMap((e) => [0, 1].map((neo) => { const c = makeCell(S.wear, 1, `${e[1]}, ${neo ? '새 몸' : '지금'}`, neo ? e[2] : ''); setupEmote(c, e[0], neo); return c; })) : greet ? GREET_CELLS.map(([n, d, wears, full]) => { const w = full ? wears.map((_, i) => (i ? '' : S.wear)) : wears, c = makeCell(w[0], 1, n, d); addTable(c, true); for (const b of c.balls) b.visible = false; setupGreet(c, [c.char, ...w.slice(1).map((id) => dress(c.scene, id).char)], full); return c; }) : pang ? PANG_CELLS.map(([k, clear, n, d]) => { const c = makeCell(S.wear, 1, n, d); addTable(c, true); setupPang(c, k, clear, S.dir < 0); return c; }) : rally ? [['front', '상대 쪽에서'], ['mine', '내 화면']].map(([cam, n]) => { const c = makeCell(S.wear, 1, n, '오른쪽 → 왼쪽 → 먼 왼쪽 → 오른쪽 → 왼쪽 → 아주 먼 오른쪽(다이빙)'); c.rally = true; c.cam = cam; addTable(c); if (cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
   $('cells').style.gridTemplateColumns = greet ? 'repeat(6, 1fr)' : emote ? `repeat(${S.emo ? 2 : 4}, 1fr)` : `repeat(${rally ? 2 : stroke || pang ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
   $('cells').replaceChildren(...cells.map((c) => c.el));
@@ -75,10 +75,11 @@ const bar = (id, label, list, key, after) => {
     const b = document.createElement('button'); b.textContent = n; b.className = S[key] === v ? 'on' : ''; b.onclick = () => { S[key] = v; draw(); after?.(); }; return b;
   })); draw();
 };
-const show = () => { const pg = S.view === 'pang', gr = S.view === 'greet', em = S.view === 'emote', ra = S.view === 'rally' || pg || gr, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st || em; $('b-emo').hidden = !em; $('b-snd').hidden = !em || !S.emo; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-emo', 'b-snd', 'b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
+const show = () => { const pg = S.view === 'pang', gr = S.view === 'greet', em = S.view === 'emote', ra = S.view === 'rally' || pg || gr, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st || em; $('b-emo').hidden = $('b-grp').hidden = !em; $('b-snd').hidden = !em || !S.emo; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-emo', 'b-grp', 'b-snd', 'b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
 let t0 = performance.now() / 1000, last = t0, clock = 0;
 bar('b-view', '보기', [['emote', '감정표현'], ['greet', '인사·악수'], ['pang', '상대 톡·팡!'], ['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : S.view === 'emote' ? 2.7 : 2.3; clock = 0; show(); });
-bar('b-emo', '동작', [['', '모두'], ...EMOTE_CELLS.map(([k, n]) => [k, n])], 'emo', () => { clock = 0; show(); });
+const emoBar = () => bar('b-emo', '동작', [['', '모두'], ...emoteCells(S.grp).map(([k, n]) => [k, n])], 'emo', () => { clock = 0; show(); });
+emoBar(); bar('b-grp', '등급', GROUPS, 'grp', () => { S.emo = ''; clock = 0; emoBar(); show(); });
 bar('b-snd', '소리', [[false, '끄기'], [true, '켜기']], 'snd', () => { if (S.snd) initAudio(); });
 bar('b-dir', '방향', [[1, '오른쪽으로'], [-1, '왼쪽으로']], 'dir', () => { clock = 0; });
 bar('b-hand', '받는 손', [[1, '백핸드'], [-1, '포핸드']], 'dir', () => { clock = 0; build(); });

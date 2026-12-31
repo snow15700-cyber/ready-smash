@@ -107,3 +107,81 @@ export const BENDY = {
     o.position.copy(c.out(0, 0.79, -0.29)); o.scale.multiplyScalar(Math.max(0.001, 1 - open));
   } },
 };
+
+// ── 나머지 22개 (시안, 사용자 고르기 전 — 승리 포즈에는 BENDY만 들어감. 정해지면 BENDY로 옮기기)
+// move(c, k, t) = 새 몸만, 손·소품은 예전 표(emotes.js pose)를 가슴 기준으로 그대로 씀 · after(c, k, t) = 그 뒤에 고개·손을 고칠 때
+const squat = (c, q, k) => 1 + (q - 1) * k - 0.08 * c.dip;
+const TAU = Math.PI * 2;
+// 짝다리 S자: s + = 가슴은 오른쪽, 엉덩이는 왼쪽
+const sway = (c, s, k, p = {}) => { c.body.rotation.z = 0.32 * s * k; c.bend({ side: s * 1.05 * k, fwd: (p.fwd || 0) * k, twist: (p.twist || 0) * k, squash: squat(c, p.squash ?? 1, k), gaze: p.gaze ?? 1 }); };
+
+export const BENDY_DRAFT = {
+  // ─ 일반: 멈춘 포즈라 닿는 순간 출렁 + 박자 타듯 살짝
+  v: { move(c, k, t) { const b = Math.abs(Math.sin(t * 3)); sway(c, 0.34 + 0.06 * spring(c.a, 0.3), k, { twist: 0.35, fwd: 0.1, squash: 1 - 0.04 * b }); }, after(c, k) { c.look(0, -0.2 * k); } },
+  thumb: { move(c, k) { const p = spring(c.a, 0.3); c.body.position.z = 0.05 * k; c.bend({ fwd: (0.3 + 0.12 * p) * k - 0.2 * c.dip, twist: (0.32 + 0.15 * p) * k, squash: squat(c, 0.95, k), gaze: 1 }); }, // 오른쪽 어깨까지 쑥
+    after(c, k) { c.R.to(V(0.25, 0.98, -0.38), [0, 0, 0.08]); c.look(0, 0.1 * k, 0.12 * k); } },
+  heart: { move(c, k, t) { const s = Math.sin(t * 2.6); sway(c, 0.3 * s, k, { squash: 1 - 0.05 * Math.abs(Math.cos(t * 2.6)), gaze: 0.35 }); } },
+  flex: { move(c, k, t) { const p = spring(c.a, 0.3), sh = Math.sin(t * 38) * 0.008, br = Math.sin(t * 5); c.body.rotation.y = 0.4 * k; c.bend({ fwd: -(0.4 + 0.04 * br + 0.12 * p) * k + 0.3 * c.dip, side: sh * k, squash: squat(c, 1.04 + 0.04 * p, k), gaze: 1 }); },
+    after(c, k) { c.look(-0.36 * k, 0, 0.1 * k); } },
+  paddleUp: { move(c, k, t) { const p = spring(c.a, 0.3), b = Math.abs(Math.sin(t * 4)); c.lift(0.05 * b * k); sway(c, -0.26 - 0.06 * p, k, { fwd: -0.18, twist: 0.35, squash: 1.05 + 0.05 * p - 0.05 * (1 - b), gaze: 0.6 }); }, // 오른쪽 옆구리를 쭉 늘이며
+    after(c, k) { c.look(-0.25 * k, 0, 0.22 * k); } },
+  hello: { move(c, k, t) { sway(c, 0.12 + 0.2 * Math.sin(t * 4.5), k, { fwd: 0.12, squash: 1 - 0.05 * Math.abs(Math.cos(t * 4.5)) }); }, after(c, k, t) { c.look(0, -0.14 * Math.sin(t * 4.5) * k); } },
+  backThumb: { move(c, k, t) { c.body.rotation.y = (Math.PI + 0.55) * k; c.bend({ fwd: (-0.26 + 0.02 * Math.sin(t * 2.4)) * k, side: 0.12 * k, twist: -0.55 * k, squash: squat(c, 1.02, k), gaze: 0 }); }, // 엉덩이만 더 돌고 등판은 카메라를 봄 (엄지가 등번호를 가리키게)
+    after(c, k) { c.look(-1.9 * cl(k * 1.4 - 0.4), 0); } },
+  gyaru: { move(c, k, t) { const p = spring(c.a, 0.3); c.body.position.z = 0.09 * k; c.bend({ fwd: (0.55 + 0.1 * p) * k - 0.2 * c.dip, side: (0.26 + 0.05 * Math.sin(t * 4)) * k, twist: 0.2 * k, squash: squat(c, 0.94, k), gaze: 1 }); c.body.rotation.z = 0.14 * k; },
+    after(c, k, t) { c.R.to(V(0.22, 1.1, -0.42), [-Math.PI * 0.75, 0, Math.sin(t * 4) * 0.04 * k]); c.look(0, 0.26 * k, 0.12 * k); } },
+  xmas_gift: { move(c, k, t) { const n = 0.5 + 0.5 * Math.sin(t * 3.5), p = spring(c.a, 0.3); c.body.position.z = 0.09 * k; c.bend({ fwd: (0.5 + 0.1 * n + 0.1 * p) * k - 0.25 * c.dip, squash: squat(c, 0.94, k), gaze: 0.75 }); } }, // 허리 숙여 쏙
+
+  // ─ 고급
+  dance: { move(c, k) { const w = TAU * c.a, s = Math.cos(w); c.lift(0.08 * Math.abs(Math.sin(w)) * k); sway(c, 0.55 * s, k, { twist: 0.35 * Math.sin(w), squash: 1 - 0.13 * s * s + 0.04 * Math.abs(Math.sin(w)), gaze: 0.6 }); } },
+  clap: { move(c, k) {
+    const a = c.a, H = 2.5 / 3, u = a < 2.5 ? (a % H) / H : 0.5, air = a < 2.5 ? Math.sin(Math.PI * u) : 0, land = a < 2.5 ? 1 - air : 0;
+    c.lift(0.2 * air * k); c.bend({ fwd: (0.45 * land * land - 0.24 * air - 0.12 * (a >= 2.5 ? ramp(a, 2.5) : 0)) * k, twist: 0.3 * Math.sin(TAU * a / (2 * H)) * (a < 2.5 ? 1 : 0) * k, squash: squat(c, 1 + 0.06 * air - 0.26 * land * land, k), gaze: 1 });
+  } },
+  spinPaddle: { move(c, k) { const w = TAU * 1.3 * Math.min(c.a, 2.6), f = 1 - ramp(c.a, 2.5, 0.3); c.body.rotation.z = 0.1 * k; c.bend({ side: (0.28 + 0.16 * Math.sin(w) * f) * k, fwd: (-0.16 + 0.16 * Math.cos(w) * f) * k, twist: 0.3 * k, squash: squat(c, 0.97 - 0.05 * Math.cos(w) * f, k), gaze: 0.8 }); }, // 탁구채 도는 대로 상체도 빙글
+    after(c, k) { c.look(-0.45 * k, 0, 0.2 * k); } },
+  shoulder: { move(c, k) { const ph = TAU * c.a / 0.75, s = Math.sin(ph); c.lift(0.05 * Math.abs(s) * k); sway(c, 0.34 * s, k, { fwd: 0.16, twist: 0.45 * Math.sin(ph / 2), squash: 0.95 - 0.09 * (1 - Math.abs(s)) }); },
+    after(c, k) { const s = Math.sin(TAU * c.a / 0.75); c.look(0, 0.14 * s * k); c.L.to(V(-0.32, 1.0 + 0.13 * s, -0.12), [0.2, 0, 0.25 + 0.3 * s]); c.R.to(V(0.32, 1.0 - 0.13 * s, -0.12), [0.2, 0, -0.25 + 0.3 * s]); } },
+  doze: { move(c, k, t) {
+    const a = c.a, fall = (s, d) => smoothstep(cl((a - s) / d)) ** 1.6, d = a < 1.2 ? fall(0, 1.2) : a < 1.32 ? 1 - (a - 1.2) / 0.12 : a < 2.6 ? fall(1.32, 1.28) : a < 2.72 ? 1 - (a - 2.6) / 0.12 : 0;
+    const j = bump(a, 1.2, 0.35) + bump(a, 2.6, 0.35), one = a < 1.3 ? 1 : -1; // 한 번은 오른쪽, 한 번은 왼쪽으로 스르르 → 화들짝 젖혀짐
+    c.lift(0.05 * j * k); c.bend({ fwd: (0.95 * d - 0.32 * j) * k, side: 0.32 * d * one * k, twist: -0.25 * d * one * k, squash: squat(c, 0.98 - 0.1 * d + 0.06 * j + 0.012 * Math.sin(t * 2.5), k), gaze: 1 - 0.85 * d * k });
+  } },
+  twirl: { move(c, k) {
+    const a = c.a, u = cl(a / 0.8), sp = u * u * (3 - 2 * u), stop = bump(a, 0.72, 0.34), up = ramp(a, 1, 0.16), p = spring(a, 1.16, 14, 5);
+    c.body.rotation.y = TAU * sp + 0.3 * up * k; c.lift(0.16 * bump(a, 1.0, 0.4) * k);
+    c.bend({ twist: (0.7 * Math.sin(Math.PI * u) - 0.3 * stop) * k - 0.5 * c.dip, side: 0.16 * Math.sin(Math.PI * u) * k, fwd: (0.4 * stop - (0.36 + 0.14 * p) * up) * k, squash: squat(c, 1 + 0.05 * Math.sin(Math.PI * u) - 0.28 * stop + (0.05 + 0.06 * p) * up, k), gaze: 0.7 });
+  }, after(c, k) { c.look(-0.3 * ramp(c.a, 1, 0.16) * k, 0, 0.15 * ramp(c.a, 1, 0.16) * k); } },
+  xmas_snowman: { move(c, k, t) {
+    const a = c.a, roll = 1 - ramp(a, 1.55, 0.2), show = ramp(a, 1.6, 0.25), hop = Math.abs(Math.sin(t * 7)) * show;
+    c.body.position.z = 0.14 * roll * k; c.lift(0.12 * hop * k);
+    c.bend({ fwd: ((0.85 + 0.08 * Math.sin(t * 14)) * roll - 0.26 * show) * k, twist: 0.3 * Math.sin(t * 7) * roll * k, side: 0.12 * Math.sin(t * 7) * show * k, squash: squat(c, 1 - 0.28 * roll - 0.1 * (show - hop), k), gaze: 1 - 0.4 * roll });
+  }, after(c, k, t) { // 눈을 굴리는 손은 눈덩이 옆에
+    const a = c.a, show = ramp(a, 1.6, 0.25), top = ramp(a, 1.0, 0.2), p = Math.sin(t * 14) * 0.05;
+    for (const [h, q] of [[c.L, -1], [c.R, 1]]) h.to(c.at((0.24 - 0.05 * top) * q, 0.3 + 0.22 * top + p * q, -0.5).lerp(V(0.32 * q, 1.42, -0.1), show), [0, 0, -0.5 * show * q]);
+  } },
+
+  // ─ 전설
+  trophy: { move(c, k, t) {
+    const a = c.a, rise = ramp(a, 0.12, 0.42), p = spring(a, 0.54, 13, 4), hop = a > 0.6 ? Math.abs(Math.sin(Math.PI * (a - 0.6) / 0.5)) : 0, s = Math.sin(Math.PI * (a - 0.6)) * rise;
+    c.lift(0.09 * hop * k); c.body.position.z = 0.1 * (1 - rise) * k;
+    c.bend({ fwd: (0.95 * (1 - rise) - (0.24 + 0.14 * p) * rise) * k, side: 0.2 * s * k, squash: squat(c, 1 - 0.28 * (1 - rise) + (0.04 + 0.07 * p - 0.1 * (1 - hop) * (a > 0.6 ? 1 : 0)) * rise, k), gaze: 1 - 0.5 * rise }); // 바닥에서 들어 올려 온몸을 쭉
+  }, after(c, k, t) {
+    const rise = ramp(c.a, 0.12, 0.42), tp = c.at(0, 0.3, -0.48).lerp(V(0, 1.42, -0.04), rise);
+    c.p.cup.position.copy(tp); c.L.to(tp.clone().add(V(-0.17, 0.24, 0)), [0, 0, -0.4]); c.R.to(tp.clone().add(V(0.17, 0.24, 0)), [0, 0, 0.4]);
+  } },
+  stage: { move(c, k) { const w = TAU * c.a, s = Math.sin(w), n = Math.abs(s); c.lift(0.1 * n * k); sway(c, -0.42 * s, k, { fwd: -0.15, twist: 0.3 * Math.cos(w), squash: 1.04 - 0.16 * (1 - n), gaze: 0.6 }); }, after(c, k) { c.look(0, 0, 0.2 * k); } },
+  mvp: { move(c, k, t) {
+    const a = c.a, rise = smoothstep(cl(a)), up = ramp(a, 0.95, 0.2), p = spring(a, 1.1, 13, 5), wob = Math.sin(a * 16) * (1 - rise);
+    c.lift(0.45 * rise * k); // 솟는 단상 위에서 웅크려 균형 → 벌떡 가슴 펴고 손 흔들기
+    c.bend({ fwd: (0.45 * (1 - up) - (0.22 + 0.12 * p) * up) * k, side: (0.22 * wob + 0.16 * Math.sin(t * 4.5) * up) * k, twist: 0.2 * up * k, squash: squat(c, 1 - 0.26 * (1 - up) + 0.05 * p * up, k), gaze: 1 });
+    c.body.rotation.z = (-0.1 * wob + 0.05 * Math.sin(t * 4.5) * up) * k;
+  }, after(c, k) { const w = (1 - ramp(c.a, 0.95, 0.2)) * ramp(c.a, 0, 0.2), s = Math.sin(c.a * 16) * 0.08; for (const [h, q] of [[c.L, -1], [c.R, 1]]) if (w > 0.01) h.g.position.lerp(V(0.42 * q, 0.95 + s * q, 0), w * cl(k)); } },
+  angler: { move(c, k, t) {
+    const a = c.a, fight = 1 - ramp(a, 1.45, 0.1), crouch = bump(a, 1.18, 0.36), yank = ramp(a, 1.45, 0.12) * (1 - ramp(a, 1.75, 0.2)), show = ramp(a, 1.7, 0.3), p = spring(a, 2, 13, 4), tug = Math.sin(a * 9) * fight, bob = Math.sin(t * 17) * fight;
+    c.lift(0.08 * Math.max(0, Math.sin(Math.PI * cl((a - 1.9) / 0.4))) * k); c.body.rotation.x = (0.14 * fight + 0.1 * yank) * k; // 발은 버티고 온몸을 뒤로
+    c.bend({ fwd: (-(0.36 + 0.16 * tug) * fight + 0.75 * crouch - 0.75 * yank - (0.2 + 0.12 * p) * show) * k, side: 0.08 * bob * k, twist: 0.18 * tug * k, squash: squat(c, 1 - (0.17 + 0.05 * tug) * fight - 0.12 * crouch + 0.08 * yank + 0.08 * p * show, k), gaze: 0.8 });
+  } },
+  t1: { move(c, k, t) { const n = ramp(c.a, 0.1, 0.5); c.body.position.z = 0.05 * k; c.body.rotation.y = -0.3 * n * k; c.bend({ fwd: (0.12 + 0.24 * n + 0.015 * Math.sin(t * 2)) * k, side: 0.16 * n * k, twist: 0.36 * n * k, squash: squat(c, 0.97, k), gaze: 0 }); }, after(c, k) { c.look(0, 0, 0.12 * k); } }, // 고개까지 같이 다가가며 '쉿'
+  xmas_santa: { move(c, k, t) { const h = Math.abs(Math.sin(t * 7.5)); c.lift(0.16 * h * k); sway(c, 0.3 * Math.sin(t * 6), k, { fwd: -0.18 + 0.12 * (1 - h), twist: 0.45 * Math.sin(t * 9), squash: 1.03 - 0.16 * (1 - h) }); } },
+};
