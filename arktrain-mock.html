@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>방주 기차 — 1단계 플레이 시안</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --qh-c: #efe0c2;
+      --qh-c2: #eadfca;
+      --qw-dim: #c9bda9;
+      --qh-gold: #ffd48a;
+      --qw: #1e182df5;
+      --qw-ink: #3a2c3f;
+      --qw-rim: rgba(239, 224, 194, 0.34);
+      --qh-sh: 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.65);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1522;
+      color: var(--qh-c);
+      font-family: 'Pretendard Variable', Pretendard, system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+    #gl {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    #hurt-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 52%, rgba(205, 42, 34, 0.52) 100%);
+      opacity: 0;
+      transition: opacity 80ms linear;
+      z-index: 2;
+    }
+
+    /* 조용한 HUD — 상자·흐림 없이 글자·얇은 막대·그림자 중심 */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      text-shadow: var(--qh-sh);
+    }
+    .top-left {
+      position: absolute;
+      left: 24px;
+      top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #hud-phase {
+      font-family: 'Gowun Batang', serif;
+      font-weight: 700;
+      font-size: 22px;
+      color: var(--qh-c);
+      letter-spacing: 0.02em;
+    }
+    #hud-sub {
+      font-size: 13px;
+      color: var(--qw-dim);
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+      font-size: 13px;
+    }
+    .bar-track {
+      width: 180px;
+      height: 6px;
+      background: rgba(15, 22, 34, 0.72);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 120ms ease-out;
+    }
+    #eng-bar { background: #ff9f43; }
+    #hp-bar { background: #e85d56; }
+    #sta-bar { background: #7ad7f0; }
+
+    .top-right {
+      position: absolute;
+      right: 24px;
+      top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .scrap-label {
+      font-size: 14px;
+      color: var(--qw-dim);
+      margin-right: 6px;
+    }
+    .scrap-label strong {
+      color: var(--qh-gold);
+      font-size: 16px;
+      margin-left: 4px;
+    }
+    .q-btn {
+      background: transparent;
+      color: var(--qh-c);
+      border: 1px solid var(--qw-rim);
+      border-radius: 5px;
+      padding: 6px 12px;
+      font: 600 13px/1.2 inherit;
+      cursor: pointer;
+      text-shadow: var(--qh-sh);
+      transition: background 120ms;
+    }
+    .q-btn:hover { background: rgba(239, 224, 194, 0.14); }
+    .q-btn.primary {
+      background: var(--qh-c);
+      color: var(--qw-ink);
+      border-color: var(--qh-c);
+      text-shadow: none;
+      padding: 10px 24px;
+      font-size: 15px;
+    }
+    .q-btn.primary:hover { background: #fff0d6; }
+
+    /* 보스 체력바 */
+    #boss-wrap {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: min(460px, 46vw);
+    }
+    .boss-name {
+      font-family: 'Gowun Batang', serif;
+      font-size: 20px;
+      color: var(--qh-gold);
+    }
+    .boss-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 22, 34, 0.8);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #boss-bar {
+      height: 100%;
+      width: 100%;
+      background: #e05248;
+      transition: width 100ms ease-out;
+    }
+    #boss-state {
+      font-size: 12px;
+      color: var(--qh-c2);
+    }
+
+    /* 중앙 배너 · 전투 콜아웃 · 조준점 */
+    #banner {
+      position: absolute;
+      top: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Gowun Batang', serif;
+      font-size: 32px;
+      color: var(--qh-gold);
+      opacity: 0;
+      transition: opacity 220ms;
+      white-space: nowrap;
+    }
+    #banner.on { opacity: 1; }
+    #callout {
+      position: absolute;
+      top: 30%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 16px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 160ms;
+      white-space: nowrap;
+    }
+    #callout.on { opacity: 1; }
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(239, 224, 194, 0.78);
+      border-radius: 50%;
+      transition: transform 90ms, border-color 90ms;
+    }
+    #crosshair.hit {
+      border-color: #ff6b52;
+      transform: translate(-50%, -50%) scale(1.45);
+    }
+    #crosshair.parry {
+      border-color: #ffd48a;
+      transform: translate(-50%, -50%) scale(1.6);
+    }
+
+    /* 하단 좌측: 생존자 상태 */
+    .bottom-left {
+      position: absolute;
+      left: 24px;
+      bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kit-row {
+      font-size: 13px;
+      color: var(--qw-dim);
+      margin-top: 2px;
+    }
+    .kit-row strong { color: var(--qh-gold); }
+
+    /* 하단 중앙: 무기 4종 + 조작 안내 */
+    .bottom-center {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+    }
+    #weapon-bar {
+      display: flex;
+      gap: 14px;
+    }
+    .w-slot {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--qw-dim);
+      padding: 4px 6px;
+      font: 600 14px/1.2 inherit;
+      cursor: pointer;
+      text-shadow: var(--qh-sh);
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+    .w-slot .w-key { font-size: 12px; opacity: 0.75; }
+    .w-slot.active {
+      color: var(--qh-gold);
+      border-bottom-color: var(--qh-gold);
+    }
+    .hint-line {
+      font-size: 12px;
+      color: var(--qw-dim);
+      display: flex;
+      gap: 14px;
+    }
+
+    /* 시작 · 결과 창 (조용한 창: 짙은 보라 한 장, 테두리·흐림 없음) */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: rgba(8, 12, 20, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-bg.hidden { display: none; }
+    .modal {
+      width: min(460px, 90vw);
+      background: var(--qw);
+      border-radius: 6px;
+      padding: 28px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal h1 {
+      margin: 0;
+      font-family: 'Gowun Batang', serif;
+      font-size: 26px;
+      color: var(--qh-c);
+    }
+    .modal p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--qh-c2);
+    }
+    .key-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 14px;
+      border-top: 1px solid rgba(239, 224, 194, 0.14);
+      border-bottom: 1px solid rgba(239, 224, 194, 0.14);
+      padding: 12px 0;
+      font-size: 13px;
+      color: var(--qw-dim);
+    }
+    .key-grid strong { color: var(--qh-gold); margin-right: 6px; }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="hurt-vignette"></div>
+
+  <div id="hud">
+    <div class="top-left">
+      <div id="hud-phase">설원 야간 주행 · 웨이브 1</div>
+      <div id="hud-sub">방주 기차 1단계 플레이 시안</div>
+      <div class="bar-row">
+        <span>기관차 엔진</span>
+        <div class="bar-track"><div id="eng-bar" class="bar-fill"></div></div>
+        <span id="eng-val">200 / 200</span>
+      </div>
+    </div>
+
+    <div id="boss-wrap">
+      <div class="boss-name">서리 닻지기</div>
+      <div class="boss-track"><div id="boss-bar"></div></div>
+      <div id="boss-state">체력 900 / 900</div>
+    </div>
+
+    <div class="top-right">
+      <span class="scrap-label">고철 <strong id="scrap-val">20</strong></span>
+      <button id="btn-boss" class="q-btn">보스전 바로 테스트</button>
+      <button id="btn-restart" class="q-btn">웨이브 재시작</button>
+      <button id="btn-mute" class="q-btn">소리 끄기</button>
+    </div>
+
+    <div id="banner"></div>
+    <div id="callout"></div>
+    <div id="crosshair"></div>
+
+    <div class="bottom-left">
+      <div class="bar-row">
+        <span>체력</span>
+        <div class="bar-track"><div id="hp-bar" class="bar-fill"></div></div>
+        <span id="hp-val">100</span>
+      </div>
+      <div class="bar-row">
+        <span>기력</span>
+        <div class="bar-track"><div id="sta-bar" class="bar-fill"></div></div>
+      </div>
+      <div class="kit-row">회복 키트 (H) <strong id="kit-val">3</strong> · 수리 (F) · 구르기 (Space)</div>
+    </div>
+
+    <div class="bottom-center">
+      <div id="weapon-bar"></div>
+      <div class="hint-line">
+        <span id="rmb-hint">우클릭: 타이밍 패링</span>
+        <span id="q-hint">Q 돌진 베기 준비됨</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="start-overlay" class="modal-bg">
+    <div class="modal">
+      <h1>방주 기차 — 1단계 시안</h1>
+      <p>달리는 설원 방주 기차를 지키며 좀비 웨이브를 막고, 급정거한 얼음 호수 폐역에서 보스 <strong>서리 닻지기</strong>의 패턴을 회피·패링해 보세요.</p>
+      <div class="key-grid">
+        <div><strong>WASD</strong> 이동 · 마우스 시점</div>
+        <div><strong>좌클릭</strong> 공격 / 사격</div>
+        <div><strong>우클릭</strong> 패링 · 가드 · 조준</div>
+        <div><strong>Space</strong> 구르기 회피 (무적)</div>
+        <div><strong>1 ~ 4</strong> 무기 4종 즉시 교체</div>
+        <div><strong>Q / F / H</strong> 스킬 · 수리 · 회복</div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-start" class="q-btn primary">기차에 탑승하기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-overlay" class="modal-bg hidden">
+    <div class="modal">
+      <h1 id="result-title">정거장 돌파!</h1>
+      <p id="result-desc"></p>
+      <div class="modal-actions">
+        <button id="btn-retry-boss" class="q-btn">보스전 다시 도전</button>
+        <button id="btn-retry-wave" class="q-btn primary">처음부터 다시 출발</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/games/arktrain/mockPage.js"></script>
+</body>
+</html>
