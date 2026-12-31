@@ -63,15 +63,19 @@ function group(root) {
 /* 흐르는 풍경 합치기
    items = position.z가 매 프레임 같은 만큼 커지고 지나가면 span만큼 뒤로 가는 물체들, visible = 지금 보일지.
    items는 계산용으로 그대로 쓰고(스프라이트·반투명처럼 못 합치는 것은 그 안에 남음), 합친 덩어리는
-   '몇 바퀴 어긋났나'(-1·0·1)마다 하나씩 두어 같은 자리에 그림. 보이는 물체가 바뀐 때만 그릴 목록을 다시 씀. */
-function scrollBatch(items, parent, span, skip) {
+   '몇 칸 어긋났나'마다 하나씩 두어 같은 자리에 그림. 보이는 물체가 바뀐 때만 그릴 목록을 다시 씀.
+   mix(06c-road-mix.js)를 주면 섞이는 물체들: 한 칸 = 토막 길이, 합칠 때 자리는 섞기 전 자리(userData.home).
+   이때는 덩어리를 하나만 두고, 새로 나타난 토막의 꼭짓점 z를 옮겨 적음 (약 1초에 한 번) → 재질마다 한 번에 그림 */
+function scrollBatch(items, parent, span, mix) {
+    const step = mix ? mix.SEG : span, TURNS = mix ? 1 : 3, slot = new Map();   // 어긋난 칸 → 덩어리 번호
     const buckets = new Map(), info = [];
     parent.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert(), rel = new THREE.Matrix4();
     items.forEach(o => {
         const parts = [], list = [];
+        if (mix) o.position.z = o.userData.home;
         const vis = o.visible; o.visible = true; o.updateMatrixWorld(true);
-        o.traverse(c => { if (plain(c) && !kept(c, o) && !(skip && skip(c, o))) list.push(c); });
+        o.traverse(c => { if (plain(c) && !kept(c, o)) list.push(c); });
         list.forEach(c => parts.push(...pour(c, rel.multiplyMatrices(inv, c.matrixWorld), buckets)));
         list.forEach(c => { if (c !== o) c.parent.remove(c); c.geometry.dispose(); });
         o.visible = vis;
@@ -79,32 +83,42 @@ function scrollBatch(items, parent, span, skip) {
         if (!left && list.length && o.parent) o.parent.remove(o);
         info.push({ o, z0: o.position.z, parts, key: null });
     });
-    const sets = new Map();   // 재질 → { src, turns: [-1, 0, 1 덩어리] }
+    const sets = new Map();   // 재질 → { src, turns: [덩어리들] }
     buckets.forEach((b, mat) => {
         const base = new THREE.BufferGeometry(); attrs(base, b);
         const src = new Uint32Array(b.idx);
-        const turns = [-1, 0, 1].map(() => {
+        const turns = Array.from({ length: TURNS }, () => {
             const geo = new THREE.BufferGeometry();
             ['position', 'normal', 'uv'].forEach(k => geo.setAttribute(k, base.attributes[k]));
             const ix = new THREE.BufferAttribute(new Uint32Array(src.length), 1); ix.setUsage(THREE.DynamicDrawUsage); geo.setIndex(ix); geo.setDrawRange(0, 0);
             const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.visible = false; parent.add(m);
             return m;
         });
-        sets.set(mat, { src, turns });
+        sets.set(mat, { src, turns, z: mix && Float32Array.from({ length: base.attributes.position.count }, (_, i) => base.attributes.position.getZ(i)) });
     });
+    function shift([mat, from, n], dz) {   // 한 물체의 꼭짓점을 dz만큼 옮긴 자리로
+        const S = sets.get(mat), pos = S.turns[0].geometry.attributes.position;
+        let lo = Infinity, hi = -1; for (let i = from; i < from + n; i++) { const v = S.src[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        for (let v = lo; v <= hi; v++) pos.setZ(v, S.z[v] + dz);
+        pos.needsUpdate = true;
+    }
     function sync() {
         if (!info.length) return;
-        const s = (((info[0].o.position.z - info[0].z0) % span) + span) % span, dirty = new Set();
+        const s = mix ? mix.S : (((info[0].o.position.z - info[0].z0) % span) + span) % span, dirty = new Set();
         info.forEach(t => {
-            const key = t.o.visible ? Math.round((t.o.position.z - t.z0 - s) / span) : null;
+            const key = t.o.visible ? Math.round((t.o.position.z - t.z0 - s) / step) : null;
             if (key !== t.key) { t.key = key; t.parts.forEach(p => dirty.add(p[0])); }
         });
         if (dirty.size) {
+            const live = new Set(info.map(t => t.key)); live.delete(null);
+            slot.forEach((n, k) => { if (!live.has(k)) slot.delete(k); });
+            live.forEach(k => { if (slot.has(k)) return; const used = new Set(slot.values()); let n = 0; while (used.has(n)) n++; slot.set(k, mix ? 0 : n); });
+            if (mix) info.forEach(t => { if (t.key != null && t.key !== t.at) { t.at = t.key; t.parts.forEach(p => shift(p, t.key * step)); } });
             const order = info.filter(t => t.key != null).sort((a, b) => b.o.position.z - a.o.position.z);   // 가까운 것부터 (가려진 곳을 덜 칠함)
-            const fill = new Map(); dirty.forEach(m => fill.set(m, [0, 0, 0]));
+            const fill = new Map(); dirty.forEach(m => fill.set(m, new Array(TURNS).fill(0)));
             order.forEach(t => t.parts.forEach(([mat, from, n]) => {
                 const f = fill.get(mat); if (!f) return;
-                const S = sets.get(mat), k = t.key + 1;
+                const S = sets.get(mat), k = slot.get(t.key);
                 S.turns[k].geometry.index.array.set(S.src.subarray(from, from + n), f[k]); f[k] += n;
             }));
             fill.forEach((f, mat) => sets.get(mat).turns.forEach((m, k) => {
@@ -112,8 +126,10 @@ function scrollBatch(items, parent, span, skip) {
                 if (f[k]) { m.geometry.index.updateRange.count = f[k]; m.geometry.index.needsUpdate = true; }
             }));
         }
-        sets.forEach(S => S.turns.forEach((m, k) => { m.position.z = s + (k - 1) * span; }));
+        if (mix) sets.forEach(S => { S.turns[0].position.z = s; });
+        else slot.forEach((n, k) => sets.forEach(S => { S.turns[n].position.z = s + k * step; }));
     }
+    if (mix) mix.move(0);
     sync();
     return { sync };
 }

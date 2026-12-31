@@ -87,10 +87,10 @@ function lump(detail, amp, k) {
     return g;
 }
 
-/* 한 덩어리를 75m 토막 12개로 나눔: 점 자료는 같이 쓰고 그릴 순서(index)만 따로 → 화면에 드는 토막만 그림.
+/* 한 덩어리를 토막으로 나눔: 점 자료는 같이 쓰고 그릴 순서(index)만 따로 → 화면에 드는 토막만 그림.
    name·k = 물건의 z가 든 자리(예: 'aE'의 0번). 셰이더는 그 z에 modelMatrix[3].z(토막이 밀린 거리)를 더함. vary = modelMatrix[3].y에 0~7 (토막이 나올 때마다 다름) */
 function split(mesh, name, k, mix, vary) {
-    const g = mesh.geometry, A = g.attributes[name], I = g.index.array, lists = Array.from({ length: 12 }, () => []), root = new THREE.Group();
+    const g = mesh.geometry, A = g.attributes[name], I = g.index.array, lists = Array.from({ length: mix.N }, () => []), root = new THREE.Group();
     for (let i = k; i < A.array.length; i += A.itemSize) A.array[i] = mix.norm(A.array[i]);
     for (let i = 0; i < I.length; i += 3) lists[mix.blockOf(A.array[I[i] * A.itemSize + k])].push(I[i], I[i + 1], I[i + 2]);
     lists.forEach(l => {
