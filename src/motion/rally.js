@@ -6,9 +6,9 @@ import { HOLD } from '../physics.js';
 
 const ARM = { x: 0.19, y: 0.98, z: 0 }; // scene.js makeCharacter의 어깨 자리
 const BLADE = new Vector3(0, 0.15, -0.4); // 어깨에서 본 채 판 가운데
-const REST = { fwd: 0, side: 0, twist: 0, squash: 1, ay: -0.35, ap: -0.3, ar: 0, ax: 0, ayy: 0, az: 0, ox: 0, oy: 0, oz: 0 };
+const REST = { fwd: 0, side: 0, twist: 0, squash: 1, ay: -0.35, ap: -0.3, ar: 0, ax: 0, ayy: 0, az: 0, ox: 0, oy: 0, oz: 0, go: 0 };
 const P = (o) => ({ ...REST, ...o });
-// 옆 자세(서브·찬스볼·스매시) — 자세 값의 뜻은 poses.js
+// 옆 자세(찬스볼·스매시) — 자세 값의 뜻은 poses.js
 const SIDE = {
   ready: P({ squash: 0.95, fwd: 0.16 }),
   back: P({ squash: 0.88, fwd: 0.2, side: 0.16, twist: -0.8, ay: -0.55, ap: -0.55, az: 0.02, ox: 0.06, oy: 0.1, oz: -0.12 }),
@@ -42,7 +42,32 @@ const SMASH = {
   hit: P({ squash: 1.05, fwd: 0.3, twist: 0.15, ay: 0.05, ap: -0.1, oy: 0.05 }),
   follow: P({ squash: 0.94, fwd: 0.55, side: -0.16, twist: 1.0, ay: 0.6, ap: -0.7, ox: -0.05, oy: -0.08, oz: 0.18 }),
 };
-const T = { wind: 0.45, strike: 0.14, snap: 0.045, push: 0.2, back: 0.6, near: 0.2 }; // 뒤로 빼기 시작 · 휘두르기 시작(칠 때까지) · 누른 뒤 공에 닿기까지 · 공 쪽으로 밀기 · 제자리까지 · 내 채가 공 쪽으로 다가가기 시작
+// 서브: 공을 띄우며 몸을 펴고(반대 손이 공을 올려 보냄) → 웅크리며 뒤로 → 앞으로 짧게
+const SERVE = {
+  ready: P({ squash: 0.94, fwd: 0.2, ay: -0.15, ap: -0.15, ayy: -0.04, az: 0.04 }),
+  toss: P({ squash: 1.05, fwd: -0.08, side: 0.05, twist: -0.25, ay: -0.3, ap: -0.2, ayy: -0.04, az: 0.08, ox: 0.02, oy: 0.36, oz: -0.06 }),
+  back: P({ squash: 0.87, fwd: 0.26, side: 0.1, twist: -0.6, ay: -0.45, ap: -0.35, az: 0.1, ox: 0.06, oy: 0.12, oz: -0.1 }),
+  hit: P({ squash: 1, fwd: 0.28, twist: 0.05, ap: -0.1, az: -0.08, ox: 0.05, oz: 0.02 }),
+  follow: P({ squash: 1.01, fwd: 0.34, side: -0.05, twist: 0.42, ay: 0.3, ap: 0.05, ax: -0.05, ayy: 0.02, az: -0.16, ox: 0.02, oz: 0.12, go: 0.08 }),
+};
+// 공 종류마다 다른 마무리 (**공에 닿은 뒤부터만** 다름: 뒤로 빼는 동작이 다르면 무엇을 칠지 미리 보여서 난이도가 바뀜)
+// dist = 공 쪽으로 미는 거리(m) · time = 미는 시간 · back = 제자리까지 · keep = 미는 시간 중 공 자리에 붙어 있는 비율 · sweep = 스핀 거는 쪽으로 쓰는 거리(m)
+const KINDS = {
+  tok: { dist: 0.14, time: 0.16, back: 0.48, keep: 0 },
+  pang: { dist: 0.44, time: 0.25, back: 0.78, keep: 0.2 },
+  spin: { dist: 0.06, time: 0.27, back: 0.7, keep: 0.45, sweep: 0.5 },
+  block: { dist: -0.06, time: 0.3, back: 0.62, keep: 0.7 },
+  serve: { dist: 0.26, time: 0.2, back: 0.6, keep: 0, sweep: 0.24 },
+  smash: { dist: 0.3, time: 0.2, back: 0.6, keep: 0 },
+};
+// base = 백핸드·포핸드의 끝 자세, sd = 스핀 거는 쪽(보는 쪽 기준 오른쪽 +1)
+const finish = {
+  tok: (hit, end) => mixPose(hit, end, 0.3),
+  pang: (hit, end) => ({ ...end, squash: 1.06, fwd: end.fwd + 0.14, twist: end.twist * 1.7, side: end.side * 1.5, az: end.az - 0.08, go: 0.16, oz: end.oz + 0.1 }),
+  spin: (hit, end, sd) => ({ ...mixPose(hit, end, 0.3), squash: 0.95, side: sd * 0.2, twist: -sd * 0.55, ar: -sd * 0.95, ax: hit.ax + sd * 0.3, ayy: 0.08, ox: hit.ox - sd * 0.08 }),
+  block: (hit) => ({ ...hit, squash: 0.89, fwd: 0.3, side: 0, twist: 0, go: -0.05 }),
+};
+const T = { wind: 0.45, strike: 0.14, snap: 0.045, near: 0.2 }; // 뒤로 빼기 시작 · 휘두르기 시작(칠 때까지) · 누른 뒤 공에 닿기까지 · 내 채가 공 쪽으로 다가가기 시작
 const REACH = 0.75; // 팔을 이보다 더 옮기지는 않음 (m)
 
 const clamp = (v, a) => Math.max(-a, Math.min(a, v));
@@ -56,11 +81,11 @@ function frontFollow(sw) {
     ax: F0.ax + mx * (spin ? 0.18 : 0.08) * pw, ayy: F0.ayy + Math.max(0, my) * 0.2 * pw, az: F0.az - (spin ? 0.06 : 0.2) * pw, ap: -0.3 + Math.max(0, my) * 0.35 * pw });
 }
 
-// 침(또는 헛스윙)을 알림. t = 공에 닿는 시각, t0 = 공이 출발하는 시각 (방장 시계), p = 닿는 자리(null = 헛스윙), v = 출발 속도, hs = 스매시를 모으기 시작하는 때
-export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, block = false, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, block, smash, hs }; }
+// 침(또는 헛스윙)을 알림. t = 공에 닿는 시각, t0 = 공이 출발하는 시각 (방장 시계), p = 닿는 자리(null = 헛스윙), v = 출발 속도, k = 공 종류(KINDS), sd = 스핀 거는 쪽, hs = 스매시를 모으기 시작하는 때
+export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, k = 'tok', sd = 0, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, k: smash ? 'smash' : k, sd, smash, hs }; }
 
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
-// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), serveBall(서브 전 받치는 공) }
+// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), serveBall(서브 전 받치는 공) }
 export function rallyPose(c, o) {
   const { now, dt, ex } = o, rig = c.rig;
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
@@ -68,13 +93,15 @@ export function rallyPose(c, o) {
   if (c.stance > 0.99 && o.front) c.stance = 1; else if (c.stance < 0.01 && !o.front) c.stance = 0;
   const st = c.stance, sw = o.me ? c.swipe : null;
   M.fore += ((c.fore ? 1 : 0) - M.fore) * damp(10, dt);
+  const side = o.serve || c.hit?.k === 'serve' ? SERVE : SIDE;
   const push = (k) => { const p = mixPose(BACK[k], FORE[k], M.fore); return o.me ? mixPose(p, k === 'follow' ? frontFollow(sw) : FRONT[k], k === 'hit' ? 0.3 : k === 'back' ? 0.9 : 0.7) : p; };
-  const pose = (k) => (st <= 0 ? SIDE[k] : mixPose(SIDE[k], push(k), st));
+  const pose = (k) => (st <= 0 ? side[k] : mixPose(side[k], push(k), st));
   const m = c.group.rotation.y ? -1 : 1; // 이 선수가 보는 쪽 (0번 편은 -z를 봄)
   let h = c.hit;
-  if (h && now > h.t0 + T.back) h = c.hit = null;
+  if (h && now > h.t0 + KINDS[h.k].back) h = c.hit = null;
+  const H = KINDS[h?.k || 'tok'];
   const remain = ex && !ex.whiffed ? (o.at ?? ex.t) - now : 9;
-  let want = pose('ready'), rate = h ? 2 + 9 * cl01((now - h.t0 - T.push) / 0.22) : 10, // 친 뒤엔 천천히 출발해 제자리로
+  let want = pose('ready'), rate = h ? 2 + 9 * cl01((now - h.t0 - H.time) / 0.22) : 10, // 친 뒤엔 천천히 출발해 제자리로
     w = 0, wRate = 18, tgt = null, shake = 0, path = 1, wo = 1; // path = 뺀 자리 → 공까지 채가 간 비율, wo = 채 면이 공 쪽을 보는 정도
 
   if (h && now < h.t0) {
@@ -82,11 +109,12 @@ export function rallyPose(c, o) {
       const a = h.hs || h.t, u = cl01((now - a) / Math.max(0.01, h.t0 - a));
       if (u < 0.85) { want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - 0.85) / 0.15) ** 2; wRate = 200; tgt = h.p; }
     } else { want = pose('hit'); rate = 45; if (h.p) { w = 1; wRate = 3 / T.snap; tgt = h.p; } }
-  } else if (h && now < h.t0 + T.push) { // 공이 떠난 쪽으로 밀어 주며 끝까지
-    want = h.smash ? SMASH.follow : h.block ? mixPose(pose('ready'), pose('hit'), 0.8) : pose('follow'); rate = 20;
-    if (h.p) { tgt = h.p; const x = cl01((now - h.t0) / T.push); w = 1 - x * x * (3 - 2 * x); wRate = 200; }
+  } else if (h && now < h.t0 + H.time) { // 공이 떠난 쪽으로 밀어 주며 끝까지
+    want = h.smash ? SMASH.follow : finish[h.k] ? finish[h.k](pose('hit'), pose('follow'), h.sd) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;
+    if (h.p) { tgt = h.p; const x = cl01(((now - h.t0) / H.time - H.keep) / (1 - H.keep)); w = 1 - x * x * (3 - 2 * x); wRate = 200; }
   } else if (h && h.smash && now < h.t0 + 0.3) { want = SMASH.follow; rate = 24; }
   else if (o.wait) { want = SMASH.back; rate = 9; shake = 0.03; }
+  else if (o.serve && ex && remain >= T.wind) { want = SERVE.toss; rate = 14; }
   else if (ex && remain < T.wind && remain > -0.3) {
     if (!o.me && remain < T.strike) { // 상대: 칠 때를 아니까 그 순간에 맞춰 휘두름 — 점점 빨라져 **닿는 순간이 가장 빠르게**(먼저 가서 공을 기다리면 어색함). 소식이 조금 늦으면 공을 따라감
       const u = cl01(1 - remain / T.strike);
@@ -114,7 +142,7 @@ export function rallyPose(c, o) {
     if (h?.p && tgt === h.p) {
       const slide = cl01((now - h.t) / Math.max(0.02, h.t0 - h.t)); // 공이 채에 머무는 동안 민 쪽으로 살짝 쓸기
       if (sw?.up && !h.smash) { M.tgt.x += sw.mx * m * 0.035 * slide; M.tgt.y += Math.max(0, sw.my) * 0.02 * slide; }
-      if (h.v && now > h.t0) { const push = 0.3 * (1 - Math.exp(-Math.hypot(...h.v) * (now - h.t0) * 2.4)), n = Math.hypot(...h.v) || 1; M.tgt.x += (h.v[0] / n) * push; M.tgt.y += (h.v[1] / n) * push * 0.7; M.tgt.z += (h.v[2] / n) * push; }
+      if (h.v && now > h.t0) { const e = 1 - Math.exp(-(now - h.t0) * 14), push = h.k === 'block' ? H.dist * e : H.dist * (1 - Math.exp(-Math.hypot(...h.v) * (now - h.t0) * 2.4)), n = Math.hypot(...h.v) || 1; M.tgt.x += (h.v[0] / n) * push; M.tgt.y += (h.v[1] / n) * push * 0.7; M.tgt.z += (h.v[2] / n) * push; if (h.sd && H.sweep) { M.tgt.x += h.sd * m * H.sweep * e; M.tgt.y += 0.07 * e; } }
     }
     if (path < 1) { v1.copy(M.p0); v1.x += c.group.position.x; v1.z += c.group.position.z; M.tgt.lerpVectors(v1, M.tgt, path); }
     M.yaw = h?.v ? clamp(Math.atan2(-h.v[0] * m, Math.max(0.5, -h.v[2] * m)), 0.55) : 0;
@@ -123,6 +151,7 @@ export function rallyPose(c, o) {
   if (W > 0.003) {
     ay += ((M.yaw || 0) - q.twist - ay) * O; ap += (-0.12 + q.fwd - ap) * O;
   }
+  c.body.position.z = -q.go; // 팡!은 한 발 내딛듯 앞으로, 블록은 살짝 밀림
   const r = c.arm.rotation; r.order = 'YXZ'; r.set(ap, ay, ar);
   const pos = c.arm.position.set(ARM.x + q.ax, ARM.y + q.ayy, ARM.z + q.az);
   c.body.updateMatrix(); c.group.updateMatrix(); c.chest.updateMatrix();
@@ -149,7 +178,7 @@ export function restPose(c) {
   c.mo = null; c.hit = null; c.stance = 0; c.steps = null; c.lunge = null;
   if (c.rig) { c.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); c.rig.update(); }
   c.arm.position.set(ARM.x, ARM.y, ARM.z); c.arm.rotation.z = 0;
-  c.body.rotation.set(0, 0, 0);
+  c.body.rotation.set(0, 0, 0); c.body.position.z = 0;
   if (c.hands && !c.hands.holding) c.hands.off.position.copy(c.hands.rest);
 }
 

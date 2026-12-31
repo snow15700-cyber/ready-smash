@@ -14,11 +14,11 @@ const LAY = 1.7, LIE_MORE = 0.75; // 놓쳤을 때: 미끄러진 뒤 이만큼(�
 const cl = (v) => Math.max(0, Math.min(1, v)), ease = (u) => { u = cl(u); return u * u * (3 - 2 * u); };
 
 // 새 공이 왔을 때: 몸을 날릴 공인지. x = 지금 몸 자리, m = 보는 쪽(+1/-1)
-export function planLunge(c, ex, x, m, now) {
+export function planLunge(c, ex, x, m, now, v = 0) {
   if (ex.t - now < 0.35) return; // 이미 늦었으면(방금 일어남) 그냥 달려가서 침
   const far = Math.abs(ex.pos[0]), run = Math.abs(ex.pos[0] - x);
   const kind = far >= FAR.dive && run > 1 ? 'dive' : far >= FAR.reach && run > 0.6 ? 'reach' : null;
-  if (kind) c.lunge = { kind, ex, d: Math.sign(ex.pos[0]) * m, m, a: kind === 'dive' ? 1 : 0.45 + 0.55 * cl((far - FAR.reach) / 0.4), ph: null, last: 0, by: 0, lie: 0 };
+  if (kind) c.lunge = { kind, ex, v: Math.max(-5, Math.min(5, v)), d: Math.sign(ex.pos[0]) * m, m, a: kind === 'dive' ? 1 : 0.45 + 0.55 * cl((far - FAR.reach) / 0.4), ph: null, last: 0, by: 0, lie: 0 };
 }
 // 다음에 칠 공까지 일어나기: by = 이때까지 제자리에
 export function hurryLunge(c, by) { const L = c.lunge; if (L) L.by = L.by ? Math.min(L.by, by) : by; }
