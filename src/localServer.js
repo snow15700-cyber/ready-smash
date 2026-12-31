@@ -23,7 +23,7 @@ import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/prop
 import * as CM from './games/commute/rules.js';
 import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
-import { BF_HOME_COINS, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
+import { bfHomeCoins, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
 import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, PARTIES as NPC_PARTIES, allStep, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
@@ -344,7 +344,7 @@ function localFish(fn, a, p, db, now) {
     }
     // 110 🐋 대어잡이: 들고 돌아온 막마다 횟수·가장 큰 cm (명예의 전당과 같게)
     const bf = {};
-    for (const v of Object.values(db.bfVoy || {})) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) if (g.home) {
+    for (const v of Object.values(db.bfVoy || {})) if (v.crew.length > 1) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) if (g.home) {
       const e = (bf[act] ||= { act: +act, n: 0, best: 0 }); e.n++; e.best = Math.max(e.best, g.cm);
     }
     return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), records: Object.values(recs).map(({ at, ...r }) => r), bigfish: Object.values(bf).sort((x, y) => x.act - y.act) };
@@ -1102,13 +1102,12 @@ function localServerCore(fn, a) {
       else if (v.crew.length >= 3) out = { status: 'full' };
       else { v.crew.push(k); out = { status: 'ok' }; }
     }
-  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
+  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (업적은 사람 2명 이상만, 190 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
     const LO = [140, 168, 208], HI = [7000, 8400, 10400], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 78: 혼자 낚시 파레토 크기 범위 (사용자 12/7)
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.crew.length < 2) out = { status: 'alone' };
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (got[act]) out = { status: 'done' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
@@ -1119,13 +1118,14 @@ function localServerCore(fn, a) {
       got[act] = { at: now, cm };
       p.ach ||= {};
       const id = 'bf_act' + act, fresh = [];
-      if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      if (v.crew.length > 1 && !p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
     }
   } else if (fn === 'pingpong_bf_fame' || fn === 'pingpong_bf_fame_all') { // _all(80) = 위 100칸 // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
     const p = me(), byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
     const all = [];
     for (const v of Object.values(db.bfVoy || {})) {
+      if (v.crew.length < 2) continue; // 190: 🎣 혼자 출항은 연습
       const home = v.crew.filter((k) => byId[k]).map((k) => ({ k, g: Object.values(v.got[k] || {}).find((g) => g.home) })).filter((x) => x.g);
       if (!home.length) continue;
       const act = Math.max(...home.map((x) => +Object.keys(v.got[x.k]).find((n) => v.got[x.k][n] === x.g)));
@@ -1146,9 +1146,9 @@ function localServerCore(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (v.pay?.[p.id]?.kind === 'lost') out = { status: 'lost' };
-    else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
+    else if (done) out = bfPay(p, v, 'home', +done[0], bfHomeCoins(+done[0], v.crew.length), bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
-    else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+    else { got[act].home = now; out = bfPay(p, v, 'home', act, bfHomeCoins(act, v.crew.length), bfSizeBonus(act - 1, got[act].cm)); }
     if (out.status === 'ok') bfLookSnap(v); // 140 📸 탄 사람 모두 그때 모습
   } else if (fn === 'pingpong_bf_pose') { // 140 📸 기념사진 포즈 (귀항한 배에서만)
     const p = me(), v = db.bfVoy?.[a.p_voyage];
@@ -1177,13 +1177,12 @@ function localServerCore(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at));
-    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at, v.crew.length));
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
     else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
     else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
-    else out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at));
+    else out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at, v.crew.length));
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};

@@ -5,8 +5,11 @@ import { bfTierOfCm } from './fish.js';
 
 export const BF_HOME_COINS = [120, 180, 320];
 export const bfLostCoins = (ms) => (ms >= 150e3 ? 80 : 50); // ms = 출항하고 지난 시간
+// 🎣 혼자 출항하기 (연습, SQL 190): 여럿의 약 70% · 1막에서 끊기면 20
+export const BF_SOLO_COINS = [80, 130, 220], BF_SOLO_LOST = 20;
+export const bfHomeCoins = (act, crew) => (crew < 2 ? BF_SOLO_COINS : BF_HOME_COINS)[act - 1]; // act = 1~3 · crew = 탄 사람 수
 const TIER_BONUS = { big: 20, huge: 50, monster: 100 };
 // act = 0~2(막 번호 - 1)
 export const bfSizeBonus = (act, cm) => TIER_BONUS[bfTierOfCm(act, cm)?.id] || 0;
 // 줄이 끊긴 막 act(1~3) · prevCm = 앞 막에서 잡은 크기 → [코인, 크기 보너스] (188)
-export const bfLostPay = (act, prevCm, ms) => (act > 1 ? [BF_HOME_COINS[act - 2], bfSizeBonus(act - 2, prevCm)] : [bfLostCoins(ms), 0]);
+export const bfLostPay = (act, prevCm, ms, crew = 2) => (act > 1 ? [bfHomeCoins(act - 1, crew), bfSizeBonus(act - 2, prevCm)] : [crew < 2 ? BF_SOLO_LOST : bfLostCoins(ms), 0]);

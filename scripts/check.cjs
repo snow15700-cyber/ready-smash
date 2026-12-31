@@ -663,7 +663,7 @@ async function sqlCheck() {
     const V = "'7a000000-0000-4000-8000-000000000001'", bf = (act, cm = 500, t = tk) => json(`public.pingpong_bf_clear(${t}, ${V}, ${act}, ${cm})`);
     const ago = (s) => psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '${s} seconds' where id = ${V};`);
     must(json(`public.pingpong_bf_join(${tk}, ${V}, null)`).status === 'ok', '73: 배 타기 실패');
-    must(bf(1).status === 'alone', '73: 혼자 탄 배인데 막 클리어가 돼요');
+    must(bf(1).status === 'too_fast', '190: 혼자 탄 배도 막 시간은 지켜야 해요');
     must(json(`public.pingpong_bf_join(null, ${V}, 'bad!')`).status === 'bad', '73: 이상한 손님 표로 탈 수 있어요');
     must(json(`public.pingpong_bf_join(null, ${V}, 'guest01')`).status === 'ok', '73: 손님이 못 타요');
     must(bf(1).status === 'too_fast', '73: 배를 만들자마자 1막 클리어가 돼요');
@@ -720,7 +720,6 @@ async function sqlCheck() {
     const lost = (v, act, t = tk) => json(`public.pingpong_bf_lost(${t}, ${v}, ${act})`);
     const Y = "'7a000000-0000-4000-8000-000000000004'";
     json(`public.pingpong_bf_join(${tk}, ${Y}, null)`);
-    must(lost(Y, 1).status === 'alone', '105: 혼자 탄 배인데 참여 코인을 받아요');
     json(`public.pingpong_bf_join(null, ${Y}, 'guesty1')`);
     must(lost(Y, 1).status === 'too_fast', '105: 출항하자마자 참여 코인을 받아요');
     psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${Y};`);
@@ -813,6 +812,25 @@ async function sqlCheck() {
       must(a.pay?.base === 180 && a.pay.bonus === 50 && b.pay?.coins === 230 && bfLostPay(3, 924, 0).join() === '180,50' && bfLostPay(2, 400, 0).join() === '120,0', '188: 3막에서 끊긴 코인이 이상해요: ' + JSON.stringify(a.pay));
       must(psql(DB, `select sum(coins) from public.pingpong_bf_pay where voyage_id = ${W};`) === '230' && psql(DB, `select count(*) from public.pingpong_bf_catches where voyage_id = ${W} and home_at is not null;`) === '0' && json(`public.pingpong_bf_home(${tl}, ${W}, 2)`).status === 'lost', '188: 끊긴 배의 기록이 남거나 코인을 두 번 받아요');
       psql(DB, `delete from public.pingpong_bf_voyages where id = ${W}; delete from public.pingpong_players where nick = '점검끊김';`);
+    }
+    // 190 🎣 혼자 출항하기 (연습): 80·130·220 + 크기 보너스 · 끊기면 앞 막 값(1막 20) · bf_act 업적·옷 없음 · 명예의 전당·도감에 안 올라감
+    {
+      const L = json(`public.pingpong_signup('점검혼자', '1234')`), tl = `'${L.token}'`, vid = (n) => `'7a000000-0000-4000-8000-0000000018${n}'`;
+      const { bfHomeCoins, bfLostPay } = await import(path.join(ROOT, 'src', 'games', 'bigfish', 'coins.js'));
+      const clear = (v, a, cm) => { const r = json(`public.pingpong_bf_clear(${tl}, ${v}, ${a}, ${cm})`); back(v); return r; }, CM = [1050, 924, 9000];
+      const f0 = JSON.stringify(fame().rows), fa0 = JSON.stringify(json(`public.pingpong_bf_fame_all(null)`).rows);
+      for (const act of [1, 2, 3]) {
+        const H = vid('9' + act), X2 = vid('8' + act); ship(H, [tl]); ship(X2, [tl]);
+        for (let a = 1; a <= act; a++) { const r = clear(H, a, CM[a - 1]); must(r.status === 'ok' && r.new.length === 0, '190: 혼자 막 클리어가 이상해요(업적은 2명부터): ' + JSON.stringify({ s: r.status, n: r.new })); }
+        for (let a = 1; a < act; a++) clear(X2, a, CM[a - 1]);
+        const h = home(H, act, tl), l = lost(X2, act, tl), l2 = lost(X2, act, tl), want = bfLostPay(act, CM[act - 2], 6e5, 1);
+        must(h.pay?.base === [80, 130, 220][act - 1] && h.pay.base === bfHomeCoins(act, 1) && h.pay.bonus === bfSizeBonus(act - 1, CM[act - 1]), `190: 혼자 ${act}막 귀항 코인이 이상해요: ` + JSON.stringify(h.pay));
+        must(l.pay?.base === [20, 80, 130][act - 1] && l.pay.base === want[0] && l.pay.bonus === want[1] && l2.pay.coins === l.pay.coins, `190: 혼자 ${act}막 끊김 코인이 이상해요: ` + JSON.stringify({ p: l.pay, want }));
+      }
+      must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검혼자' and v.item_id like '%boss%';`).trim() === '0', '190: 혼자 배인데 사장님 옷을 줬어요');
+      must(JSON.stringify(fame().rows) === f0 && JSON.stringify(json(`public.pingpong_bf_fame_all(null)`).rows) === fa0 && fame(tl).me === null, '190: 혼자 배가 명예의 전당에 올라가요');
+      must(json(`public.pingpong_fish_dex(${tl})`).bigfish.length === 0 && json(`public.pingpong_fish_dex(${tk})`).bigfish.length > 0, '190: 도감 대어 칸이 이상해요');
+      psql(DB, `delete from public.pingpong_bf_voyages where id::text like '7a000000-0000-4000-8000-0000000018%'; delete from public.pingpong_players where nick = '점검혼자';`);
     }
     // 1막 귀항 5번째 · 출항 30번째 · 같이 탄 사람 10번째 → 안전제일 + 단골 선원 + 뱃사람 + 배 위의 인싸 (1막에서 끊김은 묻고 더블로 아님)
     must(nOf().bf_voy === 6, '106: 출항 수가 안 늘어요');
