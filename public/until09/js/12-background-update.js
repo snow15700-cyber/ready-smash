@@ -3,31 +3,26 @@
 
 /* ==========================================
    [최적화 2단계] 배경 물체 합치기
-   - 건물·가로등(도시)과 나무·꽃·물결(소풍길)을 '같은 재질끼리' 한 덩어리로 합침
-   - 합친 띠(길이 450)를 2개 이어 붙여 번갈아 흘려보냄 → 예전과 같은 위치에 같은 모습
+   - 건물·가로등(도시)과 나무·꽃·물결(소풍길)을 75m 토막마다 '같은 재질끼리' 한 덩어리로 합침
+   - 토막은 RoadMix(06c-road-mix.js)가 섞어서 이어 붙이고, 화면에 드는 것만 보이게 함
    - 신호등·횡단보도는 불빛이 바뀌어야 해서 따로 둠
-   - 문제가 생기면 MERGE_BACKGROUND = false 로 바꾸면 예전 방식으로 돌아감
    ========================================== */
-const MERGE_BACKGROUND = true;
-const STRIP_LEN = 450;
-let cityStrips = null, natureStrips = null, treeStrips = null, crossings = [];
-let cityScroll = 0, natureScroll = 0;
-// 예전 배경은 z -400 ~ 50 사이에만 있었음 → 합친 띠도 -400보다 먼 부분은 잘라서 똑같이 보이게
-const STRIP_CLIP = [new THREE.Plane(new THREE.Vector3(0, 0, 1), 400)];
+const cityMix = RoadMix({ base: 50, far: 270, pair: true });      // 출근길·퇴근길 (안개 끝 230)
+const natureMix = RoadMix({ base: 95, far: 420 });                // 여행길 (안개 끝 420). 95 = 건널목·깃발·이정표가 토막 가운데 오는 자리
 
-function bakeStrip(objs, parent) {
-    const strip = new THREE.Group();
-    const buckets = new Map();   // 재질 → { pos, nor, uv }
+function bakeBlocks(objs, parent, mix) {
+    const made = Array.from({ length: 12 }, () => ({ group: new THREE.Group(), buckets: new Map() }));   // buckets: 재질 → { pos, nor, uv }
+    const parts = made.map(p => z => ({ ...p, dz: mix.norm(z) - z }));
     const m3 = new THREE.Matrix3(), v = new THREE.Vector3(), n = new THREE.Vector3();
     parent.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert();
     const rel = new THREE.Matrix4();
     objs.forEach(o => {
+        const { group: strip, buckets, dz } = parts[mix.blockOf(o.position.z)](o.position.z);
         o.updateMatrixWorld(true);
         o.traverse(c => {
-            rel.multiplyMatrices(inv, c.matrixWorld);           // 부모 기준 위치
+            rel.multiplyMatrices(inv, c.matrixWorld); rel.elements[14] += dz;   // 부모 기준 위치
             if (c.isSprite) {                                   // 빛 번짐은 합칠 수 없어서 그대로 복사
-                c.material.clippingPlanes = STRIP_CLIP;
                 const s = new THREE.Sprite(c.material); s.scale.copy(c.scale); s.visible = c.visible;
                 s.position.setFromMatrixPosition(rel); s.userData = c.userData; strip.add(s); return;
             }
@@ -52,35 +47,24 @@ function bakeStrip(objs, parent) {
         parent.remove(o);
         o.traverse(c => { if (c.isMesh && c.geometry) c.geometry.dispose(); });
     });
-    buckets.forEach((bk, mat) => {
+    made.forEach(({ group: strip, buckets }) => buckets.forEach((bk, mat) => {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
         geo.setAttribute('normal', new THREE.Float32BufferAttribute(bk.nor, 3));
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(bk.uv, 2));
         geo.computeBoundingSphere();
-        mat.clippingPlanes = STRIP_CLIP;
         const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
         strip.add(mesh);
-    });
-    const copy = strip.clone();      // 두 번째 띠 (지오메트리·재질 공유)
-    parent.add(strip, copy);
-    return [strip, copy];
+    }));
+    const box = new THREE.Group(); box.add(...made.map(p => p.group)); parent.add(box);
+    mix.add(made.map(p => p.group));
 }
-function placeStrips(pair, S) {
-    const o = ((S % STRIP_LEN) + STRIP_LEN) % STRIP_LEN;
-    pair[0].position.z = o; pair[1].position.z = o - STRIP_LEN;
-}
-if (MERGE_BACKGROUND) {
-    renderer.localClippingEnabled = true;
-    crossings = buildings.filter(b => trafficLights.some(tl => tl.group.parent === b));
-    crossings.forEach(b => { b.userData.tl = trafficLights.find(tl => tl.group.parent === b); fadeTrafficLight(b.userData.tl, b.position.z); });
-    const cityStatic = buildings.filter(b => !crossings.includes(b));
-    cityStrips = bakeStrip(cityStatic, cityGroup);
-    natureStrips = bakeStrip(natureScrollers, natureGroup);
-    treeStrips = bakeStrip(streetTrees, ginkgoGroup);   // 퇴근길 은행나무
-    placeStrips(treeStrips, 0);
-    placeStrips(cityStrips, 0); placeStrips(natureStrips, 0);
-}
+const crossings = buildings.filter(b => trafficLights.some(tl => tl.group.parent === b));
+crossings.forEach(b => { b.userData.tl = trafficLights.find(tl => tl.group.parent === b); fadeTrafficLight(b.userData.tl, b.position.z); });
+bakeBlocks(buildings.filter(b => !crossings.includes(b)), cityGroup, cityMix);
+bakeBlocks(streetTrees, ginkgoGroup, cityMix);   // 퇴근길 은행나무
+bakeBlocks(natureScrollers, natureGroup, natureMix);
+natureMovers.forEach(o => natureMix.ride(o));
 applyHiMode();
 
 function update(realDt) {

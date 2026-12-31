@@ -1,12 +1,12 @@
 /* 29-hi-kit.js — '높음' 그래픽 공용 도구 + 켜고 끄기 (docs/dev/commute/hi-look.md)
    로비 '그래픽' 단추가 높음(gfxLevel 2, 11-effects.js)일 때만 켜짐. 길·차·부딪히는 판정·장애물은 손대지 않고 겉모습만 바꿔 끼움.
-   코스마다 HiKit.course({ themes, build }) 로 등록 → 그 코스를 처음 고를 때 한 번 만들고, 높음일 때만 보임.
+   코스마다 HiKit.course({ themes, mix, build }) 로 등록 → 그 코스를 처음 고를 때 한 번 만들고, 높음일 때만 보임.
      29b-picnic-hi.js 소풍길 · 30-city-hi.js 출근길·퇴근길 */
 (function () {
 const Q = new URLSearchParams(location.search);
 if (typeof natureScrollers === 'undefined') return;
 
-const LEN = 450, TOP = -400;                      // 배경은 z -400 ~ 50 을 되풀이 (12-background-update.js 와 같음)
+const LEN = 900;                                  // 배경 길이. 75m 토막 12개를 섞어 이어 붙임 (06c-road-mix.js)
 let seed = 20;
 const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const R = (a, b) => a + rnd() * (b - a);
@@ -87,8 +87,23 @@ function lump(detail, amp, k) {
     return g;
 }
 
-/* 땅 그늘 그림: 450m × 128m 를 한 장에 (r = 해가 드는 정도) */
-function shadeTex(dots, SHX, SHW) {
+/* 한 덩어리를 75m 토막 12개로 나눔: 점 자료는 같이 쓰고 그릴 순서(index)만 따로 → 화면에 드는 토막만 그림.
+   name·k = 물건의 z가 든 자리(예: 'aE'의 0번). 셰이더는 그 z에 modelMatrix[3].z(토막이 밀린 거리)를 더함. vary = modelMatrix[3].y에 0~7 (토막이 나올 때마다 다름) */
+function split(mesh, name, k, mix, vary) {
+    const g = mesh.geometry, A = g.attributes[name], I = g.index.array, lists = Array.from({ length: 12 }, () => []), root = new THREE.Group();
+    for (let i = k; i < A.array.length; i += A.itemSize) A.array[i] = mix.norm(A.array[i]);
+    for (let i = 0; i < I.length; i += 3) lists[mix.blockOf(A.array[I[i] * A.itemSize + k])].push(I[i], I[i + 1], I[i + 2]);
+    lists.forEach(l => {
+        const q = new THREE.BufferGeometry(); Object.entries(g.attributes).forEach(([n, a]) => q.setAttribute(n, a)); q.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1));
+        const m = new THREE.Mesh(q, mesh.material); m.frustumCulled = false; m.renderOrder = mesh.renderOrder; root.add(m);
+    });
+    mix.add([...root.children], vary);
+    root.paint = mat => root.children.forEach(m => { m.material = mat; });
+    return root;
+}
+
+/* 땅 그늘 그림: 900m × SHW m 를 한 장에 (r = 해가 드는 정도) */
+function shadeTex(dots, SHX, SHW, TOP) {
     const W = 512, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     const kx = W / SHW, kz = H / LEN, blob = document.createElement('canvas'); blob.width = blob.height = 64; const b = blob.getContext('2d'), gr = b.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,.82)'); gr.addColorStop(0.75, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gr; b.fillRect(0, 0, 64, 64);
@@ -97,8 +112,18 @@ function shadeTex(dots, SHX, SHW) {
 }
 
 /* ---------- 셰이더 공용 ---------- */
-const U = { uCam: { value: new V3() }, uS: { value: 0 }, uR: { value: 0 }, uT: { value: 0 }, uN: { value: null }, uB: { value: null }, uSh: { value: null } };
-const f = x => (+x).toFixed(4), v3 = a => `vec3(${a.map(f).join(',')})`;
+const U = { uCam: { value: new V3() }, uS: { value: 0 }, uR: { value: 0 }, uT: { value: 0 }, uN: { value: null }, uB: { value: null }, uSh: { value: null }, uEdge: { value: 0 }, uMix: { value: new Float32Array(8) } };
+const f = x => (+x).toFixed(4), f6 = x => (+x).toFixed(8), v3 = a => `vec3(${a.map(f).join(',')})`;
+// 땅 셰이더: 화면 자리 → 그 자리에 온 토막의 그늘. 토막이 만나는 줄에서는 그늘을 옅게 (서로 다른 토막이라 이어지지 않음)
+const grad = renderer.capabilities.isWebGL2;      // 토막 경계에서 그림이 튀어 줄이 생기지 않게 기울기를 직접 넘김
+const SHADE = (SHX, SHW, TOP) => `
+float shade(vec2 w) {
+  float s = (uEdge - w.y) / 75.0, j = floor(s), m = uMix[0], e = (0.5 - abs(s - j - 0.5)) * 75.0;
+  for (int i = 1; i < 8; i++) if (float(i) <= j) m = uMix[i];
+  vec2 k = vec2(${f(1 / SHW)}, ${f6(1 / LEN)}), q = vec2(w.x - ${f(SHX)}, w.y - m - (${f(TOP)})) * k;
+  float v = ${grad ? 'textureGrad(uSh, q, dFdx(w) * k, dFdy(w) * k)' : 'texture2D(uSh, q)'}.r;
+  return mix(1.0, v, smoothstep(0.0, 1.5, e));
+}`;
 const TONE = `vec3 tone(vec3 c) { c = c * (1.0 + c * 0.10) / (1.0 + c * 0.42); c = pow(max(c, 0.0), vec3(0.4545)); return mix(c, c * c * (3.0 - 2.0 * c), 0.22); }`;
 // 물건 재질. mood = { S 해 방향, SUNC 햇빛, SKYC 하늘빛, BOUNCE 땅빛, wet 젖음, lamp 전등 밝기 } (모두 셰이더에 박히는 글자)
 function propsMat(mood) {
@@ -106,10 +131,10 @@ function propsMat(mood) {
     return new THREE.ShaderMaterial({
         fog: true, side: THREE.DoubleSide,
         uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), U),
-        vertexShader: `attribute vec3 aC, aE; varying vec3 vC, vN, vL, vP; varying float vK; uniform float uS, uT;
+        vertexShader: `attribute vec3 aC, aE; varying vec3 vC, vN, vL, vP; varying float vK; uniform float uT;
 #include <fog_pars_vertex>
 void main() {
-  float z0 = mod(aE.x + uS - ${f(TOP)}, ${f(LEN)}) + ${f(TOP)}; vec3 q = position; q.z += z0;
+  vec3 q = position; q.z += aE.x + modelMatrix[3].z;
   float ph = uT * 1.7 + aE.x * 0.7 + position.x * 0.35; q.x += aE.z * (sin(ph) + 0.4 * sin(ph * 2.7 + position.y)); q.z += aE.z * 0.6 * cos(ph * 1.3);
   vC = aC; vN = normal; vL = vec3(position.x, position.y, position.z + aE.x); vP = q; vK = aE.y;
   vec4 mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition;
@@ -204,10 +229,10 @@ function look() {
 scene.onBeforeRender = (r, s, cam) => {                        // 그리기 직전: 흐른 거리·시간·차 밑 그늘 자리
     if (!cur) return;
     U.uCam.value.setFromMatrixPosition(cam.matrixWorld);   // 땅 재질(Lambert)에는 three.js가 카메라 자리를 안 넘겨줌
-    if (!cur.kit.own) U.uS.value = ((cur.scroll() % LEN) + LEN) % LEN; U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000;
+    if (cur.mix) { const m = cur.mix; U.uS.value = (m.S % LEN + LEN) % LEN; U.uEdge.value = m.edge; U.uMix.value = m.src; } U.uR.value = roadOffset % 15; U.uT.value = performance.now() / 1000 % 1000;
     cars.userData.tick(); if (cur.kit.tick) cur.kit.tick();
 };
-window.HiKit = { prep, LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };
+window.HiKit = { prep, LEN, U, split, SHADE, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3, reseed: v => { seed = v; }, course: c => courses.push(c) };
 window.hiLook = { get on() { return !!cur; }, get kit() { return cur && cur.kit; }, set(v) { gfxLevel = v ? 2 : 1; hiMode = true; applyTheme(); applyHiMode(); } };
 
 /* ---------- 시험용: ?course=morning|evening|night 바로 고르기 · ?look=hi 면 높음으로 시작 + G로 보통/높음 비교 ---------- */

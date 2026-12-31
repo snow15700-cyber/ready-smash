@@ -14,7 +14,7 @@ function drawOnce(o) {
     scene.add(o); const was = renderer.getRenderTarget();
     try { renderer.setRenderTarget(target); renderer.render(scene, camera); } catch (e) {} finally { renderer.setRenderTarget(was); scene.remove(o); cull.forEach(c => { c.frustumCulled = true; }); }
 }
-// 장면에 있지만 달릴 때 처음 나타나는 것(소풍길 이정표·건널목·기차): 자리는 그대로 두고 잠깐 다 보이게 해서 한 번 그림
+// 장면에 있지만 달릴 때 처음 나타나는 것(길 토막·소풍길 이정표·건널목): 자리는 그대로 두고 잠깐 다 보이게 해서 한 번 그림
 function showOnce(list) {
     const back = []; list.forEach(r => r.traverse(c => { back.push([c, c.visible, c.frustumCulled]); c.visible = true; c.frustumCulled = false; }));
     const was = renderer.getRenderTarget();
@@ -39,7 +39,7 @@ function run() {
 function carJobs(t) {
     const jobs = [...new Set(BASE_CARS.map(c => c.model))].map(m => () => make('car' + m, () => createEnemyCar(m, 0x8899aa).mesh));
     jobs.push(() => make('fx', fx));
-    if (t === 'night') jobs.push(() => { showOnce(natureMovers); return null; });
+    if (t !== 'gaiden') jobs.push(() => { showOnce((t === 'night' ? natureMix : cityMix).all()); return null; });   // 아직 차례가 안 온 길 토막까지
     jobs.push(() => {                                             // 출발할 때 prewarmFx가 하는 일(장면 전체 셰이더)도 지금
         try { renderer.compile(scene, camera); } catch (e) {} return null;
     });

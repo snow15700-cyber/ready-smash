@@ -369,5 +369,5 @@ window.NeonHi = {
     // 로비에서 미리 그려 두기 (31-warm.js): 네 장면을 다 보이게 하고 한 번 그림
     warm(draw) { if (!on) return; const keep = RANGE.map(r => r.value.clone()), vis = groups.map(g => g.visible); RANGE.forEach(r => r.value.set(-9999, 9999)); groups.forEach(g => { g.visible = true; }); draw(); RANGE.forEach((r, i) => r.value.copy(keep[i])); groups.forEach((g, i) => { g.visible = vis[i]; }); },
 };
-HiKit.course({ themes: ['gaiden'], scroll: () => 0, build });
+HiKit.course({ themes: ['gaiden'], build });
 })();

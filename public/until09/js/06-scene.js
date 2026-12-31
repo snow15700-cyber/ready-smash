@@ -123,18 +123,23 @@ const curbMat = new THREE.MeshStandardMaterial({ color: 0xcfcfc8 });
     ground.rotation.x = -Math.PI/2; ground.position.set(sd * (roadWidth/2 + 155), -0.02, -300); cityGroup.add(ground);
 });
 
-// 빼곡한 건물: 도로 쪽 앞줄(빈틈 거의 없음) + 뒷줄 고층
+// 흘러가는 배경은 z -850 ~ 50 (900m)에 놓고, 75m 토막으로 섞어서 이어 붙임 (06c-road-mix.js)
+const ROAD_Z0 = -850;
+// 빼곡한 건물: 도로 쪽 앞줄(빈틈 거의 없음) + 뒷줄 고층. 토막(75m)마다 딱 맞게 채워야 어떤 토막이 이어져도 빈틈·겹침이 없음
 [-1, 1].forEach(sd => {
-    let z = -400;
-    while (z < 50) {
-        const d = 9 + Math.random() * 5, w = 10 + Math.random() * 6, h = 22 + Math.random() * 45;
-        const b = makeBuilding(w, h, d);
-        b.position.set(sd * (roadWidth/2 + 5 + w/2), h/2, z + d/2);
-        cityGroup.add(b); buildings.push(b);
-        z += d + 0.6;
+    for (let z0 = ROAD_Z0; z0 < 50; z0 += 75) {
+        const ds = Array.from({ length: 6 }, () => 9 + Math.random() * 5), fit = (75 - 6 * 0.6) / ds.reduce((a, b) => a + b);
+        let z = z0 + 0.3;
+        ds.forEach(d0 => {
+            const d = d0 * fit, w = 10 + Math.random() * 6, h = 22 + Math.random() * 45;
+            const b = makeBuilding(w, h, d);
+            b.position.set(sd * (roadWidth/2 + 5 + w/2), h/2, z + d/2);
+            cityGroup.add(b); buildings.push(b);
+            z += d + 0.6;
+        });
     }
-    for (let z2 = -400; z2 < 50; z2 += 16) {
-        const d = 12 + Math.random() * 4, w = 14, h = 60 + Math.random() * 70;
+    for (let z2 = ROAD_Z0 + 7.5; z2 < 50; z2 += 15) {
+        const d = 11.5 + Math.random() * 3, w = 14, h = 60 + Math.random() * 70;
         const b = makeBuilding(w, h, d);
         b.position.set(sd * (roadWidth/2 + 26 + Math.random() * 6), h/2, z2);
         cityGroup.add(b); buildings.push(b);
@@ -220,7 +225,7 @@ for (let z = -400, k = 0; z < 50; z += 75, k++) {
 
 // 가로등
 const lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffd27a, emissiveIntensity: 0 });
-for (let z = -400; z < 50; z += 30) {
+for (let z = ROAD_Z0; z < 50; z += 30) {
     [-1, 1].forEach(sd => {
         const g = new THREE.Group();
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 6, 6), poleMat);
@@ -256,7 +261,7 @@ function makeGinkgo() {
     return t;
 }
 [-1, 1].forEach(sd => {
-    for (let z = -400 + (sd === 1 ? 0 : 15); z < 50; z += 30) {
+    for (let z = ROAD_Z0 + (sd === 1 ? 0 : 15); z < 50; z += 30) {
         if (((z + 400) % 75 + 75) % 75 < 8 || ((z + 400) % 75 + 75) % 75 > 70) continue;   // 횡단보도·신호등 자리 비움
         const t = makeGinkgo(); t.position.set(sd * (roadWidth / 2 + 2.3), 0, z + (Math.random() - 0.5) * 3);
         ginkgoGroup.add(t); streetTrees.push(t);
@@ -288,7 +293,7 @@ const river = new THREE.Mesh(new THREE.PlaneGeometry(13, 900), new THREE.MeshSta
 river.rotation.x = -Math.PI/2; river.position.set(27, 0.03, -300); natureGroup.add(river);
 // 물결 반짝임 (흘러감)
 const rippleMat = new THREE.MeshBasicMaterial({ color: 0xdff4ff });
-for (let z = -400; z < 50; z += 18) {
+for (let z = ROAD_Z0; z < 50; z += 18) {
     const r = new THREE.Mesh(new THREE.PlaneGeometry(1.5 + Math.random()*2, 0.25), rippleMat);
     r.rotation.x = -Math.PI/2; r.position.set(22 + Math.random()*10, 0.06, z);
     natureGroup.add(r); natureScrollers.push(r);
@@ -329,7 +334,7 @@ function makeTree() {
     }
     return t;
 }
-for (let z = -400; z < 50; z += 9) {
+for (let z = ROAD_Z0; z < 50; z += 9) {
     // 왼쪽 숲
     for (let k = 0; k < 2; k++) {
         const t = makeTree(); t.position.set(-(17 + Math.random()*28), 0, z + Math.random()*8);
@@ -348,7 +353,7 @@ const petalMats = petalColors.map(c => new THREE.MeshStandardMaterial({ color: c
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x3a8f2f });
 const petalGeo = new THREE.SphereGeometry(0.35, 6, 5);
 const stemGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 4);
-for (let z = -400; z < 50; z += 3) {
+for (let z = ROAD_Z0; z < 50; z += 3) {
     [-1, 1].forEach(side => {
         if (side === 1 && Math.random() < 0.4) return; // 오른쪽은 강 쪽이라 조금 적게
         const f = new THREE.Group();
@@ -370,7 +375,7 @@ const flagShape = new THREE.Shape(); flagShape.moveTo(-0.45, 0); flagShape.lineT
 const flagGeo = new THREE.ShapeGeometry(flagShape);
 const ROPE_Y = 12, ROPE_SAG = 1.6, ROPE_HALF = 14;
 const ropeY = x => ROPE_Y - ROPE_SAG * (1 - (x / ROPE_HALF) ** 2);
-for (let z = -380, k = 0; z < 50; z += 90, k++) {
+for (let z = -830, k = 0; z < 50; z += 90, k++) {
     const g = new THREE.Group();
     [-1, 1].forEach(sd => {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, ROPE_Y, 8), woodPoleMat);
@@ -407,14 +412,14 @@ function drawAirportSign(km) {
     g.fillStyle = '#0b6b3a'; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24);
     g.fillStyle = '#ffffff'; g.textBaseline = 'middle';
-    g.font = "900 64px var(--fb),'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.textAlign = 'left';
+    g.font = "900 64px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.textAlign = 'left';
     g.fillText('✈ 공항', 40, 86);
-    g.font = "700 30px var(--fb),'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+    g.font = "700 30px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
     g.fillStyle = '#d1fae5'; g.fillText('AIRPORT', 46, 150);
     g.fillStyle = km <= 1 ? '#fde047' : '#ffffff';
-    g.font = "900 78px var(--fb),'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.textAlign = 'right';
+    g.font = "900 78px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.textAlign = 'right';
     g.fillText(km.toFixed(1), W - 110, 128);
-    g.font = "700 40px var(--fb),'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.fillText('km', W - 40, 142);
+    g.font = "700 40px 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif"; g.fillText('km', W - 40, 142);
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(W / 2 - 22, 220); g.lineTo(W / 2 + 22, 220); g.lineTo(W / 2, 196); g.fill();   // 직진 화살표
     g.fillRect(W / 2 - 7, 218, 14, 22);
     signTex.needsUpdate = true;
@@ -425,7 +430,7 @@ function updateAirportSign() {
 }
 drawAirportSign(AIRPORT_KM); signShown = AIRPORT_KM;
 const signPostMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.5, roughness: 0.4 });
-[-155, -335].forEach(z => {   // 깃발 줄(-380, -290, -200, -110, -20)·건널목(-245)과 겹치지 않는 위치
+[-155, -335, -605, -785].forEach(z => {   // 깃발 줄(-20부터 90m마다)·건널목(-245)과 겹치지 않는 위치
     const g = new THREE.Group();
     // 세로 화면에서도 보이도록 도로 바로 옆에, 도로 쪽으로 살짝 돌려서
     const sg = new THREE.Group(); sg.position.set(14.6, 0, 0); sg.rotation.y = -0.35; g.add(sg);
@@ -508,18 +513,10 @@ function tickRailCrossing(dt) {
 // 배경 스크롤 (도시/자연 공통)
 function scrollEnvironment(dist) {
     if (cityGroup.visible) tickTrafficLights(1/60);
-    if (cityStrips) {
-        cityScroll += dist; placeStrips(cityStrips, cityScroll); if (treeStrips) placeStrips(treeStrips, cityScroll);
-        crossings.forEach(b => { b.position.z += dist; if (b.position.z > 50) b.position.z -= 450; if (b.userData.tl) fadeTrafficLight(b.userData.tl, b.position.z); });
-        if (natureGroup.visible) { natureScroll += dist; placeStrips(natureStrips, natureScroll); scrollNatureMovers(dist); }
-        return;
+    if (cityGroup.visible) {
+        cityMix.move(dist);
+        crossings.forEach(b => { b.position.z += dist; if (b.position.z > 50) b.position.z -= 450; fadeTrafficLight(b.userData.tl, b.position.z); });   // 신호등은 75m마다 늘 같은 간격
     }
-    buildings.concat(streetTrees).forEach(b => { b.position.z += dist; if (b.position.z > 50) b.position.z -= 450; });
-    if (natureGroup.visible) { natureScrollers.forEach(o => { o.position.z += dist; if (o.position.z > 50) o.position.z -= 450; }); scrollNatureMovers(dist); }
-}
-function scrollNatureMovers(dist) {
-    natureMovers.forEach(o => { o.position.z += dist; if (o.position.z > 50) o.position.z -= 450; });
-    tickRailCrossing(1 / 60);
-    updateAirportSign();
+    if (natureGroup.visible) { natureMix.move(dist); tickRailCrossing(1 / 60); updateAirportSign(); }
 }
 
