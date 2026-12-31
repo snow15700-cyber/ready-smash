@@ -92,7 +92,7 @@ const devMockInputs = {
   motionMock: page('motion-mock.html'), // 🦴 몸 움직임(허리) 1단계 시안 (docs/dev/motion.md)
   glbMock: page('glb-mock.html'), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
   songMock: page('song-mock.html'), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
-  splashMock: page('splash-mock.html'), // 🌊 낚시 물보라 지금 vs 새 물보라 시안 (docs/dev/fishing/catch.md 4-7)
+  splashMock: page('splash-mock.html'), // 🌊 낚시 물보라 예전 vs 지금 게임 (docs/dev/fishing/catch.md 4-7)
   swordMock: page('sword-mock.html'), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)
   carupMock: page('carup-mock.html'), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
   carfxMock: page('carfx-mock.html'), // ❄️ 달릴 때 효과 지금 vs 바꾼 것 (docs/dev/carup.md 3-3)

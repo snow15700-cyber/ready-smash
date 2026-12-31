@@ -8,7 +8,7 @@
 | 장 | 내용 | 파일 |
 |---|---|---|
 | 2, 3 | ㄷ자 선착장·⚓ 항구 자리 · 걷기·카메라 · 광장에서 낚시하기 · 다른 사람 모습 · 휴대폰 | `fishing/pier.md` |
-| 4 (4-1~4-7) | 꾹 눌러 던지기 · 기포 · 입질·챔질 · 리듬 줄다리기 · 잡기 연출 · 소리 늦음 맞춤 · 🌊 새 물보라 시안 | `fishing/catch.md` |
+| 4 (4-1~4-7) | 꾹 눌러 던지기 · 기포 · 입질·챔질 · 리듬 줄다리기 · 잡기 연출 · 소리 늦음 맞춤 · 🌊 물보라 | `fishing/catch.md` |
 | 5~9 | 잡히는 것 · 크기 · 가방·횟집·시세·품질 별·소식·🛒 판 만큼 · 🍣 횟집 창 재디자인 시안(7-1) · 도감·업적 · 서버 SQL | `fishing/market.md` |
 | 13 (13-1~13-3) | 낚시 + 리듬 + 주식 손보기 · 장르별 물가 · 기포 세 자리 · 🎶 박자 친구들 · 팔 던지는 방향 고침 | `fishing/genre.md` |
 | 20 | 🚧 준비·팔기 바꾸기 다섯 단계 기획(남은 것 = 사장님 주문) | `fishing/plan.md` |
@@ -30,7 +30,7 @@
 - **코인**: 가방 30칸 → 횟집에서 시세로 팔기(가방에서 바로 팔면·꽉 차 저절로 팔리면 기본값의 60% 도매가). 일반 5·희귀 20·전설 40 × 시세 × 별 배율 × 📰 소식 × 🛒 판 만큼. 시세는 쉬는 시간마다 바뀜, 하루 판매 한도 4000(꽉 차면 더 비싼 걸로 바꿔 넣을지 물어봄), 쉬는 시간 보너스 없음.
 
 ## 10. 코드 지도 (`src/games/fishing/`)
-`session.js createFishing(opt)` 한 판의 규칙·연출(광장·시안 공용) · `castPlan.js` 누른 바다 → 설 자리·방향 · `rules.js` 서버와 같은 규칙 · `market.js` 시세·도매가·팔기 · `data.js` 물고기·단계(`STAGES`·`secs`·`missOut`)·시험 설정 `TUNE` · `rhythm.js` 박자 패턴·음악 · `beat.js`·`beatFx.js` 주변 박자 · `world.js` 낚싯대·줄·찌·물보라(`seaHeight` = 바다 셰이더와 같은 식) · `hud.js` 2D 글자·원·부채꼴 · `sound.js` 합성음·소리 늦음 · `models.js` 물고기 모형 · `dex.js` 도감 · `shop.js` 횟집 창(시세) · `bag.js` 가방 창(도매가) · `board.js` 게시판 · `page.js` 시안(`fishing.html`).
+`session.js createFishing(opt)` 한 판의 규칙·연출(광장·시안 공용) · `castPlan.js` 누른 바다 → 설 자리·방향 · `rules.js` 서버와 같은 규칙 · `market.js` 시세·도매가·팔기 · `data.js` 물고기·단계(`STAGES`·`secs`·`missOut`)·시험 설정 `TUNE` · `rhythm.js` 박자 패턴·음악 · `beat.js`·`beatFx.js` 주변 박자 · `world.js` 낚싯대·줄·찌(`seaHeight` = 바다 셰이더와 같은 식) · `splash.js` 물보라 · `hud.js` 2D 글자·원·부채꼴 · `sound.js` 합성음·소리 늦음 · `models.js` 물고기 모형 · `dex.js` 도감 · `shop.js` 횟집 창(시세) · `bag.js` 가방 창(도매가) · `board.js` 게시판 · `page.js` 시안(`fishing.html`).
 광장 쪽 `src/ui/fishing.js`(바다 톡·걸어가기·낚시 화면·다른 사람 모습·기포 보기). 선착장 `campusLayout.js`·`campusPier.js`.
 - 시안 `fishing.html`: ⚙️로 물고기·기포·판정 폭·카메라·달아오름 등 바꿔 봄. `?fish=goldball&bubbles=often&heat=0&beat=0`. 같은 브라우저에서 게임에 로그인해 두면 시안도 서버를 씀.
 - 디버그 `window.__fish.{S, TUNE, catchNow, fightNow, landNow, stageUp, hit, openDex, online}`.

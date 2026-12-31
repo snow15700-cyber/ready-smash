@@ -11,7 +11,8 @@ import { applyLook } from '../items.js';
 import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, GENRE_LABEL, landingPoint, standGenre, castHeading } from '../games/fishing/rules.js';
 import { isSea, planCast } from '../games/fishing/castPlan.js';
 import { initSound, quietSound } from '../games/fishing/sound.js';
-import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from '../games/fishing/world.js';
+import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, seaHeight, showPaddle } from '../games/fishing/world.js';
+import { makeWaterSplash } from '../games/fishing/splash.js';
 import { BF_DOCK, BOARD, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
@@ -648,7 +649,7 @@ pinFind.bubble = (x, z) => {
 };
 function pierBubbles(now, p) {
   const zone = !!p && !on && curScreen === 'lobby' && inPierZone(p);
-  if (!pb) { if (!zone) return; const fx = makeSplashes(world.scene); pb = { fx, bfx: makeBubbleFx(world.scene, fx), last: now, was: false }; }
+  if (!pb) { if (!zone) return; const fx = makeWaterSplash(world.scene); fx.warm(world.renderer, world.camera, world.scene); /* 낚시터에 들어설 때 미리 */ pb = { fx, bfx: makeBubbleFx(world.scene, fx), last: now, was: false }; }
   if (!zone) { // 낚시터를 떠나면(낚시 시작·광장 화면을 떠남 포함) 기포·방울을 한 번에 치움
     if (pb.was) { pb.bfx.update([], now, 10, seaHeight); pb.fx.update(10); pb.was = false; }
     return;
