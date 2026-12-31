@@ -120,7 +120,7 @@
 - **열리는 조건**: **출근길을 60초 클리어**(178) — 잠겼을 때 자물쇠 + '코스 2개 클리어하면 열려요 (1/2)', 누르면 '다른 코스 2개를 60초 클리어하면 열려요 (1/2)'. 처음 열리면 로비에서 한 번 '🌃 새 코스 '네온 출근길'이 열렸어요!'(`userData.gaidenOpened`). 모드 칸은 무한모드 버튼 하나(가로 꽉, '곡이 한 바퀴 돌 때마다 빨라져요').
 - **지각 연출 뺌**(사용자 12/6): 60초 '지각 확정'(빨간 파동·뱃고동)·10초마다 '지각 n초째'·50초부터 빨간 시계 없음. 시계는 08:59:00부터 그냥 흘러가고(09:00:16 …) 시계 아래 = '출근 09:00' → 60초부터 '🔁 N바퀴째'. 남는 알림 = 20초마다 난이도 · 곡이 돌 때 바퀴. 결과 제목 '네온 질주 끝! 🌃'.
 - 잔소리 얼굴 = 검은 화면 + 하늘색 '김부장.exe' 글자(`.neon-face`). 반려동물은 잔소리마다 딱 맞는 대답 표(`PET_NAG_REACT`)가 아직 없어 평소 잔소리 대답 중에서 고름.
-- 코드: `03-lobby-ui.js` `COURSE_KEYS`·`courseLocked(k)`(`COURSE_INFO[k].unlock()`·`lockText(short)`) · `04-admin.js` `selectTheme` 잠금 막기 · `21-gaiden.js` 코스 정보·`showEndlessBanner`/`updateRaceClock` 감쌈 · `10-destination.js` 무한모드만 코스 기록·결과 제목.
+- 코드: `03-lobby-ui.js` `COURSE_KEYS`·`courseLocked(k)`(`COURSE_INFO[k].unlock()`·`lockText(short)`) · `04-select.js` `selectTheme` 잠금 막기 · `21-gaiden.js` 코스 정보·`showEndlessBanner`/`updateRaceClock` 감쌈 · `10-destination.js` 무한모드만 코스 기록·결과 제목.
 - 주소 `?gaiden`(시험): 늘 열림 + 시험 훅 `window.__gaiden`(없으면 훅 없음) · `?gaiden=go` = 로비에서 바로 이 코스.
 - 파일 하나 방식(음악을 HTML에 넣는 옛 방식): 이 저장소엔 그 방식으로 만드는 도구가 없어 할 일 없음(그 방식이면 이 코스 음악만 안 나옴).
 

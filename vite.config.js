@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // 여러 페이지: 게임(index.html) + 대어잡이(bigfish.html) + 썸네일 생성용(outfits.html) + 낚시 점검용(fishing.html)
@@ -15,6 +17,33 @@ const until09Dev = {
       if (path === '/until09/') req.url = '/until09/index.html' + (qs ? '?' + qs : '');
       next();
     });
+  },
+};
+
+// 배포할 때만: 09시 첫 화면의 js 40여 개·css 7개를 파일 하나씩으로 묶음 → 한 번 열 때 서버 요청이 60번쯤 → 10번쯤 (commute/launch.md, Vercel 무료 = 한 달 100만 번)
+//  · js는 이어 붙이지 않고 '글'로 담아 원래 순서대로 <script>를 하나씩 만들어 실행 → 파일이 따로일 때와 똑같이 돎(전역 변수·오류가 난 파일만 멈춤·오류에 원래 파일 이름)
+//  · 묶음 이름에 내용 번호가 붙어서 오래 저장해도 됨(vercel.json) · 원래 파일도 dist에 그대로 남음
+const until09Pack = {
+  name: 'until09-pack',
+  apply: 'build',
+  configResolved(c) { until09Pack.out = resolve(c.root, c.build.outDir, 'until09') + '/'; },
+  closeBundle() {
+    const dir = until09Pack.out;
+    if (!existsSync(dir + 'index.html')) return;
+    let html = readFileSync(dir + 'index.html', 'utf8');
+    const put = (name, ext, text) => { const f = `${ext}/${name}-${createHash('sha256').update(text).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(dir + f, text); return f; };
+    const pack = (re, make) => { // 이어진 줄들을 첫 줄 자리의 하나로
+      const files = [...html.matchAll(re)].map((m) => m[1]);
+      if (files.length < 2) throw new Error('09시 묶기: index.html 모양이 바뀌었어요 ' + re);
+      const tag = make(files); let first = true;
+      html = html.replace(re, () => (first ? ((first = false), tag) : ''));
+    };
+    pack(/<script src="(js\/[\w-]+\.js)"><\/script>\n/g, (files) => {
+      const src = files.map((f) => JSON.stringify(readFileSync(dir + f, 'utf8') + `\n//# sourceURL=${f}`));
+      return `<script src="${put('all', 'js', `[\n${src.join(',\n')}\n].forEach(function (t) { var s = document.createElement('script'); s.text = t; document.body.appendChild(s); });\n`)}"></script>\n`;
+    });
+    pack(/ *<link rel="stylesheet" href="(css\/[\w-]+\.css)">\n/g, (files) => `    <link rel="stylesheet" href="${put('all', 'css', files.map((f) => readFileSync(dir + f, 'utf8')).join('\n'))}">\n`);
+    writeFileSync(dir + 'index.html', html);
   },
 };
 
@@ -75,7 +104,7 @@ const devMockInputs = {
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildName()) },
-  plugins: [until09Dev],
+  plugins: [until09Dev, until09Pack],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],

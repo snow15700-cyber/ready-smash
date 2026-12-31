@@ -3,7 +3,7 @@
 :root { --sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
 .gm { position: absolute; inset: 0; z-index: 90; background: #0006; color: #15181a; font-family: var(--sans); letter-spacing: -.02em; }
 .gm.hidden { display: none; }
-#rankModal { z-index: 80; } #newsModal { z-index: 85; } #tieModal { z-index: 96; }
+#rankModal { z-index: 80; } #newsModal { z-index: 85; } #friendModal { z-index: 86; } #tieModal { z-index: 96; }
 .gm-box { position: absolute; left: 0; right: 0; bottom: var(--kb, 0px); max-width: 450px; max-height: min(82%, calc(100% - var(--kb, 0px) - 12px)); margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px 16px 0 0; background: #fff; box-shadow: 0 -2px 14px #0003; animation: gmUp .24s cubic-bezier(.2, .8, .2, 1); }
 @keyframes gmUp { from { transform: translateY(100%); } } @keyframes gmDown { to { transform: translateY(100%); } }
 .gm.fx-ghost > .gm-box { animation: gmDown .2s ease-in both; }
@@ -33,7 +33,12 @@
 .rk .me, .rk .me :is(.n, .w, .d) { color: #d3271c; }
 #rankModal .gm-box { height: 82%; } #rankModal .gm-body { flex: 1; }
 #rankModal .none { padding: 14px 0; border-top: 1px solid #e3e6e8; }
-/* 이번 주 · 전체: 길 탭보다 한 단계 작게 */
+/* 친구 · 전체: 길 탭보다 한 단계 작게, 오른쪽 끝은 친구 추가 */
+.gm .rk-span .add { margin-left: auto; color: #1b6fd6; }
+/* 친구 창: 한 줄에 이름과 단추 */
+.fd-row { display: flex; align-items: center; gap: 16px; min-height: 48px; border-top: 1px solid #e3e6e8; } .fd-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
+.gm .fd-row button { flex: none; padding: 12px 0; font-size: 16px; font-weight: 600; color: #5f676d; } .gm .fd-row .yes { color: #1b6fd6; font-weight: 700; } .gm .fd-row .arm { color: #c5271d; }
+.fd h3 { margin: 18px 0 6px; font-size: 15px !important; font-weight: 650 !important; color: #5f676d; }
 .gm .rk-span { gap: 16px; padding-bottom: 8px; } .gm .rk-span button { padding: 6px 0; font-size: 15px; font-weight: 600; } .gm .rk-span [aria-pressed="true"] { color: #1b6fd6; box-shadow: none; }
 /* 내 자리: 늘 보이는 아랫줄 (결과의 어두운 바닥과 같은 색) */
 .rk-me { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); background: #14181c; color: #fff; font-size: 16px; line-height: 1.4; font-weight: 600; }

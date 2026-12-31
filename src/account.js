@@ -927,6 +927,14 @@ export async function commuteRank(course, week) {
   const r = await call('pingpong_commute_rank', { p_token: account.loggedIn ? token() : null, p_course: course, p_week: !!week });
   return r && r.status === 'ok' ? r : null;
 }
+// 187 👥 친구 (서로 받아들여야 됨) + 09시 친구 순위 → { rows, total, secs, me, friends }
+const friendCall = (fn, args) => (account.loggedIn ? call(fn, { p_token: token(), ...args }) : Promise.resolve({ status: 'no_session' }));
+export async function commuteFriendRank(course) { const r = await friendCall('pingpong_commute_friend_rank', { p_course: course }); return r?.status === 'ok' ? r : null; }
+export const friendList = () => friendCall('pingpong_friends');
+export const friendAsk = (nick) => friendCall('pingpong_friend_ask', { p_nick: nick });
+export const friendAnswer = (nick, yes) => friendCall('pingpong_friend_answer', { p_nick: nick, p_yes: !!yes });
+export const friendDrop = (nick) => friendCall('pingpong_friend_drop', { p_nick: nick });
+export const friendCode = (code, add) => call('pingpong_friend_code', { p_token: account.loggedIn ? token() : null, p_code: code, p_add: !!add }); // 손님도 누구 링크인지는 봄
 // 179 🚗 유령 차 1대1 (commute/endless.md 3-5): 끝난 판의 자취 → 도전장 번호 · 번호 → 친구의 자취
 export async function commuteGhostSave(run, seed, trail, name) {
   if (!account.loggedIn) return { status: 'guest' };

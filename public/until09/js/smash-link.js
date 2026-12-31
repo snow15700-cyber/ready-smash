@@ -28,7 +28,7 @@
                 try { if (m) localStorage.setItem(WHO, JSON.stringify(m)); else localStorage.removeItem(WHO); } catch (e) {}
                 return m;
             } };
-        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet', 'storyMe'].forEach(f => { o[f] = via(f); });
+        ['start', 'finish', 'buyCar', 'adopt', 'pet', 'rank', 'friendRank', 'friends', 'friendAsk', 'friendAnswer', 'friendDrop', 'friendCode', 'login', 'signup', 'recover', 'logout', 'guestStart', 'guestFinish', 'claim', 'ghostSave', 'ghostGet', 'storyMe'].forEach(f => { o[f] = via(f); });
         return o;
     }
     const api = bridge() || direct();
@@ -197,6 +197,8 @@
     // 순위 (SQL 180, 손님도 보기는 됨)
     S.fin = Promise.resolve(null);   // 마지막 판 정산 결과 (랭킹은 이게 끝난 뒤에 불러옴)
     S.rank = (course, week) => Promise.resolve(api.rank(course, week));
+    // 👥 친구 (SQL 187): 새로고침 안 한 옛 광장 창이면 함수가 없음 → 오류로
+    S.friend = (fn, ...a) => api[fn] ? Promise.resolve(api[fn](...a)) : Promise.reject(new Error('old'));
 
     // 유령 차 1대1 (SQL 179): 끝난 판의 자취를 맡기고 도전장 번호를 받음 · 번호로 친구의 자취를 받음
     S.ghostSave = (run, seed, trail, name) => Promise.resolve(api.ghostSave(run, seed, trail, name));

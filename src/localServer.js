@@ -1534,6 +1534,47 @@ function localServerCore(fn, a) {
         rows: all.slice(0, 100).map((x) => ({ rank: x.rank, name: x.name, tag: x.tag, secs: x.secs, car: x.car, at: new Date(x.at).toISOString(), me: x === mine, title: x.title, title_x: null })),
         me: mine ? { rank: mine.rank, secs: mine.secs, up: up ? { name: up.name, secs: up.secs } : null } : null };
     }
+  } else if (fn.startsWith('pingpong_friend') || fn === 'pingpong_commute_friend_rank') { // 187 👥 친구 (줄 = { a 신청한 사람, b, st: ask | ok | no })
+    const p = me(), F = (db.friends ||= []), nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick;
+    const by = (n) => Object.values(db.players).find((x) => x.nick.trim().toLowerCase() === String(n || '').trim().toLowerCase());
+    const row = (y) => F.find((f) => (f.a === p?.id && f.b === y) || (f.b === p?.id && f.a === y)), other = (f) => (f.a === p.id ? f.b : f.a);
+    const okIds = (id) => F.filter((f) => f.st === 'ok' && (f.a === id || f.b === id)).map((f) => (f.a === id ? f.b : f.a));
+    const make = (y) => { if (okIds(p.id).length >= 100 || okIds(y).length >= 100) return 'full'; const f = row(y); if (f) f.st = 'ok'; else F.push({ a: y, b: p.id, st: 'ok' }); return 'ok'; };
+    if (fn === 'pingpong_friend_code') {
+      const y = Object.values(db.players).find((x) => x.friendCode && x.friendCode === a.p_code), f = y && p && row(y.id);
+      out = !y ? { status: 'none' } : { nick: y.nick, status: p && y.id === p.id ? 'self' : f?.st === 'ok' ? 'already' : !a.p_add ? 'peek' : !p ? 'no_session' : f?.st === 'no' && f.a === p.id ? 'no' : make(y.id) };
+    } else if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_friends') {
+      p.friendCode ||= (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '0000000000').slice(0, 10);
+      const L = F.filter((f) => f.a === p.id || f.b === p.id), pick = (g) => L.filter(g).map((f) => nickOf(other(f))).filter(Boolean);
+      out = { status: 'ok', code: p.friendCode, friends: pick((f) => f.st === 'ok').sort(), asks: pick((f) => f.st === 'ask' && f.b === p.id), sent: pick((f) => f.st === 'ask' && f.a === p.id) };
+    } else if (fn === 'pingpong_commute_friend_rank') {
+      const c = a.p_course, ids = new Set([p.id, ...okIds(p.id)]);
+      if (!CM.CM_COURSES.includes(c)) out = { status: 'bad' };
+      else {
+        const all = cmRanks(db, c, false).filter((x) => ids.has(x.pid)), rk = (x) => 1 + all.filter((y) => y.secs > x.secs).length, mine = all.find((x) => x.pid === p.id), up = mine && all.filter((x) => x.secs > mine.secs).pop();
+        out = { status: 'ok', course: c, friends: ids.size - 1, total: all.length, secs: all.filter((x) => x !== mine).map((x) => x.secs),
+          rows: all.map((x) => ({ rank: rk(x), name: x.name, tag: null, secs: x.secs, car: x.car, at: new Date(x.at).toISOString(), me: x === mine, title: x.title, title_x: null })),
+          me: mine ? { rank: rk(mine), secs: mine.secs, up: up ? { name: up.name, secs: up.secs } : null } : null };
+      }
+    } else {
+      const y = by(a.p_nick), f = y && row(y.id);
+      if (fn === 'pingpong_friend_ask') {
+        if (!y) out = { status: 'no_user' };
+        else if (y.id === p.id) out = { status: 'self' };
+        else if (f?.st === 'ok') out = { status: 'already' };
+        else if (f?.st === 'ask' && f.b === p.id) out = { status: make(y.id) };
+        else if (f && f.a === p.id) out = { status: 'sent' };
+        else if (F.filter((x) => x.a === p.id && x.st === 'ask').length >= 30) out = { status: 'many' };
+        else { if (f) Object.assign(f, { a: p.id, b: y.id, st: 'ask' }); else F.push({ a: p.id, b: y.id, st: 'ask' }); out = { status: 'sent' }; }
+      } else if (fn === 'pingpong_friend_answer') {
+        if (!f || f.st !== 'ask' || f.b !== p.id) out = { status: 'none' };
+        else if (a.p_yes) out = { status: make(y.id) };
+        else { f.st = 'no'; out = { status: 'no' }; }
+      } else if (f?.st === 'ask' && f.a === p.id) { F.splice(F.indexOf(f), 1); out = { status: 'ok' }; }
+      else if (f?.st === 'ok') { Object.assign(f, { a: y.id, b: p.id, st: 'no' }); out = { status: 'ok' }; }
+      else out = { status: 'none' };
+    }
   } else if (fn === 'pingpong_commute_log') { // 184 이용 기록: 가짜 서버는 받기만
     out = { status: 'ok' };
   } else if (fn.startsWith('pingpong_commute_guest_')) { // 177 손님의 방금 한 판 → 가입하면 올리기
@@ -2138,11 +2179,8 @@ function localServerCore(fn, a) {
     const myFish = weekLogs.filter((l) => l.pid === p.id);
     const maxCm = myFish.length ? Math.max(...myFish.map((l) => l.cm)) : null;
     const fish = maxCm != null ? { rank: 1 + weekLogs.filter((l) => l.cm > maxCm).length, cm: maxCm } : null;
-    let cm = null; // 180: 이번 주에 달렸으면 이번 주, 아니면 전체. 길 넷 중 가장 높은 것
-    for (const week of [true, false]) for (const course of ['gaiden', 'night', 'evening', 'morning']) {
-      const m = (!cm || cm.week === week) && cmRanks(db, course, week).find((x) => x.pid === p.id);
-      if (m && (!cm || m.rank < cm.rank)) cm = { rank: m.rank, course, week };
-    }
+    let cm = null; // 187: 전체에서 길 넷 중 가장 높은 것
+    for (const course of ['gaiden', 'night', 'evening', 'morning']) { const m = cmRanks(db, course, false).find((x) => x.pid === p.id); if (m && (!cm || m.rank < cm.rank)) cm = { rank: m.rank, course, week: false }; }
     return { status: 'ok', pingpong, fish, cm };
   } else if (fn === 'pingpong_achievements' || fn === 'pingpong_set_title' || fn === 'pingpong_ach_match' || fn === 'pingpong_ach_people') {
     const p = me();

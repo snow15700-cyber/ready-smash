@@ -7,7 +7,7 @@
 import { cmLinkDone } from '../../ui/cmLink.js';
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteBuyCar, commuteAdopt, commutePet, commuteRank, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteBuyCar, commuteAdopt, commutePet, commuteFriendRank, commuteRank, friendAnswer, friendAsk, friendCode, friendDrop, friendList, commuteGhostSave, commuteGhostGet, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -201,6 +201,12 @@ function readMoveLink() {
   } catch { moveBroken = true; }
 }
 readMoveLink();
+// 🚗 09시를 바로 연 창의 [주차타워 구경 가기] → /?start=plaza&cm_go=1 : 광장이 보이면 주차 빌딩 앞에 서 있게 (commute/launch.md)
+let goPark = false;
+try {
+  const u = new URL(location.href);
+  if (u.searchParams.has('cm_go')) { goPark = true; u.searchParams.delete('cm_go'); u.searchParams.delete('start'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+} catch {}
 const movePending = () => { if (moveData === undefined) { try { moveData = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null'); } catch { moveData = null; } } return moveData; };
 const moveDrop = () => { moveData = null; try { sessionStorage.removeItem(MOVE_KEY); } catch {} };
 let moveBusy = false, moveWait = 0, moveGuestSaid = false, moveSeen = 0, moveBox = null;
@@ -308,6 +314,7 @@ function frame() {
   if (!late) moveFrame();
   const view = plazaApi.view;
   if (!view) return;
+  if (goPark && plazaApi.jump?.(PARKING.gate)) { goPark = false; hud.toast('주차타워에 왔어요. 건물을 누르면 여기서도 출근길을 달릴 수 있어요', 3600); }
   if (!sign) { sign = makeSign(); view.root.add(sign); }
   if (!roof) { roof = makeRoofSign(); view.root.add(roof); }
   roof.userData.tick(performance.now() / 1000);
@@ -393,6 +400,13 @@ window.smashCommute = {
   async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
   // 180: 순위 (손님도 보기는 됨)
   async rank(course, week) { return plain(await commuteRank(course, week)); },
+  // 187: 👥 친구 · 친구 순위
+  async friendRank(course) { return plain(await commuteFriendRank(course)); },
+  async friends() { return plain(await friendList()); },
+  async friendAsk(nick) { return plain(await friendAsk(nick)); },
+  async friendAnswer(nick, yes) { return plain(await friendAnswer(nick, yes)); },
+  async friendDrop(nick) { return plain(await friendDrop(nick)); },
+  async friendCode(code, add) { return plain(await friendCode(code, add)); },
   // 179: 유령 차 1대1
   async ghostSave(run, seed, trail, name) { return plain(await commuteGhostSave(run, seed, trail, name)); },
   async ghostGet(code) { return plain(await commuteGhostGet(code)); },

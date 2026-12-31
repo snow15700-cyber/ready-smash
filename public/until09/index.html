@@ -203,6 +203,7 @@
             <div class="rs-foot">
                 <div class="rs-line">
                     <div id="challengeResult" class="hidden"></div>
+                    <div id="plazaOffer" class="hidden"><span>밖은 큰 광장이에요</span><button type="button" onclick="goPlaza()">주차타워 구경 가기</button></div>
                     <div id="joinOffer" class="hidden"></div>
                 </div>
                 <button type="button" class="rs-main" onclick="Result.main()">다시 달리기</button>
@@ -236,6 +237,14 @@
         </div>
     </div>
 
+    <!-- 친구 (js/02b-friends.js) -->
+    <div id="friendModal" class="gm hidden" onclick="if(event.target===this)Friends.close()">
+        <form class="gm-box" role="dialog" aria-labelledby="fdTitle" novalidate>
+            <div class="gm-bar"><h2 id="fdTitle">친구</h2><button type="button" class="gm-x" onclick="Friends.close()">닫기</button></div>
+            <div class="gm-body" id="fdBody"></div>
+        </form>
+    </div>
+
     <!-- 업데이트 소식 (js/patch-notes.js). 새 소식이 있으면 접속할 때 한 번 저절로 열림 -->
     <div id="newsModal" class="gm hidden" onclick="if(event.target===this)closeUpdates()">
         <div class="gm-box" role="dialog" aria-label="업데이트 소식">
@@ -266,10 +275,11 @@
 <script src="js/smash-link.js"></script>
 <script src="js/33-account.js"></script>
 <script src="js/02-online-ranking.js"></script>
+<script src="js/02b-friends.js"></script>
 <script src="js/lastride-hints.js"></script>
 <script src="js/03-lobby-ui.js"></script>
 <script src="js/03b-front.js"></script>
-<script src="js/04-admin.js"></script>
+<script src="js/04-select.js"></script>
 <script src="js/05-audio.js"></script>
 <script src="js/06-scene.js"></script>
 <script src="js/06b-merge.js"></script>
@@ -309,7 +319,6 @@
 <script src="js/ui-tap.js"></script>
 <script src="js/ui-transitions.js"></script>
 <script src="js/share.js"></script>
-<script src="js/admin-explore.js"></script>
 <script src="js/debug-fps.js"></script>
 <script src="js/24-gl-watch.js"></script>
 </body>

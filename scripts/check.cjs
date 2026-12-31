@@ -2558,8 +2558,8 @@ async function sqlCheck() {
     must(wk.me.secs === 41.2 && wk.me.up.secs > 41.2 && wk.secs.length === wk.total - 1 && wk.rows.find((x) => x.me).name === '순위하나' && !JSON.stringify(wk).includes(P[1].player.id), '180: 내 자리 ' + JSON.stringify(wk).slice(0, 300));
     must(rank('null', true).me === null && rank('null', false).status === 'ok' && rank(T[0], true, 'x').status === 'bad', '180: 손님 보기·이상한 길');
     psql(DB, `update public.pingpong_commute_week set week = week - 7 where player_id in (${I.join(',')});`);
-    must(mine(rank(T[0], true)).length === 0 && mine(rank(T[0], false)).length === 3 && json(`public.pingpong_my_ranks(${T[1]})`).cm.week === false, '180: 지난주 기록이 이번 주에 보여요');
-    run(0, 20); const mr = json(`public.pingpong_my_ranks(${T[0]})`); must(mine(rank(T[0], true))[0][1] === 20 && mine(rank(T[0], false))[2][1] === 41.2 && mr.cm.week === true && mr.cm.course === 'night' && mr.commute.kind === 'top', '180: 새 주 첫 기록 ' + JSON.stringify(mr));
+    must(mine(rank(T[0], true)).length === 0 && mine(rank(T[0], false)).length === 3 && json(`public.pingpong_my_ranks(${T[1]})`).cm.rank >= 1, '180: 지난주 기록이 이번 주에 보여요');
+    run(0, 20); const mr = json(`public.pingpong_my_ranks(${T[0]})`); must(mine(rank(T[0], true))[0][1] === 20 && mine(rank(T[0], false))[2][1] === 41.2 && mr.cm.week === false && mr.cm.course === 'night' && mr.commute.kind === 'top', '180: 새 주 첫 기록 ' + JSON.stringify(mr));
     const F = SQL_FILES.find((f) => f.includes('180_')); psql(DB, `delete from public.pingpong_commute_fame where player_id = ${I[2]}; delete from public.pingpong_commute_top where player_id = ${I[0]}; delete from public.pingpong_commute_week where player_id in (${I.join(',')});`);
     psql(DB, fs.readFileSync(path.isAbsolute(F) ? F : path.join(ROOT, 'supabase', path.basename(F)), 'utf8'));
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '181_commute_check.sql'), 'utf8')); // 180을 다시 돌리면 판 끝 함수가 180 것으로 돌아가서 181도
@@ -2622,6 +2622,33 @@ async function sqlCheck() {
     must(psql(DB, `select string_agg(distinct fame_name || coalesce(rename_until::text, ''), ',') from public.pingpong_commute_fame where player_id = ${id};`).trim() === '새순위', '182: 따로 적은 이름이 남아요');
     for (const x of [`select public.pingpong_commute_fame_join(${t}, 'night', '딴이름')`, `select public.pingpong_commute_fame_rename(${t}, 'gaiden', '딴이름')`, "select public.pingpong__cm_since('night')"]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '182: 브라우저가 돼요: ' + x); }
     psql(DB, `delete from public.pingpong_players where id = ${id}; delete from public.pingpong_commute_top where old_dev = 'zz182';`);
+  }
+  restoreFinal('180·182 다시 실행');
+  { // 187 👥 친구 + 09시 친구 순위: 서로 받아들여야만 보임 · 거절·끊기 뒤 다시 신청은 안 감 · 초대 번호 · 선수 번호 안 샘 · 표 잠금
+    const N = ['친구가', '친구나', '친구다', '친구라'], P = N.map((n) => json(`public.pingpong_signup('${n}', '1234')`)), T = P.map((a) => `'${a.token}'`), I = P.map((a) => `'${a.player.id}'`), S = (r) => r.status;
+    psql(DB, [41, 88, 63, 99].map((s, i) => `insert into public.pingpong_commute_top (course, player_id, secs, car) values ('night', ${I[i]}, ${s}, 'roadster');`).join(''));
+    const ask = (i, n) => S(json(`public.pingpong_friend_ask(${T[i]}, '${n}')`)), ans = (i, n, y) => S(json(`public.pingpong_friend_answer(${T[i]}, '${n}', ${y})`)), drop = (i, n) => S(json(`public.pingpong_friend_drop(${T[i]}, '${n}')`));
+    const L = (i) => json(`public.pingpong_friends(${T[i]})`), code = (t, c, y) => json(`public.pingpong_friend_code(${t}, ${c}, ${y})`), fr = (i, c = 'night') => json(`public.pingpong_commute_friend_rank(${T[i]}, '${c}')`), names = (i) => fr(i).rows.map((x) => x.name).join();
+    const is = (a, b, w) => must(a === b, `187: ${w} — ${a} (${b}이어야)`);
+    is(names(0), '친구가', '친구가 없는데 남이 보여요'); is(ask(0, '친구가'), 'self', '나에게'); is(ask(0, '없는사람임'), 'no_user', '없는 사람'); is(ask(0, ' 친구나 '), 'sent', '신청'); is(ask(0, '친구나'), 'sent', '두 번 신청');
+    is(names(0) + '/' + names(1), '친구가/친구나', '받기 전에 기록이 보여요'); is(ans(0, '친구나', true), 'none', '보낸 사람이 스스로 받아요'); is(ans(2, '친구가', true), 'none', '남의 신청을 받아요');
+    is(L(1).asks.join() + L(0).sent.join(), '친구가친구나', '신청 목록'); is(ans(1, '친구가', true), 'ok', '받기'); is(ask(1, '친구가'), 'already', '이미 친구');
+    const b = fr(0); is(b.rows.map((x) => x.name + x.rank + x.me).join(), '친구나1false,친구가2true', '친구 순위'); must(b.friends === 1 && b.total === 2 && b.secs.join() === '88' && b.me.rank === 2 && b.me.up.name === '친구나' && fr(0, 'morning').rows.length === 0 && fr(0, 'x').status === 'bad', '187: 내 자리 ' + JSON.stringify(b));
+    must(![b, L(0), code('null', `'${L(0).code}'`, false)].some((x) => P.some((p) => JSON.stringify(x).includes(p.player.id))), '187: 선수 번호가 새요');
+    is(ask(2, '친구가'), 'sent', '다→가'); is(ans(0, '친구다', false), 'no', '거절'); is(ask(2, '친구가'), 'sent', '거절당한 사람 다시 신청'); is(L(0).asks.length + names(0), '0친구나,친구가', '거절했는데 신청이 또 와요');
+    const c0 = `'${L(0).code}'`; must(/^[0-9A-Za-z]{10}$/.test(L(0).code) && L(0).code === L(0).code, '187: 초대 번호'); is(S(code(T[2], c0, true)), 'no', '거절당한 사람이 링크로 들어와요');
+    is(ask(0, '친구다'), 'sent', '거절한 사람이 먼저 신청'); is(ans(2, '친구가', true), 'ok', '다시 친구'); is(names(0), '친구나,친구다,친구가', '셋');
+    is(S(code('null', c0, false)) + code('null', c0, false).nick + S(code('null', c0, true)), 'peek친구가no_session', '손님 링크'); is(S(code(T[0], c0, true)), 'self', '내 링크'); is(S(code(T[3], "'xxxxxxxxxx'", true)) + S(code(T[3], 'null', true)), 'nonenone', '없는 링크');
+    is(S(code(T[3], c0, false)), 'peek', '묻기만'); is(names(3), '친구라', '묻기만 했는데 친구가 됐어요'); is(S(code(T[3], c0, true)), 'ok', '링크로 친구'); is(S(code(T[3], c0, true)), 'already', '두 번'); is(names(3), '친구라,친구가', '링크 친구 순위(친구의 친구는 안 보임)');
+    is(drop(0, '친구라'), 'ok', '끊기'); is(drop(0, '친구라'), 'none', '두 번 끊기'); is(names(3) + names(0), '친구라친구나,친구다,친구가', '끊었는데 보여요'); is(ask(3, '친구가') + L(0).asks.length, 'sent0', '끊긴 사람의 신청이 와요'); is(S(code(T[3], c0, true)), 'no', '끊긴 사람이 링크로 와요');
+    is(ask(1, '친구다'), 'sent', '나→다'); is(drop(1, '친구다'), 'ok', '거두기'); is(L(2).asks.length, 0, '거둔 신청이 남아요'); ask(1, '친구다'); is(ask(2, '친구나'), 'ok', '서로 신청하면 바로 친구');
+    psql(DB, `insert into public.pingpong_players (nick, nick_key, pin_hash) select '많은' || g, '많은' || g, 'x' from generate_series(1, 101) g;`);
+    for (let g = 1; g <= 30; g++) is(ask(3, '많은' + g), 'sent', '신청 ' + g); is(ask(3, '많은31'), 'many', '신청 31개');
+    psql(DB, `insert into public.pingpong_friends (a, b, by_id, state) select least(id, ${I[3]}), greatest(id, ${I[3]}), id, 'ok' from public.pingpong_players where nick like '많은%' and nick <> '많은101' on conflict (a, b) do update set state = 'ok';`);
+    is(fr(3).friends, 100, '100명'); is(ask(1, '친구라') + ans(3, '친구나', true), 'sentfull', '101명째');
+    for (const f of ['friends', 'friend_ask', 'friend_answer', 'friend_drop', 'commute_friend_rank']) is(S(json(`public.pingpong_${f}('nope'${{ friends: '', friend_answer: ", 'a', true" }[f] ?? ", 'night'"})`)), 'no_session', f + ' 손님');
+    for (const x of ['select 1 from public.pingpong_friends', 'select 1 from public.pingpong_friend_codes', `select public.pingpong__friend_ids(${I[0]})`, `select public.pingpong__friend_make(${I[0]}, ${I[3]})`]) { let ok = false; try { q(x + ';'); ok = true; } catch { /* 막힘 */ } must(!ok, '187: 브라우저가 돼요: ' + x); }
+    psql(DB, `delete from public.pingpong_players where id in (${I.join(',')}) or nick like '많은%';`); is(psql(DB, 'select (select count(*) from public.pingpong_friends) + (select count(*) from public.pingpong_friend_codes);').trim(), '0', '계정을 지워도 친구가 남아요');
   }
   { // 🏅 09시 업적 11개: 새 09시(무한 하나)로만 달려도 모두 받는지 · 받을 때 딱 한 번 (이야기 업적 7개 = 152)
     const A = json(`public.pingpong_signup('업적점검', '1234')`), t = `'${A.token}'`, id = `'${A.player.id}'`, got = [], ids = (l) => { const n = (l || []).map((x) => x.id).filter((x) => x.startsWith('cm_')); got.push(...n); return n.sort().join(); };

@@ -6,6 +6,18 @@
    분류: 새 콘텐츠 · 편의성 업데이트 · 비주얼 업데이트 · 밸런스 · 버그 수정 (필요한 것만) */
 const PATCH_HISTORY = [
     {
+        v: 'v26.12.31', date: '2026.12.31', title: '친구끼리 순위를 겨뤄요',
+        groups: [
+            ['새 콘텐츠', [
+                ['👥', '친구 순위', '순위 창의 친구 추가에서 닉네임으로 신청하거나 초대 링크를 보내세요. 서로 받아들이면 친구들 기록만 모아서 볼 수 있어요'],
+                ['🏁', '달리면서 친구 순위', '친구가 달린 길에서는 지금 친구 중 몇 위인지 보여 줘요']
+            ]],
+            ['편의성 업데이트', [
+                ['📅', '이번 주 순위를 없앴어요', '월요일마다 새로 시작하던 순위 대신 친구 순위가 생겼어요. 전체 순위와 기록은 그대로예요']
+            ]]
+        ]
+    },
+    {
         v: 'v26.12.29', date: '2026.12.29', title: '달리는 손맛이 살아났어요',
         groups: [
             ['비주얼 업데이트', [
@@ -42,6 +54,7 @@ const PATCH_HISTORY = [
         sign: '새 길에서 새해 첫 출근도 무사히! 🚗🌅'
     },
     {
+        plaza: true,   // 마지막 퇴근길은 광장에서 들어온 사람만 → 소식도
         v: 'v26.12.24', date: '2026.12.24', title: '새 코스 · 마지막 퇴근길',
         groups: [
             ['새 콘텐츠', [
@@ -244,6 +257,7 @@ function markPatchSeen() {
 let newsOpen = 0;   // 펼쳐진 버전 (처음엔 최신)
 function renderNews() {
     document.getElementById('newsList').innerHTML = PATCH_HISTORY.map((p, i) => {
+        if (p.plaza && !(window.Smash && Smash.inPlaza)) return '';
         const open = i === newsOpen;
         return `<section class="nw-item"><button type="button" class="nw-head" onclick="toggleNews(${i})" aria-expanded="${open}"><span class="ti">${p.title}</span><span class="nw-date">${p.label || p.date.slice(5)}</span></button>${open ? `<div class="nw-body">${patchBodyHtml(p)}</div>` : ''}</section>`;
     }).join('') + NEWS_TEAM_HTML;

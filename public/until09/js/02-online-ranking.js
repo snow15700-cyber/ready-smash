@@ -4,8 +4,6 @@
 /* ==========================================
    닉네임 + 온라인 랭킹 (Supabase)
    ========================================== */
-const SUPABASE_URL = 'https://hfqolkpghockqytdjjfn.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_JI7cXLrmqgorDWvvi8ZmSw_Ny8WmicQ'; // 공개용 키 (읽기 + 등록 함수만 허용)
 const COURSE_NAMES = { morning: '출근길', evening: '퇴근길', night: '여행길' };
 const CAR_NAME_BY_ID = Object.fromEntries(CAR_DB.map(c => [c.id, c.name]));
 
@@ -46,31 +44,12 @@ function checkName(raw) {
     return { ok: true, name: n };
 }
 
-// ---- 옛 09시 Supabase 통신 (6초 넘으면 실패 처리) ----
-// 🏓 2-4(ready-smash commute.md 6장): 랭킹·명예의 전당·무한 기록은 탁구 서버로 옮김 → 옛 서버는 관리자 화면(admin_…)만 부름
-async function sb(path, opts = {}) {
-    const ctrl = window.AbortController ? new AbortController() : null;
-    const timer = setTimeout(() => ctrl && ctrl.abort(), 6000);
-    try {
-        const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
-            method: opts.body ? 'POST' : 'GET',
-            headers: Object.assign({ apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, opts.headers || {}),
-            body: opts.body ? JSON.stringify(opts.body) : undefined,
-            signal: ctrl ? ctrl.signal : undefined
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const txt = await res.text();
-        return txt ? JSON.parse(txt) : null;
-    } finally { clearTimeout(timer); }
-}
-const rpc = (fn, args) => /^admin_/.test(fn) ? sb('rpc/' + fn, { body: args }) : Promise.reject(new Error('moved'));
-
-/* ---- 순위 (SQL 180, docs/dev/commute/endless.md 3-6) ----
-   길마다 한 사람 한 줄, 가장 멀리 간 초. 60초를 넘겼든 못 넘겼든 한 표. 이번 주(월요일마다 새로)와 전체.
+/* ---- 순위 (SQL 180·187, docs/dev/commute/endless.md 3-6·3-12) ----
+   길마다 한 사람 한 줄, 가장 멀리 간 초. 60초를 넘겼든 못 넘겼든 한 표. 친구(나와 친구만, 02b-friends.js)와 전체.
    판이 끝나면 서버가 시간을 확인해서 닉네임으로 저절로 올림 → 여기서는 불러와 보여 주기만. 손님은 보기만. */
 const isAcct = () => !!(window.Smash && Smash.acct);
-async function fetchRank(course, week) {
-    const b = await Smash.rank(course, week);
+async function fetchRank(course, friend) {
+    const b = await (friend ? Smash.friend('friendRank', course) : Smash.rank(course, false));
     if (!b) throw new Error('rank');
     return b;   // { rows 100줄, total, secs 남의 초들, me: { rank, secs, up: { name, secs } } | null }
 }
@@ -79,39 +58,42 @@ const afterFinish = () => (window.Smash && Smash.fin ? Smash.fin.catch(() => nul
 // ---- 화면 조각 ----
 // 이름: 탁구 계정 줄은 탁구 닉네임, 옛 09시 줄은 '닉네임#태그'
 const whoHtml = r => esc(r.name) + (r.tag ? `<small>#${esc(r.tag)}</small>` : '');
-const rowHtml = r => `<li${r.me ? ' class="me"' : ''}><span class="n">${r.rank}</span>${carDotHtml(r.car)}<span class="w">${whoHtml(r)}</span>${rankWeek ? '' : `<span class="d">${fmtShortDateTime(r.at).split(' ')[0]}</span>`}<span class="t">${fmtTime(r.secs)}</span></li>`;
+const rowHtml = r => `<li${r.me ? ' class="me"' : ''}><span class="n">${r.rank}</span>${carDotHtml(r.car)}<span class="w">${whoHtml(r)}</span><span class="d">${fmtShortDateTime(r.at).split(' ')[0]}</span><span class="t">${fmtTime(r.secs)}</span></li>`;
 const errorHtml = '<p class="none">순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';
 const loadingHtml = '<p class="none">불러오는 중</p>';
 const loginWord = () => (window.Account && Account.on ? '로그인하면' : '탁구에 로그인하면');
 
 // ---- 순위 창 (첫 화면·결과에서) ----
-let rankCourse = 'morning', rankWeek = true;
+let rankCourse = 'morning', rankFriend = false;
 const RANK_TABS = { morning: '출근길', evening: '퇴근길', night: '여행길', gaiden: '네온' };
 function openRanking(course) {
     document.getElementById('rankModal').classList.remove('hidden');
-    pickRank(course || selectedTheme);
+    pickRank(course || selectedTheme, isAcct() && Friends.any());   // 친구가 있으면 친구부터
 }
 function closeRanking() { document.getElementById('rankModal').classList.add('hidden'); }
-function pickRank(course, week) { rankCourse = course || rankCourse; if (week != null) rankWeek = week; loadRankingTab(); }
+function pickRank(course, friend) { rankCourse = course || rankCourse; if (friend != null) rankFriend = friend; loadRankingTab(); }
 // 맨 아랫줄: 내 자리와 바로 위 사람까지 남은 초
 function rankMeHtml(b) {
-    if (!isAcct()) return `<span>${loginWord()} 순위에 이름이 올라가요</span>${window.Account && Account.on ? '<button type="button" onclick="closeRanking();Account.open(\'signup\')">가입</button>' : ''}`;
+    if (!isAcct()) return `<span>${loginWord()} ${rankFriend ? '친구끼리 겨룰 수 있어요' : '순위에 이름이 올라가요'}</span>${window.Account && Account.on ? '<button type="button" onclick="closeRanking();Account.open(\'signup\')">가입</button>' : ''}`;
     const m = b.me;
-    if (!m) return `<span>${rankWeek ? '이번 주에는 아직 이 길을 안 달렸어요' : '아직 이 길에 내 기록이 없어요'}</span>`;
-    return `<b>${m.rank}위 ${fmtTime(m.secs)}</b><span>${m.up ? `바로 위 ${esc(m.up.name)}님까지 ${fmtTime(Math.max(.1, m.up.secs - m.secs))}` : rankWeek ? '이번 주 이 길 1위예요' : '지금 이 길 1위예요'}</span>`;
+    if (!m) return `<span>아직 이 길에 내 기록이 없어요</span>`;
+    return `<b>${m.rank}위 ${fmtTime(m.secs)}</b><span>${m.up ? `바로 위 ${esc(m.up.name)}님까지 ${fmtTime(Math.max(.1, m.up.secs - m.secs))}` : rankFriend ? (b.total > 1 ? '친구 중 1위예요' : '아직 나만 달렸어요') : '지금 이 길 1위예요'}</span>`;
 }
 let rankAsk = 0;
 async function loadRankingTab() {
     const course = rankCourse, ask = ++rankAsk, list = document.getElementById('rankList'), me = document.getElementById('rankMe'), over = gameState === 'GAMEOVER';
     document.getElementById('rankTabs').innerHTML = Object.keys(RANK_TABS).map(k => `<button type="button" aria-pressed="${k === course}" onclick="pickRank('${k}')">${RANK_TABS[k]}</button>`).join('');
-    document.getElementById('rankSpan').innerHTML = [[true, '이번 주'], [false, '전체']].map(([w, t]) => `<button type="button" aria-pressed="${w === rankWeek}" onclick="pickRank(null, ${w})">${t}</button>`).join('');
+    document.getElementById('rankSpan').innerHTML = [[true, '친구'], [false, '전체']].map(([w, t]) => `<button type="button" aria-pressed="${w === rankFriend}" onclick="pickRank(null, ${w})">${t}</button>`).join('') + `<button type="button" class="add" onclick="Friends.open()">친구 추가${Friends.n ? ` ${Friends.n}` : ''}</button>`;
     list.innerHTML = loadingHtml; me.innerHTML = '';
+    if (rankFriend && !isAcct()) { list.innerHTML = '<p class="none">친구를 추가하면 친구들 기록만 모아서 볼 수 있어요.</p>'; me.innerHTML = rankMeHtml({}); return; }
+    const friend = rankFriend;
     let b = null, fin = null;
-    try { fin = await afterFinish(); b = await fetchRank(course, rankWeek); } catch (e) {}
+    try { fin = await afterFinish(); b = await fetchRank(course, friend); } catch (e) {}
     if (ask !== rankAsk) return;   // 탭을 바꾼 사이 도착한 응답은 버림
     if (!b) { list.innerHTML = errorHtml; return; }
     const lost = over && isAcct() && !fin ? '<p class="none">연결이 끊겨서 이번 기록은 못 올렸어요.</p>' : '';
-    list.innerHTML = lost + (b.rows.length ? `<ol class="rk">${b.rows.map(rowHtml).join('')}</ol>` : `<p class="none">${rankWeek ? '이번 주에는 아직 아무도 안 달렸어요. 순위는 월요일마다 새로 시작해요.' : '아직 기록이 없어요'}</p>`)
+    list.innerHTML = lost + (b.rows.length ? `<ol class="rk">${b.rows.map(rowHtml).join('')}</ol>` : '<p class="none">아직 기록이 없어요</p>')
+        + (friend && !b.friends ? '<p class="none">아직 친구가 없어요. 친구가 받아 주면 여기에 친구 기록이 보여요.</p>' : '')
         + (over && Result.payText ? `<p class="none">${Result.payText}</p>` : '');
     me.innerHTML = rankMeHtml(b);
     const mine = list.querySelector('.me'); list.scrollTop = 0;

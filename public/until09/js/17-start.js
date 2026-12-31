@@ -15,4 +15,4 @@ lastTime = performance.now();
 gameLoop();
 try { if (STORY_IN_LIST && sessionStorage.getItem('cm-story')) { sessionStorage.removeItem('cm-story'); if (!challenge) { Story.show(true); updateLobbyUI(); } } } catch (e) {}   // 이야기를 보고 돌아왔으면 그 자리로
 // 로딩 화면은 네 길을 다 준비한 뒤 31-warm.js가 닫음
-
+Friends.start();   // 친구 목록 · 받은 초대 (02b-friends.js)
