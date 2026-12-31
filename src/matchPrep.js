@@ -7,7 +7,8 @@
 //  · 그 뒤: 셰이더(그래픽 카드가 따로 만듦)·그림 올리기를 프레임마다 조금씩 + 경기 시작 물결 준비(plazaBubble.js warmWave)
 //  · 경기가 시작돼도(VS 소개 동안) 남은 셰이더 준비는 계속. 경기가 끝나면 가방을 내려놓음
 // 경기가 시작되면 game.js가 같은 꾸미기를 다시 입히는데, 같은 아이템이면 건너뜀(items.js applyLook)
-import { bakedFree, bakeMatchChar } from './charBake.js';
+import { bakedFree } from './charBake.js';
+import { dressMatchChar } from './motion/bend.js';
 import { applyLook, arenaOf, ballOf, smashFx, tableOf } from './items.js';
 import { pmark } from './perfProbe.js';
 import { FINISH } from './smashFinish.js';
@@ -75,7 +76,7 @@ export function prepHeavy() {
     applyLook(c, b.looks.get(p.id));
     if (p.me) c.setOpacity(0.38, 0.9); // 경기 중 내 캐릭터는 반투명 (game.js와 같게 — 반투명 재질 셰이더도 미리)
     else c.setOpacity(1, 1); // 다른 선수는 진하게 (전에 반투명으로 쓰였을 수도 있음)
-    bakeMatchChar(c, solid); // 조각 합쳐 가볍게 (optimization.md 17번)
+    dressMatchChar(c, solid); // 조각 합쳐 가볍게 (optimization.md 17번)
   }
   pmark(`🎒 무거운 준비 ${Math.round(performance.now() - t0)}ms (배경·탁구대·공·꾸미기)`);
   afterHeavy(b);

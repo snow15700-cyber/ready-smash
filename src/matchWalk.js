@@ -10,7 +10,7 @@ const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u
 export function walkX(c, ex, kind, segs, now, x, tx, off) {
   let w = c.walk;
   if (!w || w.ex !== ex) {
-    w = c.walk = { ex, x0: x, t0: now, t1: ex.t - (kind === 'spin' || kind === 'chance' ? LEAD.slow : LEAD.line), fake: null };
+    w = c.walk = { ex, x0: x, z0: null, t0: now, t1: ex.t - (kind === 'spin' || kind === 'chance' ? LEAD.slow : LEAD.line), fake: null };
     const s = segs?.[0];
     if (kind === 'spin' && s) w.fake = Math.max(-FAKE_MAX, Math.min(FAKE_MAX, s.p[0] + s.v[0] * (ex.t - s.t0))); // 안 휘었다면 갔을 곳
   }
@@ -18,6 +18,13 @@ export function walkX(c, ex, kind, segs, now, x, tx, off) {
   if (w.fake == null) return w.x0 + (tx - w.x0) * ease(u);
   const a = w.x0 + (w.fake - off - w.x0) * ease(u / 0.7);
   return a + (tx - a) * ease((u - TURN) / (1 - TURN));
+}
+
+// 앞뒤 걸음: 깊은 공(팡!)은 물러나며, 짧은 공은 다가가며 — 옆걸음과 같이 도착 (walkX 다음에 부름)
+export function walkZ(c, now, z, to) {
+  const w = c.walk;
+  w.z0 ??= z;
+  return w.z0 + (to - w.z0) * ease((now - w.t0) / Math.max(0.08, w.t1 - w.t0));
 }
 
 // 카메라가 따라갈 내 자리: 스핀을 받을 땐 캐릭터(속았다가 달려감)를 그대로 따라가지 않고, 되돌아가는 일 없이 조금만 부드럽게 옮긴다 (어지러움 줄이기)

@@ -1,0 +1,138 @@
+// 🏓 경기 중 몸·탁구채 움직임 (docs/dev/motion.md 5장). 보기만 다름: 판정·공 궤적·네트워크 메시지는 그대로
+// 자세 표(준비 → 뒤로 빼기 → 치기 → 끝까지)를 따라가되, 칠 때는 채 가운데가 **진짜 공 자리에 닿도록** 팔을 옮긴다(팔이 없는 캐릭터라 자유롭게)
+// 모든 빠르기는 지난 시간(dt)으로 계산 → 컴퓨터가 빠르든 느리든 같은 동작
+import { Matrix4, Vector3 } from 'three';
+import { HOLD } from '../physics.js';
+
+const ARM = { x: 0.19, y: 0.98, z: 0 }; // scene.js makeCharacter의 어깨 자리
+const BLADE = new Vector3(0, 0.15, -0.4); // 어깨에서 본 채 판 가운데
+const REST = { fwd: 0, side: 0, twist: 0, squash: 1, ay: -0.35, ap: -0.3, ar: 0, ax: 0, ayy: 0, az: 0, ox: 0, oy: 0, oz: 0 };
+const P = (o) => ({ ...REST, ...o });
+// 옆 자세(서브·찬스볼·상대) — 자세 값의 뜻은 poses.js
+const SIDE = {
+  ready: P({ squash: 0.95, fwd: 0.16 }),
+  back: P({ squash: 0.88, fwd: 0.2, side: 0.16, twist: -0.8, ay: -0.55, ap: -0.55, az: 0.02, ox: 0.06, oy: 0.1, oz: -0.12 }),
+  hit: P({ squash: 1.02, fwd: 0.24, twist: 0.12, ay: 0.05, ap: -0.1, az: -0.1, oy: 0.04 }),
+  follow: P({ squash: 1.04, fwd: 0.14, side: -0.12, twist: 0.8, ay: 0.55, ap: 0.4, az: -0.04, ox: -0.06, oy: -0.04, oz: 0.14 }),
+};
+// 몸 앞 자세(내 랠리): 가슴 앞에 비스듬히 들고, 민 방향으로 쓸기 (끝까지 = frontFollow)
+const F0 = { ay: 0, ar: 0.75, ax: -0.09, ayy: 0.05, az: 0.08 };
+const FRONT = {
+  ready: P({ ...F0, squash: 0.95, fwd: 0.18 }),
+  back: P({ ...F0, squash: 0.89, fwd: 0.24, twist: -0.32, az: 0.17, ayy: 0, oy: 0.05, oz: -0.05 }),
+  hit: P({ ...F0, squash: 1, fwd: 0.22, ar: 0.3, az: -0.04 }),
+};
+const SMASH = {
+  back: P({ squash: 0.86, fwd: -0.34, side: 0.2, twist: -1.05, ay: -0.7, ap: 0.35, ayy: 0.16, az: 0.05, ox: 0.08, oy: 0.3, oz: -0.16 }),
+  hit: P({ squash: 1.05, fwd: 0.3, twist: 0.15, ay: 0.05, ap: -0.1, oy: 0.05 }),
+  follow: P({ squash: 0.94, fwd: 0.55, side: -0.16, twist: 1.0, ay: 0.6, ap: -0.7, ox: -0.05, oy: -0.08, oz: 0.18 }),
+};
+const T = { wind: 0.45, strike: 0.14, snap: 0.045, push: 0.12, back: 0.5, near: 0.2 }; // 뒤로 빼기 시작 · 휘두르기 시작(칠 때까지) · 누른 뒤 공에 닿기까지 · 공 쪽으로 밀기 · 제자리까지 · 내 채가 공 쪽으로 다가가기 시작
+const REACH = 0.75; // 팔을 이보다 더 옮기지는 않음 (m)
+
+const clamp = (v, a) => Math.max(-a, Math.min(a, v));
+const cl01 = (v) => Math.max(0, Math.min(1, v));
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+const mixPose = (a, b, k) => { const o = {}; for (const i in REST) o[i] = a[i] + (b[i] - a[i]) * k; return o; };
+
+function frontFollow(sw) {
+  const up = !!sw?.up, pw = up ? 0.6 + 0.7 * (sw.power ?? 0.5) : 0.3, mx = up ? sw.mx : 0, my = up ? sw.my : 0, spin = up && sw.spin;
+  return P({ ...F0, squash: 1.03, fwd: 0.16, side: mx * 0.1 * pw, twist: -mx * 0.5 * pw, ay: -mx * 0.25 * pw, ar: spin ? -mx * 0.7 : 0.25,
+    ax: F0.ax + mx * (spin ? 0.18 : 0.08) * pw, ayy: F0.ayy + Math.max(0, my) * 0.2 * pw, az: F0.az - (spin ? 0.06 : 0.2) * pw, ap: -0.3 + Math.max(0, my) * 0.35 * pw });
+}
+
+// 침(또는 헛스윙)을 알림. t = 공에 닿는 시각, t0 = 공이 출발하는 시각 (방장 시계), p = 닿는 자리(null = 헛스윙), v = 출발 속도, hs = 스매시를 모으기 시작하는 때
+export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, block = false, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, block, smash, hs }; }
+
+const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
+// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), ball(지금 보이는 공), wait(찬스볼 결과를 기다리는 중), serveBall(서브 전 받치는 공) }
+export function rallyPose(c, o) {
+  const { now, dt, ex } = o, rig = c.rig;
+  const M = (c.mo ||= { cur: { ...REST }, w: 0, tgt: new Vector3() });
+  c.stance = (c.stance || 0) + ((o.front ? 1 : 0) - (c.stance || 0)) * damp(9, dt);
+  if (c.stance > 0.99 && o.front) c.stance = 1; else if (c.stance < 0.01 && !o.front) c.stance = 0;
+  const st = c.stance, sw = o.me ? c.swipe : null;
+  const pose = (k) => (st <= 0 ? SIDE[k] : mixPose(SIDE[k], k === 'follow' ? frontFollow(sw) : FRONT[k], st));
+  const m = c.group.rotation.y ? -1 : 1; // 이 선수가 보는 쪽 (0번 편은 -z를 봄)
+  let h = c.hit;
+  if (h && now > h.t0 + T.back) h = c.hit = null;
+  const remain = ex && !ex.whiffed ? ex.t - now : 9;
+  let want = pose('ready'), rate = 10, w = 0, wRate = 18, tgt = null, shake = 0;
+
+  if (h && now < h.t0) {
+    if (h.smash) { // 💥 크게 젖혀 모으다가(떨림) 마지막 15%에 휘둘러 출발 순간 닿음
+      const a = h.hs || h.t, u = cl01((now - a) / Math.max(0.01, h.t0 - a));
+      if (u < 0.85) { want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - 0.85) / 0.15) ** 2; wRate = 200; tgt = h.p; }
+    } else { want = pose('hit'); rate = 45; if (h.p) { w = 1; wRate = 3 / T.snap; tgt = h.p; } }
+  } else if (h && now < h.t0 + T.push) { // 공이 떠난 쪽으로 밀어 주며 끝까지
+    want = h.smash ? SMASH.follow : h.block ? mixPose(pose('ready'), pose('hit'), 0.8) : pose('follow'); rate = 24;
+    if (h.p) { tgt = h.p; w = 1 - cl01((now - h.t0) / T.push); wRate = 200; }
+  } else if (h && h.smash && now < h.t0 + 0.26) { want = SMASH.follow; rate = 24; }
+  else if (o.wait) { want = SMASH.back; rate = 9; shake = 0.03; }
+  else if (ex && remain < T.wind && remain > -0.3) {
+    if (!o.me && remain < T.strike) { // 상대: 언제 칠지 이미 아니까 공이 오는 순간에 맞춰 미리 휘두름. 소식이 조금 늦으면 공을 따라감
+      const u = cl01(1 - remain / T.strike);
+      want = pose('hit'); rate = 30; w = (1 - (1 - u) ** 2) * cl01((remain + 0.25) / 0.1); wRate = 200;
+      tgt = remain > 0 || !o.ball ? ex.pos : o.ball;
+    } else {
+      want = pose('back'); rate = 13;
+      if (o.me && remain < T.near) { tgt = ex.pos; w = 0.5 * cl01((T.near - remain) / T.near); wRate = 30; } // 나: 언제 누를지 모르니 채를 공 쪽으로 반쯤 가져가 기다림 (눌렀을 때 확 튀지 않게)
+    }
+  }
+
+  const k = damp(rate, dt), q = M.cur;
+  for (const i in REST) q[i] += (want[i] - q[i]) * k;
+  M.w += (w - M.w) * damp(wRate, dt);
+  rig.set({ fwd: q.fwd, side: q.side, twist: q.twist, squash: q.squash, gaze: 1 });
+  rig.update();
+
+  // 채가 공을 만나는 자리·방향
+  let ay = q.ay + (shake ? Math.sin(now * 43) * shake : 0), ap = q.ap, ar = q.ar;
+  if (tgt) {
+    M.tgt.set(tgt[0], tgt[1], tgt[2] + 0.03 * m); // 공 바로 뒤
+    if (h?.p && tgt === h.p) {
+      const slide = cl01((now - h.t) / Math.max(0.02, h.t0 - h.t)); // 공이 채에 머무는 동안 민 쪽으로 살짝 쓸기
+      if (sw?.up && !h.smash) { M.tgt.x += sw.mx * m * 0.035 * slide; M.tgt.y += Math.max(0, sw.my) * 0.02 * slide; }
+      if (h.v && now > h.t0) { const push = Math.min(0.28, Math.hypot(...h.v) * (now - h.t0) * 0.6), n = Math.hypot(...h.v) || 1; M.tgt.x += (h.v[0] / n) * push; M.tgt.y += (h.v[1] / n) * push * 0.7; M.tgt.z += (h.v[2] / n) * push; }
+    }
+    M.yaw = h?.v ? clamp(Math.atan2(-h.v[0] * m, Math.max(0.5, -h.v[2] * m)), 0.55) : 0;
+  }
+  const W = M.w;
+  if (W > 0.003) {
+    ay += ((M.yaw || 0) - q.twist - ay) * W; ap += (-0.12 + q.fwd - ap) * W;
+  }
+  const r = c.arm.rotation; r.order = 'YXZ'; r.set(ap, ay, ar);
+  const pos = c.arm.position.set(ARM.x + q.ax, ARM.y + q.ayy, ARM.z + q.az);
+  c.body.updateMatrix(); c.group.updateMatrix(); c.chest.updateMatrix();
+  pm.copy(c.group.matrix).multiply(c.body.matrix).multiply(c.chest.matrix).invert(); // 경기장 자리 → 가슴 기준
+  if (W > 0.003) {
+    v1.copy(BLADE).applyEuler(r).add(pos);
+    v2.copy(M.tgt).applyMatrix4(pm).sub(v1);
+    if (v2.length() > REACH) v2.setLength(REACH);
+    pos.addScaledVector(v2, W);
+  }
+  // 반대 손: 서브 전엔 공 바로 아래, 평소엔 몸과 같이
+  const hd = c.hands;
+  if (hd && !hd.holding && !hd.busy) {
+    if (o.serveBall) v1.set(o.serveBall[0], o.serveBall[1] - 0.065, o.serveBall[2]).applyMatrix4(pm);
+    else v1.set(hd.rest.x + q.ox, hd.rest.y + q.oy + Math.sin(now * 2.2) * 0.008, hd.rest.z + q.oz);
+    hd.off.position.lerp(v1, damp(o.serveBall ? 12 : 16, dt));
+  }
+}
+
+// 뼈대를 원래 모습으로 (경기 소개·승리 포즈·컷신처럼 다른 연출이 몸을 움직일 때)
+export function restPose(c) {
+  c.mo = null; c.hit = null; c.stance = 0;
+  if (c.rig) { c.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); c.rig.update(); }
+  c.arm.position.set(ARM.x, ARM.y, ARM.z); c.arm.rotation.z = 0;
+  c.body.rotation.set(0, 0, 0);
+  if (c.hands && !c.hands.holding) c.hands.off.position.copy(c.hands.rest);
+}
+
+// 부드럽게 따라가기 (빠르기를 기억해서 갑자기 출발·멈춤이 없음). s = { v } · 돌려줌: 새 자리
+export function glide(s, x, to, time, dt) {
+  if (dt <= 0) return x;
+  const w = 2 / time, e = Math.exp(-w * dt), d = x - to, tmp = (s.v + w * d) * dt;
+  s.v = (s.v - w * tmp) * e;
+  return to + (d + tmp) * e;
+}

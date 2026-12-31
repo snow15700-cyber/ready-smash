@@ -789,7 +789,7 @@ export function createWorld(canvas) {
     },
     // ballX: 공이 지금 있는 좌우 위치 (공 따라가기용)
     // charZ: 내 캐릭터가 테이블에서 떨어진 거리 (2v2에서 뒤로 물러나면 카메라도 같이)
-    updateCamera(side, charX, dt, ballX = 0, charZ = CHAR_Z) {
+    updateCamera(side, charX, dt, ballX = 0, charZ = CHAR_Z, back = 0) { // back: 깊은 공을 받으러 물러난 만큼 (motion.md)
       const s = sideSign(side);
       const P = CAM;
       const fx = charX * P.followChar + ballX * P.followBall;
@@ -797,7 +797,7 @@ export function createWorld(canvas) {
       // 탁구대 가운데를 본다. 반투명한 내 몸이 탁구대를 가리지 않게
       const b = Math.max(0, Math.min(1, (charZ - CHAR_Z) / 0.6));
       const inX = charX - Math.sign(charX) * Math.min(Math.abs(charX), 0.3);
-      const tp = new THREE.Vector3((fx + s * P.x) * (1 - b) + inX * b, P.y, s * (charZ - CHAR_Z + HIT_Z + P.back));
+      const tp = new THREE.Vector3((fx + s * P.x) * (1 - b) + inX * b, P.y, s * (charZ - CHAR_Z + HIT_Z + P.back + back));
       const tl = new THREE.Vector3((charX * 0.2 + ballX * P.followBall * 0.6) * (1 - b) + ballX * P.followBall * 0.6 * b, P.lookY, -s * P.lookZ);
       if (!camInit) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
       const k = 1 - Math.exp(-dt * P.lerp);

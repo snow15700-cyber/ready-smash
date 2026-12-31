@@ -4,7 +4,7 @@ import { aiStart, kimchRally, myEquip } from '../../account.js';
 import { audioBus, initAudio, playUI } from '../../audio.js';
 import { Game } from '../../game.js';
 import { applyLook } from '../../items.js';
-import { bakeMatchChar } from '../../charBake.js';
+import { dressMatchChar } from '../../motion/bend.js';
 import { AI_LOOK, AI_NAME, Match } from '../../match.js';
 import { WIN } from '../../physics.js';
 import { hud } from '../../ui/hud.js';
@@ -149,7 +149,7 @@ async function eaten(id) { room.shot(SHOT.plate); await beat(1.1, id, true); thu
 async function ending(id) {
   room.shot(SHOT.plate); await beat(1, id, true);
   crash(); room.breakPlate(); room.light(0, true); room.flicker(0.5); room.setBreads(0); room.door(false);
-  const c = world.team[1][0]; applyLook(c, AI_LOOK); bakeMatchChar(c, true); c.setTag(AI_NAME);
+  const c = world.team[1][0]; applyLook(c, AI_LOOK); dressMatchChar(c, true); c.setTag(AI_NAME);
   await beat(1.2, id, true); room.shot(SHOT.kim); say('아깝다. 반죽은 다 해 놨는데.'); await beat(3, id);
 }
 

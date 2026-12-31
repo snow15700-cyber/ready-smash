@@ -18,7 +18,7 @@ import { ISLE } from '../games/island/flag.js';
 import { pnow, plap, pmark } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
-import { bakeMatchChar } from '../charBake.js';
+import { dressMatchChar } from '../motion/bend.js';
 import { applyLook, arenaOf } from '../items.js';
 import { AI_LOOK, AI_NAME, KIM_ID } from '../match.js';
 import { joinRoom } from '../net.js';
@@ -295,7 +295,7 @@ function onMembers(list) {
 }
 // 선수 꾸미기 입히기 + 경기에도 알려 줌 (승리 포즈 = 감정표현 4칸, src/victory.js)
 function setLooks() {
-  for (const p of bub.r.pl) { const lk = lookOf(p.id), c = world.team[p.side][p.slot]; applyLook(c, lk); bakeMatchChar(c); bub.game.looks[p.side][p.slot] = lk; }
+  for (const p of bub.r.pl) { const lk = lookOf(p.id), c = world.team[p.side][p.slot]; applyLook(c, lk); dressMatchChar(c); bub.game.looks[p.side][p.slot] = lk; }
 }
 const lookOf = (id) => (id === KIM_ID ? AI_LOOK : bub.members.find((m) => m.id === id)?.look || {});
 function names() {

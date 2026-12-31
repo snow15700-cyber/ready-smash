@@ -2,10 +2,10 @@
 // 허리(BEND.y0~y1)만 둥글게 휘고, 그 위(가슴·머리·손·탁구채)는 모양 그대로 따라간다. 모든 값이 0이면 원래 모습과 같음
 //   const rig = makeBend(char); rig.refresh();      // refresh: 옷을 갈아입을 때마다 (조각 합치기 charBake.js를 한다면 그 뒤에)
 //   rig.set({ fwd, side, twist, squash, gaze });    // 매 프레임, 라디안. fwd + = 앞으로 숙임 · side + = 오른쪽 · twist + = 왼쪽으로 비틂 · squash 1 = 그대로, 작으면 웅크림 · gaze 1 = 얼굴은 앞을 봄
-//   rig.update();                                   // 자리(group·body)를 다 정한 뒤, 그리기 바로 전
+//   rig.update();                                   // 가슴·머리 자리 계산 (휘는 기준 자리는 그릴 때 저절로 맞춰짐)
 import * as THREE from 'three';
 import { isShared } from '../util.js';
-import { geoKey } from '../charBake.js';
+import { bakeMatchChar, geoKey } from '../charBake.js';
 
 export const BEND = { y0: 0.3, y1: 0.82, neck: 1.0, cut: 0.06 }; // 휘는 높이(m) · 목 높이 · 이보다 긴 면은 잘게 나눔(매끈하게 휘게)
 const rigOf = new WeakMap(); // 재질·조각 → 어느 몸의 것인가
@@ -81,6 +81,10 @@ function cutTall(geo, toBody, max) {
   return ng;
 }
 
+// clone()은 셰이더 바꾸기를 안 옮겨서 직접 (이미 휘게 한 것은 원래 셰이더로 되돌려 복사)
+const raw = new WeakMap();
+const copyMat = (m) => { const c = m.clone(), o = raw.get(m) || { f: m.onBeforeCompile, k: m.customProgramCacheKey }; if (o.f !== BASE_BC) { c.onBeforeCompile = o.f; c.customProgramCacheKey = o.k; } return c; };
+
 export function makeBend(char) {
   const U = { uBendInv: { value: new THREE.Matrix4() }, uBendMat: { value: new THREE.Matrix4() }, uBend: { value: new THREE.Vector4(0, 0, 0, 1) }, uBendHead: { value: 0 } };
   const b = { fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 };
@@ -93,6 +97,7 @@ export function makeBend(char) {
   chest.add(char.arm, char.hands.off);
 
   const patch = (m) => {
+    raw.set(m, { f: m.onBeforeCompile, k: m.customProgramCacheKey });
     const old = m.onBeforeCompile, oldKey = old === BASE_BC ? '' : m.customProgramCacheKey();
     const lit = !m.isMeshBasicMaterial && !m.isMeshDepthMaterial && !m.isPointsMaterial;
     m.onBeforeCompile = function (sh, r) {
@@ -142,7 +147,7 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
         if (g) { if (!isShared(o.geometry)) o.geometry.dispose(); o.geometry = g; }
       }
       stat.after += o.geometry.attributes.position?.count || 0;
-      const fix = (m) => { if (!m || m.isShaderMaterial || rigOf.get(m) === api) return m; let to = own.get(m); if (!to) { to = rigOf.has(m) || isShared(m) || upper.has(m) ? m.clone() : m; own.set(m, to); patch(to); } return to; };
+      const fix = (m) => { if (!m || m.isShaderMaterial || rigOf.get(m) === api) return m; let to = own.get(m); if (!to) { to = rigOf.has(m) || isShared(m) || upper.has(m) ? copyMat(m) : m; own.set(m, to); patch(to); } return to; };
       o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
       if (o.isMesh) o.customDepthMaterial = depth;
       o.frustumCulled = false; // 휘면 원래 크기 밖으로 나감
@@ -165,10 +170,26 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
       if (own) neck.quaternion.setFromAxisAngle(UP, yaw);
       else neck.quaternion.copy(one).slerp(qb.copy(chest.quaternion).invert(), b.gaze);
       U.uBend.value.set(b.fwd, b.side, b.twist, b.squash); U.uBendHead.value = own ? yaw : 0;
-      char.group.updateMatrixWorld(true);
-      U.uBendMat.value.copy(char.body.matrixWorld); U.uBendInv.value.copy(char.body.matrixWorld).invert();
     },
+  };
+  // 휘는 기준 = 그리는 순간의 몸 자리: 나중에 다른 연출이 몸을 옮겨도 어긋나지 않게, 자리를 계산할 때마다 같이 맞춤
+  chest.updateMatrixWorld = function (force) {
+    U.uBendMat.value.copy(char.body.matrixWorld); U.uBendInv.value.copy(char.body.matrixWorld).invert();
+    THREE.Group.prototype.updateMatrixWorld.call(this, force);
   };
   patch(depth);
   return api;
+}
+
+// 🏓 경기 선수: 조각 합치기 + 뼈대 (옷이 바뀌었을 때만 다시). charBake의 bakeMatchChar 대신 부른다
+export function dressMatchChar(c, solid = false) {
+  if (!c) return;
+  bakeMatchChar(c, solid);
+  if (!c.rig) { c.rig = makeBend(c); c.chest = c.rig.chest; }
+  const { outfit } = c.parts();
+  if (c.rig.worn === (outfit || 'none')) return;
+  c.rig.worn = outfit || 'none';
+  const op = c.opacity();
+  c.rig.refresh();
+  if (op) { c.group.userData.op = null; c.setOpacity(...op); } // 새로 복사한 재질도 같은 투명도로
 }
