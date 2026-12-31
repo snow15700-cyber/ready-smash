@@ -1,5 +1,5 @@
 // 🦴 몸 움직임 시안 (motion-mock.html, docs/dev/motion.md): 새 탁구 동작(밀어 치기·뻗기·다이빙, 6장) + 허리 세기·옷 모아 보기(1단계). 
-// 주소: ?view=pang|stroke|rally|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
+// 주소: ?view=greet|pang|stroke|rally|amt|wear · ?dir=-1(왼쪽) · ?cam=side|front|mine · ?m=swing · ?wear=bear · ?amt=1 · ?t=0.72(그 순간에 멈춤) · ?yaw=0.8
 import * as THREE from 'three';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { makeCharacter } from '../scene.js';
@@ -11,12 +11,13 @@ import { makeBend } from '../motion/bend.js';
 import { MOTIONS, applyPose, poseAt } from '../motion/poses.js';
 import { STROKES, RALLY_LEN, addSteps, ballAt, meetBall, meetK, mirrorPose, rallyAt } from '../motion/strokes.js';
 import { PANG_CELLS, PANG_LEN, pangCam, setupPang, stepPang } from './pangView.js';
+import { GREET_CELLS, greetLen, setupGreet, stepGreet } from './greetView.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const AMTS = [[0, '지금', '통째로 기울기만'], [0.55, '가', '조금'], [1, '나', '보통'], [1.4, '다', '많이']];
 const WEAR = ['', ...OUTFITS.map((o) => o.id)], nameOf = (id) => OUTFITS.find((o) => o.id === id)?.name || '기본 몸';
 const TRICKY = ['suit', 'apron', 'padding', 'gimbap', 'banana', 'milk', 'chick', 'cape', 'duck', 'knight', 'bear', 'xmas_tree'];
-const S = { view: Q.get('view') || 'pang', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
+const S = { view: Q.get('view') || 'greet', zoom: +(Q.get('zoom') || 1), dir: +(Q.get('dir') || 1), cam: Q.get('cam') || 'front', m: Q.get('m') || 'swing', speed: 1, wear: Q.get('wear') || '', amt: +(Q.get('amt') || 1) };
 const freeze = Q.has('t') ? +Q.get('t') : null;
 const YAW = { side: 1.75, front: 2.35, mine: 0 };
 let yaw = Q.has('yaw') ? +Q.get('yaw') : S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3;
@@ -28,6 +29,15 @@ const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setScissorTest(true);
 const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
 
+function dress(scene, wear, face = 'happy') {
+  const char = makeCharacter('#e0333c'); scene.add(char.group);
+  if (wear) char.setOutfit(makeOutfit(wear, char));
+  else { char.setFace(makeFace(face)); }
+  if (Q.get('hat')) char.setHat(makeHat(Q.get('hat'), char));
+  if (Q.get('bake') !== '0') bakeMatchChar(char); // 경기에서처럼 조각을 합친 뒤 휜다
+  const rig = makeBend(char), stat = rig.refresh(); char.rig = rig;
+  return { char, rig, stat };
+}
 function makeCell(wear, amt, title, sub) {
   const el = document.createElement('div'); el.className = 'cell';
   el.innerHTML = '<div class="v"></div><div class="cap"></div>'; el.lastChild.append(title, Object.assign(document.createElement('small'), { textContent: sub }));
@@ -36,12 +46,7 @@ function makeCell(wear, amt, title, sub) {
   const sun = new THREE.DirectionalLight('#fff1dc', 1.7); sun.position.set(-2, 5, -3); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -1.6, near: 1, far: 10 }); scene.add(sun);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshLambertMaterial({ color: '#d9b98c' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  const char = makeCharacter('#e0333c'); scene.add(char.group);
-  if (wear) char.setOutfit(makeOutfit(wear, char));
-  else { char.setFace(makeFace('happy')); }
-  if (Q.get('hat')) char.setHat(makeHat(Q.get('hat'), char));
-  if (Q.get('bake') !== '0') bakeMatchChar(char); // 경기에서처럼 조각을 합친 뒤 휜다
-  const rig = makeBend(char), stat = rig.refresh();
+  const { char, rig, stat } = dress(scene, wear);
   return { el, view: el.firstChild, scene, char, rig, amt, stat, wear };
 }
 // 탁구대 끝쪽 절반 + 공(지나온 자리 점)
@@ -54,12 +59,13 @@ function addTable(c, full) {
 }
 let cells = [];
 function build() {
-  for (const c of cells) { c.char.setOutfit(null); c.char.setHat(null); c.scene.traverse((o) => { o.shadow?.map?.dispose(); }); }
-  const stroke = S.view === 'stroke', rally = S.view === 'rally', pang = S.view === 'pang';
-  cells = pang ? PANG_CELLS.map(([k, clear, n, d]) => { const c = makeCell(S.wear, 1, n, d); addTable(c, true); setupPang(c, k, clear, S.dir < 0); return c; }) : rally ? [['front', '상대 쪽에서'], ['mine', '내 화면']].map(([cam, n]) => { const c = makeCell(S.wear, 1, n, '오른쪽 → 왼쪽 → 먼 왼쪽 → 오른쪽 → 왼쪽 → 아주 먼 오른쪽(다이빙)'); c.rally = true; c.cam = cam; addTable(c); if (cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
-  $('cells').style.gridTemplateColumns = `repeat(${rally ? 2 : stroke || pang ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
+  for (const c of cells) { for (const ch of c.chars || [c.char]) { ch.setOutfit(null); ch.setHat(null); } c.scene.traverse((o) => { o.shadow?.map?.dispose(); }); }
+  const stroke = S.view === 'stroke', rally = S.view === 'rally', pang = S.view === 'pang', greet = S.view === 'greet';
+  cells = greet ? GREET_CELLS.map(([n, d, wears, full]) => { const w = full ? wears.map((_, i) => (i ? '' : S.wear)) : wears, c = makeCell(w[0], 1, n, d); addTable(c, true); for (const b of c.balls) b.visible = false; setupGreet(c, [c.char, ...w.slice(1).map((id) => dress(c.scene, id).char)], full); return c; }) : pang ? PANG_CELLS.map(([k, clear, n, d]) => { const c = makeCell(S.wear, 1, n, d); addTable(c, true); setupPang(c, k, clear, S.dir < 0); return c; }) : rally ? [['front', '상대 쪽에서'], ['mine', '내 화면']].map(([cam, n]) => { const c = makeCell(S.wear, 1, n, '오른쪽 → 왼쪽 → 먼 왼쪽 → 오른쪽 → 왼쪽 → 아주 먼 오른쪽(다이빙)'); c.rally = true; c.cam = cam; addTable(c); if (cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : stroke ? SIX.map(([, m]) => { const c = makeCell(S.wear, 1, m.name, m.sub); c.m = m; addTable(c); if (S.cam === 'mine') c.char.setOpacity(0.38, 0.9); return c; }) : S.view === 'amt' ? AMTS.map(([a, n, d]) => makeCell(S.wear, a, n, d)) : TRICKY.map((w) => makeCell(w, S.amt, nameOf(w), ''));
+  $('cells').style.gridTemplateColumns = greet ? 'repeat(6, 1fr)' : `repeat(${rally ? 2 : stroke || pang ? 3 : S.view === 'amt' ? 4 : 6}, 1fr)`;
   $('cells').replaceChildren(...cells.map((c) => c.el));
-  for (const c of cells) c.view.style.height = rally ? 'min(56vh, 560px)' : stroke || pang ? 'min(36vh, 380px)' : S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
+  for (const c of cells) c.el.style.gridColumn = greet ? `span ${c.full ? 3 : 2}` : '';
+  for (const c of cells) c.view.style.height = greet ? (c.full ? 'min(46vh, 26vw)' : 'min(32vh, 19vw)') : rally ? 'min(56vh, 560px)' : stroke || pang ? 'min(36vh, 380px)' : S.view === 'amt' ? 'min(58vh, 520px)' : 'min(38vh, 330px)';
   window.__motion = { cells, S, stats: cells.map((c) => ({ wear: c.wear, ...c.stat })) };
 }
 const bar = (id, label, list, key, after) => {
@@ -67,9 +73,9 @@ const bar = (id, label, list, key, after) => {
     const b = document.createElement('button'); b.textContent = n; b.className = S[key] === v ? 'on' : ''; b.onclick = () => { S[key] = v; draw(); after?.(); }; return b;
   })); draw();
 };
-const show = () => { const pg = S.view === 'pang', ra = S.view === 'rally' || pg, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
+const show = () => { const pg = S.view === 'pang', gr = S.view === 'greet', ra = S.view === 'rally' || pg || gr, st = S.view === 'stroke' || ra; $('b-hand').hidden = $('b-zoom').hidden = !pg; $('b-wear').hidden = S.view === 'wear'; $('b-amt').hidden = S.view !== 'wear'; $('b-move').hidden = st; $('b-dir').hidden = $('b-cam').hidden = !st || ra; for (const i of ['b-wear', 'b-amt', 'b-move', 'b-dir', 'b-cam', 'b-hand', 'b-zoom']) $(i).style.display = $(i).hidden ? 'none' : ''; build(); };
 let t0 = performance.now() / 1000, last = t0, clock = 0;
-bar('b-view', '보기', [['pang', '상대 톡·팡!'], ['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3; clock = 0; show(); });
+bar('b-view', '보기', [['greet', '인사·악수'], ['pang', '상대 톡·팡!'], ['stroke', '새 탁구 동작'], ['rally', '이어서 치기'], ['amt', '세기 비교'], ['wear', '옷 모아 보기']], 'view', () => { yaw = S.view === 'stroke' ? YAW[S.cam] : S.view === 'rally' ? YAW.front : 2.3; clock = 0; show(); });
 bar('b-dir', '방향', [[1, '오른쪽으로'], [-1, '왼쪽으로']], 'dir', () => { clock = 0; });
 bar('b-hand', '받는 손', [[1, '백핸드'], [-1, '포핸드']], 'dir', () => { clock = 0; build(); });
 bar('b-zoom', '크기', [[1, '경기 화면 그대로'], [1.7, '크게']], 'zoom');
@@ -96,6 +102,12 @@ function loop() {
   for (const c of cells) {
     if (c.pg) stepPang(c, freeze ?? clock % PANG_LEN, dt * S.speed);
     const r = c.view.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+    if (c.chars) {
+      cam.clearViewOffset(); cam.aspect = r.width / r.height; stepGreet(c, (freeze ?? clock) % greetLen(c), cam); cam.updateProjectionMatrix();
+      for (const ch of c.chars) ch.tickOutfit(now - t0, dt);
+      R.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); R.setScissor(r.left, innerHeight - r.bottom, r.width, r.height); R.render(c.scene, cam);
+      continue;
+    }
     if (c.pg) {
       c.char.tickOutfit(now - t0, dt); pangCam(cam, c.pg.x, r.width, r.height, innerWidth, innerHeight, S.zoom);
       R.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); R.setScissor(r.left, innerHeight - r.bottom, r.width, r.height); R.render(c.scene, cam);
