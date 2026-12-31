@@ -3,18 +3,13 @@
 import * as THREE from 'three';
 import { SEA_CALM, SEA_Y } from '../../campusLayout.js';
 import { lite } from '../../plazaLook.js';
+import { NOISE, pool } from '../../instPool.js';
 import { seaHeight } from './world.js';
 
 const K = { h: 1.05, r: 0.46, dur: 0.85, spread: 0.75, up: 1.1, mist: 0.6 }; // 세기 1일 때 물기둥 높이·반지름(m)·시간(초) · 물방울 퍼짐·솟음 · 안개 양
 const NIGHT = new THREE.Color(0.4, 0.5, 0.72); // 한밤에 곱하는 색
 const WHITE = new THREE.Color(1, 1, 1), N_DROP = 200, N_WALL = 6, N_RING = 40, N_MIST = 36;
 
-const NOISE = `
-  float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-  // 둥글게 한 바퀴 돌아 이음매가 없는 잡음
-  float ringN(float a, float k, float v) { return vn(vec2(cos(a), sin(a)) * k + vec2(v, v * 1.7) + 20.0); }`;
 const CELL = 600 / 88; // campusFx.js makeSea 가까운 바다 판의 칸
 // campusFx.js 바다와 같은 물결 (고리가 물결을 타게)
 const WAVE = `
@@ -36,33 +31,6 @@ function faceY(x, z, t) {
   const c = P(1, 1); return c + (1 - fx) * (b - c) + (1 - fz) * (d - c);
 }
 const OUT = 'gl_FragColor.rgb *= uTint;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
-
-// 물건마다 값 두 묶음: A = 자리 xyz + 크기, B = 나이 0~1 + 난수 + 세기 + 여분
-function pool(scene, base, n, mat, order) {
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.index = base.index; for (const k of ['position', 'uv']) geo.setAttribute(k, base.attributes[k]);
-  const A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage), B = A.clone().setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aA', A); geo.setAttribute('aB', B); geo.instanceCount = 0;
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order; scene.add(mesh);
-  const items = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, s: 1, t: 1, dur: 1, wait: 0, seed: 0, pow: 1, vx: 0, vy: 0, vz: 0 }));
-  let i = 0;
-  return {
-    mesh, items,
-    add(o) { Object.assign(items[i++ % n], { t: 0, wait: 0, seed: Math.random(), pow: 1, vx: 0, vy: 0, vz: 0 }, o); },
-    write(dt, each) {
-      let k = 0;
-      for (const o of items) {
-        if (o.t >= 1) continue;
-        if (o.wait > 0) { o.wait -= dt; continue; }
-        o.t += dt / o.dur; if (o.t >= 1) continue;
-        each?.(o);
-        A.setXYZW(k, o.x, o.y, o.z, o.s); B.setXYZW(k++, o.t, o.seed, o.pow, 0);
-      }
-      geo.instanceCount = k; mesh.visible = k > 0;
-      if (k) A.needsUpdate = B.needsUpdate = true;
-    },
-  };
-}
 
 export function makeWaterSplash(scene) {
   const uTime = { value: 0 }, uTint = { value: new THREE.Color(1, 1, 1) };
