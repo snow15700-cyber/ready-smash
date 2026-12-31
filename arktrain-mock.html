@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>방주 기차 — 1단계 플레이 시안</title>
+  <title>방주 기차 — 2단계 시안</title>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
   <style>
     :root {
@@ -14,7 +14,8 @@
       --qh-gold: #ffd48a;
       --qw: #1e182df5;
       --qw-ink: #3a2c3f;
-      --qw-rim: rgba(239, 224, 194, 0.34);
+      --qw-rim: rgba(239, 224, 194, 0.32);
+      --qw-line: rgba(239, 224, 194, 0.14);
       --qh-sh: 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.65);
     }
     * { box-sizing: border-box; }
@@ -47,6 +48,49 @@
       z-index: 2;
     }
 
+    /* 신화 스매시 필살기 연출 오버레이 */
+    #ult-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 140ms ease-out;
+    }
+    #ult-overlay.on { opacity: 1; }
+    #ult-flash {
+      position: absolute;
+      inset: 0;
+      background: rgba(36, 48, 128, 0.44);
+      transition: opacity 320ms ease-out;
+    }
+    #ult-title-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(0, 0, 0, 0.75);
+      transform: translateY(-28px);
+    }
+    #ult-name {
+      font-family: 'Gowun Batang', serif;
+      font-weight: 700;
+      font-size: 46px;
+      letter-spacing: 0.08em;
+      color: var(--qh-gold);
+    }
+    #ult-quote {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--qh-c);
+      letter-spacing: 0.03em;
+    }
+
     /* 조용한 HUD — 상자·흐림 없이 글자·얇은 막대·그림자 중심 */
     #hud {
       position: fixed;
@@ -61,7 +105,7 @@
       top: 18px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
     }
     #hud-phase {
       font-family: 'Gowun Batang', serif;
@@ -70,19 +114,29 @@
       color: var(--qh-c);
       letter-spacing: 0.02em;
     }
-    #hud-sub {
+    #hud-zone {
       font-size: 13px;
+      font-weight: 600;
+      color: var(--qh-gold);
+      transition: color 180ms;
+    }
+    #hud-sub {
+      font-size: 12.5px;
       color: var(--qw-dim);
     }
     .bar-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-top: 4px;
+      margin-top: 3px;
       font-size: 13px;
     }
+    .bar-label {
+      min-width: 56px;
+      color: var(--qh-c2);
+    }
     .bar-track {
-      width: 180px;
+      width: 176px;
       height: 6px;
       background: rgba(15, 22, 34, 0.72);
       border-radius: 3px;
@@ -103,52 +157,68 @@
       top: 18px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
       pointer-events: auto;
+      max-width: 62vw;
     }
     .scrap-label {
       font-size: 14px;
       color: var(--qw-dim);
-      margin-right: 6px;
+      margin-right: 4px;
     }
     .scrap-label strong {
       color: var(--qh-gold);
       font-size: 16px;
-      margin-left: 4px;
+      margin-left: 3px;
     }
     .q-btn {
       background: transparent;
       color: var(--qh-c);
       border: 1px solid var(--qw-rim);
       border-radius: 5px;
-      padding: 6px 12px;
-      font: 600 13px/1.2 inherit;
+      padding: 6px 11px;
+      font: 600 12.5px/1.2 inherit;
       cursor: pointer;
       text-shadow: var(--qh-sh);
-      transition: background 120ms;
+      transition: background 120ms, border-color 120ms, color 120ms;
     }
     .q-btn:hover { background: rgba(239, 224, 194, 0.14); }
+    .q-btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    .q-btn:disabled:hover { background: transparent; }
+    .q-btn.accent {
+      border-color: var(--qh-gold);
+      color: var(--qh-gold);
+    }
     .q-btn.primary {
       background: var(--qh-c);
       color: var(--qw-ink);
       border-color: var(--qh-c);
       text-shadow: none;
-      padding: 10px 24px;
-      font-size: 15px;
+      padding: 9px 20px;
+      font-size: 14px;
     }
     .q-btn.primary:hover { background: #fff0d6; }
+    .q-btn.primary:disabled {
+      background: rgba(239, 224, 194, 0.35);
+      border-color: transparent;
+    }
 
     /* 보스 체력바 */
     #boss-wrap {
       position: absolute;
-      top: 22px;
+      top: 58px;
       left: 50%;
       transform: translateX(-50%);
       display: none;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      width: min(460px, 46vw);
+      gap: 5px;
+      width: min(440px, 44vw);
     }
     .boss-name {
       font-family: 'Gowun Batang', serif;
@@ -173,10 +243,10 @@
       color: var(--qh-c2);
     }
 
-    /* 중앙 배너 · 전투 콜아웃 · 조준점 */
+    /* 중앙 배너 · 전투 콜아웃 · 상호작용 안내 · 조준점 · 저스트 리로드 바 */
     #banner {
       position: absolute;
-      top: 20%;
+      top: 18%;
       left: 50%;
       transform: translateX(-50%);
       font-family: 'Gowun Batang', serif;
@@ -189,16 +259,30 @@
     #banner.on { opacity: 1; }
     #callout {
       position: absolute;
-      top: 30%;
+      top: 28%;
       left: 50%;
       transform: translateX(-50%);
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 700;
       opacity: 0;
-      transition: opacity 160ms;
+      transition: opacity 150ms;
       white-space: nowrap;
     }
     #callout.on { opacity: 1; }
+    #interact-hint {
+      position: absolute;
+      top: 62%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--qh-gold);
+      opacity: 0;
+      transition: opacity 120ms;
+      white-space: nowrap;
+    }
+    #interact-hint.on { opacity: 1; }
+
     #crosshair {
       position: absolute;
       left: 50%;
@@ -219,32 +303,75 @@
       transform: translate(-50%, -50%) scale(1.6);
     }
 
-    /* 하단 좌측: 생존자 상태 */
+    /* 저스트 리로드 골든 바 (조준점 바로 아래) */
+    #reload-wrap {
+      position: absolute;
+      left: 50%;
+      top: calc(50% + 22px);
+      transform: translateX(-50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    #reload-wrap.on { display: flex; }
+    .reload-track {
+      position: relative;
+      width: 120px;
+      height: 6px;
+      background: rgba(15, 22, 34, 0.85);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    #reload-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 45%;
+      width: 27%;
+      background: rgba(255, 212, 138, 0.55);
+    }
+    #reload-needle {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 3px;
+      left: 0%;
+      background: #fff4d6;
+    }
+    .reload-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--qh-gold);
+      letter-spacing: 0.02em;
+    }
+
+    /* 하단 좌측: 생존자 상태 + 쾌적도 */
     .bottom-left {
       position: absolute;
       left: 24px;
-      bottom: 22px;
+      bottom: 20px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
     .kit-row {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--qw-dim);
       margin-top: 2px;
     }
     .kit-row strong { color: var(--qh-gold); }
 
-    /* 하단 중앙: 무기 4종 + 조작 안내 */
+    /* 하단 중앙: 무기 4종 + 탄약/필살 게이지 + 조작 안내 */
     .bottom-center {
       position: absolute;
-      bottom: 20px;
+      bottom: 18px;
       left: 50%;
       transform: translateX(-50%);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       pointer-events: auto;
     }
     #weapon-bar {
@@ -257,17 +384,43 @@
       border-bottom: 2px solid transparent;
       color: var(--qw-dim);
       padding: 4px 6px;
-      font: 600 14px/1.2 inherit;
+      font: 600 13.5px/1.2 inherit;
       cursor: pointer;
       text-shadow: var(--qh-sh);
       display: flex;
       align-items: baseline;
       gap: 5px;
     }
-    .w-slot .w-key { font-size: 12px; opacity: 0.75; }
+    .w-slot .w-key { font-size: 11.5px; opacity: 0.75; }
+    .w-slot .w-stars { font-size: 11px; color: var(--qw-dim); }
     .w-slot.active {
       color: var(--qh-gold);
       border-bottom-color: var(--qh-gold);
+    }
+    .w-slot.active .w-stars { color: var(--qh-gold); }
+
+    .combat-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--qh-c2);
+    }
+    .ult-track {
+      width: 110px;
+      height: 5px;
+      background: rgba(15, 22, 34, 0.78);
+      border-radius: 3px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    #ult-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--qh-gold);
+      transition: width 100ms ease-out;
     }
     .hint-line {
       font-size: 12px;
@@ -276,35 +429,47 @@
       gap: 14px;
     }
 
-    /* 시작 · 결과 창 (조용한 창: 짙은 보라 한 장, 테두리·흐림 없음) */
+    /* 낮 정차 빠른 출발 CTA (화면 우측 하단) */
+    #day-cta-wrap {
+      position: absolute;
+      right: 24px;
+      bottom: 22px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    #day-cta-wrap.on { display: flex; }
+
+    /* 조용한 창: 짙은 보라 한 장, 둥글기 6px, 테두리·흐림(backdrop-filter) 없음 */
     .modal-bg {
       position: fixed;
       inset: 0;
       z-index: 10;
-      background: rgba(8, 12, 20, 0.56);
+      background: rgba(8, 12, 20, 0.62);
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .modal-bg.hidden { display: none; }
     .modal {
-      width: min(460px, 90vw);
+      width: min(500px, 92vw);
       background: var(--qw);
       border-radius: 6px;
-      padding: 28px 30px;
+      padding: 26px 28px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
     .modal h1 {
       margin: 0;
       font-family: 'Gowun Batang', serif;
-      font-size: 26px;
+      font-size: 25px;
       color: var(--qh-c);
     }
     .modal p {
       margin: 0;
-      font-size: 14px;
+      font-size: 13.5px;
       line-height: 1.65;
       color: var(--qh-c2);
     }
@@ -312,10 +477,10 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px 14px;
-      border-top: 1px solid rgba(239, 224, 194, 0.14);
-      border-bottom: 1px solid rgba(239, 224, 194, 0.14);
+      border-top: 1px solid var(--qw-line);
+      border-bottom: 1px solid var(--qw-line);
       padding: 12px 0;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--qw-dim);
     }
     .key-grid strong { color: var(--qh-gold); margin-right: 6px; }
@@ -325,18 +490,168 @@
       justify-content: flex-end;
       margin-top: 4px;
     }
+
+    /* 정비·꾸미기 드로어 (조용한 창 규칙) */
+    #drawer-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      background: rgba(8, 12, 20, 0.54);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #drawer-overlay.hidden { display: none; }
+    .drawer-panel {
+      width: min(680px, 94vw);
+      max-height: 84dvh;
+      background: var(--qw);
+      border-radius: 6px;
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .drawer-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-head h2 {
+      margin: 0;
+      font-family: 'Gowun Batang', serif;
+      font-size: 22px;
+      color: var(--qh-c);
+    }
+    .drawer-head-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13.5px;
+      color: var(--qw-dim);
+    }
+    .drawer-head-right strong { color: var(--qh-gold); font-size: 15px; }
+
+    .drawer-tabs {
+      display: flex;
+      gap: 20px;
+      border-bottom: 1px solid var(--qw-line);
+    }
+    .d-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--qw-dim);
+      padding: 8px 2px;
+      font: 600 14px/1.2 inherit;
+      cursor: pointer;
+      transition: color 120ms, border-color 120ms;
+    }
+    .d-tab:hover { color: var(--qh-c); }
+    .d-tab.active {
+      color: var(--qh-gold);
+      border-bottom-color: var(--qh-gold);
+    }
+
+    #drawer-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding-right: 4px;
+    }
+    .d-summary {
+      padding: 10px 0 12px;
+      border-bottom: 1px solid var(--qw-line);
+      font-size: 13px;
+      color: var(--qh-c2);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .d-summary strong { color: var(--qh-gold); }
+    .d-buffs {
+      font-size: 12px;
+      color: var(--qw-dim);
+    }
+    .d-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--qw-line);
+    }
+    .d-row:last-child { border-bottom: none; }
+    .d-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .d-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--qh-c);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .d-stars { color: var(--qh-gold); font-size: 12px; font-weight: 600; }
+    .d-badge { font-size: 12px; font-weight: 600; color: var(--qh-gold); }
+    .d-desc {
+      font-size: 12.5px;
+      color: var(--qw-dim);
+      line-height: 1.45;
+    }
+    .d-evo {
+      font-size: 12px;
+      color: var(--qw-dim);
+    }
+    .d-evo.unlocked { color: var(--qh-gold); }
+    .d-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .d-done {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--qh-gold);
+      padding: 0 6px;
+    }
+    .d-footer-cta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--qw-line);
+      gap: 12px;
+    }
   </style>
 </head>
 <body>
   <canvas id="gl"></canvas>
   <div id="hurt-vignette"></div>
 
+  <div id="ult-overlay">
+    <div id="ult-flash"></div>
+    <div id="ult-title-wrap">
+      <div id="ult-name">천뢰일섬</div>
+      <div id="ult-quote">인과를 베어 가르는 칠흑의 발도!</div>
+    </div>
+  </div>
+
   <div id="hud">
     <div class="top-left">
-      <div id="hud-phase">설원 야간 주행 · 웨이브 1</div>
-      <div id="hud-sub">방주 기차 1단계 플레이 시안</div>
+      <div id="hud-phase">1일차 낮 · 간이역 정차</div>
+      <div id="hud-zone">설원 간이역 갑판 · 영하 14°C</div>
+      <div id="hud-sub">Tab 정비·꾸미기 · F 가족 인사/수리 · 준비되면 밤 출발</div>
       <div class="bar-row">
-        <span>기관차 엔진</span>
+        <span class="bar-label">기관차 엔진</span>
         <div class="bar-track"><div id="eng-bar" class="bar-fill"></div></div>
         <span id="eng-val">200 / 200</span>
       </div>
@@ -349,52 +664,98 @@
     </div>
 
     <div class="top-right">
-      <span class="scrap-label">고철 <strong id="scrap-val">20</strong></span>
+      <span class="scrap-label">고철 <strong id="scrap-val">35</strong></span>
+      <button id="btn-drawer" class="q-btn accent">정비·꾸미기 (Tab)</button>
+      <button id="btn-day" class="q-btn">낮 정비</button>
       <button id="btn-boss" class="q-btn">보스전 바로 테스트</button>
       <button id="btn-restart" class="q-btn">웨이브 재시작</button>
-      <button id="btn-mute" class="q-btn">소리 끄기</button>
+      <button id="btn-view" class="q-btn">시점(V)</button>
+      <button id="btn-mute" class="q-btn">소리</button>
     </div>
 
     <div id="banner"></div>
     <div id="callout"></div>
+    <div id="interact-hint"></div>
     <div id="crosshair"></div>
+
+    <div id="reload-wrap">
+      <div class="reload-track">
+        <div id="reload-zone"></div>
+        <div id="reload-needle"></div>
+      </div>
+      <div class="reload-label">R 저스트 리로드</div>
+    </div>
 
     <div class="bottom-left">
       <div class="bar-row">
-        <span>체력</span>
+        <span class="bar-label">체력</span>
         <div class="bar-track"><div id="hp-bar" class="bar-fill"></div></div>
-        <span id="hp-val">100</span>
+        <span id="hp-val">100 / 100</span>
       </div>
       <div class="bar-row">
-        <span>기력</span>
+        <span class="bar-label">기력</span>
         <div class="bar-track"><div id="sta-bar" class="bar-fill"></div></div>
       </div>
-      <div class="kit-row">회복 키트 (H) <strong id="kit-val">3</strong> · 수리 (F) · 구르기 (Space)</div>
+      <div class="kit-row">쾌적도 <strong id="comfort-val">0</strong> (<span id="comfort-tier">0단계</span>) · 객차 <strong id="car-val">1</strong>칸</div>
+      <div class="kit-row">회복 키트 (H) <strong id="kit-val">3</strong> · 수리/인사 (F) · 구르기 (Space)</div>
     </div>
 
     <div class="bottom-center">
       <div id="weapon-bar"></div>
+      <div class="combat-meta">
+        <span id="ammo-info">번개 스택 0 / 3</span>
+        <span>
+          <span class="ult-track"><span id="ult-bar"></span></span>
+          <span id="q-hint">Q 천뢰일섬 0%</span>
+        </span>
+      </div>
       <div class="hint-line">
         <span id="rmb-hint">우클릭: 타이밍 패링</span>
-        <span id="q-hint">Q 돌진 베기 준비됨</span>
+        <span id="mastery-hint">숙련도 견습</span>
       </div>
+    </div>
+
+    <div id="day-cta-wrap">
+      <button id="btn-day-depart" class="q-btn primary">밤 출발하기</button>
+    </div>
+  </div>
+
+  <!-- 정비 · 꾸미기 · 확장 드로어 -->
+  <div id="drawer-overlay" class="hidden">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h2>기차 정비 · 객차 꾸미기</h2>
+        <div class="drawer-head-right">
+          <span>보유 고철 <strong id="drawer-scrap">35</strong></span>
+          <button id="btn-drawer-close" class="q-btn">닫기 (Tab)</button>
+        </div>
+      </div>
+      <div class="drawer-tabs">
+        <button class="d-tab active" data-tab="weapons">무기 강화 · 숙련도</button>
+        <button class="d-tab" data-tab="deco">객차 꾸미기 (쾌적도)</button>
+        <button class="d-tab" data-tab="train">기차 확장 · 출발</button>
+      </div>
+      <div id="drawer-body"></div>
     </div>
   </div>
 
   <div id="start-overlay" class="modal-bg">
     <div class="modal">
-      <h1>방주 기차 — 1단계 시안</h1>
-      <p>달리는 설원 방주 기차를 지키며 좀비 웨이브를 막고, 급정거한 얼음 호수 폐역에서 보스 <strong>서리 닻지기</strong>의 패턴을 회피·패링해 보세요.</p>
+      <h1>방주 기차 — 2단계 시안</h1>
+      <p>아늑한 난로 앞 가족과 고양이 모카를 지키며 설원 아포칼립스를 돌파하세요. 낮 정차에서 무기를 강화하고 객차를 꾸민 뒤 밤 주행과 보스전에 도전할 수 있습니다.</p>
       <div class="key-grid">
-        <div><strong>WASD</strong> 이동 · 마우스 시점</div>
-        <div><strong>좌클릭</strong> 공격 / 사격</div>
-        <div><strong>우클릭</strong> 패링 · 가드 · 조준</div>
+        <div><strong>WASD / 마우스</strong> 이동 · 시점</div>
+        <div><strong>V</strong> 1인칭 ↔ 3인칭 전환</div>
+        <div><strong>좌 / 우클릭</strong> 공격 · 패링/가드/조준</div>
+        <div><strong>R</strong> 재장전 · 저스트 리로드</div>
+        <div><strong>Q</strong> 신화 스매시 필살기</div>
         <div><strong>Space</strong> 구르기 회피 (무적)</div>
-        <div><strong>1 ~ 4</strong> 무기 4종 즉시 교체</div>
-        <div><strong>Q / F / H</strong> 스킬 · 수리 · 회복</div>
+        <div><strong>F</strong> 가족 인사 · 수리</div>
+        <div><strong>Tab</strong> 무기 강화 · 객차 꾸미기</div>
       </div>
       <div class="modal-actions">
-        <button id="btn-start" class="q-btn primary">기차에 탑승하기</button>
+        <button id="btn-start-wave" class="q-btn">밤 웨이브 바로 시작</button>
+        <button id="btn-start" class="q-btn primary">낮 정차부터 시작하기</button>
       </div>
     </div>
   </div>
@@ -405,7 +766,8 @@
       <p id="result-desc"></p>
       <div class="modal-actions">
         <button id="btn-retry-boss" class="q-btn">보스전 다시 도전</button>
-        <button id="btn-retry-wave" class="q-btn primary">처음부터 다시 출발</button>
+        <button id="btn-retry-wave" class="q-btn">밤 웨이브 다시 도전</button>
+        <button id="btn-next-day" class="q-btn primary">다음 낮 정차로 이동</button>
       </div>
     </div>
   </div>

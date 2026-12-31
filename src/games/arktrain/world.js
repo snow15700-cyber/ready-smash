@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-function makeGlowSprite(tex, color, scale) {
+function makeGlowSprite(tex, color, scale, opacity = 0.85) {
   const mat = new THREE.SpriteMaterial({
     map: tex,
     color,
     transparent: true,
-    opacity: 0.85,
+    opacity,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -14,10 +14,37 @@ function makeGlowSprite(tex, color, scale) {
   return sp;
 }
 
+// 아늑한 실내 객차 영역 상수 (왼쪽 앞 갑판)
+const CABIN_BOUNDS = {
+  minX: -3.05,
+  maxX: 0.35,
+  minZ: -4.85,
+  maxZ: 0.55,
+  doorX: 0.35,
+  doorZ: -1.0,
+};
+
 export function createWorld(scene, tex) {
-  // === 1. 하늘 · 안개 · 가성비 조명 (노트북 최적화: 실시간 빛 2개만) ===
-  scene.background = new THREE.Color(0x0b1522);
-  scene.fog = new THREE.FogExp2(0x112134, 0.0145);
+  // === 1. 하늘 · 안개 · 가성비 조명 (노트북 최적화: 실시간 빛 3개 유지) ===
+  const nightBg = new THREE.Color(0x0b1522);
+  const dayBg = new THREE.Color(0x8bb6d9);
+  const nightFog = new THREE.Color(0x112134);
+  const nightCabinFog = new THREE.Color(0x281c14);
+  const dayFog = new THREE.Color(0xb8d3e6);
+  const dayCabinFog = new THREE.Color(0xd2c4b0);
+
+  const nightHemiSky = new THREE.Color(0x6b92bf);
+  const nightHemiGnd = new THREE.Color(0x182536);
+  const cabinHemiSky = new THREE.Color(0xffd29e);
+  const cabinHemiGnd = new THREE.Color(0x473020);
+  const dayHemiSky = new THREE.Color(0xffe9c7);
+  const dayHemiGnd = new THREE.Color(0x6b8299);
+
+  const nightDirColor = new THREE.Color(0xa8ccf2);
+  const dayDirColor = new THREE.Color(0xffe0ad);
+
+  scene.background = nightBg.clone();
+  scene.fog = new THREE.FogExp2(nightFog.getHex(), 0.0145);
 
   const hemi = new THREE.HemisphereLight(0x6b92bf, 0x182536, 0.85);
   scene.add(hemi);
@@ -28,7 +55,7 @@ export function createWorld(scene, tex) {
   moonLight.shadow.mapSize.set(1024, 1024);
   moonLight.shadow.camera.near = 5;
   moonLight.shadow.camera.far = 75;
-  const sc = 24;
+  const sc = 26;
   moonLight.shadow.camera.left = -sc;
   moonLight.shadow.camera.right = sc;
   moonLight.shadow.camera.top = sc;
@@ -38,10 +65,10 @@ export function createWorld(scene, tex) {
 
   // 따뜻한 실내 난로/전구 포인트 라이트 (실내 전용 1개)
   const cabinLight = new THREE.PointLight(0xff9c42, 3.8, 12, 1.5);
-  cabinLight.position.set(-1.3, 2.6, -2.0);
+  cabinLight.position.set(-1.15, 2.55, -2.3);
   scene.add(cabinLight);
 
-  // 초승달 + 은은한 달무리
+  // 초승달 + 은은한 달무리 (밤 전용)
   const moonGroup = new THREE.Group();
   moonGroup.position.set(-28, 34, -68);
   const moonDisc = new THREE.Mesh(
@@ -55,6 +82,17 @@ export function createWorld(scene, tex) {
   moonCut.position.set(1.15, 0.55, 0.05);
   moonGroup.add(moonDisc, moonCut, makeGlowSprite(tex.glow, 0x7cb5f0, 22));
   scene.add(moonGroup);
+
+  // 겨울 아침 태양 (낮 전용)
+  const sunGroup = new THREE.Group();
+  sunGroup.position.set(28, 36, -64);
+  const sunDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(3.8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff3d4, fog: false })
+  );
+  sunGroup.add(sunDisc, makeGlowSprite(tex.glow, 0xffd58a, 30, 0.72));
+  sunGroup.visible = false;
+  scene.add(sunGroup);
 
   // === 2. 설원 지면 + 선로 (주행 시 스크롤) ===
   const snowMat = new THREE.MeshStandardMaterial({
@@ -139,7 +177,30 @@ export function createWorld(scene, tex) {
   const woodMat = new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 0.82, metalness: 0.08 });
   const ironMat = new THREE.MeshStandardMaterial({ map: tex.rustMetal, roughness: 0.62, metalness: 0.48 });
   const darkIronMat = new THREE.MeshStandardMaterial({ map: tex.rustMetal, color: 0x5c6873, roughness: 0.55, metalness: 0.65 });
-  const warmWoodMat = new THREE.MeshStandardMaterial({ map: tex.wood, color: 0x9c7450, roughness: 0.8 });
+  const warmWoodMat = new THREE.MeshStandardMaterial({
+    map: tex.wood,
+    color: 0xb08256,
+    emissive: 0x261408,
+    emissiveIntensity: 0.25,
+    roughness: 0.78,
+  });
+  const trimWoodMat = new THREE.MeshStandardMaterial({
+    map: tex.wood,
+    color: 0x6e4a2e,
+    roughness: 0.85,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xd9a84e,
+    metalness: 0.7,
+    roughness: 0.3,
+  });
+  const windowGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xffd28a,
+    emissive: 0xff9f38,
+    emissiveIntensity: 1.15,
+    roughness: 0.2,
+    metalness: 0.1,
+  });
 
   // 3-1. 기관차 (앞쪽 z = -14.2 .. -5.6)
   const loco = new THREE.Group();
@@ -176,17 +237,15 @@ export function createWorld(scene, tex) {
   headlamp.position.set(0, 3.1, -13.7);
   loco.add(headlamp);
 
-  const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(4.6, 20, 16, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x99dcff,
-      transparent: true,
-      opacity: 0.14,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0x99dcff,
+    transparent: true,
+    opacity: 0.14,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(4.6, 20, 16, 1, true), beamMat);
   beam.rotation.x = -Math.PI / 2 + 0.1;
   beam.position.set(0, 2.2, -23.6);
   loco.add(beam);
@@ -221,76 +280,314 @@ export function createWorld(scene, tex) {
   deck.castShadow = true;
   trainGroup.add(deck);
 
-  // 하부 철제 섀시 + 바퀴
+  // 하부 철제 섀시
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 11.8), darkIronMat);
   chassis.position.set(0, 0.25, 0.5);
   trainGroup.add(chassis);
 
-  // 3-3. 안쪽 아늑한 오픈 생활실 (1-B 참고 그림: 왼쪽 앞 난로·이층침대·작업대·전구줄)
-  const cabin = new THREE.Group();
-  // 뒤쪽 벽 + 왼쪽 낮은 벽 (천장·오른쪽은 트여 3인칭 시야 방해 ZERO)
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.3, 0.18), warmWoodMat);
-  backWall.position.set(-1.6, 2.15, -4.7);
-  backWall.receiveShadow = true;
-  cabin.add(backWall);
+  // === 3-3. 아늑한 실내 객차 ('집' 칸: 문·창문·지붕 자동 투명) ===
+  const cabinGroup = new THREE.Group();
+  const windowGlows = [];
 
-  const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.1, 5.2), warmWoodMat);
-  sideWall.position.set(-3.05, 2.05, -2.2);
-  sideWall.receiveShadow = true;
-  cabin.add(sideWall);
+  // 따뜻한 실내 원목 마루 + 기본 난로 앞 러그
+  const cabinFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(3.38, 0.04, 5.38),
+    new THREE.MeshStandardMaterial({
+      map: tex.wood,
+      color: 0xc29162,
+      emissive: 0x2a1508,
+      emissiveIntensity: 0.22,
+      roughness: 0.72,
+    })
+  );
+  cabinFloor.position.set(-1.35, 1.01, -2.15);
+  cabinFloor.receiveShadow = true;
+  cabinGroup.add(cabinFloor);
+
+  // 기본 아늑한 난로 앞 직조 매트
+  const hearthRug = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.025, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x8f3a2e, roughness: 0.95 })
+  );
+  hearthRug.position.set(-0.85, 1.03, -3.25);
+  hearthRug.receiveShadow = true;
+  const hearthRugTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.55, 0.028, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0xc98b44, roughness: 0.92 })
+  );
+  hearthRugTrim.position.set(-0.85, 1.032, -3.25);
+  cabinGroup.add(hearthRug, hearthRugTrim);
+
+  // 창문 생성 헬퍼 (격자 창틀 + 따뜻한 발광 유리 + 은은한 빛 번짐)
+  function makePanedWindow(w, h, axis = 'z') {
+    const g = new THREE.Group();
+    const glass = new THREE.Mesh(
+      axis === 'z' ? new THREE.BoxGeometry(w, h, 0.06) : new THREE.BoxGeometry(0.06, h, w),
+      windowGlassMat
+    );
+    g.add(glass);
+
+    // 외곽 프레임 & 십자 창살
+    const frameThick = 0.07;
+    const frameDepth = 0.22;
+    const addBar = (bx, by, bz, sx, sy, sz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), trimWoodMat);
+      m.position.set(bx, by, bz);
+      g.add(m);
+    };
+    if (axis === 'z') {
+      addBar(0, h / 2, 0, w + frameThick, frameThick, frameDepth);
+      addBar(0, -h / 2, 0, w + frameThick, frameThick, frameDepth);
+      addBar(-w / 2, 0, 0, frameThick, h, frameDepth);
+      addBar(w / 2, 0, 0, frameThick, h, frameDepth);
+      // 십자 창살
+      addBar(0, 0, 0, w, 0.045, 0.12);
+      addBar(0, 0, 0, 0.045, h, 0.12);
+    } else {
+      addBar(0, h / 2, 0, frameDepth, frameThick, w + frameThick);
+      addBar(0, -h / 2, 0, frameDepth, frameThick, w + frameThick);
+      addBar(0, 0, -w / 2, frameDepth, h, frameThick);
+      addBar(0, 0, w / 2, frameDepth, h, frameThick);
+      addBar(0, 0, 0, 0.12, 0.045, w);
+      addBar(0, 0, 0, 0.12, h, 0.045);
+    }
+
+    const gl = makeGlowSprite(tex.glow, 0xffa84c, Math.max(w, h) * 1.65, 0.52);
+    if (axis === 'z') gl.position.set(0, 0, 0.22);
+    else gl.position.set(0.22, 0, 0);
+    g.add(gl);
+    windowGlows.push(gl);
+    return g;
+  }
+
+  // 벽체 구성 (높이 2.45m: y = 1.0 .. 3.45)
+  const wallH = 2.45;
+  const wallY = 1.0 + wallH / 2;
+
+  // 1) 앞쪽 벽 (z = -4.85, x = -3.05 .. 0.35)
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(3.48, wallH, 0.16), warmWoodMat);
+  frontWall.position.set(-1.35, wallY, -4.85);
+  frontWall.castShadow = true;
+  frontWall.receiveShadow = true;
+  cabinGroup.add(frontWall);
+
+  // 2) 왼쪽 벽 (x = -3.05, z = -4.85 .. 0.55) + 바깥쪽 창문 2개
+  const leftWallLower = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 5.48), warmWoodMat);
+  leftWallLower.position.set(-3.05, 1.45, -2.15);
+  leftWallLower.receiveShadow = true;
+  const leftWallUpper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 5.48), warmWoodMat);
+  leftWallUpper.position.set(-3.05, 3.125, -2.15);
+  const leftPillar1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 1.15), warmWoodMat);
+  leftPillar1.position.set(-3.05, 2.35, -4.28);
+  const leftPillar2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 1.0), warmWoodMat);
+  leftPillar2.position.set(-3.05, 2.35, -2.0);
+  const leftPillar3 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.95), warmWoodMat);
+  leftPillar3.position.set(-3.05, 2.35, 0.08);
+  cabinGroup.add(leftWallLower, leftWallUpper, leftPillar1, leftPillar2, leftPillar3);
+
+  const leftWin1 = makePanedWindow(1.2, 0.9, 'x');
+  leftWin1.position.set(-3.05, 2.35, -3.1);
+  const leftWin2 = makePanedWindow(1.2, 0.9, 'x');
+  leftWin2.position.set(-3.05, 2.35, -0.95);
+  cabinGroup.add(leftWin1, leftWin2);
+
+  // 3) 뒤쪽 벽 (z = 0.55, x = -3.05 .. 0.35) + 갑판을 바라보는 큰 격자 창문
+  const rearWallLower = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.9, 0.16), warmWoodMat);
+  rearWallLower.position.set(-1.35, 1.45, 0.55);
+  rearWallLower.receiveShadow = true;
+  const rearWallUpper = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.6, 0.16), warmWoodMat);
+  rearWallUpper.position.set(-1.35, 3.15, 0.55);
+  const rearWallL = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.95, 0.16), warmWoodMat);
+  rearWallL.position.set(-2.55, 2.375, 0.55);
+  const rearWallR = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.95, 0.16), warmWoodMat);
+  rearWallR.position.set(-0.15, 2.375, 0.55);
+  cabinGroup.add(rearWallLower, rearWallUpper, rearWallL, rearWallR);
+
+  const rearWin = makePanedWindow(1.48, 0.95, 'z');
+  rearWin.position.set(-1.35, 2.375, 0.55);
+  cabinGroup.add(rearWin);
+
+  // 4) 오른쪽 벽 (x = 0.35, 데크 통로 쪽): 앞쪽 창문 벽 + 경첩 출입문(z = -1.65..-0.35) + 뒤쪽 벽
+  const rightFrontLower = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 3.22), warmWoodMat);
+  rightFrontLower.position.set(0.35, 1.45, -3.25);
+  rightFrontLower.receiveShadow = true;
+  const rightFrontUpper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 3.22), warmWoodMat);
+  rightFrontUpper.position.set(0.35, 3.15, -3.25);
+  const rightFrontP1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.9), warmWoodMat);
+  rightFrontP1.position.set(0.35, 2.375, -4.4);
+  const rightFrontP2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.9), warmWoodMat);
+  rightFrontP2.position.set(0.35, 2.375, -2.1);
+  cabinGroup.add(rightFrontLower, rightFrontUpper, rightFrontP1, rightFrontP2);
+
+  const rightWin = makePanedWindow(1.42, 0.95, 'x');
+  rightWin.position.set(0.35, 2.375, -3.25);
+  cabinGroup.add(rightWin);
+
+  // 출입문 상단 인방 + 문틀 기둥
+  const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 1.38), trimWoodMat);
+  doorLintel.position.set(0.35, 3.29, -1.0);
+  const doorFrameA = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.09), trimWoodMat);
+  doorFrameA.position.set(0.35, 2.1, -1.66);
+  const doorFrameB = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.09), trimWoodMat);
+  doorFrameB.position.set(0.35, 2.1, -0.34);
+  const doorSill = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 1.34), trimWoodMat);
+  doorSill.position.set(0.35, 1.025, -1.0);
+  cabinGroup.add(doorLintel, doorFrameA, doorFrameB, doorSill);
+
+  // 오른쪽 뒤쪽 짧은 벽 (z = -0.35 .. 0.55) + 현관 따뜻한 벽등
+  const rightRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, wallH, 0.94), warmWoodMat);
+  rightRearWall.position.set(0.35, wallY, 0.1);
+  rightRearWall.castShadow = true;
+  rightRearWall.receiveShadow = true;
+  cabinGroup.add(rightRearWall);
+
+  const porchLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffdf99 })
+  );
+  porchLamp.position.set(0.52, 2.65, 0.05);
+  const porchCap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.12, 8), darkIronMat);
+  porchCap.position.set(0.52, 2.75, 0.05);
+  const porchGlow = makeGlowSprite(tex.glow, 0xffae4a, 2.1, 0.72);
+  porchGlow.position.copy(porchLamp.position);
+  cabinGroup.add(porchLamp, porchCap, porchGlow);
+  windowGlows.push(porchGlow);
+
+  // 경첩 출입문 (피벗: z = -1.63, 바깥/데크 쪽으로 부드럽게 열림)
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(0.35, 1.04, -1.63);
+  const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.08, 1.24), trimWoodMat);
+  doorPanel.position.set(0, 1.04, 0.62);
+  doorPanel.castShadow = true;
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.64), windowGlassMat);
+  doorGlass.position.set(0, 1.48, 0.62);
+  const doorKnobOut = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), brassMat);
+  doorKnobOut.position.set(0.09, 0.98, 1.08);
+  const doorKnobIn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), brassMat);
+  doorKnobIn.position.set(-0.09, 0.98, 1.08);
+  doorPivot.add(doorPanel, doorGlass, doorKnobOut, doorKnobIn);
+  cabinGroup.add(doorPivot);
 
   // 주철 난로 + 따뜻한 주황 불꽃
   const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.95, 10), darkIronMat);
-  stove.position.set(-1.0, 1.48, -4.1);
+  stove.position.set(-1.0, 1.48, -4.25);
   stove.castShadow = true;
+  const stoveTop = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 10), darkIronMat);
+  stoveTop.position.set(-1.0, 1.98, -4.25);
   const stoveFire = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.26, 0.1),
+    new THREE.BoxGeometry(0.34, 0.28, 0.1),
     new THREE.MeshBasicMaterial({ color: 0xff9b38 })
   );
-  stoveFire.position.set(-1.0, 1.45, -3.72);
-  const stoveGlow = makeGlowSprite(tex.glow, 0xff8c2b, 2.6);
-  stoveGlow.position.set(-1.0, 1.55, -3.6);
-  cabin.add(stove, stoveFire, stoveGlow);
+  stoveFire.position.set(-1.0, 1.46, -3.86);
+  const stoveGlow = makeGlowSprite(tex.glow, 0xff8c2b, 2.9, 0.85);
+  stoveGlow.position.set(-1.0, 1.56, -3.72);
+  cabinGroup.add(stove, stoveTop, stoveFire, stoveGlow);
 
-  // 이층 침대
+  // 이층 침대 (아늑한 베개 + 이불)
   const bedMat = new THREE.MeshStandardMaterial({ color: 0x735b43, roughness: 0.88 });
-  const blanketMat = new THREE.MeshStandardMaterial({ color: 0x4b6358, roughness: 0.9 });
+  const blanketMat = new THREE.MeshStandardMaterial({ color: 0x4b6b5c, roughness: 0.9 });
+  const pillowMat = new THREE.MeshStandardMaterial({ color: 0xeee0c9, roughness: 0.92 });
   for (const by of [1.45, 2.25]) {
-    const bunk = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 2.0), bedMat);
-    bunk.position.set(-2.4, by, -3.4);
-    const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 1.4), blanketMat);
-    blanket.position.set(-2.4, by + 0.1, -3.2);
-    cabin.add(bunk, blanket);
+    const bunk = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.14, 2.0), bedMat);
+    bunk.position.set(-2.42, by, -3.55);
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 1.38), blanketMat);
+    blanket.position.set(-2.42, by + 0.1, -3.32);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.13, 0.36), pillowMat);
+    pillow.position.set(-2.42, by + 0.12, -4.25);
+    cabinGroup.add(bunk, blanket, pillow);
+  }
+  // 침대 기둥
+  for (const [px, pz] of [[-2.9, -4.5], [-1.94, -4.5], [-2.9, -2.58], [-1.94, -2.58]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.08), trimWoodMat);
+    post.position.set(px, 1.92, pz);
+    cabinGroup.add(post);
   }
 
   // 무기 강화 작업대 + 황동 스탠드
   const bench = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.78, 1.7), warmWoodMat);
-  bench.position.set(-2.45, 1.39, -1.1);
+  bench.position.set(-2.48, 1.39, -1.1);
   bench.castShadow = true;
+  const lampStand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.12, 0.42, 8), brassMat);
+  lampStand.position.set(-2.35, 1.98, -1.1);
   const lampBulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.11, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xffe09a })
   );
-  lampBulb.position.set(-2.3, 2.15, -1.1);
-  const lampGlow = makeGlowSprite(tex.glow, 0xffc366, 1.7);
+  lampBulb.position.set(-2.32, 2.22, -1.1);
+  const lampGlow = makeGlowSprite(tex.glow, 0xffc366, 1.9, 0.78);
   lampGlow.position.copy(lampBulb.position);
-  cabin.add(bench, lampBulb, lampGlow);
+  cabinGroup.add(bench, lampStand, lampBulb, lampGlow);
 
-  // 지붕 프레임 + 따뜻한 알전구 줄 (1-B 핵심 포인트!)
-  const beamBar = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 0.12), darkIronMat);
-  beamBar.position.set(-1.6, 3.25, -4.6);
-  cabin.add(beamBar);
+  // 따뜻한 알전구 줄 (실내 천장 들보 아래)
+  const beamBar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.1), darkIronMat);
+  beamBar.position.set(-1.35, 3.28, -4.65);
+  cabinGroup.add(beamBar);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe399 });
   for (let i = 0; i < 6; i++) {
-    const bx = -2.85 + i * 0.5;
-    const by = 3.12 - Math.sin((i / 5) * Math.PI) * 0.22;
+    const bx = -2.75 + i * 0.56;
+    const by = 3.15 - Math.sin((i / 5) * Math.PI) * 0.2;
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 6), bulbMat);
-    b.position.set(bx, by, -4.45);
-    const bg = makeGlowSprite(tex.glow, 0xffb854, 0.95);
+    b.position.set(bx, by, -4.52);
+    const bg = makeGlowSprite(tex.glow, 0xffb854, 1.0, 0.7);
     bg.position.copy(b.position);
-    cabin.add(b, bg);
+    cabinGroup.add(b, bg);
   }
-  trainGroup.add(cabin);
+
+  // === 지붕 그룹 (플레이어가 실내 또는 문 근처일 때 부드럽게 투명해짐!) ===
+  const roofGroup = new THREE.Group();
+  const roofWoodMat = new THREE.MeshStandardMaterial({
+    map: tex.wood,
+    color: 0x4f3624,
+    roughness: 0.86,
+    transparent: true,
+    opacity: 1,
+  });
+  const roofSnowMat = new THREE.MeshStandardMaterial({
+    map: tex.snow,
+    color: 0xcbe0f2,
+    roughness: 0.82,
+    transparent: true,
+    opacity: 1,
+  });
+  const roofPipeMat = new THREE.MeshStandardMaterial({
+    map: tex.rustMetal,
+    color: 0x5c6873,
+    roughness: 0.55,
+    metalness: 0.65,
+    transparent: true,
+    opacity: 1,
+  });
+  const roofMats = [roofWoodMat, roofSnowMat, roofPipeMat];
+
+  // 양쪽 경사 지붕판 + 눈 덮개
+  const roofSlopeL = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 5.76), roofWoodMat);
+  roofSlopeL.position.set(-2.28, 3.68, -2.15);
+  roofSlopeL.rotation.z = 0.24;
+  roofSlopeL.castShadow = true;
+  const roofSlopeR = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 5.76), roofWoodMat);
+  roofSlopeR.position.set(-0.42, 3.68, -2.15);
+  roofSlopeR.rotation.z = -0.24;
+  roofSlopeR.castShadow = true;
+
+  const roofSnowL = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 5.66), roofSnowMat);
+  roofSnowL.position.set(-2.3, 3.78, -2.15);
+  roofSnowL.rotation.z = 0.24;
+  const roofSnowR = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 5.66), roofSnowMat);
+  roofSnowR.position.set(-0.4, 3.78, -2.15);
+  roofSnowR.rotation.z = -0.24;
+
+  const roofRidge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 5.82), roofWoodMat);
+  roofRidge.position.set(-1.35, 3.92, -2.15);
+
+  // 난로 연통 (지붕 관통)
+  const stovePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.35, 8), roofPipeMat);
+  stovePipe.position.set(-1.0, 3.25, -4.25);
+  const stovePipeCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 8), roofPipeMat);
+  stovePipeCap.position.set(-1.0, 4.46, -4.25);
+
+  roofGroup.add(roofSlopeL, roofSlopeR, roofSnowL, roofSnowR, roofRidge, stovePipe, stovePipeCap);
+  cabinGroup.add(roofGroup);
+  trainGroup.add(cabinGroup);
 
   // 3-4. 바깥쪽 방어 시설: 수리 가능한 바리케이드 4구역 + 전기 코일 등불 4개
   const barricades = [];
@@ -327,7 +624,7 @@ export function createWorld(scene, tex) {
     });
   }
 
-  // 뒤쪽 난간
+  // 뒤쪽 난간 (2번 객차 확장 시 자동으로 열림)
   const rearRail = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.95, 0.22), ironMat);
   rearRail.position.set(0, 1.48, 6.5);
   trainGroup.add(rearRail);
@@ -368,10 +665,60 @@ export function createWorld(scene, tex) {
   turretBase.add(tStand, turretHead);
   trainGroup.add(turretBase);
 
-  // === 4. 얼음 호수 폐역 보스전 광장 (보스전 정차 시 펼쳐짐) ===
+  // === 3-6. 2번 확장 객차 (Stage 2: setCarCount(2)로 연결) ===
+  const car2Group = new THREE.Group();
+  car2Group.visible = false;
+
+  // 연결 통로 브리지 (z = 6.5 .. 7.5)
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.3), ironMat);
+  bridge.position.set(0, 0.96, 7.0);
+  bridge.receiveShadow = true;
+  car2Group.add(bridge);
+
+  // 2번 객차 데크 & 섀시 (z = 7.5 .. 19.5)
+  const deck2 = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.85, 12.0), woodMat);
+  deck2.position.set(0, 0.58, 13.5);
+  deck2.receiveShadow = true;
+  deck2.castShadow = true;
+  const chassis2 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 11.6), darkIronMat);
+  chassis2.position.set(0, 0.25, 13.5);
+  car2Group.add(deck2, chassis2);
+
+  // 2번 객차 좌우 난간 + 뒤쪽 난간
+  for (const sx of [-3.15, 3.15]) {
+    const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 11.6), ironMat);
+    sideR.position.set(sx, 1.48, 13.5);
+    sideR.castShadow = true;
+    car2Group.add(sideR);
+  }
+  const rearRail2 = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.95, 0.22), ironMat);
+  rearRail2.position.set(0, 1.48, 19.45);
+  car2Group.add(rearRail2);
+
+  // 2번 객차 모서리 등불 코일 + 보급 상자 데코
+  for (const [cx, cz] of [[-3.12, 19.2], [3.12, 19.2]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.5, 8), darkIronMat);
+    post.position.set(cx, 1.75, cz);
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 8), coilMat);
+    coil.position.set(cx, 2.38, cz);
+    const gl = makeGlowSprite(tex.glow, 0xff9a2e, 2.1);
+    gl.position.set(cx, 2.4, cz);
+    car2Group.add(post, coil, gl);
+    coilGlows.push(gl);
+  }
+  const crate1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), warmWoodMat);
+  crate1.position.set(-2.1, 1.43, 17.8);
+  crate1.castShadow = true;
+  const crate2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.95), warmWoodMat);
+  crate2.position.set(-1.95, 2.21, 17.85);
+  crate2.rotation.y = 0.28;
+  car2Group.add(crate1, crate2);
+
+  trainGroup.add(car2Group);
+
+  // === 4. 얼음 호수 폐역 보스전/정차 광장 ===
   const stationGroup = new THREE.Group();
   stationGroup.visible = false;
-  // 넓은 얼음/석재 광장 원판 (기차 오른쪽~앞쪽)
   const plazaFloor = new THREE.Mesh(
     new THREE.CylinderGeometry(17.5, 18.2, 0.18, 28),
     new THREE.MeshStandardMaterial({ map: tex.snow, color: 0x9bb7d1, roughness: 0.72, metalness: 0.12 })
@@ -387,7 +734,7 @@ export function createWorld(scene, tex) {
   ramp.receiveShadow = true;
   stationGroup.add(ramp);
 
-  // 폐역 가로등 기둥 4개 (광장 둘레 불빛)
+  // 폐역 가로등 기둥 4개
   const lampCoords = [[6, -12], [22, -10], [22, 11], [6, 13]];
   for (const [lx, lz] of lampCoords) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 4.4, 8), darkIronMat);
@@ -408,25 +755,78 @@ export function createWorld(scene, tex) {
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snowPoints = new THREE.Points(
-    snowGeo,
-    new THREE.PointsMaterial({ color: 0xdcf0ff, size: 0.16, transparent: true, opacity: 0.72, depthWrite: false })
-  );
+  const snowMatPoints = new THREE.PointsMaterial({
+    color: 0xdcf0ff,
+    size: 0.16,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  const snowPoints = new THREE.Points(snowGeo, snowMatPoints);
   scene.add(snowPoints);
 
-  // === 상태 및 업데이트 ===
+  // === 상태 및 헬퍼 ===
   const state = {
     speed: 14,
     targetSpeed: 14,
     bossMode: false,
+    isDay: false,
+    carCount: 1,
+    insideCabin: false,
+    doorOpen: false,
+    roofOpacity: 1,
     time: 0,
     turretCooldown: 0,
   };
 
+  let insideBlend = 0;
+  let dayBlend = 0;
+  let doorAngle = 0;
+
+  function isInsideCabin(x, z) {
+    return (
+      x >= CABIN_BOUNDS.minX &&
+      x <= CABIN_BOUNDS.maxX &&
+      z >= CABIN_BOUNDS.minZ &&
+      z <= CABIN_BOUNDS.maxZ
+    );
+  }
+
+  function isNearDoorway(x, z) {
+    const dx = x - CABIN_BOUNDS.doorX;
+    const dz = z - CABIN_BOUNDS.doorZ;
+    return dx * dx + dz * dz < 2.35 * 2.35;
+  }
+
+  function setDayMode(isDay) {
+    state.isDay = !!isDay;
+    if (state.isDay) {
+      state.targetSpeed = 0;
+      stationGroup.visible = true;
+    } else {
+      state.targetSpeed = state.bossMode ? 0 : 14;
+      stationGroup.visible = state.bossMode;
+    }
+    moonGroup.visible = !state.isDay;
+    sunGroup.visible = state.isDay;
+  }
+
   function setBossMode(on) {
-    state.bossMode = on;
-    state.targetSpeed = on ? 0 : 14;
-    stationGroup.visible = on;
+    state.bossMode = !!on;
+    if (on) {
+      state.targetSpeed = 0;
+      stationGroup.visible = true;
+    } else {
+      state.targetSpeed = state.isDay ? 0 : 14;
+      stationGroup.visible = state.isDay;
+    }
+  }
+
+  function setCarCount(n) {
+    const count = Math.max(1, Math.min(2, Math.floor(n || 1)));
+    state.carCount = count;
+    car2Group.visible = count >= 2;
+    rearRail.visible = count < 2;
   }
 
   function resetBarricades() {
@@ -439,18 +839,78 @@ export function createWorld(scene, tex) {
 
   // 플레이어 위치에 따른 바닥 높이 계산 (기차 데크 y=1.0 ↔ 경사로 ↔ 광장 y=0.15)
   function getGroundY(x, z) {
-    if (x >= -3.1 && x <= 3.1 && z >= -5.4 && z <= 6.4) return 1.0;
-    if (state.bossMode && x > 3.1 && x <= 6.0 && z >= -1.6 && z <= 2.6) {
+    const maxZ = state.carCount >= 2 ? 19.3 : 6.4;
+    if (x >= -3.1 && x <= 3.1 && z >= -5.4 && z <= maxZ) return 1.0;
+    if ((state.bossMode || state.isDay) && x > 3.1 && x <= 6.0 && z >= -1.6 && z <= 2.6) {
       const t = (x - 3.1) / 2.9;
       return 1.0 * (1 - t) + 0.15 * t;
     }
     return 0.15;
   }
 
-  function update(dt) {
+  const tmpColorA = new THREE.Color();
+  const tmpColorB = new THREE.Color();
+
+  function update(dt, playerPos = null) {
     state.time += dt;
     state.speed += (state.targetSpeed - state.speed) * Math.min(1, dt * 2.5);
     const moveZ = state.speed * dt;
+
+    // 낮/밤 부드러운 분위기 전환 (dayBlend: 0=밤, 1=낮)
+    const targetDay = state.isDay ? 1 : 0;
+    dayBlend += (targetDay - dayBlend) * Math.min(1, dt * 2.4);
+
+    // 실내 vs 바깥 감지 + 지붕 자동 투명 + 문 자동 개폐
+    const inCabin = playerPos ? isInsideCabin(playerPos.x, playerPos.z) : false;
+    const nearDoor = playerPos ? isNearDoorway(playerPos.x, playerPos.z) : false;
+    state.insideCabin = inCabin;
+    state.doorOpen = nearDoor;
+
+    const targetInside = inCabin ? 1 : 0;
+    insideBlend += (targetInside - insideBlend) * Math.min(1, dt * 4.5);
+
+    const targetRoofOp = inCabin || nearDoor ? 0.0 : 1.0;
+    state.roofOpacity += (targetRoofOp - state.roofOpacity) * Math.min(1, dt * 7.5);
+    const roofVis = state.roofOpacity > 0.03;
+    roofGroup.visible = roofVis;
+    if (roofVis) {
+      for (const m of roofMats) m.opacity = state.roofOpacity;
+    }
+
+    // 경첩 문 부드럽게 열림/닫힘
+    const targetDoorAngle = nearDoor ? -1.42 : 0;
+    doorAngle += (targetDoorAngle - doorAngle) * Math.min(1, dt * 8.0);
+    doorPivot.rotation.y = doorAngle;
+
+    // 하늘 · 안개 · 조명 대비 (실내 아늑한 주황 온기 vs 바깥 차가운 설원)
+    scene.background.lerpColors(nightBg, dayBg, dayBlend);
+    tmpColorA.lerpColors(nightFog, nightCabinFog, insideBlend * 0.72);
+    tmpColorB.lerpColors(dayFog, dayCabinFog, insideBlend * 0.55);
+    scene.fog.color.lerpColors(tmpColorA, tmpColorB, dayBlend);
+    const baseFogDensity = THREE.MathUtils.lerp(0.0145, 0.0082, dayBlend);
+    scene.fog.density = baseFogDensity * THREE.MathUtils.lerp(1.0, 0.68, insideBlend);
+
+    tmpColorA.lerpColors(nightHemiSky, dayHemiSky, dayBlend);
+    hemi.color.lerpColors(tmpColorA, cabinHemiSky, insideBlend * 0.55);
+    tmpColorB.lerpColors(nightHemiGnd, dayHemiGnd, dayBlend);
+    hemi.groundColor.lerpColors(tmpColorB, cabinHemiGnd, insideBlend * 0.55);
+    hemi.intensity = THREE.MathUtils.lerp(0.85, 1.18, dayBlend) + insideBlend * 0.12;
+
+    moonLight.color.lerpColors(nightDirColor, dayDirColor, dayBlend);
+    moonLight.intensity = THREE.MathUtils.lerp(1.35, 1.68, dayBlend);
+    moonLight.position.set(
+      THREE.MathUtils.lerp(-18, 22, dayBlend),
+      THREE.MathUtils.lerp(28, 34, dayBlend),
+      THREE.MathUtils.lerp(-10, -16, dayBlend)
+    );
+
+    // 전조등은 밤에만 강하게
+    beamMat.opacity = THREE.MathUtils.lerp(0.14, 0.02, dayBlend);
+    headGlow.material.opacity = THREE.MathUtils.lerp(0.85, 0.2, dayBlend);
+    windowGlassMat.emissiveIntensity = THREE.MathUtils.lerp(1.25, 0.55, dayBlend) + insideBlend * 0.18;
+    for (const wg of windowGlows) {
+      wg.material.opacity = THREE.MathUtils.lerp(0.58, 0.18, dayBlend);
+    }
 
     // 설원 텍스처 + 침목 + 나무 스크롤
     if (state.speed > 0.05) {
@@ -480,22 +940,31 @@ export function createWorld(scene, tex) {
       );
       const s = 0.65 + a * 2.3;
       p.scale.setScalar(s);
-      p.material.opacity = (1 - a) * 0.34;
+      p.material.opacity = (1 - a) * (state.isDay ? 0.22 : 0.34);
     }
 
-    // 난로 불빛·전기 코일 은은한 일렁임
-    cabinLight.intensity = 3.5 + Math.sin(state.time * 9.5) * 0.35;
+    // 난로 불빛·전기 코일 은은한 일렁임 (실내에 들어오면 더 포근하게)
+    const hearthBase = THREE.MathUtils.lerp(3.4, 4.7, insideBlend);
+    cabinLight.intensity = hearthBase + Math.sin(state.time * 9.5) * 0.38;
+    const stovePulse = 2.7 + Math.sin(state.time * 11) * 0.25 + insideBlend * 0.35;
+    stoveGlow.scale.set(stovePulse, stovePulse, 1);
+
     for (let i = 0; i < coilGlows.length; i++) {
-      const s = 2.0 + Math.sin(state.time * 5 + i) * 0.18;
+      const s = THREE.MathUtils.lerp(2.0, 1.35, dayBlend) + Math.sin(state.time * 5 + i) * 0.16;
       coilGlows[i].scale.set(s, s, 1);
     }
 
-    // 눈보라 입자
+    // 눈보라 입자 (밤 = 거센 눈보라 / 낮 = 잔잔한 겨울 눈송이)
+    const windX = THREE.MathUtils.lerp(1.6, 0.28, dayBlend);
+    const fallY = THREE.MathUtils.lerp(3.2, 1.15, dayBlend);
+    const driftZ = THREE.MathUtils.lerp(2.5, 0.4, dayBlend) + state.speed * 0.65;
+    snowMatPoints.opacity = THREE.MathUtils.lerp(0.74, 0.42, dayBlend) * THREE.MathUtils.lerp(1.0, 0.45, insideBlend);
+
     const arr = snowGeo.attributes.position.array;
     for (let i = 0; i < snowCount; i++) {
-      arr[i * 3] -= dt * 1.4;
-      arr[i * 3 + 1] -= dt * 3.1;
-      arr[i * 3 + 2] += dt * (2.5 + state.speed * 0.65);
+      arr[i * 3] -= dt * windX;
+      arr[i * 3 + 1] -= dt * fallY;
+      arr[i * 3 + 2] += dt * driftZ;
       if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 19;
       if (arr[i * 3] < -23) arr[i * 3] = 23;
       if (arr[i * 3 + 2] > 24) arr[i * 3 + 2] = -24;
@@ -512,10 +981,15 @@ export function createWorld(scene, tex) {
 
   return {
     trainGroup,
+    cabinGroup,
+    cabinBounds: CABIN_BOUNDS,
     barricades,
     turretHead,
     turretWorldPos: new THREE.Vector3(2.85, 2.4, -4.4),
     state,
+    isInsideCabin,
+    setDayMode,
+    setCarCount,
     setBossMode,
     resetBarricades,
     getGroundY,

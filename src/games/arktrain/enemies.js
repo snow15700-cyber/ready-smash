@@ -10,6 +10,13 @@ export function createCombatWorld(scene, tex, world) {
   const zCoatMat = new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.92 });
   const zEyeMat = new THREE.MeshBasicMaterial({ color: 0xbaf6ff });
   const zBruteMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.78, metalness: 0.25 });
+  const zFrozenMat = new THREE.MeshStandardMaterial({
+    color: 0x7be6ff,
+    emissive: 0x267ea8,
+    emissiveIntensity: 0.48,
+    roughness: 0.22,
+    metalness: 0.18,
+  });
 
   // === 경량 VFX 도우미 ===
   function spawnTracer(from, to, color = 0xffcf70, dur = 0.09) {
@@ -54,6 +61,22 @@ export function createCombatWorld(scene, tex, world) {
     }
   }
 
+  function setZombieFrozenVisual(z, frozen) {
+    if (z.isFrozenVisual === frozen) return;
+    z.isFrozenVisual = frozen;
+    if (frozen) {
+      z.parts.torso.material = zFrozenMat;
+      z.parts.head.material = zFrozenMat;
+      z.parts.armL.material = zFrozenMat;
+      z.parts.armR.material = zFrozenMat;
+    } else {
+      z.parts.torso.material = z.kind === 'brute' ? zBruteMat : zCoatMat;
+      z.parts.head.material = zSkinMat;
+      z.parts.armL.material = zSkinMat;
+      z.parts.armR.material = zSkinMat;
+    }
+  }
+
   // === 서리 좀비 생성 ===
   function spawnZombie(kind = 'normal') {
     const g = new THREE.Group();
@@ -90,6 +113,9 @@ export function createCombatWorld(scene, tex, world) {
     const barIdx = side < 0 ? (zPos < 0.5 ? 0 : 1) : (zPos < 0.5 ? 2 : 3);
     zombies.push({
       mesh: g,
+      parts: { torso, head, armL, armR },
+      isFrozenVisual: false,
+      freezeTimer: 0,
       kind,
       hp: isBrute ? 120 : isRunner ? 42 : 62,
       maxHp: isBrute ? 120 : isRunner ? 42 : 62,
@@ -173,6 +199,7 @@ export function createCombatWorld(scene, tex, world) {
     hp: 900,
     maxHp: 900,
     groggy: 0,
+    chillTimer: 0,
     state: 'chase', // chase | slam_wind | parry_wind | cone_wind | recover | groggy
     timer: 0,
     atkCd: 1.8,
@@ -187,9 +214,11 @@ export function createCombatWorld(scene, tex, world) {
     boss.active = true;
     boss.hp = boss.maxHp;
     boss.groggy = 0;
+    boss.chillTimer = 0;
     boss.state = 'chase';
     boss.timer = 0;
     boss.atkCd = 1.6;
+    bossArmorMat.emissive.setHex(0x000000);
     bossGroup.position.set(17.5, 0.15, 0.5);
     bossGroup.visible = true;
     warnDisc.material.opacity = 0;
@@ -201,6 +230,8 @@ export function createCombatWorld(scene, tex, world) {
     for (const z of zombies) scene.remove(z.mesh);
     zombies.length = 0;
     boss.active = false;
+    boss.chillTimer = 0;
+    bossArmorMat.emissive.setHex(0x000000);
     bossGroup.visible = false;
     warnDisc.material.opacity = 0;
     warnRing.material.opacity = 0;
@@ -231,6 +262,8 @@ export function createCombatWorld(scene, tex, world) {
     spawnSparks(bossGroup.position.clone().add(new THREE.Vector3(0, 2.0, 0)), isWeakpoint ? 0x70f3ff : 0xffb854, 5);
     if (boss.hp <= 0) {
       boss.active = false;
+      boss.chillTimer = 0;
+      bossArmorMat.emissive.setHex(0x000000);
       bossGroup.visible = false;
       warnDisc.material.opacity = 0;
       warnRing.material.opacity = 0;
@@ -245,13 +278,112 @@ export function createCombatWorld(scene, tex, world) {
     z.hp -= amount;
     z.hitFlash = 0.14;
     if (knockDir) z.knockVel.addScaledVector(knockDir, knockForce);
-    spawnSparks(z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xa8e8ff, 4);
+    spawnSparks(z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), z.freezeTimer > 0 ? 0x7be8ff : 0xa8e8ff, 4);
     if (z.hp <= 0) {
       scene.remove(z.mesh);
       const idx = zombies.indexOf(z);
       if (idx >= 0) zombies.splice(idx, 1);
       if (onKill) onKill(z);
       return true;
+    }
+    return false;
+  }
+
+  function freezeZombie(z, dur = 1.2) {
+    if (!z) return;
+    z.freezeTimer = Math.max(z.freezeTimer || 0, dur);
+    setZombieFrozenVisual(z, true);
+  }
+
+  // 이터널 블리자드(서리 산탄총 필살기): 전방 부채꼴 빙결 + 보스 한기 둔화
+  function freezeInCone(origin, dir, range = 16, angleCos = 0.25, dur = 4.5, dmg = 0, onKill = null, onEvent = null) {
+    const flatDir = dir.clone();
+    flatDir.y = 0;
+    if (flatDir.lengthSq() < 0.0001) flatDir.set(0, 0, -1);
+    else flatDir.normalize();
+
+    let hits = 0;
+    let kills = 0;
+    let hitBoss = false;
+
+    spawnRing(origin.clone().addScaledVector(flatDir, Math.min(range * 0.45, 5.5)), Math.min(range * 0.65, 9.5), 0x78ecff, 0.55);
+
+    for (let i = zombies.length - 1; i >= 0; i--) {
+      const z = zombies[i];
+      const toZ = z.mesh.position.clone().sub(origin);
+      toZ.y = 0;
+      const d = toZ.length();
+      if (d <= range && (d < 1.8 || flatDir.dot(toZ.clone().normalize()) >= angleCos)) {
+        freezeZombie(z, dur);
+        spawnSparks(z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x8ef2ff, 8);
+        hits++;
+        if (dmg > 0) {
+          const killed = damageZombie(z, dmg, toZ.clone().normalize(), 3.4, onKill);
+          if (killed) kills++;
+        }
+      }
+    }
+
+    if (boss.active) {
+      const toB = bossGroup.position.clone().sub(origin);
+      toB.y = 0;
+      const d = toB.length();
+      if (d <= range + 1.8 && (d < 2.6 || flatDir.dot(toB.clone().normalize()) >= angleCos - 0.1)) {
+        boss.chillTimer = Math.max(boss.chillTimer, dur * 0.7);
+        spawnSparks(bossGroup.position.clone().add(new THREE.Vector3(0, 2.0, 0)), 0x8ef2ff, 12);
+        hitBoss = true;
+        hits++;
+        if (dmg > 0) {
+          damageBoss(dmg, false, onEvent);
+        }
+      }
+    }
+
+    return { hits, kills, hitBoss };
+  }
+
+  // 하이눈 데드아이(황혼의 리볼버 필살기): 최대 maxCount개 약점/좀비 자동 조준 목록
+  function getTargetsForDeadeye(origin, maxCount = 6) {
+    const out = [];
+    if (boss.active && boss.hp > 0) {
+      const corePos = bCore.getWorldPosition(new THREE.Vector3());
+      if (corePos.distanceTo(origin) <= 58) {
+        out.push({
+          type: 'boss',
+          isWeakpoint: true,
+          pos: corePos,
+          target: boss,
+        });
+      }
+    }
+    const sorted = zombies
+      .map((z) => ({
+        z,
+        dist: z.mesh.position.distanceTo(origin),
+      }))
+      .filter((entry) => entry.dist <= 54)
+      .sort((a, b) => a.dist - b.dist);
+
+    for (const entry of sorted) {
+      if (out.length >= maxCount) break;
+      out.push({
+        type: 'zombie',
+        isWeakpoint: true,
+        pos: entry.z.mesh.position.clone().add(new THREE.Vector3(0, 1.38, 0)),
+        target: entry.z,
+      });
+    }
+    return out;
+  }
+
+  // 가족(꼬마·고양이)이 겁먹고 웅크릴 위협 상태인지 판별
+  function isDeckThreatened(worldRef = world) {
+    const bars = worldRef?.barricades || [];
+    for (const b of bars) {
+      if (b.hp < 40) return true;
+    }
+    for (const z of zombies) {
+      if (z.onDeck) return true;
     }
     return false;
   }
@@ -313,13 +445,27 @@ export function createCombatWorld(scene, tex, world) {
       const z = zombies[i];
       z.atkCd = Math.max(0, z.atkCd - dt);
       z.hitFlash = Math.max(0, z.hitFlash - dt);
-      z.wobble += dt * 9;
 
       // 넉백 감쇠
       if (z.knockVel.lengthSq() > 0.02) {
         z.mesh.position.addScaledVector(z.knockVel, dt);
         z.knockVel.multiplyScalar(Math.max(0, 1 - dt * 10));
       }
+
+      const gy = z.onDeck ? 1.0 : 0.1;
+      z.mesh.position.y += (gy - z.mesh.position.y) * Math.min(1, dt * 8);
+
+      // 빙결 상태: 푸른 얼음 재질 유지 + 이동/공격 정지
+      if (z.freezeTimer > 0) {
+        z.freezeTimer = Math.max(0, z.freezeTimer - dt);
+        setZombieFrozenVisual(z, z.freezeTimer > 0);
+        z.mesh.rotation.z = 0;
+        continue;
+      } else if (z.isFrozenVisual) {
+        setZombieFrozenVisual(z, false);
+      }
+
+      z.wobble += dt * 9;
 
       const bar = world.barricades[z.barIdx];
       let targetPos;
@@ -368,15 +514,17 @@ export function createCombatWorld(scene, tex, world) {
           if (res === 'hit' && onEvent) onEvent('player_hit');
         }
       }
-
-      const gy = z.onDeck ? 1.0 : 0.1;
-      z.mesh.position.y += (gy - z.mesh.position.y) * Math.min(1, dt * 8);
     }
 
-    // 4) 보스 AI ('서리 닻지기' — 장판 회피 + 황금 섬광 패링 그로기 + 부채꼴)
+    // 4) 보스 AI ('서리 닻지기' — 장판 회피 + 황금 섬광 패링 그로기 + 부채꼴 + 한기 둔화)
     if (boss.active) {
       boss.hitFlash = Math.max(0, boss.hitFlash - dt);
-      bCore.rotation.y += dt * 2.4;
+      if (boss.chillTimer > 0) {
+        boss.chillTimer = Math.max(0, boss.chillTimer - dt);
+        bossArmorMat.emissive.setHex(boss.chillTimer > 0 ? 0x1b5c7a : 0x000000);
+      }
+      const bDt = boss.chillTimer > 0 ? dt * 0.65 : dt;
+      bCore.rotation.y += bDt * 2.4;
 
       const toPlayer = player.root.position.clone().sub(bossGroup.position);
       toPlayer.y = 0;
@@ -395,11 +543,11 @@ export function createCombatWorld(scene, tex, world) {
         }
       } else if (boss.state === 'chase') {
         bossGroup.position.y = 0.15;
-        boss.atkCd -= dt;
+        boss.atkCd -= bDt;
         bossGroup.rotation.y = Math.atan2(dir.x, dir.z);
-        bArmPivot.rotation.x *= Math.max(0, 1 - dt * 8);
+        bArmPivot.rotation.x *= Math.max(0, 1 - bDt * 8);
         if (dist > 3.6) {
-          bossGroup.position.addScaledVector(dir, 3.9 * dt);
+          bossGroup.position.addScaledVector(dir, 3.9 * bDt);
         }
         if (boss.atkCd <= 0 && !player.state.dead) {
           // 패턴 순환: 붉은 장판 → 황금 패링 강공격 → 서리 부채꼴
@@ -441,7 +589,7 @@ export function createCombatWorld(scene, tex, world) {
           }
         }
       } else if (boss.state === 'slam_wind') {
-        boss.timer -= dt;
+        boss.timer -= bDt;
         const p = 1 - Math.max(0, boss.timer) / 1.25;
         bArmPivot.rotation.x = -1.65 * p;
         warnRing.scale.setScalar(boss.warnR);
@@ -465,7 +613,7 @@ export function createCombatWorld(scene, tex, world) {
           boss.timer = 0.95;
         }
       } else if (boss.state === 'parry_wind') {
-        boss.timer -= dt;
+        boss.timer -= bDt;
         const p = 1 - Math.max(0, boss.timer) / 0.95;
         bArmPivot.rotation.x = -1.8 * p;
         parryFlash.material.opacity = 0.55 + Math.sin(p * Math.PI) * 0.45;
@@ -496,7 +644,7 @@ export function createCombatWorld(scene, tex, world) {
           }
         }
       } else if (boss.state === 'cone_wind') {
-        boss.timer -= dt;
+        boss.timer -= bDt;
         const p = 1 - Math.max(0, boss.timer) / 1.1;
         bArmPivot.rotation.x = -1.1 * p;
         warnRing.scale.setScalar(boss.warnR);
@@ -519,7 +667,7 @@ export function createCombatWorld(scene, tex, world) {
           boss.timer = 0.85;
         }
       } else if (boss.state === 'recover') {
-        boss.timer -= dt;
+        boss.timer -= bDt;
         if (boss.timer <= 0) {
           boss.state = 'chase';
           boss.atkCd = 1.5;
@@ -538,6 +686,10 @@ export function createCombatWorld(scene, tex, world) {
     clearAll,
     damageZombie,
     damageBoss,
+    freezeZombie,
+    freezeInCone,
+    getTargetsForDeadeye,
+    isDeckThreatened,
     spawnTracer,
     spawnRing,
     spawnSparks,
