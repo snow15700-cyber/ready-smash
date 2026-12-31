@@ -4,7 +4,7 @@
 // - 🙋 포즈 고르기(12/14 사용자 요청, 대어잡이 📸 기념사진과 같게): 도열 동안 이긴 사람 화면에 내 4칸 단추(ui/victoryPick.js) →
 //   고르면 경기 채널로 { k: 'vpose', id } (선수·관전 거품 모두 받음). 포즈는 고른 뒤(빨라도 도열 2초 뒤)에 시작.
 //   PICK초 안에 안 고르면 이긴 사람 PC가 대신 '방 코드 + 점수 (+ 자리)' 랜덤을 골라 보냄 · 소식이 WAIT초까지 안 오면(나갔음) 받는 쪽도 같은 랜덤
-// - 진 사람·김제빵은 안 함(김제빵 꾸미기엔 감정표현이 없음). 건너뛰기 없음
+// - 진 사람·김제빵은 안 함(김제빵 꾸미기엔 감정표현이 없음). 앞에 🎬 오늘의 명장면이 있으면(ui/finale.js) 도열 없이 바로 포즈, 고르기는 명장면 동안
 // - 구도(사용자 12/4): 이긴 팀 탁구대 뒤쪽 시점 — 이긴 사람은 그 자리에서 뒤돌아서(카메라 쪽) 포즈,
 //   뒤로 탁구대, 그 너머 진 사람들이 작게. **모든 화면**(선수·관전 거품·관중석)이 같은 구도
 // - 17 SIUUUUUU는 카메라 뒤쪽에서 달려옴: 원래 자리보다 뒤(카메라 뒤)에서 탁구대 쪽으로 달려와 반 바퀴 착지 → 카메라를 봄
@@ -19,6 +19,7 @@ import { CHAR_Z } from './scene.js';
 import { holdPose } from './ui/stage.js';
 import { smoothstep as ease } from './util.js';
 
+const LINE_CUT = 0.4; // 🎬 명장면을 본 뒤(ui/finale.js): 이미 줄 서 있는 장면으로 바로 바뀜
 const LINE = 2; // ① 도열 (결과 띠 가운데) 가장 짧은 시간
 export const PICK = 4; // 🙋 이긴 사람이 포즈를 고를 수 있는 시간 (지나면 내 PC가 랜덤으로 골라 보냄)
 const WAIT = 6; // 남의 포즈 소식을 기다리는 가장 긴 시간 (그 뒤엔 같은 랜덤)
@@ -51,7 +52,8 @@ export function pickPose(look, seed) {
 // 경기 끝: 누가 무엇을 할지 정함 — game.vic
 // p.id: undefined = 아직 고르는 중 · null = 포즈 없음(4칸이 비었음) · 동작 키. p.at = 포즈 시작 시각(결과 화면 시작부터 초)
 // v.dur·v.line은 모두 정해지면 생김 (그 전엔 null — game.js가 hud.resultTime으로 알려 줌)
-export function startVictory(game, winner, score) {
+// held = 🎬 명장면이 끝날 때까지 기다림: 그동안 포즈만 고르고, releaseVictory가 시작시킴
+export function startVictory(game, winner, score, held = false) {
   const two = game.mode === '2v2';
   const looks = game.looks || [[], []];
   const seed = `${game.code || ''}|${score[0]}:${score[1]}`;
@@ -61,7 +63,7 @@ export function startVictory(game, winner, score) {
     const mine = !game.spectator && game.mySide === winner && game.mySlot === slot;
     list.push({ slot, keys, mine, id: keys.length ? undefined : null, at: null, fallback: pickPose(looks[winner]?.[slot], `${seed}|${slot}`), c: game.charOf(winner, slot), play: null, a: 0, from: null, newPlay: null });
   }
-  const v = { winner, list, seed, score: [score[0], score[1]], rallyMax: game.ach?.rallyMax || 0, t0: null, cam: two ? CAM.two : CAM.one, run: 0, line: null, dur: null, t: 0, mythMain: null, hideResult: false, resultShowAt: null };
+  const v = { winner, list, seed, score: [score[0], score[1]], rallyMax: game.ach?.rallyMax || 0, t0: null, cam: two ? CAM.two : CAM.one, run: 0, line: null, dur: null, t: 0, mythMain: null, held, line0: held ? LINE_CUT : LINE, off: 0, hideResult: false, resultShowAt: null };
   settle(v);
   return v;
 }
@@ -71,12 +73,22 @@ export function choosePose(v, slot, id) {
   const p = v?.list.find((x) => x.slot === slot);
   if (!p || p.id !== undefined || !p.keys.includes(id)) return false; // 그 사람 4칸에 있는 것만 (남이 보낸 값은 믿지 않음)
   p.id = id;
-  p.at = Math.max(LINE, v.t);
+  p.at = Math.max(v.line0, v.t);
   settle(v);
   return true;
 }
 // 내가 고를 차례인지 (이긴 사람 화면, 아직 안 골랐으면 내 4칸) — ui/victoryPick.js
 export const myPick = (v) => v?.list.find((p) => p.mine && p.id === undefined) || null;
+
+// 🎬 명장면이 끝남 (off = 경기 끝부터 지난 초 — 결과 띠 시간 계산용)
+export function releaseVictory(game, v, off) {
+  if (!v?.held) return;
+  autoPick(game, v);
+  v.held = false; v.off = off;
+}
+function autoPick(game, v) { const p = myPick(v); if (p && choosePose(v, p.slot, p.fallback)) game.send.pose?.(p.id); }
+// 포즈를 고를 수 있는 남은 시간(초)
+export const pickLeft = (game) => (game.vic.held ? (game.fin?.left() ?? 0) : PICK - (game.vic.t || 0));
 
 // 모두 정해졌으면 결과 화면 길이·띠 올라가는 시각·카메라를 정함
 function settle(v) {
@@ -102,17 +114,18 @@ function settle(v) {
 }
 
 // 이 캐릭터는 승리 화면이 움직임 (game.update의 경기 움직임에서 뺌)
-export const victoryOwns = (v, c) => !!v && v.list.some((p) => p.c === c);
+export const victoryOwns = (v, c) => !!v && !v.held && v.list.some((p) => p.c === c);
 
 // 매 프레임 (game.update에서 캐릭터 움직임 다음에)
 export function tickVictory(game, v, now) {
+  if (v.held) return;
   if (v.t0 == null) v.t0 = now;
   const t = now - v.t0, m = sideSign(v.winner), two = game.mode === '2v2';
   v.t = t;
   for (const p of v.list) { // 🙋 시간이 다 됨: 내 것은 랜덤으로 골라 알림 · 남의 것은 소식이 안 오면 같은 랜덤
     if (p.id !== undefined) continue;
     if (p.mine && t >= PICK) { if (choosePose(v, p.slot, p.fallback)) game.send.pose?.(p.id); }
-    else if (!p.mine && t >= WAIT) choosePose(v, p.slot, p.fallback);
+    else if (!p.mine && t >= (v.off ? 1.5 : WAIT)) choosePose(v, p.slot, p.fallback);
   }
   const names = game.playerNames, titles = game.playerTitles;
   const myth = v.mythMain;
@@ -141,7 +154,7 @@ export function tickVictory(game, v, now) {
       if (t >= myth.at) continue;
     }
     // ① 도열: 시작 연출과 같은 자리(1대1 가운데, 2대2 좌우 0.45m)로 걸어가며 카메라 쪽으로 돌아섬
-    const k = ease(Math.min(1, t / MOVE));
+    const k = v.off ? 1 : ease(Math.min(1, t / MOVE));
     const x = two && !myth ? (p.slot === 0 ? -0.45 : 0.45) * m : 0;
     c.group.position.set(p.from.x + (x - p.from.x) * k, 0, p.from.z + (m * CHAR_Z - p.from.z) * k);
     c.group.rotation.y = p.rotY + Math.PI * k;
@@ -182,7 +195,7 @@ export function tickVictory(game, v, now) {
 }
 
 // 결과 화면 동안인지 (관전 거품은 경기 채널이 늦게 닫히면 그 뒤엔 원래 카메라로)
-export const victoryCamOn = (v, now) => !!v && (v.t0 == null || v.dur == null || now - v.t0 < v.dur);
+export const victoryCamOn = (v, now) => !!v && !v.held && (v.t0 == null || v.dur == null || now - v.t0 < v.dur);
 // 카메라(모든 화면): 이긴 팀 탁구대 뒤쪽으로 부드럽게 (신작 전설·신화급은 playNewEmote가 카메라를 직접 제어)
 const tp = new THREE.Vector3(), tl = new THREE.Vector3();
 export function victoryCam(game, v, dt) {
@@ -192,7 +205,7 @@ export function victoryCam(game, v, dt) {
   // 뒤 = 탁구대에서 먼 쪽(+m). 옆으로 조금 비켜서 비스듬히
   tp.set(x + C.side * m, C.y, z + m * C.r);
   tl.set(x, C.lookY, z);
-  if (!v.camFrom) { v.camFrom = cam.position.clone(); v.lookFrom = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(3).add(cam.position); v.camK = 0; v.look = new THREE.Vector3(); }
+  if (!v.camFrom) { v.camFrom = cam.position.clone(); v.lookFrom = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(3).add(cam.position); v.camK = v.off ? 1 : 0; v.look = new THREE.Vector3(); if (v.off) { cam.position.copy(tp); v.look.copy(tl); if (cam.fov !== 45) { cam.fov = 45; cam.updateProjectionMatrix(); } } }
   if (v.camK < 1) {
     v.camK = Math.min(1, v.camK + dt / 0.6);
     const e = v.camK * v.camK * (3 - 2 * v.camK);

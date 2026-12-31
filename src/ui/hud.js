@@ -195,5 +195,6 @@ export const hud = {
     resultTimer = setTimeout(() => { el.classList.add('hidden'); $('hud').classList.remove('over'); clearInterval(resultTick); }, Math.max(0, dur - past) * 1000 - 100);
     const r0 = room;
     if (r0) resultBack = setTimeout(() => { if (room === r0 && room.inGame) backToRoom(); }, Math.max(0, dur - past) * 1000);
+    return Math.max(0, dur - past); // 남은 초
   },
 };

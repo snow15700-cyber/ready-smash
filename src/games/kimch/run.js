@@ -63,9 +63,10 @@ function exit() { leave(); menuOn = false; stopGame(); show('lobby'); }
 function build(mode, names, look, brain, extra = {}) {
   initAudio(); hideAll(); stopGame(); show('hud'); tok++; beats?.done();
   const id = tok, me = { ...myEquip(), ...(extra.noPose ? { emote: [] } : null) };
+  let afterT = 0;
   const g = new Game(world, {
-    mySide: 0, mode, names, looks: [[me], [look]], best: 0, code: `kimch${id}`,
-    hud: { ...hud, resultTime(d, up, o) { hud.resultTime(d, up, o); setTimeout(() => { if (tok === id) extra.after?.(); }, d * 1000); } },
+    mySide: 0, mode, names, looks: [[me], [look]], best: 0, code: `kimch${id}`, humans: ['me'], myId: 'me',
+    hud: { ...hud, resultTime(d, up, o) { const left = hud.resultTime(d, up, o); clearTimeout(afterT); afterT = setTimeout(() => { if (tok === id) extra.after?.(); }, left * 1000); } },
     send: { toss: (s, t, x, slot) => match?.toss(s, t, x, slot), swing: (s, t, dir, sw, slot, spin, power) => match?.swing(s, t, dir, sw, slot, null, spin, power) },
   });
   g.solo = 'kimch'; g.paused = true; document.documentElement.classList.add('kc-on');
@@ -77,7 +78,7 @@ function build(mode, names, look, brain, extra = {}) {
     if (ev.type !== 'point' && ev.type !== 'rallyEnd') return;
     kimchRally(hits).then(() => { if (tok === id && !extra.noPose) npcDoneToast(); }); hits = 0; // 9·10단계는 알림을 안 띄움 (광장에서 뜸)
   };
-  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
+  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { if (ev.type === 'gameOver' && !extra.noPose) ev.best = game?.rec.pickBest(); /* 🎬 명장면 (9·10단계는 자기 결말) */ game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
   hud.stats(g.stats);
   room ||= createBackroom(world);
   menuOn = false;

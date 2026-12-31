@@ -231,7 +231,7 @@ function beginIn() {
   if (!isVt(bub.t)) snapStart(true);
   const pl = bub.r.pl;
   const n = names();
-  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
+  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, humans: bub.r.pl.filter((p) => p.id !== KIM_ID).map((p) => p.id), send: { toss() {}, swing() {} } });
   bub.game.view = 'free';
   setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
@@ -318,6 +318,7 @@ function onMsg(m) {
     if (p && bub.game && typeof m.id === 'string') bub.game.onPose(p.side, p.slot || 0, m.id);
     return;
   }
+  if (m.k === 'fskip') { bub.game?.fin?.skip(m.from, m.p); return; } // 🎬 경기 끝 연출 건너뛰기
   if (m.k !== 'ev' || !m.ev || typeof m.ev !== 'object') return;
   const ev = m.ev;
   // 시계: 방장이 소식마다 실어 보내는 '보낸 시각' th (선수끼리 시계 맞추기는 직접 길로만 가서 여기선 거의 안 들림, room.js pingHost)
@@ -621,9 +622,10 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   // 경기 그리기 (공·선수·관중석 시점)
   if (bub.game) {
     // 🏆 승리 포즈 동안은 경기 쪽이 카메라를 잡음 (모든 사람이 같은 구도, src/victory.js) — 끝나면 원래대로
-    const vc = victoryCamOn(bub.game.vic, now + bub.game.offset);
+    const fin = !!bub.game.fin?.frame(); // 🎬 명장면 (ui/finale.js)
+    const vc = fin || victoryCamOn(bub.game.vic, now + bub.game.offset);
     if (vc !== !!bub.vicCam) { bub.vicCam = vc; view.setCamOff(vc || bub.seated); }
-    bub.game.update(now + bub.game.offset);
+    if (!fin) bub.game.update(now + bub.game.offset);
     for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, dt);
   }
 }

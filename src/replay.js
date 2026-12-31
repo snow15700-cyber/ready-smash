@@ -1,6 +1,7 @@
 // 🎬 다시 보기 (docs/dev/match-show.md 2장): 랠리 동안 '화면에 보인 그대로'(선수 자세·공)를 적어 두고, 다른 카메라로 되감아 보여 줌
 // 영상이 아니라 3D를 다시 그림. 보기만 — 판정·네트워크와 따로 (게임 상태를 읽기만 하고, 끝나면 game.update가 자세를 다시 계산)
 //   Recorder: rec.event(ev, game) · rec.frame(game, now) → 랠리가 끝나 다음 서브(또는 경기 끝)가 되면 rec.last에 한 편
+//             rec.list = 점수마다 한 편(점수 합 → 기록) · rec.pickBest(game) → 오늘의 명장면(방장만, 화면 순서는 ui/finale.js)
 //   Replay:   new Replay(game, clip) → r.frame(now) 매 프레임(끝나면 false) · r.stop()
 import { Vector3 } from 'three';
 import * as A from './audio.js';
@@ -31,17 +32,18 @@ function readChar(p, q, o, k, c) {
 }
 
 export class Recorder {
-  constructor() { this.data = new Float32Array(MAX * HEAD); this.last = null; this.reset(null); }
-  reset(base) { this.base = base; this.n = 0; this.segs = []; this.hits = []; this.end = null; this.missed = -1; this.lastT = -1e9; }
+  constructor() { this.data = new Float32Array(MAX * HEAD); this.last = null; this.list = new Map(); this.reset(null); }
+  reset(base) { this.base = base; this.n = 0; this.segs = []; this.hits = []; this.end = null; this.missed = -1; this.score = null; this.lastT = -1e9; }
   event(ev, game) {
     const now = performance.now() / 1000 + game.offset;
     if (ev.type === 'toss' && !(this.base != null && game.phase === 'toss')) this.reset(now); // 내 토스는 예측·방장 소식 두 번 옴
     if (this.base == null) return;
-    if (ev.type === 'shot') this.hits.push({ t: ev.t, t0: ev.t0, side: ev.side, slot: ev.slot ?? 0, p: ev.p, kind: ev.kind, grade: ev.grade, hard: !!ev.hard, rally: ev.rally });
+    if (ev.type === 'shot') this.hits.push({ t: ev.t, t0: ev.t0, side: ev.side, slot: ev.slot ?? 0, p: ev.p, kind: ev.kind, grade: ev.grade, hard: !!ev.hard, spin: !!ev.ax, rally: ev.rally, lunge: lungeOf(game, ev) });
     else if (ev.type === 'miss') this.missed = ev.side;
     else if (ev.type === 'let' || ev.type === 'serveMiss') this.base = null; // 다시 볼 것이 없음
     else if (ev.type === 'point' || ev.type === 'rallyEnd') {
       const h = this.hits.at(-1);
+      if (ev.score) this.score = [...ev.score];
       this.end = { t: now, winner: ev.winner ?? (this.missed >= 0 ? 1 - this.missed : h ? 1 - h.side : 0) }; // 혼자 하기는 점수가 없어 못 받은 쪽으로 정함
     } else if (ev.type === 'serveReady' || ev.type === 'gameOver') this.finish();
   }
@@ -60,12 +62,48 @@ export class Recorder {
   }
   finish() {
     if (this.base != null && this.hits.length && this.end && this.n > 20) {
-      const n = Math.min(this.n, MAX), from = this.n - n, d = new Float32Array(n * HEAD), at = new Float64Array(n);
+      const plan = planReplay({ hits: this.hits, segs: this.segs, end: this.end, at: [this.at[this.n > MAX ? this.n % MAX : 0], this.lastT], n: 2 });
+      let n = Math.min(this.n, MAX), from = this.n - n;
+      while (n > 2 && this.at[(from + 1) % MAX] < plan.from - 0.05) { from++; n--; } // 다시 볼 만큼만 (한 편 0.2MB쯤)
+      const d = new Float32Array(n * HEAD), at = new Float64Array(n);
       for (let i = 0; i < n; i++) { const j = (from + i) % MAX; d.set(this.data.subarray(j * HEAD, (j + 1) * HEAD), i * HEAD); at[i] = this.at[j]; }
-      this.last = { n, d, at, base: this.base, segs: this.segs, hits: this.hits, end: this.end };
+      this.last = { n, d, at, base: this.base, segs: this.segs, hits: this.hits, end: this.end, score: this.score };
+      if (this.score) this.list.set(this.score[0] + this.score[1], this.last);
     }
     this.base = null;
   }
+  // 오늘의 명장면: 점수마다 매긴 값이 가장 높은 것 (같으면 나중 것). 없으면 null
+  pickBest() {
+    this.finish();
+    let best = null;
+    for (const [n, c] of [...this.list].sort((a, b) => a[0] - b[0])) {
+      const r = rate(c, n === Math.max(...this.list.keys()));
+      if (r && (!best || r.v >= best.v)) best = { ...r, n };
+    }
+    return best && { n: best.n, side: best.side, slot: best.slot, why: best.why, len: best.len };
+  }
+}
+// 이번에 치는 사람이 몸을 날려 쳤나 ('reach' 뻗기 · 'dive' 다이빙, motion/lunge.js)
+function lungeOf(game, ev) { const l = game.charOf(ev.side, ev.slot ?? 0).lunge; return l && l.ex === game.expect ? l.kind : null; }
+// 한 점의 값 { v, side, slot, why, len }. 이유 = 가장 크게 보탠 것
+function rate(c, last) {
+  const H = c.hits, { key, len } = planReplay(c), w = c.end.winner;
+  if (key.side !== w) return null; // 서브 실수
+  const mine = H.filter((h) => h.side === w && h.slot === key.slot), own = H.at(-1) === key, near = H.slice(-5).filter((h) => mine.includes(h)), n = H.length;
+  let perf = 0; for (const h of [...mine].reverse()) { if (h.grade !== 'perfect') break; perf++; }
+  const before = c.score[w] - 1, opp = c.score[1 - w], add = [];
+  const plus = (v, why) => { if (v > 0) add.push([v, why]); };
+  if (own && key.kind === 'smash') plus(50, '스매시로 끝낸 한 방');
+  if (near.some((h) => h.lunge === 'dive')) plus(45, '몸을 날려 살린 공'); else if (near.some((h) => h.lunge)) plus(18, '끝까지 뻗어 살린 공');
+  if (n >= 4) plus(Math.min(60, n * 2), n >= 8 ? `${n}번 이어진 랠리` : '차분하게 이어 간 랠리');
+  if (own && key.hard) plus(14, '빠르게 꽂은 팡!');
+  if (own && key.spin && n > 1) plus(12, '휘어져 들어간 스핀');
+  if (own && key.grade === 'block') plus(12, '벽처럼 막아 낸 블록');
+  if (perf >= 3) plus(Math.min(30, perf * 5), `퍼펙트 ${perf}번 연속`);
+  if (last) plus(10, '승부를 끝낸 한 점');
+  if (opp - before >= 2) plus(9, '포기하지 않고 따라붙은 한 점');
+  const v = add.reduce((s, a) => s + a[0], 0) + (own ? 8 : 0) - (n < 3 ? 6 : 0); // 상대 실수로 딴 점보다 직접 끝낸 점
+  return { v, side: w, slot: key.slot, why: add.sort((a, b) => b[0] - a[0])[0]?.[1] || '깔끔한 한 점', len: Math.round(len * 10) / 10 };
 }
 
 // ── 되감기
@@ -101,7 +139,7 @@ export class Replay {
     game.endSmash(); w.smashLook.clear(); w.smashFinish.stop(); game.smashFly = null;
     for (const h of clip.hits) if (h.t0 < this.t) this.done.add(h);
     const kc = clip.d, o = this.index(k.t) * HEAD + (k.side * 2 + k.slot) * CH;
-    this.hit = { x: kc[o + 1], z: kc[o + 3] }; // 결정타를 친 사람 자리
+    this.hit = { x: kc[o + 1], z: kc[o + 3], far: k.lunge === 'dive' ? 1.2 : k.lunge ? 0.5 : 0 }; // far = 몸을 날리면 카메라 쪽으로 누우니 더 물러남 // 결정타를 친 사람 자리
     this.sx = Math.abs(this.hit.x) > 0.15 ? Math.sign(this.hit.x) : sideSign(k.side); // 카메라 쪽: 친 사람이 있는 쪽(2대2에서 팀원에게 안 가리게), 가운데면 채 든 쪽
   }
   index(t) { const a = this.clip.at; let i = this.i || 0; if (a[i] > t) i = 0; while (i < this.clip.n - 2 && a[i + 1] <= t) i++; return i; }
@@ -109,7 +147,7 @@ export class Replay {
     const dt = this.last == null ? 0 : Math.min(0.05, now - this.last), P = this.plan, { clip, game } = this, w = game.w;
     this.last = now;
     const prev = this.t; this.t += dt * P.speed(this.t);
-    if (this.t >= P.to) { this.stop(); return false; }
+    if (this.t >= P.to) { if (!this.hold) { this.stop(); return false; } this.t = P.to - 1e-3; } // hold: 마지막 장면에 멈춰 기다림 (finale.js)
     const t = this.t, i = (this.i = this.index(t)), a = clip.d.subarray(i * HEAD, (i + 1) * HEAD), b = clip.d.subarray((i + 1) * HEAD, (i + 2) * HEAD);
     const k = cl((t - clip.at[i]) / Math.max(1e-4, clip.at[i + 1] - clip.at[i]));
     chars(w).forEach((c, j) => { c.group.visible = a[j * CH] > 0; if (c.group.visible) readChar(a, b, j * CH, k, c); });
@@ -143,7 +181,7 @@ export class Replay {
   camera(t, dt, ball) {
     const { key } = this.plan, m = sideSign(key.side), sx = this.sx, cam = this.game.w.camera, h = this.hit;
     const near = ease((t - (key.t - 0.75)) / 0.6), away = ease((t - (key.t0 + 0.05)) / 0.55);
-    p1.set(sx * 3.7, 1.25, 0).lerp(l1.set(h.x + sx * 1.6, 1.2, h.z - m * 1.85), near).lerp(l1.set(sx * 2.45, 1.35, m * 0.05), away);
+    p1.set(sx * 4, 1.25, 0).lerp(l1.set(h.x + sx * (1.6 + h.far), 1.2 + h.far * 0.2, h.z - m * 1.85), near).lerp(l1.set(sx * 2.45, 1.35, m * 0.05), away);
     const bz = Math.max(-2.6, Math.min(2.6, ball[2])), bx = Math.max(-1.6, Math.min(1.6, ball[0]));
     const L = [[0, 0.88, bz * 0.12], [h.x * 0.75 + bx * 0.25, 1.06, h.z * 0.8 + bz * 0.2], [bx * 0.5, 0.88, -m * 1.35 + bz * 0.22]];
     l1.set(...L[0].map((v, n) => { const u = v + (L[1][n] - v) * near; return u + (L[2][n] - u) * away; }));

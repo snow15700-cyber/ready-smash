@@ -30,6 +30,7 @@ addEventListener('pointerdown', (e) => { if (cur) { e.stopPropagation(); stopRep
 export const replayOn = () => !!cur && cur.g === game;
 // 매 프레임: 다시 보는 중이면 true (그동안 경기 계산·화면은 쉼)
 export function replayFrame(now) {
+  if (game?.fin?.frame()) return true; // 🎬 경기 끝 명장면
   if (cur && cur.g !== game) stopReplay(); // 보는 중에 경기를 나감
   if (cur && !cur.r.frame(now)) { cur.r.stop = () => {}; stopReplay(); }
   const show = ON && !cur && game?.mode === 'ai' && game.phase === 'serve' && !!game.rec.last && !document.documentElement.classList.contains('kc-on');

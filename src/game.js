@@ -5,6 +5,7 @@ import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { bakedFree } from './charBake.js';
 import { dressMatchChar } from './motion/bend.js';
 import { Recorder } from './replay.js';
+import { Finale } from './ui/finale.js';
 import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
@@ -80,13 +81,15 @@ const TIER_TOAST = ['', `🔥 랠리 ${TIER_RALLY[0]}! 판정이 빡빡해져요
 export class Game {
   // authority: 이 PC가 경기를 계산하는지 (혼자 모드, 방장). 아니면 방장 이벤트를 받아 그리고 내 타격은 예측해서 먼저 보여준다
   // playerNames[side][slot]: 2v2 이름표용
-  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false, code = '' }) {
+  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false, code = '', humans = [], myId = '' }) {
     // spectator: 관전(광장 경기장 거품) — 입력 없음, 모든 선수가 '남'(불투명·이름표)
     // view: 'free' 걸어 다니며 보기(카메라는 광장이 정함) | 'me' 관중석 내 자리 1인칭 (src/ui/plazaBubble.js가 바꿈)
     this.spectator = spectator;
     this.code = code; // 방(경기 채널) 코드 — 승리 포즈 고르기 (모든 화면에서 같게)
     this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸 · 💥 스매시 연출)
     this.vic = null; // 경기 끝 승리 포즈 (src/victory.js)
+    this.humans = humans; this.myId = myId; // 건너뛰기를 세는 사람 선수들 (김제빵 빼고)
+    this.fin = null; // 🎬 오늘의 명장면 (ui/finale.js)
     this.rec = new Recorder(); // 🎬 다시 보기용 기록 (보기만)
     this.view = 'free';
     if (spectator) { authority = false; mySlot = -1; }
@@ -260,6 +263,8 @@ export class Game {
     this.smashFly = null;
     this.w.smashLook.clear();
     this.w.smashFinish.stop();
+    this.fin?.stop();
+    this.fin = null;
     endVictory(this.vic);
     this.vic = null;
     if (!this.spectator) syncVictoryPick(null);
@@ -800,7 +805,8 @@ export class Game {
         this.focusRally = 0;
         this.touchStroke = null;
         this.phase = 'over';
-        this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
+        this.vic = startVictory(this, ev.winner, ev.score, Finale.ok(ev.best));
+        this.fin = this.vic.held ? new Finale(this, ev.best) : null; // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
         A.playUI(ev.winner === me ? 'win' : 'lose');
         this.hud.gameOver(ev.winner === me, ev.score); // 길이는 포즈가 정해지면 hud.resultTime (update)
@@ -957,7 +963,7 @@ export class Game {
 
     if (this.vic) {
       tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
-      if (this.vic.dur != null && !this.vic.told) { this.vic.told = true; if (!this.spectator) this.hud.resultTime(this.vic.dur, this.vic.line, this.vic.hideResult ? { myth: true, showAt: this.vic.resultShowAt } : null); }
+      if (this.vic.dur != null && !this.vic.told && !this.vic.held) { this.vic.told = true; if (!this.spectator) { const v = this.vic, o = v.off; this.hud.resultTime(o + v.dur, v.line == null ? null : o + v.line + (o ? 1.2 : 0), v.hideResult ? { myth: true, showAt: o + v.resultShowAt } : null); } }
     }
     if (!this.spectator) syncVictoryPick(this); // 🙋 이긴 사람: 포즈 고르기 단추
 
