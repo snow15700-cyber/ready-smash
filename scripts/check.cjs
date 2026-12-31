@@ -874,8 +874,17 @@ async function sqlCheck() {
   const { missionsFor } = await import(path.join(ROOT, 'src', 'missions.js'));
   const days = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2026, 11, 5 + i)).toISOString().slice(0, 10));
   const testUid = '00000000-0000-4000-8000-000000000115';
+  // 날짜마다의 규칙을 비교하는 것이라, 크리스마스가 끝난 뒤에 점검해도 같게 잠시 '끝나는 날'을 비워 둠
+  const xEnd = psql(DB, `select coalesce((select value from public.pingpong_xmas_config where key = 'xmas_end'), '');`).trim();
+  psql(DB, `update public.pingpong_xmas_config set value = null where key = 'xmas_end';`);
   const srvM = psql(DB, `select string_agg(array_to_string(public.pingpong__missions_for('${testUid}'::uuid, d::date, false, null), ','), ';' order by n) from unnest(array['${days.join("','")}']) with ordinality as x(d, n);`).split(';');
   days.forEach((d, i) => must(srvM[i] === missionsFor(testUid, d, false).join(','), `오늘의 미션 v2 고르기가 서버와 화면이 달라요: ${d} 서버 ${srvM[i]} 화면 ${missionsFor(testUid, d, false)}`));
+  if (xEnd) { // 끝난 다음에는 크리스마스 미션 없이 3개인지
+    psql(DB, `update public.pingpong_xmas_config set value = to_char((now() at time zone 'Asia/Seoul')::date - 1, 'YYYY-MM-DD') where key = 'xmas_end';`);
+    const off = psql(DB, `select array_to_string(public.pingpong__missions_for('${testUid}'::uuid, '2027-01-04'::date, false, null), ',');`).trim();
+    must(off === missionsFor(testUid, '2027-01-04', false, false).join(','), `크리스마스가 끝났는데 미션이 달라요: 서버 ${off}`);
+    psql(DB, `update public.pingpong_xmas_config set value = null where key = 'xmas_end';`); // 아래 크리스마스 점검(90·104 …)도 언제 돌려도 같게 비워 둠
+  }
   const srvNeon = psql(DB, `select array_to_string(public.pingpong__missions_for('${testUid}'::uuid, date '2026-12-15', true, true), ',');`);
   must(srvNeon === missionsFor(testUid, '2026-12-15', true, true).join(','), `네온 해금 미션 고르기가 달라요: 서버 ${srvNeon}`);
   // 잠시 오늘의 미션을 '새 상대·2대2·응원 + 눈덩이2명·사진' 5개로 고정 → B안 정산 확인 → 115 다시 실행해 되돌림
