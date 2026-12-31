@@ -1,5 +1,5 @@
 // 🦴 감정표현 새 동작 (docs/dev/motion.md 7장): 허리를 쓰는 몸 + 허리를 따라가는 손. 소품·효과·소리·시간은 emotes.js 표 그대로, 몸동작(pose)만 여기 것으로
-// 아직 시안에서만 씀: playEmote(char, id, { bendy: BENDY[id] }) — 뼈대(char.rig)가 있는 캐릭터만
+// 승리 포즈(victory.js)와 시안이 씀: playEmote(char, id, { bendy: BENDY[id] }) — 뼈대(char.rig)가 있는 캐릭터만
 // c.bend({ fwd + = 숙임, side + = 오른쪽, twist + = 왼쪽, squash 작으면 웅크림, gaze 1 = 얼굴은 앞 }) · 손 자리는 가슴 기준(허리를 따라감) · 바닥을 짚을 땐 c.at
 import * as THREE from 'three';
 import { smoothstep } from '../util.js';
@@ -108,14 +108,14 @@ export const BENDY = {
   } },
 };
 
-// ── 나머지 22개 (시안, 사용자 고르기 전 — 승리 포즈에는 BENDY만 들어감. 정해지면 BENDY로 옮기기)
+// ── 나머지 22개
 // move(c, k, t) = 새 몸만, 손·소품은 예전 표(emotes.js pose)를 가슴 기준으로 그대로 씀 · after(c, k, t) = 그 뒤에 고개·손을 고칠 때
 const squat = (c, q, k) => 1 + (q - 1) * k - 0.08 * c.dip;
 const TAU = Math.PI * 2;
 // 짝다리 S자: s + = 가슴은 오른쪽, 엉덩이는 왼쪽
 const sway = (c, s, k, p = {}) => { c.body.rotation.z = 0.32 * s * k; c.bend({ side: s * 1.05 * k, fwd: (p.fwd || 0) * k, twist: (p.twist || 0) * k, squash: squat(c, p.squash ?? 1, k), gaze: p.gaze ?? 1 }); };
 
-export const BENDY_DRAFT = {
+Object.assign(BENDY, {
   // ─ 일반: 멈춘 포즈라 닿는 순간 출렁 + 박자 타듯 살짝
   v: { move(c, k, t) { const b = Math.abs(Math.sin(t * 3)); sway(c, 0.34 + 0.06 * spring(c.a, 0.3), k, { twist: 0.35, fwd: 0.1, squash: 1 - 0.04 * b }); }, after(c, k) { c.look(0, -0.2 * k); } },
   thumb: { move(c, k) { const p = spring(c.a, 0.3); c.body.position.z = 0.05 * k; c.bend({ fwd: (0.3 + 0.12 * p) * k - 0.2 * c.dip, twist: (0.32 + 0.15 * p) * k, squash: squat(c, 0.95, k), gaze: 1 }); }, // 오른쪽 어깨까지 쑥
@@ -184,4 +184,4 @@ export const BENDY_DRAFT = {
   } },
   t1: { move(c, k, t) { const n = ramp(c.a, 0.1, 0.5); c.body.position.z = 0.05 * k; c.body.rotation.y = -0.3 * n * k; c.bend({ fwd: (0.12 + 0.24 * n + 0.015 * Math.sin(t * 2)) * k, side: 0.16 * n * k, twist: 0.36 * n * k, squash: squat(c, 0.97, k), gaze: 0 }); }, after(c, k) { c.look(0, 0, 0.12 * k); } }, // 고개까지 같이 다가가며 '쉿'
   xmas_santa: { move(c, k, t) { const h = Math.abs(Math.sin(t * 7.5)); c.lift(0.16 * h * k); sway(c, 0.3 * Math.sin(t * 6), k, { fwd: -0.18 + 0.12 * (1 - h), twist: 0.45 * Math.sin(t * 9), squash: 1.03 - 0.16 * (1 - h) }); } },
-};
+});
