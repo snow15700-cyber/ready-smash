@@ -1,145 +1,189 @@
 import * as THREE from 'three';
 
-// === 4종 신화 스매시 오마주 무기 정의 ===
+// === 4종 FPS 병과 총기 (팀 시너지 E 스킬 + 신화 스매시 Q 필살기 + 저스트 리로드) ===
 export const WEAPONS = [
   {
-    id: 'katana',
+    id: 'ar',
     key: '1',
-    name: '발도도 · 천뢰일섬',
-    shortName: '발도도',
-    homage: '천뢰일섬',
-    difficulty: 3,
-    stars: '★★★',
-    difficultyLabel: '고수형',
-    role: '근접 · 발도 패링',
-    rmbHint: '우클릭: 타이밍 패링 (0.28초 · 번개 스택 +1)',
-    qName: '천뢰일섬',
-    ultQuote: '인과를 베어 가르는 칠흑의 발도!',
-    ultTheme: 'thunder',
-    ultColor: 0x9b6dff,
-    accentHex: '#a58bff',
-    cd: 0.28,
+    name: '돌격소총 · 전선 수호',
+    shortName: '돌격소총',
+    homage: '네온 러시',
+    difficulty: 1,
+    stars: '★',
+    difficultyLabel: '입문형',
+    role: '자동 소총 · 화력 지원',
+    rmbHint: '우클릭: 정밀 조준 · E: 화력 신호탄 · R: 저스트 리로드',
+    eName: '화력 신호탄',
+    eCd: 14,
+    eType: 'flare',
+    eDesc: '아군 전체 연사력·재장전 +30% (7초)',
+    ultName: '네온 러시',
+    qName: '네온 러시',
+    ultQuote: '마천루의 네온을 찢는 불가역의 화력!',
+    ultTheme: 'neon',
+    ultColor: '#6ef3ff',
+    ultColorHex: 0x6ef3ff,
+    accentHex: '#6ef3ff',
+    cd: 0.11,
     qCd: 2.0,
-    range: 3.4,
-    dmg: 32,
-    melee: true,
-    ammo: 0,
-    reloadTime: 0,
-    parryWindow: 0.28,
-    maxStacks: 3,
-    ultUsesStacks: true,
+    range: 42,
+    dmg: 18,
+    pellets: 1,
+    spread: 0.018,
+    melee: false,
+    autoFire: true,
+    adsFov: 50,
+    ammo: 30,
+    reloadDur: 1.5,
+    reloadTime: 1.5,
+    justReloadWindow: [0.45, 0.72],
+    justReloadGauge: 26,
+    justReloadBonusDmg: 1.3,
+    gaugePerHit: 5,
+    gaugePerCrit: 9,
+    critMult: 1.6,
+    knockback: 2.0,
+    evoLv3: {
+      name: '네온 과부하 탄창',
+      desc: '저스트 리로드 시 연사력 +25% + 탄환 관통 부여',
+    },
+  },
+  {
+    id: 'shotgun',
+    key: '2',
+    name: '서리 샷건 · 이터널 블리자드',
+    shortName: '서리 샷건',
+    homage: '이터널 블리자드',
+    difficulty: 2,
+    stars: '★★',
+    difficultyLabel: '중급형',
+    role: '근거리 · 산탄 빙결',
+    rmbHint: '우클릭: 탄착 집중 조준 · E: 빙결 충격탄 · R: 저스트 리로드',
+    eName: '빙결 충격탄',
+    eCd: 11,
+    eType: 'frost',
+    eDesc: '전방 광역 빙결 둔화 + 아군 집중 화력 지원',
+    ultName: '이터널 블리자드',
+    qName: '이터널 블리자드',
+    ultQuote: '시간마저 얼어붙는 영겁의 동토!',
+    ultTheme: 'blizzard',
+    ultColor: '#7be8ff',
+    ultColorHex: 0x7be8ff,
+    accentHex: '#7be8ff',
+    cd: 0.56,
+    qCd: 2.0,
+    range: 18,
+    dmg: 14, // x7 pellets
+    pellets: 7,
+    spread: 0.085,
+    melee: false,
+    autoFire: false,
+    adsFov: 50,
+    ammo: 6,
+    reloadDur: 1.65,
+    reloadTime: 1.65,
+    justReloadWindow: [0.45, 0.72],
+    justReloadGauge: 28,
+    justReloadBonusDmg: 1.32,
     gaugePerHit: 12,
     gaugePerCrit: 18,
     critMult: 1.5,
-    knockback: 4.8,
+    knockback: 6.5,
     evoLv3: {
-      name: '자전일섬',
-      desc: '패링 성공 시 주변 연쇄 번개 피해 + 발도 사거리 +20%',
+      name: '절대영도 탄환',
+      desc: '산탄 명중 시 빙결 둔화 부여 + 펠릿 +2발',
     },
   },
   {
     id: 'revolver',
-    key: '2',
+    key: '3',
     name: '황혼의 리볼버 · 하이눈',
     shortName: '황혼 리볼버',
     homage: '하이눈 매그넘',
     difficulty: 3,
     stars: '★★★',
     difficultyLabel: '고수형',
-    role: '원거리 · 정밀 약점',
-    rmbHint: '우클릭: 정밀 조준 (약점 2.2x) · R: 저스트 리로드',
-    qName: '하이눈 데드아이',
+    role: '중거리 · 정밀 약점',
+    rmbHint: '우클릭: 정밀 조준 (약점 2.3x) · E: 단죄의 표식탄 · R: 저스트 리로드',
+    eName: '단죄의 표식탄',
+    eCd: 10,
+    eType: 'mark',
+    eDesc: '대상 약점 표식 부여 (아군 피해 +35%)',
+    ultName: '하이눈 매그넘',
+    qName: '하이눈 매그넘',
     ultQuote: '황혼의 지평선을 꿰뚫는 단죄의 탄환!',
     ultTheme: 'highnoon',
-    ultColor: 0xffa63d,
-    accentHex: '#ffad4d',
+    ultColor: '#ffba52',
+    ultColorHex: 0xffba52,
+    accentHex: '#ffba52',
     cd: 0.34,
     qCd: 2.0,
-    range: 48,
+    range: 44,
     dmg: 44,
+    pellets: 1,
+    spread: 0.008,
     melee: false,
+    autoFire: false,
+    adsFov: 50,
     ammo: 6,
-    reloadTime: 1.55,
+    reloadDur: 1.35,
+    reloadTime: 1.35,
     justReloadWindow: [0.45, 0.72],
-    justReloadGauge: 30,
-    justReloadBonusDmg: 1.35,
+    justReloadGauge: 32,
+    justReloadBonusDmg: 1.38,
     gaugePerHit: 14,
     gaugePerCrit: 24,
-    critMult: 2.2,
-    knockback: 3.2,
+    critMult: 2.3,
+    knockback: 3.4,
     evoLv3: {
       name: '황혼의 심판탄',
       desc: '약점 치명타 시 적 관통 + 탄환 1발 즉시 회수',
     },
   },
   {
-    id: 'hammer',
-    key: '3',
-    name: '작열 철판 해머 · 반숙 후라이',
-    shortName: '작열 해머',
-    homage: '반숙 후라이',
-    difficulty: 1,
-    stars: '★',
-    difficultyLabel: '입문형',
-    role: '근접 · 범위 넉백 · 가드',
-    rmbHint: '우클릭: 철판 가드 (피해 75% 감소)',
-    qName: '태양핵 내려찍기',
-    ultQuote: '황금빛 태양핵을 터뜨리는 작열의 철판!',
-    ultTheme: 'solar',
-    ultColor: 0xff8c2b,
-    accentHex: '#ff9638',
-    cd: 0.64,
-    qCd: 2.0,
-    range: 4.2,
-    dmg: 56,
-    melee: true,
-    ammo: 0,
-    reloadTime: 0,
-    guardReduction: 0.75,
-    gaugePerHit: 18,
-    gaugePerCrit: 22,
-    critMult: 1.4,
-    knockback: 9.5,
-    evoLv3: {
-      name: '용암 철판',
-      desc: '내려찍기 범위 +25% + 가드 중 근접 반사 열기',
-    },
-  },
-  {
-    id: 'shotgun',
+    id: 'sniper',
     key: '4',
-    name: '서리 더블배럴 · 이터널 블리자드',
-    shortName: '서리 산탄총',
-    homage: '이터널 블리자드',
-    difficulty: 2,
-    stars: '★★',
-    difficultyLabel: '중급형',
-    role: '근거리 · 산탄 빙결',
-    rmbHint: '우클릭: 백스텝 폭발 샷 · R: 저스트 리로드',
-    qName: '영겁의 동토',
-    ultQuote: '시간마저 얼어붙는 영겁의 동토!',
-    ultTheme: 'blizzard',
-    ultColor: 0x70e4ff,
-    accentHex: '#7be8ff',
-    cd: 0.44,
+    name: '별의 저격소총 · 천뢰 관통',
+    shortName: '별의 저격소총',
+    homage: '천뢰 관통포',
+    difficulty: 3,
+    stars: '★★★',
+    difficultyLabel: '고수형',
+    role: '장거리 · 레일건 관통',
+    rmbHint: '우클릭: 망원 스코프 (약점 2.7x) · E: 약점 스캔 펄스 · R: 저스트 리로드',
+    eName: '약점 스캔 펄스',
+    eCd: 13,
+    eType: 'scan',
+    eDesc: '전장 적 약점 노출 + 아군 치명타 배율 +35% (7초)',
+    ultName: '천뢰 관통포',
+    qName: '천뢰 관통포',
+    ultQuote: '인과를 꿰뚫는 칠흑의 섬광!',
+    ultTheme: 'thunder',
+    ultColor: '#b388ff',
+    ultColorHex: 0xb388ff,
+    accentHex: '#b388ff',
+    cd: 0.78,
     qCd: 2.0,
-    range: 16,
-    dmg: 14, // x6 pellets
-    pellets: 6,
-    spread: 0.085,
+    range: 70,
+    dmg: 88,
+    pellets: 1,
+    spread: 0.002,
     melee: false,
-    ammo: 2,
-    reloadTime: 1.25,
+    autoFire: false,
+    adsFov: 42,
+    ammo: 5,
+    reloadDur: 1.9,
+    reloadTime: 1.9,
     justReloadWindow: [0.45, 0.72],
-    justReloadGauge: 30,
-    justReloadBonusDmg: 1.3,
-    gaugePerHit: 16,
-    gaugePerCrit: 22,
-    critMult: 1.6,
-    knockback: 6.8,
+    justReloadGauge: 34,
+    justReloadBonusDmg: 1.4,
+    gaugePerHit: 18,
+    gaugePerCrit: 30,
+    critMult: 2.7,
+    knockback: 5.2,
     evoLv3: {
-      name: '절대영도 탄환',
-      desc: '산탄 명중 시 빙결 둔화 부여 + 펠릿 +2발',
+      name: '자전 레일코일',
+      desc: '관통 사격 시 적중 대상 주변 연쇄 번개 피해',
     },
   },
 ];
@@ -262,121 +306,176 @@ export function addMasteryXp(weaponId, xp, meta = {}) {
   };
 }
 
-// === 1-B 디오라마 스타일 무기 4종 3D 모델 빌더 ===
+// === 1인칭 디오라마 스타일 4병과 총기 3D 모델 빌더 ===
 export function buildWeaponMeshes(tex = {}) {
   const ironMat = new THREE.MeshStandardMaterial({
     map: tex.rustMetal || null,
+    color: 0x5c6674,
     roughness: 0.42,
     metalness: 0.72,
   });
   const darkSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x262d3d,
-    roughness: 0.24,
+    color: 0x232a38,
+    roughness: 0.26,
     metalness: 0.86,
+  });
+  const polymerMat = new THREE.MeshStandardMaterial({
+    color: 0x2f3644,
+    roughness: 0.68,
+    metalness: 0.22,
   });
   const woodMat = new THREE.MeshStandardMaterial({
     map: tex.wood || null,
     color: 0x7b563a,
     roughness: 0.78,
   });
-  const wrapMat = new THREE.MeshStandardMaterial({
-    color: 0x221b2b,
-    roughness: 0.92,
-  });
   const brassMat = new THREE.MeshStandardMaterial({
     color: 0xc99a4a,
     roughness: 0.32,
     metalness: 0.78,
   });
-  const glowViolet = new THREE.MeshBasicMaterial({ color: 0xb18aff });
-  const glowAmber = new THREE.MeshBasicMaterial({ color: 0xffa63d });
-  const glowSolar = new THREE.MeshBasicMaterial({ color: 0xffbb44 });
-  const glowFrost = new THREE.MeshBasicMaterial({ color: 0x7ceeff });
+  const glowCyan = new THREE.MeshBasicMaterial({ color: 0x6ef3ff });
+  const glowFrost = new THREE.MeshBasicMaterial({ color: 0x7be8ff });
+  const glowAmber = new THREE.MeshBasicMaterial({ color: 0xffba52 });
+  const glowViolet = new THREE.MeshBasicMaterial({ color: 0xb388ff });
 
-  // 1) 발도도 · 천뢰일섬 (칠흑 검신 + 황동 코등이 + 보라 번개 날선)
-  const katana = new THREE.Group();
-  const kGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.38, 8), wrapMat);
-  kGrip.rotation.x = Math.PI / 2;
-  kGrip.position.set(0, 0, 0.08);
-  const kPommel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.04, 8), brassMat);
-  kPommel.rotation.x = Math.PI / 2;
-  kPommel.position.set(0, 0, 0.28);
-  const kTsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.025, 10), brassMat);
-  kTsuba.rotation.x = Math.PI / 2;
-  kTsuba.position.set(0, 0, -0.12);
-  const kBlade = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.075, 1.18), darkSteelMat);
-  kBlade.position.set(0, 0.015, -0.72);
-  const kTip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.2, 4), darkSteelMat);
-  kTip.rotation.x = -Math.PI / 2;
-  kTip.rotation.z = Math.PI / 4;
-  kTip.position.set(0, 0.02, -1.4);
-  const kEdge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.018, 1.16), glowViolet);
-  kEdge.position.set(0, 0.052, -0.72);
-  katana.add(kGrip, kPommel, kTsuba, kBlade, kTip, kEdge);
+  // 1) 돌격소총 · 전선 수호 (전술 리시버 + 곡선 탄창 + 홀로그램 도트사이트 + 시안 네온 라인)
+  const ar = new THREE.Group();
+  const arStock = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.14, 0.34), polymerMat);
+  arStock.position.set(0, -0.02, 0.18);
+  const arGrip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.18, 0.085), polymerMat);
+  arGrip.rotation.x = 0.26;
+  arGrip.position.set(0, -0.12, 0.0);
+  const arReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.135, 0.44), darkSteelMat);
+  arReceiver.position.set(0, 0.02, -0.16);
+  const arHandguard = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.105, 0.38), ironMat);
+  arHandguard.position.set(0, 0.02, -0.56);
+  const arBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.36, 8), darkSteelMat);
+  arBarrel.rotation.x = Math.PI / 2;
+  arBarrel.position.set(0, 0.03, -0.88);
+  const arMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.032, 0.09, 8), brassMat);
+  arMuzzle.rotation.x = Math.PI / 2;
+  arMuzzle.position.set(0, 0.03, -1.07);
+  const arMag = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.24, 0.105), polymerMat);
+  arMag.rotation.x = -0.18;
+  arMag.position.set(0, -0.15, -0.26);
+  const arSightFrame = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.07, 0.12), darkSteelMat);
+  arSightFrame.position.set(0, 0.12, -0.16);
+  const arReticle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.014), glowCyan);
+  arReticle.position.set(0, 0.125, -0.16);
+  const arNeonL = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.018, 0.34), glowCyan);
+  arNeonL.position.set(-0.052, 0.04, -0.55);
+  const arNeonR = arNeonL.clone();
+  arNeonR.position.x = 0.052;
+  ar.add(arStock, arGrip, arReceiver, arHandguard, arBarrel, arMuzzle, arMag, arSightFrame, arReticle, arNeonL, arNeonR);
+  ar.userData.muzzleLocal = new THREE.Vector3(0, 0.03, -1.12);
 
-  // 2) 황혼의 리볼버 · 하이눈 (6연발 회전 탄창 + 황동 프레임 + 호박 조준기)
+  // 2) 서리 샷건 · 이터널 블리자드 (중량 리시버 + 이중 펌프 배럴 + 서리 냉각 코일 + 빙결 조준경)
+  const shotgun = new THREE.Group();
+  const sStock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.42), woodMat);
+  sStock.position.set(0, -0.04, 0.04);
+  const sReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.135, 0.28), brassMat);
+  sReceiver.position.set(0, 0.02, -0.28);
+  for (const bx of [-0.038, 0.038]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.78, 8), darkSteelMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(bx, 0.052, -0.74);
+    shotgun.add(barrel);
+  }
+  const sUnderTube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.64, 8), ironMat);
+  sUnderTube.rotation.x = Math.PI / 2;
+  sUnderTube.position.set(0, -0.005, -0.68);
+  const sForend = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.085, 0.34), woodMat);
+  sForend.position.set(0, -0.015, -0.6);
+  const sFrostCoil = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.032, 0.24), glowFrost);
+  sFrostCoil.position.set(0, 0.095, -0.76);
+  const sRearSight = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.035), darkSteelMat);
+  sRearSight.position.set(0, 0.105, -0.22);
+  const sFrostTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), glowFrost);
+  sFrostTip.position.set(0, 0.104, -1.08);
+  shotgun.add(sStock, sReceiver, sUnderTube, sForend, sFrostCoil, sRearSight, sFrostTip);
+  shotgun.userData.muzzleLocal = new THREE.Vector3(0, 0.052, -1.14);
+
+  // 3) 황혼의 리볼버 · 하이눈 (6연발 회전 실린더 + 황동 프레임 + 롱배럴 + 호박빛 조준기)
   const revolver = new THREE.Group();
   const rGrip = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.22, 0.11), woodMat);
   rGrip.rotation.x = 0.28;
   rGrip.position.set(0, -0.09, 0.04);
-  const rFrame = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, 0.26), brassMat);
+  const rFrame = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.125, 0.28), brassMat);
   rFrame.position.set(0, 0.02, -0.1);
-  const rCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.15, 6), ironMat);
+  const rCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.155, 6), ironMat);
   rCylinder.rotation.x = Math.PI / 2;
   rCylinder.position.set(0, 0.04, -0.13);
-  const rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.44, 8), darkSteelMat);
+  const rCylinderGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.071, 0.028, 6), glowAmber);
+  rCylinderGlow.rotation.x = Math.PI / 2;
+  rCylinderGlow.position.set(0, 0.04, -0.13);
+  const rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.5, 8), darkSteelMat);
   rBarrel.rotation.x = Math.PI / 2;
-  rBarrel.position.set(0, 0.06, -0.44);
-  const rUnderlug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.048, 0.36), brassMat);
-  rUnderlug.position.set(0, 0.025, -0.4);
-  const rSight = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.035, 0.022), glowAmber);
-  rSight.position.set(0, 0.102, -0.63);
-  const rHammer = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.055, 0.04), brassMat);
+  rBarrel.position.set(0, 0.06, -0.47);
+  const rUnderlug = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.048, 0.42), brassMat);
+  rUnderlug.position.set(0, 0.024, -0.43);
+  const rSight = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.038, 0.024), glowAmber);
+  rSight.position.set(0, 0.104, -0.69);
+  const rHammer = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.058, 0.04), brassMat);
   rHammer.rotation.x = -0.5;
   rHammer.position.set(0, 0.095, 0.03);
-  revolver.add(rGrip, rFrame, rCylinder, rBarrel, rUnderlug, rSight, rHammer);
+  revolver.add(rGrip, rFrame, rCylinder, rCylinderGlow, rBarrel, rUnderlug, rSight, rHammer);
+  revolver.userData.muzzleLocal = new THREE.Vector3(0, 0.06, -0.73);
 
-  // 3) 작열 철판 해머 · 반숙 후라이 (두꺼운 철판 헤드 + 태양핵 황금 코일)
-  const hammer = new THREE.Group();
-  const hShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 1.48, 8), ironMat);
-  hShaft.rotation.x = Math.PI / 2;
-  hShaft.position.set(0, 0, -0.64);
-  const hGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.38, 8), wrapMat);
-  hGrip.rotation.x = Math.PI / 2;
-  hGrip.position.set(0, 0, 0.02);
-  const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.34), ironMat);
-  hHead.position.set(0, 0, -1.32);
-  const hRim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.39, 0.08), brassMat);
-  hRim.position.set(0, 0, -1.32);
-  const hCore = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), glowSolar);
-  hCore.scale.set(1.35, 0.85, 1.15);
-  hCore.position.set(0, 0, -1.32);
-  const hPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12), glowAmber);
-  hPlate.rotation.z = Math.PI / 2;
-  hPlate.position.set(0.27, 0, -1.32);
-  const hPlateL = hPlate.clone();
-  hPlateL.position.x = -0.27;
-  hammer.add(hShaft, hGrip, hHead, hRim, hCore, hPlate, hPlateL);
+  // 4) 별의 저격소총 · 천뢰 관통 (장거리 레일 바디 + 대구경 망원 스코프 + 칠흑/자전 보라 코일)
+  const sniper = new THREE.Group();
+  const nStock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.42), polymerMat);
+  nStock.position.set(0, -0.025, 0.22);
+  const nCheek = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.045, 0.22), woodMat);
+  nCheek.position.set(0, 0.065, 0.18);
+  const nGrip = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.18, 0.08), polymerMat);
+  nGrip.rotation.x = 0.24;
+  nGrip.position.set(0, -0.12, 0.01);
+  const nReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.13, 0.5), darkSteelMat);
+  nReceiver.position.set(0, 0.02, -0.2);
+  const nMag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.13), ironMat);
+  nMag.position.set(0, -0.1, -0.25);
+  const nBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.88, 8), darkSteelMat);
+  nBarrel.rotation.x = Math.PI / 2;
+  nBarrel.position.set(0, 0.035, -0.88);
+  const nBrake = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.12), ironMat);
+  nBrake.position.set(0, 0.035, -1.34);
+  // 망원 스코프 (마운트 + 경통 + 보라빛 대물렌즈 링)
+  const nMount1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.04), ironMat);
+  nMount1.position.set(0, 0.105, -0.12);
+  const nMount2 = nMount1.clone();
+  nMount2.position.z = -0.34;
+  const nScopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.44, 10), darkSteelMat);
+  nScopeTube.rotation.x = Math.PI / 2;
+  nScopeTube.position.set(0, 0.145, -0.24);
+  const nScopeBell = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.12, 10), darkSteelMat);
+  nScopeBell.rotation.x = Math.PI / 2;
+  nScopeBell.position.set(0, 0.145, -0.49);
+  const nScopeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 10), glowViolet);
+  nScopeRing.rotation.x = Math.PI / 2;
+  nScopeRing.position.set(0, 0.145, -0.54);
+  // 측면 레일 에너지 코일
+  const nRailL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.022, 0.62), glowViolet);
+  nRailL.position.set(-0.045, 0.04, -0.78);
+  const nRailR = nRailL.clone();
+  nRailR.position.x = 0.045;
+  sniper.add(
+    nStock,
+    nCheek,
+    nGrip,
+    nReceiver,
+    nMag,
+    nBarrel,
+    nBrake,
+    nMount1,
+    nMount2,
+    nScopeTube,
+    nScopeBell,
+    nScopeRing,
+    nRailL,
+    nRailR
+  );
+  sniper.userData.muzzleLocal = new THREE.Vector3(0, 0.035, -1.41);
 
-  // 4) 서리 더블배럴 · 이터널 블리자드 (이중 총열 + 서리 결정 코일)
-  const shotgun = new THREE.Group();
-  const sStock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.17, 0.46), woodMat);
-  sStock.position.set(0, -0.05, -0.06);
-  const sReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.2), brassMat);
-  sReceiver.position.set(0, 0.02, -0.32);
-  for (const bx of [-0.044, 0.044]) {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.78, 8), darkSteelMat);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(bx, 0.05, -0.74);
-    shotgun.add(barrel);
-  }
-  const sForend = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.34), woodMat);
-  sForend.position.set(0, -0.01, -0.58);
-  const sFrostCoil = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.22), glowFrost);
-  sFrostCoil.position.set(0, 0.095, -0.78);
-  const sFrostTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), glowFrost);
-  sFrostTip.position.set(0, 0.1, -1.06);
-  shotgun.add(sStock, sReceiver, sForend, sFrostCoil, sFrostTip);
-
-  return { katana, revolver, hammer, shotgun };
+  return { ar, shotgun, revolver, sniper };
 }

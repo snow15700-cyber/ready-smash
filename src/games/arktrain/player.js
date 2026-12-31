@@ -12,125 +12,58 @@ import {
 
 export { WEAPONS, UPGRADE_COSTS, getMasteryGrade };
 
+const BASE_FOV = 62;
+const EYE_HEIGHT = 1.56;
+const SLIDE_EYE_DROP = -0.55;
+const SLIDE_ROLL_RAD = 0.14;
+const SLIDE_DURATION = 0.48;
+const SLIDE_IFRAMES = 0.38;
+const SLIDE_SPEED = 12.5;
+const SLIDE_STAMINA = 24;
+const DOUBLE_TAP_WINDOW = 0.28;
+const JUMP_VELOCITY = 6.8;
+const GRAVITY = -18.0;
+
+// 1인칭 기본 / 조준(ADS) 뷰모델 오프셋
 const FP_OFFSETS = {
-  katana: { x: 0.34, y: -0.26, z: -0.54, rx: 0.22, ry: -0.18, rz: -0.16 },
-  revolver: { x: 0.26, y: -0.22, z: -0.46, rx: 0.02, ry: -0.04, rz: 0 },
-  hammer: { x: 0.38, y: -0.32, z: -0.56, rx: 0.18, ry: -0.22, rz: -0.12 },
-  shotgun: { x: 0.28, y: -0.24, z: -0.46, rx: 0.03, ry: -0.05, rz: 0 },
+  ar: { x: 0.28, y: -0.24, z: -0.46, rx: 0.02, ry: -0.04, rz: 0 },
+  shotgun: { x: 0.3, y: -0.26, z: -0.46, rx: 0.03, ry: -0.05, rz: 0 },
+  revolver: { x: 0.25, y: -0.22, z: -0.44, rx: 0.02, ry: -0.03, rz: 0 },
+  sniper: { x: 0.3, y: -0.25, z: -0.48, rx: 0.015, ry: -0.04, rz: 0 },
 };
 
 const FP_AIM_OFFSETS = {
-  revolver: { x: 0.06, y: -0.16, z: -0.4, rx: 0, ry: 0, rz: 0 },
-  shotgun: { x: 0.12, y: -0.18, z: -0.42, rx: 0.01, ry: -0.01, rz: 0 },
+  ar: { x: 0.0, y: -0.155, z: -0.36, rx: 0, ry: 0, rz: 0 },
+  shotgun: { x: 0.04, y: -0.17, z: -0.38, rx: 0.005, ry: -0.005, rz: 0 },
+  revolver: { x: 0.0, y: -0.15, z: -0.38, rx: 0, ry: 0, rz: 0 },
+  sniper: { x: 0.0, y: -0.165, z: -0.34, rx: 0, ry: 0, rz: 0 },
 };
+
+function defaultRunCardBuffs() {
+  return {
+    dmgMult: 1.0,
+    reloadMult: 1.0,
+    maxHpBonus: 0,
+    slideReload: false,
+    critBonus: 0,
+    ammoBonus: 0,
+    ultGainMult: 1.0,
+    staminaRegenMult: 1.0,
+    scrapMult: 1.0,
+    justReloadBonus: 0,
+    frostChain: false,
+    partnerSync: false,
+  };
+}
 
 export function createPlayer(scene, tex) {
   const root = new THREE.Group();
-  root.position.set(0.6, 1.0, 2.5);
+  root.position.set(0.0, 1.0, 2.2);
   scene.add(root);
 
-  const bodyPivot = new THREE.Group();
-  root.add(bodyPivot);
-
-  // === 1-B 미니어처 생존자 (광장 둥근 아바타 + 방한 파카·털모자·고글·가죽 배낭) ===
-  const parkaMat = new THREE.MeshStandardMaterial({ map: tex.parka, roughness: 0.88, metalness: 0.05 });
-  const furMat = new THREE.MeshStandardMaterial({ color: 0xcabaa0, roughness: 0.95 });
-  const knitMat = new THREE.MeshStandardMaterial({ map: tex.knit, roughness: 0.92 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.78 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb88b4a, metalness: 0.65, roughness: 0.35 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2e8da, roughness: 0.7 });
-  const lensMat = new THREE.MeshStandardMaterial({ color: 0x6ec5e8, metalness: 0.5, roughness: 0.2 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x423023, roughness: 0.85 });
-
-  // 두꺼운 방한 파카 몸통 (둥근 아바타 실루엣 유지)
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.48, 8, 12), parkaMat);
-  torso.position.y = 0.72;
-  torso.castShadow = true;
-  bodyPivot.add(torso);
-
-  // 털 목도리 칼라
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.11, 8, 14), furMat);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 1.06;
-  bodyPivot.add(collar);
-
-  // 둥근 머리 + 뜨개질 털모자 + 방울
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 14, 12), skinMat);
-  head.position.y = 1.38;
-  head.castShadow = true;
-  bodyPivot.add(head);
-
-  const beanie = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    knitMat
-  );
-  beanie.position.y = 1.44;
-  beanie.castShadow = true;
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), knitMat);
-  pom.position.set(0, 1.88, 0.04);
-  bodyPivot.add(beanie, pom);
-
-  // 황동 설원 고글 (이마 쪽)
-  const goggleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.045, 6, 16), leatherMat);
-  goggleStrap.rotation.x = Math.PI / 2;
-  goggleStrap.position.y = 1.46;
-  for (const gx of [-0.14, 0.14]) {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 10), brassMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(gx, 1.46, -0.39);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.1, 10), lensMat);
-    lens.rotation.x = Math.PI / 2;
-    lens.position.set(gx, 1.46, -0.395);
-    bodyPivot.add(rim, lens);
-  }
-  bodyPivot.add(goggleStrap);
-
-  // 가죽 배낭 + 침낭 롤 (등 뒤에서 볼 때 1-B 디테일 핵심!)
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.62, 0.28), leatherMat);
-  pack.position.set(0, 0.8, 0.45);
-  pack.castShadow = true;
-  const sleepRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.6, 10), furMat);
-  sleepRoll.rotation.z = Math.PI / 2;
-  sleepRoll.position.set(0, 0.44, 0.48);
-  bodyPivot.add(pack, sleepRoll);
-
-  // 떠 있는 손 + 3인칭 무기 피벗 (기존 ready-smash hands 스타일!)
-  const handPivot = new THREE.Group();
-  handPivot.position.set(0.52, 0.92, -0.25);
-  bodyPivot.add(handPivot);
-
-  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), gloveMat);
-  handPivot.add(rightHand);
-
-  const weaponMeshes = buildWeaponMeshes(tex);
-  for (const m of Object.values(weaponMeshes)) {
-    handPivot.add(m);
-  }
-
-  // 3인칭 반투명 시야 확보용 머티리얼 목록 수집 (조준·근접 시 부드럽게 32%로 페이드)
-  const fadeMatSet = new Set([
-    parkaMat,
-    furMat,
-    knitMat,
-    leatherMat,
-    brassMat,
-    skinMat,
-    lensMat,
-    gloveMat,
-  ]);
-  for (const group of Object.values(weaponMeshes)) {
-    group.traverse((child) => {
-      if (child.isMesh && child.material) {
-        fadeMatSet.add(child.material);
-      }
-    });
-  }
-  const fadeMats = Array.from(fadeMatSet);
-  let bodyOpacity = 1.0;
-
-  // === 1인칭 뷰모델 (카메라 동기화 루트 — camera가 scene에 없어도 정상 렌더링) ===
+  // === 1인칭 고정 뷰모델 (카메라 동기화 루트 — camera가 scene에 없어도 정상 렌더링) ===
   const fpRoot = new THREE.Group();
-  fpRoot.visible = false;
+  fpRoot.visible = true;
   scene.add(fpRoot);
 
   const fpPivot = new THREE.Group();
@@ -138,8 +71,8 @@ export function createPlayer(scene, tex) {
   fpRoot.add(fpPivot);
 
   const fpHandMat = new THREE.MeshStandardMaterial({ color: 0x423023, roughness: 0.85 });
-  const fpHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), fpHandMat);
-  fpHand.position.set(0, -0.04, 0.06);
+  const fpHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), fpHandMat);
+  fpHand.position.set(0, -0.045, 0.06);
   fpPivot.add(fpHand);
 
   const fpWeaponMeshes = buildWeaponMeshes(tex);
@@ -147,38 +80,16 @@ export function createPlayer(scene, tex) {
     fpPivot.add(m);
   }
 
-  // 패링/가드 시각 링 (우클릭 시 캐릭터 앞에 황금/청색 원호 표시)
-  const guardRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.55, 0.76, 20),
-    new THREE.MeshBasicMaterial({ color: 0xffd470, side: THREE.DoubleSide, transparent: true, opacity: 0 })
-  );
-  guardRing.position.set(0, 1.05, -0.95);
-  bodyPivot.add(guardRing);
-
-  // 근접 휘두르기 호(Slash Arc) 이펙트
-  const slashArc = new THREE.Mesh(
-    new THREE.RingGeometry(0.95, 2.35, 18, 1, -Math.PI * 0.45, Math.PI * 0.9),
-    new THREE.MeshBasicMaterial({
-      color: 0xffd68a,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  slashArc.rotation.x = -Math.PI / 2;
-  slashArc.position.set(0, 1.0, -0.4);
-  bodyPivot.add(slashArc);
-
   // === 무기별 초기 상태 맵 ===
   const ammoByWeapon = {};
   const ultGaugeByWeapon = {};
   const weaponLevels = {};
+  const eCdByWeapon = {};
   for (const w of WEAPONS) {
     ammoByWeapon[w.id] = w.ammo;
     ultGaugeByWeapon[w.id] = 0;
     weaponLevels[w.id] = 1;
+    eCdByWeapon[w.id] = 0;
   }
 
   // === 플레이어 상태 ===
@@ -191,22 +102,28 @@ export function createPlayer(scene, tex) {
     maxKits: 3,
     scrap: 20,
     weaponIdx: 0,
-    viewMode: 'third', // 'third' | 'first'
+    viewMode: 'first', // 1인칭 고정 FPS
     yaw: 0, // 카메라 수평 각도 (0 = -Z 앞쪽)
-    pitch: 0.24,
+    pitch: 0,
     atkCd: 0,
     qCd: 0,
+    eCd: 0,
+    eCdByWeapon,
     rmbCd: 0,
     swingAnim: 0,
-    swingCombo: 0,
-    // 구르기 회피
-    rollTimer: 0,
-    rollDir: new THREE.Vector3(),
+    recoilKick: 0,
+    skillAnim: 0,
+    // 점프 & 수직 물리
+    vy: 0,
+    grounded: true,
+    // 슬라이드/구르기 긴급 회피 (Space 더블탭)
+    slideTimer: 0,
+    rollTimer: 0, // 호환 별칭
+    slideDir: new THREE.Vector3(0, 0, -1),
+    rollDir: new THREE.Vector3(0, 0, -1),
+    slideTiltDir: 1,
     iFrames: 0,
-    // 패링 & 가드 & 조준
-    parryTimer: 0,
-    parryStacks: 0, // 발도도 번개 스택 (0..3)
-    guarding: false,
+    // 조준 & 피격
     aiming: false,
     hurtFlash: 0,
     dead: false,
@@ -223,6 +140,13 @@ export function createPlayer(scene, tex) {
     ultGauge: 0,
     weaponLevels,
     mastery: loadMastery(),
+    // 팀 시너지 버프 (E 스킬 / 파트너 AI 연동)
+    synergyBuffs: {
+      flareTimer: 0, // 연사력/재장전 속도 +30%
+      scanTimer: 0, // 약점 치명타 배율 +35%
+      frostTimer: 0, // 빙결 충격탄 활성 표시
+      markTimer: 0, // 단죄의 표식탄 활성 표시
+    },
     // 객차 쾌적도 버프
     comfortBuffs: {
       maxHpBonus: 0,
@@ -231,93 +155,154 @@ export function createPlayer(scene, tex) {
       extraKits: 0,
       scrapMult: 1,
     },
+    // 로그라이크 런 카드 버프
+    runCards: [],
+    runCardBuffs: defaultRunCardBuffs(),
   };
+
+  let lastSpaceTime = -10;
+  let eyeOffsetY = 0;
+  let slideRoll = 0;
+  let walkPhase = 0;
+  let landDip = 0;
 
   function currentWeapon() {
     return WEAPONS[state.weaponIdx] || WEAPONS[0];
+  }
+
+  function getMaxAmmo(weaponId = currentWeapon().id) {
+    const w = WEAPONS.find((item) => item.id === weaponId) || currentWeapon();
+    const bonus = state.runCardBuffs.ammoBonus || 0;
+    return Math.max(1, Math.round(w.ammo * (1 + bonus)));
+  }
+
+  function recomputeMaxHp() {
+    const prevMaxHp = state.maxHp;
+    const bonus = (state.comfortBuffs.maxHpBonus || 0) + (state.runCardBuffs.maxHpBonus || 0);
+    state.maxHp = 100 + bonus;
+    if (state.maxHp > prevMaxHp && !state.dead) {
+      state.hp = Math.min(state.maxHp, state.hp + (state.maxHp - prevMaxHp));
+    } else if (state.hp > state.maxHp) {
+      state.hp = state.maxHp;
+    }
   }
 
   function setWeapon(idx) {
     const safeIdx = Math.max(0, Math.min(WEAPONS.length - 1, idx | 0));
     state.weaponIdx = safeIdx;
     const w = WEAPONS[safeIdx];
-    for (const [k, m] of Object.entries(weaponMeshes)) m.visible = k === w.id;
     for (const [k, m] of Object.entries(fpWeaponMeshes)) m.visible = k === w.id;
-    state.guarding = false;
     state.aiming = false;
-    state.parryTimer = 0;
     state.reloading = false;
     state.reloadProgress = 0;
     state.reloadAttemptedJust = false;
     state.justReloadShots = 0;
     state.ultGauge = state.ultGaugeByWeapon[w.id] || 0;
-    slashArc.material.color.setHex(w.ultColor || 0xffd68a);
+    state.eCd = state.eCdByWeapon[w.id] || 0;
   }
   setWeapon(0);
 
-  function toggleViewMode(explicitMode) {
-    if (explicitMode === 'first' || explicitMode === 'third') {
-      state.viewMode = explicitMode;
-    } else {
-      state.viewMode = state.viewMode === 'third' ? 'first' : 'third';
+  // 1인칭 고정 FPS: 호환성 유지용 no-op
+  function toggleViewMode() {
+    state.viewMode = 'first';
+    fpRoot.visible = !state.dead;
+    return 'first';
+  }
+
+  function refillAmmoAll() {
+    for (const w of WEAPONS) {
+      state.ammoByWeapon[w.id] = getMaxAmmo(w.id);
     }
-    const isFirst = state.viewMode === 'first';
-    bodyPivot.visible = !isFirst;
-    fpRoot.visible = isFirst && !state.dead;
-    if (isFirst) {
-      // 1인칭 진입 시 불투명도 초기화
-      bodyOpacity = 1.0;
-      for (const m of fadeMats) {
-        m.transparent = false;
-        m.opacity = 1.0;
-        m.depthWrite = true;
-      }
-    }
-    return state.viewMode;
+    state.reloading = false;
+    state.reloadProgress = 0;
+    state.reloadAttemptedJust = false;
+  }
+
+  function heal(amount) {
+    if (state.dead || !amount || amount <= 0) return 0;
+    const before = state.hp;
+    state.hp = Math.min(state.maxHp, state.hp + amount);
+    return Math.round(state.hp - before);
   }
 
   function reset() {
+    recomputeMaxHp();
     state.hp = state.maxHp;
     state.stamina = state.maxStamina;
     state.kits = state.maxKits;
     state.dead = false;
+    state.vy = 0;
+    state.grounded = true;
+    state.slideTimer = 0;
     state.rollTimer = 0;
     state.iFrames = 0;
-    state.parryTimer = 0;
-    state.guarding = false;
     state.aiming = false;
     state.reloading = false;
     state.reloadProgress = 0;
     state.reloadAttemptedJust = false;
     state.justReloadShots = 0;
+    state.recoilKick = 0;
+    state.skillAnim = 0;
+    state.eCd = 0;
     for (const w of WEAPONS) {
-      state.ammoByWeapon[w.id] = w.ammo;
+      state.ammoByWeapon[w.id] = getMaxAmmo(w.id);
+      state.eCdByWeapon[w.id] = 0;
     }
-    root.position.set(0.6, 1.0, 2.5);
-    bodyPivot.rotation.set(0, 0, 0);
-    fpRoot.visible = state.viewMode === 'first';
+    state.synergyBuffs.flareTimer = 0;
+    state.synergyBuffs.scanTimer = 0;
+    state.synergyBuffs.frostTimer = 0;
+    state.synergyBuffs.markTimer = 0;
+    eyeOffsetY = 0;
+    slideRoll = 0;
+    landDip = 0;
+    lastSpaceTime = -10;
+    state.pitch = 0;
+    root.position.set(0.0, 1.0, 2.2);
+    fpRoot.visible = true;
   }
 
   // === 탄약 & 저스트 리로드 ===
   function canFire() {
-    if (state.dead || state.atkCd > 0) return false;
+    if (state.dead || state.atkCd > 0 || state.reloading) return false;
     const w = currentWeapon();
-    if (w.melee) return true;
-    if (state.reloading) return false;
     return (state.ammoByWeapon[w.id] || 0) > 0;
+  }
+
+  function getReloadSpeedMult() {
+    const flareMult = state.synergyBuffs.flareTimer > 0 ? 1.3 : 1.0;
+    const cardMult = state.runCardBuffs.reloadMult || 1.0;
+    return flareMult * cardMult;
+  }
+
+  function getFireCooldown(weaponId = currentWeapon().id) {
+    const w = WEAPONS.find((item) => item.id === weaponId) || currentWeapon();
+    let speedMult = state.synergyBuffs.flareTimer > 0 ? 1.3 : 1.0;
+    const lvInfo = getUpgradeInfo(state.weaponLevels[w.id] || 1);
+    if (w.id === 'ar' && lvInfo.evoUnlocked && state.justReloadShots > 0) {
+      speedMult *= 1.25;
+    }
+    return w.cd / speedMult;
+  }
+
+  function getCritMultiplier(weaponId = currentWeapon().id) {
+    const w = WEAPONS.find((item) => item.id === weaponId) || currentWeapon();
+    const scanBonus = state.synergyBuffs.scanTimer > 0 ? 0.35 : 0;
+    const cardBonus = state.runCardBuffs.critBonus || 0;
+    return (w.critMult || 1.6) + scanBonus + cardBonus;
   }
 
   function startReload() {
     const w = currentWeapon();
-    if (state.dead || w.melee || !w.ammo) return 'not_applicable';
+    if (state.dead) return 'not_applicable';
     // 이미 장전 중이면 R 재입력 = 저스트 리로드 시도!
     if (state.reloading) {
       return tryJustReload();
     }
-    if ((state.ammoByWeapon[w.id] || 0) >= w.ammo) return 'full';
+    const maxA = getMaxAmmo(w.id);
+    if ((state.ammoByWeapon[w.id] || 0) >= maxA) return 'full';
     state.reloading = true;
     state.reloadProgress = 0;
-    state.reloadDuration = w.reloadTime || 1.3;
+    state.reloadDuration = (w.reloadDur || w.reloadTime || 1.5) / getReloadSpeedMult();
     state.reloadAttemptedJust = false;
     state.aiming = false;
     sfx.reloadStart?.();
@@ -326,29 +311,28 @@ export function createPlayer(scene, tex) {
 
   function tryJustReload() {
     const w = currentWeapon();
-    if (!state.reloading || state.reloadAttemptedJust || w.melee) return 'invalid';
+    if (!state.reloading || state.reloadAttemptedJust) return 'invalid';
     state.reloadAttemptedJust = true;
     const [winStart, winEnd] = w.justReloadWindow || [0.45, 0.72];
     if (state.reloadProgress >= winStart && state.reloadProgress <= winEnd) {
-      state.ammoByWeapon[w.id] = w.ammo;
+      const maxA = getMaxAmmo(w.id);
+      state.ammoByWeapon[w.id] = maxA;
       state.reloading = false;
       state.reloadProgress = 0;
-      state.justReloadShots = w.ammo;
+      state.justReloadShots = maxA;
       state.justReloadFlash = 1.4;
-      addUltGauge(w.justReloadGauge || 30, w.id);
+      addUltGauge(w.justReloadGauge || 28, w.id);
       const res = addMasteryXp(w.id, 12);
       state.mastery = res.mastery;
       sfx.justReloadSuccess?.();
       return 'just_success';
     }
-    // 타이밍 실패 시 약간의 지연
     state.reloadProgress = Math.max(0, state.reloadProgress - 0.14);
     return 'just_miss';
   }
 
   function consumeAmmo(count = 1) {
     const w = currentWeapon();
-    if (w.melee) return true;
     if (state.reloading) return false;
     const cur = state.ammoByWeapon[w.id] || 0;
     if (cur < count) {
@@ -359,13 +343,69 @@ export function createPlayer(scene, tex) {
     if (state.justReloadShots > 0) {
       state.justReloadShots = Math.max(0, state.justReloadShots - 1);
     }
+    triggerFireRecoil(w.id);
     return true;
+  }
+
+  function triggerFireRecoil(weaponId = currentWeapon().id) {
+    const kickByGun = { ar: 0.45, shotgun: 1.0, revolver: 0.85, sniper: 1.15 };
+    state.recoilKick = Math.min(1.4, (state.recoilKick || 0) + (kickByGun[weaponId] || 0.6));
+    state.swingAnim = Math.max(state.swingAnim, 0.16);
+  }
+
+  // === 병과 팀 시너지 스킬 (E) ===
+  function applySynergyBuff(type, duration = 7.0) {
+    if (type === 'flare') {
+      state.synergyBuffs.flareTimer = Math.max(state.synergyBuffs.flareTimer, duration);
+    } else if (type === 'scan') {
+      state.synergyBuffs.scanTimer = Math.max(state.synergyBuffs.scanTimer, duration);
+    } else if (type === 'frost') {
+      state.synergyBuffs.frostTimer = Math.max(state.synergyBuffs.frostTimer, duration);
+    } else if (type === 'mark') {
+      state.synergyBuffs.markTimer = Math.max(state.synergyBuffs.markTimer, duration);
+    }
+  }
+
+  function triggerClassSkill() {
+    if (state.dead) return { ok: false, reason: 'dead' };
+    const w = currentWeapon();
+    const curCd = state.eCdByWeapon[w.id] || 0;
+    if (curCd > 0) {
+      return { ok: false, reason: 'cooldown', remaining: curCd, weapon: w };
+    }
+    const cd = w.eCd || 12;
+    state.eCdByWeapon[w.id] = cd;
+    state.eCd = cd;
+    state.skillAnim = 0.35;
+
+    if (w.eType === 'flare') {
+      applySynergyBuff('flare', 7.0);
+      sfx.synergyFlare?.();
+    } else if (w.eType === 'scan') {
+      applySynergyBuff('scan', 7.0);
+      sfx.synergyScan?.();
+    } else if (w.eType === 'frost') {
+      applySynergyBuff('frost', 6.0);
+      sfx.shotgun?.();
+    } else if (w.eType === 'mark') {
+      applySynergyBuff('mark', 6.5);
+      sfx.revolver?.();
+    }
+
+    return {
+      ok: true,
+      weapon: w,
+      type: w.eType,
+      name: w.eName,
+      cd,
+    };
   }
 
   // === 필살 게이지 & 숙련도 & 강화 ===
   function addUltGauge(amount, weaponId = currentWeapon().id) {
+    const mult = state.runCardBuffs.ultGainMult || 1.0;
     const prev = state.ultGaugeByWeapon[weaponId] || 0;
-    const next = Math.max(0, Math.min(100, prev + amount));
+    const next = Math.max(0, Math.min(100, prev + amount * mult));
     state.ultGaugeByWeapon[weaponId] = next;
     if (weaponId === currentWeapon().id) {
       state.ultGauge = next;
@@ -374,9 +414,6 @@ export function createPlayer(scene, tex) {
   }
 
   function isUltReady(weaponId = currentWeapon().id) {
-    if (weaponId === 'katana') {
-      return state.parryStacks >= 3 || (state.ultGaugeByWeapon.katana || 0) >= 100;
-    }
     return (state.ultGaugeByWeapon[weaponId] || 0) >= 100;
   }
 
@@ -386,12 +423,13 @@ export function createPlayer(scene, tex) {
     const masteryEntry = state.mastery[w.id] || { xp: 0 };
     const grade = getMasteryGrade(masteryEntry.xp);
     const comfortMult = state.comfortBuffs.atkMult || 1;
-    const justMult =
-      !w.melee && w.id === currentWeapon().id && state.justReloadShots > 0
-        ? w.justReloadBonusDmg || 1.3
-        : 1.0;
+    const cardMult = state.runCardBuffs.dmgMult || 1;
+    const justBase = (w.justReloadBonusDmg || 1.3) + (state.runCardBuffs.justReloadBonus || 0);
+    const justMult = w.id === currentWeapon().id && state.justReloadShots > 0 ? justBase : 1.0;
     const ultBonus = opts.isUlt ? 1 + grade.ultBonus : 1.0;
-    return Math.round(w.dmg * lvInfo.dmgMult * (1 + grade.dmgBonus) * comfortMult * justMult * ultBonus);
+    return Math.round(
+      w.dmg * lvInfo.dmgMult * (1 + grade.dmgBonus) * comfortMult * cardMult * justMult * ultBonus
+    );
   }
 
   function consumeUlt() {
@@ -399,16 +437,17 @@ export function createPlayer(scene, tex) {
     if (!isUltReady(w.id)) return null;
     state.ultGaugeByWeapon[w.id] = 0;
     state.ultGauge = 0;
-    if (w.id === 'katana') state.parryStacks = 0;
     state.qCd = w.qCd;
     const mRes = addMasteryXp(w.id, 35, { ults: 1 });
     state.mastery = mRes.mastery;
     const lvInfo = getUpgradeInfo(state.weaponLevels[w.id] || 1);
     return {
       weapon: w,
+      name: w.ultName,
       quote: w.ultQuote,
       theme: w.ultTheme,
-      color: w.ultColor,
+      color: w.ultColorHex ?? 0x6ef3ff,
+      colorCss: w.ultColor,
       dmg: getWeaponDamage(w.id, { isUlt: true }),
       evoUnlocked: lvInfo.evoUnlocked,
       masteryLeveledUp: mRes.leveledUp,
@@ -418,15 +457,11 @@ export function createPlayer(scene, tex) {
 
   function recordWeaponHit(weaponId = currentWeapon().id, opts = {}) {
     const w = WEAPONS.find((item) => item.id === weaponId) || currentWeapon();
-    const gaugeGain = opts.isParry
-      ? 34
-      : opts.isCrit
-      ? w.gaugePerCrit || 20
-      : w.gaugePerHit || 14;
+    const gaugeGain = opts.isCrit ? w.gaugePerCrit || 18 : w.gaugePerHit || 10;
     if (!opts.skipGauge) {
       addUltGauge(gaugeGain, w.id);
     }
-    const xpGain = opts.isKill ? 14 : opts.isParry ? 15 : opts.isCrit ? 5 : 2;
+    const xpGain = opts.isKill ? 14 : opts.isCrit ? 5 : 2;
     const res = addMasteryXp(w.id, xpGain, { kills: opts.isKill ? 1 : 0 });
     state.mastery = res.mastery;
     return res;
@@ -461,7 +496,6 @@ export function createPlayer(scene, tex) {
   }
 
   function applyComfortBuffs(buffs = {}) {
-    const prevMaxHp = state.maxHp;
     const prevMaxKits = state.maxKits;
     state.comfortBuffs = {
       maxHpBonus: Number(buffs.maxHpBonus) || 0,
@@ -470,16 +504,181 @@ export function createPlayer(scene, tex) {
       extraKits: Number(buffs.extraKits) || 0,
       scrapMult: Number(buffs.scrapMult) || 1,
     };
-    state.maxHp = 100 + state.comfortBuffs.maxHpBonus;
-    if (state.maxHp > prevMaxHp && !state.dead) {
-      state.hp = Math.min(state.maxHp, state.hp + (state.maxHp - prevMaxHp));
-    } else if (state.hp > state.maxHp) {
-      state.hp = state.maxHp;
-    }
+    recomputeMaxHp();
     state.maxKits = 3 + state.comfortBuffs.extraKits;
     if (state.maxKits > prevMaxKits) {
       state.kits = Math.min(state.maxKits, state.kits + (state.maxKits - prevMaxKits));
     }
+  }
+
+  function applyRunCards(cards = []) {
+    const list = Array.isArray(cards) ? cards : [];
+    state.runCards = list.slice();
+    const buffs = defaultRunCardBuffs();
+
+    for (const card of list) {
+      const stat = card && typeof card === 'object' ? card.stat || card : null;
+      if (!stat || typeof stat !== 'object') continue;
+
+      if (typeof stat.dmgMult === 'number') {
+        buffs.dmgMult *= stat.dmgMult > 0.5 ? stat.dmgMult : 1 + stat.dmgMult;
+      }
+      if (typeof stat.atkMult === 'number') {
+        buffs.dmgMult *= stat.atkMult > 0.5 ? stat.atkMult : 1 + stat.atkMult;
+      }
+      if (typeof stat.dmgBonus === 'number') {
+        buffs.dmgMult *= 1 + stat.dmgBonus;
+      }
+      if (typeof stat.reloadMult === 'number') {
+        buffs.reloadMult *= stat.reloadMult > 0.5 ? stat.reloadMult : 1 + stat.reloadMult;
+      }
+      if (typeof stat.reloadSpeed === 'number') {
+        buffs.reloadMult *= 1 + stat.reloadSpeed;
+      }
+      if (typeof stat.maxHpBonus === 'number') {
+        buffs.maxHpBonus += stat.maxHpBonus;
+      }
+      if (stat.slideReload) {
+        buffs.slideReload = true;
+      }
+      if (typeof stat.critBonus === 'number') {
+        buffs.critBonus += stat.critBonus;
+      }
+      if (typeof stat.critMult === 'number') {
+        buffs.critBonus += stat.critMult > 1 ? stat.critMult - 1 : stat.critMult;
+      }
+      if (typeof stat.ammoBonus === 'number') {
+        buffs.ammoBonus += stat.ammoBonus;
+      }
+      if (typeof stat.magBonus === 'number') {
+        buffs.ammoBonus += stat.magBonus;
+      }
+      if (typeof stat.ultGainMult === 'number') {
+        buffs.ultGainMult *= stat.ultGainMult > 0.5 ? stat.ultGainMult : 1 + stat.ultGainMult;
+      }
+      if (typeof stat.gaugeMult === 'number') {
+        buffs.ultGainMult *= stat.gaugeMult > 0.5 ? stat.gaugeMult : 1 + stat.gaugeMult;
+      }
+      if (typeof stat.staminaRegenMult === 'number') {
+        buffs.staminaRegenMult *= stat.staminaRegenMult > 0.5 ? stat.staminaRegenMult : 1 + stat.staminaRegenMult;
+      }
+      if (typeof stat.scrapMult === 'number') {
+        buffs.scrapMult *= stat.scrapMult > 0.5 ? stat.scrapMult : 1 + stat.scrapMult;
+      }
+      if (typeof stat.justReloadBonus === 'number') {
+        buffs.justReloadBonus += stat.justReloadBonus;
+      }
+      if (stat.frostChain) {
+        buffs.frostChain = true;
+      }
+      if (stat.partnerSync) {
+        buffs.partnerSync = true;
+      }
+    }
+
+    state.runCardBuffs = buffs;
+    recomputeMaxHp();
+    return { ...buffs };
+  }
+
+  // === 점프 (Space 1회) & 슬라이드/구르기 긴급 회피 (Space 0.28초 내 2회) ===
+  function triggerSlideDodge(moveVec) {
+    if (state.dead || state.slideTimer > 0 || state.stamina < SLIDE_STAMINA) return false;
+    state.stamina -= SLIDE_STAMINA;
+    state.slideTimer = SLIDE_DURATION;
+    state.rollTimer = SLIDE_DURATION;
+    state.iFrames = SLIDE_IFRAMES;
+    state.aiming = false;
+
+    const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+    const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+    if (moveVec && moveVec.lengthSq() > 0.01) {
+      state.slideDir.set(moveVec.x, 0, moveVec.z).normalize();
+    } else {
+      state.slideDir.copy(fwd);
+    }
+    state.rollDir.copy(state.slideDir);
+
+    // 슬라이드 방향에 따른 카메라 롤 기울기(±0.14 rad) 결정
+    const sideDot = state.slideDir.dot(right);
+    state.slideTiltDir = sideDot < -0.15 ? -1 : 1;
+
+    // '슬라이드 즉시 장전' 런 카드 효과
+    if (state.runCardBuffs.slideReload) {
+      const w = currentWeapon();
+      state.ammoByWeapon[w.id] = getMaxAmmo(w.id);
+      state.reloading = false;
+      state.reloadProgress = 0;
+      state.reloadAttemptedJust = false;
+    }
+
+    if (typeof sfx.slide === 'function') {
+      sfx.slide();
+    } else {
+      sfx.dodge?.();
+    }
+    return true;
+  }
+
+  function handleSpacePress(moveVec) {
+    if (state.dead) return 'none';
+    const now = performance.now() * 0.001;
+    const delta = now - lastSpaceTime;
+
+    if (delta <= DOUBLE_TAP_WINDOW && state.slideTimer <= 0 && state.stamina >= SLIDE_STAMINA) {
+      lastSpaceTime = -10;
+      if (triggerSlideDodge(moveVec)) {
+        return 'slide';
+      }
+    }
+
+    lastSpaceTime = now;
+    if (state.grounded && state.slideTimer <= 0) {
+      state.vy = JUMP_VELOCITY;
+      state.grounded = false;
+      sfx.jump?.();
+      return 'jump';
+    }
+    return 'none';
+  }
+
+  // 호환성 유지: Shift 또는 타이밍 회피에서 직접 슬라이드 회피 호출 가능
+  function tryDodge(moveVec) {
+    return triggerSlideDodge(moveVec);
+  }
+
+  function tryHeal() {
+    if (state.dead || state.kits <= 0 || state.hp >= state.maxHp) return false;
+    state.kits--;
+    state.hp = Math.min(state.maxHp, state.hp + 45);
+    sfx.heal?.();
+    return true;
+  }
+
+  function takeDamage(amount) {
+    if (state.dead) return 'dead';
+    if (state.iFrames > 0) return 'dodged';
+
+    const finalDmg = Math.max(0, Math.round(amount));
+    sfx.hurt?.();
+    state.hp = Math.max(0, state.hp - finalDmg);
+    state.hurtFlash = 0.32;
+    if (state.hp <= 0) {
+      state.dead = true;
+      fpRoot.visible = false;
+    }
+    return 'hit';
+  }
+
+  function getMuzzleWorldPos(out = new THREE.Vector3()) {
+    const w = currentWeapon();
+    const mesh = fpWeaponMeshes[w.id];
+    if (mesh && mesh.userData?.muzzleLocal) {
+      out.copy(mesh.userData.muzzleLocal);
+      mesh.localToWorld(out);
+      return out;
+    }
+    return out.set(root.position.x, root.position.y + EYE_HEIGHT - 0.1, root.position.z);
   }
 
   function getHudState() {
@@ -488,15 +687,16 @@ export function createPlayer(scene, tex) {
     const lvInfo = getUpgradeInfo(lv);
     const mEntry = state.mastery[w.id] || { xp: 0, kills: 0, ults: 0 };
     const grade = getMasteryGrade(mEntry.xp);
+    const eCd = state.eCdByWeapon[w.id] || 0;
     return {
-      viewMode: state.viewMode,
+      viewMode: 'first',
       weapon: w,
       weaponIdx: state.weaponIdx,
       weaponLevel: lv,
       evoUnlocked: lvInfo.evoUnlocked,
       nextUpgradeCost: lvInfo.nextCost,
       ammo: state.ammoByWeapon[w.id] || 0,
-      maxAmmo: w.ammo,
+      maxAmmo: getMaxAmmo(w.id),
       reloading: state.reloading,
       reloadProgress: state.reloadProgress,
       justReloadWindow: w.justReloadWindow || [0.45, 0.72],
@@ -504,13 +704,25 @@ export function createPlayer(scene, tex) {
       justReloadFlash: state.justReloadFlash,
       ultGauge: state.ultGauge,
       ultReady: isUltReady(w.id),
-      parryStacks: state.parryStacks,
+      ultName: w.ultName,
+      eCd,
+      eMaxCd: w.eCd || 12,
+      eReady: eCd <= 0.001,
+      eName: w.eName,
+      synergyBuffs: { ...state.synergyBuffs },
+      slideTimer: state.slideTimer,
+      sliding: state.slideTimer > 0,
+      grounded: state.grounded,
+      aiming: state.aiming,
       mastery: {
         ...mEntry,
         ...grade,
       },
       effectiveDmg: getWeaponDamage(w.id),
+      critMult: getCritMultiplier(w.id),
       comfortBuffs: { ...state.comfortBuffs },
+      runCardBuffs: { ...state.runCardBuffs },
+      runCards: state.runCards,
       hp: state.hp,
       maxHp: state.maxHp,
       stamina: state.stamina,
@@ -521,115 +733,69 @@ export function createPlayer(scene, tex) {
     };
   }
 
-  // === 회피 · 회복 · 피격 ===
-  function tryDodge(moveVec) {
-    if (state.dead || state.rollTimer > 0 || state.stamina < 25) return false;
-    state.stamina -= 25;
-    state.rollTimer = 0.52;
-    state.iFrames = 0.36;
-    state.guarding = false;
-    state.parryTimer = 0;
-    if (moveVec && moveVec.lengthSq() > 0.01) {
-      state.rollDir.copy(moveVec).normalize();
-    } else {
-      state.rollDir.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-    }
-    sfx.dodge();
-    return true;
-  }
-
-  function tryHeal() {
-    if (state.dead || state.kits <= 0 || state.hp >= state.maxHp) return false;
-    state.kits--;
-    state.hp = Math.min(state.maxHp, state.hp + 45);
-    sfx.heal();
-    return true;
-  }
-
-  function takeDamage(amount, isParryable = false, onParrySuccess = null) {
-    if (state.dead) return 'dead';
-    if (state.iFrames > 0) return 'dodged';
-
-    // 1) 패링 성공!
-    if (state.parryTimer > 0) {
-      state.parryTimer = 0;
-      state.iFrames = 0.45;
-      state.stamina = Math.min(state.maxStamina, state.stamina + 30);
-      const w = currentWeapon();
-      if (w.id === 'katana') {
-        state.parryStacks = Math.min(w.maxStacks || 3, state.parryStacks + 1);
-        recordWeaponHit('katana', { isParry: true });
-      }
-      sfx.parrySuccess();
-      if (onParrySuccess) onParrySuccess(isParryable, state.parryStacks);
-      return 'parried';
-    }
-
-    // 2) 해머 철판 가드 (피해 75% 감소)
-    let finalDmg = amount;
-    if (state.guarding && state.stamina >= 10) {
-      finalDmg = Math.round(amount * 0.25);
-      state.stamina = Math.max(0, state.stamina - 14);
-      sfx.hit(false);
-    } else {
-      sfx.hurt();
-    }
-
-    state.hp = Math.max(0, state.hp - finalDmg);
-    state.hurtFlash = 0.32;
-    if (state.hp <= 0) {
-      state.dead = true;
-      fpRoot.visible = false;
-    }
-    return state.guarding ? 'guarded' : 'hit';
-  }
-
   function clampPosition(pos, worldState) {
     const bossMode = !!worldState?.bossMode;
-    const carCount = Math.max(1, Number(worldState?.carCount) || 1);
-    const maxDeckZ = 6.0 + (carCount - 1) * 10.5;
     if (!bossMode) {
-      // 주행/정차 중: 기차 객차(아늑한 실내 + 오픈 데크) 이동 허용
-      pos.x = THREE.MathUtils.clamp(pos.x, -2.75, 2.75);
-      pos.z = THREE.MathUtils.clamp(pos.z, -5.0, maxDeckZ);
+      // 확장된 2량 방주 기차 (1호차 안식처 객실 + 연결 브릿지 + 2호차 전투 데크 & 옥상)
+      pos.x = THREE.MathUtils.clamp(pos.x, -3.8, 3.8);
+      pos.z = THREE.MathUtils.clamp(pos.z, -7.6, 19.2);
     } else {
-      // 보스전 정차: 기차 데크 + 경사로 + 넓은 얼음 호수 역 광장 자유 이동!
-      pos.x = THREE.MathUtils.clamp(pos.x, -4.0, 27.0);
-      pos.z = THREE.MathUtils.clamp(pos.z, -15.5, Math.max(16.5, maxDeckZ));
+      // 보스전 정차: 2량 기차 + 경사로 + 얼음 호수 역 광장
+      pos.x = THREE.MathUtils.clamp(pos.x, -4.2, 28.0);
+      pos.z = THREE.MathUtils.clamp(pos.z, -16.0, 20.0);
       // 기관차 본체 충돌
-      if (pos.x > -3.1 && pos.x < 3.1 && pos.z < -5.3) pos.z = -5.3;
+      if (pos.x > -4.1 && pos.x < 4.1 && pos.z < -8.0) {
+        pos.z = -8.0;
+      }
     }
   }
 
-  const _chestPos = new THREE.Vector3();
   const _camTarget = new THREE.Vector3();
   const _lookAt = new THREE.Vector3();
 
-  function update(dt, keys, world, camera, shakeAmt) {
+  function update(dt, keys, world, camera, shakeAmt = 0) {
     state.atkCd = Math.max(0, state.atkCd - dt);
     state.qCd = Math.max(0, state.qCd - dt);
     state.rmbCd = Math.max(0, state.rmbCd - dt);
     state.iFrames = Math.max(0, state.iFrames - dt);
-    state.parryTimer = Math.max(0, state.parryTimer - dt);
     state.hurtFlash = Math.max(0, state.hurtFlash - dt);
     state.swingAnim = Math.max(0, state.swingAnim - dt);
+    state.recoilKick = Math.max(0, state.recoilKick - dt * 6.5);
+    state.skillAnim = Math.max(0, state.skillAnim - dt);
     state.justReloadFlash = Math.max(0, state.justReloadFlash - dt);
+    landDip = Math.max(0, landDip - dt * 3.8);
+
+    // 무기별 E 스킬 쿨다운 감소
+    for (const w of WEAPONS) {
+      if (state.eCdByWeapon[w.id] > 0) {
+        state.eCdByWeapon[w.id] = Math.max(0, state.eCdByWeapon[w.id] - dt);
+      }
+    }
+    const w = currentWeapon();
+    state.eCd = state.eCdByWeapon[w.id] || 0;
+
+    // 팀 시너지 버프 타이머 감소
+    state.synergyBuffs.flareTimer = Math.max(0, state.synergyBuffs.flareTimer - dt);
+    state.synergyBuffs.scanTimer = Math.max(0, state.synergyBuffs.scanTimer - dt);
+    state.synergyBuffs.frostTimer = Math.max(0, state.synergyBuffs.frostTimer - dt);
+    state.synergyBuffs.markTimer = Math.max(0, state.synergyBuffs.markTimer - dt);
 
     // 재장전 진행
     if (state.reloading) {
-      const w = currentWeapon();
-      state.reloadProgress += dt / Math.max(0.1, state.reloadDuration || w.reloadTime || 1.3);
+      const dur = Math.max(0.15, state.reloadDuration || w.reloadDur || w.reloadTime || 1.5);
+      state.reloadProgress += dt / dur;
       if (state.reloadProgress >= 1.0) {
-        state.ammoByWeapon[w.id] = w.ammo;
+        state.ammoByWeapon[w.id] = getMaxAmmo(w.id);
         state.reloading = false;
         state.reloadProgress = 0;
         state.reloadAttemptedJust = false;
       }
     }
 
-    // 스태미나 회복 (쾌적도 버프 반영)
-    if (state.rollTimer <= 0 && !state.guarding) {
-      const regen = 26 * (state.comfortBuffs.staminaRegenMult || 1);
+    // 스태미나 회복 (쾌적도 + 런 카드 버프 반영)
+    if (state.slideTimer <= 0) {
+      const regen =
+        26 * (state.comfortBuffs.staminaRegenMult || 1) * (state.runCardBuffs.staminaRegenMult || 1);
       state.stamina = Math.min(state.maxStamina, state.stamina + regen * dt);
     }
 
@@ -637,7 +803,7 @@ export function createPlayer(scene, tex) {
     const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
     const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
     const move = new THREE.Vector3();
-    if (!state.dead) {
+    if (!state.dead && keys) {
       if (keys.KeyW) move.add(fwd);
       if (keys.KeyS) move.sub(fwd);
       if (keys.KeyD) move.add(right);
@@ -645,175 +811,151 @@ export function createPlayer(scene, tex) {
     }
 
     const isMoving = move.lengthSq() > 0.001;
-    if (state.rollTimer > 0) {
-      state.rollTimer -= dt;
-      const rollSpeed = 10.2;
-      root.position.addScaledVector(state.rollDir, rollSpeed * dt);
-      const t = 1 - Math.max(0, state.rollTimer) / 0.52;
-      bodyPivot.rotation.x = -t * Math.PI * 2;
-      root.rotation.y = Math.atan2(-state.rollDir.x, -state.rollDir.z);
-    } else {
-      bodyPivot.rotation.x = 0;
-      if (isMoving) {
-        move.normalize();
-        const spd = state.guarding || state.aiming ? 3.5 : 6.4;
-        root.position.addScaledVector(move, spd * dt);
-        bodyPivot.position.y = Math.abs(Math.sin(performance.now() * 0.013)) * 0.08;
-      } else {
-        bodyPivot.position.y = 0;
+    if (state.slideTimer > 0) {
+      state.slideTimer = Math.max(0, state.slideTimer - dt);
+      state.rollTimer = state.slideTimer;
+      root.position.addScaledVector(state.slideDir, SLIDE_SPEED * dt);
+    } else if (isMoving) {
+      move.normalize();
+      const spd = state.aiming ? 3.8 : 6.8;
+      root.position.addScaledVector(move, spd * dt);
+    }
+
+    clampPosition(root.position, world?.state);
+
+    // === 수직 중력 (-18 m/s²) + 계단·상자·2호차 옥상 부드러운 착지 ===
+    const prevY = root.position.y;
+    const wasGrounded = state.grounded;
+    state.vy += GRAVITY * dt;
+    root.position.y += state.vy * dt;
+
+    const groundY =
+      world && typeof world.getGroundY === 'function'
+        ? world.getGroundY(root.position.x, root.position.z, prevY)
+        : 1.0;
+
+    if (root.position.y <= groundY + 0.02 && state.vy <= 0) {
+      if (!wasGrounded && state.vy < -3.0) {
+        landDip = Math.min(0.12, Math.abs(state.vy) * 0.014);
       }
-      const diff = Math.atan2(Math.sin(state.yaw - root.rotation.y), Math.cos(state.yaw - root.rotation.y));
-      root.rotation.y += diff * Math.min(1, dt * 16);
+      root.position.y = groundY;
+      state.vy = 0;
+      state.grounded = true;
+    } else if (wasGrounded && state.vy <= 0 && root.position.y > groundY && root.position.y - groundY <= 0.45) {
+      // 계단/경사로 내려올 때 튕김 없이 부드럽게 밀착
+      root.position.y += (groundY - root.position.y) * Math.min(1, dt * 22);
+      state.vy = 0;
+      state.grounded = true;
+    } else if (root.position.y > groundY + 0.06) {
+      state.grounded = false;
     }
 
-    clampPosition(root.position, world.state);
-    const targetY = world.getGroundY(root.position.x, root.position.z);
-    root.position.y += (targetY - root.position.y) * Math.min(1, dt * 18);
+    root.rotation.y = state.yaw;
 
-    const w = currentWeapon();
+    // === 1인칭 고정 FPS 카메라 (눈높이 1.56 / 슬라이드 시 -0.55 & ±0.14 rad 롤 틸트) ===
+    const targetEyeOff = state.slideTimer > 0 ? SLIDE_EYE_DROP : 0;
+    eyeOffsetY += (targetEyeOff - eyeOffsetY) * Math.min(1, dt * 16);
 
-    // 3인칭 무기 휘두르기 / 패링 / 가드 애니메이션
-    if (state.swingAnim > 0) {
-      const p = state.swingAnim / 0.24;
-      const dir = state.swingCombo % 2 === 0 ? 1 : -1;
-      handPivot.rotation.y = dir * (1.2 - p * 2.4);
-      handPivot.rotation.x = -0.35 * Math.sin(p * Math.PI);
-      slashArc.material.opacity = w.melee && state.viewMode === 'third' ? p * 0.72 : 0;
-      slashArc.rotation.z = dir * (0.4 - p * 1.1);
-    } else {
-      handPivot.rotation.y *= Math.max(0, 1 - dt * 14);
-      handPivot.rotation.x *= Math.max(0, 1 - dt * 14);
-      slashArc.material.opacity = 0;
+    const targetSlideRoll = state.slideTimer > 0 ? SLIDE_ROLL_RAD * state.slideTiltDir : 0;
+    slideRoll += (targetSlideRoll - slideRoll) * Math.min(1, dt * 14);
+
+    if (isMoving && state.grounded && state.slideTimer <= 0) {
+      walkPhase += dt * (state.aiming ? 6.5 : 10.2);
     }
+    const bobY =
+      isMoving && state.grounded && state.slideTimer <= 0
+        ? Math.sin(walkPhase) * (state.aiming ? 0.012 : 0.032)
+        : 0;
 
-    // 패링·가드 오라 링
-    if (state.parryTimer > 0) {
-      guardRing.material.color.setHex(0xc8a2ff);
-      guardRing.material.opacity = 0.85;
-      guardRing.scale.setScalar(1.0 + (0.28 - state.parryTimer) * 1.1);
-    } else if (state.guarding) {
-      guardRing.material.color.setHex(0xffb454);
-      guardRing.material.opacity = 0.5;
-      guardRing.scale.setScalar(1.0);
-    } else {
-      guardRing.material.opacity = 0;
+    _camTarget.set(
+      root.position.x,
+      root.position.y + EYE_HEIGHT + eyeOffsetY + bobY - landDip,
+      root.position.z
+    );
+    if (shakeAmt > 0.001) {
+      _camTarget.x += (Math.random() - 0.5) * shakeAmt * 0.55;
+      _camTarget.y += (Math.random() - 0.5) * shakeAmt * 0.55;
     }
+    camera.position.lerp(_camTarget, Math.min(1, dt * 32));
 
     const sinY = Math.sin(state.yaw);
     const cosY = Math.cos(state.yaw);
-
-    if (state.viewMode === 'first') {
-      // === 1인칭 시점 (눈높이 + 우측 전방 무기 뷰모델) ===
-      bodyPivot.visible = false;
-      fpRoot.visible = !state.dead;
-
-      const bob = isMoving && state.rollTimer <= 0 ? Math.sin(performance.now() * 0.013) * 0.035 : 0;
-      _camTarget.set(root.position.x, root.position.y + 1.48 + bob, root.position.z);
-      if (shakeAmt > 0.001) {
-        _camTarget.x += (Math.random() - 0.5) * shakeAmt * 0.6;
-        _camTarget.y += (Math.random() - 0.5) * shakeAmt * 0.6;
-      }
-      camera.position.lerp(_camTarget, Math.min(1, dt * 28));
-
-      const cosP = Math.cos(state.pitch);
-      const sinP = Math.sin(state.pitch);
-      _lookAt.set(
-        camera.position.x - sinY * cosP * 10,
-        camera.position.y - sinP * 10,
-        camera.position.z - cosY * cosP * 10
-      );
-      camera.lookAt(_lookAt);
-
-      // 1인칭 뷰모델을 카메라에 동기화 + 스윙/반동/장전/가드 모션
-      fpRoot.position.copy(camera.position);
-      fpRoot.quaternion.copy(camera.quaternion);
-
-      const baseOff =
-        state.aiming && FP_AIM_OFFSETS[w.id] ? FP_AIM_OFFSETS[w.id] : FP_OFFSETS[w.id] || FP_OFFSETS.revolver;
-      const swayX = isMoving ? Math.cos(performance.now() * 0.0065) * 0.016 : 0;
-      const swayY = isMoving ? Math.abs(Math.sin(performance.now() * 0.0065)) * 0.014 : 0;
-
-      let tx = baseOff.x + swayX;
-      let ty = baseOff.y - swayY;
-      let tz = baseOff.z;
-      let rx = baseOff.rx;
-      let ry = baseOff.ry;
-      let rz = baseOff.rz;
-
-      if (state.swingAnim > 0) {
-        const p = state.swingAnim / 0.24;
-        if (w.melee) {
-          const dir = state.swingCombo % 2 === 0 ? 1 : -1;
-          tx -= dir * (0.28 * Math.sin(p * Math.PI));
-          tz -= 0.14 * Math.sin(p * Math.PI);
-          ry += dir * (1.1 - p * 2.1);
-          rx -= 0.55 * Math.sin(p * Math.PI);
-        } else {
-          // 사격 반동 킥백
-          tz += 0.11 * p;
-          rx += 0.28 * p;
-        }
-      }
-      if (state.reloading) {
-        const tilt = Math.sin(state.reloadProgress * Math.PI);
-        ty -= 0.16 * tilt;
-        rx -= 0.55 * tilt;
-        rz += 0.45 * tilt;
-      } else if (state.parryTimer > 0 || state.guarding) {
-        tx -= 0.18;
-        ty += 0.06;
-        rz += 0.65;
-        ry += 0.35;
-      }
-
-      const lerpF = Math.min(1, dt * 18);
-      fpPivot.position.x += (tx - fpPivot.position.x) * lerpF;
-      fpPivot.position.y += (ty - fpPivot.position.y) * lerpF;
-      fpPivot.position.z += (tz - fpPivot.position.z) * lerpF;
-      fpPivot.rotation.x += (rx - fpPivot.rotation.x) * lerpF;
-      fpPivot.rotation.y += (ry - fpPivot.rotation.y) * lerpF;
-      fpPivot.rotation.z += (rz - fpPivot.rotation.z) * lerpF;
-    } else {
-      // === 3인칭 어깨 너머 카메라 + 시야 확보 반투명 캐릭터 페이드 ===
-      bodyPivot.visible = true;
-      fpRoot.visible = false;
-
-      const dist = state.aiming ? 3.2 : 5.2;
-      const shoulder = state.aiming ? 0.86 : 0.92;
-      const height = state.aiming ? 1.82 : 2.32;
-
-      _camTarget.set(
-        root.position.x + sinY * dist + cosY * shoulder,
-        root.position.y + height + Math.sin(state.pitch) * dist * 0.62,
-        root.position.z + cosY * dist - sinY * shoulder
-      );
-      if (shakeAmt > 0.001) {
-        _camTarget.x += (Math.random() - 0.5) * shakeAmt;
-        _camTarget.y += (Math.random() - 0.5) * shakeAmt;
-      }
-      camera.position.lerp(_camTarget, Math.min(1, dt * 15));
-
-      _lookAt.set(
-        root.position.x - sinY * 8 + cosY * 0.42,
-        root.position.y + 1.45 - Math.sin(state.pitch) * 4.5,
-        root.position.z - cosY * 8 - sinY * 0.42
-      );
-      camera.lookAt(_lookAt);
-
-      // 조준 중이거나 카메라가 가까울 때(dist < 4.4) 캐릭터를 부드럽게 ~32% 반투명 처리
-      _chestPos.set(root.position.x, root.position.y + 1.15, root.position.z);
-      const actualDist = camera.position.distanceTo(_chestPos);
-      const wantFade = state.aiming || actualDist < 4.4;
-      const targetOp = wantFade ? 0.32 : 1.0;
-      bodyOpacity += (targetOp - bodyOpacity) * Math.min(1, dt * 12);
-
-      const isTrans = bodyOpacity < 0.99;
-      for (const m of fadeMats) {
-        m.transparent = isTrans;
-        m.opacity = isTrans ? bodyOpacity : 1.0;
-        m.depthWrite = bodyOpacity > 0.72;
-      }
+    const cosP = Math.cos(state.pitch);
+    const sinP = Math.sin(state.pitch);
+    _lookAt.set(
+      camera.position.x - sinY * cosP * 10,
+      camera.position.y - sinP * 10,
+      camera.position.z - cosY * cosP * 10
+    );
+    camera.lookAt(_lookAt);
+    if (Math.abs(slideRoll) > 0.0005) {
+      camera.rotateZ(slideRoll);
     }
+
+    // ADS 시야각(FOV) 줌 (저격소총 62 -> 42, 기타 총기 62 -> 50)
+    const targetFov = state.aiming ? (w.adsFov || (w.id === 'sniper' ? 42 : 50)) : BASE_FOV;
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 14);
+      camera.updateProjectionMatrix();
+    }
+
+    // === 1인칭 총기 뷰모델 동기화 + 반동 / 보행 흔들림 / ADS / 슬라이드 / 재장전 모션 ===
+    fpRoot.visible = !state.dead;
+    fpRoot.position.copy(camera.position);
+    fpRoot.quaternion.copy(camera.quaternion);
+
+    const baseOff =
+      state.aiming && FP_AIM_OFFSETS[w.id] ? FP_AIM_OFFSETS[w.id] : FP_OFFSETS[w.id] || FP_OFFSETS.ar;
+    const swayMult = state.aiming ? 0.25 : 1.0;
+    const swayX = isMoving && state.grounded && state.slideTimer <= 0 ? Math.cos(walkPhase * 0.5) * 0.015 * swayMult : 0;
+    const swayY =
+      isMoving && state.grounded && state.slideTimer <= 0 ? Math.abs(Math.sin(walkPhase * 0.5)) * 0.013 * swayMult : 0;
+
+    let tx = baseOff.x + swayX;
+    let ty = baseOff.y - swayY - landDip * 0.45;
+    let tz = baseOff.z;
+    let rx = baseOff.rx;
+    let ry = baseOff.ry;
+    let rz = baseOff.rz;
+
+    // 사격 반동 킥백
+    const kick = Math.max(state.recoilKick, state.swingAnim > 0 ? (state.swingAnim / 0.16) * 0.65 : 0);
+    if (kick > 0.001) {
+      const adsRecoil = state.aiming ? 0.6 : 1.0;
+      tz += 0.095 * kick * adsRecoil;
+      ty += 0.018 * kick * adsRecoil;
+      rx += 0.24 * kick * adsRecoil;
+    }
+
+    // 슬라이드 중 총기 전술 기울기
+    if (state.slideTimer > 0) {
+      tx -= 0.04;
+      ty -= 0.05;
+      rz += 0.28 * state.slideTiltDir;
+    }
+
+    // E 스킬 시전 모션
+    if (state.skillAnim > 0) {
+      const sp = Math.sin((state.skillAnim / 0.35) * Math.PI);
+      ty += 0.05 * sp;
+      rx += 0.18 * sp;
+    }
+
+    // 재장전 틸트 모션
+    if (state.reloading) {
+      const tilt = Math.sin(state.reloadProgress * Math.PI);
+      ty -= 0.18 * tilt;
+      rx -= 0.55 * tilt;
+      rz += 0.45 * tilt;
+    }
+
+    const lerpF = Math.min(1, dt * 20);
+    fpPivot.position.x += (tx - fpPivot.position.x) * lerpF;
+    fpPivot.position.y += (ty - fpPivot.position.y) * lerpF;
+    fpPivot.position.z += (tz - fpPivot.position.z) * lerpF;
+    fpPivot.rotation.x += (rx - fpPivot.rotation.x) * lerpF;
+    fpPivot.rotation.y += (ry - fpPivot.rotation.y) * lerpF;
+    fpPivot.rotation.z += (rz - fpPivot.rotation.z) * lerpF;
 
     return { move, forward: fwd };
   }
@@ -821,16 +963,28 @@ export function createPlayer(scene, tex) {
   return {
     root,
     state,
+    fpRoot,
+    fpPivot,
     setWeapon,
     toggleViewMode,
     reset,
+    handleSpacePress,
     tryDodge,
     tryHeal,
+    heal,
     takeDamage,
     canFire,
     consumeAmmo,
+    refillAmmoAll,
+    getMaxAmmo,
+    getFireCooldown,
+    getCritMultiplier,
+    getMuzzleWorldPos,
+    triggerFireRecoil,
     startReload,
     tryJustReload,
+    triggerClassSkill,
+    applySynergyBuff,
     addUltGauge,
     isUltReady,
     consumeUlt,
@@ -838,6 +992,7 @@ export function createPlayer(scene, tex) {
     getWeaponDamage,
     upgradeWeapon,
     applyComfortBuffs,
+    applyRunCards,
     getHudState,
     update,
   };

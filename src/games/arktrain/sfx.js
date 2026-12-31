@@ -483,6 +483,110 @@ class ArkSfx {
     this._noise(0.07, 360, 1.3, 0.12, 0, 'lowpass');
     this._tone(230, 120, 0.06, 'sine', 0.08, 0.065);
   }
+
+  // ===== 3단계: FPS 무기 · 기동 · 타이밍 QTE · 협동 시너지 효과음 =====
+
+  arShot() {
+    // 돌격소총: 짧고 단단한 펀치감 + 기계식 발사음
+    this._noise(0.075, 1950, 1.3, 0.17, 0, 'bandpass', 620);
+    this._tone(310, 72, 0.065, 'sawtooth', 0.15, 0);
+    this._tone(1550, 620, 0.028, 'triangle', 0.06, 0);
+  }
+
+  sniperShot() {
+    // 저격소총: 대구경 초음속 파열음 + 묵직한 저음 반향 + 볼트액션 철컥
+    this._noise(0.28, 1250, 0.75, 0.3, 0, 'bandpass', 240);
+    this._tone(175, 28, 0.34, 'sawtooth', 0.28, 0);
+    this._tone(95, 24, 0.38, 'sine', 0.24, 0.01);
+    this._noise(0.09, 3400, 1.8, 0.16, 0, 'highpass');
+    this._tone(1420, 920, 0.03, 'triangle', 0.07, 0.28);
+    this._tone(1680, 1180, 0.035, 'square', 0.055, 0.36);
+  }
+
+  jump() {
+    // 갑판 위 경쾌한 점프 도약음
+    this._tone(140, 290, 0.09, 'sine', 0.09, 0);
+    this._noise(0.08, 420, 1.2, 0.07, 0, 'bandpass', 920);
+  }
+
+  slide() {
+    // 눈발·강철 갑판 슬라이드 스우시
+    this._noise(0.26, 2600, 1.3, 0.15, 0, 'bandpass', 780);
+    this._noise(0.22, 4200, 2.0, 0.07, 0.02, 'highpass', 1800);
+    this._tone(190, 82, 0.18, 'triangle', 0.07, 0);
+  }
+
+  timingTrigger() {
+    // 타이밍 링 발동: 슬로우모션 베이스 드롭 + 긴장 핑
+    this._tone(165, 36, 0.42, 'sine', 0.24, 0, true);
+    this._tone(110, 28, 0.38, 'triangle', 0.16, 0, true);
+    this._noise(0.24, 620, 1.4, 0.11, 0, 'lowpass', 140, true);
+    this._tone(1174.66, 1182, 0.28, 'sine', 0.12, 0.03, true);
+    this._tone(1760, 1745, 0.2, 'triangle', 0.08, 0.05, true);
+  }
+
+  timingPerfect() {
+    // 퍼펙트 스매시: 맑은 크리스탈 차임 + 금속성 공명
+    this._noise(0.07, 3600, 2.4, 0.14, 0, 'bandpass', 1800, true);
+    this._tone(185, 68, 0.12, 'triangle', 0.16, 0, true);
+    this._tone(1046.5, 1052, 0.34, 'triangle', 0.17, 0, true);
+    this._tone(1318.5, 1326, 0.36, 'sine', 0.15, 0.035, true);
+    this._tone(1568.0, 1576, 0.4, 'triangle', 0.15, 0.07, true);
+    this._tone(2093.0, 2088, 0.48, 'sine', 0.14, 0.105, true);
+    this._tone(2637.0, 2625, 0.42, 'sine', 0.08, 0.14, true);
+  }
+
+  timingGood() {
+    // 굿 타이밍: 깔끔한 스우시 + 2음 차임
+    this._noise(0.14, 1400, 1.4, 0.11, 0, 'bandpass', 2800, true);
+    this._tone(783.99, 790, 0.18, 'sine', 0.13, 0.01, true);
+    this._tone(1046.5, 1054, 0.24, 'triangle', 0.13, 0.075, true);
+  }
+
+  timingMiss() {
+    // 미스: 묵직하고 둔탁한 실패 타격음
+    this._tone(125, 42, 0.2, 'triangle', 0.2, 0, true);
+    this._tone(92, 34, 0.18, 'sine', 0.16, 0.01, true);
+    this._noise(0.14, 240, 0.9, 0.14, 0, 'lowpass', 90, true);
+  }
+
+  synergyFlare() {
+    // 협동 신호탄: 상승 휘파람 + 따뜻한 버프 화음
+    this._tone(420, 1480, 0.26, 'sine', 0.11, 0);
+    this._noise(0.24, 1600, 2.2, 0.09, 0, 'bandpass', 3600);
+    this._noise(0.08, 2200, 1.2, 0.12, 0.24, 'bandpass', 900);
+    this._tone(349.23, 352, 0.42, 'triangle', 0.11, 0.24);
+    this._tone(440.0, 443, 0.44, 'sine', 0.11, 0.27);
+    this._tone(523.25, 526, 0.46, 'triangle', 0.11, 0.3);
+    this._tone(698.46, 702, 0.5, 'sine', 0.1, 0.33);
+  }
+
+  synergyScan() {
+    // 약점 스캔: 미래형 소나 핑 + 공명 에코
+    this._tone(980, 1960, 0.14, 'sine', 0.11, 0);
+    this._tone(1960, 1945, 0.36, 'sine', 0.14, 0.12);
+    this._tone(2940, 2915, 0.28, 'triangle', 0.07, 0.125);
+    this._tone(1960, 1940, 0.24, 'sine', 0.06, 0.32);
+    this._noise(0.06, 3800, 3.0, 0.05, 0.11, 'bandpass');
+  }
+
+  rescueSuccess() {
+    // 생존자·반려동물 구출 성공: 따뜻하고 희망찬 3음 팡파레
+    this._tone(523.25, 525, 0.18, 'triangle', 0.14, 0);
+    this._tone(659.25, 662, 0.2, 'triangle', 0.15, 0.13);
+    this._tone(783.99, 788, 0.42, 'triangle', 0.17, 0.26);
+    this._tone(1046.5, 1052, 0.48, 'sine', 0.13, 0.28);
+    this._tone(392.0, 394, 0.42, 'sine', 0.1, 0.26);
+  }
+
+  sanctuaryHeal() {
+    // 1번 안식처 객실 회복: 온화한 난로 종소리 + 따뜻한 회복 잔향
+    this._tone(523.25, 521, 0.55, 'sine', 0.13, 0);
+    this._tone(1046.5, 1042, 0.42, 'triangle', 0.06, 0);
+    this._tone(659.25, 663, 0.32, 'sine', 0.09, 0.1);
+    this._tone(783.99, 788, 0.36, 'sine', 0.09, 0.18);
+    this._tone(1174.66, 1180, 0.42, 'sine', 0.07, 0.26);
+  }
 }
 
 export const sfx = new ArkSfx();

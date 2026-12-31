@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>방주 기차 — 2단계 시안</title>
+  <title>방주 기차 — 1인칭 4병과 협동 로그라이크 FPS</title>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
   <style>
     :root {
@@ -47,6 +47,16 @@
       transition: opacity 80ms linear;
       z-index: 2;
     }
+    #slide-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 56%, rgba(239, 224, 194, 0.22) 100%);
+      opacity: 0;
+      transition: opacity 110ms ease-out;
+      z-index: 2;
+    }
+    #slide-vignette.on { opacity: 1; }
 
     /* 신화 스매시 필살기 연출 오버레이 */
     #ult-overlay {
@@ -91,6 +101,79 @@
       letter-spacing: 0.03em;
     }
 
+    /* 기준 링 + 수축 타이밍 링 QTE 오버레이 */
+    #timing-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 7;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-shadow: var(--qh-sh);
+    }
+    #timing-overlay.on { display: flex; }
+    #timing-mode {
+      font-family: 'Gowun Batang', serif;
+      font-weight: 700;
+      font-size: 26px;
+      color: var(--qh-gold);
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+    #timing-ring-box {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #timing-svg {
+      width: 220px;
+      height: 220px;
+      overflow: visible;
+    }
+    #timing-key-prompt {
+      position: absolute;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--qh-c);
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+    #timing-partner-badge {
+      margin-top: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--qw-dim);
+      display: none;
+    }
+    #timing-partner-badge.show { display: block; }
+    #timing-partner-badge.ready { color: var(--qh-gold); }
+    #timing-sub {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--qh-c2);
+    }
+    #timing-result {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      pointer-events: none;
+      font-family: 'Gowun Batang', serif;
+      font-weight: 700;
+      font-size: 38px;
+      letter-spacing: 0.06em;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.92);
+      opacity: 0;
+      transition: opacity 150ms ease-out;
+    }
+    #timing-result.on { opacity: 1; }
+
     /* 조용한 HUD — 상자·흐림 없이 글자·얇은 막대·그림자 중심 */
     #hud {
       position: fixed;
@@ -132,7 +215,7 @@
       font-size: 13px;
     }
     .bar-label {
-      min-width: 56px;
+      min-width: 58px;
       color: var(--qh-c2);
     }
     .bar-track {
@@ -161,7 +244,7 @@
       justify-content: flex-end;
       gap: 8px;
       pointer-events: auto;
-      max-width: 62vw;
+      max-width: 64vw;
     }
     .scrap-label {
       font-size: 14px;
@@ -246,11 +329,11 @@
     /* 중앙 배너 · 전투 콜아웃 · 상호작용 안내 · 조준점 · 저스트 리로드 바 */
     #banner {
       position: absolute;
-      top: 18%;
+      top: 17%;
       left: 50%;
       transform: translateX(-50%);
       font-family: 'Gowun Batang', serif;
-      font-size: 32px;
+      font-size: 30px;
       color: var(--qh-gold);
       opacity: 0;
       transition: opacity 220ms;
@@ -259,10 +342,10 @@
     #banner.on { opacity: 1; }
     #callout {
       position: absolute;
-      top: 28%;
+      top: 26%;
       left: 50%;
       transform: translateX(-50%);
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 700;
       opacity: 0;
       transition: opacity 150ms;
@@ -290,7 +373,7 @@
       width: 14px;
       height: 14px;
       transform: translate(-50%, -50%);
-      border: 1.5px solid rgba(239, 224, 194, 0.78);
+      border: 1.5px solid rgba(239, 224, 194, 0.82);
       border-radius: 50%;
       transition: transform 90ms, border-color 90ms;
     }
@@ -298,9 +381,10 @@
       border-color: #ff6b52;
       transform: translate(-50%, -50%) scale(1.45);
     }
-    #crosshair.parry {
-      border-color: #ffd48a;
-      transform: translate(-50%, -50%) scale(1.6);
+    #crosshair.ads {
+      width: 8px;
+      height: 8px;
+      border-color: var(--qh-gold);
     }
 
     /* 저스트 리로드 골든 바 (조준점 바로 아래) */
@@ -329,7 +413,7 @@
       bottom: 0;
       left: 45%;
       width: 27%;
-      background: rgba(255, 212, 138, 0.55);
+      background: rgba(255, 212, 138, 0.58);
     }
     #reload-needle {
       position: absolute;
@@ -346,7 +430,7 @@
       letter-spacing: 0.02em;
     }
 
-    /* 하단 좌측: 생존자 상태 + 쾌적도 */
+    /* 하단 좌측: 생존자 상태 + 식구/쾌적도 */
     .bottom-left {
       position: absolute;
       left: 24px;
@@ -362,7 +446,7 @@
     }
     .kit-row strong { color: var(--qh-gold); }
 
-    /* 하단 중앙: 무기 4종 + 탄약/필살 게이지 + 조작 안내 */
+    /* 하단 중앙: 4병과 총기 + 탄약/E시너지/Q필살 + 조작 안내 */
     .bottom-center {
       position: absolute;
       bottom: 18px;
@@ -407,7 +491,7 @@
       color: var(--qh-c2);
     }
     .ult-track {
-      width: 110px;
+      width: 100px;
       height: 5px;
       background: rgba(15, 22, 34, 0.78);
       border-radius: 3px;
@@ -429,11 +513,34 @@
       gap: 14px;
     }
 
-    /* 낮 정차 빠른 출발 CTA (화면 우측 하단) */
-    #day-cta-wrap {
+    /* 우측 하단: 파트너 협동 피드 + 낮 정차 출발 CTA */
+    .bottom-right {
       position: absolute;
       right: 24px;
       bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 320px;
+    }
+    #partner-status {
+      font-size: 12px;
+      color: var(--qw-dim);
+      text-align: right;
+    }
+    #partner-status strong { color: var(--qh-gold); }
+    #partner-feed {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--qh-c);
+      text-align: right;
+      opacity: 0;
+      transition: opacity 180ms;
+      min-height: 18px;
+    }
+    #partner-feed.on { opacity: 1; }
+    #day-cta-wrap {
       display: none;
       align-items: center;
       gap: 10px;
@@ -446,14 +553,14 @@
       position: fixed;
       inset: 0;
       z-index: 10;
-      background: rgba(8, 12, 20, 0.62);
+      background: rgba(8, 12, 20, 0.64);
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .modal-bg.hidden { display: none; }
     .modal {
-      width: min(500px, 92vw);
+      width: min(540px, 92vw);
       background: var(--qw);
       border-radius: 6px;
       padding: 26px 28px;
@@ -461,10 +568,14 @@
       flex-direction: column;
       gap: 14px;
     }
-    .modal h1 {
+    .modal.wide {
+      width: min(760px, 94vw);
+      max-height: 86dvh;
+    }
+    .modal h1, .modal h2 {
       margin: 0;
       font-family: 'Gowun Batang', serif;
-      font-size: 25px;
+      font-size: 24px;
       color: var(--qh-c);
     }
     .modal p {
@@ -489,6 +600,154 @@
       gap: 10px;
       justify-content: flex-end;
       margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    /* 노선 지도 모달 (Slay-the-Spire 6-정거장 분기 철도) */
+    #route-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 330px;
+      border-top: 1px solid var(--qw-line);
+      border-bottom: 1px solid var(--qw-line);
+      overflow: hidden;
+    }
+    #route-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #route-nodes {
+      position: absolute;
+      inset: 0;
+    }
+    .r-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(14, 11, 24, 0.88);
+      border: 1px solid var(--qw-line);
+      border-radius: 5px;
+      padding: 6px 9px;
+      min-width: 96px;
+      text-align: center;
+      color: var(--qw-dim);
+      cursor: default;
+      transition: border-color 140ms, color 140ms, background 140ms;
+    }
+    .r-node .r-type {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      margin-bottom: 2px;
+    }
+    .r-node .r-name {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .r-node.reachable {
+      border-color: var(--qh-gold);
+      color: var(--qh-c);
+      cursor: pointer;
+    }
+    .r-node.reachable:hover {
+      background: rgba(255, 212, 138, 0.16);
+      color: var(--qh-gold);
+    }
+    .r-node.visited {
+      border-color: rgba(126, 230, 178, 0.45);
+      color: #8ce0b5;
+      opacity: 0.78;
+    }
+    .r-node.current {
+      border-color: var(--qh-c);
+      color: var(--qh-gold);
+      background: rgba(239, 224, 194, 0.12);
+    }
+    #route-info {
+      font-size: 13px;
+      color: var(--qh-c2);
+      min-height: 20px;
+    }
+
+    /* 로그라이크 보상 카드 3택1 */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      border-top: 1px solid var(--qw-line);
+      border-bottom: 1px solid var(--qw-line);
+      padding: 14px 0;
+    }
+    .reward-card {
+      background: rgba(14, 11, 24, 0.52);
+      border: 1px solid var(--qw-rim);
+      border-radius: 5px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--qh-c);
+      transition: border-color 140ms, background 140ms;
+    }
+    .reward-card:hover {
+      border-color: var(--qh-gold);
+      background: rgba(255, 212, 138, 0.1);
+    }
+    .reward-rarity {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .reward-rarity.common { color: var(--qw-dim); }
+    .reward-rarity.uncommon { color: #7ee6b2; }
+    .reward-rarity.rare { color: var(--qh-gold); }
+    .reward-title {
+      font-family: 'Gowun Batang', serif;
+      font-size: 17px;
+      color: var(--qh-c);
+      margin-top: 4px;
+    }
+    .reward-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--qh-c2);
+    }
+    .reward-pick {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--qh-gold);
+    }
+
+    /* 구조·이벤트 모달 선택지 */
+    .event-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px solid var(--qw-line);
+      padding-top: 12px;
+    }
+    .event-choice-btn {
+      text-align: left;
+      padding: 11px 14px;
+      background: transparent;
+      border: 1px solid var(--qw-rim);
+      border-radius: 5px;
+      color: var(--qh-c);
+      font: 600 13px/1.4 inherit;
+      cursor: pointer;
+      transition: background 120ms, border-color 120ms;
+    }
+    .event-choice-btn:hover {
+      border-color: var(--qh-gold);
+      background: rgba(255, 212, 138, 0.12);
     }
 
     /* 정비·꾸미기 드로어 (조용한 창 규칙) */
@@ -496,7 +755,7 @@
       position: fixed;
       inset: 0;
       z-index: 9;
-      background: rgba(8, 12, 20, 0.54);
+      background: rgba(8, 12, 20, 0.56);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -631,25 +890,48 @@
       border-top: 1px solid var(--qw-line);
       gap: 12px;
     }
+    @media (max-width: 720px) {
+      .card-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <canvas id="gl"></canvas>
   <div id="hurt-vignette"></div>
+  <div id="slide-vignette"></div>
 
   <div id="ult-overlay">
     <div id="ult-flash"></div>
     <div id="ult-title-wrap">
-      <div id="ult-name">천뢰일섬</div>
-      <div id="ult-quote">인과를 베어 가르는 칠흑의 발도!</div>
+      <div id="ult-name">네온 러시</div>
+      <div id="ult-quote">마천루의 네온을 찢는 불가역의 화력!</div>
     </div>
   </div>
 
+  <!-- 기준 링 + 수축 타이밍 링 QTE 오버레이 -->
+  <div id="timing-overlay">
+    <div id="timing-mode">긴급 회피!</div>
+    <div id="timing-ring-box">
+      <svg id="timing-svg" viewBox="0 0 220 220">
+        <!-- 황금 Perfect 구간 밴드 -->
+        <circle cx="110" cy="110" r="52" fill="none" stroke="rgba(255, 212, 138, 0.34)" stroke-width="10" />
+        <!-- 고정 기준 링 -->
+        <circle cx="110" cy="110" r="52" fill="none" stroke="#efe0c2" stroke-width="2" />
+        <!-- 수축 타이밍 링 -->
+        <circle id="timing-shrink-ring" cx="110" cy="110" r="102" fill="none" stroke="#7be8ff" stroke-width="4" />
+      </svg>
+      <div id="timing-key-prompt">Space / 우클릭</div>
+    </div>
+    <div id="timing-partner-badge">파트너 조준 중...</div>
+    <div id="timing-sub">수축 링이 기준 원에 겹칠 때 입력!</div>
+  </div>
+  <div id="timing-result"></div>
+
   <div id="hud">
     <div class="top-left">
-      <div id="hud-phase">1일차 낮 · 간이역 정차</div>
-      <div id="hud-zone">설원 간이역 갑판 · 영하 14°C</div>
-      <div id="hud-sub">Tab 정비·꾸미기 · F 가족 인사/수리 · 준비되면 밤 출발</div>
+      <div id="hud-phase">1구간 낮 · 설원 간이역</div>
+      <div id="hud-zone">1번 객차 성소 · 난로 옆</div>
+      <div id="hud-sub">노선 지도(M)로 다음 역을 선택하거나 정비·꾸미기(Tab)를 진행하세요</div>
       <div class="bar-row">
         <span class="bar-label">기관차 엔진</span>
         <div class="bar-track"><div id="eng-bar" class="bar-fill"></div></div>
@@ -660,16 +942,15 @@
     <div id="boss-wrap">
       <div class="boss-name">서리 닻지기</div>
       <div class="boss-track"><div id="boss-bar"></div></div>
-      <div id="boss-state">체력 900 / 900</div>
+      <div id="boss-state">체력 960 / 960</div>
     </div>
 
     <div class="top-right">
       <span class="scrap-label">고철 <strong id="scrap-val">35</strong></span>
-      <button id="btn-drawer" class="q-btn accent">정비·꾸미기 (Tab)</button>
-      <button id="btn-day" class="q-btn">낮 정비</button>
-      <button id="btn-boss" class="q-btn">보스전 바로 테스트</button>
-      <button id="btn-restart" class="q-btn">웨이브 재시작</button>
-      <button id="btn-view" class="q-btn">시점(V)</button>
+      <button id="btn-route" class="q-btn accent">노선 지도 (M)</button>
+      <button id="btn-drawer" class="q-btn">정비·꾸미기 (Tab)</button>
+      <button id="btn-boss" class="q-btn">보스전 테스트</button>
+      <button id="btn-timing-test" class="q-btn">타이밍 테스트</button>
       <button id="btn-mute" class="q-btn">소리</button>
     </div>
 
@@ -696,31 +977,36 @@
         <span class="bar-label">기력</span>
         <div class="bar-track"><div id="sta-bar" class="bar-fill"></div></div>
       </div>
-      <div class="kit-row">쾌적도 <strong id="comfort-val">0</strong> (<span id="comfort-tier">0단계</span>) · 객차 <strong id="car-val">1</strong>칸</div>
-      <div class="kit-row">회복 키트 (H) <strong id="kit-val">3</strong> · 수리/인사 (F) · 구르기 (Space)</div>
+      <div class="kit-row">식구 <strong id="family-val">2 / 6</strong> (유대 Lv.<span id="bond-val">1</span>) · 쾌적도 <strong id="comfort-val">0</strong> (<span id="comfort-tier">0단계</span>)</div>
+      <div class="kit-row">회복 키트 (H) <strong id="kit-val">3</strong> · 인사/수리 (F) · 점프 / 2연타 슬라이드 (Space)</div>
     </div>
 
     <div class="bottom-center">
       <div id="weapon-bar"></div>
       <div class="combat-meta">
-        <span id="ammo-info">번개 스택 0 / 3</span>
+        <span id="ammo-info">탄약 30 / 30</span>
+        <span id="e-hint">E 화력 신호탄 준비</span>
         <span>
           <span class="ult-track"><span id="ult-bar"></span></span>
-          <span id="q-hint">Q 천뢰일섬 0%</span>
+          <span id="q-hint">Q 네온 러시 0%</span>
         </span>
       </div>
       <div class="hint-line">
-        <span id="rmb-hint">우클릭: 타이밍 패링</span>
+        <span id="rmb-hint">우클릭: 정밀 조준 · E: 화력 신호탄 · R: 저스트 리로드</span>
         <span id="mastery-hint">숙련도 견습</span>
       </div>
     </div>
 
-    <div id="day-cta-wrap">
-      <button id="btn-day-depart" class="q-btn primary">밤 출발하기</button>
+    <div class="bottom-right">
+      <div id="partner-status">파트너 민준 · <strong id="partner-class">정밀 저격병</strong></div>
+      <div id="partner-feed"></div>
+      <div id="day-cta-wrap">
+        <button id="btn-day-route" class="q-btn primary">노선 지도 열기 (M)</button>
+      </div>
     </div>
   </div>
 
-  <!-- 정비 · 꾸미기 · 확장 드로어 -->
+  <!-- 정비 · 꾸미기 · 식구 드로어 -->
   <div id="drawer-overlay" class="hidden">
     <div class="drawer-panel">
       <div class="drawer-head">
@@ -731,43 +1017,87 @@
         </div>
       </div>
       <div class="drawer-tabs">
-        <button class="d-tab active" data-tab="weapons">무기 강화 · 숙련도</button>
+        <button class="d-tab active" data-tab="weapons">4병과 총기 강화</button>
         <button class="d-tab" data-tab="deco">객차 꾸미기 (쾌적도)</button>
-        <button class="d-tab" data-tab="train">기차 확장 · 출발</button>
+        <button class="d-tab" data-tab="train">식구 · 카드 · 정비</button>
       </div>
       <div id="drawer-body"></div>
     </div>
   </div>
 
-  <div id="start-overlay" class="modal-bg">
-    <div class="modal">
-      <h1>방주 기차 — 2단계 시안</h1>
-      <p>아늑한 난로 앞 가족과 고양이 모카를 지키며 설원 아포칼립스를 돌파하세요. 낮 정차에서 무기를 강화하고 객차를 꾸민 뒤 밤 주행과 보스전에 도전할 수 있습니다.</p>
-      <div class="key-grid">
-        <div><strong>WASD / 마우스</strong> 이동 · 시점</div>
-        <div><strong>V</strong> 1인칭 ↔ 3인칭 전환</div>
-        <div><strong>좌 / 우클릭</strong> 공격 · 패링/가드/조준</div>
-        <div><strong>R</strong> 재장전 · 저스트 리로드</div>
-        <div><strong>Q</strong> 신화 스매시 필살기</div>
-        <div><strong>Space</strong> 구르기 회피 (무적)</div>
-        <div><strong>F</strong> 가족 인사 · 수리</div>
-        <div><strong>Tab</strong> 무기 강화 · 객차 꾸미기</div>
+  <!-- 슬레이 더 스파이어 6-정거장 노선 지도 모달 -->
+  <div id="route-overlay" class="modal-bg hidden">
+    <div class="modal wide">
+      <div class="drawer-head">
+        <h2>설원 횡단 노선 지도</h2>
+        <div class="drawer-head-right">
+          <span id="route-progress">출발 대기 · 0 / 6 정거장</span>
+          <button id="btn-route-close" class="q-btn">닫기 (M)</button>
+        </div>
       </div>
-      <div class="modal-actions">
-        <button id="btn-start-wave" class="q-btn">밤 웨이브 바로 시작</button>
-        <button id="btn-start" class="q-btn primary">낮 정차부터 시작하기</button>
+      <div id="route-canvas-wrap">
+        <svg id="route-svg" viewBox="0 0 700 330" preserveAspectRatio="none"></svg>
+        <div id="route-nodes"></div>
+      </div>
+      <div id="route-info">황금 테두리 정거장을 클릭하면 낮의 햇살 속에 기차가 출발합니다.</div>
+    </div>
+  </div>
+
+  <!-- 로그라이크 보상 카드 3택1 모달 -->
+  <div id="card-overlay" class="modal-bg hidden">
+    <div class="modal wide">
+      <h2 id="card-modal-title">전투 돌파 보상 · 강화 카드 선택</h2>
+      <p id="card-modal-desc">이번 여정 동안 유지되는 강화 카드 1장을 선택하세요.</p>
+      <div id="card-grid" class="card-grid"></div>
+    </div>
+  </div>
+
+  <!-- 구조 · 이벤트 모달 -->
+  <div id="event-overlay" class="modal-bg hidden">
+    <div class="modal">
+      <h2 id="event-title">구조 신호 수신</h2>
+      <p id="event-desc"></p>
+      <div id="event-choices" class="event-choices"></div>
+      <div id="event-outcome-wrap" style="display:none; flex-direction:column; gap:12px;">
+        <p id="event-outcome-text" style="color:var(--qh-gold);"></p>
+        <div class="modal-actions">
+          <button id="btn-event-continue" class="q-btn primary">객실로 복귀</button>
+        </div>
       </div>
     </div>
   </div>
 
+  <!-- 시작 오버레이 -->
+  <div id="start-overlay" class="modal-bg">
+    <div class="modal">
+      <h1>방주 기차 — 1인칭 협동 로그라이크 FPS</h1>
+      <p>아늑한 1번 객실의 식구들을 지키며 파트너 봇과 함께 6개 정거장을 돌파하세요. 낮 출발 → 노을 → 밤 전투 → 일출의 흐름 속에서 카드를 모으고, 2번 객차 옥상과 광장에서 최종 보스에 맞서세요.</p>
+      <div class="key-grid">
+        <div><strong>WASD / 마우스</strong> 1인칭 이동 · 조준</div>
+        <div><strong>Space</strong> 점프 / 더블탭 슬라이드</div>
+        <div><strong>1 ~ 4</strong> 4병과 총기 (파트너 자동 보완)</div>
+        <div><strong>좌 / 우클릭</strong> 사격 · 정밀 조준(ADS)</div>
+        <div><strong>E / Q</strong> 팀 시너지 스킬 · 신화 필살기</div>
+        <div><strong>R</strong> 재장전 · 저스트 리로드</div>
+        <div><strong>F / H</strong> 식구 인사·수리 / 회복 키트</div>
+        <div><strong>M / Tab</strong> 노선 지도 / 정비·꾸미기</div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-start-route" class="q-btn">노선 지도 바로 열기</button>
+        <button id="btn-start" class="q-btn primary">1번 객실에서 시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 결과 / 런 요약 오버레이 -->
   <div id="result-overlay" class="modal-bg hidden">
     <div class="modal">
-      <h1 id="result-title">정거장 돌파!</h1>
+      <h1 id="result-title">얼음 호수 돌파!</h1>
       <p id="result-desc"></p>
+      <div id="result-summary" class="key-grid"></div>
       <div class="modal-actions">
         <button id="btn-retry-boss" class="q-btn">보스전 다시 도전</button>
-        <button id="btn-retry-wave" class="q-btn">밤 웨이브 다시 도전</button>
-        <button id="btn-next-day" class="q-btn primary">다음 낮 정차로 이동</button>
+        <button id="btn-new-run" class="q-btn primary">새 노선 출발하기</button>
       </div>
     </div>
   </div>

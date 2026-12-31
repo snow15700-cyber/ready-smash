@@ -4,7 +4,16 @@ import { createWorld } from './world.js';
 import { createPlayer, WEAPONS, getMasteryGrade } from './player.js';
 import { getUpgradeInfo } from './weapons.js';
 import { createCombatWorld } from './enemies.js';
-import { createFamilyAndDeco } from './family.js';
+import { createFamilyAndDeco, RESCUE_ROSTER } from './family.js';
+import { createPartnerBot } from './partner.js';
+import { createTimingSystem } from './timing.js';
+import {
+  NODE_TYPES,
+  generateRouteMap,
+  getReachableNodeIds,
+  pickRewardCards,
+  pickRescueEvent,
+} from './roguelike.js';
 import { sfx } from './sfx.js';
 
 const canvas = document.getElementById('gl');
@@ -17,18 +26,22 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 160);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 180);
 
 const tex = createTextures();
 const world = createWorld(scene, tex);
 const player = createPlayer(scene, tex);
 const combat = createCombatWorld(scene, tex, world);
 const family = createFamilyAndDeco(scene, tex, world);
+const partner = createPartnerBot(scene, tex, world);
+const timing = createTimingSystem();
 
-// 첫 낮 정차에서 무기 강화(20) + 가구 배치(12~14)를 바로 체험할 수 있는 초기 고철
+// 초기 고철 (1회 강화 + 가구 배치 체험 가능) & 쾌적도 버프 초기 반영
 player.state.scrap = 35;
+player.applyComfortBuffs(family.getComfortState().buffs);
+partner.setComplementaryClass(WEAPONS[player.state.weaponIdx].id);
 
-// === DOM 요소 (조용한 HUD) ===
+// === DOM 요소 ===
 const elPhase = document.getElementById('hud-phase');
 const elZone = document.getElementById('hud-zone');
 const elSub = document.getElementById('hud-sub');
@@ -39,9 +52,10 @@ const elHpVal = document.getElementById('hp-val');
 const elStaBar = document.getElementById('sta-bar');
 const elKitVal = document.getElementById('kit-val');
 const elScrapVal = document.getElementById('scrap-val');
+const elFamilyVal = document.getElementById('family-val');
+const elBondVal = document.getElementById('bond-val');
 const elComfortVal = document.getElementById('comfort-val');
 const elComfortTier = document.getElementById('comfort-tier');
-const elCarVal = document.getElementById('car-val');
 const elBossWrap = document.getElementById('boss-wrap');
 const elBossBar = document.getElementById('boss-bar');
 const elBossState = document.getElementById('boss-state');
@@ -54,56 +68,129 @@ const elReloadZone = document.getElementById('reload-zone');
 const elReloadNeedle = document.getElementById('reload-needle');
 const elWeaponBar = document.getElementById('weapon-bar');
 const elAmmoInfo = document.getElementById('ammo-info');
+const elEHint = document.getElementById('e-hint');
 const elUltBar = document.getElementById('ult-bar');
 const elRmbHint = document.getElementById('rmb-hint');
 const elQHint = document.getElementById('q-hint');
 const elMasteryHint = document.getElementById('mastery-hint');
+const elPartnerClass = document.getElementById('partner-class');
+const elPartnerFeed = document.getElementById('partner-feed');
 const elDayCtaWrap = document.getElementById('day-cta-wrap');
-const elStartOverlay = document.getElementById('start-overlay');
-const elResultOverlay = document.getElementById('result-overlay');
-const elResultTitle = document.getElementById('result-title');
-const elResultDesc = document.getElementById('result-desc');
 const elHurtVignette = document.getElementById('hurt-vignette');
+const elSlideVignette = document.getElementById('slide-vignette');
+
+// 필살기 연출 오버레이
 const elUltOverlay = document.getElementById('ult-overlay');
 const elUltFlash = document.getElementById('ult-flash');
 const elUltName = document.getElementById('ult-name');
 const elUltQuote = document.getElementById('ult-quote');
 
-// 정비·꾸미기 드로어
+// 타이밍 링 오버레이
+const elTimingOverlay = document.getElementById('timing-overlay');
+const elTimingMode = document.getElementById('timing-mode');
+const elTimingShrinkRing = document.getElementById('timing-shrink-ring');
+const elTimingPartnerBadge = document.getElementById('timing-partner-badge');
+const elTimingSub = document.getElementById('timing-sub');
+const elTimingResult = document.getElementById('timing-result');
+
+// 모달 / 드로어
+const elStartOverlay = document.getElementById('start-overlay');
+const elResultOverlay = document.getElementById('result-overlay');
+const elResultTitle = document.getElementById('result-title');
+const elResultDesc = document.getElementById('result-desc');
+const elResultSummary = document.getElementById('result-summary');
+
 const elDrawerOverlay = document.getElementById('drawer-overlay');
 const elDrawerScrap = document.getElementById('drawer-scrap');
 const elDrawerBody = document.getElementById('drawer-body');
 const elDrawerTabs = Array.from(document.querySelectorAll('.d-tab'));
-const btnDrawer = document.getElementById('btn-drawer');
-const btnView = document.getElementById('btn-view');
-const btnMute = document.getElementById('btn-mute');
-const btnNextDay = document.getElementById('btn-next-day');
 
-// === 게임 상태 ===
+const elRouteOverlay = document.getElementById('route-overlay');
+const elRouteSvg = document.getElementById('route-svg');
+const elRouteNodes = document.getElementById('route-nodes');
+const elRouteInfo = document.getElementById('route-info');
+const elRouteProgress = document.getElementById('route-progress');
+
+const elCardOverlay = document.getElementById('card-overlay');
+const elCardModalTitle = document.getElementById('card-modal-title');
+const elCardModalDesc = document.getElementById('card-modal-desc');
+const elCardGrid = document.getElementById('card-grid');
+
+const elEventOverlay = document.getElementById('event-overlay');
+const elEventTitle = document.getElementById('event-title');
+const elEventDesc = document.getElementById('event-desc');
+const elEventChoices = document.getElementById('event-choices');
+const elEventOutcomeWrap = document.getElementById('event-outcome-wrap');
+const elEventOutcomeText = document.getElementById('event-outcome-text');
+
+const btnRoute = document.getElementById('btn-route');
+const btnDrawer = document.getElementById('btn-drawer');
+const btnMute = document.getElementById('btn-mute');
+
+// === 게임 및 로그라이크 런 상태 ===
 const engineState = { hp: 200, maxHp: 200 };
+const run = {
+  routeMap: generateRouteMap(),
+  currentNodeId: null,
+  activeNode: null,
+  stopsCleared: 0,
+  totalKills: 0,
+  cards: [],
+  seenEvents: [],
+  cardMods: {
+    chainFrost: false,
+    frostRadius: 3.6,
+    partnerDmgMult: 1.0,
+    partnerSynergyCdMult: 1.0,
+    barricadeMaxHpBonus: 0,
+    barricadeDmgReduction: 0,
+    turretFireRateMult: 1.0,
+    cabinHealMult: 1.0,
+  },
+};
+
 const game = {
   started: false,
-  dayCount: 1,
-  phase: 'day', // day | wave | boss | victory | defeat
+  phase: 'day', // day | wave | dawn | boss | victory | defeat
   waveSpawned: 0,
   waveTotal: 10,
   waveKilled: 0,
+  waveElapsed: 0,
+  isEliteWave: false,
+  dawnTimer: 0,
   spawnTimer: 1.2,
   hitStop: 0,
   shake: 0,
-  timeScale: 1.0,
+  ultTimeScale: 1.0,
   slowMoTimer: 0,
   ultOverlayTimer: 0,
+  neonRushTimer: 0,
+  slideVisualTimer: 0,
   bannerTimer: 0,
   calloutTimer: 0,
+  partnerFeedTimer: 0,
   hitMarker: 0,
   drawerOpen: false,
   drawerTab: 'weapons',
+  routeOpen: false,
+  cardModalOpen: false,
+  eventModalOpen: false,
   prevDoorOpen: false,
   deadeyeQueue: [],
+  timingTestToggle: false,
+  mouseDownLeft: false,
 };
 
-const CAR2_COST = 60;
+function isAnyModalOpen() {
+  return (
+    game.drawerOpen ||
+    game.routeOpen ||
+    game.cardModalOpen ||
+    game.eventModalOpen ||
+    !elStartOverlay.classList.contains('hidden') ||
+    !elResultOverlay.classList.contains('hidden')
+  );
+}
 
 function showBanner(text, dur = 2.6) {
   elBanner.textContent = text;
@@ -111,26 +198,45 @@ function showBanner(text, dur = 2.6) {
   game.bannerTimer = dur;
 }
 
-function showCallout(text, color = '#ffd48a', dur = 1.4) {
+function showCallout(text, color = '#ffd48a', dur = 1.6) {
   elCallout.textContent = text;
   elCallout.style.color = color;
   elCallout.classList.add('on');
   game.calloutTimer = dur;
 }
 
+function showPartnerFeed(text, dur = 3.2) {
+  elPartnerFeed.textContent = `[민준] ${text}`;
+  elPartnerFeed.classList.add('on');
+  game.partnerFeedTimer = dur;
+}
+
 function triggerUltCinema(weapon) {
   const flashColors = {
-    thunder: 'rgba(30, 44, 122, 0.5)',
-    highnoon: 'rgba(186, 102, 26, 0.44)',
-    solar: 'rgba(216, 114, 22, 0.46)',
+    neon: 'rgba(34, 148, 178, 0.42)',
     blizzard: 'rgba(42, 166, 214, 0.44)',
+    highnoon: 'rgba(186, 102, 26, 0.44)',
+    thunder: 'rgba(72, 46, 152, 0.48)',
   };
   elUltFlash.style.background = flashColors[weapon.ultTheme] || 'rgba(30, 44, 122, 0.45)';
-  elUltName.textContent = weapon.qName;
-  elUltName.style.color = weapon.accentHex || '#ffd48a';
+  elUltName.textContent = weapon.qName || weapon.ultName;
+  elUltName.style.color = weapon.accentHex || weapon.ultColor || '#ffd48a';
   elUltQuote.textContent = weapon.ultQuote;
   elUltOverlay.classList.add('on');
   game.ultOverlayTimer = 1.25;
+}
+
+function syncPartnerClassUI() {
+  const w = WEAPONS[player.state.weaponIdx];
+  const cls = partner.setComplementaryClass(w.id);
+  elPartnerClass.textContent = cls.shortName;
+}
+
+function switchWeapon(idx) {
+  player.setWeapon(idx);
+  syncPartnerClassUI();
+  updateWeaponUI();
+  if (game.drawerOpen) renderDrawer();
 }
 
 function updateWeaponUI() {
@@ -149,24 +255,91 @@ function updateWeaponUI() {
   elWeaponBar.querySelectorAll('.w-slot').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      player.setWeapon(Number(btn.dataset.idx));
-      updateWeaponUI();
-      if (game.drawerOpen) renderDrawer();
+      switchWeapon(Number(btn.dataset.idx));
     });
   });
 }
 updateWeaponUI();
+syncPartnerClassUI();
 
-function updateViewButton() {
-  btnView.textContent = player.state.viewMode === 'first' ? '1인칭(V)' : '3인칭(V)';
+// === 로그라이크 카드 스탯 통합 적용 ===
+function rebuildRunCardEffects() {
+  const normalizedForPlayer = [];
+  const mods = {
+    chainFrost: false,
+    frostRadius: 3.6,
+    partnerDmgMult: 1.0,
+    partnerSynergyCdMult: 1.0,
+    barricadeMaxHpBonus: 0,
+    barricadeDmgReduction: 0,
+    turretFireRateMult: 1.0,
+    cabinHealMult: 1.0,
+  };
+
+  for (const card of run.cards) {
+    const s = card.stat || {};
+    const mapped = {};
+    if (s.chainFrost) {
+      mapped.frostChain = true;
+      mods.chainFrost = true;
+      if (s.frostRadius) mods.frostRadius = Math.max(mods.frostRadius, s.frostRadius);
+    }
+    if (typeof s.justReloadDmgBonus === 'number') mapped.justReloadBonus = s.justReloadDmgBonus;
+    if (typeof s.partnerDmgMult === 'number') {
+      mapped.partnerSync = true;
+      mods.partnerDmgMult *= s.partnerDmgMult;
+    }
+    if (typeof s.partnerSynergyCdMult === 'number') mods.partnerSynergyCdMult *= s.partnerSynergyCdMult;
+    if (s.slideAutoReload) mapped.slideReload = true;
+    if (typeof s.critMultBonus === 'number') mapped.critBonus = s.critMultBonus;
+    if (typeof s.barricadeMaxHpBonus === 'number') mods.barricadeMaxHpBonus += s.barricadeMaxHpBonus;
+    if (typeof s.barricadeDmgReduction === 'number') {
+      mods.barricadeDmgReduction = Math.min(0.65, mods.barricadeDmgReduction + s.barricadeDmgReduction);
+    }
+    if (typeof s.turretFireRateMult === 'number') mods.turretFireRateMult *= s.turretFireRateMult;
+    if (typeof s.atkMultBonus === 'number') mapped.dmgBonus = s.atkMultBonus;
+    if (typeof s.scrapMultBonus === 'number') mapped.scrapMult = 1 + s.scrapMultBonus;
+    if (typeof s.staminaRegenBonus === 'number') mapped.staminaRegenMult = 1 + s.staminaRegenBonus;
+    if (typeof s.magSizeBonus === 'number') mapped.ammoBonus = s.magSizeBonus;
+    if (typeof s.reloadSpeedBonus === 'number') mapped.reloadSpeed = s.reloadSpeedBonus;
+    if (typeof s.ultGaugeMultBonus === 'number') mapped.ultGainMult = 1 + s.ultGaugeMultBonus;
+    if (typeof s.maxHpBonus === 'number') mapped.maxHpBonus = s.maxHpBonus;
+    if (typeof s.cabinHealMult === 'number') mods.cabinHealMult *= s.cabinHealMult;
+    normalizedForPlayer.push(mapped);
+  }
+
+  run.cardMods = mods;
+  player.applyRunCards(normalizedForPlayer);
+  partner.state.synergyCooldown = Math.max(8, 16.0 * mods.partnerSynergyCdMult);
+
+  for (const b of world.barricades) {
+    const newMax = 100 + mods.barricadeMaxHpBonus;
+    if (newMax > b.maxHp) {
+      b.hp += newMax - b.maxHp;
+      b.maxHp = newMax;
+    }
+  }
 }
-updateViewButton();
 
-// === 정비 · 꾸미기 드로어 ===
+// === 모달 열고 닫기 ===
+function closeAllPanels() {
+  game.drawerOpen = false;
+  game.routeOpen = false;
+  game.cardModalOpen = false;
+  game.eventModalOpen = false;
+  elDrawerOverlay.classList.add('hidden');
+  elRouteOverlay.classList.add('hidden');
+  elCardOverlay.classList.add('hidden');
+  elEventOverlay.classList.add('hidden');
+}
+
 function setDrawerOpen(open) {
+  if (open && (game.cardModalOpen || game.eventModalOpen)) return;
+  if (open && game.routeOpen) setRouteOpen(false);
   game.drawerOpen = !!open;
   elDrawerOverlay.classList.toggle('hidden', !game.drawerOpen);
   if (game.drawerOpen) {
+    game.mouseDownLeft = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock?.();
     renderDrawer();
   }
@@ -180,6 +353,256 @@ function setDrawerTab(tab) {
   renderDrawer();
 }
 
+function setRouteOpen(open) {
+  if (open && (game.cardModalOpen || game.eventModalOpen)) return;
+  if (open && game.drawerOpen) setDrawerOpen(false);
+  game.routeOpen = !!open;
+  elRouteOverlay.classList.toggle('hidden', !game.routeOpen);
+  if (game.routeOpen) {
+    game.mouseDownLeft = false;
+    if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+    renderRouteMap();
+  }
+}
+
+// === 노선 지도 렌더링 ===
+const NODE_SHORT_TAG = {
+  battle: '전투역',
+  elite: '엘리트',
+  event: '구조·사건',
+  forge: '정비역',
+  boss: '최종 보스',
+};
+
+function renderRouteMap() {
+  const rm = run.routeMap;
+  const reachable = new Set(getReachableNodeIds(rm, run.currentNodeId));
+  const canSelect = game.phase === 'day';
+
+  elRouteProgress.textContent = `${run.stopsCleared} / 6 정거장 돌파`;
+  elRouteInfo.textContent = canSelect
+    ? '황금 테두리 정거장을 클릭하면 낮의 햇살 속에 기차가 출발합니다.'
+    : '현재 전투 구간 진행 중입니다. 구간을 돌파한 뒤 다음 정거장을 고를 수 있습니다.';
+
+  const W = 700;
+  const H = 330;
+  const padX = 64;
+  const padY = 56;
+  const posById = {};
+
+  for (let s = 0; s < rm.stops.length; s++) {
+    const layer = rm.stops[s];
+    const x = padX + (s / (rm.stops.length - 1)) * (W - padX * 2);
+    for (let i = 0; i < layer.length; i++) {
+      const node = layer[i];
+      const y = layer.length === 1 ? H * 0.5 : padY + (i / (layer.length - 1)) * (H - padY * 2);
+      posById[node.id] = { x, y, xPct: (x / W) * 100, yPct: (y / H) * 100 };
+    }
+  }
+
+  // SVG 철도 연결선
+  const lines = [];
+  for (const node of Object.values(rm.nodesById)) {
+    const p1 = posById[node.id];
+    for (const nextId of node.nextIds) {
+      const p2 = posById[nextId];
+      if (!p1 || !p2) continue;
+      const isLit = (node.id === run.currentNodeId && reachable.has(nextId)) || (node.cleared && rm.nodesById[nextId]?.visited);
+      const stroke = isLit ? '#ffd48a' : 'rgba(239, 224, 194, 0.22)';
+      const width = isLit ? '2.4' : '1.4';
+      lines.push(`<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" />`);
+    }
+  }
+  elRouteSvg.innerHTML = lines.join('');
+
+  // 정거장 노드 버튼
+  elRouteNodes.innerHTML = Object.values(rm.nodesById)
+    .map((node) => {
+      const p = posById[node.id];
+      const isReach = canSelect && reachable.has(node.id);
+      const isCurrent = node.id === run.currentNodeId;
+      const cls = [
+        'r-node',
+        isReach ? 'reachable' : '',
+        node.cleared ? 'visited' : '',
+        isCurrent ? 'current' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `
+        <button class="${cls}" data-node="${node.id}" style="left:${p.xPct}%; top:${p.yPct}%;">
+          <span class="r-type" style="color:${node.color}">${NODE_SHORT_TAG[node.type] || node.label}</span>
+          <span class="r-name">${node.name}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  elRouteNodes.querySelectorAll('.r-node').forEach((btn) => {
+    const node = rm.nodesById[btn.dataset.node];
+    btn.addEventListener('mouseenter', () => {
+      elRouteInfo.textContent = `[${node.label}] ${node.name} — ${node.desc}`;
+    });
+    btn.addEventListener('click', () => {
+      if (!canSelect || !reachable.has(node.id)) return;
+      selectRouteNode(node);
+    });
+  });
+}
+
+function selectRouteNode(node) {
+  run.currentNodeId = node.id;
+  run.activeNode = node;
+  node.visited = true;
+  setRouteOpen(false);
+
+  if (node.type === 'battle' || node.type === 'elite') {
+    startWaveMode(node);
+    canvas.requestPointerLock?.();
+  } else if (node.type === 'event') {
+    openRescueEventModal(node);
+  } else if (node.type === 'forge') {
+    enterForgeStation(node);
+  } else if (node.type === 'boss') {
+    startBossMode(node);
+    canvas.requestPointerLock?.();
+  }
+}
+
+// === 정비역 ===
+function enterForgeStation(node) {
+  node.cleared = true;
+  run.stopsCleared++;
+  world.resetBarricades();
+  for (const b of world.barricades) {
+    b.maxHp = 100 + run.cardMods.barricadeMaxHpBonus;
+    b.hp = b.maxHp;
+  }
+  engineState.hp = engineState.maxHp;
+  player.state.hp = player.state.maxHp;
+  player.state.kits = player.state.maxKits;
+  player.refillAmmoAll();
+  player.state.scrap += 35;
+  sfx.repair();
+  showBanner(`정비역 도착 · ${node.name}`, 2.6);
+  showCallout('무료 완전체 수리 + 고철 +35 확보! 장비를 강화하세요.', '#7ee6b2', 3.0);
+  setDrawerTab('weapons');
+  setDrawerOpen(true);
+}
+
+// === 구조 · 이벤트 모달 ===
+const EVENT_RESCUE_MAP = {
+  snowstorm_kitten: 'nunsongi',
+  trapped_rescue_dog: 'bori',
+  frozen_mechanic: 'cheolsu',
+  wandering_apothecary: 'jieun',
+};
+
+function openRescueEventModal(node) {
+  const ev = pickRescueEvent(run.seenEvents);
+  run.seenEvents.push(ev.id);
+
+  game.eventModalOpen = true;
+  game.mouseDownLeft = false;
+  if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+
+  elEventTitle.textContent = `${node.name} · ${ev.title}`;
+  elEventDesc.textContent = ev.desc;
+  elEventOutcomeWrap.style.display = 'none';
+  elEventChoices.style.display = 'flex';
+
+  elEventChoices.innerHTML = ev.choices
+    .map((c, idx) => `<button class="event-choice-btn" data-choice="${idx}">${c.label}</button>`)
+    .join('');
+
+  elEventChoices.querySelectorAll('.event-choice-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const choice = ev.choices[Number(btn.dataset.choice)];
+      if (choice.scrapDelta) {
+        player.state.scrap = Math.max(0, player.state.scrap + choice.scrapDelta);
+      }
+      if (choice.hpDelta > 0) {
+        player.heal(choice.hpDelta);
+      } else if (choice.hpDelta < 0) {
+        player.state.hp = Math.max(12, player.state.hp + choice.hpDelta);
+      }
+
+      let extraMsg = '';
+      if (choice.rescue) {
+        const targetId = EVENT_RESCUE_MAP[ev.id] || null;
+        const rRes = family.rescueMember(targetId);
+        sfx.rescueSuccess();
+        if (rRes.ok) {
+          extraMsg = ` (${rRes.member.name} 합류 · 식구 ${rRes.rescuedCount}/${rRes.totalCount} · 유대 Lv.${rRes.bondLevel})`;
+        }
+      } else {
+        sfx.repair();
+      }
+
+      node.cleared = true;
+      run.stopsCleared++;
+      elEventChoices.style.display = 'none';
+      elEventOutcomeText.textContent = choice.outcomeDesc + extraMsg;
+      elEventOutcomeWrap.style.display = 'flex';
+    });
+  });
+
+  elEventOverlay.classList.remove('hidden');
+}
+
+document.getElementById('btn-event-continue').addEventListener('click', () => {
+  game.eventModalOpen = false;
+  elEventOverlay.classList.add('hidden');
+  startDayMode(false);
+  showCallout('1번 객실에서 새 식구를 만나 보거나 노선 지도(M)로 출발하세요!', '#ffd48a', 2.8);
+});
+
+// === 로그라이크 보상 카드 3택1 모달 ===
+const RARITY_KO = { common: '일반', uncommon: '고급', rare: '희귀' };
+
+function openRewardCardModal(isElite = false) {
+  const ownedIds = run.cards.map((c) => c.id);
+  const picks = pickRewardCards(ownedIds, isElite);
+
+  game.cardModalOpen = true;
+  game.mouseDownLeft = false;
+  if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+
+  elCardModalTitle.textContent = isElite ? '엘리트 돌파 보상 · 희귀 카드 선택' : '전투 돌파 보상 · 강화 카드 선택';
+  elCardModalDesc.textContent = '이번 여정 동안 누적 적용되는 강화 카드 1장을 고르세요.';
+
+  elCardGrid.innerHTML = picks
+    .map(
+      (c, idx) => `
+      <button class="reward-card" data-card-idx="${idx}">
+        <div>
+          <div class="reward-rarity ${c.rarity}">${RARITY_KO[c.rarity] || c.rarity}</div>
+          <div class="reward-title">${c.name}</div>
+        </div>
+        <div class="reward-desc">${c.desc}</div>
+        <div class="reward-pick">선택하기</div>
+      </button>
+    `
+    )
+    .join('');
+
+  elCardGrid.querySelectorAll('.reward-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = picks[Number(btn.dataset.cardIdx)];
+      run.cards.push(card);
+      rebuildRunCardEffects();
+      sfx.upgrade();
+      game.cardModalOpen = false;
+      elCardOverlay.classList.add('hidden');
+      startDayMode(false);
+      showCallout(`강화 카드 획득 · [${card.name}] 적용 완료!`, '#ffd48a', 2.6);
+    });
+  });
+
+  elCardOverlay.classList.remove('hidden');
+}
+
+// === 정비 · 꾸미기 드로어 ===
 function formatBuffsSummary(buffs) {
   const parts = [];
   if (buffs.maxHpBonus > 0) parts.push(`최대 체력 +${buffs.maxHpBonus}`);
@@ -212,7 +635,7 @@ function renderDrawer() {
               <span class="d-badge">Lv.${lv}</span>
               <span class="d-badge" style="color:${grade.color}">숙련도 ${grade.title} (${mEntry.xp}${grade.nextXp ? '/' + grade.nextXp : ''})</span>
             </div>
-            <div class="d-desc">${w.role} · 현재 위력 ${dmgNow} · 필살기: ${w.qName}</div>
+            <div class="d-desc">${w.role} · 현재 위력 ${dmgNow} · E: ${w.eName} · Q: ${w.qName}</div>
             <div class="d-evo ${lvInfo.evoUnlocked ? 'unlocked' : ''}">
               Lv.3 진화 [${w.evoLv3.name}] ${lvInfo.evoUnlocked ? '해금됨' : '잠김'} — ${w.evoLv3.desc}
             </div>
@@ -232,9 +655,7 @@ function renderDrawer() {
 
     elDrawerBody.querySelectorAll('[data-equip]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        player.setWeapon(Number(btn.dataset.equip));
-        updateWeaponUI();
-        renderDrawer();
+        switchWeapon(Number(btn.dataset.equip));
       });
     });
     elDrawerBody.querySelectorAll('[data-upgrade]').forEach((btn) => {
@@ -258,7 +679,7 @@ function renderDrawer() {
     const nextText = comfort.nextTierScore ? `다음 단계까지 ${Math.max(0, comfort.nextTierScore - comfort.score)}점` : '최고 쾌적도 달성';
     const summaryHtml = `
       <div class="d-summary">
-        <div>객차 쾌적도 <strong>${comfort.score}</strong> · <strong>${comfort.tier}단계</strong> (${nextText})</div>
+        <div>1번 객차 쾌적도 <strong>${comfort.score}</strong> · <strong>${comfort.tier}단계</strong> (${nextText})</div>
         <div class="d-buffs">활성 팀 버프: ${formatBuffsSummary(comfort.buffs)}</div>
       </div>
     `;
@@ -297,24 +718,33 @@ function renderDrawer() {
       });
     });
   } else {
-    const carCount = world.state.carCount || 1;
-    const canExpand = carCount < 2 && player.state.scrap >= CAR2_COST;
+    const rescued = family.getRescuedMembers();
+    const bondLv = family.getBondLevel();
     const isDay = game.phase === 'day';
+    const familyNames = rescued.map((m) => m.name).join(' · ');
+    const cardListHtml =
+      run.cards.length > 0
+        ? run.cards.map((c) => `<div class="d-desc">[${c.name}] ${c.desc}</div>`).join('')
+        : '<div class="d-desc">아직 획득한 로그라이크 강화 카드가 없습니다. 전투역을 돌파해 카드를 모으세요.</div>';
+
     elDrawerBody.innerHTML = `
       <div class="d-row">
         <div class="d-info">
           <div class="d-title">
-            <span>2번 객차 연결</span>
-            <span class="d-badge">현재 ${carCount}칸 / 최대 2칸</span>
+            <span>1번 객실 식구들</span>
+            <span class="d-badge">${rescued.length} / ${RESCUE_ROSTER.length}명 · 유대 Lv.${bondLv}</span>
           </div>
-          <div class="d-desc">뒤쪽 연결 통로와 2번 오픈 데크 객차를 연결해 방어·이동 구역을 넓힙니다.</div>
+          <div class="d-desc">${familyNames}</div>
+          <div class="d-desc">전투 중 체력이 85% 미만일 때 1번 객실에 들어오면 식구들이 체력과 탄약을 회복해 줍니다.</div>
         </div>
-        <div class="d-actions">
-          ${
-            carCount >= 2
-              ? '<span class="d-done">연결 완료</span>'
-              : `<button class="q-btn ${canExpand ? 'accent' : ''}" id="btn-expand-car" ${canExpand ? '' : 'disabled'}>연결 (${CAR2_COST})</button>`
-          }
+      </div>
+      <div class="d-row">
+        <div class="d-info">
+          <div class="d-title">
+            <span>획득한 런 강화 카드</span>
+            <span class="d-badge">${run.cards.length}장</span>
+          </div>
+          ${cardListHtml}
         </div>
       </div>
       <div class="d-row">
@@ -323,7 +753,7 @@ function renderDrawer() {
             <span>기차 상태 점검</span>
             <span class="d-badge">기관차 ${Math.ceil(engineState.hp)} / ${engineState.maxHp}</span>
           </div>
-          <div class="d-desc">낮 정차 중에는 바리케이드와 기관차를 무료로 완전체 정비할 수 있습니다.</div>
+          <div class="d-desc">낮 정차 중에는 바리케이드 6개와 기관차를 무료로 완전체 정비할 수 있습니다.</div>
         </div>
         <div class="d-actions">
           <button class="q-btn" id="btn-full-repair" ${isDay ? '' : 'disabled'}>전체 수리</button>
@@ -331,140 +761,274 @@ function renderDrawer() {
       </div>
       <div class="d-footer-cta">
         <div class="d-desc">
-          ${isDay ? `${game.dayCount}일차 밤 주행을 시작합니다. 준비가 끝났으면 출발하세요.` : '현재 전투가 진행 중입니다.'}
+          ${isDay ? '정비가 끝났으면 노선 지도에서 다음 정거장을 선택하세요.' : '현재 전투가 진행 중입니다.'}
         </div>
-        <button class="q-btn primary" id="btn-drawer-depart">${isDay ? '밤 출발하기' : '낮 정비로 복귀'}</button>
+        <button class="q-btn primary" id="btn-drawer-route">노선 지도 열기 (M)</button>
       </div>
     `;
 
-    const btnExpand = document.getElementById('btn-expand-car');
-    if (btnExpand) {
-      btnExpand.addEventListener('click', () => {
-        if (world.state.carCount < 2 && player.state.scrap >= CAR2_COST) {
-          player.state.scrap -= CAR2_COST;
-          world.setCarCount(2);
-          sfx.upgrade();
-          showCallout('2번 객차 연결 완료! 뒤쪽 데크가 개방되었습니다.', '#ffd48a', 2.4);
-          renderDrawer();
-        }
-      });
-    }
     const btnFullRepair = document.getElementById('btn-full-repair');
     if (btnFullRepair) {
       btnFullRepair.addEventListener('click', () => {
         world.resetBarricades();
+        for (const b of world.barricades) {
+          b.maxHp = 100 + run.cardMods.barricadeMaxHpBonus;
+          b.hp = b.maxHp;
+        }
         engineState.hp = engineState.maxHp;
         player.state.hp = player.state.maxHp;
         player.state.kits = player.state.maxKits;
+        player.refillAmmoAll();
         sfx.repair();
-        showCallout('바리케이드·기관차·장비 정비 완료!', '#8be6ff', 1.8);
+        showCallout('바리케이드 6개·기관차·탄약 완전체 정비 완료!', '#8be6ff', 1.8);
         renderDrawer();
       });
     }
-    const btnDepart = document.getElementById('btn-drawer-depart');
-    if (btnDepart) {
-      btnDepart.addEventListener('click', () => {
+    const btnDrawerRoute = document.getElementById('btn-drawer-route');
+    if (btnDrawerRoute) {
+      btnDrawerRoute.addEventListener('click', () => {
         setDrawerOpen(false);
-        if (game.phase === 'day') {
-          startWaveMode();
-          canvas.requestPointerLock?.();
-        } else {
-          startDayMode();
-        }
+        setRouteOpen(true);
       });
     }
   }
 }
 
-// === 페이즈 전환 (낮 정차 ↔ 밤 주행 ↔ 보스전) ===
-function startDayMode() {
+// === 페이즈 전환 (낮 정차 ↔ 낮→노을→밤 전투 → 일출 ↔ 보스전) ===
+function resetNewRun() {
+  run.routeMap = generateRouteMap();
+  run.currentNodeId = null;
+  run.activeNode = null;
+  run.stopsCleared = 0;
+  run.totalKills = 0;
+  run.cards = [];
+  run.seenEvents = [];
+  rebuildRunCardEffects();
+  player.state.scrap = Math.max(35, player.state.scrap);
+  startDayMode(true);
+}
+
+function startDayMode(resetPos = true) {
   elResultOverlay.classList.add('hidden');
-  setDrawerOpen(false);
+  closeAllPanels();
+  timing.reset();
   game.deadeyeQueue.length = 0;
-  game.timeScale = 1.0;
+  game.ultTimeScale = 1.0;
   game.slowMoTimer = 0;
+  game.neonRushTimer = 0;
   combat.clearAll();
   world.setBossMode(false);
   world.setDayMode(true);
+  world.setTimeOfDay(0.08);
   world.resetBarricades();
-  player.reset();
+  for (const b of world.barricades) {
+    b.maxHp = 100 + run.cardMods.barricadeMaxHpBonus;
+    b.hp = b.maxHp;
+  }
+  if (resetPos) {
+    player.reset();
+    partner.reset();
+  } else {
+    player.state.dead = false;
+    player.refillAmmoAll();
+  }
   engineState.hp = engineState.maxHp;
   game.phase = 'day';
-  showBanner(`${game.dayCount}일차 낮 · 간이역 정차`, 2.6);
-  showCallout('객차 안 가족에게 인사(F) · 정비·꾸미기(Tab) 후 밤 출발!', '#ffd48a', 3.0);
+  showBanner(`${run.stopsCleared + 1}구간 낮 · 간이역 정차`, 2.4);
+  showCallout('노선 지도(M)로 다음 역 선택 · 1번 객실 식구 인사(F) · 정비(Tab)', '#ffd48a', 2.8);
 }
 
-function startWaveMode() {
+function startWaveMode(node = null) {
   elResultOverlay.classList.add('hidden');
-  setDrawerOpen(false);
+  closeAllPanels();
+  timing.reset();
   game.deadeyeQueue.length = 0;
-  game.timeScale = 1.0;
+  game.ultTimeScale = 1.0;
   game.slowMoTimer = 0;
+  game.neonRushTimer = 0;
   combat.clearAll();
+  combat.resetThreatTimers();
+
+  // 낮의 햇살 속에 출발 -> 노을 -> 밤으로 자연스럽게 전환!
   world.setBossMode(false);
   world.setDayMode(false);
+  world.setTimeOfDay(0.08);
+  world.state.timeOfDay = 0.08;
+  world.state.targetSpeed = 14;
+
   world.resetBarricades();
-  player.reset();
+  for (const b of world.barricades) {
+    b.maxHp = 100 + run.cardMods.barricadeMaxHpBonus;
+    b.hp = b.maxHp;
+  }
+  player.state.dead = false;
+  player.refillAmmoAll();
+  partner.reset();
   engineState.hp = engineState.maxHp;
+
+  const isElite = node?.type === 'elite';
+  game.isEliteWave = isElite;
   game.phase = 'wave';
-  game.waveTotal = 8 + game.dayCount * 2;
+  game.waveTotal = (isElite ? 12 : 8) + run.stopsCleared * 2;
   game.waveSpawned = 0;
   game.waveKilled = 0;
-  game.spawnTimer = 1.0;
-  showBanner(`${game.dayCount}일차 밤 · 방주 기차를 지켜라`, 2.5);
+  game.waveElapsed = 0;
+  game.spawnTimer = 1.2;
+
+  const title = node ? `${node.name} · ${isElite ? '엘리트 돌파' : '설원 돌파'}` : '설원 돌파 · 야간 주행';
+  showBanner(title, 2.6);
+  showCallout('낮 햇살 속에 출발! 2번 객차 데크·옥상에서 파트너와 함께 방어하세요', '#ffd48a', 2.8);
+  showPartnerFeed('출발합니다! 뒤쪽 2번 데크는 제가 엄호할게요.');
   sfx.trainHorn();
 }
 
-function startBossMode() {
+function startBossMode(node = null) {
   elResultOverlay.classList.add('hidden');
-  setDrawerOpen(false);
+  closeAllPanels();
+  timing.reset();
   game.deadeyeQueue.length = 0;
-  game.timeScale = 1.0;
+  game.ultTimeScale = 1.0;
   game.slowMoTimer = 0;
+  game.neonRushTimer = 0;
   combat.clearAll();
   world.setDayMode(false);
+  world.setTimeOfDay(0.65);
   world.setBossMode(true);
   player.state.hp = player.state.maxHp;
   player.state.dead = false;
   player.state.kits = Math.max(player.state.kits, player.state.maxKits);
+  player.refillAmmoAll();
+  partner.reset();
   game.phase = 'boss';
   combat.spawnBoss();
   sfx.trainHorn();
-  showBanner('급정거 · 보스: 서리 닻지기', 3.0);
-  showCallout('오른쪽 경사로로 내려가 싸우세요 · 황금 섬광 시 우클릭 패링', '#ffd48a', 3.2);
+  showBanner(node ? node.name : '얼음 호수 폐역 · 서리 닻지기', 3.0);
+  showCallout('2번 객차 오른쪽 경사로로 내려가 싸우세요 · 대기술 시 합동 타이밍 반격!', '#ffd48a', 3.4);
+  showPartnerFeed('보스 출현! 대기술이 오면 합동 타이밍에 맞춰 반격해요!');
 }
 
 function endGame(victory, reason) {
   game.phase = victory ? 'victory' : 'defeat';
   game.deadeyeQueue.length = 0;
+  game.mouseDownLeft = false;
+  timing.reset();
   if (document.pointerLockElement === canvas) document.exitPointerLock?.();
-  elResultTitle.textContent = victory ? '정거장 돌파!' : '방어 실패';
+
+  const rescued = family.getRescuedMembers();
+  const comfort = family.getComfortState();
+  const hud = player.getHudState();
+
+  elResultTitle.textContent = victory ? '얼음 호수 돌파 · 여정 승리!' : '방어 실패';
   elResultTitle.style.color = victory ? '#ffd48a' : '#ff8a7a';
   elResultDesc.textContent = reason;
-  btnNextDay.style.display = victory ? '' : 'none';
+  elResultSummary.innerHTML = `
+    <div><strong>돌파 정거장</strong> ${run.stopsCleared} / 6</div>
+    <div><strong>처치한 서리 좀비</strong> ${run.totalKills}마리</div>
+    <div><strong>모은 강화 카드</strong> ${run.cards.length}장</div>
+    <div><strong>1번 객실 식구</strong> ${rescued.length} / ${RESCUE_ROSTER.length}명 (유대 Lv.${family.getBondLevel()})</div>
+    <div><strong>객차 쾌적도</strong> ${comfort.score}점 (${comfort.tier}단계)</div>
+    <div><strong>주무기 숙련도</strong> ${hud.weapon.shortName} · ${hud.mastery.title}</div>
+  `;
   elResultOverlay.classList.remove('hidden');
 }
 
-function triggerKatanaParryChain() {
-  const w = WEAPONS[player.state.weaponIdx];
-  if (w.id !== 'katana') return;
-  const lvInfo = getUpgradeInfo(player.state.weaponLevels.katana || 1);
-  if (!lvInfo.evoUnlocked) return;
-  const origin = player.root.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  for (let i = combat.zombies.length - 1; i >= 0; i--) {
-    const z = combat.zombies[i];
-    if (z.mesh.position.distanceTo(player.root.position) <= 5.5) {
-      const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-      combat.spawnTracer(origin, zPos, 0xb18aff, 0.2);
-      combat.damageZombie(z, 35, null, 2.5, () => handleCombatEvent('zombie_killed'));
-    }
+// === 타이밍 링 QTE 트리거 & 판정 ===
+function triggerSoloTiming(threatZombie = null) {
+  const started = timing.trigger({
+    mode: 'solo',
+    label: '긴급 회피! 도약 서리 좀비!',
+    duration: 1.45,
+    onResolve: (result) => {
+      if (result === 'perfect') {
+        sfx.timingPerfect();
+        player.state.iFrames = 0.7;
+        player.addUltGauge(20);
+        if (threatZombie && combat.zombies.includes(threatZombie)) {
+          const kb = threatZombie.mesh.position.clone().sub(player.root.position).setY(0).normalize();
+          combat.damageZombie(threatZombie, 72, kb, 11, () => handleCombatEvent('zombie_killed'));
+          combat.spawnRing(threatZombie.mesh.position, 4.2, 0xffd48a, 0.35);
+        }
+        showCallout('PERFECT 회피 반격! 필살 게이지 +20', '#ffd48a', 1.8);
+      } else if (result === 'good') {
+        sfx.timingGood();
+        player.state.iFrames = 0.45;
+        if (threatZombie && combat.zombies.includes(threatZombie)) {
+          const kb = threatZombie.mesh.position.clone().sub(player.root.position).setY(0).normalize();
+          combat.damageZombie(threatZombie, 32, kb, 7, () => handleCombatEvent('zombie_killed'));
+        }
+        showCallout('GOOD 긴급 회피!', '#8be6ff', 1.4);
+      } else {
+        sfx.timingMiss();
+        const res = player.takeDamage(16);
+        if (res === 'hit') handleCombatEvent('player_hit');
+        showCallout('회피 실패! 서리 좀비의 기습을 맞았습니다', '#ff8570', 1.4);
+      }
+    },
+  });
+  if (started) sfx.timingTrigger();
+}
+
+function triggerCoopBossTiming() {
+  const started = timing.trigger({
+    mode: 'coop',
+    label: '파트너 합동 반격!',
+    duration: 1.55,
+    onResolve: (result) => {
+      if (result === 'perfect') {
+        sfx.timingPerfect();
+        player.state.iFrames = 0.8;
+        player.addUltGauge(28);
+        if (combat.boss.active) {
+          combat.triggerBossGroggy(handleCombatEvent, 4.5);
+          combat.damageBoss(110, true, handleCombatEvent);
+          const pPos = partner.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+          combat.spawnTracer(pPos, combat.bossCoreWorldPos(), 0xffd48a, 0.35);
+        }
+        showPartnerFeed('완벽한 타이밍! 보스가 쓰러졌어요, 지금 폭딜!');
+        showCallout('PERFECT 합동 반격! 보스 4.5초 그로기!', '#ffd48a', 2.4);
+      } else if (result === 'good') {
+        sfx.timingGood();
+        player.state.iFrames = 0.55;
+        if (combat.boss.active) {
+          combat.damageBoss(55, false, handleCombatEvent);
+          if (combat.boss.state === 'mega_wind') {
+            combat.boss.state = 'recover';
+            combat.boss.timer = 1.0;
+          }
+        }
+        showPartnerFeed('좋아요! 대기술을 받아냈어요!');
+        showCallout('GOOD 합동 저지! 보스 대기술 취소', '#8be6ff', 1.6);
+      } else {
+        sfx.timingMiss();
+        showPartnerFeed('앗, 타이밍이 어긋났어요! 조심하세요!');
+        showCallout('합동 반격 실패! 충격에 대비하세요', '#ff8570', 1.5);
+      }
+    },
+  });
+  if (started) {
+    sfx.timingTrigger();
+    showPartnerFeed('보스 대기술이에요! 저랑 같이 타이밍 맞춰요!');
   }
 }
 
+function handleTimingInput() {
+  const res = timing.handleInput();
+  if (res) {
+    elTimingResult.textContent = res === 'perfect' ? 'PERFECT!' : res === 'good' ? 'GOOD!' : 'MISS';
+    elTimingResult.style.color = res === 'perfect' ? '#ffd48a' : res === 'good' ? '#7be8ff' : '#ff7b6b';
+    elTimingResult.classList.add('on');
+    return true;
+  }
+  return false;
+}
+
+// === 전투 이벤트 처리 ===
 function handleCombatEvent(ev) {
   if (ev === 'zombie_killed') {
     game.waveKilled++;
-    const bonus = Math.round(7 * (player.state.comfortBuffs.scrapMult || 1));
+    run.totalKills++;
+    const scrapMult = (player.state.comfortBuffs.scrapMult || 1) * (player.state.runCardBuffs.scrapMult || 1);
+    const bonus = Math.round(7 * scrapMult);
     player.state.scrap += bonus;
     const w = WEAPONS[player.state.weaponIdx];
     const mRes = player.recordWeaponHit(w.id, { isKill: true, skipGauge: true });
@@ -472,26 +1036,28 @@ function handleCombatEvent(ev) {
       showCallout(`${w.shortName} 숙련도 승급 · ${mRes.grade.title}!`, mRes.grade.color, 2.2);
     }
     if (game.phase === 'wave' && game.waveKilled >= game.waveTotal) {
-      setTimeout(() => {
-        if (game.phase === 'wave') startBossMode();
-      }, 900);
+      // 일출 전환 -> 보상 카드 3택1 모달!
+      game.phase = 'dawn';
+      game.dawnTimer = 2.0;
+      world.setTimeOfDay(0.96);
+      world.state.targetSpeed = 0;
+      const clearScrap = Math.round((game.isEliteWave ? 42 : 24) * scrapMult);
+      player.state.scrap += clearScrap;
+      if (run.activeNode) {
+        run.activeNode.cleared = true;
+        run.stopsCleared++;
+      }
+      showBanner('동이 틉니다 · 구간 돌파!', 2.2);
+      showCallout(`고철 +${clearScrap} 확보 · 강화 카드 보상을 고르세요`, '#ffd48a', 2.2);
+      showPartnerFeed('해가 뜨고 있어요! 수고하셨습니다!');
     }
   } else if (ev === 'parry_boss') {
     game.hitStop = 0.14;
     game.shake = 0.36;
-    triggerKatanaParryChain();
-    showCallout(`패링 성공! 보스 그로기 · 번개 스택 ${player.state.parryStacks}/3`, '#ffd48a', 2.2);
-  } else if (ev === 'parry_zombie') {
-    game.hitStop = 0.08;
-    game.shake = 0.2;
-    triggerKatanaParryChain();
-    showCallout(`패링 반격! 번개 스택 ${player.state.parryStacks}/3`, '#ffd48a', 1.2);
   } else if (ev === 'dodge_perfect') {
-    showCallout('구르기 회피!', '#8be6ff', 1.0);
-  } else if (ev === 'boss_warn_parry') {
-    showCallout('황금 섬광! 우클릭으로 패링!', '#ffd48a', 1.2);
+    showCallout('슬라이드 회피!', '#8be6ff', 1.0);
   } else if (ev === 'boss_warn_red') {
-    showCallout('붉은 장판! 스페이스로 구르기 회피!', '#ff8570', 1.2);
+    showCallout('붉은 장판! Space 더블탭 슬라이드로 회피!', '#ff8570', 1.3);
   } else if (ev === 'boss_slam') {
     game.shake = 0.28;
   } else if (ev === 'player_hit') {
@@ -501,38 +1067,66 @@ function handleCombatEvent(ev) {
   } else if (ev === 'boss_killed') {
     game.hitStop = 0.16;
     game.shake = 0.42;
-    const reward = Math.round(60 * (player.state.comfortBuffs.scrapMult || 1));
+    const scrapMult = (player.state.comfortBuffs.scrapMult || 1) * (player.state.runCardBuffs.scrapMult || 1);
+    const reward = Math.round(80 * scrapMult);
     player.state.scrap += reward;
-    game.dayCount++;
+    if (run.activeNode && !run.activeNode.cleared) {
+      run.activeNode.cleared = true;
+      run.stopsCleared++;
+    }
+    world.setTimeOfDay(0.95);
     setTimeout(() => {
       endGame(
         true,
-        `서리 닻지기를 토벌하고 고철 +${reward}을 확보했습니다! 다음 낮 정차에서 무기를 강화하고 객차를 꾸며 보세요.`
+        `서리 닻지기를 파트너와 함께 토벌하고 고철 +${reward}을 확보했습니다! 구출한 식구·객차 쾌적도·무기 숙련도는 영구 저장됩니다.`
       );
     }, 1000);
   }
 }
 
-// === 공격 · 신화 필살기 · 상호작용 판정 ===
-const raycaster = new THREE.Raycaster();
+// === 병과 E 팀 시너지 스킬 ===
+function performClassSkill() {
+  if (player.state.dead || !game.started || isAnyModalOpen()) return;
+  const res = player.triggerClassSkill();
+  if (!res.ok) {
+    if (res.reason === 'cooldown') {
+      showCallout(`${res.weapon.eName} 재사용 대기 ${res.remaining.toFixed(1)}초`, '#c9bda9', 1.0);
+    }
+    return;
+  }
 
-function recordHitFeedback(weaponId, opts = {}) {
-  const res = player.recordWeaponHit(weaponId, opts);
-  if (res.leveledUp) {
-    const w = WEAPONS.find((it) => it.id === weaponId);
-    showCallout(`${w?.shortName || '무기'} 숙련도 승급 · ${res.grade.title}!`, res.grade.color, 2.2);
+  const origin = player.root.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  const flatFwd = new THREE.Vector3(-Math.sin(player.state.yaw), 0, -Math.cos(player.state.yaw)).normalize();
+
+  if (res.type === 'flare') {
+    combat.spawnRing(player.root.position, 9.0, 0xffb84d, 0.48);
+    combat.spawnSparks(origin.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xffd466, 12);
+    showCallout('화력 신호탄! 아군 연사력·재장전 +30% (7초)', '#ffd48a', 2.0);
+    showPartnerFeed('화력 신호탄 확인! 연사 속도 올릴게요!');
+  } else if (res.type === 'frost') {
+    const dmg = Math.round(player.getWeaponDamage('shotgun') * 2.2);
+    combat.freezeInCone(origin, flatFwd, 15, 0.25, 3.8, dmg, () => handleCombatEvent('zombie_killed'), handleCombatEvent);
+    showCallout('빙결 충격탄! 전방 적 빙결 둔화', '#7be8ff', 1.8);
+    showPartnerFeed('적들이 얼어붙었어요! 집중 사격합니다!');
+  } else if (res.type === 'mark') {
+    const mRes = combat.markEnemiesInFront(origin, camDir, 42, 0.55, 7.5);
+    showCallout(`단죄의 표식탄! ${mRes.markedCount}체 표식 (아군 피해 +35%)`, '#ffba52', 1.9);
+    showPartnerFeed('표식 확인! 그 녀석부터 집중 사격할게요!');
+  } else if (res.type === 'scan') {
+    const sRes = combat.scanAllEnemies(origin, 7.5);
+    showCallout(`약점 스캔 펄스! 전장 ${sRes.scannedCount}체 약점 노출 (치명타 +35%)`, '#b388ff', 2.0);
+    showPartnerFeed('약점 스캔 데이터 수신 완료!');
   }
 }
 
+// === 신화 스매시 Q 필살기 (4병과 총기) ===
 function performUltimate() {
-  if (player.state.dead || !game.started || game.drawerOpen) return;
+  if (player.state.dead || !game.started || isAnyModalOpen()) return;
   const w = WEAPONS[player.state.weaponIdx];
   if (!player.isUltReady(w.id)) {
-    if (w.id === 'katana') {
-      showCallout(`천뢰일섬 준비 중 (패링 ${player.state.parryStacks}/3 또는 게이지 ${Math.floor(player.state.ultGauge)}%)`, '#c9bda9', 1.2);
-    } else {
-      showCallout(`${w.qName} 게이지 ${Math.floor(player.state.ultGauge)}% / 100%`, '#c9bda9', 1.2);
-    }
+    showCallout(`${w.qName} 게이지 ${Math.floor(player.state.ultGauge)}% / 100%`, '#c9bda9', 1.2);
     return;
   }
 
@@ -540,45 +1134,60 @@ function performUltimate() {
   if (!ult) return;
 
   player.state.swingAnim = 0.28;
-  game.slowMoTimer = 0.78;
-  game.timeScale = 0.22;
+  game.slowMoTimer = 0.72;
+  game.ultTimeScale = 0.24;
   game.shake = 0.42;
   triggerUltCinema(w);
 
-  const origin = player.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+  const origin = player.getMuzzleWorldPos(new THREE.Vector3());
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
   const flatFwd = new THREE.Vector3(-Math.sin(player.state.yaw), 0, -Math.cos(player.state.yaw)).normalize();
 
-  if (w.id === 'katana') {
-    // 천뢰일섬: 번개 일섬 돌진 + 주변 모든 적/보스 뇌전 참격
-    sfx.ultThunder();
-    const startPos = origin.clone();
-    player.root.position.addScaledVector(flatFwd, 4.5);
-    const endPos = player.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
-    combat.spawnTracer(startPos, endPos, 0xb18aff, 0.42);
-    combat.spawnRing(player.root.position, 8.5, 0x9b6dff, 0.5);
-    combat.spawnSparks(endPos, 0xc7a8ff, 16);
-
-    const ultDmg = Math.round(ult.dmg * 3.2);
+  if (w.id === 'ar') {
+    // 네온 러시: 탄창 즉시 완충 + 5초간 초고속 연사 오버드라이브 + 전방 화력 소탕
+    sfx.synergyFlare();
+    sfx.arShot();
+    player.state.ammoByWeapon.ar = player.getMaxAmmo('ar');
+    player.applySynergyBuff('flare', 6.5);
+    game.neonRushTimer = 5.0;
+    combat.spawnRing(player.root.position, 10.5, 0x6ef3ff, 0.52);
+    const burstDmg = Math.round(ult.dmg * 3.8);
     for (let i = combat.zombies.length - 1; i >= 0; i--) {
       const z = combat.zombies[i];
-      if (z.mesh.position.distanceTo(player.root.position) <= 10.5 || z.mesh.position.distanceTo(startPos) <= 7.5) {
-        const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-        combat.spawnTracer(endPos, zPos, 0xc8adff, 0.35);
-        combat.damageZombie(z, ultDmg, flatFwd, 8.5, () => handleCombatEvent('zombie_killed'));
+      const toZ = z.mesh.position.clone().sub(player.root.position);
+      toZ.y = 0;
+      if (toZ.length() <= 24 && flatFwd.dot(toZ.clone().normalize()) > 0.35) {
+        const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+        combat.spawnTracer(origin, zPos, 0x6ef3ff, 0.28);
+        combat.damageZombie(z, burstDmg, flatFwd, 6.5, () => handleCombatEvent('zombie_killed'));
       }
     }
-    if (combat.boss.active && combat.bossGroup.position.distanceTo(player.root.position) <= 12.5) {
-      combat.spawnTracer(endPos, combat.bossCoreWorldPos(), 0xc8adff, 0.42);
-      combat.damageBoss(ultDmg, true, handleCombatEvent);
+    if (combat.boss.active && combat.bossGroup.position.distanceTo(player.root.position) <= 32) {
+      combat.spawnTracer(origin, combat.bossCoreWorldPos(), 0x6ef3ff, 0.35);
+      combat.damageBoss(burstDmg, true, handleCombatEvent);
     }
     game.hitMarker = 0.25;
+  } else if (w.id === 'shotgun') {
+    // 이터널 블리자드: 전방 부채꼴 광역 빙결 + 대피해
+    sfx.ultBlizzard();
+    const ultDmg = Math.round(ult.dmg * 5.2);
+    const res = combat.freezeInCone(
+      player.root.position,
+      flatFwd,
+      18.0,
+      0.2,
+      4.8,
+      ultDmg,
+      () => handleCombatEvent('zombie_killed'),
+      handleCombatEvent
+    );
+    if (res.hits > 0) game.hitMarker = 0.25;
   } else if (w.id === 'revolver') {
-    // 하이눈 데드아이: 황혼 속 6발 자동 조준 약점 연사!
+    // 하이눈 매그넘: 황혼 속 6발 자동 조준 약점 연사!
     sfx.ultHighNoon();
     const targets = combat.getTargetsForDeadeye(origin, 6);
-    const shotDmg = Math.round(ult.dmg * 1.45);
-    const camDir = new THREE.Vector3();
-    camera.getWorldDirection(camDir);
+    const shotDmg = Math.round(ult.dmg * 1.55);
     game.deadeyeQueue.length = 0;
     for (let i = 0; i < 6; i++) {
       const t = targets.length > 0 ? targets[i % targets.length] : null;
@@ -589,43 +1198,31 @@ function performUltimate() {
         fallbackDir: camDir.clone(),
       });
     }
-  } else if (w.id === 'hammer') {
-    // 태양핵 내려찍기: 용암 충격파 대폭발
-    sfx.ultSolarSlam();
-    const slamPos = player.root.position.clone().addScaledVector(flatFwd, 2.4);
-    const radius = ult.evoUnlocked ? 10.5 : 8.5;
-    combat.spawnRing(slamPos, radius, 0xff9638, 0.56);
-    combat.spawnRing(slamPos, radius * 0.65, 0xffe066, 0.42);
-    combat.spawnSparks(slamPos.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xffaa38, 22);
+  } else if (w.id === 'sniper') {
+    // 천뢰 관통포: 전방 직선 모든 적·보스 약점 관통 레일건 + 연쇄 번개
+    sfx.ultThunder();
+    const beamEnd = camera.position.clone().addScaledVector(camDir, 72);
+    combat.spawnTracer(origin, beamEnd, 0xb388ff, 0.45);
+    combat.spawnRing(player.root.position.clone().addScaledVector(flatFwd, 3.0), 8.5, 0xb388ff, 0.5);
+    const railRay = new THREE.Ray(camera.position.clone(), camDir.clone());
+    const railDmg = Math.round(ult.dmg * 3.1);
 
-    const ultDmg = Math.round(ult.dmg * 2.8);
     for (let i = combat.zombies.length - 1; i >= 0; i--) {
       const z = combat.zombies[i];
-      const toZ = z.mesh.position.clone().sub(slamPos);
-      toZ.y = 0;
-      if (toZ.length() <= radius) {
-        combat.damageZombie(z, ultDmg, toZ.normalize(), 14, () => handleCombatEvent('zombie_killed'));
+      const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+      if (railRay.distanceToPoint(zPos) < 2.2) {
+        combat.spawnSparks(zPos, 0xc7a8ff, 10);
+        combat.damageZombie(z, railDmg, flatFwd, 8.0, () => handleCombatEvent('zombie_killed'), { isCrit: true });
       }
     }
-    if (combat.boss.active && combat.bossGroup.position.distanceTo(slamPos) <= radius + 2.0) {
-      combat.damageBoss(ultDmg, false, handleCombatEvent);
+    if (combat.boss.active) {
+      const corePos = combat.bossCoreWorldPos();
+      if (railRay.distanceToPoint(corePos) < 3.2 || combat.bossGroup.position.distanceTo(player.root.position) < 42) {
+        combat.spawnTracer(origin, corePos, 0xd9c2ff, 0.45);
+        combat.damageBoss(railDmg, true, handleCombatEvent);
+      }
     }
-    game.hitMarker = 0.25;
-  } else if (w.id === 'shotgun') {
-    // 이터널 블리자드(영겁의 동토): 전방 부채꼴 빙결 + 피해
-    sfx.ultBlizzard();
-    const ultDmg = Math.round(ult.dmg * 4.5);
-    const res = combat.freezeInCone(
-      origin,
-      flatFwd,
-      16.5,
-      0.22,
-      4.5,
-      ultDmg,
-      () => handleCombatEvent('zombie_killed'),
-      handleCombatEvent
-    );
-    if (res.hits > 0) game.hitMarker = 0.25;
+    game.hitMarker = 0.3;
   }
 
   if (ult.masteryLeveledUp) {
@@ -633,196 +1230,198 @@ function performUltimate() {
   }
 }
 
+// === 사격 판정 (4병과 총기 + 연쇄 빙결탄 + Lv.3 진화 특성) ===
+const raycaster = new THREE.Raycaster();
+
+function recordHitFeedback(weaponId, opts = {}) {
+  const res = player.recordWeaponHit(weaponId, opts);
+  if (res.leveledUp) {
+    const w = WEAPONS.find((it) => it.id === weaponId);
+    showCallout(`${w?.shortName || '무기'} 숙련도 승급 · ${res.grade.title}!`, res.grade.color, 2.2);
+  }
+}
+
+function applyChainFrost(hitPos, skipZombie = null) {
+  if (!run.cardMods.chainFrost) return;
+  const radius = run.cardMods.frostRadius || 3.6;
+  for (const z of combat.zombies) {
+    if (z === skipZombie) continue;
+    if (z.mesh.position.distanceTo(hitPos) <= radius) {
+      combat.freezeZombie(z, 1.35);
+    }
+  }
+}
+
 function performAttack() {
-  if (player.state.dead || !game.started || game.drawerOpen) return;
+  if (player.state.dead || !game.started || isAnyModalOpen()) return;
   const w = WEAPONS[player.state.weaponIdx];
 
   if (!player.canFire()) {
-    // 원거리 탄약이 0이면 자동 재장전 유도
-    if (!w.melee && !player.state.reloading && (player.state.ammoByWeapon[w.id] || 0) <= 0) {
+    if (!player.state.reloading && (player.state.ammoByWeapon[w.id] || 0) <= 0) {
       player.startReload();
     }
     return;
   }
-  if (!w.melee && !player.consumeAmmo(1)) return;
+  if (!player.consumeAmmo(1)) return;
 
-  player.state.atkCd = w.cd;
-  player.state.swingAnim = 0.24;
-  player.state.swingCombo++;
+  const baseCd = player.getFireCooldown(w.id);
+  player.state.atkCd = w.id === 'ar' && game.neonRushTimer > 0 ? baseCd * 0.58 : baseCd;
 
   const lvInfo = getUpgradeInfo(player.state.weaponLevels[w.id] || 1);
   const dmg = player.getWeaponDamage(w.id);
-  const origin = player.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+  const critMult = player.getCritMultiplier(w.id);
+  const muzzleOrigin = player.getMuzzleWorldPos(new THREE.Vector3());
   const camDir = new THREE.Vector3();
   camera.getWorldDirection(camDir);
-  const flatFwd = new THREE.Vector3(-Math.sin(player.state.yaw), 0, -Math.cos(player.state.yaw)).normalize();
 
-  if (w.melee) {
-    const isHammer = w.id === 'hammer';
-    if (w.id === 'katana') sfx.katanaSlash();
-    else sfx.swing(isHammer);
+  if (w.id === 'ar') sfx.arShot();
+  else if (w.id === 'shotgun') sfx.shotgun();
+  else if (w.id === 'revolver') sfx.revolver();
+  else if (w.id === 'sniper') sfx.sniperShot();
 
-    let range = w.range;
-    if (w.id === 'katana' && lvInfo.evoUnlocked) range *= 1.2;
-    if (isHammer && lvInfo.evoUnlocked) range *= 1.25;
-    const knock = w.knockback || (isHammer ? 9.5 : 4.8);
+  const shakeByGun = { ar: 0.045, shotgun: 0.16, revolver: 0.095, sniper: 0.15 };
+  game.shake = Math.max(game.shake, shakeByGun[w.id] || 0.08);
 
-    if (isHammer) {
-      combat.spawnRing(
-        player.root.position.clone().addScaledVector(flatFwd, 1.6),
-        lvInfo.evoUnlocked ? 4.2 : 3.2,
-        0xff8c38,
-        0.32
-      );
-      game.shake = Math.max(game.shake, 0.12);
-    }
+  const isShotgun = w.id === 'shotgun';
+  const pellets = isShotgun ? (w.pellets || 7) + (lvInfo.evoUnlocked ? 2 : 0) : 1;
+  const baseSpread = w.spread || 0.012;
+  const spread = player.state.aiming ? baseSpread * (isShotgun ? 0.58 : 0.25) : baseSpread;
+  const isPiercing =
+    w.id === 'sniper' ||
+    (w.id === 'ar' && lvInfo.evoUnlocked && player.state.justReloadShots > 0);
 
-    let hitAny = false;
-    for (let i = combat.zombies.length - 1; i >= 0; i--) {
-      const z = combat.zombies[i];
-      const toZ = z.mesh.position.clone().sub(player.root.position);
-      toZ.y = 0;
-      const d = toZ.length();
-      if (d <= range && (flatFwd.dot(toZ.clone().normalize()) > 0.12 || d < 1.6)) {
-        combat.damageZombie(z, dmg, toZ.normalize(), knock, () => handleCombatEvent('zombie_killed'));
-        hitAny = true;
-      }
-    }
+  let hitAny = false;
+  let critAny = false;
+
+  for (let p = 0; p < pellets; p++) {
+    const dir = camDir.clone();
+    dir.x += (Math.random() - 0.5) * spread;
+    dir.y += (Math.random() - 0.5) * spread;
+    dir.z += (Math.random() - 0.5) * spread;
+    dir.normalize();
+    raycaster.set(camera.position, dir);
+    raycaster.far = w.range;
+
+    let endPoint = camera.position.clone().addScaledVector(dir, w.range);
+    let hit = false;
+    let pierce = isPiercing;
+
+    // 1) 보스 히트 체크 (약점 코어 우선 판정!)
     if (combat.boss.active) {
-      const toB = combat.bossGroup.position.clone().sub(player.root.position);
-      toB.y = 0;
-      if (toB.length() <= range + 1.5) {
-        combat.damageBoss(dmg, false, handleCombatEvent);
+      const corePos = combat.bossCoreWorldPos();
+      const bCenter = combat.bossGroup.position.clone().add(new THREE.Vector3(0, 2.0, 0));
+      const distToCore = raycaster.ray.distanceToPoint(corePos);
+      const distToBody = raycaster.ray.distanceToPoint(bCenter);
+      if (distToCore < 0.85) {
+        const weakDmg = Math.round(dmg * (critMult / 1.6));
+        combat.damageBoss(weakDmg, true, handleCombatEvent);
+        endPoint = corePos;
+        hit = true;
         hitAny = true;
-      }
-    }
-    if (hitAny) {
-      sfx.hit(isHammer);
-      recordHitFeedback(w.id, { isCrit: false });
-      game.hitMarker = 0.14;
-      if (isHammer) game.hitStop = 0.045;
-    }
-  } else {
-    const isShotgun = w.id === 'shotgun';
-    if (isShotgun) sfx.shotgun();
-    else sfx.revolver();
-    game.shake = Math.max(game.shake, isShotgun ? 0.16 : 0.09);
-
-    const pellets = isShotgun ? (w.pellets || 6) + (lvInfo.evoUnlocked ? 2 : 0) : 1;
-    const spread = isShotgun ? w.spread || 0.085 : player.state.aiming ? 0.003 : 0.012;
-    const aimBonus = !isShotgun && player.state.aiming ? 1.35 : 1.0;
-    const finalDmg = Math.round(dmg * aimBonus);
-
-    let hitAny = false;
-    let critAny = false;
-
-    for (let p = 0; p < pellets; p++) {
-      const dir = camDir.clone();
-      dir.x += (Math.random() - 0.5) * spread;
-      dir.y += (Math.random() - 0.5) * spread;
-      dir.z += (Math.random() - 0.5) * spread;
-      dir.normalize();
-      raycaster.set(camera.position, dir);
-      raycaster.far = w.range;
-
-      let endPoint = camera.position.clone().addScaledVector(dir, w.range);
-      let hit = false;
-      let pierce = false;
-
-      // 보스 히트 체크 (약점 코어 우선 판정!)
-      if (combat.boss.active) {
-        const corePos = combat.bossCoreWorldPos();
-        const bCenter = combat.bossGroup.position.clone().add(new THREE.Vector3(0, 2.0, 0));
-        const distToCore = raycaster.ray.distanceToPoint(corePos);
-        const distToBody = raycaster.ray.distanceToPoint(bCenter);
-        if (distToCore < 0.78) {
-          const weakDmg = Math.round(finalDmg * (w.id === 'revolver' && player.state.aiming ? 1.38 : 1.0));
-          combat.damageBoss(weakDmg, true, handleCombatEvent);
-          endPoint = corePos;
-          hit = true;
-          hitAny = true;
-          critAny = true;
-          game.hitMarker = 0.18;
-          showCallout('약점 치명타!', '#72ebff', 0.65);
-          if (w.id === 'revolver' && lvInfo.evoUnlocked) {
-            pierce = true;
-            player.state.ammoByWeapon.revolver = Math.min(w.ammo, (player.state.ammoByWeapon.revolver || 0) + 1);
-          }
-        } else if (distToBody < 1.55) {
-          combat.damageBoss(finalDmg, false, handleCombatEvent);
-          endPoint = bCenter;
-          hit = true;
-          hitAny = true;
-          game.hitMarker = 0.14;
+        critAny = true;
+        game.hitMarker = 0.18;
+        showCallout('약점 치명타!', '#72ebff', 0.65);
+        if (w.id === 'revolver' && lvInfo.evoUnlocked) {
+          pierce = true;
+          player.state.ammoByWeapon.revolver = Math.min(
+            player.getMaxAmmo('revolver'),
+            (player.state.ammoByWeapon.revolver || 0) + 1
+          );
         }
+      } else if (distToBody < 1.6) {
+        combat.damageBoss(dmg, false, handleCombatEvent);
+        endPoint = bCenter;
+        hit = true;
+        hitAny = true;
+        game.hitMarker = 0.14;
       }
+    }
 
-      // 좀비 히트 체크
-      if (!hit || pierce) {
-        for (let i = combat.zombies.length - 1; i >= 0; i--) {
-          const z = combat.zombies[i];
-          const zPos = z.mesh.position.clone().add(new THREE.Vector3(0, 1.05, 0));
-          const distRay = raycaster.ray.distanceToPoint(zPos);
-          const distCam = camera.position.distanceTo(zPos);
-          if (distRay < 0.7 && distCam <= w.range) {
-            if (isShotgun && lvInfo.evoUnlocked) {
-              combat.freezeZombie(z, 0.9);
+    // 2) 좀비 히트 체크 (헤드샷 약점 판정 포함)
+    if (!hit || pierce) {
+      for (let i = combat.zombies.length - 1; i >= 0; i--) {
+        const z = combat.zombies[i];
+        const zHead = z.mesh.position.clone().add(new THREE.Vector3(0, 1.48, 0));
+        const zBody = z.mesh.position.clone().add(new THREE.Vector3(0, 0.98, 0));
+        const distHead = raycaster.ray.distanceToPoint(zHead);
+        const distBody = raycaster.ray.distanceToPoint(zBody);
+        const distCam = camera.position.distanceTo(zBody);
+
+        if ((distHead < 0.42 || distBody < 0.72) && distCam <= w.range) {
+          const isHead = distHead < 0.42;
+          const dealtDmg = isHead ? Math.round(dmg * critMult) : dmg;
+          if (isShotgun && lvInfo.evoUnlocked) {
+            combat.freezeZombie(z, 1.1);
+          }
+          if (run.cardMods.chainFrost) {
+            applyChainFrost(z.mesh.position, z);
+          }
+          // 저격소총 Lv.3 진화: 관통 시 주변 연쇄 번개 피해
+          if (w.id === 'sniper' && lvInfo.evoUnlocked) {
+            for (const other of combat.zombies) {
+              if (other !== z && other.mesh.position.distanceTo(z.mesh.position) <= 4.2) {
+                combat.spawnTracer(zBody, other.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xb388ff, 0.18);
+                combat.damageZombie(other, Math.round(dmg * 0.55), null, 2.0, () => handleCombatEvent('zombie_killed'));
+              }
             }
-            combat.damageZombie(z, finalDmg, dir.clone().setY(0).normalize(), w.knockback || 4.0, () =>
-              handleCombatEvent('zombie_killed')
-            );
-            endPoint = zPos;
-            hit = true;
-            hitAny = true;
-            game.hitMarker = 0.14;
-            if (!pierce) break;
           }
+          if (isHead && w.id === 'revolver' && lvInfo.evoUnlocked) {
+            pierce = true;
+            player.state.ammoByWeapon.revolver = Math.min(
+              player.getMaxAmmo('revolver'),
+              (player.state.ammoByWeapon.revolver || 0) + 1
+            );
+          }
+          combat.damageZombie(
+            z,
+            dealtDmg,
+            dir.clone().setY(0).normalize(),
+            w.knockback || 3.5,
+            () => handleCombatEvent('zombie_killed'),
+            { isCrit: isHead }
+          );
+          endPoint = isHead ? zHead : zBody;
+          hit = true;
+          hitAny = true;
+          if (isHead) critAny = true;
+          game.hitMarker = isHead ? 0.18 : 0.13;
+          if (!pierce) break;
         }
       }
-
-      combat.spawnTracer(
-        origin,
-        endPoint,
-        isShotgun ? 0x8beeff : critAny ? 0xffb84d : 0xffd680,
-        isShotgun ? 0.07 : 0.1
-      );
     }
 
-    if (hitAny) {
-      recordHitFeedback(w.id, { isCrit: critAny });
-    }
+    const tracerColor =
+      w.id === 'sniper'
+        ? 0xb388ff
+        : isShotgun
+        ? 0x8beeff
+        : w.id === 'ar' && game.neonRushTimer > 0
+        ? 0x6ef3ff
+        : critAny
+        ? 0xffb84d
+        : 0xffd680;
+
+    combat.spawnTracer(muzzleOrigin, endPoint, tracerColor, w.id === 'sniper' ? 0.16 : isShotgun ? 0.07 : 0.09);
+  }
+
+  if (hitAny) {
+    recordHitFeedback(w.id, { isCrit: critAny });
   }
 }
 
 function handleRightClick(down) {
-  if (player.state.dead || !game.started || game.drawerOpen) return;
-  const w = WEAPONS[player.state.weaponIdx];
-  if (w.id === 'katana') {
-    if (down && player.state.rmbCd <= 0) {
-      player.state.parryTimer = w.parryWindow || 0.28;
-      player.state.rmbCd = 0.58;
-      sfx.parryStance();
-    }
-  } else if (w.id === 'hammer') {
-    player.state.guarding = down;
-  } else if (w.id === 'revolver') {
-    player.state.aiming = down;
-  } else if (w.id === 'shotgun') {
-    if (down && player.state.rmbCd <= 0 && player.state.stamina >= 18) {
-      player.state.rmbCd = 1.5;
-      player.state.stamina -= 18;
-      player.state.iFrames = 0.24;
-      performAttack();
-      const back = new THREE.Vector3(Math.sin(player.state.yaw), 0, Math.cos(player.state.yaw));
-      player.root.position.addScaledVector(back, 2.4);
-    }
+  if (player.state.dead || !game.started || isAnyModalOpen()) return;
+  if (down && timing.getState().active) {
+    handleTimingInput();
+    return;
   }
+  player.state.aiming = down;
 }
 
+// === 상호작용 (F): 1번 객실 식구 인사 / 바리케이드 6개 & 기관차 수리 ===
 function tryInteract() {
-  if (player.state.dead || !game.started || game.drawerOpen) return;
+  if (player.state.dead || !game.started || isAnyModalOpen()) return;
 
-  // 1) 난로 앞 가족(꼬마 + 모카) 쓰다듬기 / 인사
   const famRes = family.interact(player.root.position);
   if (famRes.ok) {
     sfx.petCat();
@@ -830,22 +1429,21 @@ function tryInteract() {
     return;
   }
 
-  // 2) 손상된 바리케이드 또는 기관차 수리
   let repaired = false;
   for (const b of world.barricades) {
-    if (b.hp < b.maxHp && Math.hypot(player.root.position.x - b.x, player.root.position.z - b.z) < 3.4) {
-      b.hp = Math.min(b.maxHp, b.hp + 40);
+    if (b.hp < b.maxHp && Math.hypot(player.root.position.x - b.x, player.root.position.z - b.z) < 3.6) {
+      b.hp = Math.min(b.maxHp, b.hp + 45);
       combat.spawnSparks(new THREE.Vector3(b.x, 1.5, b.z), 0x72ebff, 6);
       repaired = true;
-      showCallout('바리케이드 수리 +40', '#8be6ff', 1.1);
+      showCallout(`바리케이드(${b.id}) 수리 +45`, '#8be6ff', 1.1);
       break;
     }
   }
-  if (!repaired && engineState.hp < engineState.maxHp && player.root.position.z < -3.0) {
-    engineState.hp = Math.min(engineState.maxHp, engineState.hp + 35);
-    combat.spawnSparks(new THREE.Vector3(0, 1.7, -5.2), 0x72ebff, 6);
+  if (!repaired && engineState.hp < engineState.maxHp && player.root.position.z < -4.2) {
+    engineState.hp = Math.min(engineState.maxHp, engineState.hp + 38);
+    combat.spawnSparks(new THREE.Vector3(0, 1.7, -7.8), 0x72ebff, 6);
     repaired = true;
-    showCallout('기관차 엔진 수리 +35', '#8be6ff', 1.1);
+    showCallout('기관차 엔진 수리 +38', '#8be6ff', 1.1);
   }
   if (repaired) sfx.repair();
 }
@@ -862,58 +1460,81 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'Escape' && game.drawerOpen) {
-    setDrawerOpen(false);
+  if (e.code === 'KeyM') {
+    if (game.started && (game.phase === 'day' || game.phase === 'wave' || game.phase === 'boss')) {
+      setRouteOpen(!game.routeOpen);
+    }
+    return;
+  }
+  if (e.code === 'Escape') {
+    if (game.drawerOpen) setDrawerOpen(false);
+    else if (game.routeOpen) setRouteOpen(false);
     return;
   }
 
   keys[e.code] = true;
-  if (!game.started || game.drawerOpen) return;
+  if (!game.started || isAnyModalOpen()) return;
 
-  if (e.code === 'Digit1') { player.setWeapon(0); updateWeaponUI(); }
-  if (e.code === 'Digit2') { player.setWeapon(1); updateWeaponUI(); }
-  if (e.code === 'Digit3') { player.setWeapon(2); updateWeaponUI(); }
-  if (e.code === 'Digit4') { player.setWeapon(3); updateWeaponUI(); }
-  if (e.code === 'KeyV') {
-    const mode = player.toggleViewMode();
-    updateViewButton();
-    showCallout(mode === 'first' ? '1인칭 시점' : '3인칭 시점', '#efe0c2', 1.0);
-  }
+  if (e.code === 'Digit1') switchWeapon(0);
+  if (e.code === 'Digit2') switchWeapon(1);
+  if (e.code === 'Digit3') switchWeapon(2);
+  if (e.code === 'Digit4') switchWeapon(3);
+
   if (e.code === 'KeyR') {
     const res = player.startReload();
     if (res === 'just_success') {
-      showCallout('저스트 리로드! 즉시 장전 · 필살 +30 · 강화탄', '#ffd48a', 1.6);
+      showCallout('저스트 리로드! 즉시 장전 · 필살 게이지 충전 · 강화탄', '#ffd48a', 1.6);
     } else if (res === 'just_miss') {
       showCallout('저스트 리로드 타이밍 빗나감', '#c9bda9', 0.9);
     }
   }
-  if (e.code === 'Space') { e.preventDefault(); player.tryDodge(lastMoveVec); }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (timing.getState().active) {
+      handleTimingInput();
+    } else {
+      const act = player.handleSpacePress(lastMoveVec);
+      if (act === 'slide') {
+        game.slideVisualTimer = 0.44;
+      }
+    }
+  }
+  if (e.code === 'KeyE') performClassSkill();
   if (e.code === 'KeyQ') performUltimate();
   if (e.code === 'KeyF') tryInteract();
-  if (e.code === 'KeyH' || e.code === 'KeyE') {
+  if (e.code === 'KeyH') {
     if (player.tryHeal()) showCallout('회복 키트 사용 +45', '#9af0b5', 1.0);
   }
 });
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!game.started || game.drawerOpen) return;
+  if (!game.started || isAnyModalOpen()) return;
   sfx.unlock();
   if (document.pointerLockElement !== canvas) {
     canvas.requestPointerLock?.();
   }
-  if (e.button === 0) performAttack();
+  if (e.button === 0) {
+    game.mouseDownLeft = true;
+    performAttack();
+  }
   if (e.button === 2) handleRightClick(true);
 });
+
 window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) game.mouseDownLeft = false;
   if (e.button === 2) handleRightClick(false);
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement !== canvas || game.drawerOpen) return;
-  player.state.yaw -= e.movementX * 0.0024;
-  player.state.pitch = THREE.MathUtils.clamp(player.state.pitch + e.movementY * 0.002, -0.35, 0.72);
+  if (document.pointerLockElement !== canvas || isAnyModalOpen()) return;
+  const sens = player.state.aiming ? 0.0014 : 0.0023;
+  player.state.yaw -= e.movementX * sens;
+  player.state.pitch = THREE.MathUtils.clamp(player.state.pitch + e.movementY * sens, -0.68, 0.78);
 });
 
 window.addEventListener('resize', () => {
@@ -927,16 +1548,33 @@ document.getElementById('btn-start').addEventListener('click', () => {
   sfx.unlock();
   game.started = true;
   elStartOverlay.classList.add('hidden');
-  startDayMode();
+  startDayMode(true);
   canvas.requestPointerLock?.();
 });
 
-document.getElementById('btn-start-wave').addEventListener('click', () => {
+document.getElementById('btn-start-route').addEventListener('click', () => {
   sfx.unlock();
   game.started = true;
   elStartOverlay.classList.add('hidden');
-  startWaveMode();
-  canvas.requestPointerLock?.();
+  startDayMode(true);
+  setRouteOpen(true);
+});
+
+btnRoute.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.unlock();
+  if (!game.started) {
+    game.started = true;
+    elStartOverlay.classList.add('hidden');
+    startDayMode(true);
+  }
+  setRouteOpen(!game.routeOpen);
+});
+document.getElementById('btn-route-close').addEventListener('click', () => setRouteOpen(false));
+document.getElementById('btn-day-route').addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.unlock();
+  setRouteOpen(true);
 });
 
 btnDrawer.addEventListener('click', (e) => {
@@ -945,52 +1583,35 @@ btnDrawer.addEventListener('click', (e) => {
   if (!game.started) {
     game.started = true;
     elStartOverlay.classList.add('hidden');
-    startDayMode();
+    startDayMode(true);
   }
   setDrawerOpen(!game.drawerOpen);
 });
-
 document.getElementById('btn-drawer-close').addEventListener('click', () => setDrawerOpen(false));
 for (const tabBtn of elDrawerTabs) {
   tabBtn.addEventListener('click', () => setDrawerTab(tabBtn.dataset.tab));
 }
-
-document.getElementById('btn-day').addEventListener('click', (e) => {
-  e.stopPropagation();
-  sfx.unlock();
-  game.started = true;
-  elStartOverlay.classList.add('hidden');
-  startDayMode();
-});
-
-document.getElementById('btn-day-depart').addEventListener('click', (e) => {
-  e.stopPropagation();
-  sfx.unlock();
-  startWaveMode();
-  canvas.requestPointerLock?.();
-});
 
 document.getElementById('btn-boss').addEventListener('click', (e) => {
   e.stopPropagation();
   sfx.unlock();
   game.started = true;
   elStartOverlay.classList.add('hidden');
-  startBossMode();
+  startBossMode(null);
+  canvas.requestPointerLock?.();
 });
 
-document.getElementById('btn-restart').addEventListener('click', (e) => {
+document.getElementById('btn-timing-test').addEventListener('click', (e) => {
   e.stopPropagation();
   sfx.unlock();
-  game.started = true;
-  elStartOverlay.classList.add('hidden');
-  startWaveMode();
-});
-
-btnView.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const mode = player.toggleViewMode();
-  updateViewButton();
-  showCallout(mode === 'first' ? '1인칭 시점' : '3인칭 시점', '#efe0c2', 1.0);
+  if (!game.started) {
+    game.started = true;
+    elStartOverlay.classList.add('hidden');
+    startDayMode(true);
+  }
+  game.timingTestToggle = !game.timingTestToggle;
+  if (game.timingTestToggle) triggerCoopBossTiming();
+  else triggerSoloTiming(null);
 });
 
 btnMute.addEventListener('click', (e) => {
@@ -999,30 +1620,26 @@ btnMute.addEventListener('click', (e) => {
   btnMute.textContent = sfx.muted ? '소리 켜기' : '소리';
 });
 
-document.getElementById('btn-retry-wave').addEventListener('click', () => {
-  startWaveMode();
-  canvas.requestPointerLock?.();
-});
 document.getElementById('btn-retry-boss').addEventListener('click', () => {
-  startBossMode();
+  startBossMode(run.activeNode);
   canvas.requestPointerLock?.();
 });
-btnNextDay.addEventListener('click', () => {
-  startDayMode();
-  canvas.requestPointerLock?.();
+document.getElementById('btn-new-run').addEventListener('click', () => {
+  resetNewRun();
+  setRouteOpen(true);
 });
 
-// === 하이눈 데드아이 6연발 큐 처리 (실시간 dt 기준) ===
+// === 하이눈 매그넘 6연발 큐 처리 (실시간 dt 기준) ===
 function tickDeadeyeQueue(rawDt) {
   if (game.deadeyeQueue.length === 0) return;
-  const origin = player.root.position.clone().add(new THREE.Vector3(0, 1.32, 0));
+  const origin = player.getMuzzleWorldPos(new THREE.Vector3());
   for (let i = game.deadeyeQueue.length - 1; i >= 0; i--) {
     const shot = game.deadeyeQueue[i];
     shot.delay -= rawDt;
     if (shot.delay > 0) continue;
     game.deadeyeQueue.splice(i, 1);
 
-    let endPoint = origin.clone().addScaledVector(shot.fallbackDir, 42);
+    let endPoint = origin.clone().addScaledVector(shot.fallbackDir, 44);
     if (shot.target) {
       if (shot.target.type === 'boss' && combat.boss.active && combat.boss.hp > 0) {
         endPoint = combat.bossCoreWorldPos();
@@ -1032,16 +1649,15 @@ function tickDeadeyeQueue(rawDt) {
         const z = shot.target.target;
         endPoint = z.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0));
         const dir = endPoint.clone().sub(origin).setY(0).normalize();
-        combat.damageZombie(z, shot.dmg, dir, 5.5, () => handleCombatEvent('zombie_killed'));
+        combat.damageZombie(z, shot.dmg, dir, 5.5, () => handleCombatEvent('zombie_killed'), { isCrit: true });
         game.hitMarker = 0.2;
       } else {
-        // 기존 타깃이 이미 처치됐으면 살아있는 다음 타깃으로 재조준
         const nextList = combat.getTargetsForDeadeye(origin, 1);
         if (nextList.length > 0) {
           const nt = nextList[0];
           endPoint = nt.pos;
           if (nt.type === 'boss') combat.damageBoss(shot.dmg, true, handleCombatEvent);
-          else combat.damageZombie(nt.target, shot.dmg, null, 4.5, () => handleCombatEvent('zombie_killed'));
+          else combat.damageZombie(nt.target, shot.dmg, null, 4.5, () => handleCombatEvent('zombie_killed'), { isCrit: true });
           game.hitMarker = 0.2;
         }
       }
@@ -1052,6 +1668,34 @@ function tickDeadeyeQueue(rawDt) {
   }
 }
 
+// === 타이밍 링 UI 렌더링 ===
+function renderTimingOverlay(ts) {
+  elTimingOverlay.classList.toggle('on', ts.active);
+  if (ts.active) {
+    elTimingMode.textContent = ts.mode === 'coop' ? '파트너 합동 반격!' : '긴급 회피!';
+    elTimingSub.textContent = ts.label || '수축 링이 기준 원에 겹칠 때 Space / 우클릭!';
+
+    // progress 0 -> r=104, progress 0.855 (Perfect center) -> r=52, progress 1.0 -> r=43.2
+    const r = Math.max(40, 104 - (ts.progress / 0.855) * 52);
+    elTimingShrinkRing.setAttribute('r', r.toFixed(1));
+    const inPerfect = ts.progress >= ts.perfectMin && ts.progress <= ts.perfectMax;
+    const inGood = ts.progress >= ts.targetMin && ts.progress <= ts.targetMax;
+    elTimingShrinkRing.setAttribute('stroke', inPerfect ? '#ffd48a' : inGood ? '#efe0c2' : '#7be8ff');
+
+    if (ts.mode === 'coop') {
+      elTimingPartnerBadge.classList.add('show');
+      elTimingPartnerBadge.classList.toggle('ready', ts.botReady);
+      elTimingPartnerBadge.textContent = ts.botReady ? '파트너 민준 준비 완료! 지금 입력!' : '파트너 민준 조준 동기화 중...';
+    } else {
+      elTimingPartnerBadge.classList.remove('show', 'ready');
+    }
+  }
+
+  if (ts.resultTimer <= 0) {
+    elTimingResult.classList.remove('on');
+  }
+}
+
 // === 메인 루프 ===
 let prev = performance.now();
 function loop(now) {
@@ -1059,24 +1703,35 @@ function loop(now) {
   const rawDt = Math.min(0.05, (now - prev) / 1000);
   prev = now;
 
-  // 히트스톱 (패링·강타 순간 잠깐 멈춤)
   if (game.hitStop > 0) {
     game.hitStop -= rawDt;
     renderer.render(scene, camera);
     return;
   }
 
+  // 타이밍 시스템 (실시간 rawDt)
+  const ts = timing.update(rawDt);
+  renderTimingOverlay(ts);
+
   // 필살기 슬로모션 & 시네마틱 오버레이
   if (game.slowMoTimer > 0) {
     game.slowMoTimer -= rawDt;
-    if (game.slowMoTimer <= 0) game.timeScale = 1.0;
+    if (game.slowMoTimer <= 0) game.ultTimeScale = 1.0;
   }
   if (game.ultOverlayTimer > 0) {
     game.ultOverlayTimer -= rawDt;
     if (game.ultOverlayTimer <= 0) elUltOverlay.classList.remove('on');
   }
+  if (game.neonRushTimer > 0) {
+    game.neonRushTimer = Math.max(0, game.neonRushTimer - rawDt);
+  }
+  if (game.slideVisualTimer > 0) {
+    game.slideVisualTimer = Math.max(0, game.slideVisualTimer - rawDt);
+  }
+  elSlideVignette.classList.toggle('on', game.slideVisualTimer > 0);
 
-  const dt = rawDt * game.timeScale;
+  const effectiveScale = Math.min(game.ultTimeScale, ts.timeScale);
+  const dt = rawDt * effectiveScale;
   tickDeadeyeQueue(rawDt);
 
   game.shake = Math.max(0, game.shake - rawDt * 1.4);
@@ -1090,13 +1745,34 @@ function loop(now) {
     game.calloutTimer -= rawDt;
     if (game.calloutTimer <= 0) elCallout.classList.remove('on');
   }
+  if (game.partnerFeedTimer > 0) {
+    game.partnerFeedTimer -= rawDt;
+    if (game.partnerFeedTimer <= 0) elPartnerFeed.classList.remove('on');
+  }
 
-  const activePlay = game.started && (game.phase === 'day' || game.phase === 'wave' || game.phase === 'boss');
-  const isDay = game.phase === 'day';
+  const activePlay =
+    game.started && (game.phase === 'day' || game.phase === 'wave' || game.phase === 'dawn' || game.phase === 'boss');
+  const isDay = game.phase === 'day' || game.phase === 'dawn';
+
+  // 자연스러운 낮(0.08) -> 노을(0.35) -> 밤(0.65) 시간대 진행
+  if (game.phase === 'wave') {
+    game.waveElapsed += dt;
+    const killRatio = game.waveTotal > 0 ? game.waveKilled / game.waveTotal : 0;
+    const timeRatio = Math.min(1, game.waveElapsed / 28);
+    const waveProg = Math.min(1, Math.max(killRatio, timeRatio * 0.85));
+    const targetTod = 0.08 + waveProg * 0.57; // 0.08(낮) -> 0.35(노을) -> 0.65(밤)
+    world.setTimeOfDay(targetTod);
+  } else if (game.phase === 'dawn') {
+    game.dawnTimer -= rawDt;
+    if (game.dawnTimer <= 0) {
+      game.phase = 'day';
+      world.setTimeOfDay(0.08);
+      openRewardCardModal(game.isEliteWave);
+    }
+  }
 
   world.update(dt, activePlay ? player.root.position : null);
 
-  // 객차 문 열림/닫힘 효과음
   if (world.state.doorOpen !== game.prevDoorOpen) {
     game.prevDoorOpen = world.state.doorOpen;
     if (activePlay) sfx.doorToggle();
@@ -1112,17 +1788,41 @@ function loop(now) {
   family.update(dt, isDay, threatened);
 
   if (activePlay) {
-    const moveKeys = game.drawerOpen ? {} : keys;
+    const moveKeys = isAnyModalOpen() ? {} : keys;
     const res = player.update(dt, moveKeys, world, camera, game.shake);
     lastMoveVec.copy(res.move);
+
+    // 1번 객실 성소 회복 (식구들 곁에서 체력 + 탄약 자동 보충)
+    if (insideCabin && !player.state.dead) {
+      const healRes = family.trySanctuaryHeal(
+        player.root.position,
+        player.state.hp / Math.max(1, player.state.maxHp),
+        dt
+      );
+      if (healRes.healed) {
+        const finalHeal = Math.round(healRes.hpAmount * (run.cardMods.cabinHealMult || 1));
+        player.heal(finalHeal);
+        player.refillAmmoAll();
+        sfx.sanctuaryHeal();
+        showCallout(`${healRes.message} (체력 +${finalHeal} · 탄약 완충)`, '#ffd48a', 2.8);
+      }
+    }
+
+    // 돌격소총(AR) 좌클릭 홀드 자동 연사
+    if (game.mouseDownLeft && !isAnyModalOpen()) {
+      const curW = WEAPONS[player.state.weaponIdx];
+      if (curW.autoFire && player.canFire()) {
+        performAttack();
+      }
+    }
 
     // 웨이브 좀비 스폰
     if (game.phase === 'wave' && game.waveSpawned < game.waveTotal) {
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) {
-        game.spawnTimer = Math.max(1.5, 2.3 - (game.dayCount - 1) * 0.15);
+        game.spawnTimer = Math.max(1.25, 2.15 - run.stopsCleared * 0.14);
         const kind =
-          game.waveSpawned === game.waveTotal - 1
+          game.waveSpawned === game.waveTotal - 1 || (game.isEliteWave && game.waveSpawned % 4 === 3)
             ? 'brute'
             : game.waveSpawned % 3 === 2
             ? 'runner'
@@ -1132,67 +1832,121 @@ function loop(now) {
       }
     }
 
+    // 파트너 봇 업데이트 (순찰 · 사격 · 팀 시너지 · 협동 콜아웃)
+    partner.update(dt, {
+      player,
+      zombies: combat.zombies,
+      boss: combat.boss,
+      bossGroup: combat.bossGroup,
+      isDay,
+      bossMode: game.phase === 'boss',
+      world,
+      onShoot: (from, to, target, dmg, color) => {
+        combat.spawnTracer(from, to, color, 0.1);
+        const flareBoost = player.state.synergyBuffs.flareTimer > 0 ? 1.25 : 1.0;
+        const finalPartnerDmg = Math.round(dmg * (run.cardMods.partnerDmgMult || 1) * flareBoost);
+        if (target === combat.boss && combat.boss.active) {
+          combat.damageBoss(finalPartnerDmg, false, handleCombatEvent);
+        } else if (combat.zombies.includes(target)) {
+          combat.damageZombie(target, finalPartnerDmg, null, 2.2, () => handleCombatEvent('zombie_killed'));
+        }
+      },
+      onSynergy: (type, msg) => {
+        showPartnerFeed(msg);
+        if (type === 'fire_rate') {
+          player.applySynergyBuff('flare', 7.0);
+          sfx.synergyFlare();
+        } else if (type === 'frost_burst') {
+          const pFwd = new THREE.Vector3(Math.sin(partner.mesh.rotation.y), 0, Math.cos(partner.mesh.rotation.y));
+          combat.freezeInCone(partner.mesh.position, pFwd, 15, 0.1, 3.2, 24, () => handleCombatEvent('zombie_killed'), handleCombatEvent);
+          sfx.shotgun();
+        } else if (type === 'weakpoint_scan') {
+          player.applySynergyBuff('scan', 7.0);
+          combat.scanAllEnemies(partner.mesh.position, 7.0);
+          sfx.synergyScan();
+        } else if (type === 'mark_target') {
+          const pFwd = new THREE.Vector3(Math.sin(partner.mesh.rotation.y), 0, Math.cos(partner.mesh.rotation.y));
+          combat.markEnemiesInFront(partner.mesh.position, pFwd, 36, 0.2, 7.0);
+          sfx.revolver();
+        }
+      },
+      onCallout: (text) => showPartnerFeed(text),
+    });
+
+    // 전투 월드 업데이트 (바리케이드 6개 + 포탑 2대 + 보스 대기술 합동 타이밍 + 돌발 솔로 타이밍)
     if (game.phase === 'wave' || game.phase === 'boss') {
-      combat.update(dt, player, engineState, handleCombatEvent);
+      combat.update(dt, player, engineState, handleCombatEvent, {
+        turretRateMult: run.cardMods.turretFireRateMult || 1.0,
+        barricadeDmgReduction: run.cardMods.barricadeDmgReduction || 0,
+        onBossMegaAttack: () => triggerCoopBossTiming(),
+        onSoloThreat: (z) => triggerSoloTiming(z),
+      });
 
       if (player.state.dead) {
-        endGame(false, '생존자가 쓰러졌습니다. 정비 후 다시 도전해 보세요!');
+        endGame(false, '생존자가 쓰러졌습니다. 1번 객실 식구들 곁에서 체력을 회복하며 다시 도전해 보세요!');
       } else if (engineState.hp <= 0) {
         endGame(false, '기관차 엔진이 파괴되었습니다. 바리케이드와 엔진을 F키로 수리하며 지켜 주세요!');
       }
     }
   } else {
-    // 시작 전 타이틀 카메라: 따뜻한 객차와 설원 열차 디오라마 감상
-    const t = now * 0.00025;
-    camera.position.set(1.6 + Math.sin(t) * 0.9, 3.6, 8.4);
-    camera.lookAt(-0.4, 1.8, -4.2);
+    // 시작 전 타이틀 카메라: 2량 기차와 설원 디오라마 감상
+    const t = now * 0.00024;
+    camera.position.set(2.2 + Math.sin(t) * 1.1, 4.2, 13.5);
+    camera.lookAt(0.0, 2.0, 1.0);
   }
 
   // === 조용한 HUD 갱신 ===
   if (game.phase === 'day') {
-    elPhase.textContent = `${game.dayCount}일차 낮 · 간이역 정차`;
-    elSub.textContent = 'Tab 정비·꾸미기 · F 가족 인사/수리 · 준비되면 밤 출발';
+    elPhase.textContent = `${run.stopsCleared + 1}구간 낮 · 설원 간이역`;
+    elSub.textContent = '노선 지도(M)로 다음 정거장 선택 · 정비·꾸미기(Tab) · 식구 인사(F)';
+  } else if (game.phase === 'dawn') {
+    elPhase.textContent = '여명 · 정거장 진입 중';
+    elSub.textContent = '전투를 마치고 따뜻한 아침 햇살 속으로 들어갑니다';
   } else if (game.phase === 'boss') {
-    elPhase.textContent = '얼음 호수 폐역 · 보스전';
-    elSub.textContent = '황금 섬광 우클릭 패링 · 붉은 장판 Space 회피 · 약점 코어 집중 사격';
+    elPhase.textContent = '얼음 호수 폐역 · 최종 보스전';
+    elSub.textContent = '대기술 합동 타이밍(Space/우클릭) · 붉은 장판 슬라이드 회피 · 가슴 코어 약점 사격';
   } else {
-    elPhase.textContent = `${game.dayCount}일차 밤 · 설원 야간 주행`;
-    elSub.textContent = `남은 좀비 ${Math.max(0, game.waveTotal - game.waveKilled)}마리 · F 바리케이드·엔진 수리`;
+    const todLabel = world.state.timeOfDay < 0.25 ? '낮 출발' : world.state.timeOfDay < 0.5 ? '황혼 주행' : '설원 야간 주행';
+    elPhase.textContent = `${run.activeNode?.name || '설원 구간'} · ${todLabel}`;
+    elSub.textContent = `남은 좀비 ${Math.max(0, game.waveTotal - game.waveKilled)}마리 · E 팀 시너지 · F 수리`;
   }
 
-  // 아늑한 실내 vs 설원 갑판 대비 구역 표시
+  // 구역 표시 (1번 객차 성소 / 2번 객차 옥상 / 2번 데크 / 보스 광장)
   if (insideCabin) {
-    elZone.textContent = threatened ? '아늑한 객차 안 · 가족이 겁먹고 있어요!' : '아늑한 객차 안 · 난로 옆';
+    elZone.textContent = threatened ? '1번 객차 성소 · 식구들이 겁먹고 있어요!' : '1번 객차 성소 · 난로 옆 (체력·탄약 회복)';
     elZone.style.color = threatened ? '#ff9f6b' : '#ffd48a';
-  } else if (game.phase === 'boss' && player.root.position.x > 4.2) {
+  } else if (game.phase === 'boss' && player.root.position.x > 4.4) {
     elZone.textContent = '얼음 호수 역 광장 · 영하 34°C';
     elZone.style.color = '#9bd4f2';
+  } else if (player.root.position.y >= 2.8) {
+    elZone.textContent = '2번 객차 옥상 저격 플랫폼 · 고지대 시야';
+    elZone.style.color = '#ffd48a';
   } else if (isDay) {
-    elZone.textContent = '설원 간이역 갑판 · 영하 14°C';
+    elZone.textContent = '2번 객차 전투 데크 · 영하 14°C';
     elZone.style.color = '#d8e6f2';
   } else {
-    elZone.textContent = '설원 갑판 · 영하 28°C';
+    elZone.textContent = '2번 객차 전투 데크 · 영하 28°C';
     elZone.style.color = '#9bd4f2';
   }
 
-  // 근접 상호작용 안내 ([F] 가족 인사 / 수리)
+  // 근접 상호작용 안내 ([F] 식구 인사 / 바리케이드 6개 / 기관차 수리)
   let interactText = '';
-  if (activePlay && !game.drawerOpen) {
+  if (activePlay && !isAnyModalOpen()) {
     const dFam = Math.hypot(
       player.root.position.x - family.familyPos.x,
       player.root.position.z - family.familyPos.z
     );
-    if (dFam < 2.8) {
-      interactText = threatened ? '[F] 꼬마와 모카 안심시키기' : '[F] 꼬마와 고양이 모카에게 인사하기';
+    if (dFam < 3.0 && insideCabin) {
+      interactText = threatened ? '[F] 1번 객실 식구들 안심시키기' : '[F] 1번 객실 식구들에게 인사하기';
     } else {
       for (const b of world.barricades) {
-        if (b.hp < b.maxHp && Math.hypot(player.root.position.x - b.x, player.root.position.z - b.z) < 3.4) {
-          interactText = '[F] 바리케이드 수리 (+40)';
+        if (b.hp < b.maxHp && Math.hypot(player.root.position.x - b.x, player.root.position.z - b.z) < 3.6) {
+          interactText = `[F] 바리케이드(${b.id}) 수리 (+45)`;
           break;
         }
       }
-      if (!interactText && engineState.hp < engineState.maxHp && player.root.position.z < -3.0) {
-        interactText = '[F] 기관차 엔진 수리 (+35)';
+      if (!interactText && engineState.hp < engineState.maxHp && player.root.position.z < -4.2) {
+        interactText = '[F] 기관차 엔진 수리 (+38)';
       }
     }
   }
@@ -1201,6 +1955,7 @@ function loop(now) {
 
   const hud = player.getHudState();
   const comfort = family.getComfortState();
+  const rescued = family.getRescuedMembers();
 
   elEngBar.style.width = `${(engineState.hp / engineState.maxHp) * 100}%`;
   elEngVal.textContent = `${Math.ceil(engineState.hp)} / ${engineState.maxHp}`;
@@ -1209,23 +1964,18 @@ function loop(now) {
   elStaBar.style.width = `${(hud.stamina / hud.maxStamina) * 100}%`;
   elKitVal.textContent = `${hud.kits}`;
   elScrapVal.textContent = `${hud.scrap}`;
+  elFamilyVal.textContent = `${rescued.length} / ${RESCUE_ROSTER.length}`;
+  elBondVal.textContent = `${family.getBondLevel()}`;
   elComfortVal.textContent = `${comfort.score}`;
   elComfortTier.textContent = `${comfort.tier}단계`;
-  elCarVal.textContent = `${world.state.carCount || 1}`;
 
-  // 탄약 / 번개 스택 & 필살 게이지
-  if (hud.weapon.melee) {
-    if (hud.weapon.id === 'katana') {
-      elAmmoInfo.textContent = `번개 스택 ${hud.parryStacks} / 3`;
-    } else {
-      elAmmoInfo.textContent = `근접 위력 ${hud.effectiveDmg}`;
-    }
-  } else {
-    const justTag = hud.justReloadShots > 0 ? ' (강화탄)' : '';
-    elAmmoInfo.textContent = hud.reloading
-      ? '재장전 중...'
-      : `탄약 ${hud.ammo} / ${hud.maxAmmo}${justTag}`;
-  }
+  const justTag = hud.justReloadShots > 0 ? ' (강화탄)' : '';
+  elAmmoInfo.textContent = hud.reloading
+    ? '재장전 중...'
+    : `탄약 ${hud.ammo} / ${hud.maxAmmo}${justTag}`;
+
+  elEHint.textContent = hud.eReady ? `E ${hud.eName} 준비` : `E ${hud.eName} ${hud.eCd.toFixed(1)}초`;
+  elEHint.style.color = hud.eReady ? '#ffd48a' : '#c9bda9';
 
   const ultPct = hud.ultReady ? 100 : Math.floor(hud.ultGauge);
   elUltBar.style.width = `${ultPct}%`;
@@ -1235,7 +1985,7 @@ function loop(now) {
   elMasteryHint.textContent = `숙련도 ${hud.mastery.title} · Lv.${hud.weaponLevel}`;
   elMasteryHint.style.color = hud.mastery.color;
 
-  // 저스트 리로드 골든 바 (조준점 바로 아래)
+  // 저스트 리로드 골든 바
   elReloadWrap.classList.toggle('on', hud.reloading);
   if (hud.reloading) {
     const [wStart, wEnd] = hud.justReloadWindow;
@@ -1244,23 +1994,26 @@ function loop(now) {
     elReloadNeedle.style.left = `${Math.min(100, hud.reloadProgress * 100)}%`;
   }
 
-  // 낮 정차 출발 CTA 표시
-  elDayCtaWrap.classList.toggle('on', game.started && game.phase === 'day' && !game.drawerOpen);
+  // 낮 정차 노선 지도 CTA 표시
+  elDayCtaWrap.classList.toggle('on', game.started && game.phase === 'day' && !isAnyModalOpen());
 
   // 보스 체력바
   elBossWrap.style.display = combat.boss.active ? 'flex' : 'none';
   if (combat.boss.active) {
     elBossBar.style.width = `${(combat.boss.hp / combat.boss.maxHp) * 100}%`;
+    const debuffTags = [];
+    if (combat.boss.markedTimer > 0) debuffTags.push('표식 +35%');
+    if (combat.boss.scannedTimer > 0) debuffTags.push('약점 스캔');
+    if (combat.boss.chillTimer > 0) debuffTags.push('한기 둔화');
+    const tagStr = debuffTags.length > 0 ? ` [${debuffTags.join(' · ')}]` : '';
     elBossState.textContent =
       combat.boss.state === 'groggy'
-        ? `그로기! 폭딜 타임 (${combat.boss.groggy.toFixed(1)}초)`
-        : combat.boss.chillTimer > 0
-        ? `한기 둔화 중 · 체력 ${Math.ceil(combat.boss.hp)} / ${combat.boss.maxHp}`
-        : `체력 ${Math.ceil(combat.boss.hp)} / ${combat.boss.maxHp}`;
+        ? `그로기! 폭딜 타임 (${combat.boss.groggy.toFixed(1)}초)${tagStr}`
+        : `체력 ${Math.ceil(combat.boss.hp)} / ${combat.boss.maxHp}${tagStr}`;
   }
 
   elCross.classList.toggle('hit', game.hitMarker > 0);
-  elCross.classList.toggle('parry', player.state.parryTimer > 0);
+  elCross.classList.toggle('ads', hud.aiming);
   elHurtVignette.style.opacity = String(player.state.hurtFlash * 2.2);
 
   renderer.render(scene, camera);
