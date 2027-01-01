@@ -20,5 +20,15 @@ export function playWork(kind, d = 0, pan = 0) {
   else if (kind === 'wipe') hiss(0, 1700 * r, 0.9, 0.07, 0.3, 'bandpass', 1100);
   else if (kind === 'step') { tone(0, 130 * r, 0.1, 0.06, 90); hiss(0, 520, 1, 0.06, 0.04); }
   else if (kind === 'ting') { tone(0, 2637, 0.07, 0.7, 2630); tone(0.01, 5274, 0.03, 0.45, 5270); }
+  // 푸드트럭
+  else if (kind === 'pour') hiss(0, 620 * r, 1.2, 0.1, 0.6, 'bandpass', 900);
+  else if (kind === 'drip') { tone(0, 900 * r, 0.03, 0.08, 1300); hiss(0, 1500, 1, 0.04, 0.4, 'bandpass', 2000); }
+  else if (kind === 'sizzle') hiss(0, 5200, 0.7, 0.1, 0.9, 'bandpass', 3800);
+  else if (kind === 'clank') { tone(0, 740 * r, 0.1, 0.12, 690, 'triangle'); hiss(0, 2600, 1.4, 0.16, 0.05); }
+  else if (kind === 'crank') { hiss(0, 900 * r, 2.6, 0.1, 0.22, 'bandpass', 620); tone(0, 330 * r, 0.03, 0.08, 290); }
+  else if (kind === 'squeeze') hiss(0, 1900 * r, 1.6, 0.05, 0.35, 'bandpass', 1300);
+  else if (kind === 'pop') { tone(0, 520, 0.09, 0.07, 820); hiss(0, 1800, 1, 0.07, 0.04); }
+  else if (kind === 'toss') hiss(0, 700, 1, 0.12, 0.35, 'bandpass', 1900);
+  else if (kind === 'catch') { hiss(0, 2800, 0.8, 0.22, 0.12); tone(0, 210, 0.12, 0.08, 140); }
   setTimeout(() => p.disconnect(), 1600);
 }
