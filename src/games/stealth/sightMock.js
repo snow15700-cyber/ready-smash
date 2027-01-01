@@ -14,7 +14,7 @@ import { around } from './sight.js';
 import { makeSight } from './sightLight.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), pick = (k, L) => (L.includes(q.get(k)) ? q.get(k) : L[0]);
-const NAMES = { now: ['지금', '한 가지 색을 덮음'], torch: ['1안', '진짜 손전등 빛'], beam: ['2안', '1안 + 빛줄기와 눈가루'], ui: ['3안', '윤곽선, 물결, 차오르는 빨강'], best: ['추천', '손전등 빛 + 차오르는 빨강 + 빛줄기'] };
+const NAMES = { now: ['예전', '한 가지 색을 덮음'], torch: ['1안', '진짜 손전등 빛'], beam: ['2안', '1안 + 빛줄기와 눈가루'], ui: ['3안', '윤곽선, 물결, 차오르는 빨강'], best: ['추천', '손전등 빛 + 차오르는 빨강 + 빛줄기'] };
 const VIEWS = { all: ['now', 'torch', 'beam', 'ui'], half: ['now', 'best'], now: ['now'], torch: ['torch'], beam: ['beam'], ui: ['ui'], best: ['best'] };
 const st = { v: pick('v', Object.keys(VIEWS)), st: pick('st', ['auto', 'calm', 'sus', 'chase']), cam: pick('cam', ['game', 'top', 'back']) }; let fix = q.has('t') ? +q.get('t') || 0 : null;
 if (q.get('shot') === '1') document.body.classList.add('shot');
@@ -22,9 +22,9 @@ if (q.get('shot') === '1') document.body.classList.add('shot');
 const canvas = $('cv'), world = createWorld(canvas), ren = world.renderer, { scene } = world, cam = world.camera; world.setPlaza(true); const sky = createPlazaSky(world); night(true); sky.snap();
 const keepOn = new Set([world.plaza.root]); for (const o of scene.children) if (!o.isLight && !keepOn.has(o) && !o.isCamera) o.visible = false; // 탁구 물건 숨김
 const SPOT = [+q.get('x') || 2, +q.get('z') || 14.2], YAW = q.has('yaw') ? +q.get('yaw') : 1.95; // 경비가 서는 곳
-const man = makeGuardFig(); litFig(man.group); scene.add(man.group); const torch = (() => { let t = null; man.chest.traverse((o) => { if (!t && o.geometry?.type === 'CircleGeometry') t = o.parent; }); return t; })();
+const man = makeGuardFig(); litFig(man.group); scene.add(man.group); const { torch } = man;
 const g = { x: SPOT[0], z: SPOT[1], yaw: YAW, st: 'patrol', sus: 0, odd: 0, speed: 0, range: GUARD.range, half: GUARD.half, near: null, idle: '', carry: false, t: 0, peeking: false };
-const fans = { now: makeFan() }; for (const k of ['torch', 'beam', 'ui', 'best']) fans[k] = makeSight(k, torch); for (const f of Object.values(fans)) { scene.add(f.mesh); if (f.beam) scene.add(f.beam); }
+const fans = { now: makeFan() }; for (const k of ['torch', 'beam', 'ui', 'best']) fans[k] = makeSight(k, torch); for (const f of Object.values(fans)) { scene.add(f.mesh); }
 const ME = [SPOT[0] - Math.sin(YAW + 0.16) * 7.6, SPOT[1] - Math.cos(YAW + 0.16) * 7.6], box = litBox(makeBox()); box.position.set(ME[0], PLAZA.heightAt(...ME), ME[1]); box.rotation.y = Math.atan2(ME[0] - g.x, ME[1] - g.z); scene.add(box); // 나 = 상자
 
 const orbit = new OrbitControls(cam, canvas); orbit.maxPolarAngle = 1.5; orbit.minDistance = 2; orbit.maxDistance = 40;
@@ -50,13 +50,13 @@ function frame(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000 || 0.016), now = fix ?? ms / 1000; acc += ms - last; last = ms; play(now); man.pose(g, now, fix == null ? dt : 0.5); man.mark.set(g.sus, g.st === 'chase'); orbit.update(); cam.updateMatrixWorld();
   const { L, w, h, C, R } = lay; for (const k of L) { const t = performance.now(); fans[k].update(g, now); cpu[k] = (cpu[k] ?? 0) * 0.95 + (performance.now() - t) * 0.05; }
   sky.update(ms / 1000); ren.setScissorTest(L.length > 1); let calls = 0;
-  L.forEach((k, i) => { const x = ((i % C) * w) / C, y = h - ((Math.floor(i / C) + 1) * h) / R; ren.setViewport(x, y, w / C, h / R); ren.setScissor(x + (i % C ? 1 : 0), y + (i < L.length - C ? 1 : 0), w / C, h / R); for (const [n, f] of Object.entries(fans)) { f.mesh.visible = n === k; if (f.beam) f.beam.visible = n === k; } ren.render(scene, cam); calls = ren.info.render.calls; }); clearGrade();
+  L.forEach((k, i) => { const x = ((i % C) * w) / C, y = h - ((Math.floor(i / C) + 1) * h) / R; ren.setViewport(x, y, w / C, h / R); ren.setScissor(x + (i % C ? 1 : 0), y + (i < L.length - C ? 1 : 0), w / C, h / R); for (const [n, f] of Object.entries(fans)) { f.mesh.visible = n === k; } ren.render(scene, cam); calls = ren.info.render.calls; }); clearGrade();
   if (++fr && acc > 1000) { $('stat').textContent = `${Math.round((fr * 1000) / acc)}fps${L.length > 1 ? ` (화면 ${L.length}개를 한꺼번에 그려서 느린 것이 정상)` : ` · 그리기 ${calls}번`}`; fr = 0; acc = 0; }
   window.__sight.frames++;
 }
 function ui() {
   const group = (name, key, list) => { const d = document.createElement('div'); d.className = 'g'; const s = document.createElement('span'); s.textContent = name; d.append(s); for (const [k, t] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = st[key] === k ? 'on' : ''; b.setAttribute('aria-pressed', st[key] === k); b.onclick = () => { st[key] = k; if (key === 'cam') setCam(); dirty = true; const u = new URL(location.href); u.searchParams.set(key, k); history.replaceState(null, '', u); ui(); }; d.append(b); } return d; };
-  $('nav').replaceChildren(group('보기', 'v', [['all', '넷 나란히'], ['half', '지금과 추천'], ['now', '지금'], ['torch', '1안'], ['beam', '2안'], ['ui', '3안'], ['best', '추천']]), group('경비', 'st', [['auto', '자동'], ['calm', '평소'], ['sus', '의심'], ['chase', '추격']]), group('카메라', 'cam', [['game', '놀이 시점'], ['top', '위에서'], ['back', '경비 뒤']]));
+  $('nav').replaceChildren(group('보기', 'v', [['all', '넷 나란히'], ['half', '예전과 추천'], ['now', '예전'], ['torch', '1안'], ['beam', '2안'], ['ui', '3안'], ['best', '추천']]), group('경비', 'st', [['auto', '자동'], ['calm', '평소'], ['sus', '의심'], ['chase', '추격']]), group('카메라', 'cam', [['game', '놀이 시점'], ['top', '위에서'], ['back', '경비 뒤']]));
 }
 window.__sight = { frames: 0, cpu, fans, g, world, cam, orbit, st, set(o, t = fix) { Object.assign(st, o); fix = t; if (o.cam) setCam(); dirty = true; ui(); window.__sight.frames = 0; } };
 setCam(); ui(); await world.plaza.ready; $('load').hidden = true; document.body.dataset.ready = '1'; requestAnimationFrame(frame);
