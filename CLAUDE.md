@@ -27,7 +27,7 @@
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
 | 🗺️ 지도(M, 조감도에서 골라 걸어가기). 건물 모양·자리를 바꾸면 그림 다시 찍기 = `scripts/map-pics.cjs` | `docs/dev/map.md` |
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
-| 📦 '쉿, 낚시 금지'(안쪽 바다 잠입 낚시) | `docs/dev/stealth-fishing.md` |
+| 📦 '쉿, 낚시 금지'(회 배달 잠입, 스토리 10편) | `docs/dev/stealth-fishing.md` |
 | 🐋 다 같이 대어잡이(2~3인 협동 리듬 낚시) | `docs/dev/bigfish.md` |
 | ⚽ 몸 축구(로켓 리그식, 1대1~4대4) | `docs/dev/soccer.md` |
 | 🚗 '강화하시고, 출발!' 자동차 강화(13강·피파온라인 확률, 옛 검 강화를 바꾼 것) | `docs/dev/carup.md` · 그림 프롬프트 `carup-prompts.md` · 옛 검 강화 기획·코드 설명 `docs/dev/sword.md` |

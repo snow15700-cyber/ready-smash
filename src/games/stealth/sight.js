@@ -40,6 +40,12 @@ export function reach(near, a, yaw, R, isLow = false) {
   for (let i = 1; i <= n; i++) { const f = Math.min(t, (i * STEP) / R), x = a[0] + dx * f, z = a[1] + dz * f, y = PLAZA.heightAt(x, z); if (y > y0 + EYE || y < y0 - 1.7 && !arch(x, z) || (z > 39) !== (a[1] > 39) && !stairs(x, z) || z < 38.5 && shoreAt(x, z).d < 0.2 && !arch(x, z)) return Math.max(0, f * R - STEP / 2); }
   return R * t;
 }
+/* 벽·나무·의자·탁구대 옆인가 (m 안) = 상자가 있어도 이상하지 않은 자리. 가로등처럼 가는 것은 안 침 */
+let props = null;
+export function beside(x, z, m) {
+  if (!full) build(); props ||= [...full, ...low, ...PLAZA.blocks.filter((o) => o.r == null), ...(PLAZA.isle?.solids || []).filter((o) => o.r == null)].map((o) => ({ ...o, yaw: o.yaw || 0 }));
+  return props.some((o) => { if (o.r != null) return Math.hypot(x - o.x, z - o.z) < o.r + m; const c = Math.cos(o.yaw), s = Math.sin(o.yaw), px = x - (o.x || 0), pz = z - (o.z || 0), lx = px * c - pz * s, lz = px * s + pz * c, ex = Math.max(o.x0 - lx, lx - o.x1), ez = Math.max(o.z0 - lz, lz - o.z1), d = Math.hypot(Math.max(0, ex), Math.max(0, ez)); return d > 0 && d < m; });
+}
 /* 카메라와 나 사이에서 화면을 가리는 나무·눈사람 (plazaView setLock의 obs) */
 export const camBlocks = () => { if (!full) build(); return full.filter((o) => o.r != null).map((o) => ({ x: o.x, z: o.z, r: o.r, y1: PLAZA.heightAt(o.x, o.z) + 3 })); };
 const stairs = (x, z) => PLAZA.stairs.some((s) => x > s.x0 && x < s.x1 && z > s.z0 - 0.5 && z < s.z1 + 1), arch = (x, z) => Math.abs(x - 46) < 2.8 && z > -15.5 && z < 4;
