@@ -16,7 +16,8 @@ import { nowMs } from './breaks.js';
 import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
-import { makeRod } from './games/fishing/world.js';
+import { hidePaddle, makeRod } from './games/fishing/world.js';
+import { dressBoss } from './games/bigfish/boss.js';
 import { makeHarborBoat } from './harborBoat.js';
 import { addLampGlow } from './campusFx.js';
 
@@ -618,10 +619,10 @@ export function buildPierArea(anim = null) {
       for (let i = 0; i < 2; i++) { const f = new THREE.Mesh(fishGeo, fishM); f.position.set(tx, top + 0.7 + i * 0.16, tz + 0.27); f.userData = { noBake: true, cx: tx, w: tw / 2 - 0.25, ph: i * 2.1 + tx }; g.add(f); swimmers.push(f); }
     }
     anim?.push((t) => { for (const f of swimmers) { const u = t * 0.5 + f.userData.ph; f.position.x = f.userData.cx + Math.sin(u) * f.userData.w; f.scale.x = Math.cos(u) >= 0 ? 1 : -1; } });
-    // 사장님 = 기본 캐릭터 (사용자 11/26 — 문어·곰 등은 나중에). 탁구채 없이, 문 안쪽 진열대 뒤에서 손님(남쪽)을 봄
-    const boss = makeCharacter('#e0333c');
-    boss.body.remove(boss.arm);
-    boss.hands.setShown(false); // 탁구채 손이 없으니 반대 손도 숨김
+    // 사장님 = 대어잡이 C '동네 횟집 아저씨' (사용자 12/31, stealth-fishing.md). 탁구채 없이 두 손만, 문 안쪽 진열대 뒤에서 손님(남쪽)을 봄
+    const boss = makeCharacter('#e0333c'); dressBoss(boss, 'c'); hidePaddle(boss); boss.setTag?.(null);
+    const lit = new Map(), glowUp = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const q = m.clone(); q.emissive.copy(q.color).lerp(new THREE.Color(0xffe2b8), 0.3); q.emissiveMap = q.map; q.emissiveIntensity = 0.42; lit.set(m, q); } return lit.get(m); }; // 가게 안 그늘이라 안쪽 등불을 받은 것처럼 밝힘
+    boss.group.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(glowUp) : glowUp(o.material); });
     boss.group.position.set(M.x - 0.15, top + 0.18, z1 - 1.4); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.1);
     g.add(boss.group);
   }

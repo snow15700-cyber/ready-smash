@@ -22,7 +22,7 @@ export function makeBox() {
       g.fillStyle = '#d8bd8e'; g.fillRect(w / 2 - 20, 0, 40, 42);
       g.fillStyle = '#2a1a12'; g.beginPath(); g.roundRect(w / 2 - 44, 62, 88, 25, 12); g.fill(); // 손잡이 구멍
       g.textAlign = 'center';
-      if (kind === 'front') { g.fillStyle = '#6d4526'; g.font = "700 44px 'Pretendard Variable', Pretendard, sans-serif"; g.fillText('활어 직송', w / 2, 156); g.font = "600 25px 'Pretendard Variable', Pretendard, sans-serif"; g.fillText('스매시 횟집', w / 2, 194); }
+      if (kind === 'front') { g.fillStyle = '#6d4526'; g.font = "700 44px 'Pretendard Variable', Pretendard, sans-serif"; g.fillText('활어 직송', w / 2, 156); g.font = "600 25px 'Pretendard Variable', Pretendard, sans-serif"; g.fillText('바다 횟집', w / 2, 194); }
       else { g.strokeStyle = '#6d4526'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; for (const x of [w / 2 - 30, w / 2 + 30]) { g.beginPath(); g.moveTo(x, 194); g.lineTo(x, 130); g.moveTo(x - 17, 148); g.lineTo(x, 130); g.lineTo(x + 17, 148); g.stroke(); } } // 위로 화살표
     }) });
     const s = face('side'), t = face('top'), f = face('front'); return [s, s, t, t, f, f];
