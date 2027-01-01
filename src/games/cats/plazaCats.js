@@ -14,7 +14,7 @@ import { hud } from '../../ui/hud.js';
 import { QUIET_M, esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeZzz } from './models.js';
-import { LEN } from './newCat.js';
+import { idle } from './catIdle.js';
 import { makeHerd } from './catHerd.js';
 import { BEAT } from '../fishing/beat.js';
 import { playMeow } from '../../audio.js';
@@ -36,17 +36,6 @@ let cats = null, pop = null, loadedFor = null, herd = null;
 function makeBody(id, parent) {
   const g = new THREE.Group(), b = herd.add(id); b.scale = SCALE; b.visible = false; parent.add(g);
   return { id, g, b, fx: {}, n: Math.floor(b.seed * 1e6) };
-}
-const h01 = (a, b) => { let x = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-// 가만히 있을 때 이따금 딴짓 (14초마다 한 번 정함, 반은 그대로). n·sec가 같으면 어느 PC에서나 같은 동작
-const IDLE_S = 14, ODD = ['groom', 'groom', 'scratch', 'stretch', 'shake'];
-function idle(base, n, sec, now, soft) {
-  const k = Math.floor(sec / IDLE_S), u = sec - k * IDLE_S, r = h01(n, k);
-  if (soft && r < 0.3) return 'knead'; // 방석 위에선 꾹꾹이
-  if (base === 'loaf') return r > 0.65 ? 'sleep' : 'loaf';
-  if (r < 0.5) return base;
-  const odd = ODD[Math.floor(h01(n, k + 7777) * ODD.length)];
-  return u < LEN[odd] && (u < 0.5 || now === odd) ? odd : base; // 한 바퀴만, 늦게 도착했으면 안 함
 }
 // pose = 부르던 이름 그대로('walk' 'sit' 'nod' 'loaf' 'stand' 'belly' 'pet' 'tap' 'eat') → 새 동작 + 고개
 function showBody(a, pose, t, rest) {

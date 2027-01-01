@@ -422,7 +422,7 @@ export function createHomeView(canvas, o) {
   // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
   let petGo = null; // 쓰다듬으러 가는 고양이 id
   const s0 = rules.nearest(spawn[0] + 0.8, spawn[1] - 0.6) || spawn;
-  const cats = createHomeCats({ scene, rules: () => homeRules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0, busy: () => (out || store ? [] : furn.busy()) });
+  const cats = createHomeCats({ scene, camera, rules: () => homeRules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0, busy: () => (out || store ? [] : furn.busy()) });
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
   let snow = null; // ⛄ 눈사람 만들기 (처음 나갈 때 만듦)

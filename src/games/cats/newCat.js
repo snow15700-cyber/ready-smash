@@ -187,13 +187,15 @@ LINE.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#includ
 // 목록: [이름, 보이는 이름, 한 바퀴 초, 묶음, 쓸 곳]
 export const POSES = [
   ['sit', '앉기', 4, '기본', '어디서나'], ['walk', '걷기', Math.PI, '기본', '따라다닐 때'], ['come', '꼬리 세우고 오기', (Math.PI * 8) / 10.5, '기본', '반길 때'], ['trot', '꼬리 세우고 따라오기', (Math.PI * 8) / 10.5, '기본', '♥4부터 따라다닐 때'], ['stand', '서서 두리번', (Math.PI * 2) / 0.7, '기본', '선착장 배회'], ['eat', '냠냠 먹기', 3.5, '기본', '밥 줄 때'],
-  ['climb', '높은 곳 올라가기', 4.6, '기본', '집 가구 · 계단'],
+  ['climb', '높은 곳 올라가기', 4.6, '기본', '집 가구 · 계단'], ['hop', '폴짝 뛰기', 0.64, '기본', '가구 · 탁구대 오르내릴 때'],
   ['stretch', '기지개', 5.2, '쉴 때', '자다 일어날 때'], ['loaf', '식빵 굽기', 4, '쉴 때', '오래 서 있을 때'], ['groom', '그루밍', 6, '쉴 때', '심심할 때'], ['scratch', '뒷발로 귀 긁기', 3.6, '쉴 때', '심심할 때'],
   ['shake', '몸 털기', 3, '쉴 때', '비 · 눈 맞았을 때'], ['sleep', '동그랗게 자기', 5, '쉴 때', '밤 · 집 침대'],
   ['pet', '쓰다듬 받기', (Math.PI * 2) / 2.6, '마음', '손으로 쓰다듬을 때'], ['rub', '몸 비비기', 4, '마음', '친해졌을 때'], ['knead', '꾹꾹이', 4, '마음', '이불 · 무릎 위'], ['belly', '배 보이고 뒹굴', 4.4, '마음', '아주 친할 때'], ['scare', '깜짝! 꼬리 펑', 3.6, '마음', '눈덩이 · 큰 소리'], ['sulk', '시무룩', 4, '마음', '경기에 졌을 때'],
   ['cheer', '응원하기', 3.4, '놀 때', '탁구 득점'], ['tap', '공 툭툭', 3.2, '놀 때', '탁구공 · 물고기'], ['hunt', '엉덩이 실룩 사냥', 4.2, '놀 때', '긴 랠리 · 장난감'], ['claw', '스크래처 긁기', 3.4, '놀 때', '집 가구'],
 ];
 export const LEN = Object.fromEntries(POSES.map((p) => [p[0], p[2]]));
+export const HOP_T = [0.2, 0.54]; // '폴짝 뛰기'에서 발이 떠 있는 때(초). 자리·높이는 부르는 쪽이 옮김 (hopAt)
+export const hopAt = (u) => Math.max(0, Math.min(1, (u - HOP_T[0]) / (HOP_T[1] - HOP_T[0]))); // 뛴 뒤 u초 → 날아간 만큼 0~1
 export const CLIMB_H = 0.42; // 시안 상자 높이 (게임에선 가구 높이를 넘겨줌)
 const KEYS = ['root', 'hip', 'chest', 'sway', 'fat', 'head', 'paw', 'tail', 'eye'], S = Math.sin;
 // 자세 둘 섞기. 감은 눈은 반쯤에서 바뀜(apply)
@@ -254,6 +256,10 @@ const DO = {
     const k = Math.max(0, Math.min(1, (u - 1.32) / 0.5));
     p.root = [CLIMB_H * k + S(Math.PI * k) * 0.2, -S(Math.PI * k) * 0.25 * (1 - k), 0, 0, -0.4 + 0.62 * k, 0];
     return p;
+  },
+  hop(t, u) { // 웅크림 → 쭉 → 착지 (제자리. 옮기기는 hopAt)
+    const low = crouch(); low.head[3] = -0.3; let p = mixPose(stand(), low, sm(0, 0.15, u)); p = mixPose(p, leap(), sm(0.17, 0.27, u)); p = mixPose(p, crouch(), sm(0.45, 0.55, u));
+    p.root[1] = -S(Math.PI * hopAt(u)) * 0.18; return p;
   },
   stretch(t, u) { // 앞으로 쭉(엉덩이 번쩍 + 하품) → 뒷다리 하나 쭉
     const a = bump(0.1, 0.9, 2.3, 2.9, u), b = bump(2.7, 3.5, 4.5, 5.1, u), sh = S(t * 38) * 0.0025 * sm(1, 1.3, u);
@@ -443,11 +449,12 @@ export function makeNewCat(id = 'cheese') {
   // name이 바뀌면 0.35초 동안 앞 자세에서 섞여 넘어감
   const worn = {};
   const wear = (w = {}) => { for (const k of WEARS) { if (w[k] && !worn[k]) { KIT.finish((worn[k] = wearPart(id, k))); bones[WEAR_BONE[k]].add(worn[k]); } if (worn[k]) worn[k].visible = !!w[k]; } }; // 옷 입히기 { bell, ribbon, hat }
-  g.userData = { id, bones, wear, pose: (p) => apply(p, 1), get u() { return lastU; }, anim(t, name = 'sit') {
+  g.userData = { id, bones, wear, look: [0, 0, 0], pose: (p) => apply(p, 1), get u() { return lastU; }, anim(t, name = 'sit') {
     if (name !== now) { from = cur; now = name; t0 = t; }
     lastU = (t - t0) % LEN[name]; let p = poseOf(name, t, t - t0); const k = from ? sm(0, 0.35, t - t0) : 1;
     if (k < 1) p = mixPose(from, p, k);
-    cur = p; apply(p, t);
+    cur = p; const L = g.userData.look; if (L[0] || L[1] || L[2]) p = { ...p, head: p.head.map((v, i) => (i < 3 ? v : v + L[i - 3])) }; // 고개만 더 돌리기
+    apply(p, t);
   } };
   g.userData.anim(0, 'sit');
   return g;

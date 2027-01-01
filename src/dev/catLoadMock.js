@@ -24,7 +24,7 @@ function where(k, t) { // 사람 k가 t초에 있는 곳
   if (!walks(k)) return [Math.cos(a) * (r + 2), Math.sin(a) * (r + 2)];
   const w = 1.5 / r * (k % 2 ? 1 : -1), q = a + t * w; return [Math.cos(q) * r + Math.sin(q * 2 + k) * 0.8, Math.sin(q) * r + Math.cos(q * 3 + k) * 0.5];
 }
-const IDLE = POSES.map((p) => p[0]).filter((n) => !['walk', 'come', 'climb', 'hunt', 'eat', 'claw', 'rub'].includes(n));
+const IDLE = POSES.map((p) => p[0]).filter((n) => !['walk', 'come', 'climb', 'hop', 'hunt', 'eat', 'claw', 'rub'].includes(n));
 function catAt(i, t) { // 고양이 i: 자리·방향·동작
   const k = i % PEOPLE, j = Math.floor(i / PEOPLE);
   if (walks(k)) { const d = t - 0.6 - j * 0.5, [x, z] = where(k, d), [x2, z2] = where(k, d + 0.05); return [x, z, Math.atan2(x2 - x, z2 - z), j % 2 ? 'walk' : 'come']; }
