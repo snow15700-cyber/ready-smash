@@ -44,6 +44,7 @@ import { crowd } from './ui/cheer.js';
 import { hud } from './ui/hud.js';
 import { entryDebug, entrySplash } from './ui/entrySplash.js';
 import { INTRO, intro, introFrame } from './ui/intro.js';
+import { replayFrame, replayOn } from './ui/replayView.js';
 import { checkDaily, showLobby, showLogin } from './ui/login.js';
 import { endRoom, room } from './ui/room.js';
 import { show, stopGame } from './ui/screen.js';
@@ -69,6 +70,9 @@ import { realtyDebug } from './games/home/plazaRealty.js'; // 🏢 서쪽 섬 �
 import { carupDebug, carupPrep } from './games/carup/plazaCarup.js'; // 🚗 섬 강화 전시대·강화 창 (docs/dev/carup.md 4-1)
 import { rideDebug } from './games/island/plazaRide.js'; // 🚗 새 광장 섬 드라이브 (docs/dev/plaza/redesign.md)
 import './games/home/garageSign.js'; // 🪧 섬 전시대 위 안내 상자 (docs/dev/village.md 26-9)
+import { plazaFieldDebug } from './field/plazaField.js'; import { villageFieldDebug } from './field/villageField.js'; // 👟 광장 발소리·물결·바람 (docs/dev/plaza/sound.md)
+import { stealthDebug } from './games/stealth/plazaStealth.js'; // 📦 쉿, 낚시 금지 (docs/dev/stealth-fishing.md, 테스트에서만 켜짐)
+import { lureDebug } from './games/stealth/lure.js'; // 🕵️ 예고: 바닥 물건·말하는 경비원
 import { studyDebug } from './games/study/plazaStudy.js'; // 📖 독서실 들어가기 (docs/dev/study.md)
 import { museumDebug } from './games/museum/plazaMuseum.js'; // 🏛️ 역사관 들어가기 (docs/dev/museum.md)
 import './games/tips/plazaTips.js'; // 📖 길잡이 책 → 팁 창 (docs/dev/tips.md)
@@ -244,8 +248,8 @@ function loop() {
   }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
   let pt = pnow();
-  if (game) game.decideHit(now + game.offset);
-  if (match) match.update(now);
+  if (game && !replayOn()) game.decideHit(now + game.offset);
+  if (match && !replayOn()) match.update(now); // 🎬 다시 보는 동안(혼자 하기)은 쉼
   kc.frame?.(now); // 🍞 김제빵 챌린지 (games/kimch/run.js — 김제빵 탁구대를 누른 뒤에만)
   plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
@@ -273,7 +277,7 @@ function loop() {
     setQuiet(1);
     pt = pnow();
     kc.before?.();
-    if (!(intro && introFrame(now))) {
+    if (!(intro && introFrame(now)) && !replayFrame(now)) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
       kc.cam?.(now); // 🍞 김제빵 챌린지 연출 카메라
       aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)
@@ -364,7 +368,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null; probe.panel = perf;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { field: plazaFieldDebug, vfield: villageFieldDebug, stealth: stealthDebug, lure: lureDebug, ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

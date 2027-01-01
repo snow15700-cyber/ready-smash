@@ -74,7 +74,7 @@ export async function drawPhoto(r, snap) {
   // 사람 셋: 나 = 가운데 · 같이 탄 사람 = 양옆 · 빈자리 = 사장님
   const crew = r.crew || [], me = crew.find((c) => c.me) || crew[0], rest = crew.filter((c) => c !== me);
   const seats = [rest[0] || null, me || null, rest[1] || null], X = [-1.2, -0.45, 0.3]; // 오른쪽 = 거치대에 건 대어
-  const people = seats.map((c, i) => { const p = person(c, i, X[i]); if (!c) dressBoss(p.ch, BOSS[i]); S.scene.add(p.ch.group); return p; });
+  const people = seats.map((c, i) => { const p = person(c, i, X[i]); if (!c) dressBoss(p.ch, i === 0 && crew.length === 1 ? 'angler' : BOSS[i]); /* 🎣 혼자 출항 = 왼쪽이 낚시 영감 */ S.scene.add(p.ch.group); return p; });
   for (const p of people) pose(p.ch, p.id);
   // 카메라: 사람 머리 + 뒤 대어가 다 들어오게 (bigfish photo 카메라와 같은 셈)
   const h = (m.h || 3.5) * MOUNT_K, top = 0.9 + h + 0.2, d = Math.max(4.8, top * 1.15 + 1.0);

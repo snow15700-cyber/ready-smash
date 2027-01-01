@@ -257,6 +257,7 @@ function zTexture() {
 // ── 몸 기울이기: 허리쯤(pivotY)을 축으로 돌림 (발 기준으로 돌리면 통째로 넘어지는 것처럼 보임)
 const eul = new THREE.Euler(), piv = new THREE.Vector3();
 function tilt(body, rx = 0, rz = 0, ry = 0, pivotY = 0.4) {
+  if (body.userData.mute) return; // 새 몸(motion/emotePoses.js move)이 이미 움직였음
   body.rotation.set(rx, ry, rz);
   eul.set(rx, ry, rz);
   piv.set(0, pivotY, 0).applyEuler(eul);
@@ -444,7 +445,7 @@ export const EMOTES = {
       c.emit([0, 1.95, z], { tex: 'star4', n: 16, color: GOLD, size: 0.09, life: 1.0, speed: 1.8, up: 0.2, g: 0.8, drag: 2, add: true, spin: 4, spread: 0.3 });
     }]],
     pose(c, k, t) {
-      const a = c.a, P = c.p, L = 1.9; // L = 착지 시각
+      const a = c.a, L = 1.9; // L = 착지 시각
       const runW = 1 - ramp(a, 0.85, 0.2); // 0~0.9 달려옴
       const go = a < 0.9 ? 0.8 * a / 0.9 : 0.8 + 0.2 * sm((a - 0.9) / 0.4); // 달린 비율 (웅크리며 조금 더 미끄러짐)
       const crouch = ramp(a, 0.9, 0.3) * (1 - ramp(a, 1.26, 0.06)); // 0.9~1.3 웅크림
@@ -460,13 +461,16 @@ export const EMOTES = {
       const hand = (s, from) => from.clone().lerp(V(0.26 * s, 0.72, -0.05 + 0.16 * s * step), runW).lerp(V(0.24 * s, 0.58, 0.16), crouch).lerp(V(0.4 * s, 1.3, 0), up).lerp(V(0.46 * s, 0.42, 0.06), down);
       const rz = 0.6 * up * (1 - down) + 2.5 * down;
       c.L.to(hand(-1, c.L.from), [0, 0, rz]); c.R.to(hand(1, c.R.from), [0, 0, -rz]);
-      // 착지 자리 머리 위 금빛 글자 · 바닥 충격파 2겹
+      c.def.show(c, k, t);
+    },
+    show(c, k, t) { // 착지 자리 머리 위 금빛 글자 · 바닥 충격파 2겹
+      const a = c.a, P = c.p, L = 1.9;
       const pop = a >= L ? easeOutBack(clamp01((a - L) / 0.25)) : 0;
       P.text.visible = pop > 0.01; P.text.scale.set(1.7 * pop, 1.7 / 4 * pop, 1); P.text.position.set(0, 1.95 + Math.sin(t * 3) * 0.03, -c.run * k); P.text.material.opacity = k;
       [[P.ring, 0, 3.2], [P.ring2, 0.12, 2.4]].forEach(([r, d, big]) => { const q = clamp01((a - L - d) / 0.7); r.visible = q > 0 && q < 1; r.scale.setScalar(0.3 + big * q); r.position.z = -c.run; r.material.opacity = (1 - q) * 0.9 * k; });
     } },
   trophy: { len: 3, hands: ['fist', 'fist'], sfx: [[0.5, 'fanfare']],
-    build: (c) => ({ cup: (() => { const g = makeTrophy(); c.body.add(g); g.userData.onBody = true; return g; })(), pillar: c.add(lightPillar()) }),
+    build: (c) => ({ cup: (() => { const g = makeTrophy(); c.root.add(g); g.userData.onBody = true; return g; })(), pillar: c.add(lightPillar()) }),
     fx: Array.from({ length: 18 }, (_, i) => [0.5 + i * 0.13, (c) => c.emit([0, 2.4, 0], { tex: i % 2 ? 'star4' : 'dot', n: 3, color: GOLD, size: 0.045, life: 1.8, speed: 0.25, up: -0.5, g: 0.25, drag: 0.6, add: true, wob: 0.15, spin: 2, spread: 0.6 })]),
     pose(c, k, t) {
       const a = c.a, P = c.p;
@@ -528,7 +532,7 @@ export const EMOTES = {
       c.emit([0, 0.1, 0], { tex: 'puff', n: 10, color: '#dff6ff', size: 0.15, grow: 2.4, life: 0.7, speed: 2.2, up: 0.1, drag: 3, alpha: 0.5, spread: 0.2 });
     }], ...Array.from({ length: 10 }, (_, i) => [1.1 + i * 0.19, (c) => c.emit([0, 0.4 + c.lifted, 0], { tex: 'dot', n: 3, color: ['#9fe8ff', '#fff27a'], size: 0.04, life: 0.7, speed: 0.5, up: 1.2, add: true, spread: 0.3 })])],
     pose(c, k, t) {
-      const a = c.a, P = c.p;
+      const a = c.a;
       const hold = ramp(a, 0, 0.3) * (1 - ramp(a, 0.95, 0.08)); // 0~1 웅크리고 떨림
       const boom = a >= 1 ? Math.exp(-(a - 1) * 10) : 0;
       const fl = ramp(a, 1.0, 0.7); // 1~3 둥실
@@ -541,7 +545,10 @@ export const EMOTES = {
       const sp = 0.06 + 0.22 * boom + 0.08 * fl; // 펑 하면 손이 벌어졌다 다시 가슴 앞
       c.L.to(V(-sp, 0.82, -0.24), [0, 0, 0.3]); c.R.to(V(sp, 0.82, -0.24), [0, 0, -0.3]);
       c.look(0, 0, (-0.15 * hold + 0.1 * fl) * k);
-      // 손 사이 기 덩어리 · 번개 오라 · 바닥 빛
+      c.def.show(c, k, t);
+    },
+    show(c, k, t) { // 손 사이 기 덩어리 · 번개 오라 · 바닥 빛
+      const a = c.a, P = c.p, hold = ramp(a, 0, 0.3) * (1 - ramp(a, 0.95, 0.08)), fl = ramp(a, 1.0, 0.7);
       P.orb.position.set(0, 0.84 + c.lifted - 0.08 * hold * k, -0.26); P.orb.scale.setScalar((0.12 + 0.2 * clamp01(a) + 0.03 * Math.sin(t * 20)) * (1 - 0.6 * fl) * k); P.orb.material.opacity = k;
       const power = (0.35 * clamp01(a) + 0.65 * (a >= 1 ? 1 : 0)) * k;
       for (const au of [P.aura, P.aura2]) { au.userData.tick(t, power); au.position.y = c.lifted; }
@@ -581,7 +588,7 @@ export const EMOTES = {
     },
     fx: Array.from({ length: 12 }, (_, i) => [i * 0.25, (c) => c.emit([0, 2.05, 0], { tex: 'star4', n: 2, color: ['#ffffff', '#bff4ff', '#ffd6f5'], size: 0.06, life: 0.5, speed: 1.2, up: -0.3, add: true, spin: 3, spread: 0.15 })]),
     pose(c, k, t) {
-      const a = c.a, P = c.p, ph = 2 * Math.PI * a / 0.5; // 0.5초 박자
+      const a = c.a, ph = 2 * Math.PI * a / 0.5; // 0.5초 박자
       const hip = Math.sin(ph / 2); // 엉덩이 좌우
       tilt(c.body, 0.04 * k, -0.11 * hip * k);
       c.body.position.x += 0.07 * hip * k; // 아래(엉덩이)는 반대로
@@ -590,6 +597,10 @@ export const EMOTES = {
       c.R.to(V(0.3, 1.58 + pump, -0.05), [0, 0, -0.35]);
       c.L.to(V(-0.2, 0.6, -0.06), [0, 0, 0.3]);
       c.look(-0.2 * k, 0, 0.25 * k); // 하늘(손가락) 쪽을 봄
+      c.def.show(c, k, t);
+    },
+    show(c, k, t) { // 미러볼 · 바닥 조명
+      const a = c.a, P = c.p, ph = 2 * Math.PI * a / 0.5;
       P.ball.userData.ball.rotation.y = t * 1.6; P.ball.visible = k > 0.02; P.ball.scale.setScalar(Math.max(0.001, clamp01(k * 1.3)));
       P.spots.forEach((s, i) => {
         const an = t * 1.3 + i * Math.PI / 2, r = 0.65 + 0.25 * Math.sin(t * 2 + i);
@@ -600,8 +611,8 @@ export const EMOTES = {
     } },
   angler: { len: 3, hands: ['fist', 'fist'], sfx: [[0, 'reel'], [1.5, 'splash'], [1.9, 'roar']],
     build: (c) => {
-      const rod = makeRod(c.char.gear?.rod); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.body.add(rod.root);
-      const fish = makeModel('goldball'); fish.scale.setScalar(1.3); fish.userData.onBody = true; fish.userData.keep = true; c.body.add(fish); // 낚시 모형은 그림·재질을 같이 쓰므로 안 버림
+      const rod = makeRod(c.char.gear?.rod); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.root.add(rod.root);
+      const fish = makeModel('goldball'); fish.scale.setScalar(1.3); fish.userData.onBody = true; fish.userData.keep = true; c.root.add(fish); // 낚시 모형은 그림·재질을 같이 쓰므로 안 버림
       const line = c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: '#f4f4f4' })));
       return { rod, rodRoot: rod.root, fish, line };
     },
@@ -658,7 +669,7 @@ export const EMOTES = {
         lp.position.set(s * 0.045, 0.13, 0); lp.rotation.z = -s * 0.4; box.add(lp);
       }
       box.userData.onBody = true;
-      c.body.add(box);
+      c.root.add(box);
       return { box };
     },
     pose(c, k, t) {
@@ -986,22 +997,23 @@ export function tickEmote(f, now, sfx) {
 }
 
 // ── 캐릭터에 감정표현 걸기. handScale = 감정표현 동안 손 크기 배수(시안에서 비교). 돌려줌 { tick(t, k, dip), clear() }
-export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 달려오는 거리(m, 17 SIUUUUUU)
-  const def = EMOTES[id], body = char.body, h = char.hands;
+// bendy = 허리를 쓰는 새 동작 (motion/emotePoses.js, 뼈대가 있는 캐릭터만): 손·팔이 몸 대신 가슴에 붙어 허리를 따라감
+export function playEmote(char, id, { handScale = 1, run = 2, bendy = null } = {}) { // run = 달려오는 거리(m, 17 SIUUUUUU)
+  const rig = bendy ? char.rig : null, def = rig ? { ...EMOTES[id], ...bendy } : EMOTES[id], body = char.body, h = char.hands, root = rig ? rig.chest : body;
   // 팔 있는 옷(곰 인형탈·곰젤리·병아리·펭귄): 손 없이 몸 동작만 + 포즈 순간·효과음 박자마다 옷이 '짠!' 반응(char.cheerT, outfits.js) — 사용자 확정 12/4
   const own = !!h.own;
   let cheered = false, sPrev = -1;
   const cheer = () => { char.cheerT = (char.cheerT || 0) + 1; };
   char.group.updateMatrixWorld(true);
   // 시작 자리: 지금 손 자리(몸 기준)
-  const L0 = h.off.parent === body ? h.off.position.clone() : V(-0.27, 0.8, -0.1);
-  const R0 = body.worldToLocal(h.paddle.getWorldPosition(new THREE.Vector3()));
+  const L0 = h.off.parent === root ? h.off.position.clone() : V(-0.27, 0.8, -0.1);
+  const R0 = root.worldToLocal(h.paddle.getWorldPosition(new THREE.Vector3()));
   const color = '#' + h.off.material.color.getHexString();
   const save = { off: h.off.visible, pad: h.paddle.visible, arm: char.arm.visible, armPos: char.arm.position.clone(), armRot: char.arm.rotation.clone(), armQ: char.arm.quaternion.clone() };
   const mk = (kinds, side, from) => {
     if (!kinds) return null;
     const gs = {};
-    for (const kind of [].concat(kinds)) { const g = makeHand(kind, side, color, !!def.oneHand); body.add(g); g.position.copy(from); g.visible = false; gs[kind] = g; }
+    for (const kind of [].concat(kinds)) { const g = makeHand(kind, side, color, !!def.oneHand); root.add(g); g.position.copy(from); g.visible = false; gs[kind] = g; }
     const s = {
       g: gs[[].concat(kinds)[0]], all: Object.values(gs), from,
       to(pos, rot = [0, 0, 0]) { s.g.position.lerpVectors(from, pos, c.k); s.g.rotation.set(rot[0] * c.k, rot[1] * c.k, rot[2] * c.k); },
@@ -1016,7 +1028,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
   let props = null, fx = null, lastT = null, aPrev = -1;
   const getProps = () => { if (!props) { props = new THREE.Group(); char.group.add(props); } return props; };
   const c = {
-    char, body, run, k: 0, t: 0, a: 0, dt: 0, lifted: 0, elbow: null, armW: null, bulge: null, p: null,
+    char, body, root, def, run, k: 0, t: 0, a: 0, dip: 0, dt: 0, lifted: 0, elbow: null, armW: null, bulge: null, p: null,
     add(o) { getProps().add(o); return o; },
     // 입자 하나 묶음 (fx.js의 emit 옵션 그대로: tex·n·color·size·grow·life·speed·up·g·drag·add·spin·spread·wob)
     emit(pos, o) { if (!fx) fx = createFx(getProps(), 320); fx.hit((e) => e(o), pos, 0, 1); },
@@ -1029,8 +1041,10 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     confetti(y = 2.6, z = 0.2) { c.emit([0, y, z], { tex: 'pix', n: 36, color: RAINBOW, size: 0.045, life: 2.4, speed: 0.7, up: 0.4, g: 1.1, drag: 2.4, wob: 0.5, spin: 9, spread: 1.0 }); },
     L: mk(def.hands[0], -1, L0), R: mk(def.hands[1], 1, R0),
     look(ry, rz, rx = 0) { for (const o of [char.faceAt, char.hatAt, char.accAt]) if (o) o.rotation.set(rx, ry, rz); }, // rx + = 위를 봄
-    lift(y) { body.position.y += y; }, // 몸 통째로 위아래 (tilt 다음에)
-    at(x, y, z) { body.updateMatrix(); return V(x, y, z).applyMatrix4(inv.copy(body.matrix).invert()); }, // 발밑(캐릭터) 기준 자리 → 몸 기준 (몸이 기울어도 바닥을 짚게)
+    lift(y) { if (!body.userData.mute) body.position.y += y; }, // 몸 통째로 위아래 (tilt 다음에)
+    bend(p) { rig.set(p); rig.update(); }, // 허리 (새 동작만)
+    out(x, y, z) { body.updateMatrix(); root.updateMatrix(); return V(x, y, z).applyMatrix4(root.matrix).applyMatrix4(body.matrix); }, // 가슴 기준 자리 → 발밑 기준 (새 동작만)
+    at(x, y, z) { body.updateMatrix(); inv.copy(body.matrix); if (rig) { root.updateMatrix(); inv.multiply(root.matrix); } return V(x, y, z).applyMatrix4(inv.invert()); }, // 발밑(캐릭터) 기준 자리 → 몸 기준 (몸이 기울어도 바닥을 짚게)
     spin(pos, ang) { // 탁구채를 세워 앞을 보게 하고 가운데(손잡이 끝 ~ 판 끝의 가운데)가 pos에 오게 해서 바람개비처럼 ang만큼 빙글 (사용자 12/3: 세워서)
       char.spinAt = performance.now() / 1000; // carry.js: 맨손·낚싯대여도 이때는 탁구채
       qA.setFromAxisAngle(Z1, ang).multiply(qB.setFromAxisAngle(Y1, Math.PI)); // 반 바퀴 돌려 빨간 면이 앞
@@ -1039,7 +1053,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
       char.arm.position.lerpVectors(save.armPos, V(pos.x - b.x, pos.y - b.y, pos.z - b.z), clamp01(c.k));
     },
     zzz(on, a) {
-      if (!zs) zs = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTexture(), transparent: true, depthWrite: false })); body.add(s); return s; });
+      if (!zs) zs = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTexture(), transparent: true, depthWrite: false })); root.add(s); return s; });
       zs.forEach((s, i) => {
         const p = (a * 0.8 + i / 3) % 1; // 머리 옆에서 오른쪽 위로 둥실
         s.position.set(0.14 + 0.16 * p + Math.sin(p * 9 + i) * 0.02, 1.32 + 0.32 * p, -0.02);
@@ -1055,12 +1069,12 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
       char.arm.position.lerpVectors(save.armPos, V(pos.x - hand.x, pos.y - hand.y, pos.z - hand.z), c.k);
     },
   };
-  const arms = def.arms ? [makeStickArm(body, color), makeStickArm(body, color)] : null;
-  const reset = () => { body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); body.scale.set(1, 1, 1); c.look(0, 0); };
+  const arms = def.arms ? [makeStickArm(root, color), makeStickArm(root, color)] : null;
+  const reset = () => { body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); body.scale.set(1, 1, 1); c.look(0, 0); if (rig) c.bend({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); };
   // a = 동작 시작부터 지난 초 (고급, emoteCurve가 줌)
   const tick = (t, k, dip = 0, a = 0) => {
     c.dt = lastT == null ? 0 : Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
-    c.t = t; c.k = k; c.a = a;
+    c.t = t; c.k = k; c.a = a; c.dip = dip;
     reset();
     if (def.build && !c.p) c.p = def.build(c);
     // 전설 효과 시각표: a가 지나간 시각의 효과를 한 번씩 (다시 처음부터면 되감음)
@@ -1075,8 +1089,13 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     for (const s of [c.L, c.R]) if (s) for (const g of s.all) { g.userData.fingers.scale.setScalar(fs); g.scale.setScalar(hs); }
     if (!def.paddle) char.arm.visible = save.arm && !(on && k > 0.15);
     if (def.paddle === 'spin') h.paddle.visible = save.pad && !(on && k > 0.15); // 탁구채만 손끝 위로 (쥔 손은 가리키는 손으로)
-    if (dip) { body.scale.set(1 + 0.03 * dip, 1 - 0.05 * dip, 1 + 0.03 * dip); }
-    def.pose(c, k, t);
+    if (dip && !rig) { body.scale.set(1 + 0.03 * dip, 1 - 0.05 * dip, 1 + 0.03 * dip); }
+    if (rig && def.move) { // 새 몸만 바꾼 동작: 손·소품은 예전 표를 가슴 기준으로
+      def.move(c, k, t);
+      const sx = body.scale.clone(); body.userData.mute = true;
+      def.pose(c, k, t);
+      body.userData.mute = false; body.scale.copy(sx); def.after?.(c, k, t);
+    } else def.pose(c, k, t);
     for (const s of [c.L, c.R]) if (s) for (const g of s.all) g.visible = on && g === s.g && !own; // 팔 있는 옷은 손 없음 (탁구채 두 개는 탁구채만 공중에)
     if (own) {
       if (k >= 0.95 && !cheered) { cheered = true; cheer(); } // 포즈에 닿는 순간
@@ -1094,10 +1113,10 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
   };
   const clear = () => {
     reset();
-    for (const s of [c.L, c.R]) if (s) for (const g of s.all) { body.remove(g); g.userData.mat.dispose(); g.traverse((o) => { if (o.userData.ownGeo) o.geometry.dispose(); }); }
+    for (const s of [c.L, c.R]) if (s) for (const g of s.all) { root.remove(g); g.userData.mat.dispose(); g.traverse((o) => { if (o.userData.ownGeo) o.geometry.dispose(); }); }
     arms?.forEach((a) => a.remove());
-    zs?.forEach((s) => { body.remove(s); s.material.dispose(); });
-    if (c.p) for (const o of Object.values(c.p)) if (o?.userData?.onBody) { body.remove(o); if (!o.userData.keep) o.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose(); }); }
+    zs?.forEach((s) => { root.remove(s); s.material.dispose(); });
+    if (c.p) for (const o of Object.values(c.p)) if (o?.userData?.onBody) { root.remove(o); if (!o.userData.keep) o.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose(); }); }
     if (props) { // 전설 소품: 같이 쓰는 그림(입자·Z)은 남기고 나머지 버림
       char.group.remove(props);
       props.traverse((o) => { if (o.geometry && !isShared(o.geometry)) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.userData.ownTex?.dispose(); });

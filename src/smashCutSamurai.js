@@ -479,13 +479,7 @@ export function createSamuraiCut({ camera, fx, root, setCam, fitBg, stageShow, s
 
       // 친 사람: 웅크린 발도 자세 → 슉슉슉 동안 사라짐 → 공 너머에서 등을 보이며 천천히 채를 거둠
       c.char.group.visible = c.charVis && !gone;
-      if (onStage && e < ST.land) c.char.body.position.y = -0.11 * ease(lin(e, ST.stage, ST.stage + 0.25));
-      if (onStage && e >= ST.back) {
-        ch.set(p[0] - sx * 0.12, 0, p[2] + f * 0.85);
-        const k = ease(lin(e, ST.back, ST.click));
-        c.char.arm.rotation.y = 0.98 - 2.35 * k; // 휘두른 끝 → 허리(칼집)로
-        c.char.body.position.y = -0.04 * (1 - k);
-      }
+      if (onStage && e >= ST.back) ch.set(p[0] - sx * 0.12, 0, p[2] + f * 0.85); // 몸동작은 motion/cutPose.js samurai
 
       // 바람에 날리는 단풍잎
       if (leafPts.visible) {

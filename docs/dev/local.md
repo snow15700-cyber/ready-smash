@@ -1,6 +1,6 @@
 # 🖥️ 내 PC에서 게임 켜기 (12/26 사용자 확정: 내 PC에 게임 폴더, 윈도우)
 
-왜: Vercel 하루 배포 한도와 상관없이 바로 확인하고, **진짜 그래픽카드로 렉을 재려고**(최적화). `test`는 Vercel에 안 올라감(`vercel.json` `test: false`). 휴대폰·여럿이 하는 것을 봐야 하면 그때 다시 `true`로 바꿔 미리보기 주소를 씀.
+왜: Vercel 하루 배포 한도와 상관없이 바로 확인하고, **진짜 그래픽카드로 렉을 재려고**(최적화). `test`는 웹 링크로도 올라감(12/31 사용자 요청, 주소는 `CLAUDE.md` 배포 칸) — 휴대폰·여럿이 하는 것은 그쪽으로.
 
 ## 처음 한 번
 1. **Node.js** 설치: https://nodejs.org/ko/download 의 윈도우 설치 프로그램(LTS). 계속 '다음'.
@@ -19,3 +19,4 @@
 - `게임 켜기.bat`(글자 깨짐을 피하려고 안은 영어만) → `scripts/play-local.mjs`: `package-lock.json`이 바뀌었을 때만 `npm ci` → `vite build` → `vite preview` 5300번. 실제 배포와 같은 묶음이라 잰 숫자를 믿을 수 있음.
 - **늘 연습용 데이터**(`src/localServer.js`): 서버 주소를 비워서 켜므로 `.env.local`이 있어도 진짜 서버에 안 붙음. 계정은 그 브라우저에만 저장, 다른 사람은 안 보임.
 - Node가 없으면 `docs/local/node-install.txt` 안내와 내려받기 화면을 엶.
+- 옆의 `DB 백업.bat`은 진짜 서버 데이터를 내 PC로 받는 것(읽기만) → `docs/public-launch/safety.md` '백업'.

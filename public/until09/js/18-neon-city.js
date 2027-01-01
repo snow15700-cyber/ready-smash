@@ -6,7 +6,7 @@
    docs/dev/commute/gaiden.md */
 (function () {
 const ROAD_W = 24, LANE_W = ROAD_W / 4;
-const SPAN = 520;            // 배경이 한 바퀴 도는 길이 (z -470 ~ +50)
+const SPAN = 520;            // 되풀이해도 티 안 나는 것(땅·기둥·가로등·터널·다리)이 한 바퀴 도는 길이. 건물·간판은 섞음(mix)
 const Z_NEAR = 50;
 const BPM = 113.2, BEAT0 = 0.085;   // 곡 'Neon Synthwave Drive' 분석값 (gaiden.md 2장)
 
@@ -117,6 +117,9 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const p = NEON_PALETTES[palKey] || NEON_PALETTES[1];
     const root = new THREE.Group(); scene.add(root);
     const scrollers = [];          // { obj, z0 } — 매 프레임 +z로 흐르고 SPAN마다 되돌아감
+    const mix = RoadMix({ base: 80, far: 470, seg: 104, n: 10 }), mixed = [];   // 건물·간판: 1040m를 104m 토막 10개로 섞음 (06c-road-mix.js)
+    let from = 0;                  // 지금 짓는 건물의 z (딸린 것들이 같은 토막을 따라가게)
+    const addMix = o => { into.add(o); mix.ride(o, from); mixed.push(o); return o; };
     const old = [];                // '높음' 그래픽(32-neon-hi.js)이 대신하는 것: 도로 면·벽·산·해·광택
     const pulseMats = [];          // 박자에 맞춰 밝아지는 재질 { mat, base, amp }
     const r = seeded(12345);
@@ -229,7 +232,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, L, 1, Math.ceil(L / 8)), wetPal[Math.floor(rw() * wetPal.length)]);
             m.rotation.x = -Math.PI / 2;   // 눕힘: 텍스처 위쪽(밝은 끝)이 -z(먼 쪽 = 빌딩 쪽)
             m.position.set(sd * (ROAD_W / 2 - 0.8 - rw() * 4.5), 0.025, z + L / 2 - 2);
-            add(m, true);
+            addMix(m);
         }
     }
     if (opts.wet) {   // 먼 도로 광택: 젖은 길은 멀리 볼수록 하늘이 강하게 비침 (흐르지 않음 = 하늘이라서)
@@ -245,30 +248,28 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         // 박스 면 순서: +x, -x, +y, -y, +z, -z → 도로 쪽 면과 앞(+z) 면에 네온 그림
         const mats = sd < 0 ? [face, side, roofMat, roofMat, face, side] : [side, face, roofMat, roofMat, face, side];
         const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
-        b.position.set(x, GROUND_Y + h / 2, z); add(b, true);
+        b.position.set(x, GROUND_Y + h / 2, z); addMix(b);
         // 옥상 작은 상자 + 가끔 네온 점
-        if (r() < 0.6) { const c = new THREE.Mesh(new THREE.BoxGeometry(w * 0.4, 2 + r() * 3, d * 0.4), side); c.position.set(x + (r() - 0.5) * w * 0.3, top + 1.5, z); add(c, true); }
+        if (r() < 0.6) { const c = new THREE.Mesh(new THREE.BoxGeometry(w * 0.4, 2 + r() * 3, d * 0.4), side); c.position.set(x + (r() - 0.5) * w * 0.3, top + 1.5, z); addMix(c); }
         if (r() < 0.35) {
             const col = [NEON.pink, NEON.cyan, NEON.violet][Math.floor(r() * 3)];
             const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-            s.scale.set(6, 6, 1); s.position.set(x, top + 4, z); add(s, true);
-            const dot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.4), dotMats[col] || (dotMats[col] = basic(col))); dot.position.set(x, top + 4, z); add(dot, true);
+            s.scale.set(6, 6, 1); s.position.set(x, top + 4, z); addMix(s);
+            const dot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.4), dotMats[col] || (dotMats[col] = basic(col))); dot.position.set(x, top + 4, z); addMix(dot);
         }
     }
     // 왼쪽: 도로 바로 옆 앞줄(높음) + 뒷줄(더 높음)
-    for (let z = Z_NEAR; z > Z_NEAR - SPAN; ) {
-        const d = 12 + r() * 10, w = 12 + r() * 8;
-        building(-1, -(ROAD_W / 2 + 12 + w / 2 + r() * 4), z - d / 2, w, d, 8 + r() * 32);
-        if (r() < 0.8) { const w2 = 14 + r() * 10; building(-1, -(ROAD_W / 2 + 30 + w2 / 2 + r() * 6), z - d / 2 - r() * 6, w2, 12 + r() * 8, 30 + r() * 50); }
-        z -= d + 1 + r() * 3;
-    }
+    mix.row(r, 5, 12, 22, 1, 4, (z, d) => {
+        const w = 12 + r() * 8; from = z;
+        building(-1, -(ROAD_W / 2 + 12 + w / 2 + r() * 4), z, w, d, 8 + r() * 32);
+        if (r() < 0.8) { const w2 = 14 + r() * 10; building(-1, -(ROAD_W / 2 + 30 + w2 / 2 + r() * 6), z - r() * 6, w2, 12 + r() * 8, 30 + r() * 50); }
+    });
     // 오른쪽: 고가도로보다 낮은 건물이 대부분 (참고 그림처럼 길 너머가 트임) + 가끔 높은 것
-    for (let z = Z_NEAR; z > Z_NEAR - SPAN; ) {
-        const d = 12 + r() * 12, w = 12 + r() * 10, tall = r() < 0.3;
-        building(1, ROAD_W / 2 + 12 + w / 2 + r() * 8, z - d / 2, w, d, tall ? 6 + r() * 20 : -16 + r() * 12);
-        if (r() < 0.6) { const w2 = 14 + r() * 10; building(1, ROAD_W / 2 + 48 + w2 / 2 + r() * 10, z - d / 2 - r() * 6, w2, 12 + r() * 8, r() * 30); }
-        z -= d + 2 + r() * 4;
-    }
+    mix.row(r, 5, 12, 24, 2, 6, (z, d) => {
+        const w = 12 + r() * 10, tall = r() < 0.3; from = z;
+        building(1, ROAD_W / 2 + 12 + w / 2 + r() * 8, z, w, d, tall ? 6 + r() * 20 : -16 + r() * 12);
+        if (r() < 0.6) { const w2 = 14 + r() * 10; building(1, ROAD_W / 2 + 48 + w2 / 2 + r() * 10, z - r() * 6, w2, 12 + r() * 8, r() * 30); }
+    });
 
     into = root;
     // ---- 하늘을 나는 차 (빛 꼬리) ----
@@ -290,7 +291,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const fogBase = fogObj.color.clone(), fogHot = new THREE.Color('#b25cc4');
     function setEnergy(k) { energy = Math.max(0, Math.min(1, k)); }
     function update(dt, speed, musicTime) {
-        const dz = speed * dt;
+        const dz = speed * dt; mix.move(dz);
         laneGroup.position.z = (laneGroup.position.z + dz) % 15;
         scrollers.forEach(s => {
             let z = s.obj.position.z + dz;
@@ -319,9 +320,9 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         });
     }
     function dispose() { scene.remove(root); }
-    const decoList = scrollers.filter(t => t.obj.parent === deco).map(t => t.obj);   // 장면(F)이 하나씩 숨기는 물체
+    const decoList = scrollers.filter(t => t.obj.parent === deco).map(t => t.obj).concat(mixed);   // 장면(F)이 하나씩 숨기는 물체
     const roadList = scrollers.filter(t => t.obj.parent === root).map(t => t.obj);   // 늘 보이는 것(고가 기둥)
-    return { root, old, hemi, deco, decoList, roadList, laneGroup, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
+    return { root, mix, old, hemi, deco, decoList, roadList, laneGroup, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;

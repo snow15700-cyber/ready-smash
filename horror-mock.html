@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>귀가 — 10F → 1F 공포 로그라이크</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #050608;
+      color: #efe0c2;
+      font-family: 'Pretendard Variable', Pretendard, system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      background: #050608;
+    }
+    #gl, #vhs {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+    #vhs { pointer-events: none; z-index: 2; }
+
+    /* 조용한 HUD — 상자·유리 없이 글자와 얇은 선 위주 */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      text-shadow: 0 1px 3px #000e, 0 0 10px #000c;
+    }
+    .top-left {
+      position: absolute;
+      left: 22px;
+      top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 340px;
+    }
+    #hud-rec {
+      font: 700 14px/1 monospace;
+      letter-spacing: 0.08em;
+      color: #ff6b6b;
+      font-variant-numeric: tabular-nums;
+    }
+    #hud-zone {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: #c9bda9;
+      opacity: 0.9;
+    }
+    .objs {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 14px;
+      color: #eadfca;
+    }
+    .objs span.done { color: #8ef2b1; opacity: 0.85; }
+    .objs span.clue-hint { color: #ffd48a; font-size: 13px; font-family: monospace; }
+    .objs span.safe-hint { color: #ffd48a; }
+
+    #hud-passives {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .passive-chip {
+      font-size: 11px;
+      color: #ffd48a;
+      background: rgba(18, 16, 26, 0.72);
+      border: 1px solid rgba(255, 212, 138, 0.28);
+      border-radius: 3px;
+      padding: 2px 6px;
+    }
+
+    .top-right {
+      position: absolute;
+      right: 22px;
+      top: 16px;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      font: 600 13px inherit;
+      color: #eadfca;
+      background: rgba(18, 16, 26, 0.72);
+      border: 1px solid rgba(234, 223, 202, 0.28);
+      border-radius: 5px;
+      padding: 6px 11px;
+      cursor: pointer;
+    }
+    .hud-btn:hover { color: #fff; border-color: #efe0c2; }
+    .hud-btn.on { color: #ffd48a; border-color: #ffd48a; }
+
+    #reticle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      margin: -2.5px 0 0 -2.5px;
+      border-radius: 50%;
+      background: rgba(239, 224, 194, 0.55);
+      transition: transform 0.12s, background 0.12s;
+    }
+    #reticle.hot {
+      transform: scale(1.9);
+      background: #ffd48a;
+    }
+
+    #hud-prompt {
+      position: absolute;
+      left: 50%;
+      top: calc(50% + 24px);
+      transform: translateX(-50%);
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffd48a;
+      white-space: nowrap;
+    }
+
+    #hud-banner {
+      position: absolute;
+      left: 50%;
+      top: 74px;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      background: rgba(16, 14, 24, 0.88);
+      border-left: 3px solid #ffd48a;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #efe0c2;
+      max-width: min(560px, 90vw);
+      text-align: center;
+    }
+
+    .bottom-left {
+      position: absolute;
+      left: 22px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 380px;
+      max-width: 46vw;
+    }
+    #hud-status {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #c9bda9;
+      min-height: 18px;
+    }
+    #hud-status.warn { color: #ff6b6b; }
+    .stamina-bar {
+      width: 160px;
+      height: 4px;
+      background: rgba(239, 224, 194, 0.18);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    #hud-stamina {
+      height: 100%;
+      width: 100%;
+      background: #efe0c2;
+      transition: width 0.08s linear;
+    }
+
+    .tools {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+    }
+    .slot {
+      min-width: 112px;
+      padding: 7px 10px;
+      background: rgba(16, 14, 24, 0.78);
+      border: 1px solid rgba(234, 223, 202, 0.24);
+      border-radius: 5px;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slot b { color: #ffd48a; font-variant-numeric: tabular-nums; }
+    .slot.empty { opacity: 0.4; }
+    .slot.active { border-color: #9ed2ff; color: #d8eeff; }
+
+    /* 공통 오버레이 패널 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      display: grid;
+      place-items: center;
+      background: rgba(8, 7, 13, 0.78);
+      padding: 20px;
+    }
+    .panel {
+      width: min(560px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: #1a1626f5;
+      border: 1px solid rgba(234, 223, 202, 0.16);
+      border-radius: 6px;
+      padding: 26px 28px;
+      color: #efe0c2;
+    }
+    .panel h1, .panel h2 {
+      margin: 0 0 10px;
+      font-family: 'Gowun Batang', serif;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .panel h1 { font-size: 30px; }
+    .panel h2 { font-size: 22px; }
+    .panel p { margin: 0 0 14px; font-size: 14.5px; line-height: 1.65; color: #eadfca; }
+    .muted { color: #c9bda9; font-size: 13px; }
+    .key-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      margin: 14px 0 18px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(234, 223, 202, 0.14);
+      border-bottom: 1px solid rgba(234, 223, 202, 0.14);
+      font-size: 13.5px;
+    }
+    .key-grid b { color: #ffd48a; margin-right: 6px; font-family: monospace; }
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 5px;
+      background: #efe0c2;
+      color: #2b2130;
+      font: 700 15px inherit;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #fff4df; }
+    .btn-secondary {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 14px;
+      border: 1px solid rgba(234, 223, 202, 0.25);
+      border-radius: 5px;
+      background: transparent;
+      color: #eadfca;
+      font: 600 13.5px inherit;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { border-color: #efe0c2; color: #fff; }
+
+    /* VHS 층 전환 오버레이 */
+    #ov-transition {
+      z-index: 8;
+      background: #040507;
+    }
+    .vhs-trans {
+      text-align: center;
+      font-family: monospace;
+      letter-spacing: 0.1em;
+    }
+    .vhs-trans .play {
+      font-size: 14px;
+      color: #8ef2b1;
+      margin-bottom: 10px;
+    }
+    .vhs-trans .floor-big {
+      font-family: 'Gowun Batang', serif;
+      font-size: 38px;
+      font-weight: 700;
+      color: #efe0c2;
+      margin-bottom: 8px;
+    }
+    .vhs-trans .zone-sub {
+      font-size: 14px;
+      color: #c9bda9;
+      font-family: inherit;
+    }
+
+    /* 수첩 카드 */
+    .nb-meta { font-size: 13px; color: #c9bda9; margin-bottom: 12px; }
+    .panel h3 {
+      margin: 14px 0 8px;
+      font-size: 14px;
+      color: #ffd48a;
+      border-bottom: 1px solid rgba(234, 223, 202, 0.14);
+      padding-bottom: 4px;
+    }
+    .nb-card {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(234, 223, 202, 0.1);
+      font-size: 13.5px;
+    }
+    .nb-card b { display: block; margin-bottom: 4px; color: #efe0c2; }
+    .nb-card p { margin: 2px 0; font-size: 13px; line-height: 1.5; white-space: pre-line; }
+    .nb-card .cue { color: #c9bda9; }
+    .nb-card.locked { opacity: 0.55; }
+
+    /* 로그라이크 3택 1 보상 & 5F 안전 쉼터 카드 */
+    .reward-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 12px;
+    }
+    .reward-card {
+      text-align: left;
+      padding: 12px;
+      background: rgba(239, 224, 194, 0.06);
+      border: 1px solid rgba(234, 223, 202, 0.22);
+      border-radius: 5px;
+      color: #efe0c2;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .reward-card:hover, .reward-card.picked {
+      border-color: #ffd48a;
+      background: rgba(255, 212, 138, 0.14);
+    }
+    .reward-card .rtype { font-size: 11px; color: #ffd48a; }
+    .reward-card b { font-size: 14.5px; }
+    .reward-card small { font-size: 12px; line-height: 1.45; color: #c9bda9; }
+
+    /* 4자리 키패드 모달 */
+    .keypad-panel {
+      width: min(360px, 92vw);
+      text-align: center;
+    }
+    .keypad-display {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .keypad-slot {
+      width: 52px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      font: 700 26px/1 monospace;
+      background: rgba(8, 10, 14, 0.9);
+      border: 1px solid rgba(234, 223, 202, 0.3);
+      border-radius: 5px;
+      color: #ffd48a;
+    }
+    .keypad-display.error .keypad-slot {
+      border-color: #ff5b5b;
+      color: #ff7a7a;
+      background: rgba(90, 12, 12, 0.55);
+    }
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kp-btn {
+      padding: 13px 0;
+      font: 700 17px/1 monospace;
+      color: #efe0c2;
+      background: rgba(239, 224, 194, 0.08);
+      border: 1px solid rgba(234, 223, 202, 0.22);
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .kp-btn:hover { background: rgba(255, 212, 138, 0.16); border-color: #ffd48a; }
+    .kp-btn.action { font-family: inherit; font-size: 13.5px; }
+    .kp-btn.submit { background: #efe0c2; color: #2b2130; border-color: #efe0c2; }
+    .kp-btn.submit:hover { background: #fff4df; }
+    #keypad-msg { min-height: 18px; font-size: 13px; color: #c9bda9; margin-bottom: 6px; }
+    #keypad-msg.err { color: #ff7a7a; }
+
+    /* 엔딩 뱃지 & 본문 */
+    .ending-badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      background: rgba(239, 224, 194, 0.12);
+      color: #ffd48a;
+    }
+    .ending-badge.true-end {
+      background: rgba(160, 210, 255, 0.18);
+      color: #b8e0ff;
+    }
+    #clear-body p { margin: 0 0 11px; font-size: 14.5px; line-height: 1.7; color: #eadfca; }
+    #note-body { white-space: pre-line; }
+
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) {
+      .reward-list { grid-template-columns: 1fr; }
+      .tools { gap: 6px; }
+      .slot { min-width: auto; padding: 6px 8px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="vhs"></canvas>
+  </div>
+
+  <div id="hud">
+    <div class="top-left">
+      <div id="hud-rec">REC ● 02:00:00 · 10F</div>
+      <div id="hud-zone">상층 주거 복도</div>
+      <div class="objs" id="hud-objs"></div>
+      <div id="hud-passives"></div>
+    </div>
+
+    <div class="top-right">
+      <button id="btn-sound" class="hud-btn" type="button">무음 [M]</button>
+      <button id="btn-notebook" class="hud-btn" type="button">수첩 [Tab]</button>
+    </div>
+
+    <div id="reticle"></div>
+    <div id="hud-prompt" hidden></div>
+    <div id="hud-banner" hidden></div>
+
+    <div class="bottom-left">
+      <div id="hud-status"></div>
+      <div class="stamina-bar"><div id="hud-stamina"></div></div>
+    </div>
+
+    <div class="tools">
+      <div class="slot" id="slot-1"><span>[1] 부적</span><b class="cnt">1</b></div>
+      <div class="slot" id="slot-2"><span>[2] 손거울</span><b class="cnt">2</b></div>
+      <div class="slot" id="slot-3"><span>[3] 강력 플래시</span><b class="cnt">2</b></div>
+    </div>
+  </div>
+
+  <!-- 타이틀 오버레이 -->
+  <div class="overlay" id="ov-title">
+    <div class="panel">
+      <h1>귀가</h1>
+      <p>분명 내 집 현관을 나섰는데 아파트 복도가 낯설다. 10층에서 1층 현관까지, 철거 직전 마지막 밤의 복도를 내려가야 한다.<br/>
+      <strong>소리를 끈 상태(무음)에서도</strong> 화면 노이즈와 센서등 색 변화만으로 위협을 읽을 수 있습니다.</p>
+      <div class="key-grid">
+        <div><b>WASD</b>이동 · <b>Shift</b> 달리기</div>
+        <div><b>마우스</b>시점 (←/→ 보조)</div>
+        <div><b>F</b>손전등 ON / OFF</div>
+        <div><b>C</b>웅크리기 / 은신</div>
+        <div><b>E</b>열쇠·차단기·단서·쪽지·문</div>
+        <div><b>1·2·3</b>부적·손거울·플래시</div>
+        <div><b>Tab</b>영구 규칙 수첩</div>
+        <div><b>M</b>선택형 효과음 (기본 꺼짐)</div>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">10층 복도로 나가기</button>
+    </div>
+  </div>
+
+  <!-- VHS 층 전환 오버레이 -->
+  <div class="overlay" id="ov-transition" hidden>
+    <div class="vhs-trans">
+      <div class="play" id="trans-play">PLAY ▶ 09F</div>
+      <div class="floor-big" id="trans-floor">9층</div>
+      <div class="zone-sub" id="trans-sub">상층 주거 복도</div>
+    </div>
+  </div>
+
+  <!-- 쪽지 / 단서 / 일지 읽기 오버레이 -->
+  <div class="overlay" id="ov-note" hidden>
+    <div class="panel">
+      <h2 id="note-title">쪽지</h2>
+      <p id="note-body"></p>
+      <button id="btn-note-close" class="btn-primary" type="button">접어두기 [E]</button>
+    </div>
+  </div>
+
+  <!-- 영구 수첩 오버레이 -->
+  <div class="overlay" id="ov-notebook" hidden>
+    <div class="panel">
+      <h2>생존 수첩</h2>
+      <div id="notebook-body"></div>
+      <button id="btn-notebook-close" class="btn-primary" type="button" style="margin-top:14px;">닫기 [Tab]</button>
+    </div>
+  </div>
+
+  <!-- 4자리 키패드 모달 -->
+  <div class="overlay" id="ov-keypad" hidden>
+    <div class="panel keypad-panel">
+      <h2>비상계단 전자 키패드</h2>
+      <p class="muted" id="keypad-hint">벽면 안내문과 우편함에서 4자리 비밀번호를 찾으세요.</p>
+      <div class="keypad-display" id="keypad-display">
+        <div class="keypad-slot">_</div>
+        <div class="keypad-slot">_</div>
+        <div class="keypad-slot">_</div>
+        <div class="keypad-slot">_</div>
+      </div>
+      <div id="keypad-msg"></div>
+      <div class="keypad-grid" id="keypad-grid">
+        <button class="kp-btn" type="button" data-key="1">1</button>
+        <button class="kp-btn" type="button" data-key="2">2</button>
+        <button class="kp-btn" type="button" data-key="3">3</button>
+        <button class="kp-btn" type="button" data-key="4">4</button>
+        <button class="kp-btn" type="button" data-key="5">5</button>
+        <button class="kp-btn" type="button" data-key="6">6</button>
+        <button class="kp-btn" type="button" data-key="7">7</button>
+        <button class="kp-btn" type="button" data-key="8">8</button>
+        <button class="kp-btn" type="button" data-key="9">9</button>
+        <button class="kp-btn action" type="button" data-key="back">지움</button>
+        <button class="kp-btn" type="button" data-key="0">0</button>
+        <button class="kp-btn action submit" type="button" data-key="enter">입력</button>
+      </div>
+      <button id="btn-keypad-close" class="btn-secondary" type="button">닫기 [Esc]</button>
+    </div>
+  </div>
+
+  <!-- 5층 관리실 안전 쉼터 1택 모달 -->
+  <div class="overlay" id="ov-safe" hidden>
+    <div class="panel">
+      <h2>5층 관리실 — 안전 쉼터</h2>
+      <p>따뜻한 백열등이 켜진 관리실입니다. 이곳엔 아무것도 들어오지 못합니다. 내려가기 전 한 가지를 고르세요.</p>
+      <div class="reward-list" id="safe-choice-list"></div>
+      <button id="btn-safe-close" class="btn-secondary" type="button">나중에 고르기 [Esc]</button>
+    </div>
+  </div>
+
+  <!-- 층 클리어 로그라이크 3택 1 보상 모달 -->
+  <div class="overlay" id="ov-reward" hidden>
+    <div class="panel">
+      <h2 id="reward-title">층 돌파</h2>
+      <p id="reward-sub">다음 층으로 내려가기 전, 생존 보상 1개를 고르세요.</p>
+      <div class="reward-list" id="reward-list"></div>
+      <p class="muted" id="reward-picked" style="min-height:18px;"></p>
+    </div>
+  </div>
+
+  <!-- 사망 오버레이 -->
+  <div class="overlay" id="ov-death" hidden>
+    <div class="panel">
+      <h2 id="death-title" style="color:#ff7a7a;">붙잡혔습니다</h2>
+      <p id="death-hint"></p>
+      <p class="muted" id="death-meta">겪은 존재의 규칙과 주운 기억 쪽지는 수첩에 남습니다.</p>
+      <button id="btn-retry" class="btn-primary" type="button">10층에서 다시 시작</button>
+    </div>
+  </div>
+
+  <!-- 1층 엔딩 오버레이 (노멀 / 진엔딩) -->
+  <div class="overlay" id="ov-clear" hidden>
+    <div class="panel">
+      <span class="ending-badge" id="clear-badge">NORMAL ENDING</span>
+      <h2 id="clear-title">1층 현관 돌파</h2>
+      <p class="muted" id="clear-subtitle"></p>
+      <div id="clear-body"></div>
+      <p class="muted" id="clear-meta"></p>
+      <button id="btn-clear-replay" class="btn-primary" type="button">10층에서 다시 시작하기</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { mountHorrorGame } from '/src/games/horror/engine.js';
+
+    mountHorrorGame({
+      glCanvas: document.getElementById('gl'),
+      vhsCanvas: document.getElementById('vhs'),
+      hudRec: document.getElementById('hud-rec'),
+      hudZone: document.getElementById('hud-zone'),
+      hudObjs: document.getElementById('hud-objs'),
+      hudPassives: document.getElementById('hud-passives'),
+      hudPrompt: document.getElementById('hud-prompt'),
+      hudBanner: document.getElementById('hud-banner'),
+      hudStatus: document.getElementById('hud-status'),
+      hudStaminaFill: document.getElementById('hud-stamina'),
+      hudSoundBtn: document.getElementById('btn-sound'),
+      hudNoteBtn: document.getElementById('btn-notebook'),
+      slotEls: [
+        document.getElementById('slot-1'),
+        document.getElementById('slot-2'),
+        document.getElementById('slot-3'),
+      ],
+      reticle: document.getElementById('reticle'),
+      overlayTitle: document.getElementById('ov-title'),
+      overlayTransition: document.getElementById('ov-transition'),
+      overlayNote: document.getElementById('ov-note'),
+      overlayNotebook: document.getElementById('ov-notebook'),
+      overlayKeypad: document.getElementById('ov-keypad'),
+      overlaySafe: document.getElementById('ov-safe'),
+      overlayReward: document.getElementById('ov-reward'),
+      overlayDeath: document.getElementById('ov-death'),
+      overlayClear: document.getElementById('ov-clear'),
+      transPlayEl: document.getElementById('trans-play'),
+      transFloorEl: document.getElementById('trans-floor'),
+      transSubEl: document.getElementById('trans-sub'),
+      startBtn: document.getElementById('btn-start'),
+      retryBtn: document.getElementById('btn-retry'),
+      clearReplayBtn: document.getElementById('btn-clear-replay'),
+      noteCloseBtn: document.getElementById('btn-note-close'),
+      notebookCloseBtn: document.getElementById('btn-notebook-close'),
+      keypadCloseBtn: document.getElementById('btn-keypad-close'),
+      safeCloseBtn: document.getElementById('btn-safe-close'),
+      noteTitleEl: document.getElementById('note-title'),
+      noteBodyEl: document.getElementById('note-body'),
+      notebookBodyEl: document.getElementById('notebook-body'),
+      keypadHintEl: document.getElementById('keypad-hint'),
+      keypadDisplayEl: document.getElementById('keypad-display'),
+      keypadMsgEl: document.getElementById('keypad-msg'),
+      keypadGridEl: document.getElementById('keypad-grid'),
+      safeChoiceListEl: document.getElementById('safe-choice-list'),
+      rewardTitleEl: document.getElementById('reward-title'),
+      rewardSubEl: document.getElementById('reward-sub'),
+      rewardListEl: document.getElementById('reward-list'),
+      rewardPickedEl: document.getElementById('reward-picked'),
+      deathTitleEl: document.getElementById('death-title'),
+      deathHintEl: document.getElementById('death-hint'),
+      deathMetaEl: document.getElementById('death-meta'),
+      clearBadgeEl: document.getElementById('clear-badge'),
+      clearTitleEl: document.getElementById('clear-title'),
+      clearSubtitleEl: document.getElementById('clear-subtitle'),
+      clearBodyEl: document.getElementById('clear-body'),
+      clearMetaEl: document.getElementById('clear-meta'),
+    });
+  </script>
+</body>
+</html>

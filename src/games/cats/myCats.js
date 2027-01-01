@@ -7,7 +7,8 @@ import { hud } from '../../ui/hud.js';
 import { esc } from '../../ui/state.js';
 import { CAT_NAME, CAT_IDS, DUTIES, HOME_CAT_HEART, PER_HEART, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
 import { HOME_OPEN } from '../home/rules.js';
-import { COATS, makeCat, setCatWear } from './models.js';
+import { COATS } from './models.js';
+import { makeNewCat } from './newCat.js';
 import { createHomeCut } from './homeCut.js';
 import { followChoice, setFollowing } from './plazaCats.js';
 import { cheerCat, does, placeOf, setDoes } from './follow.js';
@@ -118,7 +119,7 @@ function catPic(id, outfit) {
     const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20); cam.position.set(0.35, 0.7, 2.0); cam.lookAt(0, 0.36, 0);
     snap = { renderer, scene, cam };
   }
-  const m = makeCat(id); setCatWear(m, outfit); m.rotation.y = 0.25; m.userData.anim(0.4, 'sit');
+  const m = makeNewCat(id); m.userData.wear(outfit); m.rotation.y = 0.25; m.userData.anim(0.4, 'sit');
   snap.scene.add(m); snap.renderer.setClearColor(0, 0); snap.renderer.render(snap.scene, snap.cam); snap.scene.remove(m);
   pics[key] = snap.renderer.domElement.toDataURL();
   return pics[key];

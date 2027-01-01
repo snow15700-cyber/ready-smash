@@ -17,6 +17,7 @@
 |---|---|
 | **게임 만들기 대원칙**(기획·디자인 전에 읽기) | `docs/dev/principles.md` · 재미 장치 20가지(참고) `game-mechanics.md` |
 | 경기 규칙·조작·판정·찬스볼·동기화·WebRTC/TURN | `docs/dev/gameplay.md` · 🌀 조작·공 종류(스핀·톡·팡!·블록) `gameplay-spin.md` |
+| 🏓 충전 서브(꾹 눌러 높이 띄우기·줌 연출) | `docs/dev/serve.md` |
 | 🍞 김제빵을 이겨라(수업 4 + 10단계 챌린지, 9·10단계는 비밀) | `docs/dev/kimch.md` |
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
@@ -27,13 +28,15 @@
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
 | 🗺️ 지도(M, 조감도에서 골라 걸어가기). 건물 모양·자리를 바꾸면 그림 다시 찍기 = `scripts/map-pics.cjs` | `docs/dev/map.md` |
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
+| 📦 '쉿, 낚시 금지'(회 배달 잠입, 스토리 10편) | `docs/dev/stealth-fishing.md` · 그림 프롬프트 `stealth-prompts.md` · 👮 광장 경비원 3명·차 한마디 `guards.md` |
 | 🐋 다 같이 대어잡이(2~3인 협동 리듬 낚시) | `docs/dev/bigfish.md` |
 | ⚽ 몸 축구(로켓 리그식, 1대1~4대4) | `docs/dev/soccer.md` |
 | 🚗 '강화하시고, 출발!' 자동차 강화(13강·피파온라인 확률, 옛 검 강화를 바꾼 것) | `docs/dev/carup.md` · 그림 프롬프트 `carup-prompts.md` · 옛 검 강화 기획·코드 설명 `docs/dev/sword.md` |
 | 🎼 심해 합주(가제, 셋이 드럼·베이스·멜로디로 노래 한 곡 완성하는 리듬게임, 12/23 기획 — 대어잡이와 따로 추천 · 1단계 노래 시안 `/song-mock.html` A 오케스트라 록·B 네온 신스 test, 사용자가 들어 보기 전) | `docs/dev/bigfish-song.md` |
 | 📖 '집중하시고, 스터디!' 독서실(본관 위층, 열품타식 같이 공부하기 + 나중에 키우기 — 12/28 기획) | `docs/dev/study.md`(코드 `src/games/study/`, 시안 `/study-mock.html`) · 그림 프롬프트 `study-prompts.md` |
-| 고양이 친구 | `docs/dev/cats.md` |
+| 고양이 친구 | `docs/dev/cats.md` · 그림 프롬프트 `cats-prompts.md` |
 | 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
+| 👩‍🍳 일하는 사장님들(김제빵·횟집·푸드트럭) | `docs/dev/shopkeepers.md` · 그림 프롬프트 `shopkeepers-prompts.md` |
 | 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 광장 시계탑 뒤, 코드 `src/games/museum/`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
@@ -42,6 +45,8 @@
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | 🪩 얼음 클럽(마을 가운데 호수에 노래·춤추며 돌아다니는 펭귄, 시안 `/village-mock.html?v=rink`) | `docs/dev/iceclub.md` · 그림 프롬프트 `home-prompts.md` |
 | 🎬 이동·기능 연출(가구점·집 문 열고 들어가기, 계단, 출근길, 집 사기 — 5단계 순서 확정) | `docs/dev/cutscene.md` |
+| 🦴 몸 움직임(허리 휘기·스윙·시선, 나중에 인사·악수·배구, 코드 `src/motion/`, 시안 `/motion-mock.html`) | `docs/dev/motion.md` |
+| 🤝 경기 시작 인사·악수, 🎬 경기 끝 명장면(다시 보기) — 12/31 기획 | `docs/dev/match-show.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
 | ❄️ 광장 눈싸움·경기 중 탁구대 보호막 (마을 눈싸움·기차 끊기 = `village.md` 28장) | `docs/dev/snowball.md` |
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
@@ -66,7 +71,7 @@
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
 **지금 상태** (작업을 시작할 때 `docs/dev/status.md`에서 **그 주제 칸만** 읽는다 — `grep -n "^## "`로 찾기)
-- 12/30에 `test`를 통째로 `main`에 올림(사용자 요청). 그 뒤 무엇이 어디까지 갔는지는 `status.md`와 git으로 확인.
+- 12/31에 `test`를 통째로 `main`에 올림(사용자 요청). 그 뒤 무엇이 어디까지 갔는지는 `status.md`와 git으로 확인.
 - 서버 SQL의 **실행 안 한 번호·다음 번호는 `sql-to-run.md` 맨 위 한 곳에만** 적는다(여기나 다른 문서에 번호를 또 적지 않기).
 
 ## 어디서나 지킬 규칙
@@ -88,7 +93,7 @@
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). 사용자는 **자기 PC로 받아서**(GitHub Desktop → `게임 켜기.bat`, `docs/dev/local.md`) 테스트.
 - **`main`에는 사용자가 그 대화에서 직접 요청할 때만 Claude가 올린다**(12/23 사용자 확정). 요청이 없으면 `test`까지만. 문서에 적힌 'main에 올림(사용자 요청)'은 지난 기록일 뿐 허락이 아님.
 - 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
-- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`는 Vercel에 올리지 않음**(사용자 확정, `vercel.json`의 `test: false` — 사용자가 웹 링크로 보고 싶다고 할 때만 `true`).
+- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). `test`도 웹 링크로 올라감(12/31 사용자 요청으로 켬, `vercel.json`의 `test: true` — `https://ready-smash-git-test-jh-e376.vercel.app`).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령

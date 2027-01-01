@@ -12,7 +12,11 @@
 4. 급한 고침(실서비스 고장)이 아니면 test에 올린 날 바로 main에 합치지 않고, 미리보기에서 사용자가 한 번 해 본 뒤 합친다.
 
 ## 백업
-- **Supabase 대시보드 → Database → Backups**에 최근 날짜 백업이 있는지 SQL 실행 전에 본다. 무료 요금제는 내려받기가 안 될 수 있어서 '있는지'만 확인(공식 문서는 무료도 매일 백업한다고 하나, 커뮤니티에서는 무료는 내려받기 불가라는 말이 있음 — 대시보드에서 직접 확인).
+- **내 PC로 받기 = `DB 백업.bat`**(12/31 사용자 요청, 안은 `scripts/db-backup.mjs`): 무료 요금제는 자동 백업이 없어서 직접 받는다. 언제 = 공개 직전 · 일주일에 한 번 · 데이터를 바꾸는 SQL 전.
+  - 처음 한 번: PostgreSQL 설치(`docs/local/postgres-install.txt`, Command Line Tools만) → Supabase [Connect]의 **Session pooler** 주소 붙여 넣기 → DB 비밀번호. 다음부터는 비밀번호만.
+  - 저장 = `C:\Users\이름\ready-smash-backup\smash-날짜.dump`(저장소 밖). 주소는 그 폴더 `address.txt`에 비밀번호 빼고, 비밀번호는 아무 데도 안 적음.
+  - 담기는 것 = `public`(탁구 + 이 DB를 같이 쓰는 다른 게임 표) + `pingpong_bak`. **안 담김** = Supabase 로그인(`auth`)·파일 보관함(`storage`)·예약 작업(pg_cron). 받은 뒤 파일을 끝까지 풀어 보고 표·계정 수를 보여 줌.
+  - 되살리기(Claude와 같이, **본 DB에 바로 하지 않기**): 새 프로젝트나 로컬에 `extensions` 스키마·pgcrypto를 만들고 `pg_restore --exit-on-error` → `grant usage on schema public, extensions to anon` → 필요한 표만 골라 본 DB로. 12/31 로컬 가짜 DB로 시험: 표 84개 내용이 원본과 같고 로그인됨. **진짜 서버 백업으로는 아직 안 해 봄.**
 - **데이터를 바꾸는 SQL(update·delete)** 을 돌리기 전에는 같은 DB 안에 사본을 떠 둔다. 따로 만든 `pingpong_bak` 스키마에 넣어 브라우저(anon)가 못 읽게:
   ```sql
   create schema if not exists pingpong_bak;

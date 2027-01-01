@@ -71,7 +71,7 @@ export function makeHands(char) {
     get own() { return own; }, // 감정표현: 팔 있는 옷이면 손 없이 몸 동작 + 옷 반응(emotes.md)
     // 반대 손을 물건 그룹에 붙이기 (물건이 입으로 가면 손도 같이)
     holdIn(group, x, y, z) { group.add(off); off.position.set(x, y, z); api.holding = group; },
-    release() { if (api.holding) { char.body.add(off); api.holding = null; } off.position.copy(api.rest); },
+    release() { if (api.holding) { (char.chest || char.body).add(off); api.holding = null; } off.position.copy(api.rest); },
     // 빈손: 숨쉬듯 살랑 + 걸을 때 앞뒤로 (walk 0~1, phase = 걸음 박자)
     sway(t, walk = 0, phase = 0) {
       if (api.holding || api.busy) return;

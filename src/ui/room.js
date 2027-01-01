@@ -192,6 +192,9 @@ function onRoomMsg(m) {
     case 'say': // 💬 경기 중 빠른 채팅 (점수 사이, ui/matchChat.js) — 판정과 따로
       onMatchSay(m);
       break;
+    case 'fskip': // 🎬 경기 끝 연출 건너뛰기 (선수 모두가 누르면, ui/finale.js)
+      game?.fin?.skip(m.from, m.p);
+      break;
     case 'vpose': { // 🙋 이긴 사람이 고른 승리 포즈 (보낸 사람의 자리로 — 그 사람 4칸에 있는 것만, victory.js)
       const p = game && room.players?.find((x) => x.id === m.from);
       if (p && typeof m.id === 'string') game.onPose(p.side, p.slot || 0, m.id);
@@ -201,7 +204,8 @@ function onRoomMsg(m) {
       if (!room.host || !match || !room.players) break;
       const p = room.players.find((x) => x.id === m.from);
       if (!p) break;
-      if (m.kind === 'toss') match.toss(p.side, m.t, m.x, p.slot || 0);
+      if (m.kind === 'toss') match.toss(p.side, m.t, m.x, p.slot || 0, false, m.c);
+      else if (m.kind === 'charge') match.charge(p.side, m.t, m.on, p.slot || 0); // 🏓 서브 모으기 시작·그만둠 (연출)
       else if (m.kind === 'late') match.reportLate(p.side, p.slot || 0, m.idx, performance.now() / 1000); // 공 소식을 늦게 받았어요 (네트워크 렛)
       else if (m.kind === 'swing') {
         const sp = typeof m.spin === 'number' && Number.isFinite(m.spin) ? Math.max(-1, Math.min(1, m.spin)) : 0;
@@ -262,9 +266,11 @@ function startOnline(mode, players) {
   room.link.send({ k: 'go', mode, players, mid });
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code,
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, humans: humans(players).map((p) => p.id), myId,
     send: {
-      toss: (side, t, x, slot) => match.toss(side, t, x, slot),
+      skip: (p) => room && room.link.send({ k: 'fskip', from: myId, p }),
+      toss: (side, t, x, slot, charge) => match.toss(side, t, x, slot, false, charge),
+      charge: (side, t, on, slot) => match.charge(side, t, on, slot),
       swing: (side, t, dir, up, slot, spin, power) => match.swing(side, t, dir, up, slot, null, spin, power),
       pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },
@@ -279,6 +285,7 @@ function startOnline(mode, players) {
       return p && p.id !== myId ? room?.lag[p.id] || 0 : 0;
     },
     emit: (ev) => {
+      if (ev.type === 'gameOver' && game) ev.best = game.rec.pickBest(mode === '2v2'); // 🎬 오늘의 명장면은 방장이 골라 모두 같게
       if (game) game.onEvent(ev);
       if (room) room.link.send({ k: 'ev', ev, th: performance.now() / 1000 }); // th = 보낸 시각 (관전 시계 맞추기, plazaBubble.js)
       if (room && ev.type === 'point') { room.score = ev.score; announceRoom(); } // 로비 방 목록의 점수
@@ -293,9 +300,11 @@ function startGuestGame(mode, players, mine, mid) {
   beginRoomGame(players, mode, mine, mid);
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false,
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false, humans: humans(players).map((p) => p.id), myId,
     send: {
-      toss: (s, t, x) => room && room.link.send({ k: 'in', kind: 'toss', t, x, from: myId }),
+      skip: (p) => room && room.link.send({ k: 'fskip', from: myId, p }),
+      toss: (s, t, x, slot, c) => room && room.link.send({ k: 'in', kind: 'toss', t, x, c, from: myId }), // c = 서브를 모은 만큼 0~1
+      charge: (s, t, on) => room && room.link.send({ k: 'in', kind: 'charge', t, on, from: myId }),
       swing: (s, t, dir, up, slot, spin, power) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, spin, from: myId, pw: power }), // pw = 세기 0 톡 · 1 팡!
       late: (idx) => room && room.link.send({ k: 'in', kind: 'late', idx, from: myId }),
       pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)

@@ -105,7 +105,7 @@
     /* ---------------- 도전장 보내기 ---------------- */
     // code = 서버에 맡긴 유령 차 번호 (이름은 서버가 알려 줌). 못 맡겼으면 초와 이름만 → 숫자로만 겨룸
     function challengeLink(R, code) {
-        var q = '?c=' + R.course + '&t=' + fmt(R.secs) + (code ? '&g=' + code : '&by=' + encodeURIComponent(nickText().slice(0, 12)));
+        var q = '?c=' + R.course + '&t=' + fmt(R.secs) + (code ? '&g=' + code : '&by=' + encodeURIComponent(nickText().slice(0, 12))) + (Friends.code ? '&f=' + Friends.code : '');
         return gameUrl() + q;
     }
     // 유령 차 맡기기: 판마다 한 번. 보내기 창을 열 때 미리 불러서(10c-result.js) 누르면 바로 공유창이 뜨게
@@ -148,19 +148,20 @@
         // 1.5초 안에 못 맡기면 초만 담아서 보냄 (오래 기다리면 공유창이 막힘)
         Promise.race([saveGhost(R), new Promise(function (f) { setTimeout(f, 1500, null); })]).then(function (code) { open(text, challengeLink(R, code)); });
     }
-    function open(text, url) {
+    window.gameUrl = gameUrl; window.shareLink = open;   // 친구 초대 (02b-friends.js)
+    function open(text, url, done) {
         if (navigator.share) {
-            navigator.share({ title: '09시까지 출근하세요', text: text, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(text + '\n' + url); });
-        } else copy(text + '\n' + url);
+            navigator.share({ title: '09시까지 출근하세요', text: text, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(text + '\n' + url, done); });
+        } else copy(text + '\n' + url, done);
     }
-    function copy(s) {
-        function ok() { showToast('도전장을 복사했어요. 카톡에 붙여 넣으세요'); }
+    function copy(s, done) {
+        function ok() { showToast((done || '도전장을') + ' 복사했어요. 카톡에 붙여 넣으세요'); }
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(ok, fallback); else fallback();
         function fallback() {
             var ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
             var y = false; try { y = document.execCommand('copy'); } catch (e) {} ta.remove();
             if (y) { ok(); return; }
-            ta.style.cssText = ''; ta.readOnly = true; holdBox('도전장 보내기', '글을 길게 눌러 복사한 다음 카톡에 붙여 넣으세요.', ta);
+            ta.style.cssText = ''; ta.readOnly = true; holdBox(done ? '초대 링크' : '도전장 보내기', '글을 길게 눌러 복사한 다음 카톡에 붙여 넣으세요.', ta);
         }
     }
 
@@ -192,6 +193,18 @@
     }).catch(function () {});
     window.dropChallenge = function () { challenge = null; setChallenge(null); updateLobbyUI(); };
 
+    /* ---------------- 바로 연 창: 3판째부터 한 판 걸러 [주차타워 구경 가기] (launch.md), 나머지 판은 가입 권하기. 한 번 누르면 더 안 권함. 도전 결과가 있으면 그것만 보임(result.css) ---------------- */
+    function plazaOffer() {
+        var el = document.getElementById('plazaOffer'), n = 0; if (!el || Smash.inPlaza) return;
+        try { n = Number(localStorage.getItem('cm-runs')) || 0; if (n >= 0) localStorage.setItem('cm-runs', ++n); } catch (e) {}
+        el.classList.toggle('hidden', n < 3 || n % 2 === 0);
+    }
+    window.goPlaza = function () {
+        try { localStorage.setItem('cm-runs', -1); } catch (e) {}
+        var a = new URLSearchParams(location.search).get('acct');
+        location.href = '/?start=plaza&cm_go=1' + (a ? '&acct=' + encodeURIComponent(a) : '');
+    };
+
     /* ---------------- 결과 화면이 뜰 때 ---------------- */
     window.onResultShown = function () {
         var R = window.lastResult, ch = getChallenge(), box = document.getElementById('challengeResult'), btn = document.getElementById('challengeBtnText');
@@ -205,6 +218,7 @@
                 if (btn) btn.textContent = '답장 보내기';
             } else { box.className = 'hidden'; box.innerHTML = ''; if (btn) btn.textContent = '도전장 보내기'; }
         }
+        plazaOffer();
         Result.layout();
         setTimeout(prepareCard, 3200);   // 문자가 다 올라온 뒤 미리 만들어 둠
     };

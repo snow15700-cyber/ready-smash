@@ -599,7 +599,8 @@ export const JUNK_LIST = [
 // 고양이 모형(src/games/cats/models.js)이 같은 그림체로 쓰는 도구
 export const KIT = { toon, basic, finish, sph, mesh, noOl, makeMouth, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, onBack, surf, topY, SH, finGeo, stick, pair, addAura };
 import { buildXmasFishModels, buildXmasJunkModels } from './xmasModels.js';
-Object.assign(FISH_MODELS, buildXmasFishModels(KIT));
+import { buildStealthFishModels } from '../stealth/fishModels.js'; // 📦 쉿, 낚시 금지 10종
+Object.assign(FISH_MODELS, buildXmasFishModels(KIT), buildStealthFishModels(KIT));
 Object.assign(JUNK_MODELS, buildXmasJunkModels(KIT));
 export function makeModel(id) {
   return (FISH_MODELS[id] || JUNK_MODELS[id])();

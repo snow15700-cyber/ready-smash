@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 180: 🚗 09시 순위 하나로 · 이번 주 순위 · 차 정가 (docs/dev/commute/endless.md 3-6, 사용자 확정 12/29)
--- ⚠️ 현행 아님(P-06): pingpong_commute_finish → 181번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_commute_finish → 181번 / pingpong_my_ranks → 187번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 172·174·177·178 뒤에 실행.
 --
 --  · 순위 하나: 길마다 한 사람 한 줄, 가장 멀리 간 초. 60초를 넘겼든 못 넘겼든 같은 표에 섞여 보임

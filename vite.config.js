@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import museum from './scripts/museum-count.cjs'; // 🏛️ 역사관 6번 방 종이 더미 숫자
 
@@ -16,6 +18,33 @@ const until09Dev = {
       if (path === '/until09/') req.url = '/until09/index.html' + (qs ? '?' + qs : '');
       next();
     });
+  },
+};
+
+// 배포할 때만: 09시 첫 화면의 js 40여 개·css 7개를 파일 하나씩으로 묶음 → 한 번 열 때 서버 요청이 60번쯤 → 10번쯤 (commute/launch.md, Vercel 무료 = 한 달 100만 번)
+//  · js는 이어 붙이지 않고 '글'로 담아 원래 순서대로 <script>를 하나씩 만들어 실행 → 파일이 따로일 때와 똑같이 돎(전역 변수·오류가 난 파일만 멈춤·오류에 원래 파일 이름)
+//  · 묶음 이름에 내용 번호가 붙어서 오래 저장해도 됨(vercel.json) · 원래 파일도 dist에 그대로 남음
+const until09Pack = {
+  name: 'until09-pack',
+  apply: 'build',
+  configResolved(c) { until09Pack.out = resolve(c.root, c.build.outDir, 'until09') + '/'; },
+  closeBundle() {
+    const dir = until09Pack.out;
+    if (!existsSync(dir + 'index.html')) return;
+    let html = readFileSync(dir + 'index.html', 'utf8').replace(/\r\n/g, '\n'); // 윈도우에서 받으면 줄 끝이 CRLF라 아래 찾기가 안 맞음
+    const put = (name, ext, text) => { const f = `${ext}/${name}-${createHash('sha256').update(text).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(dir + f, text); return f; };
+    const pack = (re, make) => { // 이어진 줄들을 첫 줄 자리의 하나로
+      const files = [...html.matchAll(re)].map((m) => m[1]);
+      if (files.length < 2) throw new Error('09시 묶기: index.html 모양이 바뀌었어요 ' + re);
+      const tag = make(files); let first = true;
+      html = html.replace(re, () => (first ? ((first = false), tag) : ''));
+    };
+    pack(/<script src="(js\/[\w-]+\.js)"><\/script>\n/g, (files) => {
+      const src = files.map((f) => JSON.stringify(readFileSync(dir + f, 'utf8') + `\n//# sourceURL=${f}`));
+      return `<script src="${put('all', 'js', `[\n${src.join(',\n')}\n].forEach(function (t) { var s = document.createElement('script'); s.text = t; document.body.appendChild(s); });\n`)}"></script>\n`;
+    });
+    pack(/ *<link rel="stylesheet" href="(css\/[\w-]+\.css)">\n/g, (files) => `    <link rel="stylesheet" href="${put('all', 'css', files.map((f) => readFileSync(dir + f, 'utf8')).join('\n'))}">\n`);
+    writeFileSync(dir + 'index.html', html);
   },
 };
 
@@ -61,22 +90,30 @@ const devMockInputs = {
   fishShopMock: page('fish-shop-mock.html'), // 🍣 횟집 판매창 재디자인 0단계 시안 (docs/dev/fishing/market.md 7-1)
   fishItems: page('fish-items.html'), // 🎣 낚싯대·찌 아이템 0단계 시안 (docs/dev/fishing/items.md)
   turnMock: page('turn-mock.html'), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
+  motionMock: page('motion-mock.html'), // 🦴 몸 움직임(허리) 1단계 시안 (docs/dev/motion.md)
+  catLoadMock: page('cat-load-mock.html'), // 🐱 고양이 120마리 부하 시험 (docs/dev/cats.md)
+  catMock: page('cat-mock.html'), // 🐱 새 고양이 시안: 지금 ↔ 새 몸 (docs/dev/cats.md)
   glbMock: page('glb-mock.html'), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
   songMock: page('song-mock.html'), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
+  splashMock: page('splash-mock.html'), // 🌊 낚시 물보라 예전 vs 지금 게임 (docs/dev/fishing/catch.md 4-7)
+  bounceMock: page('bounce-mock.html'), // 🏓 탁구 바운드·기본 스매시 예전 vs 지금 게임 (docs/dev/smash.md 6장)
+  smashMock: page('smash-mock.html'), // 🎬 전설 스매시 컷신 모아 보기 (docs/dev/smash.md 4장)
   swordMock: page('sword-mock.html'), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)
   carupMock: page('carup-mock.html'), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
   carfxMock: page('carfx-mock.html'), // ❄️ 달릴 때 효과 지금 vs 바꾼 것 (docs/dev/carup.md 3-3)
   carupForgeMock: page('carup-forge-mock.html'), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
   mapMock: page('map-mock.html'), // 🗺️ 지도 조감도 시안 (docs/dev/map.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
+  shopkeepersMock: page('shopkeepers-mock.html'), // 👩‍🍳 일하는 사장님들 1단계 시안 (docs/dev/shopkeepers.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
   emotesNewMock: page('emotes-new-mock.html'), // 🏆 신규 전설·신화 감정표현 시안 (docs/dev/emotes-new-spec.md)
+  horrorMock: page('horror-mock.html'), // 🕯️ 심야 아파트 공포 로그라이크 1단계 시안 (docs/dev/horror.md)
 };
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) },
-  plugins: [until09Dev],
+  plugins: [until09Dev, until09Pack],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],

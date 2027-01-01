@@ -11,10 +11,15 @@ import { SEASON_XMAS } from '../../xmas/flag.js';
 import { xmasLeftText } from '../../xmas/ending.js';
 import { BIG_FISH, bfTierOfCm } from '../bigfish/fish.js';
 import { makeBigFish } from '../bigfish/models.js';
+import { STEALTH } from '../stealth/flag.js';
+import { fishKinds, prog, sync as stealthSync } from '../stealth/progress.js';
+import { FISH as SNEAK } from '../stealth/rules.js';
 
 // 🐋 대어잡이 물고기 3종 (막 1~3). 도감 칸 모양만 — 잡은 기록은 서버(110)가 막마다 { n, best }
 const BIG = BIG_FISH.map((b, i) => ({ ...b, kind: 'big', act: i + 1 }));
 const BIG_IDS = new Set(BIG.map((b) => b.id));
+// 📦 쉿, 낚시 금지 10종 (stealth-fishing.md 4장): 수는 그 놀이의 서버 기록(191), 손님은 그 기기. 놀이가 켜진 곳에서만 보임
+const SNEAKS = STEALTH ? Object.entries(SNEAK).map(([id, f]) => ({ id, name: f.name, grade: ['common', 'rare', 'legend'][f.big || 0] })) : [];
 let bigDex = {}; // 막 → { n, best }
 
 const KEY = 'fishing-dex', PKEY = 'fishing-sim-paddles';
@@ -222,22 +227,29 @@ function bigCard(b, anim, idx) {
   d.insertAdjacentHTML('beforeend', `<span class="gr" style="--g:#5ad1ff;background:var(--g)">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="rev">${got ? `${b.grade} · 대어잡이 ${b.act}막` : `협동 ${b.act}막`}</div><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
   return d;
 }
+function sneakCard(s, anim, idx) {
+  const n = prog().fish[s.id] || 0, show = n > 0 || PEEK, d = document.createElement('div'); d.className = `card ${s.grade}${show ? '' : ' no'}${anim ? ' stagger-in' : ''}`;
+  if (anim) d.style.setProperty('--i', Math.min(idx, 11));
+  d.appendChild(modelImage(s.id, !show).cloneNode());
+  d.insertAdjacentHTML('beforeend', `<span class="gr" style="--g:${GRADE[s.grade].color};background:var(--g)">${GRADE[s.grade].label}</span><div class="n">${show ? s.name : '???'}</div><div class="s">${n ? `${n}마리 배달` : '광장 호수에서 몰래'}</div>`);
+  return d;
+}
 // 👨‍💻 개발자 물고기는 연말이 끝나도 낚임(SQL 117) → 기본 줄에, 🎄 표시 없이
 const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev';
 const sep = (g, text, cls = '') => g.insertAdjacentHTML('beforeend', `<div class="sep ${cls}">${text}</div>`);
 // 📚 도감 책장(🏠 내 집 6-2): 물고기 탭 '잡은 것 / 전체' — 도감 창 위 숫자와 같게. srv = 서버 도감을 받았나
 export function dexProgress() {
   const list = SPECIES.filter((s) => !xmasOnly(s) || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
-  return { got: list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + BIG.filter((b) => bigDex[b.act]?.n).length, total: list.length + BIG.length, ok: srv === 'ok' || !online };
+  return { got: list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + BIG.filter((b) => bigDex[b.act]?.n).length + (SNEAKS.length && fishKinds()), total: list.length + BIG.length + SNEAKS.length, ok: srv === 'ok' || !online };
 }
 function render() {
   const raw = tab === 'fish' ? SPECIES : JUNK;
   const list = raw.filter((s) => !xmasOnly(s) || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
   const xmas = list.filter(xmasOnly), base = list.filter((s) => !xmasOnly(s));
-  const big = tab === 'fish' ? BIG : [];
+  const big = tab === 'fish' ? BIG : [], sneak = tab === 'fish' ? SNEAKS : [];
   const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
-  const got = list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + big.filter((b) => bigDex[b.act]?.n).length;
-  el.querySelector('small').textContent = `${got} / ${list.length + big.length}${note}`;
+  const got = list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + big.filter((b) => bigDex[b.act]?.n).length + (sneak.length && fishKinds());
+  el.querySelector('small').textContent = `${got} / ${list.length + big.length + sneak.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   const g = el.querySelector('.grid'); g.innerHTML = '';
   if (online && srv === 'loading') {
@@ -260,7 +272,11 @@ function render() {
     sep(g, '🐋 대어잡이', 'bf');
     for (const b of big) g.appendChild(bigCard(b, anim, idx++));
   }
+  if (sneak.length) {
+    sep(g, '쉿, 낚시 금지', 'st');
+    for (const s of sneak) g.appendChild(sneakCard(s, anim, idx++));
+  }
 }
-export function openDex() { if (!el) build(); lastDexKey = ''; render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); }
+export function openDex() { if (!el) build(); lastDexKey = ''; render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); if (SNEAKS.length) stealthSync().then(() => { if (dexOpen()) render(); }); }
 export function closeDex() { el?.classList.remove('open'); }
 export const dexOpen = () => !!el?.classList.contains('open');

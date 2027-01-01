@@ -26,6 +26,7 @@ export const GAME_MSGS = new Set(['res', 'skip', 'tutGo', 'cineEnd', 'vote', 'de
 export function createOnline(on) {
   let seatT = null, hbT = null, askT = null, link = null, code = '', members = [], seats = {}, hostId = null, playing = false, synced = !ONLINE, lastSent = 0;
   let st = {}; // 판 도중 사람(id)마다 상태 h · e · b · w
+  let solo = false; // 🎣 혼자 출항하기 (연습): 선장 = 늘 나, 탭을 숨겨도 자리 그대로(받아 줄 선장이 없어서), 다시 타기 없음
   let lastStart = null; // 출항 소식 (다시 타는 사람에게 그대로 넘겨 줌)
   const seen = new Map(); // id → 마지막으로 소식이 온 때
   const me = { id: Math.random().toString(36).slice(2, 10), nick: '', at: 0, look: null, title: '' }; // look = 옷장 꾸미기(몸·머리·얼굴·악세사리 id), title = 칭호 글자 — 대기실·배 위 이름표에
@@ -76,6 +77,7 @@ export function createOnline(on) {
     send({ k: 'seats', seats, host: hostId, playing });
   }
   function onMembers(list) {
+    if (solo && playing) return;
     members = list.filter((m) => m.id);
     pickHost();
     if (isHost()) assignSeats();
@@ -90,7 +92,7 @@ export function createOnline(on) {
       case 'busy': on.busy('이미 출항한 배예요. 다음 판에 타요!'); leave(); return;
       case 'full': on.busy('배가 꽉 찼어요 (3명).'); leave(); return;
       case 'start': // 자리표도 같이 (대기실 자리 소식을 놓쳤어도)
-        lastStart = m; playing = true; if (m.seatMap) seats = m.seatMap; if (m.host) hostId = m.host;
+        lastStart = m; playing = true; solo = !!m.solo; if (m.seatMap) seats = m.seatMap; if (m.host) hostId = m.host;
         st = {}; for (const id of Object.keys(seats)) st[id] = 'h';
         lastTick = nowS();
         for (const x of members) seen.set(x.id, lastTick);
@@ -143,6 +145,7 @@ export function createOnline(on) {
   //  다음 막까지 클릭·스페이스가 안 먹었음. 그래서 HIDE_GRACE초 넘게 계속 숨어 있을 때만 빈칸으로
   let hideT = 0;
   function onVisible() {
+    if (solo) return;
     if (document.hidden) {
       clearTimeout(hideT);
       hideT = setTimeout(() => {
@@ -171,7 +174,7 @@ export function createOnline(on) {
     leave();
     code = normalizeCode(c); me.nick = nick || '선원'; me.at = Date.now(); me.look = extra.look || null; me.title = extra.title || '';
     if (rejoinId) me.id = rejoinId;
-    seats = {}; members = []; hostId = null; playing = false; st = {}; seen.clear();
+    seats = {}; members = []; hostId = null; playing = false; solo = false; st = {}; seen.clear();
     synced = !ONLINE || srvClockReady();
     if (!synced) syncServerClock().finally(() => { synced = true; on.lobby(state()); }); // 서버 시계를 못 재면 PC 시계로라도
     link = joinRoom(code, { ...me }, { onMsg, onMembers, onStatus: (s, text) => { if (s === 'error') on.error(text || '연결이 안 돼요'); } }, { channel: (IS_TEST ? 'pingpong-test-bigfish-' : 'pingpong-bigfish-') + code });
@@ -180,11 +183,11 @@ export function createOnline(on) {
     if (rejoinId) ask();
     on.lobby(state());
   }
-  function leave() { stopAsk(); clearInterval(seatT); clearInterval(hbT); link?.leave(); link = null; code = ''; members = []; seats = {}; hostId = null; playing = false; st = {}; }
-  // 선장: 출항 (사람 2명 이상, 사용자 확정 — 혼자는 못 탐). 3초 뒤 시작 (모두 받을 시간)
+  function leave() { stopAsk(); clearInterval(seatT); clearInterval(hbT); link?.leave(); link = null; code = ''; members = []; seats = {}; hostId = null; playing = false; solo = false; st = {}; }
+  // 선장: 출항 (사람 2명 이상 · 혼자는 extra.solo = 🎣 혼자 출항하기 (연습)일 때만). 3초 뒤 시작 (모두 받을 시간)
   function start(extra) {
     const hs = seatedHumans();
-    if (!isHost() || hs.length < 2) return false;
+    if (!isHost() || hs.length < (extra?.solo ? 1 : 2)) return false;
     const names = {}, crew = {}; for (const m of members) if (seats[m.id] != null) { names[seats[m.id]] = m.nick; crew[seats[m.id]] = { look: m.look || null, title: String(m.title || '').slice(0, 40) }; }
     const msg = { k: 'start', seats: hs, seatMap: seats, host: hostId, names, crew, at: shared(nowS() + START_LEAD), ...extra };
     send(msg); onMsg({ ...msg, src: me.id }); return true;

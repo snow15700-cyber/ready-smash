@@ -19,7 +19,7 @@ export function makeRingCars(Y) {
   // obs = 피할 것 (사람·내 차): plazaRide.js가 넣어 줌. yaw = 가는 쪽(0 = 북, 광장과 같음)
   const tick = (dt) => {
     now += dt; const night = farGate.night.value, near = (c) => api.obs.some((o) => o.move && Math.hypot(o.x - c.x, o.z - c.z) < 8); // 둘 이상이 달리면(duo) 모두 비킴(보기용 차는 저마다 다른 곳에 있어서) · 남의 차가 다가오면 그 차만 잠깐 사라짐
-    T.tick(dt, [...api.obs, ...N.block()]);
+    T.tick(dt * api.rush, [...api.obs, ...N.block()]);
     if (FAR_ON) {
       const was = N.car, left = N.tick(dt, api.obs, api.hold || api.hush || api.duo); if (left) N.car.B = left.B; else if (N.car && !was) wear(N.car);
       const c = N.car; if (c) {
@@ -32,7 +32,8 @@ export function makeRingCars(Y) {
     all = N.car?.B ? [...T.list, N.car] : [...T.list];
   };
   const api = {
-    group, get list() { return all; }, tick, push: (c, ...a) => (c === N.car ? N.push(...a) : T.push(c, ...a)), obs: [], duo: false,
+    glare(k) { for (const b of bodies) b.car.glare(k); },
+    group, get list() { return all; }, tick, push: (c, ...a) => (c === N.car ? N.push(...a) : T.push(c, ...a)), obs: [], duo: false, rush: 1, // rush = 고리를 도는 빠르기 배수 (📦 쉿, 낚시 금지 3편)
     hold: false, hush: false, // 🌉 내가(남이) 다리를 쓰려 함 → 새로 안 오감 · 다리를 건너는 장면 → 다리의 차는 사라짐
     solid: () => all.filter((c) => c.a > 0.6), gate: () => N.gate() && N.car.a > 0.3, debug: { T, N, idle },
   };

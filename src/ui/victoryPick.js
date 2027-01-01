@@ -1,7 +1,7 @@
 // 🙋 승리 포즈 고르기 (docs/dev/emotes.md 4단계, 12/14 사용자 요청 — 대어잡이 📸 기념사진 포즈 고르기와 같게)
 // 경기에서 이긴 사람 화면에만: 도열 동안 옷장에서 고른 감정표현 4칸 단추 + 남은 초. 누르면(키보드 1~4도) 그 포즈 → 모두에게 알림.
 // 시간이 다 되면 victory.js가 랜덤으로 골라 줌. 매 프레임 game.update가 syncVictoryPick(game)을 부름 (게임이 끝나면 null)
-import { PICK, myPick } from '../victory.js';
+import { myPick, pickLeft } from '../victory.js';
 import { ITEM, swatch } from '../items.js';
 import { playUI } from '../audio.js';
 import { QUIET } from '../quietTag.js';
@@ -41,7 +41,7 @@ export function syncVictoryPick(game) {
     }).join('')}</div>`;
     el.classList.remove('hidden');
   }
-  const left = Math.max(0, Math.ceil(PICK - (game.vic.t || 0)));
+  const left = Math.max(0, Math.ceil(pickLeft(game)));
   const i = el.querySelector('p i');
   if (i && i.textContent !== String(left)) i.textContent = String(left);
 }

@@ -114,7 +114,7 @@ const Result = (function () {
         const say = a => { const L = a.filter(s => !last || s !== last.said); return pick(L.length ? L : a); }, raw = say(T[pick(may)]);
         const ex = (E[h.why] || E.car).filter(s => !last || s !== last.ex), exRaw = pick(ex.length ? ex : E[h.why] || E.car);
         all[c] = { why: h.why, c: h.c, n, day: day(0), said: raw, ex: exRaw }; saveData();
-        const lr = LiveRank.text(c, R.secs), rank = lr && `이번 주 ${lr}`;
+        const lr = LiveRank.text(c, R.secs), rank = lr;
         return { name: CHAR_INFO[c].name, nags: Drive.nags(), me: [fill(exRaw, o), SCORE[c](R.secs.toFixed(1), rank)], reply: fill(raw, o), pet: petAfter(h.why === 'left') };
     }
 

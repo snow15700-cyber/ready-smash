@@ -2,7 +2,8 @@
 // 보기만 다름. '잡았다' 메시지(item·cm)만으로 각 PC가 그림 — 크기는 낚시 화면과 같은 규칙(modelScale)
 import * as THREE from 'three';
 import { makeModel } from '../games/fishing/models.js';
-import { makeSplashes, seaHeight } from '../games/fishing/world.js';
+import { seaHeight } from '../games/fishing/world.js';
+import { makeWaterSplash } from '../games/fishing/splash.js';
 import { CATCH, modelScale, scoreOfCm } from '../games/fishing/rules.js';
 import { ITEM, makePaddle } from '../items.js';
 
@@ -35,7 +36,7 @@ export function startLift(c, root, item, cm, from, now) {
   o.m.scale.setScalar(sc);
   const dx = clamp(o.half * sc * 0.55, 0.13, 0.34); // 두 손 사이 (큰 놈은 넓게)
   c.hands.holdIn(g, -dx, 0, 0); c.hands.gripPaddleIn(g, dx, 0, 0);
-  if (!fx) fx = makeSplashes(root);
+  if (!fx) fx = makeWaterSplash(root);
   const y = seaHeight(from[0], from[1], now);
   fx.burst(from[0], y, from[1], Math.round(18 + sc * 14), 0.9 + sc * 0.35);
   fxT = 3;

@@ -3,7 +3,8 @@
    - 두 코스는 모양을 같이 쓰고, 빛·젖은 길·가로수 색만 다름 (MOOD) */
 (function () {
 if (!window.HiKit) return;
-const { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3 } = HiKit;
+const { U, split, SHADE, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3 } = HiKit;
+const TOP = -400, Z0 = ROAD_Z0;                   // TOP = 75m 칸(신호등)을 세는 기준 · 물건을 놓는 자리는 Z0 ~ 50 (900m)
 const WALL = 17, WALK = 0.3, LAMP_X = 15.1;       // 건물 앞면 · 인도 높이 · 가로등 머리
 const lin = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => Math.pow(v / 255, 2.2));
 
@@ -49,10 +50,12 @@ function blocksMesh(P) {
 function blocksMat(m) {
     return new THREE.ShaderMaterial({
         fog: true, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), U),
-        vertexShader: `attribute vec4 aB; attribute vec3 aC; varying vec3 vN, vP, vC; varying vec2 vU; varying vec4 vB; uniform float uS;
+        vertexShader: `attribute vec4 aB; attribute vec3 aC; varying vec3 vN, vP, vC; varying vec2 vU; varying vec4 vB;
 #include <fog_pars_vertex>
 void main() {
-  vec3 q = position; q.z += mod(aB.w + uS - ${f(TOP)}, ${f(LEN)}) + ${f(TOP)}; vN = normal; vP = q; vC = aC; vU = uv; vB = aB;
+  vec3 q = position; q.z += aB.w + modelMatrix[3].z; vN = normal; vP = q; vU = uv; vB = aB;
+  float v = modelMatrix[3].y; vec3 h = fract(sin(vec3(1.0, 2.0, 3.0) * (aB.y * 91.7 + v * 12.9)) * 4375.85);   // 같은 토막이 다시 와도 창 모양·벽 색·불 켜진 방이 다름
+  vC = aC * (0.80 + 0.40 * h.x) * vec3(1.0 + 0.16 * (h.y - 0.5), 1.0, 1.0 - 0.16 * (h.y - 0.5)); vB.y = h.z; if (aB.x < 9.5) vB.x = mod(aB.x + v, 4.0);
   vec4 mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
@@ -148,10 +151,10 @@ function signsMesh(P, pile, dots) {
         }
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aO', new THREE.Float32BufferAttribute(o, 1)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { tMap: { value: signTexture() }, uTint: { value: new V3(1, 1, 1) } }, { uS: U.uS }),
-        vertexShader: `attribute float aO; varying vec2 vU; uniform float uS;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { tMap: { value: signTexture() }, uTint: { value: new V3(1, 1, 1) } }, {}),
+        vertexShader: `attribute float aO; varying vec2 vU;
 #include <fog_pars_vertex>
-void main() { vU = uv; vec3 q = position; q.z += mod(aO + uS - ${f(TOP)}, ${f(LEN)}) + ${f(TOP)}; vec4 mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition;
+void main() { vU = uv; vec3 q = position; q.z += aO + modelMatrix[3].z; vec4 mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`, fragmentShader: `varying vec2 vU; uniform sampler2D tMap; uniform vec3 uTint;
 #include <fog_pars_fragment>
@@ -174,7 +177,7 @@ function street(P, pile, drop, glows) {
         if (b.front) for (let k = 0; k < 3; k++) { const y = 7.2 + Math.floor(rnd() * 5) * 3.5; if (y < b.h - 4) { pile.add(new THREE.BoxGeometry(0.42, 0.62, 0.9), M4(sd * (WALL - 0.2), y, R(-b.d / 2 + 1, b.d / 2 - 1)), b.z, [0.42, 0.42, 0.40], 0); } }   // 실외기
     });
     // 가로등: 기둥 자리 그대로, 목이 굽은 등
-    for (let z = TOP; z < 50; z += 30) [-1, 1].forEach(sd => {
+    for (let z = Z0; z < 50; z += 30) [-1, 1].forEach(sd => {
         const Z = z + (sd === 1 ? 15 : 0), x = sd * 15.8;
         pile.add(new THREE.CylinderGeometry(0.20, 0.27, 0.8, 10), M4(x, WALK + 0.4, 0), Z, IRON, 0); pile.add(new THREE.CylinderGeometry(0.075, 0.12, 5.4, 8), M4(x, WALK + 3.2, 0), Z, IRON, 0);
         for (let k = 0; k < 4; k++) { const a = k / 4 * 1.57, a2 = (k + 1) / 4 * 1.57, p = t => [x - sd * (0.75 - 0.75 * Math.cos(t)), 6.05 + 0.42 * Math.sin(t)], q = p(a), w = p(a2); pile.add(new THREE.CylinderGeometry(0.06, 0.06, Math.hypot(w[0] - q[0], w[1] - q[1]) + 0.03, 6), M4((q[0] + w[0]) / 2, (q[1] + w[1]) / 2, 0, 0, 0, -Math.atan2(w[0] - q[0], w[1] - q[1])), Z, IRON, 0); }
@@ -195,8 +198,8 @@ function street(P, pile, drop, glows) {
         for (let k = 0; k < 2; k++) pile.add(new THREE.BoxGeometry(0.2, 0.06, 2.6), M4(x + sd * (0.45 - k * 0.24), WALK + 0.5, 0.8), z, WOOD, 0); [-0.2, 1.8].forEach(q => pile.add(new THREE.BoxGeometry(0.4, 0.48, 0.07), M4(x + sd * 0.33, WALK + 0.24, q), z, IRON, 0));
         for (let q = -2.4; q <= 2.4; q += 0.8) { drop(x, z + q, 0.1, 1.5, 0.30); drop(x + sd * 0.7, z + q, 0.1, 0.9, 0.25); } glows.push([x, WALK + 2.0, z, 2.6]);
     };
-    [[-1, 52], [1, 128], [-1, 205], [1, 278], [-1, 352], [1, 425]].forEach(([sd, q]) => stop(sd, TOP + q));
-    for (let i = 0; i < 40; i++) { const sd = i % 2 ? 1 : -1, z = TOP + 5 + i * 11.2; if ([52, 128, 205, 278, 352, 425].some(q => Math.abs(TOP + q - z) < 6)) continue; at(sd, z, [bench, bed, bin, bed, post][i % 5]); }
+    const STOPS = [[-1, 52], [1, 128], [1, 278], [-1, 352], [-1, 502], [1, 578], [-1, 655], [1, 728], [-1, 802], [1, 875]]; STOPS.forEach(([sd, q]) => stop(sd, Z0 + q));
+    for (let i = 0; i < 80; i++) { const sd = i % 2 ? 1 : -1, z = Z0 + 5 + i * 11.2; if (STOPS.some(([, q]) => Math.abs(Z0 + q - z) < 6)) continue; at(sd, z, [bench, bed, bin, bed, post][i % 5]); }
 }
 /* 가로수: 자리는 퇴근길 은행나무 자리. 출근길 = 화분에 심은 초록 나무, 퇴근길 = 은행나무 + 떨어진 잎 */
 function trees(P, pile, drop, gold) {
@@ -227,7 +230,7 @@ function glowMesh(list) {
     list.forEach(([x, y, z, s]) => { const k = o.length; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { pos.push(x, y, 0); co.push(a, b, s); o.push(z); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(co, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(o, 1)); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uS: U.uS, uC: { value: new THREE.Vector4() } },
-        vertexShader: `attribute vec3 aQ; attribute float aO; varying vec2 vQ; varying float vF; uniform float uS; void main() { vec3 q = position; q.z += mod(aO + uS - ${f(TOP)}, ${f(LEN)}) + ${f(TOP)}; vec4 v = viewMatrix * vec4(q, 1.0); v.xy += aQ.xy * aQ.z * 0.5; v.z += 0.4; vQ = aQ.xy; vF = 1.0 - smoothstep(60.0, 260.0, -v.z); gl_Position = projectionMatrix * v; }`,
+        vertexShader: `attribute vec3 aQ; attribute float aO; varying vec2 vQ; varying float vF; void main() { vec3 q = position; q.z += aO + modelMatrix[3].z; vec4 v = viewMatrix * vec4(q, 1.0); v.xy += aQ.xy * aQ.z * 0.5; v.z += 0.4; vQ = aQ.xy; vF = 1.0 - smoothstep(60.0, 260.0, -v.z); gl_Position = projectionMatrix * v; }`,
         fragmentShader: 'varying vec2 vQ; varying float vF; uniform vec4 uC; void main() { float r = length(vQ); float a = max(0.0, 1.0 - r); gl_FragColor = vec4(uC.rgb, uC.a * vF * (a * a * 0.55 + pow(a, 6.0))); }' }));
     m.frustumCulled = false; m.renderOrder = 6; return m;
 }
@@ -262,8 +265,9 @@ function groundMat(m, key) {
     mat.onBeforeCompile = s => {
         Object.assign(s.uniforms, U);
         s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec3 vW, vGn;\n#include <common>').replace('#include <project_vertex>', '#include <project_vertex>\nvW = position; vGn = normal;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW, vGn; uniform sampler2D uN, uSh; uniform float uS, uT, uR; uniform vec3 uCam;
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW, vGn; uniform sampler2D uN, uSh; uniform float uS, uT, uR; uniform vec3 uCam; uniform float uEdge, uMix[8];
 ${TONE}
+${SHADE(SHX, SHW, cityMix.Z0)}
 float gh(vec2 p) { p = fract(p * vec2(0.1231, 0.4562) + 0.17); p += dot(p, p + 4.532); return fract(p.x * p.y * 7.13); }
 // 비친 거리: 양옆 건물(불 켜진 창·가게) + 하늘. 그림을 찍지 않고 식으로 셈
 vec3 street(vec3 P, vec3 r, float rough) {
@@ -276,7 +280,7 @@ vec3 street(vec3 P, vec3 r, float rough) {
 vec2 p = vec2(vW.x, vW.z - uS); vec3 Vd = uCam - vW; float dist = length(Vd); Vd /= dist;
 vec2 aa = fwidth(vW.xz) + 0.0001; float px = max(aa.x, aa.y), farK = smoothstep(20.0, 110.0, dist), ax = abs(p.x), road = 12.0 - ax, wall = step(0.5, abs(vGn.x));
 vec4 nA = texture2D(uN, p / 90.0), nB = texture2D(uN, p / 22.5), nC = texture2D(uN, p / 6.25); float g1 = texture2D(uN, p / 1.5).b;
-float bake = texture2D(uSh, vec2((p.x - ${f(SHX)}) / ${f(SHW)}, (p.y - ${f(TOP)}) / ${f(LEN)})).r; bake *= mix(0.45, 1.0, smoothstep(17.2, 15.4, ax));
+float bake = shade(vW.xz); bake *= mix(0.45, 1.0, smoothstep(17.2, 15.4, ax));
 float sun = getShadowMask(); vec3 alb; float gloss = 0.0, pud = 0.0;
 float dz = mod(p.y - ${f(TOP)} - (p.x > 0.0 ? 15.0 : 0.0) + 15.0, 30.0) - 15.0, lx = ax - ${f(LAMP_X)}, pool = exp(-(lx * lx + dz * dz) / 15.0);
 if (road > 0.0 && wall < 0.5) {
@@ -342,26 +346,26 @@ function build() {
     const sw = th => (x, z, y, r, a) => { const s = MOOD[th].S, k = th === 'evening' ? 0.8 : 0.35; dots[th === 'evening' ? 1 : 0].push([x - s.x / s.y * y * k, z - s.z / s.y * y * k, r, a]); };
     const both = (...a) => { sw('morning')(...a); sw('evening')(...a); };
     const signs = signsMesh(P, common); street(P, common, both, glows);
-    const props = common.build(null), leaf = {}, blocks = blocksMesh(P), ground = new THREE.Mesh(groundGeo()), glow = glowMesh(glows), streaks = carStreaks();
+    const props = split(common.build(null), 'aE', 0, cityMix), blocks = split(blocksMesh(P), 'aB', 3, cityMix, true), ground = new THREE.Mesh(groundGeo()), glow = glowMesh(glows), glowM = glow.material, signM = signs.material, streaks = carStreaks();
     ground.receiveShadow = true; ground.renderOrder = 4; ground.frustumCulled = false;
     const kits = {};
     ['morning', 'evening'].forEach(t => {
         const m = MOOD[t], pile = Pile(), pm = propsMat({ S: m.Sv, SUNC: m.SUNC, SKYC: m.SKYC, BOUNCE: m.BOUNCE, wet: m.wet, lamp: m.lamp }); trees(P, pile, sw(t), t === 'evening');
-        const tr = pile.build(pm), sky = skyMesh(SKY[t]); root.add(tr, sky);
-        kits[t] = { tr, sky, pm, bm: blocksMat(m), gm: groundMat(m, t), shade: shadeTex(dots[t === 'evening' ? 1 : 0], SHX, SHW), env: envOf(ENV[t]) };
+        const tr = split(pile.build(pm), 'aE', 0, cityMix), sky = skyMesh(SKY[t]); root.add(tr, sky);
+        kits[t] = { tr, sky, pm, bm: blocksMat(m), gm: groundMat(m, t), shade: shadeTex(dots[t === 'evening' ? 1 : 0], SHX, SHW, cityMix.Z0), env: envOf(ENV[t]) };
     });
-    root.add(blocks, props, signs, ground, glow, streaks);
+    root.add(blocks, props, split(signs, 'aO', 0, cityMix), ground, split(glow, 'aO', 0, cityMix), streaks);
     // 새 것이 대신하는 예전 배경: 신호등(crossings)만 남기고, 횡단보도 줄무늬는 땅 셰이더가 그림
     const old = cityGroup.children.filter(o => !crossings.includes(o) && o !== ginkgoGroup); crossings.forEach(c => c.children.forEach(o => { if (o.material === zebraMat) old.push(o); }));
     return {
         root, old, mats: Object.values(kits).flatMap(k => [k.pm, k.bm, k.gm]), tick() { if (streaks.visible) streaks.userData.tick(); },
         mood(t) {
             const k = kits[t], m = MOOD[t]; Object.entries(kits).forEach(([q, v]) => { v.tr.visible = v.sky.visible = q === t; });
-            blocks.material = k.bm; props.material = k.pm; ground.material = k.gm; streaks.visible = !!m.wet; glow.material.uniforms.uC.value.set(...m.glow);
-            signs.material.uniforms.uTint.value.set(...(m.wet ? [0.80, 0.84, 0.88] : [1.0, 0.84, 0.70])); ginkgoGroup.visible = false; sunMesh.visible = false;
+            blocks.paint(k.bm); props.paint(k.pm); ground.material = k.gm; streaks.visible = !!m.wet; glowM.uniforms.uC.value.set(...m.glow);
+            signM.uniforms.uTint.value.set(...(m.wet ? [0.80, 0.84, 0.88] : [1.0, 0.84, 0.70])); ginkgoGroup.visible = false; sunMesh.visible = false;
             return { fog: m.fog, amb: m.amb, light: m.light, shade: k.shade, env: k.env };
         },
     };
 }
-HiKit.course({ themes: ['morning', 'evening'], scroll: () => cityScroll, build });
+HiKit.course({ themes: ['morning', 'evening'], mix: cityMix, build });
 })();

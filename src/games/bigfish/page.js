@@ -11,6 +11,7 @@ import { TUNE as FISH_TUNE } from '../fishing/data.js';
 import { hasVoice } from './sound.js';
 import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
+import { ANGLER } from './boss.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
 import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, bfPose, myEquip, myTitle } from '../../account.js';
@@ -97,7 +98,7 @@ function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound); initAudio(); // initAudio = 감정표현 효과음(📸)
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
-  G.net = null; G.vid = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘) — 업적 없음
+  G.net = null; G.vid = null; G.solo = false; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘) — 업적 없음
   G.humans = [ME]; G.names = ['사장님', '나', '사장님'];
   G.names = ['사장님', meName() || '나', '사장님'];
   world.dressLanes(s, [ME], (x) => x, [, myLookNow()]); world.setNames(G.names, ['🍣 횟집', myTitleNow(), '🍣 횟집']); G.start(s, from);
@@ -115,11 +116,12 @@ function showResult() {
   if (G.plaza) toPlaza({ ev: 'done' });
   const r = G.result, s = r.stats;
   const got = r.caught.map((a) => REWARDS[a]).join(' · ');
-  if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}`; }
-  else if (r.outcome === 'kept') { $('rTitle').textContent = '🎣 들고 돌아왔다'; $('rSub').textContent = `가져가는 것: ${got}`; }
+  const soloNote = G.solo ? ' · 혼자 출항은 연습이라 명예의 전당에는 안 올라가요' : '';
+  if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}${soloNote}`; }
+  else if (r.outcome === 'kept') { $('rTitle').textContent = '🎣 들고 돌아왔다'; $('rSub').textContent = `가져가는 것: ${got}${soloNote}`; }
   else {
     $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
-    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
+    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (G.solo ? (r.lost.length && account.loggedIn ? ' · 앞 막까지 번 코인은 그대로 받아요' : '') : r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}의 기록은 사라졌어요${G.net && account.loggedIn ? ' (코인은 그대로 받아요)' : ''}` : '');
   }
   showCoins();
   // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기·등급 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
@@ -150,6 +152,7 @@ function showResult() {
   const isHumanSeat = (g) => G.cur[g] !== 'b';
   const humanSeats = [0, 1, 2].filter(isHumanSeat);
   const castList = [...new Set(humanSeats.map(seatLabel))];
+  if (G.solo) castList.push(ANGLER.name);
   if (humanSeats.length < 3) castList.push('횟집 사장님');
   let captainName = G.names[ME] || '선장';
   if (G.net) {
@@ -287,8 +290,8 @@ function netSetup(m) {
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; seatCrew = m.crew || {}; curSeed = m.seed;
-  G.vid = m.vid || null;
-  if (G.plaza) toPlaza({ ev: 'voyage', code: online.code, id: online.id }); else voyage.save();
+  G.vid = m.vid || null; G.solo = !!m.solo;
+  if (G.solo) { /* 🎣 혼자 배는 다시 탈 수 없음 (받아 줄 선원이 없음) */ } else if (G.plaza) toPlaza({ ev: 'voyage', code: online.code, id: online.id }); else voyage.save();
 }
 // 🌐 다시 탐: 선장이 보내 준 판 상태로 그 막부터 (사용자 확정 12/7 '다음 막부터')
 function resumeOnline(m) {
@@ -364,10 +367,10 @@ function showCoins() {
   if (G.net && !account.loggedIn) h = '<small>손님은 코인을 못 받아요 (광장에서 로그인하면 받아요)</small>';
   else if (payRes?.status === 'ok' && payRes.pay) {
     const p = payRes.pay;
-    const why = p.kind === 'lost' ? '출항 참여' : `${p.act}막 귀항 ${p.base}` + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
+    const why = (G.solo ? '혼자 출항 · ' : '') + (p.kind === 'lost' ? (p.act > 1 ? `${p.act - 1}막까지 번 코인 ${p.base}` : '출항 참여') : `${p.act}막 귀항 ${p.base}`) + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
     h = `💰 <b>+${p.coins}코인</b> <small>(${why})</small>`
       + (payRes.new || []).map((n) => (ACH[n.id] ? `<br>🏆 업적 「${esc(ACH[n.id].name)}」 +${n.coins}코인 · 칭호 [${esc(ACH[n.id].title)}]` : '')).join(''); // 106
-  } else if (payRes?.status === 'alone') h = '<small>사람 2명 이상 탄 배만 코인이 나와요</small>';
+  } else if (payRes?.status === 'alone') h = `<small>${G.solo ? '혼자 출항 코인은 아직 준비 중이에요' : '이 배는 코인이 나오지 않았어요'}</small>`;
   else if (payRes === 'wait') h = '<small>💰 코인 확인 중…</small>';
   el.innerHTML = h; tidy(el); el.classList.toggle('hide', !h);
 }
@@ -393,7 +396,7 @@ G.onPose = (id) => {
   const vid = G.vid;
   homeP.then((r) => r.status === 'ok' && bfPose(vid, id));
 };
-// 💥 줄이 끊김 → 💰 출항 참여 코인 (105)
+// 💥 줄이 끊김 → 💰 1막은 출항 참여, 2·3막은 앞 막까지 번 코인 그대로 (105·188)
 G.onLost = (a) => {
   payRes = null;
   if (!G.net || !G.vid || !account.loggedIn) return;
@@ -401,6 +404,7 @@ G.onLost = (a) => {
   clearP.then(() => bfLost(vid, a + 1)).then(gotPay('줄 끊김'));
 };
 // ── 🐋 광장 배에서 왔을 때 (bigfish.md 8-7 ②, 사용자 확정 12/6): 주소 ?plaza=1&room=코드&host=1|0&n=선원 수&nick=이름
+//  &solo=1 = 🎣 혼자 출항하기 (연습, bigfish.md 9장): 낚시 영감 + 횟집 사장님과 바로 출항
 //  광장 배 위가 대기실 → 여기선 바로 방에 들어가 선장이 모두 모이면(또는 8초 뒤 2명 이상) 출항. 출항·귀항 장면은 광장(덮개 밖)이 보여 줌 —
 //  장면이 바뀔 때마다 광장에 알림(postMessage 'bf': scene 'out'·'home'·null) · 결과 창 '🏠 광장으로' = back
 const PLAZA = params.get('plaza') === '1' && window.parent !== window;
@@ -413,7 +417,7 @@ if (PLAZA) {
   G.CINE.out = 8; // 광장에서 배가 떠나는 장면 (+ 3초 카운트) — 🎬 카메라가 배 뒤 → 등대 옆 → 수평선까지 보도록 4.4초에서 늘림 (사용자 B안 12/7)
   for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
   document.querySelector('.tag')?.remove(); // 🧪 '시안' 딱지는 혼자 연습 페이지에만
-  const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
+  const code = params.get('room') || '', solo = params.get('solo') === '1', n = solo ? 1 : Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
   const rejoinId = params.get('rejoin') || '';
   const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
   online.busyHook = abort;
@@ -429,7 +433,7 @@ if (PLAZA) {
     const wait = setInterval(() => {
       if (online.playing) return clearInterval(wait);
       const st = online.state(), got = Object.keys(st.seats).length, el = performance.now() - t0;
-      if (st.isHost && st.synced && (got >= n || (el > 8000 && got >= 2))) { clearInterval(wait); online.start({ seed: (Math.random() * 1e9) >>> 0, from: 0, tune: JSON.stringify(TUNE), vid: newVid() }); }
+      if (st.isHost && st.synced && (got >= n || (el > 8000 && got >= 2))) { clearInterval(wait); online.start({ seed: (Math.random() * 1e9) >>> 0, from: 0, tune: JSON.stringify(TUNE), vid: newVid(), ...(solo ? { solo: 1 } : {}) }); }
       else if (el > 20000) { clearInterval(wait); abort('⛵ 선원이 모이지 않아 출항을 못 했어요'); }
     }, 400);
   });
@@ -467,10 +471,10 @@ G.onHumans = () => {
   if (!G.net) return;
   const stL = (l) => G.cur[G.toG(l)], people = [0, 1, 2].filter((l) => stL(l) !== 'b');
   const crewOf = (l) => seatCrew[G.toG(l)] || {};
-  world.dressLanes(curSeed, people, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
+  world.dressLanes(curSeed, people, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null), G.solo ? 'angler' : null); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
   if (PLAZA && plazaScene === 'wait') world.warm(); // 갈아입은 옷도 미리
-  G.names = [0, 1, 2].map((l) => (people.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
-  world.setNames(G.names, G.names.map((_, l) => (stL(l) === 'e' ? '🙈 자리 비움' : people.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
+  G.names = [0, 1, 2].map((l) => (people.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : G.solo && l === 0 ? ANGLER.name : '사장님'));
+  world.setNames(G.names, G.names.map((_, l) => (stL(l) === 'e' ? '🙈 자리 비움' : people.includes(l) ? crewOf(l).title || '' : G.solo && l === 0 ? ANGLER.title : '🍣 횟집')));
 };
 // 🌐 선장: 다시 타는 사람의 막이 시작됨 → 판 상태를 보내 줌 · 그 전에 판이 끝나면 '끝났어요'
 G.onRejoinStart = (gs, info) => { for (const g of gs) online.resumeTo(g, G.snapshot(info)); };

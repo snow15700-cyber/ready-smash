@@ -1,6 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN } from './account.js';
+import * as SR from './games/stealth/rules.js';
 import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS, inPool, isHigh } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
@@ -21,9 +22,9 @@ import { GEAR, gearState } from './games/fishing/gear.js'; // 165
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_NPC as HOME_FURN_NPC, FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
-import { BF_HOME_COINS, bfLostCoins, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
+import { bfHomeCoins, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
 import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, PARTIES as NPC_PARTIES, allStep, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
@@ -344,7 +345,7 @@ function localFish(fn, a, p, db, now) {
     }
     // 110 🐋 대어잡이: 들고 돌아온 막마다 횟수·가장 큰 cm (명예의 전당과 같게)
     const bf = {};
-    for (const v of Object.values(db.bfVoy || {})) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) if (g.home) {
+    for (const v of Object.values(db.bfVoy || {})) if (v.crew.length > 1) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) if (g.home) {
       const e = (bf[act] ||= { act: +act, n: 0, best: 0 }); e.n++; e.best = Math.max(e.best, g.cm);
     }
     return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), records: Object.values(recs).map(({ at, ...r }) => r), bigfish: Object.values(bf).sort((x, y) => x.act - y.act) };
@@ -1102,13 +1103,12 @@ function localServerCore(fn, a) {
       else if (v.crew.length >= 3) out = { status: 'full' };
       else { v.crew.push(k); out = { status: 'ok' }; }
     }
-  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
+  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (업적은 사람 2명 이상만, 190 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
     const LO = [140, 168, 208], HI = [7000, 8400, 10400], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 78: 혼자 낚시 파레토 크기 범위 (사용자 12/7)
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.crew.length < 2) out = { status: 'alone' };
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (got[act]) out = { status: 'done' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
@@ -1119,13 +1119,14 @@ function localServerCore(fn, a) {
       got[act] = { at: now, cm };
       p.ach ||= {};
       const id = 'bf_act' + act, fresh = [];
-      if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      if (v.crew.length > 1 && !p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
     }
   } else if (fn === 'pingpong_bf_fame' || fn === 'pingpong_bf_fame_all') { // _all(80) = 위 100칸 // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
     const p = me(), byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
     const all = [];
     for (const v of Object.values(db.bfVoy || {})) {
+      if (v.crew.length < 2) continue; // 190: 🎣 혼자 출항은 연습
       const home = v.crew.filter((k) => byId[k]).map((k) => ({ k, g: Object.values(v.got[k] || {}).find((g) => g.home) })).filter((x) => x.g);
       if (!home.length) continue;
       const act = Math.max(...home.map((x) => +Object.keys(v.got[x.k]).find((n) => v.got[x.k][n] === x.g)));
@@ -1146,9 +1147,9 @@ function localServerCore(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (v.pay?.[p.id]?.kind === 'lost') out = { status: 'lost' };
-    else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
+    else if (done) out = bfPay(p, v, 'home', +done[0], bfHomeCoins(+done[0], v.crew.length), bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
-    else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+    else { got[act].home = now; out = bfPay(p, v, 'home', act, bfHomeCoins(act, v.crew.length), bfSizeBonus(act - 1, got[act].cm)); }
     if (out.status === 'ok') bfLookSnap(v); // 140 📸 탄 사람 모두 그때 모습
   } else if (fn === 'pingpong_bf_pose') { // 140 📸 기념사진 포즈 (귀항한 배에서만)
     const p = me(), v = db.bfVoy?.[a.p_voyage];
@@ -1172,18 +1173,17 @@ function localServerCore(fn, a) {
       rows.sort((x, y) => y.at - x.at);
       out = { status: 'ok', rows: rows.slice(0, 60).map((r) => ({ ...r, at: new Date(r.at).toISOString() })) };
     }
-  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 80 (160, 2분 30초가 안 된 배는 50 · 앞 막은 다 잡았고 그 막부터는 안 잡음)
+  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 1막 참여 80 (160, 2분 30초가 안 된 배는 50) · 2·3막은 앞 막 귀항 코인 그대로 (188 · 앞 막은 다 잡았고 그 막부터는 안 잡음)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
-    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
-    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at, v.crew.length));
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
     else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
     else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
-    else out = bfPay(p, v, 'lost', act, bfLostCoins(now - v.at), 0);
+    else out = bfPay(p, v, 'lost', act, ...bfLostPay(act, got[act - 1]?.cm, now - v.at, v.crew.length));
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
@@ -1534,6 +1534,47 @@ function localServerCore(fn, a) {
         rows: all.slice(0, 100).map((x) => ({ rank: x.rank, name: x.name, tag: x.tag, secs: x.secs, car: x.car, at: new Date(x.at).toISOString(), me: x === mine, title: x.title, title_x: null })),
         me: mine ? { rank: mine.rank, secs: mine.secs, up: up ? { name: up.name, secs: up.secs } : null } : null };
     }
+  } else if (fn.startsWith('pingpong_friend') || fn === 'pingpong_commute_friend_rank') { // 187 👥 친구 (줄 = { a 신청한 사람, b, st: ask | ok | no })
+    const p = me(), F = (db.friends ||= []), nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick;
+    const by = (n) => Object.values(db.players).find((x) => x.nick.trim().toLowerCase() === String(n || '').trim().toLowerCase());
+    const row = (y) => F.find((f) => (f.a === p?.id && f.b === y) || (f.b === p?.id && f.a === y)), other = (f) => (f.a === p.id ? f.b : f.a);
+    const okIds = (id) => F.filter((f) => f.st === 'ok' && (f.a === id || f.b === id)).map((f) => (f.a === id ? f.b : f.a));
+    const make = (y) => { if (okIds(p.id).length >= 100 || okIds(y).length >= 100) return 'full'; const f = row(y); if (f) f.st = 'ok'; else F.push({ a: y, b: p.id, st: 'ok' }); return 'ok'; };
+    if (fn === 'pingpong_friend_code') {
+      const y = Object.values(db.players).find((x) => x.friendCode && x.friendCode === a.p_code), f = y && p && row(y.id);
+      out = !y ? { status: 'none' } : { nick: y.nick, status: p && y.id === p.id ? 'self' : f?.st === 'ok' ? 'already' : !a.p_add ? 'peek' : !p ? 'no_session' : f?.st === 'no' && f.a === p.id ? 'no' : make(y.id) };
+    } else if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_friends') {
+      p.friendCode ||= (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '0000000000').slice(0, 10);
+      const L = F.filter((f) => f.a === p.id || f.b === p.id), pick = (g) => L.filter(g).map((f) => nickOf(other(f))).filter(Boolean);
+      out = { status: 'ok', code: p.friendCode, friends: pick((f) => f.st === 'ok').sort(), asks: pick((f) => f.st === 'ask' && f.b === p.id), sent: pick((f) => f.st === 'ask' && f.a === p.id) };
+    } else if (fn === 'pingpong_commute_friend_rank') {
+      const c = a.p_course, ids = new Set([p.id, ...okIds(p.id)]);
+      if (!CM.CM_COURSES.includes(c)) out = { status: 'bad' };
+      else {
+        const all = cmRanks(db, c, false).filter((x) => ids.has(x.pid)), rk = (x) => 1 + all.filter((y) => y.secs > x.secs).length, mine = all.find((x) => x.pid === p.id), up = mine && all.filter((x) => x.secs > mine.secs).pop();
+        out = { status: 'ok', course: c, friends: ids.size - 1, total: all.length, secs: all.filter((x) => x !== mine).map((x) => x.secs),
+          rows: all.map((x) => ({ rank: rk(x), name: x.name, tag: null, secs: x.secs, car: x.car, at: new Date(x.at).toISOString(), me: x === mine, title: x.title, title_x: null })),
+          me: mine ? { rank: rk(mine), secs: mine.secs, up: up ? { name: up.name, secs: up.secs } : null } : null };
+      }
+    } else {
+      const y = by(a.p_nick), f = y && row(y.id);
+      if (fn === 'pingpong_friend_ask') {
+        if (!y) out = { status: 'no_user' };
+        else if (y.id === p.id) out = { status: 'self' };
+        else if (f?.st === 'ok') out = { status: 'already' };
+        else if (f?.st === 'ask' && f.b === p.id) out = { status: make(y.id) };
+        else if (f && f.a === p.id) out = { status: 'sent' };
+        else if (F.filter((x) => x.a === p.id && x.st === 'ask').length >= 30) out = { status: 'many' };
+        else { if (f) Object.assign(f, { a: p.id, b: y.id, st: 'ask' }); else F.push({ a: p.id, b: y.id, st: 'ask' }); out = { status: 'sent' }; }
+      } else if (fn === 'pingpong_friend_answer') {
+        if (!f || f.st !== 'ask' || f.b !== p.id) out = { status: 'none' };
+        else if (a.p_yes) out = { status: make(y.id) };
+        else { f.st = 'no'; out = { status: 'no' }; }
+      } else if (f?.st === 'ask' && f.a === p.id) { F.splice(F.indexOf(f), 1); out = { status: 'ok' }; }
+      else if (f?.st === 'ok') { Object.assign(f, { a: y.id, b: p.id, st: 'no' }); out = { status: 'ok' }; }
+      else out = { status: 'none' };
+    }
   } else if (fn === 'pingpong_commute_log') { // 184 이용 기록: 가짜 서버는 받기만
     out = { status: 'ok' };
   } else if (fn.startsWith('pingpong_commute_guest_')) { // 177 손님의 방금 한 판 → 가입하면 올리기
@@ -1799,6 +1840,27 @@ function localServerCore(fn, a) {
       }
       if (c) p.coins = (p.coins || 0) + c;
       out = bad ? { status: bad } : { status: 'ok', stage: K.stage, lessons: K.lessons, got: { coins: c, title }, player: pj(p) };
+    }
+  } else if (fn === 'pingpong_stealth') { // 191 📦 쉿, 낚시 금지 — SQL과 같은 규칙
+    const p = me(), act = a.p_act, key = String(a.p_key || ''), n = a.p_n, star = a.p_star, ep = /^s([1-9]|10)$/.test(key) ? +key.slice(1) : 0;
+    if (!p) out = { status: 'no_session' };
+    else if (!['me', 'start', 'win'].includes(act)) out = { status: 'bad' };
+    else {
+      const K = (p.stealth ||= { stars: [], orders: [], fish: {}, jobs: 0, best: 0, cur: null, run: [], at: 0 }), o = !ep && Object.hasOwn(SR.ORDERS, key) ? SR.ORDERS[key] : null, need = (ep ? SR.EPISODES[ep - 1] : o)?.job === 'give' ? 0 : (ep ? SR.EPISODES[ep - 1] : o)?.need || 1;
+      let c = 0, title = null, item = null, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
+      if (act !== 'me') {
+        if (!ep && !o) bad = 'bad'; else if (ep ? ep > K.stars.length + 1 : K.stars.length < 10 || !K.orders.includes(key)) bad = 'locked';
+        else if (act === 'start') { K.pend = SR.nextRun(K.pend, K.run.length === 5 && K.at ? Math.min(Math.max(n || 0, 0), 5, Math.floor((now - K.at) / 5000)) : 0); Object.assign(K, { cur: key, at: now, run: ep === 9 ? SR.rollRun(true) : need ? [...K.pend] : [] }); } // 196
+        else if (!(star >= 1 && star <= 3) || !(n >= need && n <= K.run.length)) bad = 'bad'; else if (K.cur !== key || !K.at) bad = 'not_started'; else if (now < K.at + (8 + 5 * n) * 1000) bad = 'fast';
+        else {
+          const got = K.run.slice(0, n); for (const k of got) K.fish[k] = (K.fish[k] || 0) + 1;
+          if (ep && ep === K.stars.length + 1) { c = SR.STORY_COINS[ep - 1]; K.stars.push(star); if (ep === 5 || ep === 10) (p.ach ||= {})[title = 'stealth' + ep] ||= new Date(now).toISOString(); if (ep === 10) { item = 'head_stealth_box'; p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); K.orders = SR.dealOrders(); } }
+          else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); }
+          if (K.run.length === 5) K.pend = SR.nextRun(K.pend, n); K.cur = null; K.run = []; K.at = 0;
+        }
+      }
+      if (c) p.coins = (p.coins || 0) + c;
+      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, keep: true, got: { coins: c, title, item }, player: pj(p) };
     }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
@@ -2068,6 +2130,7 @@ function localServerCore(fn, a) {
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
+    else if (HOME_FURN_NPC[a.p_id] && !(p.npc?.[HOME_FURN_NPC[a.p_id]]?.step >= 5) && !new URLSearchParams(location.search).has('npchome')) out = { status: 'locked' }; // 192 🏠 이웃의 가구 (?npchome=1 = 시험, neighbor.js)
     else if (pack && hadPack()) out = { status: 'had' };
     else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
     else if (!pack && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
@@ -2138,11 +2201,8 @@ function localServerCore(fn, a) {
     const myFish = weekLogs.filter((l) => l.pid === p.id);
     const maxCm = myFish.length ? Math.max(...myFish.map((l) => l.cm)) : null;
     const fish = maxCm != null ? { rank: 1 + weekLogs.filter((l) => l.cm > maxCm).length, cm: maxCm } : null;
-    let cm = null; // 180: 이번 주에 달렸으면 이번 주, 아니면 전체. 길 넷 중 가장 높은 것
-    for (const week of [true, false]) for (const course of ['gaiden', 'night', 'evening', 'morning']) {
-      const m = (!cm || cm.week === week) && cmRanks(db, course, week).find((x) => x.pid === p.id);
-      if (m && (!cm || m.rank < cm.rank)) cm = { rank: m.rank, course, week };
-    }
+    let cm = null; // 187: 전체에서 길 넷 중 가장 높은 것
+    for (const course of ['gaiden', 'night', 'evening', 'morning']) { const m = cmRanks(db, course, false).find((x) => x.pid === p.id); if (m && (!cm || m.rank < cm.rank)) cm = { rank: m.rank, course, week: false }; }
     return { status: 'ok', pingpong, fish, cm };
   } else if (fn === 'pingpong_achievements' || fn === 'pingpong_set_title' || fn === 'pingpong_ach_match' || fn === 'pingpong_ach_people') {
     const p = me();

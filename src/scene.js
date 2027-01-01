@@ -1,4 +1,5 @@
 // Three.js 로우폴리 카툰 체육관, 탁구대, 캐릭터
+import { createChargeRing } from './chargeRing.js';
 import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
@@ -8,6 +9,7 @@ import { playCrack, playPeep, playRoar, playSmashCut, playSmashFinish, playSmash
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
 import { createSmashLook } from './smashLook.js';
+import { makeTableFx } from './tableFx.js';
 import { createSmashCut } from './smashCut.js';
 import { createSmashFinish } from './smashFinish.js';
 import { createSmashAlert } from './smashAlert.js';
@@ -620,6 +622,7 @@ export function createWorld(canvas) {
   ring.add(ringTarget, ringMove);
   ring.visible = false;
   scene.add(ring);
+  const chargeRing = createChargeRing(scene); // 🏓 충전 서브 표시 (serve.md)
 
   // 노리는 방향 표시 (상대 테이블 위)
   const aim = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.09, 28), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.55, depthWrite: false }));
@@ -646,7 +649,8 @@ export function createWorld(canvas) {
   const fx = createFx(scene);
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
   const kids0 = new Set(scene.children);
-  const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
+  const waves = makeTableFx(scene); // 🏓 공이 튈 때 또렷한 물결 (smash.md 6장)
+  const smashLook = createSmashLook(scene, camera, fx, waves); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
   const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
   const smashFinish = createSmashFinish(scene, camera, fx, playSmashFinish); // 💫 전설 스매시 마무리 장면 (못 받은 사람)
   const smashAlert = createSmashAlert(scene, camera, playSmashAlert); // ❗ 전설 스매시 예고 (머리 위 '!' + 히트스톱)
@@ -716,12 +720,13 @@ export function createWorld(canvas) {
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
   const world = {
-    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
+    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, chargeRing, aim, crowd,
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
     smashAlert, // ❗ 전설 스매시 예고 — game.js startSmash·update
     smashFinish, // 💫 전설 스매시 마무리 장면 — game.js 'miss'·update
+    waves, // 🏓 또렷한 물결 (비교 화면이 숨길 때)
     smashLook, // 💥 스매시 연출 꾸미기 (모으기 장식·출발·꼬리·튈 때) — game.js가 부름
     timeScale: 1, // 💥 스매시 멈춤 동안 세상 빠르기 (1 = 보통)
     // 느려지는 시계 (main.js가 매 프레임 맨 앞에서 한 번): 관중·배경 움직임용
@@ -736,6 +741,9 @@ export function createWorld(canvas) {
       return slow.t;
     },
     smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
+    tossLook: false, // 🏓 충전 서브로 뜬 공이 화면 위로 나가면 그만큼 올려다봄 (serve.md)
+    tossTilt: 0,
+    serveCam: null, // 🏓 충전 서브 줌인 { fov, look, push } (serveShow.js)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
@@ -789,7 +797,7 @@ export function createWorld(canvas) {
     },
     // ballX: 공이 지금 있는 좌우 위치 (공 따라가기용)
     // charZ: 내 캐릭터가 테이블에서 떨어진 거리 (2v2에서 뒤로 물러나면 카메라도 같이)
-    updateCamera(side, charX, dt, ballX = 0, charZ = CHAR_Z) {
+    updateCamera(side, charX, dt, ballX = 0, charZ = CHAR_Z, back = 0, dip = 0) { // back: 깊은 공을 받으러 물러난 만큼 · dip: 다이빙한 내 몸이 보이게 물러나 내려다보기 0~1 (motion.md)
       const s = sideSign(side);
       const P = CAM;
       const fx = charX * P.followChar + ballX * P.followBall;
@@ -797,8 +805,8 @@ export function createWorld(canvas) {
       // 탁구대 가운데를 본다. 반투명한 내 몸이 탁구대를 가리지 않게
       const b = Math.max(0, Math.min(1, (charZ - CHAR_Z) / 0.6));
       const inX = charX - Math.sign(charX) * Math.min(Math.abs(charX), 0.3);
-      const tp = new THREE.Vector3((fx + s * P.x) * (1 - b) + inX * b, P.y, s * (charZ - CHAR_Z + HIT_Z + P.back));
-      const tl = new THREE.Vector3((charX * 0.2 + ballX * P.followBall * 0.6) * (1 - b) + ballX * P.followBall * 0.6 * b, P.lookY, -s * P.lookZ);
+      const tp = new THREE.Vector3((fx + s * P.x) * (1 - b) + inX * b, P.y + dip * 0.25, s * (charZ - CHAR_Z + HIT_Z + P.back + back + dip * 0.9));
+      const tl = new THREE.Vector3((charX * 0.2 + ballX * P.followBall * 0.6) * (1 - b) + ballX * P.followBall * 0.6 * b, P.lookY - dip * 0.45, -s * P.lookZ);
       if (!camInit) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
       const k = 1 - Math.exp(-dt * P.lerp);
       camPos.lerp(tp, k);
@@ -810,13 +818,22 @@ export function createWorld(canvas) {
       }
       this.shake *= Math.exp(-dt * 12);
       // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
-      const z = this.smashZoom, r = this.smashRecv;
+      const z = this.smashZoom, r = this.smashRecv || this.serveCam;
       const fov = P.fov - SMASH_CAM.fov * z - (r ? r.fov : 0);
       const lk = Math.max(SMASH_CAM.look * z, r ? r.look : 0);
       if (r && r.push > 0.001) camera.position.add(camLookZ.subVectors(ball.position, camera.position).normalize().multiplyScalar(r.push));
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       if (lk > 0.001) camLookZ.copy(camLook).lerp(ball.position, lk);
       camera.lookAt(lk > 0.001 ? camLookZ : camLook);
+      // 🏓 높이 뜬 서브 공: 화면 위쪽 85% 선을 넘는 만큼만 고개를 듦 → 떨어져서 칠 때쯤엔 저절로 원래 화면
+      let up = 0;
+      if (this.tossLook) {
+        camera.updateMatrixWorld();
+        const q = camera.worldToLocal(camLookZ.copy(ball.position));
+        up = Math.max(0, Math.atan2(q.y, -q.z) - Math.atan(Math.tan((camera.fov * Math.PI) / 360) * 0.85));
+      }
+      this.tossTilt += (up - this.tossTilt) * (1 - Math.exp(-dt * 24));
+      if (this.tossTilt > 0.0005) camera.rotateX(this.tossTilt);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
@@ -833,12 +850,13 @@ export function createWorld(canvas) {
       // 세로로 긴 화면(휴대폰)은 양쪽 선수가 들어오게 화각을 넓힌다
       const dist = Math.abs(sx) + 0.5;
       const need = (Math.atan(halfW / (camera.aspect * dist)) * 360) / Math.PI;
-      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom; // 💥 스매시 멈춤: 살짝 당김
+      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom - (this.serveCam ? this.serveCam.fov : 0); // 💥 스매시 멈춤: 살짝 당김
       camera.position.copy(camPos);
       if (this.shake > 0.001) camera.position.y += (Math.random() - 0.5) * this.shake * CAM.shake * 0.4;
       this.shake *= Math.exp(-dt * 12);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      camera.lookAt(camLook);
+      if (this.serveCam) camLookZ.copy(camLook).lerp(ball.position, this.serveCam.look); // 🏓 서브를 모으는 동안 그 공 쪽으로
+      camera.lookAt(this.serveCam ? camLookZ : camLook);
     },
     // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 팡!(빠른 직선)
     setBall(p, visible = true, smash = false, spinAx = 0, fast = false) {
@@ -895,8 +913,8 @@ export function createWorld(canvas) {
     arenaFx(type, info) { arena?.fx?.(type, info); },
     get ballSound() { return ballModel?.userData.sound || null; },
     // 공이 delay초 뒤에 튄다 (game.js·lobbyDemo.js가 소리와 같은 세그먼트로 예약): 공의 튈 때 반응 + 효과
-    ballBounce(delay, p, smash, floor) {
-      bounceQ.push({ at: performance.now() / 1000 + Math.max(0, delay), p, smash, floorY: floor ? 0 : TY });
+    ballBounce(delay, p, smash, floor, fast = false) { // fast = 팡!
+      bounceQ.push({ at: performance.now() / 1000 + Math.max(0, delay), p, smash, fast, floorY: floor ? 0 : TY });
     },
     // 스매시로 득점: 알 공이면 깨지고 병아리·아기 용이 나온다 → true (부른 쪽이 공을 숨김)
     hatch(pos, dir) {
@@ -942,6 +960,9 @@ export function createWorld(canvas) {
           if (t - q.at < 0.3 && ball.visible) {
             ballBfx.bounce(ballModel, q.p, q.smash, q.floorY);
             if (q.floorY === TY) table?.userData.bounce?.([q.p[0], TY, q.p[2]], q.smash, fx); // 탁구대도 반응 (고급·전설)
+            const land = q.smash && q.floorY === TY && smashLook.land(); // 이 스매시의 첫 바운드
+            // 🏓 또렷한 물결: 튈 때 자기 효과가 있는 전설 공·산 스매시 연출이 꽂히는 순간에는 겹치지 않게 뺌
+            if (!ballModel.userData.fx?.bounce && !(land && smashLook.look !== 'basic')) waves.bounce(q.p, { smash: land, fast: q.fast, floor: q.floorY !== TY });
             if (q.smash && q.floorY === TY) smashLook.bounce(q.p); // 💥 스매시가 꽂히는 순간
           }
         }
@@ -950,6 +971,7 @@ export function createWorld(canvas) {
       // 탁구대 스스로 움직임 (고급·전설). heat = 몰입 정도(랠리가 길어질수록 화려하게)
       table?.userData.tick?.(st, sdt, fx, { ball: ball.visible ? ball.position.toArray() : null, rally: world.tableRally, heat: Math.max(0, focusK) });
       fx.update(sdt);
+      waves.update(sdt);
       // 첫 화면: 그림 준비(셰이더 컴파일)를 먼저 끝낸다. 그동안 글자·버튼(HTML)은 먼저 보이고 화면이 멈추지 않는다
       if (!warm) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }

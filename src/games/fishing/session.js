@@ -26,7 +26,8 @@ import { makePhrase, makeSong as newSong, playBeat, playFinish, playMelody, play
 import { rodInst } from './rodSound.js';
 import { GEAR_SLOT } from './gear.js';
 import { makeRodFx } from './rodFx.js';
-import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
+import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, seaHeight, showPaddle } from './world.js';
+import { makeWaterSplash } from './splash.js';
 import { makeWhaleCatch } from './pingWhale.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
@@ -44,7 +45,7 @@ export function createFishing(opt) {
   const clock = () => (opt.clock ? opt.clock() : Date.now());
   const emit = (ev) => { try { opt.onEvent?.(ev); } catch (e) { console.warn(e); } };
   const zoomCam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); // 찌 확대 창
-  const fx = makeSplashes(scene);
+  const fx = (opt.splashes || makeWaterSplash)(scene); // 🌊 opt.splashes = 예전 물보라와 비교(fishing.html ?splash=old)
   const bubbleFx = makeBubbleFx(scene, fx);
   const beatFx = makeBeatFx(scene); // 주변이 박자를 탐 (시안, ⚙️)
 
@@ -297,7 +298,7 @@ export function createFishing(opt) {
         snd.alert(); buzz(220);
         S.shake = 9; S.zshake = 14;
         const y = seaHeight(S.bob.x, S.bob.z, S.now);
-        fx.burst(S.bob.x, y, S.bob.z, 14, 0.7);
+        fx.burst(S.bob.x, y, S.bob.z, 14, 0.7, true); // 낮게: 찌 확대 창에서 잠기는 찌를 안 가리게
       }
       if (t > E.end) fail('late');
       return;
@@ -521,7 +522,7 @@ export function createFishing(opt) {
     if (p) S.flash = Math.max(S.flash, 0.18 + c * 0.17);
     R.side = -R.side;
     S.hop = { t: 0, h: p ? 1 + c * 0.4 : 0.5 };
-    fx.burst(S.bob.x, y, S.bob.z, p ? 16 + Math.round(c * 10) : 8, p ? 1 + c * 0.3 : 0.6);
+    fx.burst(S.bob.x, y, S.bob.z, p ? 16 + Math.round(c * 10) : 8, p ? 1 + c * 0.3 : 0.6, true);
     buzz(p ? 25 : 15);
   }
 
@@ -550,7 +551,7 @@ export function createFishing(opt) {
       if (S.cutin) Object.assign(S.cutin, { dy: 0.26, dim: 0.08, thin: true });
     }
     S.slow = T.slow; S.hop = null; S.shake = Math.max(S.shake, T.shake);
-    fx.burst(S.bob.x, y, S.bob.z, T.drops, T.pow); snd.splash(1.2 + (T.pow - 1.3)); buzz(tier ? [60, 40, 160, 40, 220] : [30, 40, 80]);
+    fx.burst(S.bob.x, y, S.bob.z, T.drops, T.pow, !!whaleFx); snd.splash(1.2 + (T.pow - 1.3)); buzz(tier ? [60, 40, 160, 40, 220] : [30, 40, 80]);
     say(tier?.id === 'monster' ? '콰아아아앙!!!' : tier?.id === 'huge' ? '촤아아악!!' : '촤아악!', { at: bobAbove(1.2 + sc * 0.4), size: 40 + (sc - 1) * 14, life: 0.9, shake: tier ? 6 : 0 });
   }
   function tickLand() {
@@ -864,7 +865,7 @@ export function createFishing(opt) {
       toReady();
       bubbleFx.update([], S.now, 0, seaHeight);
       quietSound(); // 파도 소리 끄기
-      BEAT.on = false; beatFx.hide();
+      BEAT.on = false; beatFx.hide(); fx.clear?.();
       line.line.visible = false; bobber.visible = false; rodFx?.hide();
       S.follow = null; S.charge = null; S.chargeV = 0; S.power = 0; S.hint = null;
     }

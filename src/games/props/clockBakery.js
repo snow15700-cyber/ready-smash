@@ -13,7 +13,8 @@ import { SHOP_D } from '../../campusShops.js';
 import { applyLook } from '../../items.js';
 import { AI_LOOK, AI_NAME } from '../../match.js';
 import { makeCharacter } from '../../scene.js';
-import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { isNeighbor } from '../npc/neighbor.js';
 import { world } from '../../ui/state.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
 import { playCarolChime } from '../../xmas/carol.js';
@@ -85,7 +86,8 @@ const FZ = SHOP_D / 2, B = SPOTS.bakery;
 export const BAKERY_FRONT = toWorld(B, -1.55, FZ + 2.3); // 문(doorX −1.55) 앞 — 김제빵이 나와서 서는 곳(kimHome)보다 1.1m 앞
 const DOOR_IN = toWorld(B, -1.55, FZ - 0.3);
 const GIFT = { chance: 0.35, every: 90e3 }; // 빵 건네줄 확률 · 최소 간격(ms)
-let lastLine = '', lastGift = 0, gift = null; // gift = { c, t0(초), said }
+const canGift = () => !gift && !holding() && Date.now() - lastGift > GIFT.every && Math.random() < GIFT.chance;
+let went = false, lastLine = '', lastGift = 0, gift = null; // gift = { c, t0(초), said }
 const bakerySpot = { id: 'bakery', x: B.x, z: B.z };
 function kimLine() {
   let line;
@@ -96,7 +98,8 @@ function kimLine() {
 }
 function onBakery() {
   plazaApi.walkNear(BAKERY_FRONT, () => {
-    if (!gift && !holding() && Date.now() - lastGift > GIFT.every && Math.random() < GIFT.chance) startGift();
+    if (isNeighbor('baker') && !gift) { addon('home')?.enterBakery?.(BAKERY_FRONT).then(() => { went = document.body.classList.contains('home-on'); }); return; } // 🏠 다섯 번째 부탁까지 끝낸 사람은 안으로 (npc.md 11장)
+    if (canGift()) startGift();
     else kimLine();
   });
 }
@@ -141,6 +144,7 @@ function giftFrame(p) {
 function frame(now, p) {
   const on = bellFrame(p);
   bellHeads(on, performance.now() / 1000);
+  if (went && !document.body.classList.contains('home-on')) { went = false; if (Math.hypot(p[0] - BAKERY_FRONT[0], p[1] - BAKERY_FRONT[1]) < 1.5 && canGift()) startGift(); } // 안에 들어갔다 나오면 가끔 빵을 건네줌
   giftFrame(p);
 }
 function hidden() {

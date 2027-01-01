@@ -11,14 +11,14 @@ import { BEAT } from '../fishing/beat.js';
 
 const { toon, basic, finish, sph, mesh, noOl, makeBlush } = KIT;
 
-// base 몸 · light 배·입가 · mark 무늬 · ring 눈 테(털이 까만 고양이는 눈이 묻히지 않게) · paws 발 색 · eat 먹는 몸짓
+// base 몸 · light 배·입가 · mark 무늬 · ring 눈 테(털이 까만 고양이는 눈이 묻히지 않게) · paws 발 색 · eat 먹는 몸짓 · mask 샴 얼굴 무늬(새 고양이만)
 export const COATS = {
   cheese: { meow: 0.95, name: '치즈', base: 0xffb65c, light: 0xfff3dc, mark: 0xf08a2c, stripes: true, eat: 'dance', note: '먹보 · 먹을 때 춤' },
   mackerel: { meow: 1.0, name: '고등어', base: 0xb2aea6, light: 0xf6f3ee, mark: 0x5a554f, stripes: true, backStripes: true, eat: 'gulp', note: '고등어 무늬 · 허겁지겁' },
   calico: { meow: 1.05, name: '삼색이', base: 0xfffaf2, light: 0xfffaf2, mark: 0xf3a24f, mark2: 0x3a3433, spots: true, eat: 'slow', note: '얌전 · 천천히 냠냠' },
   tuxedo: { meow: 0.9, name: '턱시도', base: 0x34323a, light: 0xffffff, mark: 0x34323a, ring: 0xbfe58a, paws: 0xffffff, eat: 'bow', note: '신사 · 먹기 전에 꾸벅' },
   black: { meow: 1.1, name: '까망이', base: 0x2e2c34, light: 0x45424c, mark: 0x2e2c34, ring: 0xffd23f, eat: 'peek', note: '수줍음 · 주위를 살피고 냠' },
-  siamese: { meow: 1.15, name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
+  siamese: { meow: 1.15, name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, mask: 0xb08a6c, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
 };
 export const CAT_IDS = Object.keys(COATS);
 // 고양이 옷 색 (3c): 🔔 방울 목걸이 줄 · 🎀 리본 — 털 색에 잘 보이는 색으로 고양이마다
@@ -62,7 +62,7 @@ export function setCatWear(g, wear = {}) {
 }
 
 // 동그란 까만 눈 + 반짝이 2개 (ring = 뒤에 색 테)
-function eye(s, ring) {
+export function eye(s, ring) {
   const g = new THREE.Group();
   if (ring) { const r = mesh(sph(0.062 * s, 10, 8), basic(ring)); r.scale.z = 0.4; r.position.z = -0.004; g.add(r); }
   const b = mesh(sph(0.05 * s, 10, 8), basic(0x231c2c)); b.scale.z = 0.5; g.add(b);
@@ -70,7 +70,7 @@ function eye(s, ring) {
   g.add(mesh(sph(0.009 * s, 6, 5), basic(0xffffff), -0.016 * s, -0.018 * s, 0.03 * s));
   return noOl(g);
 }
-function mouthW(mat) { // ω
+export function mouthW(mat) { // ω
   const g = new THREE.Group();
   for (const sx of [1, -1]) { const m = mesh(new THREE.TorusGeometry(0.016, 0.0045, 5, 10, Math.PI), mat, sx * 0.016, 0, 0); m.rotation.z = Math.PI; g.add(m); }
   return noOl(g);
@@ -141,7 +141,7 @@ export function makeCat(id = 'cheese') {
   return g;
 }
 
-function makeZzz() {
+export function makeZzz() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
   const x = cv.getContext('2d'); x.font = 'bold 54px Jua, sans-serif'; x.fillStyle = '#6d7fd6'; x.strokeStyle = '#fff'; x.lineWidth = 8;
   for (const [s, px, py] of [['z', 20, 110], ['z', 55, 75], ['Z', 85, 45]]) { if (QUIET()) { popInk(x, s, px, py, '#dfe4ff', 50); continue; } x.strokeText(s, px, py); x.fillText(s, px, py); }

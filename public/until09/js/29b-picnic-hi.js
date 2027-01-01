@@ -1,11 +1,12 @@
 /* 29b-picnic-hi.js — 소풍길 '높음' 그래픽 (12/27, docs/dev/commute/hi-look.md)
    - 나무·꽃·깃발 자리는 지금 배경(natureScrollers)에서 그대로 읽어 옴
-   - 땅(잔디·길·모래·강)은 판 한 장 + 셰이더 하나, 물건은 모두 한 덩어리(그리기 1번), 흐르기는 셰이더가 450m마다 되돌림
-   - 그늘은 길이 450m짜리 그늘 그림에 미리 칠해 둠 (달리는 중 계산 없음) */
+   - 땅(잔디·길·모래·강)은 판 한 장 + 셰이더 하나, 물건은 모두 한 덩어리(그리기 1번), 75m 토막을 섞어 이어 붙임 (06c-road-mix.js)
+   - 그늘은 길이 900m짜리 그늘 그림에 미리 칠해 둠 (달리는 중 계산 없음) */
 (function () {
 if (!window.HiKit) return;
-const { LEN, TOP, U, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3 } = HiKit;
+const { U, split, SHADE, rnd, R, clamp, mix, V3, Pile, M4, lump, shadeTex, propsMat, skyMesh, envOf, TONE, f, v3 } = HiKit;
 const SUN = new V3(-50, 40, 24).normalize();      // dirLight(-50,40,10) → 목표(0,0,-14) 와 같은 방향: 차 그림자와 풍경 그늘이 맞음
+const TOP = ROAD_Z0;                                      // 물건을 놓는 자리: TOP ~ 50 (900m)
 const HORIZON = [0.745, 0.880, 0.955], ZENITH = [0.250, 0.560, 0.880];   // 화면 색 그대로
 
 /* ---------- 지금 배경에서 자리 읽기 ---------- */
@@ -72,10 +73,10 @@ function buildProps(P, mat) {
         for (let i = 0; i < 9; i++) drop(x + R(-1.5, 1.5) * s, z + R(-1.5, 1.5) * s, cy, R(0.9, 1.7) * s, 0.42);
     }
     P.trees.forEach(t => tree(t.x, t.z, t.s, t.pine, t.tone, Math.abs(t.x) < 23));
-    for (let i = 0; i < 120; i++) { const sd = i % 3 ? -1 : 1; tree(sd < 0 ? -R(46, 105) : R(59, 112), R(TOP, 50), R(0.9, 1.7), rnd() < 0.55, i % 3, false); }   // 뒤쪽 숲
+    for (let i = 0; i < 240; i++) { const sd = i % 3 ? -1 : 1; tree(sd < 0 ? -R(46, 105) : R(59, 112), R(TOP, 50), R(0.9, 1.7), rnd() < 0.55, i % 3, false); }   // 뒤쪽 숲
 
     // 덤불 (나무 사이)
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 180; i++) {
         const left = rnd() < 0.72, x = left ? -R(19, 44) : R(37.5, 52), z = R(TOP, 50), s = R(0.5, 1.15), tone = LEAF[i % 3]; if (railNear(z, 5) && left) continue;
         for (let k = 0; k < 3; k++) pile.add(far[k], M4(x + (k - 1) * 0.75 * s, 0.42 * s, R(-0.3, 0.3), 0, R(0, 6), 0, R(0.7, 1) * s, R(0.6, 0.8) * s, 0.85 * s), z, v => mix(tone.map(c => c * (0.4 + 0.75 * clamp(v.y / s))), [0.25, 0.33, 0.045], 0.18 * clamp(v.y / s)), 1, v => clamp(v.y) * 0.03);
         drop(x, z, 0.3, 1.5 * s, 0.6);
@@ -86,6 +87,7 @@ function buildProps(P, mat) {
         const w = 0.05 + h * 0.05, dx = Math.cos(a), dz = Math.sin(a), g = new THREE.BufferGeometry();
         const p0 = [-dz * w, 0, dx * w], p1 = [dz * w, 0, -dx * w], q = [dx * lean * 0.4, h * 0.6, dz * lean * 0.4], t = [dx * lean, h, dz * lean], q0 = [q[0] - dz * w * 0.6, q[1], q[2] + dx * w * 0.6], q1 = [q[0] + dz * w * 0.6, q[1], q[2] - dx * w * 0.6];
         g.setAttribute('position', new THREE.Float32BufferAttribute([].concat(p0, p1, q0, q0, p1, q1, q0, q1, t), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(9).fill([dx * 0.3, 0.9, dz * 0.3]).flat(), 3));
+        g.userData.weld = [0, 1, 2, 2, 1, 5, 2, 5, 8];   // 같은 점 목록은 늘 같으므로 미리 적어 둠 (수천 번 찾지 않게)
         pile.add(g, M4(x, 0, 0), z, v => c.map(k => k * (0.35 + 0.9 * clamp(v.y / h))), 2, v => v.y * v.y * 0.12);
     };
     const GR = [[0.120, 0.260, 0.030], [0.170, 0.320, 0.045], [0.085, 0.205, 0.028]];
@@ -97,13 +99,13 @@ function buildProps(P, mat) {
         drop(f.x, f.z, 0.5, 0.42, 0.55); drop(f.x, f.z, 0.05, 0.3, 0.4);
     });
     const verge = () => rnd() < 0.55 ? -R(12.6, rnd() < 0.6 ? 17 : 27) : R(12.6, 17.7);
-    for (let i = 0; i < 620; i++) {
+    for (let i = 0; i < 1240; i++) {
         const x = verge(), z = R(TOP, 50); if (railNear(z)) continue;
         const c = PETAL[Math.floor(rnd() * 5)], h = R(0.22, 0.42);
         pile.add(small, M4(x, h, 0, 0, R(0, 3), 0, 1, 0.72, 1), z, v => c.map(k => k * (0.6 + 1.6 * (v.y - h + 0.1))), 2, v => v.y * 0.05);
         bladeAt(x, z, h, R(0, 6.28), 0.05, GR[i % 3]);
     }
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 3000; i++) {
         const x = verge(), z = R(TOP, 50); if (railNear(z)) continue;
         const a = R(0, 6.28); for (let k = 0; k < 4; k++) bladeAt(x + R(-0.1, 0.1), z, R(0.28, 0.62), a + k * 1.6, R(0.08, 0.3), GR[(i + k) % 3]);
     }
@@ -128,15 +130,15 @@ function buildProps(P, mat) {
     });
     // 나무 울타리 (강 쪽 꽃밭 뒤, 이정표·건널목 자리는 비움)
     const FX = 17.55, post = new THREE.BoxGeometry(0.26, 1.15, 0.26, 1, 2, 1), rail = new THREE.BoxGeometry(0.1, 0.17, 3.05, 1, 1, 1);
-    for (let i = 0; i < 150; i++) {
-        const z = TOP + i * 3, skip = q => railNear(q, 6) || Math.abs(q + 155) < 6 || Math.abs(q + 335) < 6, tint = R(0.8, 1.15); if (skip(z)) continue;
+    for (let i = 0; i < 300; i++) {
+        const z = TOP + i * 3, skip = q => railNear(q, 6) || [155, 335, 605, 785].some(s => Math.abs(q + s) < 6), tint = R(0.8, 1.15); if (skip(z)) continue;
         pile.add(post, M4(FX, 0.56, 0, 0, R(-0.08, 0.08), R(-0.03, 0.03)), z, v => WOOD.map(c => c * tint * (0.5 + 0.55 * clamp(v.y / 0.8))), 0); drop(FX, z, 0.1, 0.42, 0.55); drop(FX, z, 0.7, 0.24, 0.35);
         if (!skip(z + 3)) [0.45, 0.88].forEach((y, k) => pile.add(rail, M4(FX, y, 1.5, R(-0.012, 0.012)), z, WOOD.map(c => c * R(0.85, 1.15) * (k ? 1.05 : 0.85)), 0));
         if (!skip(z + 3)) for (let q = 0; q < 3; q += 0.4) drop(FX, z + q, 0.7, 0.24, 0.16);
     }
     // 강가 돌 + 조각배
     const rock = [1, 2, 3].map(k => { const g = lump(1, 0.20, k * 2.3); g.computeVertexNormals(); return g; });
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 300; i++) {
         const left = rnd() < 0.6, x = left ? 20.4 + R(-0.9, 0.9) : 33.8 + R(-0.9, 0.9), z = R(TOP, 50), s = Math.pow(rnd(), 2) * 0.75 + 0.16, t = R(0.8, 1.15);
         pile.add(rock[i % 3], M4(x, s * 0.16, 0, 0, R(0, 6), 0, s * R(1, 1.4), s * 0.55, s), z, v => [0.27, 0.27, 0.255].map(c => c * t * (0.45 + 0.65 * clamp(v.y / s * 2.2))), 0); drop(x, z, 0.1, s * 1.5, 0.6);
     }
@@ -147,8 +149,8 @@ function buildProps(P, mat) {
         for (let i = 0; i < L; i++) for (const j of [0, W]) { const q = [at(i, j, 1), at(i + 1, j, 1), at(i + 1, j, 0.88), at(i, j, 0.88)]; j ? quad(...q) : quad(...q.reverse()); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
     })();
-    [-60, -190, -300, -385].forEach((z, i) => {
-        const x = 23.4 + i % 2 * 0.8, ry = [0.35, -0.2, 0.5, 0.1][i], c = [[0.33, 0.15, 0.06], [0.10, 0.27, 0.36], [0.33, 0.15, 0.06], [0.45, 0.10, 0.07]][i], m = M4(x, -0.12, 0, 0, ry, 0, 1.25);
+    [-60, -190, -300, -385, -470, -585, -700, -810].forEach((z, i) => {
+        const x = 23.4 + i % 2 * 0.8, ry = [0.35, -0.2, 0.5, 0.1][i % 4] * (i < 4 ? 1 : -1), c = [[0.33, 0.15, 0.06], [0.10, 0.27, 0.36], [0.33, 0.15, 0.06], [0.45, 0.10, 0.07]][(i + (i >> 2)) % 4], m = M4(x, -0.12, 0, 0, ry, 0, 1.25);
         pile.add(hull, m, z, v => c.map(q => q * (0.45 + 0.7 * clamp(v.y / 0.9)) * (Math.abs(v.y * 7 % 1) < 0.14 ? 0.6 : 1)), 0);
         [-0.8, 0.7].forEach(d => pile.add(new THREE.BoxGeometry(1.45, 0.08, 0.36), m.clone().multiply(M4(0, 0.6, d)), z, WOOD, 0)); drop(x, z, 0.3, 1.9, 0.6); drop(x, z + 1.2, 0.3, 1.4, 0.4); drop(x, z - 1.2, 0.3, 1.4, 0.4);
     });
@@ -163,13 +165,14 @@ function groundMat() {
     m.onBeforeCompile = s => {
         Object.assign(s.uniforms, U);
         s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec3 vW;\n#include <common>').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW; uniform sampler2D uN, uB, uSh; uniform float uS, uT, uR; uniform vec3 uCam;
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vW; uniform sampler2D uN, uB, uSh; uniform float uS, uT, uR; uniform vec3 uCam; uniform float uEdge, uMix[8];
 ${TONE}
+${SHADE(SHX, SHW, natureMix.Z0)}
 #include <common>`).replace(/vec3 outgoingLight = [^;]+;/, `
 vec2 p = vec2(vW.x, vW.z - uS); vec3 Vd = uCam - vW; float dist = length(Vd); Vd /= dist;
 vec2 aa = fwidth(vW.xz) + 0.0001; float px = aa.x; float farK = smoothstep(20.0, 120.0, dist);
 vec4 nA = texture2D(uN, p / 90.0), nB = texture2D(uN, p / 22.5), nC = texture2D(uN, p / 6.25);
-float bake = texture2D(uSh, vec2((p.x - ${f(SHX)}) / ${f(SHW)}, (p.y - ${f(TOP)}) / ${f(LEN)})).r;
+float bake = shade(vW.xz);
 if (abs(p.x) < 12.0) bake = mix(1.0, bake, 0.55);   // 길 위 나무 그늘은 옅게 (차가 잘 보이게)
 float sun = min(bake, getShadowMask()), wob = (nB.g - 0.5) * 0.9 + (nC.g - 0.5) * 0.35;
 float ax = abs(p.x), road = 12.0 - ax; vec3 alb, extra = vec3(0.0); float spec = 0.0;
@@ -258,12 +261,12 @@ const SKY = `c = mix(${v3(HORIZON)}, ${v3(ZENITH)}, 1.0 - exp(-y * 2.6));
 `;
 
 HiKit.course({
-    themes: ['night'], scroll: () => natureScroll,
+    themes: ['night'], mix: natureMix,
     build() {
         const root = new THREE.Group(), props = buildProps(readPlaces(), propsMat({ S, SUNC, SKYC }));
         const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 660), groundMat()); ground.rotation.x = -Math.PI / 2; ground.position.z = -280; ground.receiveShadow = true; ground.renderOrder = 4;   // 나중에 그려서 가린 곳은 계산 안 함
-        root.add(props.mesh, ground, mountains(), skyMesh(SKY));
-        const mood = { fog: HORIZON, amb: 0.5, light: 0xfff0d0, shade: shadeTex(props.dots, SHX, SHW), env: envOf((d, ph) => {
+        root.add(split(props.mesh, 'aE', 0, natureMix), ground, mountains(), skyMesh(SKY));
+        const mood = { fog: HORIZON, amb: 0.5, light: 0xfff0d0, shade: shadeTex(props.dots, SHX, SHW, natureMix.Z0), env: envOf((d, ph) => {
             const y = d.y, glow = Math.pow(Math.max(0, d.dot(SUN)), 24), hill = 0.16 + 0.06 * Math.sin(ph * 5);
             const c = y < 0 ? mix([0.20, 0.23, 0.17], [0.13, 0.14, 0.14], clamp(-y * 3)) : y < hill ? [0.26, 0.36, 0.28] : mix([0.60, 0.68, 0.74], [0.24, 0.42, 0.62], clamp(y * 1.5));
             return c.map(v => v + glow * 0.8);

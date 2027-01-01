@@ -379,6 +379,13 @@ export async function kimchCall(act, n) {
   return r;
 }
 
+// 📦 쉿, 낚시 금지 (supabase/191, docs/dev/stealth-fishing.md 5장): act = me·start·win · key = 's1'~'s10' 또는 주문 이름 · n 마리 · star 신선도 별. 결과 { status, stars, orders, fish, jobs, best, gold, run, got: { coins, title, item } }
+export async function stealthCall(act, key = '', n = 0, star = 1) {
+  const r = await call('pingpong_stealth', { p_token: token(), p_act: act, p_key: key, p_n: n, p_star: star });
+  if (r.status === 'ok' && r.player) { account.player = { ...EMPTY_STATS, ...r.player }; if (r.got.item) account.shop = null; } // 모자를 받음 → 옷장 다시 받기
+  return r;
+}
+
 // 챌린지 랠리도 김제빵의 부탁에 셈 (185): 내가 친 횟수. 코인·최고 기록은 없음
 export async function kimchRally(hits) {
   if (!account.loggedIn || hits < 1) return;
@@ -927,6 +934,14 @@ export async function commuteRank(course, week) {
   const r = await call('pingpong_commute_rank', { p_token: account.loggedIn ? token() : null, p_course: course, p_week: !!week });
   return r && r.status === 'ok' ? r : null;
 }
+// 187 👥 친구 (서로 받아들여야 됨) + 09시 친구 순위 → { rows, total, secs, me, friends }
+const friendCall = (fn, args) => (account.loggedIn ? call(fn, { p_token: token(), ...args }) : Promise.resolve({ status: 'no_session' }));
+export async function commuteFriendRank(course) { const r = await friendCall('pingpong_commute_friend_rank', { p_course: course }); return r?.status === 'ok' ? r : null; }
+export const friendList = () => friendCall('pingpong_friends');
+export const friendAsk = (nick) => friendCall('pingpong_friend_ask', { p_nick: nick });
+export const friendAnswer = (nick, yes) => friendCall('pingpong_friend_answer', { p_nick: nick, p_yes: !!yes });
+export const friendDrop = (nick) => friendCall('pingpong_friend_drop', { p_nick: nick });
+export const friendCode = (code, add) => call('pingpong_friend_code', { p_token: account.loggedIn ? token() : null, p_code: code, p_add: !!add }); // 손님도 누구 링크인지는 봄
 // 179 🚗 유령 차 1대1 (commute/endless.md 3-5): 끝난 판의 자취 → 도전장 번호 · 번호 → 친구의 자취
 export async function commuteGhostSave(run, seed, trail, name) {
   if (!account.loggedIn) return { status: 'guest' };

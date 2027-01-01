@@ -61,7 +61,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, g
   const login = curScreen === 'login' || curScreen === ''; // '' = 대기화면·자동 로그인 중 (광장 전경 카메라)
   const authedIntro = curScreen === '' && account.loggedIn; // 자동 로그인 완료된 대기화면: 광장 가운데 전경에서 내 캐릭터 뒤로 내려앉음
   view.setMeHidden((login && !authedIntro) || hideMe); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
-  if (cut) view.setFocus(cut);
+  if (cut) view.setFocus(cut, !!cut.now); // now = 날아가지 않고 바로 그 자리
   else if (gacha) view.setFocus(gacha);
   else if (login) {
     const L = WIN_CAM.login, a = L.base + Math.sin(performance.now() / 1000 * L.speed) * L.sway;

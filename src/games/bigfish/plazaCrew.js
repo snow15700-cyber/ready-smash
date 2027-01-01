@@ -24,13 +24,13 @@ import { logNews } from '../../ui/plazaLog.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { applyLook, snap } from '../../items.js';
-import { dressBoss } from './boss.js';
+import { ANGLER, dressBoss } from './boss.js';
 import { makeSign, drawSign as drawPlate } from '../../plazaSigns.js';
 import { guardFrame } from '../../ui/frameGuard.js'; // 🚪 덮개가 안 열릴 때 빠져나오기 (HANDOVER E-06)
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
 export const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
-const me = { s: null, t: 0, o: 0, d: 0, c: null, auto: null }; // 내 자리 · 탄 시각 · 0 배 위 / 1 출항 준비 / 2 바다 / 3 돌아옴(덮개) · 출항한 때 · 우리 팀 방 코드
+const me = { s: null, t: 0, o: 0, d: 0, c: null, auto: null, solo: false }; // 내 자리 · 탄 시각 · 0 배 위 / 1 출항 준비 / 2 바다 / 3 돌아옴(덮개) · 출항한 때 · 우리 팀 방 코드 · 🎣 혼자 출항하기 (연습)
 const MAX_SEA = 3; // 🚤 바다에 같이 나갈 수 있는 팀 수 (12/13 제안)
 const CODE_RE = /^[A-Z0-9]{4}$/;
 // ⚡ 빠른 매치 (ui/quickMatch.js → ui/randomMatch.js 이동): auto = 빠른 매치로 배에 옴 { ids: 같이 올 선원, t0 } (모두 오면 저절로 출항)
@@ -40,7 +40,7 @@ let unguard = null; // guardFrame 멈추기
 let panel = null, cover = null, white = null, frameEl = null, launchT = 0, scene = null, sceneT = 0;
 // 출항 ~ 귀항 동안 광장 클릭 막기 (12/7 사용자 — 출항 때 길가를 누르면 걸어 내려가던 문제, 🔀 랜덤 매칭 #rm-block과 같은 방식)
 //  덮개(z 200)보다 아래에 깔린 투명 막: 덮개가 숨어 광장 장면이 보일 때(출항 준비·출항·귀항)만 클릭을 먹음
-const BLOCK_TXT = { wait: '⛵ 출항 준비 중 · 선원이 모이면 떠나요' }; // 출항·귀항 영화 장면엔 글 없이 (12/23 — 검은 띠·자막만)
+const BLOCK_TXT = { wait: '⛵ 출항 준비 중 · 선원이 모이면 떠나요', solo: '⛵ 출항 준비 중' }; // 출항·귀항 영화 장면엔 글 없이 (12/23 — 검은 띠·자막만)
 const blockEl = Object.assign(document.createElement('div'), { id: 'bf-block', innerHTML: '<span></span>' });
 blockEl.style.cssText = 'position:fixed;inset:0;z-index:199;cursor:progress;display:none';
 blockEl.firstChild.style.cssText = "position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;white-space:nowrap;font:700 14px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);color:#fff;background:rgba(28,38,66,.82);border:1px solid rgba(255,255,255,.22)";
@@ -70,6 +70,7 @@ function crewNames() {
   const ids = (outCrew.length ? outCrew : seaCrew()).filter(Boolean);
   const nameOf = (id) => (id === my ? myNick() : ppl?.get(id)?.nick) || '선원';
   const names = ids.length ? ids.map(nameOf) : [myNick() || '선원'];
+  if (me.solo) names.push(ANGLER.name);
   return { names, cap: names[0] || myNick() || '선장' };
 }
 function filmCredit(label, main, big = false, serif = false) {
@@ -101,7 +102,7 @@ const TRIP_GUESS = 3 * 60e3; // 표지판 '약 N분 뒤' — 한 판 약 3분으
 function teams() {
   const out = new Map(), my = plazaApi.myId?.();
   for (const [id, p] of plazaApi.people?.() || []) {
-    const b = p.bf; if (id === my || !b?.o || !b.c || (me.o && b.c === me.c)) continue;
+    const b = p.bf; if (id === my || !b?.o || !b.c || (me.o && b.c === me.c) || (b.u && b.o === 2)) continue; // 🎣 혼자 나간 배(u)는 바다 팀 수에 안 셈
     const t = out.get(b.c) || { wait: 0, sea: 0, back: 0, names: [], d: Infinity };
     if (b.o === 1) t.wait++; else if (b.o === 2) { t.sea++; t.names.push(p.nick || '선원'); if (b.d) t.d = Math.min(t.d, b.d); } else t.back++;
     out.set(b.c, t);
@@ -444,6 +445,8 @@ function ensurePanel() {
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k === 'go') depart();
+    if (b.dataset.k === 'solo') depart(true);
+    if (b.dataset.k === 'call') callCrew();
     if (b.dataset.k === 'off') { playUI('click'); leaveBoat('⬇️ 배에서 내렸어요'); }
   });
   document.body.appendChild(panel);
@@ -454,12 +457,14 @@ function drawPanel(list) {
   const on = me.s != null && !me.o && !rides.get(plazaApi.myId?.())?.on; // 올라타는 동안엔 창이 가리지 않게 (제자리에 서면 나옴)
   if (!on) { if (panel) panel.style.display = 'none'; panelKey = ''; return; }
   const p = ensurePanel(), cap = captain(list), amCap = cap?.me, n = list.length;
-  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, !!account.loggedIn]);
+  const solo = amCap && n === 1 && !me.auto; // 🎣 혼자 타면: 혼자 출항하기 (연습) · 선원 모으기 (⚡ 빠른 매치로 와서 기다리는 중이면 예전 그대로)
+  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, solo, !!account.loggedIn]);
   p.style.display = '';
   if (key === panelKey) return;
   panelKey = key;
   const statCls = n >= 3 ? 'full' : n >= 2 ? 'ready' : '';
-  const statTxt = n >= 3 ? '3/3 · 전원 탑승!' : n >= 2 ? '2/3 · 출항 가능!' : '1/3 · 1명 더';
+  const statTxt = n >= 3 ? '3/3 · 전원 탑승!' : n >= 2 ? '2/3 · 출항 가능!' : solo ? '1/3 · 연습 출항 가능' : '1/3 · 1명 더';
+  const oldS = solo ? [0, 1, 2].find((s) => s !== list[0].s) : -1; // 🎣 낚시 영감 자리
   const card = (s) => {
     const c = list.find((x) => x.s === s);
     if (c) {
@@ -471,6 +476,10 @@ function drawPanel(list) {
         + `<div class="bf-name">${esc(c.nick)}</div>`
         + `</div>`;
     }
+    if (s === oldS || solo) {
+      const src = crewPortrait(null, s === oldS ? 'angler' : 'c');
+      return `<div class="bf-card empty"><div class="bf-role">${s === oldS ? ANGLER.title : '횟집'}</div><div class="bf-stage">${src ? `<img src="${src}" alt="" />` : ''}</div><div class="bf-name">${s === oldS ? ANGLER.name : '횟집 사장님'}</div></div>`;
+    }
     const seek = false;
     const bossSrc = crewPortrait(null, s === 0 ? 'a' : 'c');
     const tag = seek ? '랜덤 매칭 중' : n >= 2 ? '출항 시 합류' : '';
@@ -480,10 +489,15 @@ function drawPanel(list) {
       + `<div class="bf-name">${seek ? '선원 기다리는 중' : n >= 2 ? '🍣 횟집 사장님' : '친구 탑승 대기'}</div>`
       + `</div>`;
   };
-  const tip = amCap
+  const tip = solo ? '혼자 가면 두 사람이 같이 타요 · 연습이라 코인은 70%쯤<br>막 클리어 업적·명예의 전당은 2명부터'
+    : amCap
     ? (n < 2 ? '2명 이상 모이면 출항! ' + (IS_MOBILE && quiet() ? '친구를 불러 보세요' : '친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요') : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
     : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
-  const acts = amCap
+  const acts = solo
+    ? '<button type="button" class="bf-btn go" data-k="solo">혼자 출항하기 (연습)</button>'
+      + (IS_MOBILE ? '' : '<button type="button" class="bf-btn off" data-k="call">선원 모으기</button>') // 휴대폰엔 빠른 매치가 없음
+      + '<button type="button" class="bf-btn off" data-k="off">내리기</button>'
+    : amCap
     ? `<button type="button" class="bf-btn go${n >= 2 ? ' glow' : ''}" data-k="go" ${n < 2 ? 'disabled' : ''}>${n >= 2 ? '⛵ 지금 출항!' : '⛵ 출항 (1명 더)'}</button>`
       + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`
     : `<span class="bf-wait">🎬 출항 대기 중…</span>`
@@ -501,14 +515,20 @@ function drawPanel(list) {
 }
 
 // ── ⛵ 출항: 선장 → 광장 소식 (방 코드 + 선원 id) → 선원마다 launch
-function depart() {
+function depart(solo = false) {
   const list = crew(), cap = captain(list);
-  if (!cap?.me || list.length < 2 || me.o) return;
+  if (!cap?.me || me.o || (solo ? list.length !== 1 : list.length < 2)) return;
   playUI('click');
+  if (solo) { outCrew = [plazaApi.myId?.()]; launch(makeCode(), true, 1, true); return; } // 🎣 혼자: 광장 소식 없음 (다른 사람 화면엔 장면을 안 보냄)
   const m = { k: 'bf', a: 'go', c: makeCode(), crew: list.map((c) => c.id) }; // 맨 앞 = 선장
   plazaApi.send?.(m);
   outCrew = m.crew;
   launch(m.c, true, list.length);
+}
+// 선원 모으기 = 배에서 내려 ⚡ 빠른 매치 대어잡이 모집 (남의 모집이 있으면 거기에)
+function callCrew() {
+  leaveBoat();
+  import('../../ui/quickMatch.js').then((m) => { const why = m.qmGo(['bf']); if (why) hud.toast(why, 2600); });
 }
 const idList = (a) => (Array.isArray(a) && a.length >= 1 && a.length <= 3 && a.every((x) => typeof x === 'string' && x && x.length <= 16) ? a : null);
 function onMsg(m, p) {
@@ -622,17 +642,17 @@ function mountCover(src) {
 }
 
 // ── 덮개 (09시와 같은 방식, games/commute/plazaCommute.js): 처음엔 투명 — 광장 장면이 끝나면 하얗게 번지며 보임
-function launch(code, host, n) {
+function launch(code, host, n, solo = false) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);
   amHost = host; me.auto = null; rejoining = false; rejoinInfo = null;
-  me.o = 1; me.d = 0; me.c = code; plazaApi.sendInfo?.();
+  me.o = 1; me.d = 0; me.c = code; me.solo = solo; plazaApi.sendInfo?.();
   drawPanel([]);
-  hud.toast('⛵ 출항 준비! 선원들이 자리를 잡아요', 2200);
-  const q = new URLSearchParams({ plaza: '1', room: code, host: host ? '1' : '0', n: String(n), nick: myNick() });
+  hud.toast(solo ? `⛵ 출항 준비! ${ANGLER.name}이 자리를 잡아요` : '⛵ 출항 준비! 선원들이 자리를 잡아요', 2200);
+  const q = new URLSearchParams({ plaza: '1', room: code, host: host ? '1' : '0', n: String(n), nick: myNick(), ...(solo ? { solo: '1' } : {}) });
   mountCover('/bigfish.html?' + withUi(q));
   scene = 'wait';
-  block(true, 'wait');
+  block(true, solo ? 'solo' : 'wait');
 }
 // 🔍 광장 주소의 ?ui= (화면 크기 비교)를 대어잡이 화면에도 넘김
 const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); if (!quiet()) q.set('hud', 'old'); return q; }; // 🌙 조용한 모양도 광장과 똑같이 (?hud=old = 예전 모양)
@@ -730,7 +750,7 @@ function boatCam(now, dt) {
     if (sh.cut === 'o1') filmCredit('주 연', names.join(' · '));
     else if (sh.cut === 'o2') filmCredit('선 장', cap);
     else if (sh.cut === 'o3') filmCredit('', '🐋 다 같이 대어잡이', true);
-    else if (sh.cut === 'h1' || sh.cut === 'h2') filmCredit('', homeFish ? '그리고… 전설은 돌아왔다' : '…빈 배로 돌아왔다', false, true);
+    else if (sh.cut === 'h1' || sh.cut === 'h2') filmCredit('', me.solo && sh.cut === 'h2' ? `${ANGLER.name}: “${homeFish ? '제법이구먼. 다음엔 여럿이 오게.' : '괜찮네. 바다는 어디 안 가.'}”` : homeFish ? '그리고… 전설은 돌아왔다' : '…빈 배로 돌아왔다', false, true);
   } else {
     const k = 1 - Math.exp(-dt * sh.follow);
     if (!sh.fix) camS.pos.lerp(cv, k); else camS.pos.copy(cv);
@@ -765,7 +785,7 @@ function closeCover(msg) {
     refreshMe().then((ok) => ok && import('../../ui/login.js').then((l) => l.renderMe())).catch(() => {});
     import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
   }
-  me.s = null; me.o = 0; me.d = 0; me.c = null; me.auto = null; amHost = false; outCrew = [];
+  me.s = null; me.o = 0; me.d = 0; me.c = null; me.auto = null; me.solo = false; amHost = false; outCrew = [];
   syncAboard();
   if (wasOut) plazaApi.walkTo?.(DOCK_AT); // 배 옆 부두에 섬 (다시 타기 실패로 바로 닫힌 경우는 원래 자리에)
   plazaApi.sendInfo?.();
@@ -803,7 +823,7 @@ function onFrame(d) {
   if (d.s === 'out') { // 광장에서 배가 떠남 → 끝나기 조금 전에 하얗게
     homeFish = null;
     showGame(false);
-    if (amHost) plazaApi.send?.({ k: 'bf', a: 'out', c: me.c, crew: outCrew, left: Math.round(left * 10) / 10 }); // ③ 다른 사람 화면에도 배가 떠남 (상태보다 먼저)
+    if (amHost && !me.solo) plazaApi.send?.({ k: 'bf', a: 'out', c: me.c, crew: outCrew, left: Math.round(left * 10) / 10 }); // ③ 다른 사람 화면에도 배가 떠남 (상태보다 먼저)
     if (me.o === 1) { me.o = 2; me.d = srvNow(); plazaApi.sendInfo?.(); }
     boatGo(me.c, 'out', null, { len: Math.max(left + 3, 9), near: true });
     setTimeout(() => scene === 'out' && flash(true), (left - 1.1) * 1000);
@@ -815,7 +835,7 @@ function onFrame(d) {
     // ③ 다른 사람 화면에도 배가 들어옴 — 지금 바다에 있는 선원 중 맨 앞 한 명만 알림 (새로고침해 다시 탄 선원 포함)
     const live = seaCrew();
     const cm = fish && Number.isInteger(d.cm) ? d.cm : null;
-    if (live[0] === plazaApi.myId?.()) plazaApi.send?.({ k: 'bf', a: 'home', c: me.c, crew: live, fish, cm });
+    if (live[0] === plazaApi.myId?.() && !me.solo) plazaApi.send?.({ k: 'bf', a: 'home', c: me.c, crew: live, fish, cm });
     boatPrep(me.c, fish, cm); // ⚡ 하얘지는 동안 물고기를 미리 실음
     setTimeout(() => {
       if (scene !== 'home') return;
@@ -873,12 +893,28 @@ function frame(now, p, walking) {
     put(my, me.s, key);
     for (const [id, q] of ppl) if (id !== my && (q.bf?.o === 1 || q.bf?.o === 2) && q.bf.c === me.c) put(id, q.bf.s, key);
   }
+  soloMates();
   for (const [id, r] of rides) if (!r.on) stepRide(id, figs.get(id), dt); // 내리는 사람
   others(ppl, figs, put, list.length);
   // 출항 소식을 받고도 대어잡이가 너무 오래 시작 안 하면 (덮개 안이 멈춤) 접기
   if (cover && scene === 'wait' && now && performance.now() - launchT > 25000) { boatReset(me.c); closeCover('⛵ 출항을 못 했어요 (연결 확인)'); }
 }
 
+// 🎣 혼자 출항: 내 화면의 배 위에 낚시 영감 + 횟집 사장님 (광장 출항·귀항 장면)
+let mates = null;
+function soloMates() {
+  const root = plazaApi.view?.root, on = me.solo && cover && root;
+  if (!on) { if (mates) { for (const m of mates) m.ch.group.removeFromParent(); mates = null; } return; }
+  mates ||= [0, 1, 2].filter((s) => s !== me.s).map((s, i) => {
+    const ch = makeCharacter('#FF8A1F'); dressBoss(ch, i ? 'c' : 'angler');
+    ch.handle.visible = ch.blade.visible = false; root.add(ch.group);
+    return { ch, s };
+  });
+  for (const m of mates) {
+    const at = seatAt(m.s, hasBoat(me.c) ? me.c : null); m.ch.group.visible = !!at?.shown; if (!at) continue;
+    m.ch.group.position.set(at.x, at.y, at.z); m.ch.group.rotation.y = at.yaw;
+  }
+}
 // ── ⚡ 빠른 매치로 온 선원이 모두 타면 선장이 저절로 출항 (12초 안에 다 안 오면 2명 이상이면 출항, 혼자면 내림)
 function autoDepart(list) {
   if (me.s == null || me.o || cover) return;
@@ -919,10 +955,10 @@ function others(ppl, figs, put, aboardN = 0) {
   for (const [id, q] of ppl) {
     const b = q.bf, o = b?.o;
     if (!o || id === my) continue;
-    if (b.c) { const x = tm.get(b.c) || { n: 0, sea: 0 }; x.n++; if (o === 2) x.sea++; tm.set(b.c, x); }
+    if (b.c && !(b.u && o === 2)) { const x = tm.get(b.c) || { n: 0, sea: 0 }; x.n++; if (o === 2) x.sea++; tm.set(b.c, x); }
     if (mine && b.c === mine) continue; // 우리 팀은 frame에서
     if (o === 1) put(id, b.s); // 출항 준비: 부두 배 위
-    else if (o === 2) put(id, b.s, b.c && hasBoat(b.c) ? b.c : '-'); // 바다: 그 팀 배 (아직 없으면 숨김)
+    else if (o === 2) put(id, b.s, b.c && hasBoat(b.c) ? b.c : '-'); // 바다: 그 팀 배 (아직 없으면·🎣 혼자 배면 숨김)
     else { const f = figs.get(id); if (f) { f.c.group.visible = true; f.c.group.position.x = DOCK_AT[0] + 0.5; f.c.group.position.z = BF_BOAT.z + (b.s - 1) * 0.95; } } // 돌아옴: 부두에 나란히
   }
   for (const [key, r] of riders) for (const id of r.ids) { const q = ppl.get(id); if (q?.bf) put(id, q.bf.s, key); } // 벌써 광장으로 내린 사람은 빼고
@@ -966,7 +1002,7 @@ function drawSign(info) {
     const d = Math.min(...sea.map((x) => x.d)), mins = Number.isFinite(d) ? Math.ceil((d + TRIP_GUESS - srvNow()) / 60e3) : null;
     lines = [`🐋 배 ${MAX_SEA}척 모두 바다에`, mins >= 1 ? `약 ${mins}분 뒤 귀항` : '곧 귀항']; color = '#ff5a5f';
   } else if (n) { lines = [`🐋 대어잡이 배 · ${n}/3명`, n >= 3 ? '꽉 찼어요 · 곧 출항!' : '배를 눌러 같이 타기!']; color = '#ffd23f'; }
-  else { lines = ['🐋 다 같이 대어잡이', k ? `바다에 ${k}팀 · 배를 눌러 타기` : '배를 눌러 타기 · 2~3명']; color = '#7ad35a'; }
+  else { lines = ['🐋 다 같이 대어잡이', k ? `바다에 ${k}팀 · 배를 눌러 타기` : '배를 눌러 타기 · 1~3명']; color = '#7ad35a'; }
   drawPlate(sign, lines, color);
 }
 
@@ -976,8 +1012,8 @@ registerAddon({
   beat: true,
   key: 'bf', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 배 위 자리
   whoRow: (p) => (p.bf?.o === 1 || p.bf?.o === 2 ? { where: '🐋 대어잡이 중', btn: '🚶 선착장 가기', go: () => plazaApi.walkTo?.(DOCK_AT) } : null), // 👥 사람 목록 (plaza/basics.md 5장)
-  state: () => (me.s != null ? { s: me.s, t: Math.round(me.t), o: me.o, ...(me.d ? { d: Math.round(me.d) } : {}), ...(me.o && me.c ? { c: me.c } : {}) } : null),
-  clean: (v) => (v && typeof v === 'object' && [0, 1, 2].includes(v.s) && Number.isFinite(v.t) ? { s: v.s, t: v.t, o: [1, 2, 3].includes(v.o) ? v.o : 0, d: Number.isFinite(v.d) ? v.d : 0, c: typeof v.c === 'string' && CODE_RE.test(v.c) ? v.c : null } : null),
+  state: () => (me.s != null ? { s: me.s, t: Math.round(me.t), o: me.o, ...(me.d ? { d: Math.round(me.d) } : {}), ...(me.o && me.c ? { c: me.c } : {}), ...(me.o && me.solo ? { u: 1 } : {}) } : null),
+  clean: (v) => (v && typeof v === 'object' && [0, 1, 2].includes(v.s) && Number.isFinite(v.t) ? { s: v.s, t: v.t, o: [1, 2, 3].includes(v.o) ? v.o : 0, d: Number.isFinite(v.d) ? v.d : 0, c: typeof v.c === 'string' && CODE_RE.test(v.c) ? v.c : null, ...(v.u ? { u: 1 } : {}) } : null),
   msgKind: 'bf',
   onMsg,
   spots: { bfboat: () => plazaApi.walkNear(DOCK_AT, board) },

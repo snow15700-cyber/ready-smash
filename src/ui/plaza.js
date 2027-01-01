@@ -30,6 +30,7 @@ import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needTe
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
+import { RUN } from '../games/home/homeWalk.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
@@ -340,7 +341,7 @@ function onMsg(link, m) {
   const now = performance.now() / 1000;
   if (now - (pz.lastSay.get(m.id) ?? -9) < SAY_GAP * 0.9) return; // 너무 자주 오면 무시
   pz.lastSay.set(m.id, now);
-  view.say(m.id, text);
+  view.say(m.id, text, +m.c);
   logSay(pz.people.get(m.id).nick, text, pz.people.get(m.id).guest); // 📜 기록 창
   if (pinOf(String(m.c)) && Array.isArray(m.at) && m.at.length === 2) { // 📍 말한 사람 40m 안 자리만 (엉뚱한 자리 막기)
     const q = pz.people.get(m.id), a = q.w && posAt(q.w, Date.now()), x = m.at[0] / 10, z = m.at[1] / 10;
@@ -365,10 +366,11 @@ const keys = initKeys({
 });
 // 걷는 빠르기 배수 (콘텐츠가 정함 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1). 0.2 단위로 끊어서 바뀔 때만 보냄(1 → 0.8 → 0.6 → 0.4 → 0.2 → 꽉 차면 0.15)
 function walkMul() {
-  let m = 1;
-  for (const a of addons()) { const v = a.walkMul?.(); if (v != null) m = Math.min(m, v); }
+  let m = 1, n = 5;
+  for (const a of addons()) { const v = a.walkMul?.(); if (v != null) { m = Math.min(m, v); if (a.walkFine) n = 10; } }
+  if (m === 1 && keys.shift && !addons().some((a) => a.noRun?.())) return RUN; // 🏃 Shift 달리기
   if (m <= 0.16) return 0.15; // 꽉 찬 큰 눈덩이 = 15% (12/14)
-  return Math.max(0.2, Math.min(1, Math.round(m * 5) / 5));
+  return Math.max(0.2, Math.min(1, Math.round(m * n) / n));
 }
 // pt로 걸어간다 (막히면 모서리를 돌아서). then: 도착하면 할 일 · keepSeat: 탁구대 자리로 가는 길 (자리에서 안 내려옴)
 function walkTo(pt, { then = null, keepSeat = false } = {}) {
@@ -395,7 +397,7 @@ function walkTo(pt, { then = null, keepSeat = false } = {}) {
 }
 function stepWalk(from, to, nowMs) {
   const v = walkMul();
-  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) };
+  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v !== 1 ? { v } : {}) };
   view.put(myFig());
   sendInfo();
 }
@@ -724,7 +726,7 @@ function say(c) {
   if (p.v) m.v = p.v;
   if (at) m.at = [Math.round(at[0] * 10), Math.round(at[1] * 10)];
   pz.link?.send(m);
-  view.say(myId, p.text);
+  view.say(myId, p.text, +c);
   if (at) showPin(myId, myNick(), at[0], at[1], true);
   logSay(myNick(), p.text, !account.loggedIn);
   return true;
@@ -803,7 +805,7 @@ function acceptInvite(id) {
 const qc = initQuickChat({
   say,
   ctx: chatCtx,
-  canKey: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game,
+  canKey: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game && !addons().some((a) => a.noKeys?.()),
   emote: (k) => { initAudio(); playUI('click'); return doEmote(k); },
   openCloset: () => openDress('closet', 'emote'),
   click: () => playUI('click'),
@@ -875,7 +877,7 @@ export function plazaFrame(now) {
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
-  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look); }
+  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look, addonCam()); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
@@ -945,7 +947,7 @@ export function plazaFrame(now) {
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
   pt = pnow();
-  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat, rememberPlazaEnv());
+  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat && !addons().some((a) => a.noBubble?.()), rememberPlazaEnv());
   plap('경기장 거품', pt);
   return true;
 }

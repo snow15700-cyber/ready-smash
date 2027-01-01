@@ -2,7 +2,8 @@
 // 내 고양이 창(myCats.js) 안에서만 돎 · 그림판은 창의 사진용 렌더러를 잠깐 빌림(크기·바탕 되돌려 줌) · 아무 데나 누르면 넘김
 import * as THREE from 'three';
 import { KIT } from '../fishing/models.js';
-import { COATS, makeCat, setCatWear } from './models.js';
+import { COATS } from './models.js';
+import { HOP_T, LEN, makeNewCat, mixPose, poseOf } from './newCat.js';
 import { playDoor, playMeow } from '../../audio.js';
 import { noIcon } from '../../ui/nearPin.js';
 
@@ -50,11 +51,14 @@ export function createHomeCut(box, ren) {
     // 문 → 러그: 살짝 휘어서 뛰어와 마지막에 폴짝 앞으로
     const s = k * (0.55 + 0.45 * k), x = DOOR.x * (1 - s) + Math.sin(s * Math.PI) * 0.26, z = DOOR.z - 0.25 + s * (1.12 - DOOR.z + 0.25), h = cl((t - (RUN1 - HOP)) / HOP), sway = Math.sin((t - RUB) * 5.6) * rub;
     const nx = DOOR.x * (1 - s - 0.02) + Math.sin((s + 0.02) * Math.PI) * 0.26;
-    u.fx.hop = 0; u.anim(t * (t < RUB ? 1.9 : 1), t < RUN0 ? 'stand' : h <= 0 ? 'walk' : t < RUB ? 'stand' : 'pet');
+    // 시간만으로 정하는 자세(처음 준비 그리기 때 시각을 되감으므로): 서기 → 꼬리 세우고 뛰기 → 폴짝 → 볼 비비기
+    const hopU = HOP_T[0] + ((t - (RUN1 - HOP)) / HOP) * (HOP_T[1] - HOP_T[0]);
+    let p = mixPose(poseOf('stand', t), poseOf('come', t * 1.9), cl((t - RUN0) / 0.12)); if (hopU > 0) p = mixPose(p, poseOf('hop', t, Math.min(hopU, LEN.hop - 0.001)), cl(hopU / 0.1)); p = mixPose(p, poseOf('pet', t), cl((t - RUB + 0.1) / 0.25));
+    if (rub) { p = { ...p, head: [...p.head] }; p.head[0] += sway * 0.05; p.head[4] += sway * 0.28; p.head[5] -= sway * 0.34; }
+    u.pose(p);
     m.visible = t > 0.12; m.position.set(x + sway * 0.055, Math.sin(h * Math.PI) * 0.34 + (h <= 0 && run > 0 ? Math.abs(Math.sin(t * 13)) * 0.05 : 0), z + rub * 0.12);
     m.rotation.set(0, run < 1 ? Math.atan2(nx - x, 0.09) * (1 - h) : -sway * 0.3, -sway * 0.05);
     const land = cl((t - RUN1) / 0.2), sq = land > 0 && land < 1 ? Math.sin(land * Math.PI) * 0.13 : 0; m.scale.set(1 + sq, 1 - sq, 1 + sq);
-    if (rub) { u.parts.head.rotation.z = -sway * 0.34; u.parts.head.rotation.y = sway * 0.28; u.parts.head.position.x = sway * 0.05; }
     R.sh.position.set(m.position.x, 0.034, m.position.z); R.sh.scale.setScalar(1 - Math.sin(h * Math.PI) * 0.35); R.sh.visible = m.visible;
     R.hearts.forEach((q, i) => { const p = (t - RUB - 0.1 - i * 0.11) / 0.95, on = p > 0 && p < 1; q.visible = on; if (!on) return; const a = (i % 2 ? 1 : -1) * (0.3 + (i % 3) * 0.13); q.position.set(x + a * (0.75 + p * 0.45) + Math.sin(p * 6 + i) * 0.03, 0.55 + (i % 4) * 0.08 + p * 0.62, z + 0.1); q.scale.setScalar((0.13 + (i % 3) * 0.035) * back(p * 4)); q.material.opacity = 1 - cl((p - 0.65) / 0.35); });
     const c = ease(cl(t / 1.5)), wide = Math.max(1, 0.82 / R.cam.aspect); R.cam.position.set(0.12 * (1 - c), 1.0 - 0.18 * c, 1.12 + (2.65 - 0.4 * c) * wide); R.cam.lookAt(0, 0.62 - 0.02 * c, 0.6); // 살짝 다가감
@@ -62,14 +66,14 @@ export function createHomeCut(box, ren) {
   }
   function end() {
     const L = live; if (!L) return; live = null; cancelAnimationFrame(L.raf); L.el.classList.remove('on');
-    setTimeout(() => { L.el.remove(); }, FADE * 1000 + 30); R.scene.remove(L.m); L.m.traverse((o) => o.geometry?.dispose?.());
+    setTimeout(() => { L.el.remove(); }, FADE * 1000 + 30); R.scene.remove(L.m);
     ren.setPixelRatio(L.keep[2]); L.img(); ren.setSize(L.keep[0], L.keep[1], false); L.done();
   }
   function play(id, wear, name) {
     end(); R ||= room();
     return new Promise((done) => {
       const el = document.createElement('div'), p = document.createElement('p'), v = new THREE.Vector2(), cv = ren.domElement, w = box.clientWidth, h = box.clientHeight; el.className = 'hcut'; p.textContent = noIcon(`🏠 ${subj(name)} 우리 집에 왔어요!`); el.append(cv, p); box.appendChild(el);
-      ren.getSize(v); const m = makeCat(id); setCatWear(m, wear || {}); R.scene.add(m);
+      ren.getSize(v); const m = makeNewCat(id); m.userData.wear(wear || {}); R.scene.add(m);
       const L = live = { el, m, done, raf: 0, keep: [v.x, v.y, ren.getPixelRatio()], img() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); cv.replaceWith(c); } }; // img = 걷히는 동안 마지막 그림 (그림판은 바로 돌려줌)
       ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ren.setSize(w, h, false); ren.setClearColor(0xf6dfb8, 1); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
       el.addEventListener('click', (e) => { e.stopPropagation(); end(); });

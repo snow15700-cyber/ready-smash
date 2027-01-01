@@ -325,6 +325,7 @@ export function houseKit(opt = {}) {
       rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0), zone });
       return kit;
     },
+    floorId: (x, z) => deco[rooms[rooms.findIndex((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)]?.zone]?.f || null, // 그 자리에 깔린 바닥 (👟 발소리)
     restyle(next = []) {
       deco = next;
       for (const f of faces) f.mesh.material[f.idx] = wpOf(f.zone) || f.base;
@@ -402,14 +403,6 @@ export function houseKit(opt = {}) {
       m.rotation.z = -Math.sign(xe) * ang;
       m.userData.eave = true; // 🏠 진짜 지붕(roofs.js)을 얹으면 숨김 (지붕 위로 삐져나오지 않게)
       walls.push({ a: [xe, z0], b: [xe, z1], h: 2.6, holes: [], mesh: m, beam: true });
-      return kit;
-    },
-    // 창가 앉는 자리 (붙박이 — 집 모양의 일부)
-    windowSeat(cx, cz, w) {
-      blocks.push([cx - w / 2, cz - 0.31, cx + w / 2, cz + 0.31]);
-      rbox(root, w, 0.42, 0.62, toon(COL.trim), cx, 0.21, cz, 0.05);
-      rbox(root, w - 0.08, 0.12, 0.56, toon(COL.blue), cx, 0.48, cz, 0.06);
-      for (const sx of [-1, 1]) { const c = rbox(root, 0.42, 0.3, 0.14, toon(sx < 0 ? COL.orange : 0xfff4dc), cx + sx * (w / 2 - 0.35), 0.66, cz - 0.18, 0.07); c.rotation.y = sx * 0.2; }
       return kit;
     },
     outside(x0, z0, x1, z1, kind, seed) { outside(root, x0, z0, x1, z1, kind, seed); return kit; },

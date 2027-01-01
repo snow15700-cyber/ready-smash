@@ -183,8 +183,9 @@ function mergeCity() {
     const span = NEON_KIT.SPAN;
     Object.values(SCENES).forEach(S => {
         S.items.filter(o => o.userData.alone).forEach(o => MergeKit.group(o));   // 주탑·표지판 다리: 그 물체 안에서만
-        const list = S.items.filter(o => !o.userData.alone);
-        batches.push(MergeKit.scrollBatch(list, S === SCENES.city ? city.deco : S.root, span));
+        const list = S.items.filter(o => !o.userData.alone), box = S === SCENES.city ? city.deco : S.root, mixed = o => o.userData.home !== undefined;
+        batches.push(MergeKit.scrollBatch(list.filter(o => !mixed(o)), box, span));
+        if (list.some(mixed)) batches.push(MergeKit.scrollBatch(list.filter(mixed), box, span, city.mix));
     });
     batches.push(MergeKit.scrollBatch(city.roadList, city.root, span));
 }
@@ -194,7 +195,7 @@ function tickScenes(dist, beat) {
     const bpm = BPM / 60 / Math.max(60, (roadSpeed || 0) / lapRate);
     Object.entries(SCENES).forEach(([k, S]) => {
         S.update(dist, city.pulse, energySm, beat);
-        S.items.forEach(o => { o.visible = sceneAtBeat(beat + (-o.position.z) * bpm) === k; });
+        S.items.forEach(o => { o.visible = o.position.z < 5000 && sceneAtBeat(beat + (-o.position.z) * bpm) === k; });   // 9999 = 지금 안 쓰는 토막
     });
     const hi = window.NeonHi && NeonHi.on;   // '높음' 그래픽이면 풍경은 32-neon-hi.js가 그림
     if (hi) batches[batches.length - 1].sync(); else batches.forEach(b => b.sync());

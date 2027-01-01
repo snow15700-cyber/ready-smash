@@ -4,30 +4,32 @@
    · 평소엔 게임 이름, 도전장 링크로 왔으면 그 친구의 길에서만 이겨야 할 기록
    · 차·반려동물·설정은 아래에서 올라오는 창(lobbySheet) */
 
-/* ---- 지금 순위: 이번 주 순위표를 미리 받아 두고 기기에서 셈 (SQL 180) ---- */
+/* ---- 지금 순위: 순위표를 미리 받아 두고 기기에서 셈 (SQL 180·187). 이 길을 달린 친구가 있으면 친구끼리, 없으면 전체 ---- */
 const LiveRank = (function () {
-    const T = {};   // 길 → { secs: 남의 이번 주 기록(큰 것부터, 1000명까지), more: 그 아래에 사람이 더 있음, me: 내 이번 주 순위 }
+    const T = {};   // 길 → { who: '친구 중' | '전체', secs: 남의 기록(큰 것부터, 1000명까지), more: 그 아래에 사람이 더 있음, me: 내 순위 }
     async function load(k, after) {
         try {
             if (after) await after;
-            const b = await fetchRank(k, true);
-            T[k] = { secs: b.secs, more: b.total - (b.me ? 1 : 0) > b.secs.length, me: b.me && b.me.rank };
+            let b = null, who = '친구 중';
+            if (isAcct()) try { b = await fetchRank(k, true); } catch (e) {}
+            if (!b || !b.secs.length) { who = '전체'; b = await fetchRank(k, false); }
+            T[k] = { who, secs: b.secs, more: b.total - (b.me ? 1 : 0) > b.secs.length, me: b.me && b.me.rank };
             if (gameState === 'LOBBY') frontDraw();
         } catch (e) {}   // 못 받으면 순위 없이 초만
     }
-    // t초까지 갔을 때 몇 위인지. 아직 모르면 '' · 표 밖이면 '1000위 밖'
+    // t초까지 갔을 때 몇 위인지. 아직 모르면 '' · 표 밖이면 '전체 1000위 밖'
     function text(k, t) {
         const b = T[k]; if (!b) return '';
         const n = b.secs.findIndex(s => s <= t);
-        return n < 0 && b.more ? `${b.secs.length}위 밖` : `${n < 0 ? b.secs.length + 1 : n + 1}위`;
+        return b.who + ' ' + (n < 0 && b.more ? `${b.secs.length}위 밖` : `${n < 0 ? b.secs.length + 1 : n + 1}위`);
     }
-    return { load, text, mine: k => T[k] && T[k].me ? `이번 주 ${T[k].me}위` : '' };
+    return { load, text, mine: k => T[k] && T[k].me ? `${T[k].who} ${T[k].me}위` : '' };
 })();
 
-/* ---- ❄️ 마지막 퇴근길: 길 목록 맨 끝의 이야기 (12/30 사용자: main에도 넣음, 나중에 공개 배포할 때 뺌) ----
-   끄기 = STORY_IN_LIST를 false로 → 전처럼 광장에서 열었을 때 설정 창에만. selectedTheme은 그대로 두고 따로 셈 (기록·순위·음악 표에 없는 길)
+/* ---- ❄️ 마지막 퇴근길: 길 목록 맨 끝의 이야기. 광장에서 들어온 사람에게만(12/31 사용자: 광장 업적과 이어져 있어서). 주소로 바로 연 창에는 안 보임
+   selectedTheme은 그대로 두고 따로 셈 (기록·순위·음악 표에 없는 길)
    뒤 배경 = 실제 게임 화면을 찍은 반복 영상(scripts/lastride-preview.cjs). 영상이 덮는 동안 3D는 쉼 */
-const STORY_IN_LIST = true;
+const STORY_IN_LIST = !!(window.Smash && Smash.inPlaza);
 const Story = {
     on: false, el: null, next: 0,
     load() {
@@ -198,12 +200,14 @@ const PANEL = {
         }).join('') + `<p class="lk-note">${userData.pet ? '타는 중인 친구를 한 번 더 누르면 내려요' : '지금은 혼자 달려요'}</p>`;
     },
     set() {
-        const me = window.Smash && Smash.me, news = hasNewPatch(), story = !STORY_IN_LIST && window.Smash && Smash.inPlaza;   // 마지막 퇴근길: 길 목록에서 빼면 광장에서 열었을 때만 여기에 (launch.md)
+        const me = window.Smash && Smash.me, news = hasNewPatch();
         return lkRow({ b: '내 이름', s: me ? '순위에 이 닉네임으로 올라가요' : '로그인하면 닉네임으로 순위에 올라가요', fn: 'openNickname(false)', end: esc(me ? me.nick : window.Account && Account.on ? '가입, 로그인' : '손님') })
+            + lkRow({ b: '친구', s: '친구끼리 순위를 볼 수 있어요', fn: 'Friends.open()', end: Friends.n ? `<em>신청 ${Friends.n}</em>` : '' })
             + lkRow({ b: '그래픽', s: '느리면 낮춰 보세요', fn: 'cycleGfx();renderLobbyPanel()', end: GFX[gfxLevel][0] })
             + lkRow({ b: '소리', s: '음악과 효과음', fn: 'toggleMute();renderLobbyPanel()', end: isMuted ? '꺼짐' : '켜짐' })
+            + lkRow({ b: '건의·버그 제보', s: '운영자가 직접 읽어요', fn: 'Feedback.open()' })
             + lkRow({ b: '업데이트 소식', s: news ? '새로 바뀐 것이 있어요' : '그동안 바뀐 것', fn: 'openUpdates()', end: news ? '<em>새 소식</em>' : '' })
             + (window.openOutside ? lkRow({ b: '크롬이나 사파리에서 열기', s: '더 넓게 볼 수 있어요. 로그인은 거기서 한 번 더 해요', fn: 'openOutside()' }) : '')
-            + (story ? lkRow({ b: '마지막 퇴근길', s: `이야기, 약 11분. 엔딩 ${Smash.ends.length}/4`, fn: 'Smash.openStory()' }) : '');
+            + `<p class="lk-note">${[['privacy', '개인정보처리방침'], ['terms', '이용약관']].map(([f, t]) => `<a href="/${f}.html" target="_blank" rel="noopener">${t}</a>`).join('')}</p>`;
     }
 };

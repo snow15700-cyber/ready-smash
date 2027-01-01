@@ -18,7 +18,7 @@ import { ISLE } from '../games/island/flag.js';
 import { pnow, plap, pmark } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
-import { bakeMatchChar } from '../charBake.js';
+import { dressMatchChar } from '../motion/bend.js';
 import { applyLook, arenaOf } from '../items.js';
 import { AI_LOOK, AI_NAME, KIM_ID } from '../match.js';
 import { joinRoom } from '../net.js';
@@ -231,7 +231,7 @@ function beginIn() {
   if (!isVt(bub.t)) snapStart(true);
   const pl = bub.r.pl;
   const n = names();
-  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
+  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, humans: bub.r.pl.filter((p) => p.id !== KIM_ID).map((p) => p.id), send: { toss() {}, swing() {} } });
   bub.game.view = 'free';
   setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
@@ -295,7 +295,7 @@ function onMembers(list) {
 }
 // 선수 꾸미기 입히기 + 경기에도 알려 줌 (승리 포즈 = 감정표현 4칸, src/victory.js)
 function setLooks() {
-  for (const p of bub.r.pl) { const lk = lookOf(p.id), c = world.team[p.side][p.slot]; applyLook(c, lk); bakeMatchChar(c); bub.game.looks[p.side][p.slot] = lk; }
+  for (const p of bub.r.pl) { const lk = lookOf(p.id), c = world.team[p.side][p.slot]; applyLook(c, lk); dressMatchChar(c); bub.game.looks[p.side][p.slot] = lk; }
 }
 const lookOf = (id) => (id === KIM_ID ? AI_LOOK : bub.members.find((m) => m.id === id)?.look || {});
 function names() {
@@ -318,6 +318,7 @@ function onMsg(m) {
     if (p && bub.game && typeof m.id === 'string') bub.game.onPose(p.side, p.slot || 0, m.id);
     return;
   }
+  if (m.k === 'fskip') { bub.game?.fin?.skip(m.from, m.p); return; } // 🎬 경기 끝 연출 건너뛰기
   if (m.k !== 'ev' || !m.ev || typeof m.ev !== 'object') return;
   const ev = m.ev;
   // 시계: 방장이 소식마다 실어 보내는 '보낸 시각' th (선수끼리 시계 맞추기는 직접 길로만 가서 여기선 거의 안 들림, room.js pingHost)
@@ -511,7 +512,7 @@ const AI_CAM = 1.1; // 광장 카메라 → 경기 카메라 (초) // 마지막�
 introHooks.waveStart = (t) => {
   if (!view || !world.plaza || !world.arena || !lastEnv || !tableOf(t) || bub.phase !== 'off') return false;
   if (mw.on) finishWave();
-  const cp = view.cam.pos.clone(), cl = view.cam.look.clone(), fov = world.camera.fov;
+  const near = view.focusP > 0, cp = near ? world.camera.position.clone() : view.cam.pos.clone(), cl = near ? view.camLook() : view.cam.look.clone(), fov = world.camera.fov; // near = 콘텐츠가 카메라를 잡고 있었으면 그 자리에서 (김제빵 앞)
   snapStart(true); // 가벼운 물결: 광장을 지금 모습으로 찍어 둠 (setFrame 전, 사진은 광장과 같이 돌아감)
   view.setFrame(t); // 광장을 그 탁구대가 원점에 오게 돌려 놓음 (경기 좌표)
   const m = world.plaza.root.matrixWorld;
@@ -535,14 +536,16 @@ introHooks.waveFrame = (ti, now) => {
 };
 introHooks.waveStop = () => { if (mw.on && mw.enter) finishWave(); };
 // 경기 끝: 광장으로 돌아올 때 (plaza.js roomHooks.onEnd). look = 그 경기 방장 꾸미기 (물결 동안 그 경기장 그대로)
-export function matchWaveOut(t, look) {
+export function matchWaveOut(t, look, cut = null) { // cut = 광장이 보이자마자 콘텐츠가 맡을 카메라 { pos, look } (🍞 김제빵 챌린지 끝)
   if (mw.on) finishWave();
   if (!view || !world.plaza || !world.arena || !tableOf(t) || bub.phase !== 'off') return;
   mw = { on: true, enter: false, t, q: 0, look, env: null, cam: null, t0: performance.now() / 1000 };
+  if (!cut) view.setFocus(null, true); // 시작할 때 김제빵을 보던 카메라가 남아 있으면 내 뒤로
   view.setFrame(t);
   // 가벼운 물결: 경기장을 광장 카메라 자리에서 찍어 둠 (물결 동안 화면은 광장 카메라라서. 경기 캐릭터는 빼고 — 광장의 나·사람들이 대신)
   const m = world.plaza.root.updateMatrixWorld(true) || world.plaza.root.matrixWorld;
-  snapStart(false, { pos: view.cam.pos.clone().applyMatrix4(m).toArray(), look: view.cam.look.clone().applyMatrix4(m).toArray(), fov: world.camera.fov });
+  const P = cut ? new THREE.Vector3(...cut.pos) : view.cam.pos.clone(), L = cut ? new THREE.Vector3(...cut.look) : view.cam.look.clone();
+  snapStart(false, { pos: P.applyMatrix4(m).toArray(), look: L.applyMatrix4(m).toArray(), fov: world.camera.fov });
   prep();
   playUI('rare');
 }
@@ -568,7 +571,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
     // 프레임마다 조금씩 + 느린 PC에서도 늦어도 WAVE_DUR의 2배 안에는 끝나게
     mw.q = Math.min(1, Math.max(mw.q + dt / WAVE_DUR, (now - mw.t0) / (WAVE_DUR * 2)));
     const R = drawWave(mw.q, false, now, plazaEnv, mw.q < 1);
-    view.setPlazaBits(mw.q > 0.7);
+    view.setPlazaBits(mw.q > 0.7); if (mw.t === 'kim' && R > 2.2) view.showKim(true); // 김제빵은 고리가 지나가면 바로
     const T = tableOf(mw.t);
     view.setFilter((f, p) => Math.hypot(p[0] - T.x, p[1] - T.z) < R); // 광장 사람은 물결이 지나간 곳부터 보임
     for (const side of world.team) for (const c of side) c.group.visible = false; // 경기 캐릭터 대신 광장의 나·사람들
@@ -592,6 +595,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   if (!r || r.code !== bub.code) bub.gone ||= performance.now(); else bub.gone = 0;
   const ended = bub.gone && performance.now() - bub.gone > 1500;
   if (!ok || !inside || ended) beginOut();
+  if (bub.phase === 'off') return; // 붙는 중(join)에 취소돼 이미 다 정리됨 — 아래로 가면 숨긴 경기장이 다시 켜져 광장에 겹쳐 남음
   if (bub.phase === 'join') {
     if (performance.now() - bub.joinAt > JOIN_WAIT) { failed.set(bub.code, performance.now()); stop(); return; } // 방장 소식이 없음 → 이 경기는 10초 동안 다시 안 붙음
     // 방장 꾸미기를 알고(배경), 그 배경이 다 지어지면 물결 시작
@@ -621,9 +625,10 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   // 경기 그리기 (공·선수·관중석 시점)
   if (bub.game) {
     // 🏆 승리 포즈 동안은 경기 쪽이 카메라를 잡음 (모든 사람이 같은 구도, src/victory.js) — 끝나면 원래대로
-    const vc = victoryCamOn(bub.game.vic, now + bub.game.offset);
+    const fin = !!bub.game.fin?.frame(); // 🎬 명장면 (ui/finale.js)
+    const vc = fin || victoryCamOn(bub.game.vic, now + bub.game.offset);
     if (vc !== !!bub.vicCam) { bub.vicCam = vc; view.setCamOff(vc || bub.seated); }
-    bub.game.update(now + bub.game.offset);
+    if (!fin) bub.game.update(now + bub.game.offset);
     for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, dt);
   }
 }

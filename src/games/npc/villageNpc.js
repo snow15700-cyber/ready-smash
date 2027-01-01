@@ -10,6 +10,7 @@ import { slopeAt } from '../village/sledRide.js';
 import { npcDid, waiting, wants } from './did.js';
 import { npcDoneToast } from './done.js';
 import { createNpc } from './people.js';
+import { isNeighbor } from './neighbor.js';
 import { createStars } from './stars.js';
 import * as T from './talk.js';
 
@@ -79,6 +80,7 @@ export function createVillageNpc(o) {
         if (off || !ids.includes(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; }
         const talking = now?.id === id; if (id === 'penguin' && hypot(o.st.x, o.st.z) < 60 && !talking) follow(dt);
         const q = pos(id); if (!q) continue; const d = hypot(o.st.x - q[0], o.st.z - q[1]); let u = people[id];
+        if (isNeighbor(id) && !talking && !(u?.n.root.visible && d < 14)) { if (u) u.n.root.visible = u.shade.visible = false; continue; } // 🏠 마을 집으로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
         if (!u) { if (d > 34) continue; const n = createNpc(id), shade = new THREE.Mesh(shadeG, shadeM); shade.renderOrder = 2; o.scene.add(n.root, shade); u = people[id] = { n, shade, yaw: P[id].yaw || 0 }; }
         const v = d < 45; u.n.root.visible = u.shade.visible = v; if (!v) continue;
         const base = id === 'penguin' ? bird.yaw : P[id].yaw, y = walkY(...q); u.yaw += wrap((talking && shot ? shot.a : base) - u.yaw) * (1 - exp(-dt * (talking ? 8 : 5)));

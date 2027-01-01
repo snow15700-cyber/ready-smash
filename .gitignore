@@ -6,3 +6,4 @@ dist
 *.png
 !public/icons/*.png
 __pycache__
+*.dump

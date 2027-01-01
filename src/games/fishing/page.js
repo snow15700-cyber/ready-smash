@@ -12,6 +12,7 @@ import { STAND } from './rules.js';
 import { HOLD_MS, TUNE, createFishing, dexOpen, initSound, openDex } from './session.js';
 import { makeCat } from '../cats/models.js';
 import { BEAT } from './beat.js';
+import { makeSplashes } from './world.js';
 import { GENRES, stageRhythm } from './data.js';
 import { ROD_LIST } from './rods.js';
 import { makePhrase, makeSong, playBeat, playFinish, playMelody } from './rhythm.js';
@@ -47,7 +48,7 @@ const { root, anim } = buildCampus();
 scene.add(root);
 
 let online = false;
-const F = createFishing({ scene, camera, canWalk: true, isOnline: () => online, clock: srvNow, gear: { rod: params.get('rod'), bob: params.get('bob') } }); // ?rod=rod_whale&bob=bob_octo = 낚시 아이템 시안 (items.md)
+const F = createFishing({ splashes: params.get('splash') === 'old' ? makeSplashes : null, /* 🌊 ?splash=old = 예전 물보라 (catch.md 4-7) */ scene, camera, canWalk: true, isOnline: () => online, clock: srvNow, gear: { rod: params.get('rod'), bob: params.get('bob') } }); // ?rod=rod_whale&bob=bob_octo = 낚시 아이템 시안 (items.md)
 const S = F.S;
 const STAND_AT = { jazz: [11, 45.6], ballad: [-4, 51], rock: [26, 51], harbor: [-14, 44.9], yard: [-25.2, 51], tip: [-28.5, 56.1] }; // ?stand=ballad 처럼 (13-3: 팔 자리 시험) 또는 ?stand=x,z
 const GENRE_AT = { harbor: 'off', yard: 'off', tip: 'off' }; // ⚓ 항구 = 장르 없음

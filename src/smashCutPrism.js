@@ -389,11 +389,9 @@ export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, sta
         if (bg) fitBg(bg, 1.03 + 0.09 * lin(e, WT_P.stage, ret));
         c.stage = { show: stageShow, bg: bg || fallbackBg, light: stageLight };
 
-        // 캐릭터 살짝 부양 + 발사 시 뒤로 살짝 반동
+        // 캐릭터 살짝 부양 (팔·허리는 motion/cutPose.js prism)
         const lift = e >= WT_P.stage ? 0.18 * ease(lin(e, WT_P.stage, WT_P.stage + 0.35)) * (1 - lin(e, ret - 0.25, ret)) : 0;
-        const recoil = firing ? -0.14 * Math.exp(-(e - WT_P.beam) * 6) : 0;
         ch.body.position.y = lift;
-        ch.body.rotation.x = recoil;
 
         // 바닥 궤도 마법진
         floor.visible = e >= WT_P.stage;

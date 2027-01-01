@@ -9,7 +9,7 @@ import { rollBody } from './skateLink.js';
 import { TIERS, tierOf } from './trainPlay.js';
 import { playUI } from '../../audio.js';
 import { noIcon } from '../../ui/nearPin.js';
-import { alongPath } from '../home/homeWalk.js';
+import { RUN, alongPath } from '../home/homeWalk.js';
 
 const NAMES = ['🐌 느리게', '✂️ 줄 끊기', '💥 뒤쪽 모두', '🌪️ 기차 해체'];
 const LEAD = 1.8; // 사람이 갈 자리를 이만큼(초) 앞까지 셈
@@ -53,7 +53,7 @@ export function createSnowFight(o) {
         const r = Math.hypot(x, z), k = r > SKATE.edge ? SKATE.edge / r : 1; return [x * k, z * k];
       }
       if (f.sk) { const b = { ...f.sk, v: [...f.sk.v], path: [...f.sk.path] }; for (let i = 0; i < N; i++) { if (b.dir && !b.path.length) { const a = Math.atan2(-b.dir[0], -b.dir[1]) + w * d; b.dir = [-Math.sin(a), -Math.cos(a)]; } if (rollBody(b, d, o.rules().ok)) break; } return [b.x, b.z]; }
-      if (f.walk) { const q = alongPath(f.walk.pts, WALK * ((performance.now() - f.walk.t) / 1000 + sec)); return [q.x, q.z]; }
+      if (f.walk) { const q = alongPath(f.walk.pts, WALK * (f.walk.run ? RUN : 1) * ((performance.now() - f.walk.t) / 1000 + sec)); return [q.x, q.z]; }
       return [f.x, f.z];
     },
     back(id, sec) { const q = vel.get(id); if (!q) return null; const s = Math.max(0, Math.min(0.5, sec)); return { x: q.x - q.vx * s, z: q.z - q.vz * s }; },

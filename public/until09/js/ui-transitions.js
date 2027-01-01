@@ -3,7 +3,7 @@
    - 나타날 때: 팝업은 살짝 커지며 등장
    - 사라질 때: 화면은 즉시 숨기고(게임 동작 그대로), 똑같이 생긴 '잔상'을 0.2초 동안 흐리게 지움 */
 (function () {
-var POPUP = ['rankModal', 'adoptModal', 'newsModal', 'tieModal'];   // 아래에서 올라오는 창 (올라오는 움직임은 css/sheet.css, 여기서는 닫힐 때 내려가는 잔상만)
+var POPUP = ['rankModal', 'adoptModal', 'newsModal', 'tieModal', 'friendModal'];   // 아래에서 올라오는 창 (올라오는 움직임은 css/sheet.css, 여기서는 닫힐 때 내려가는 잔상만)
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 function once(el, cls, ms) { restart(el, cls); setTimeout(function () { el.classList.remove(cls); }, ms); }
 function ghost(el, cls, ms) {   // 사라진 화면의 잔상을 잠깐 보여주며 흐리게

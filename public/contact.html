@@ -22,11 +22,11 @@
       <li>💬 그 밖의 의견</li>
     </ul>
     <p><a id="form" class="go" href="#">📝 문의 남기기 (구글 폼)</a></p>
-    <p id="wait" class="sum" hidden>문의 창구를 준비하고 있어요. 버그와 의견은 게임에 로그인한 뒤 <b>메뉴의 '건의·버그 제보'</b>로 보낼 수 있어요.</p>
+    <p id="wait" class="sum" hidden>게임에 로그인한 뒤 <b>'건의·버그 제보'</b>로 보내 주세요. 광장에서는 메뉴에, '09시까지 출근하세요'에서는 설정에 있어요.</p>
     <p class="date">PIN을 묻지 않아요. 문의에 PIN을 적지 마세요. 답장이 필요하면 연락처를 적어 주세요(처리가 끝나면 지워요).</p>
   </main>
   <script>
-    const FORM = ''; // ← 구글 폼 주소 (https://forms.gle/...)
+    const FORM = ''; // 비워 둠 = 게임 안 '건의·버그 제보'로 받음 (12/31 사용자 결정). 구글 폼을 쓰게 되면 여기에 주소
     const a = document.getElementById('form');
     if (FORM) { a.href = FORM; a.target = '_blank'; a.rel = 'noopener'; }
     else { a.hidden = true; document.getElementById('wait').hidden = false; }
