@@ -3,13 +3,13 @@
 //  · 동작 20가지를 처음에 한 번 계산해 뼈 자리를 그림(텍스처) 한 장에 담음 → 고양이마다 '몇 번째 줄'만 알려 주면 그래픽카드가 몸을 움직임 (매 프레임 뼈 계산 없음)
 //  · 같은 종류끼리 한 번에(인스턴싱). 거리마다 모양 셋(가까이·중간·멀리), 화면 밖은 뺌 · 얼굴도 몸과 한 덩어리 · 테두리는 6종이 같이
 //   const herd = makeHerd(300); scene.add(herd.group);
-//   const c = herd.add('cheese'); c.x = 1; c.yaw = 0; c.play('loaf', t);   // 매 프레임 herd.update(t, camera)
+//   const c = herd.add('cheese'); c.x = 1; c.yaw = 0; c.wear = { bell: true }; c.play('loaf', t);   // 매 프레임 herd.update(t, camera)
 import * as THREE from 'three';
 import { KIT, OUTLINE } from '../fishing/models.js';
-import { CAT_IDS, COATS } from './models.js';
-import { LEN, POSES, REST, addPatches, catShape, makeNewCat, mixPose, patches, poseOf } from './newCat.js';
+import { CAT_IDS, COATS, WEAR_COLOR } from './models.js';
+import { LEN, POSES, REST, WEARS, WEAR_BONE, addPatches, catShape, makeNewCat, mixPose, patches, poseOf, wearPart } from './newCat.js';
 
-const FPS = 30, BONES = REST.length, W = BONES * 3 + 1, MIX = 0.35, TAIL_MIX = 0.3; // 한 줄 = 뼈 14개 × 3칸 + 눈·입 1칸
+const FPS = 30, BONES = REST.length, W = BONES * 3 + 1, MIX = 0.35, TAIL_MIX = 0.3; // 한 줄 = 뼈 15개 × 3칸 + 눈·입 1칸
 const LODS = [{ hb: 0.028, hh: 0.036, seg: 0.8, far: 6 }, { hb: 0.04, hh: 0.058, seg: 0.5, far: 13 }, { hb: 0.056, hh: 0.092, seg: 0.35, far: 70 }]; // far = 이 거리(m)까지
 const PART = { nose: 1, eye: 2, happy: 3, calm: 4, mouth: 5, yawn: 6 };
 
@@ -76,6 +76,21 @@ function catGeo(id, l) {
   return geometry(d);
 }
 
+// 옷 한 벌 (방울·리본·산타 모자): 색이 고양이마다 다른 곳은 tint = 흰색 + part 1, 나머지는 제 색
+function wearGeo(kind) {
+  const d = { pos: [], nor: [], idx: [], si: [], sw: [], part: [], piv: [], col: [] }, g = wearPart('cheese', kind), at = WEAR_BONE[kind], own = { bell: 'collar', ribbon: 'ribbon' }[kind];
+  const mine = own && new THREE.Color(WEAR_COLOR.cheese[own]), v = new THREE.Vector3(), nm = new THREE.Matrix3(); g.updateMatrixWorld(true);
+  g.traverse((q) => {
+    if (!q.isMesh) return; const e = lower(q.geometry, 0.75), P = e.attributes.position, N = e.attributes.normal, o = d.pos.length / 3, c = q.material.color, me = mine?.equals(c); nm.getNormalMatrix(q.matrixWorld);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(q.matrixWorld).add(REST[at]); d.pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); d.nor.push(v.x, v.y, v.z);
+      d.si.push(at, 0, 0, 0); d.sw.push(1, 0, 0, 0); d.part.push(me ? 1 : 0); d.piv.push(0, 0, 0); d.col.push(...(me ? [1, 1, 1] : [c.r, c.g, c.b]));
+    }
+    for (const i of e.index.array) d.idx.push(i + o);
+  });
+  return geometry(d);
+}
+
 // ── 셰이더 ── clip = (지금 줄, 앞 동작 줄, 섞기 0~1, 눈 깜빡임 어긋남)
 const HEAD = `
 attribute vec4 bone, weight, clip; uniform sampler2D bones; uniform float clock; varying vec3 vRest;
@@ -125,9 +140,20 @@ export function makeHerd(max = 200) {
   };
   const fur = {}, lines = LODS.map((_, l) => batch(geometry(shapeOf(l)), line));
   const furOf = (id) => (fur[id] ||= ((mat) => LODS.map((_, l) => batch(catGeo(id, l), mat)))(furMat(id))); // 그 종류가 처음 나올 때 만듦
+  // 옷: 입은 고양이가 처음 나올 때 만듦. 한 가지에 그리기 2번(옷 + 테두리), 몇 마리가 입어도 같음. 멀면(13m~) 방울은 안 그림
+  const wearMat = KIT.toon(0xffffff);
+  wearMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uni);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}attribute float part; attribute vec3 tint, own; varying vec3 vTint;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 catP, objectNormal; catMove(position, normal, catP, objectNormal); vRest = position; vTint = part > 0.5 ? own : tint;').replace('#include <begin_vertex>', 'vec3 transformed = catP;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;');
+  };
+  wearMat.customProgramCacheKey = () => 'catwear';
+  const wears = {}, tintOf = Object.fromEntries(CAT_IDS.map((id) => [id, { bell: new THREE.Color(WEAR_COLOR[id].collar), ribbon: new THREE.Color(WEAR_COLOR[id].ribbon), hat: new THREE.Color(1, 1, 1) }]));
+  const wearOf = (k) => (wears[k] ||= ((g) => { const m = batch(g, wearMat), own = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); own.setUsage(THREE.DynamicDrawUsage); m.geometry.setAttribute('own', own); return [m, batch(g, line)]; })(wearGeo(k)));
   const sg = new THREE.CircleGeometry(0.24, 20); sg.rotateX(-Math.PI / 2); sg.scale(0.85, 1, 1.15);
   const shade = batch(sg, new THREE.MeshBasicMaterial({ color: 0x2a2030, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const all = () => [...Object.values(fur).flat(), ...lines, shade];
+  const all = () => [...Object.values(fur).flat(), ...lines, ...Object.values(wears).flat(), shade];
   const row = (name, t) => { const c = clip[name], u = (((t % c.len) + c.len) % c.len) / c.len; return (c.at + u * c.n + 0.5) / rows; };
   const write = (m, c, s, sn, cs, a, b, k) => {
     const i = m.count++, M = m.instanceMatrix.array, o = i * 16, A = m.geometry.attributes.clip.array, q = i * 4;
@@ -139,13 +165,14 @@ export function makeHerd(max = 200) {
     group, cats, seen: 0,
     add(id = 'cheese') {
       if (!CAT_IDS.includes(id)) id = 'cheese'; if (cats.length >= max) return null; furOf(id);
-      const c = { id, x: 0, y: 0, z: 0, yaw: 0, scale: 0.75, visible: true, seed: Math.random() * 4, now: 'sit', t0: 0, was: 'sit', w0: 0, cut: -9,
+      const c = { id, wear: {}, x: 0, y: 0, z: 0, yaw: 0, scale: 0.75, visible: true, seed: Math.random() * 4, now: 'sit', t0: 0, was: 'sit', w0: 0, cut: -9,
         play(name, t) { if (name === c.now || !clip[name]) return; c.was = c.now; c.w0 = c.t0; c.now = name; c.t0 = c.cut = t; } }; // 0.35초 동안 앞 동작에서 섞여 넘어감
       cats.push(c); return c;
     },
     remove(c) { const i = cats.indexOf(c); if (i >= 0) cats.splice(i, 1); },
     update(t, camera) {
       uni.clock.value = t % 4100; camera.updateMatrixWorld(); camera.getWorldPosition(eye); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const k of WEARS) if (!wears[k] && cats.some((c) => c.wear[k])) wearOf(k);
       const list = all(); for (const m of list) m.count = 0; herd.seen = 0;
       const zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 0.41; // 망원이면 멀어도 크게 보임 (기준 45도)
       for (const c of cats) {
@@ -154,8 +181,9 @@ export function makeHerd(max = 200) {
         ball.center.set(c.x, c.y + 0.4, c.z); if (!fr.intersectsSphere(ball)) continue;
         const k = Math.max(0, 1 - (t - c.cut) / MIX), mix = k * k * (3 - 2 * k), a = row(c.now, t - c.t0), b = mix ? row(c.was, t - c.w0) : a, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
         write(fur[c.id][l], c, c.scale, sn, cs, a, b, mix); write(lines[l], c, c.scale, sn, cs, a, b, mix); write(shade, c, c.scale, sn, cs, 0, 0, 0); herd.seen++;
+        for (const k of WEARS) if (c.wear[k] && (l < 2 || k !== 'bell')) { const [m, o] = wears[k]; tintOf[c.id][k].toArray(m.geometry.attributes.own.array, m.count * 3); write(m, c, c.scale, sn, cs, a, b, mix); write(o, c, c.scale, sn, cs, a, b, mix); }
       }
-      for (const m of list) { m.visible = m.count > 0; if (!m.count) continue; for (const [at, n] of [[m.instanceMatrix, 16], [m.geometry.attributes.clip, 4]]) { at.clearUpdateRanges(); at.addUpdateRange(0, m.count * n); at.needsUpdate = true; } }
+      for (const m of list) { m.visible = m.count > 0; if (!m.count) continue; for (const [at, n] of [[m.instanceMatrix, 16], [m.geometry.attributes.clip, 4], [m.geometry.attributes.own, 3]]) { if (!at) continue; at.clearUpdateRanges(); at.addUpdateRange(0, m.count * n); at.needsUpdate = true; } }
     },
     dispose() { for (const m of all()) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } group.removeFromParent(); },
   };

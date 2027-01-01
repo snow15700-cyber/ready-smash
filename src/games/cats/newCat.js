@@ -7,7 +7,7 @@
 // 앞 = +z, 바닥 = y 0, 앉은 키 약 0.8 (지금 고양이와 같음). ✅ 1/1 사용자 확정: 1안 '그대로 살리기'
 import * as THREE from 'three';
 import { KIT, OUTLINE } from '../fishing/models.js';
-import { COATS, eye, mouthW } from './models.js';
+import { COATS, WEAR_COLOR, eye, mouthW } from './models.js';
 
 const { toon, basic, sph, mesh, noOl, makeBlush } = KIT;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -84,9 +84,9 @@ function surface(f, lo, hi, h, wy = (y) => y) {
   return { pos, nor, idx };
 }
 
-// ── 뼈 ── (0 엉덩이 · 1 가슴 · 2 머리 · 3~6 발 · 7~11 꼬리 · 12·13 귀)
+// ── 뼈 ── (0 엉덩이 · 1 가슴 · 2 머리 · 3~6 발 · 7~11 꼬리 · 12·13 귀 · 14 목 = 방울 목걸이 자리, 살은 안 붙음)
 export const REST = [V(...HIP), V(...CHEST), V(0, HEAD_Y, 0), ...LEG.map(([x, z]) => V(x, PAW_Y, z)),
-  ...Array.from({ length: TAIL_N }, (_, i) => V(TAIL0[0], TAIL0[1], TAIL0[2] - i * TAIL_L)), V(0.17, HEAD_Y + 0.17, -0.02), V(-0.17, HEAD_Y + 0.17, -0.02)];
+  ...Array.from({ length: TAIL_N }, (_, i) => V(TAIL0[0], TAIL0[1], TAIL0[2] - i * TAIL_L)), V(0.17, HEAD_Y + 0.17, -0.02), V(-0.17, HEAD_Y + 0.17, -0.02), V(0, 0, 0)];
 function weigh(x, y, z) { // 점 하나가 어느 뼈를 얼마나 따라가나
   const w = new Float32Array(14);
   if (y > 1) {
@@ -137,7 +137,8 @@ export function patches(C) { // 맨 끝 칸: 1 = 그 자리에만(양쪽에 같�
   const P = [], tip = [0, TAIL0[1], TAIL0[2] - TAIL_N * TAIL_L - 0.02, 0.1, 0.1, 0.07, 0, C.mark];
   if (C.points) { // 샴: 얼굴·귀·발·꼬리 끝이 진함
     P.push([0.078, 0.02, 0.14, 0.09, 0.075, 0.1, 0, C.mark], [0.085, 0.015, -0.095, 0.09, 0.07, 0.1, 0, C.mark], [0, TAIL0[1], TAIL0[2] - TAIL_N * TAIL_L, 0.1, 0.1, 0.17, 0, C.mark]);
-    P.push(H(0, -0.045, 0.27, 0.13, 0.085, 0.09, 0, C.mark), H(0.215, 0.28, -0.02, 0.1, 0.1, 0.12, 0, C.mark), EAR_IN); return P;
+    if (C.mask) P.push(H(0, -0.03, 0.25, 0.175, 0.115, 0.12, 0, C.mask)); // 얼굴 무늬 (시안에서 고르는 중, 지금 고양이는 눈에 안 보임)
+    P.push(H(0.215, 0.28, -0.02, 0.1, 0.1, 0.12, 0, C.mark), EAR_IN); return P;
   }
   const chest = C.light;
   P.push([0, 0.11, 0.06, 0.112, 0.112, 0.24, 0, chest]); // 배·가슴
@@ -147,7 +148,7 @@ export function patches(C) { // 맨 끝 칸: 1 = 그 자리에만(양쪽에 같�
   if (C.stripes) { for (const x of [0, 0.06]) P.push(H(x, 0.215 - x * 0.25, 0.15, 0.02, 0.05, 0.07, -0.55, C.mark)); P.push(tip); } // 이마 줄 셋 · 꼬리 끝
   if (C.backStripes) { for (const z of [-0.15, -0.04, 0.07]) P.push([0, 0.35, z, 0.15, 0.13, 0.022, 0, C.mark]); P.push([0, TAIL0[1], TAIL0[2] - TAIL_L * 2.4, 0.1, 0.1, 0.022, 0, C.mark]); }
   if (C.spots) {
-    P.push(H(-0.17, 0.13, 0.12, 0.15, 0.13, 0.16, 0, C.mark, 1), H(0.19, 0.16, 0.05, 0.13, 0.13, 0.17, 0, C.mark2, 1), [0.08, 0.33, -0.09, 0.12, 0.1, 0.09, 0, C.mark, 1], [-0.09, 0.3, 0.06, 0.09, 0.1, 0.08, 0, C.mark2, 1], tip);
+    P.push(H(-0.16, 0.13, 0.14, 0.115, 0.1, 0.14, 0, C.mark, 1), H(0.19, 0.16, 0.05, 0.13, 0.13, 0.17, 0, C.mark2, 1), [0.08, 0.33, -0.09, 0.12, 0.1, 0.09, 0, C.mark, 1], [-0.09, 0.3, 0.06, 0.09, 0.1, 0.08, 0, C.mark2, 1], tip);
   }
   P.push(EAR_IN); return P;
 }
@@ -351,6 +352,34 @@ const DO = {
     p.tail = [0.5, S(t * 3) * 0.3, 0.2, S(t * 3 - 0.8) * 0.15, 1]; p.eye = [1, 0, 0.45, 0]; return p;
   },
 };
+// ── 옷 ── (지금 고양이 models.js setCatWear와 같은 모양·색, 하트로 열리는 것도 그대로). 리본·모자는 머리뼈, 방울은 목뼈에
+export const WEARS = ['bell', 'ribbon', 'hat'], WEAR_BONE = { bell: 14, ribbon: 2, hat: 2 };
+export function wearPart(id, kind) {
+  const W = WEAR_COLOR[id] || WEAR_COLOR.cheese, g = new THREE.Group();
+  if (kind === 'bell') { // 목걸이 줄 + 방울 (가운데 = 목, 위 = 머리 쪽, 앞 = +z)
+    const band = mesh(new THREE.TorusGeometry(0.152, 0.024, 7, 28), toon(W.collar)); band.rotation.x = Math.PI / 2; g.add(band);
+    g.add(mesh(sph(0.046, 14, 10), toon(0xffd23f), 0, -0.035, 0.172), noOl(mesh(new THREE.BoxGeometry(0.056, 0.008, 0.01), basic(0x8a6a10), 0, -0.042, 0.216)));
+  } else if (kind === 'ribbon') {
+    const m = toon(W.ribbon), r = new THREE.Group(); g.add(r);
+    for (const sx of [1, -1]) { const w = mesh(new THREE.ConeGeometry(0.066, 0.13, 14), m, sx * 0.066, 0, 0); w.rotation.z = sx * Math.PI / 2; w.scale.z = 0.5; r.add(w); }
+    r.add(mesh(sph(0.033, 12, 8), m)); r.position.set(-0.165, 0.215, 0.1); r.rotation.set(0.1, -0.35, 0.5);
+  } else {
+    const h = new THREE.Group(), red = toon(0xd82c2c), fur = toon(0xf6f5f0); g.add(h);
+    const brim = mesh(new THREE.TorusGeometry(0.105, 0.028, 7, 18), fur); brim.rotation.x = Math.PI / 2; h.add(brim);
+    const c1 = mesh(new THREE.ConeGeometry(0.098, 0.15, 14), red, 0.01, 0.07, 0); c1.rotation.z = -0.25; h.add(c1);
+    const c2 = mesh(new THREE.ConeGeometry(0.055, 0.11, 10), red, 0.068, 0.115, 0); c2.rotation.z = -1.2; h.add(c2, mesh(sph(0.034, 10, 8), fur, 0.125, 0.095, 0));
+    h.position.set(0, 0.25, 0.02); h.rotation.set(-0.14, 0, -0.08);
+  }
+  return g;
+}
+const nU = V(0, 1, 0), nX = V(1, 0, 0), nZ = V(0, 0, 1), nM = new THREE.Matrix4(), nQ = new THREE.Quaternion();
+function placeNeck(b, head, chest) { // 머리와 가슴 사이, 머리 바로 아래에 목걸이가 걸리게
+  nU.copy(head.position).sub(chest.position).normalize(); nQ.copy(head.quaternion).invert();
+  const q = nX.copy(nU).applyQuaternion(nQ), r = 1 / Math.hypot(q.x / 0.302, q.y / 0.2565, q.z / 0.27); // 그 방향의 머리 반지름
+  b.position.copy(head.position).addScaledVector(nU, -r * 0.84);
+  nX.set(1, 0, 0).applyQuaternion(head.quaternion); nZ.crossVectors(nX, nU).normalize(); nX.crossVectors(nU, nZ);
+  b.quaternion.setFromRotationMatrix(nM.makeBasis(nX, nU, nZ));
+}
 export const TAP_AT = 1.12; // '공 툭툭'에서 발이 공에 닿는 때
 function step(t, come) {
   const p = stand(), w = t * (come ? 10.5 : 8), s = S(w), A = come ? 0.062 : 0.055;
@@ -365,11 +394,11 @@ function step(t, come) {
 // t = 시각(살랑임), u = 그 동작을 시작한 뒤 흐른 시간(한 바퀴 안)
 export const poseOf = (name, t, u = t) => DO[name](t, u % LEN[name]);
 
-export function makeNewCat(id = 'cheese') {
-  const C = COATS[id] || COATS.cheese, g = new THREE.Group(), root = new THREE.Group(); g.add(root);
-  const bones = REST.map(() => new THREE.Bone()), [hip, chest, head] = bones, paws = bones.slice(3, 7), tail = bones.slice(7, 12), ears = bones.slice(12);
+export function makeNewCat(id = 'cheese', more) { // more = 털 표를 조금 바꿔 보기 (시안용)
+  const C = { ...(COATS[id] || COATS.cheese), ...more }, g = new THREE.Group(), root = new THREE.Group(); g.add(root);
+  const bones = REST.map(() => new THREE.Bone()), [hip, chest, head] = bones, paws = bones.slice(3, 7), tail = bones.slice(7, 12), ears = bones.slice(12, 14), neck = bones[14];
   const inv = REST.map((v) => new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z));
-  root.add(hip, chest, head, ...paws);
+  root.add(hip, chest, head, neck, ...paws);
   hip.add(tail[0]); tail[0].position.copy(REST[7]).sub(REST[0]);
   for (let i = 1; i < TAIL_N; i++) { tail[i - 1].add(tail[i]); tail[i].position.set(0, 0, -TAIL_L); }
   ears.forEach((e, i) => { head.add(e); e.position.copy(REST[12 + i]).sub(REST[2]); });
@@ -378,7 +407,7 @@ export function makeNewCat(id = 'cheese') {
   // 얼굴: 지금 고양이의 눈·입·볼터치를 그대로 머리뼈에 붙임
   const front = (x, y) => { let z = 0.5; for (let i = 0; i < 40; i++) z -= headAt(x, y + HEAD_Y, z) * 0.8; return z; };
   const put = (o, x, y, lift, ry) => { o.position.set(x, y, front(x, y) + lift); o.rotation.y = ry; head.add(o); return o; };
-  const ex = 0.1, ey = 0, eyes = [], smiles = [], ink = basic(0x2a1f2e);
+  const ex = 0.1, ey = 0, eyes = [], smiles = [], ink = basic(C.ring && !C.points ? C.ring : 0x2a1f2e); // 감은 눈: 까만 털에 안 묻히게 턱시도·까망이는 눈 테 색으로
   for (const s of [1, -1]) {
     eyes.push(put(eye(1.25, C.ring), s * ex, ey, 0.004, s * 0.25));
     const arc = noOl(mesh(new THREE.TorusGeometry(0.042, 0.0095, 6, 16, Math.PI), ink)); arc.scale.y = 0.85; smiles.push(put(arc, s * ex, ey - 0.014, 0.012, s * 0.25));
@@ -386,7 +415,7 @@ export function makeNewCat(id = 'cheese') {
   }
   const ny = -0.06;
   const nose = put(noOl(mesh(sph(0.016, 10, 8), basic(0xff8fa6))), 0, ny, 0.004, 0); nose.scale.set(1.15, 0.85, 0.8);
-  const mw = put(mouthW(basic(0x3a2a33)), 0, ny - 0.026, 0.004, 0);
+  const mw = put(mouthW(basic(id === 'black' ? 0xf2e6e8 : 0x3a2a33)), 0, ny - 0.026, 0.004, 0);
   const yawn = put(noOl(new THREE.Group()), 0, ny - 0.055, 0.004, 0);
   yawn.add(mesh(new THREE.CircleGeometry(0.036, 20), basic(0x6b2436))); const tg = mesh(new THREE.CircleGeometry(0.02, 16), basic(0xff8fa6), 0, -0.014, 0.002); yawn.add(tg);
 
@@ -399,6 +428,7 @@ export function makeNewCat(id = 'cheese') {
     chest.position.set(p.chest[3], p.chest[0], p.chest[1]); chest.rotation.set(p.chest[2], p.sway[1], 0, 'YXZ'); chest.scale.set(p.fat[1], 1, 1);
     head.position.set(p.head[0], p.head[1], p.head[2]); head.rotation.set(p.head[3], p.head[4], p.head[5], 'YXZ');
     paws.forEach((b, i) => { const q = p.paw.slice(i * 6, i * 6 + 6); b.position.set(q[0], q[1], q[2]); b.scale.setScalar(q[3]); b.rotation.set(q[4], 0, q[5], 'ZXY'); });
+    placeNeck(neck, head, chest);
     let big0 = 1; // 부풀기: 가운데가 가장 굵게, 길이는 그대로
     tail.forEach((b, i) => { const c = 1 + (p.tail[4] - 1) * PUFF[i]; b.scale.setScalar(c / big0); if (i) b.position.z = -TAIL_L / big0; big0 = c; b.rotation.set(i ? p.tail[2] : p.tail[0] - p.hip[2], i ? p.tail[3] : p.tail[1], 0, 'XYZ'); });
     const ef = p.eye[2]; ears.forEach((b, i) => { b.rotation.set(-ef * 0.7, 0, (i ? 1 : -1) * ef * -0.5); });
@@ -407,7 +437,9 @@ export function makeNewCat(id = 'cheese') {
     const m = p.eye[3]; yawn.visible = m > 0.05; yawn.scale.set(0.5 + m * 0.5, Math.max(0.01, m), 1); mw.visible = m <= 0.05;
   }
   // name이 바뀌면 0.35초 동안 앞 자세에서 섞여 넘어감
-  g.userData = { id, bones, pose: (p) => apply(p, 1), get u() { return lastU; }, anim(t, name = 'sit') {
+  const worn = {};
+  const wear = (w = {}) => { for (const k of WEARS) { if (w[k] && !worn[k]) { KIT.finish((worn[k] = wearPart(id, k))); bones[WEAR_BONE[k]].add(worn[k]); } if (worn[k]) worn[k].visible = !!w[k]; } }; // 옷 입히기 { bell, ribbon, hat }
+  g.userData = { id, bones, wear, pose: (p) => apply(p, 1), get u() { return lastU; }, anim(t, name = 'sit') {
     if (name !== now) { from = cur; now = name; t0 = t; }
     lastU = (t - t0) % LEN[name]; let p = poseOf(name, t, t - t0); const k = from ? sm(0, 0.35, t - t0) : 1;
     if (k < 1) p = mixPose(from, p, k);

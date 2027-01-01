@@ -2,12 +2,12 @@
 // 주소: ?n=120 · ?m=new|old · ?view=top · ?auto=1(바로 재기)
 import * as THREE from 'three';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import { CAT_IDS, makeCat } from '../games/cats/models.js';
+import { CAT_IDS, makeCat, setCatWear } from '../games/cats/models.js';
 import { POSES } from '../games/cats/newCat.js';
 import { herdStats, makeHerd } from '../games/cats/catHerd.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
-const S = { n: +(Q.get('n') || 120), m: Q.get('m') === 'old' ? 'old' : 'new', top: Q.get('view') === 'top', yaw: 0.5, pitch: 0.3, dist: 6 };
+const S = { n: +(Q.get('n') || 120), wear: Q.get('wear') !== '0', m: Q.get('m') === 'old' ? 'old' : 'new', top: Q.get('view') === 'top', yaw: 0.5, pitch: 0.3, dist: 6 };
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.info.autoReset = false;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe3ee'); scene.fog = new THREE.Fog('#cfe3ee', 40, 90);
 scene.add(new THREE.HemisphereLight('#fff7ea', '#b98f62', 1.7)); const sun = new THREE.DirectionalLight('#fff1dc', 1.7); sun.position.set(-2, 5, 3); scene.add(sun);
@@ -30,15 +30,18 @@ function catAt(i, t) { // 고양이 i: 자리·방향·동작
   if (walks(k)) { const d = t - 0.6 - j * 0.5, [x, z] = where(k, d), [x2, z2] = where(k, d + 0.05); return [x, z, Math.atan2(x2 - x, z2 - z), j % 2 ? 'walk' : 'come']; }
   const [x, z] = where(k, 0), a = (j / 6) * Math.PI * 2 + k, r = 0.95 + Math.floor(j / 6) * 0.7; return [x + Math.cos(a) * r, z + Math.sin(a) * r, Math.PI / 2 - a + 0.4, IDLE[(i * 7 + Math.floor((t + i * 1.3) / 5)) % IDLE.length]];
 }
+const wearOf = (i) => ({ bell: i % 2 === 0, ribbon: i % 3 === 0, hat: i % 5 === 1 }); // 섞어 입힘
 let herd = null, buildMs = 0; const olds = [];
 const OLDP = { walk: 'walk', come: 'walk', loaf: 'loaf', sleep: 'loaf', belly: 'belly', tap: 'tap' };
 async function setup() { // 고른 방식·마릿수로 맞추기
   if (S.m === 'new') {
     if (!herd) { const t0 = performance.now(); herd = makeHerd(300); for (const id of CAT_IDS) herd.remove(herd.add(id)); buildMs = performance.now() - t0; scene.add(herd.group); }
-    while (herd.cats.length < S.n) herd.add(CAT_IDS[herd.cats.length % 6]); while (herd.cats.length > S.n) herd.remove(herd.cats.at(-1));
+    while (herd.cats.length < S.n) herd.add(CAT_IDS[herd.cats.length % 6]);
+    herd.cats.forEach((c, i) => { c.wear = S.wear ? wearOf(i) : {}; }); while (herd.cats.length > S.n) herd.remove(herd.cats.at(-1));
   } else while (olds.length < S.n) { // 한 마리씩 만드느라 시간이 걸림
     const g = makeCat(CAT_IDS[olds.length % 6]); g.scale.setScalar(0.75); g.visible = false; scene.add(g); olds.push(g); $('msg').textContent = `지금 방식 고양이 만드는 중 ${olds.length} / ${S.n}`; await new Promise((r) => setTimeout(r));
   }
+  olds.forEach((g, i) => setCatWear(g, S.wear ? wearOf(i) : {}));
   $('msg').textContent = '';
 }
 // 재기
@@ -75,7 +78,7 @@ async function auto(plan = PLAN, rest = 1000, span = 4000) {
 }
 function bar() {
   const b = (label, on, fn) => { const e = document.createElement('button'); e.textContent = label; e.className = on ? 'on' : ''; e.disabled = busy; e.onclick = async () => { fn(); bar(); await setup(); }; return e; }, line = () => document.createElement('i');
-  $('bar').replaceChildren(...[['new', '새 방식'], ['old', '지금 방식']].map(([k, n]) => b(n, S.m === k, () => { S.m = k; })), line(), ...[20, 60, 120, 240].map((n) => b(`${n}마리`, S.n === n, () => { S.n = n; })), line(), b('내 뒤에서 보기', !S.top, () => { S.top = false; }), b('전체 보기', S.top, () => { S.top = true; }));
+  $('bar').replaceChildren(...[['new', '새 방식'], ['old', '지금 방식']].map(([k, n]) => b(n, S.m === k, () => { S.m = k; })), line(), ...[20, 60, 120, 240].map((n) => b(`${n}마리`, S.n === n, () => { S.n = n; })), line(), b('내 뒤에서 보기', !S.top, () => { S.top = false; }), b('전체 보기', S.top, () => { S.top = true; }), line(), b('옷 입히기', S.wear, () => { S.wear = !S.wear; }));
   $('go').disabled = busy; $('go').textContent = busy ? '재는 중이에요' : '자동으로 재기';
 }
 $('go').onclick = () => auto(); $('close').onclick = () => { $('result').hidden = true; };
