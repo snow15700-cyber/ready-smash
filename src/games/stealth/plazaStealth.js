@@ -27,6 +27,7 @@ import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
 import { ACH } from '../../achievements.js';
+import { floorAt } from './ground.js';
 import { FREE, MANY, RADIO, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
@@ -204,7 +205,7 @@ function frame(nowS, p) {
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
   if (stopNow().mid && !S.over && !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < 2.4) nextStop(); S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !(S.step && S.tackle?.on) && !S.on && !S.down && !S.over && !S.mark); reelFrame(nowS, dt, me);
   if (!S.paused && !S.over) {
-    carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step');
+    carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step', floorAt(me[0], me[1]));
     if (S.men.some((m) => m.guard.g.st === 'chase')) S.alert = E().alert; else S.alert = E().siren ? ALERT.sec : Math.max(0, S.alert - dt);
     if (carrying()) { const hot = S.men.some((m) => m.guard.g.st === 'chase'); S.fresh = Math.max(0, S.fresh - dt * ((hot && S.moving ? FRESH.chase : 0) + (E().grace && S.time > E().grace ? FRESH.decay : 0))); }
     leapFrame(dt); tossFrame(nowS, dt); S.time += dt; callFrame(); if (S.noBox > 0 && (S.noBox -= dt) <= 0) { S.noBox = 0; draw(true); } const who = { food: carrying(), x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0, smell: GREED.eye[S.fish.length] }; S.mark = S.left > 0 && !S.noBox && !S.down && !(hold && S.atSpot) && !(S.here && !S.on && (E().job === 'give' || S.step)) ? S.men.find((m) => m.guard.open(who)) || null : null; S.prey = S.down || S.on || S.air || !ammo() ? null : S.men.filter(({ guard: { g } }) => ['chase', 'search', 'ask'].includes(g.st)).map((m) => [hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]), m]).filter(([a]) => a < TOSS.reach).sort((a, b) => a[0] - b[0])[0]?.[1] || null; catFrame(nowS, dt, who); const by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.by = by; S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
