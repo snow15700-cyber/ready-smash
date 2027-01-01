@@ -80,7 +80,7 @@ export function makeFan() {
     c.copy(calm).lerp(hot, g.st === 'chase' ? 1 : g.sus * 0.8); let p = 0, q = 0;
     const S = max(GUARD.side, g.half), zones = [[FRONT, g.half, -g.half, g.range, 0.66, 1], [SIDE, -g.half, -S, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0], [REAR, -S, S - 2 * PI, GUARD.back, 0.6, 0], [SIDE, S - 2 * PI, g.half - 2 * PI, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0]];
     for (const [N, a0, a1, R, A, E] of zones) for (let i = 0; i <= N; i++) {
-      const a = g.yaw + a0 + ((a1 - a0) * i) / N, L = reach(g.near, [g.x, g.z], a, R), edge = E && (i === 0 || i === N) ? 1 : 0;
+      const a = g.yaw + a0 + ((a1 - a0) * i) / N, L = reach(g.near, [g.x, g.z], a, R, false, true), edge = E && (i === 0 || i === N) ? 1 : 0;
       for (let j = 0; j <= ROWS; j++) { const d = max(0.3, (L * j) / ROWS), x = g.x - sin(a) * d, z = g.z - cos(a) * d; pos[p++] = x; pos[p++] = H(x, z) + 0.05; pos[p++] = z; col[q++] = c.r; col[q++] = c.g; col[q++] = c.b; col[q++] = A * (1 - 0.48 * (d / g.range)) + edge * 0.25; }
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;

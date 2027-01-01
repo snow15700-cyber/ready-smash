@@ -25,6 +25,7 @@ import { loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soun
 import { shareBox } from './boxes.js';
 import { PROP_YAW, makeEnter, makePeek } from './enter.js';
 import { litBox, litFig, night } from './night.js';
+import { hideFar, showFar } from './farHide.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
@@ -66,8 +67,13 @@ function recruit(post) {
   m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
 }
 /* 🪜 물고기를 다 낚으면 횟집 앞 계단 위에 한 명 더 (E().stair). 다시 하면 없앰 */
-function guardStairs() { const p = E().stair; if (!p || S.men.some((m) => m.late)) return false; const m = recruit(p); m.late = true; m.guard.reset(HOME); S.men.push(m); return true; }
-function sendHome() { S.men = S.men.filter((m) => { if (!m.late) return true; dropPet(m); m.man.free(); dispose(m.man.group); dispose(m.fan.mesh); return false; }); }
+function guardStairs() { const p = E().stair; if (!p || S.men.some((m) => m.late)) return false; const m = S.spare || recruit(p); S.spare = null; m.late = true; m.man.group.visible = m.fan.mesh.visible = true; m.guard.reset(HOME); S.men.push(m); return true; }
+function sendHome() { S.men = S.men.filter((m) => { if (!m.late) return true; dropPet(m); if (m.hat) m.hat.visible = false; m.bub.visible = m.man.group.visible = m.fan.mesh.visible = false; S.spare = m; return false; }); } // 지우지 않고 넣어 둠 (새로 만들면 0.03초 멈칫)
+/* 경비를 처음 그릴 때 툭 끊기지 않게: 시작 연출 동안 화면 밖이어도 몇 장면 그려 그래픽카드에 올려 둠 */
+function warmMen() {
+  const list = []; for (const m of [...S.men, S.spare]) m?.man.group.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; list.push(o); } });
+  let n = 0; const s = S, end = () => { for (const o of list) o.frustumCulled = true; if (s.spare) s.spare.man.group.visible = s.spare.fan.mesh.visible = false; }, go = () => { if (S !== s || ++n > 4) end(); else requestAnimationFrame(go); }; if (S.spare) S.spare.man.group.position.y = -40; requestAnimationFrame(go);
+}
 function start(i = free1 || ep, n = 0) {
   unpick(); if (!free()) { const B = document.body.classList; if (n < 20 && !S) { B.add('stealth-on'); requestAnimationFrame(() => start(i, n + 1)); } else if (!S) B.remove('stealth-on'); return; } // 상자 인트로 카메라가 풀리는 한두 장면을 기다림
   initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
@@ -77,7 +83,7 @@ function start(i = free1 || ep, n = 0) {
   const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
   let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
   S = { c, f: f0, mv: makeMover(c), up: makeBox(gold), gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
-  root.add(goal.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket(); goIn();
+  root.add(goal.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); if (L.stair && !S.spare && !S.men.some((m) => m.late)) S.spare = recruit(L.stair); warmMen(); ticket(); goIn();
 }
 /* 🎬 밤이 되고 상자를 뒤집어쓰며 놀이로 (enter.js). 그동안 경비·시간은 멈춤 */
 function goIn() {
@@ -99,7 +105,7 @@ function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.sa
   untoss(); sendHome(); S.alert = 0; for (const m of S.men) { dropPet(m); m.guard.reset(S.spot || S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); if (back && E().sunja) { S.at = [...back.at]; for (const m of S.men) { m.guard.away(back.at); m.guard.alarm(back.at, SAY.sunja); } } if (back?.step) guardStairs(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; S.enter?.skip(); shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
+  if (!S) return; S.enter?.skip(); shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; showFar(); const all = s.spare ? [...s.men, s.spare] : s.men; for (const m of all) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...all.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
   night(false); V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
@@ -220,6 +226,7 @@ function boxFrame(f, dt) {
 function frame(nowS, p) {
   const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); peek?.tick(); S?.enter?.tick(); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
+  hideFar(V().root.parent === world.scene ? V().root : null);
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
@@ -232,8 +239,11 @@ function frame(nowS, p) {
   } else { S.mark = S.prey = null; catFrame(nowS, 0, null); for (const m of S.men) m.guard.g.speed = 0; }
   bodyFrame(f, nowS, dt); if (S.host) S.host.man.pose(S.host.g, nowS, dt, S.over === 'win' ? 'eat' : '');
   for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blindNow(g); if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
-    if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
+    if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); if (fan.mesh.visible && !(fan.mesh.visible = inView(g))) { /* 화면 밖: 바닥 빛을 안 그림 */ } else if (fan.mesh.visible) fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
 }
+const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();
+/* 경비의 바닥 빛이 화면에 들어오나 (보기만: 들키는 판정은 guard.js가 따로) */
+function inView(g) { const c = world.camera; fr.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); ball.center.set(g.x, PLAZA.heightAt(g.x, g.z), g.z); V().root.localToWorld(ball.center); ball.radius = g.range + 3; return fr.intersectsSphere(ball); }
 /* 🎙️ 경비 목소리: 나와의 거리·화면에서의 방향대로. 여러 명이면 사람마다 높낮이가 조금 다름 */
 function cry(m, text) {
   if (!S) return; const { g } = m.guard, me = S.at || START, dx = g.x - me[0], dz = g.z - me[1]; voice(text, { d: hypot(dx, dz), pan: sin(V().cam.yaw - atan2(-dx, -dz)), rate: [1, 1.07, 1.14][S.men.indexOf(m) % 3] });
@@ -304,15 +314,21 @@ function reward() {
 }
 let helpEnd = 0; function help(sec) { helpEnd = performance.now() + sec * 1000; }
 let keyTxt = '';
+/* 글자가 바뀔 때만, 글자 조각만 고침: textContent를 매 장면 새로 쓰면 같은 글이어도 화면 글자 전체를 다시 계산함(장면마다 1.5ms) */
+const put1 = (q, t) => { if (!q.firstChild) q.append(''); if (q.firstChild.data !== t) q.firstChild.data = t; };
+/* 매 장면 바뀌는 모양은 style 대신 멈춰 둔 애니메이션의 시각으로: style을 고치면 CSS의 :has·[style] 규칙 때문에 화면 전체를 다시 훑음 (장면마다 1~1.5ms → 0.1ms) */
+const slide = (q, k, a, b) => { if (!q._an) { q._an = q.animate([{ transform: a }, { transform: b }], { duration: 1000, fill: 'both' }); q._an.pause(); } const t = Math.max(0, Math.min(999.9, k * 1000)); if (q._an.currentTime !== t) q._an.currentTime = t; };
+const spin = (q, rad, pre = '') => { const u = rad / (2 * Math.PI); slide(q, Math.round((u - Math.floor(u)) * 2000) / 2000, `${pre}rotate(0turn)`, `${pre}rotate(1turn)`); };
+const css1 = (q, k, t) => { if (q.style[k] !== t) q.style[k] = t; };
 function draw(force) {
   if (!S || !ui) return; const heat = ({ guard: { g: a } }) => (a.st === 'chase' ? 2 : Math.max(a.sus, a.odd)), g = S.men.reduce((a, b) => (heat(b) > heat(a) ? b : a)).guard.g, sus = Math.max(g.sus, g.odd), cam = V().cam, me = S.at || START, dist = hypot(S.target[0] - me[0], S.target[1] - me[1]);
   const rel = (x, z) => { const a = cam.yaw - atan2(-(x - me[0]), -(z - me[1])); return atan2(sin(a), cos(a)); }; // + = 화면 오른쪽
-  $('.st-arrow').style.transform = `rotate(${rel(...S.target).toFixed(3)}rad)`; $('.st-top b').textContent = `${Math.round(dist)}m`;
-  const hot = g.st === 'chase', alarm = !S.over && (hot || sus > 0.03), dir = $('.st-dir'); dir.style.opacity = alarm ? (hot ? 1 : 0.35 + sus * 0.65).toFixed(2) : 0; dir.classList.toggle('hot', hot); if (alarm) dir.style.transform = `translate(-50%, -50%) rotate(${rel(g.x, g.z).toFixed(3)}rad)`;
+  spin($('.st-arrow'), rel(...S.target)); put1($('.st-top b'), `${Math.round(dist)}m`);
+  const hot = g.st === 'chase', alarm = !S.over && (hot || sus > 0.03), dir = $('.st-dir'); css1(dir, 'opacity', alarm ? (hot ? '1' : (0.35 + sus * 0.65).toFixed(1)) : '0'); dir.classList.toggle('hot', hot); if (alarm || !dir._an) spin(dir, rel(g.x, g.z), 'translate(-50%, -50%) ');
   ui.classList.toggle('chase', hot && !S.over); ui.classList.toggle('fp', cam.fpK > 0.6); ui.classList.toggle('help', S.on || S.run || S.down || performance.now() < helpEnd); ui.classList.toggle('odd', !!S.odd || !!S.run);
-  const al = $('.st-alert'); al.classList.toggle('on', S.alert > 0 && !S.over); if (S.alert > 0) { al.firstChild.textContent = E().siren ? '비상 경계' : '경계 중'; al.lastChild.textContent = E().siren ? '' : `${Math.ceil(S.alert)}초`; }
-  const bar = $('.st-bar'), wait = !S.over && !!S.spot && ((S.atSpot && !S.on && (!S.step || hold)) || S.reel > 0); bar.classList.toggle('on', wait); if (wait) bar.firstChild.style.transform = `scaleX(${S.reel.toFixed(3)})`;
-  const fr = $('.st-fresh'), carry = carrying() && !S.over; fr.classList.toggle('on', carry); if (carry) { fr.lastChild.textContent = `${Math.ceil(S.fresh)}%`; fr.classList.toggle('low', S.fresh < FRESH.star2); }
+  const al = $('.st-alert'); al.classList.toggle('on', S.alert > 0 && !S.over); if (S.alert > 0) { put1(al.firstChild, E().siren ? '비상 경계' : '경계 중'); put1(al.lastChild, E().siren ? '' : `${Math.ceil(S.alert)}초`); }
+  const bar = $('.st-bar'), wait = !S.over && !!S.spot && ((S.atSpot && !S.on && (!S.step || hold)) || S.reel > 0); bar.classList.toggle('on', wait); if (wait) slide(bar.firstChild, S.reel, 'scaleX(0)', 'scaleX(1)');
+  const fr = $('.st-fresh'), carry = carrying() && !S.over; fr.classList.toggle('on', carry); if (carry) { put1(fr.lastChild, `${Math.ceil(S.fresh)}%`); fr.classList.toggle('low', S.fresh < FRESH.star2); }
   const gd = $('.st-greed'), ask = S.atSpot && S.step === 1 && !S.over && !E().sunja; gd.classList.toggle('on', ask); ui.classList.toggle('big', !!S.big);
   const puff = !S.over && S.men.some((m) => m.guard.g.st === 'puff'); ui.classList.toggle('toss', !!S.prey && !S.over); ui.classList.toggle('tip', S.tip?.[1] > S.time || puff); const k = `${S.atSpot}|${S.fish.length}|${hold}|${!!S.down}|${S.on}|${S.step}|${!!S.mark}|${Math.ceil(S.noBox)}|${cam.fp}|${S.here}|${S.odd}|${S.moving}|${S.run}|${S.leg}|${S.tip?.[1] > S.time}|${!!S.prey}|${ammo()}|${puff}`; if (k === keyTxt && !force) return; keyTxt = k;
   const give = E().job === 'give', more = S.atSpot && S.step === 1, fish = !give && !S.step || more, can = !!S.mark || (S.here || more || S.atSpot) && !S.on && !S.down; if (more) { gd.firstChild.textContent = `지금 돌아가면 ${worthOf(S.fish)}`; gd.lastChild.textContent = `한 마리 더면 ${worthOf([...S.fish, S.big])}`; } $('.st-haul').textContent = S.fish.length ? E().sunja ? '순자' : `물고기 ${S.fish.length}마리` : ''; ui.classList.toggle('can', can); $('.st-act').textContent = S.mark ? `상자 씌우기 (${S.left}번 남음)` : more ? '꾹 눌러 한 마리 더' : fish ? '꾹 눌러 감기' : '내려놓기';
