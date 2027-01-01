@@ -48,7 +48,7 @@ export function openVillage(o) {
     if (m.k === 'w' || m.k === 'cr') v.party()?.moved(p.id);
     if (m.k === 'rd') { v.pals()?.onMsg(p.id, m); return; } // 👥 친구 차에 타고 내림
     if (m.k === 'w' || m.k === 'sk' || m.k === 'cr' || m.k === 'p') { v.train()?.moved(p.id); v.pals()?.moved(p.id); }
-    if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p); return; }
+    if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p, a.run); return; }
     if (m.k === 'sk') { const c = clockOf(p.id), b = cleanSkate(m), age = b && c(m.t, performance.now()); if (b && age != null) v.skateOther('v:' + p.id, b, age); return; } // ⛸️
     if (m.k === 'cr') { const b = cleanCar(m), age = b && clockOf(p.id)(m.t, performance.now()); if (b && age != null) v.carOther('v:' + p.id, b, age); return; } // 🚗
     if (m.k === 'cs') { v.standOther('v:' + p.id, cleanStand(m)); return; } // 🚗 길가에 세움
@@ -60,7 +60,7 @@ export function openVillage(o) {
         const q = e.q && cleanStand(e.q); if (q) v.standOther('v:' + e.i, q);
         const c = e.r && cleanCar(e.r); if (c) { v.carOther('v:' + e.i, c, 60); continue; }
         const w = Array.isArray(e.p) ? cleanWalkMsg(e, FAR) : null, a = w ? null : cleanPos(e, FAR);
-        if (w) v.walkOther('v:' + e.i, w.s, w.p); else if (a) v.moveOther('v:' + e.i, ...a);
+        if (w) v.walkOther('v:' + e.i, w.s, w.p, w.run); else if (a) v.moveOther('v:' + e.i, ...a);
       }
       return;
     }

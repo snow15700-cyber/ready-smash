@@ -1,6 +1,7 @@
 // 광장 로비 3D 쪽 (docs/dev/plaza.md 1장·8장): 사람 캐릭터, 걷기, 3인칭 카메라, 바닥·가게 클릭.
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
+import { RUN } from './games/home/homeWalk.js';
 import { CLIFF, MARKET, PIER } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
 import { dropFigSay, sayFig, tickFigSay } from './motion/figSay.js';
@@ -26,7 +27,6 @@ import { makeCharacter } from './scene.js';
 import { disposeTree, shared } from './util.js';
 import { camInvert } from './camPrefs.js';
 
-export const RUN = 1.3; // 🏃 Shift 달리기 = 걷기의 몇 배 (1/1 사용자)
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 40; // 카메라에서 이 거리(m)보다 먼 사람은 이름표 생략 (12/27 사용자 요청 16 → 40: 카메라가 내 뒤 8~15m라 16이면 바로 옆 사람만 보였음)
 const KEEPER_TICK = 25, KEEPER_SEE = 48; // 일하는 사장님들이 움직이는 거리 · 횟집 사장님을 그리는 거리 (m, 카메라에서)

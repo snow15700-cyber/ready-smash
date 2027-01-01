@@ -29,7 +29,8 @@ import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/x
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, goPerson, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
-import { RUN, cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
+import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
+import { RUN } from '../games/home/homeWalk.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
