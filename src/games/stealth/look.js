@@ -37,12 +37,21 @@ export function makeBox(gold = false) {
 }
 
 /* 주차 담당의 형광 조끼(앞이 살짝 트임, 은색 띠 둘)와 목에 건 호루라기 */
-function makeVest(b) {
-  const lime = mat('#d6ee3c'), silver = mat('#eef1f4'), gap = 0.16; lime.emissive.set('#3c4700'); for (const m of [lime, silver]) m.side = THREE.DoubleSide;
-  const ring = (r, h, m, y) => put(b, new THREE.CylinderGeometry(r, r, h, 32, 1, true, PI + gap, PI * 2 - gap * 2), m, 0, y, 0);
-  ring(0.19, 0.33, lime, 0.645); put(b, new THREE.SphereGeometry(0.19, 32, 8, PI * 1.5 + gap, PI * 2 - gap * 2, 0.62, PI / 2 - 0.62), lime, 0, 0.81, 0); ring(0.193, 0.034, silver, 0.55); ring(0.193, 0.034, silver, 0.67);
-  const red = mat('#e2483d'); for (const s of [-1, 1]) put(b, new THREE.CapsuleGeometry(0.006, 0.15, 3, 6), red, s * 0.035, 0.8, -0.186, 0.16, 0, s * -0.42); // 목줄
-  put(b, new THREE.CylinderGeometry(0.022, 0.022, 0.022, 14), red, 0, 0.71, -0.205, 0, 0, PI / 2); put(b, new THREE.BoxGeometry(0.018, 0.014, 0.045), red, 0, 0.725, -0.222);
+function makeVest(b, navy) {
+  const lime = mat('#c3dc2c'), silver = mat('#c9ced3'), red = mat('#d8342c'), TOP = 0.81; lime.emissive.set('#2c3500');
+  const at = (r, a, y) => { const q = y > TOP ? Math.sqrt(max(0, r * r - (y - TOP) ** 2)) : r; return [sin(a) * q, y, -cos(a) * q]; }; // 몸 겉면의 점: a = 앞에서 잰 각
+  const skin = (m, r, y0, y1, a0, a1, rows = 10, cols = 24) => { // y0~y1, 각 a0(y)~a1(y)만큼 몸에 두른 천
+    const P = [], I = [], n = cols + 1; for (let j = 0; j <= rows; j++) { const y = y0 + ((y1 - y0) * j) / rows, u = a0(y), v = a1(y); for (let i = 0; i <= cols; i++) P.push(...at(r, u + ((v - u) * i) / cols, y)); }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const k = j * n + i; I.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return put(b, g, m, 0, 0, 0);
+  };
+  const open = (y) => 0.3 + 0.5 * max(0, min(1, (y - 0.56) / 0.34)) ** 1.3; // 앞트임: 위로 갈수록 벌어짐
+  skin(lime, 0.193, 0.34, 0.935, open, (y) => PI * 2 - open(y), 16, 40);
+  for (const y of [0.41, 0.53]) skin(silver, 0.196, y, y + 0.045, open, (q) => PI * 2 - open(q), 1, 40);
+  for (const s of [0.98, PI * 2 - 1.17, PI - 0.7, PI + 0.51]) skin(silver, 0.196, 0.575, 0.93, () => s, () => s + 0.19, 10, 3); // 어깨로 넘어가는 띠
+  for (const s of [PI / 2, PI * 1.5]) { const e = (y) => 0.4 * Math.sqrt(max(0, 1 - ((y - 0.74) / 0.115) ** 2)); skin(navy, 0.1955, 0.625, 0.855, (y) => s - e(y), (y) => s + e(y), 12, 8); } // 소매 구멍
+  const V = (a, y) => new THREE.Vector3(...at(0.19, a, y)); put(b, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-1.1, 0.95), V(-0.5, 0.87), V(-0.2, 0.79), V(0, 0.735), V(0.2, 0.79), V(0.5, 0.87), V(1.1, 0.95)]), 30, 0.006, 6), red, 0, 0, 0); // 목줄
+  put(b, new THREE.CylinderGeometry(0.026, 0.026, 0.036, 16), red, 0, 0.695, -0.212, 0, 0, PI / 2); put(b, new THREE.BoxGeometry(0.034, 0.05, 0.022), red, 0, 0.665, -0.203); // 호루라기
 }
 /* 빨간 경광봉 (손전등 자리, 앞 = −z) */
 function makeBaton(t, dark) {
@@ -59,7 +68,9 @@ export function makeGuardFig(kind = '') {
   put(hx, new THREE.CylinderGeometry(0.19, 0.17, 0.11, 24), navy, 0, 0.13, 0.01); put(hx, new THREE.CylinderGeometry(0.205, 0.19, 0.035, 24), navy, 0, 0.195, 0.01); put(hx, new THREE.CylinderGeometry(0.173, 0.173, 0.03, 24), dark, 0, 0.085, 0.01);
   const brim = put(hx, new THREE.CylinderGeometry(0.17, 0.17, 0.018, 24, 1, false, PI / 2, PI), dark, 0, 0.075, -0.05, -0.16); brim.scale.z = 1.25; put(hx, new THREE.OctahedronGeometry(0.034), gold, 0, 0.14, -0.175).scale.z = 0.4;
   for (const s of [-1, 1]) { put(hx, new THREE.SphereGeometry(0.02, 10, 8), dark, s * 0.06, 0.015, -0.15).scale.y = car ? 1.15 : 0.55; if (car) continue; const m = put(hx, new THREE.CapsuleGeometry(0.019, 0.06, 4, 8), hair, s * 0.042, -0.055, -0.152, 0, 0, s * 1.25); m.scale.z = 0.8; } // 졸린 눈 · 콧수염
-  put(b, new THREE.TorusGeometry(0.187, 0.018, 8, 28), dark, 0, 0.42, 0, PI / 2); put(b, new THREE.BoxGeometry(0.055, 0.045, 0.02), gold, 0, 0.42, -0.198); put(b, new THREE.OctahedronGeometry(0.032), gold, -0.08, 0.77, car ? -0.18 : -0.165).scale.z = 0.4; if (car) makeVest(b);
+  if (car) put(hx, new THREE.TorusGeometry(0.046, 0.006, 8, 20, 1.9), mat('#3a2018'), 0, -0.018, -0.158, 0.12, 0, PI + (PI - 1.9) / 2); // 웃는 입
+  if (!car) { put(b, new THREE.TorusGeometry(0.187, 0.018, 8, 28), dark, 0, 0.42, 0, PI / 2); put(b, new THREE.BoxGeometry(0.055, 0.045, 0.02), gold, 0, 0.42, -0.198); }
+  put(b, new THREE.OctahedronGeometry(0.032), gold, car ? -0.1 : -0.08, car ? 0.7 : 0.77, car ? -0.172 : -0.165).scale.z = 0.4; if (car) makeVest(b, navy);
   const torch = new THREE.Group(); torch.position.set(0.27, 0.6, -0.2); b.add(torch); if (car) makeBaton(torch, dark); else { put(torch, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12), dark, 0, 0, 0.035, PI / 2); put(torch, new THREE.CylinderGeometry(0.052, 0.034, 0.06, 14), dark, 0, 0, -0.11, -PI / 2); put(torch, new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: '#fff2c4' }), 0, 0, -0.142, 0, PI); }
   c.group.traverse((o) => { o.castShadow = false; });
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); blob.position.y = 0.02; c.group.add(blob);
