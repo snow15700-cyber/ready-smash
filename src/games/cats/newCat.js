@@ -153,12 +153,14 @@ export function patches(C) { // 맨 끝 칸: 1 = 그 자리에만(양쪽에 같�
   P.push(EAR_IN); return P;
 }
 // 재질에 털 무늬 넣기 (한 마리용·한꺼번에 그리기용이 같이 씀). 셰이더에 vRest(쉬는 자리)가 있어야 함
-export function addPatches(s, list) {
+// max를 주면 칸 수를 맞춰서 무늬 수가 달라도 셰이더 하나를 같이 씀
+export function addPatches(s, list, max = list.length) {
+  s.uniforms.pN = { value: list.length }; list = [...list]; while (list.length < max) list.push([0, 0, 0, 1, 1, 1, 0, 0]);
   s.uniforms.pA = { value: list.map((p) => new THREE.Vector4(p[0], p[1], p[2], p[6])) }; s.uniforms.pB = { value: list.map((p) => new THREE.Vector4(p[3], p[4], p[5], p[8] ? 1 : 0)) }; s.uniforms.pC = { value: list.map((p) => new THREE.Color(p[7])) };
   const n = list.length;
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest; uniform vec4 pA[${n}], pB[${n}]; uniform vec3 pC[${n}];`)
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest; uniform vec4 pA[${n}], pB[${n}]; uniform vec3 pC[${n}]; uniform int pN;`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      for (int i = 0; i < ${n}; i++) {
+      for (int i = 0; i < ${n}; i++) { if (i >= pN) break;
         vec3 q = vRest - pA[i].xyz; if (pA[i].x > 0.0 && pB[i].w < 0.5) q.x = abs(vRest.x) - pA[i].x;
         float c = cos(pA[i].w), s = sin(pA[i].w); q.yz = vec2(c * q.y + s * q.z, c * q.z - s * q.y);
         float d = length(q / pB[i].xyz), w = fwidth(d) + 1e-4;
@@ -184,11 +186,11 @@ LINE.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#includ
 // 발 [x, y, z, 크기, 숙임, 바깥 기울기] × 4 · 꼬리 [밑동 들기, 밑동 옆, 마디 위로, 마디 옆, 부풀기] · 눈 [뜨기 0~1.2, 감은 눈(1 웃음 ^ ^, -1 스르르 ‿), 귀 접힘, 입 벌림]
 // 목록: [이름, 보이는 이름, 한 바퀴 초, 묶음, 쓸 곳]
 export const POSES = [
-  ['sit', '앉기', 4, '기본', '어디서나'], ['walk', '걷기', Math.PI, '기본', '따라다닐 때'], ['come', '꼬리 세우고 오기', (Math.PI * 8) / 10.5, '기본', '반길 때'], ['eat', '냠냠 먹기', 3.5, '기본', '밥 줄 때'],
+  ['sit', '앉기', 4, '기본', '어디서나'], ['walk', '걷기', Math.PI, '기본', '따라다닐 때'], ['come', '꼬리 세우고 오기', (Math.PI * 8) / 10.5, '기본', '반길 때'], ['trot', '꼬리 세우고 따라오기', (Math.PI * 8) / 10.5, '기본', '♥4부터 따라다닐 때'], ['stand', '서서 두리번', (Math.PI * 2) / 0.7, '기본', '선착장 배회'], ['eat', '냠냠 먹기', 3.5, '기본', '밥 줄 때'],
   ['climb', '높은 곳 올라가기', 4.6, '기본', '집 가구 · 계단'],
   ['stretch', '기지개', 5.2, '쉴 때', '자다 일어날 때'], ['loaf', '식빵 굽기', 4, '쉴 때', '오래 서 있을 때'], ['groom', '그루밍', 6, '쉴 때', '심심할 때'], ['scratch', '뒷발로 귀 긁기', 3.6, '쉴 때', '심심할 때'],
   ['shake', '몸 털기', 3, '쉴 때', '비 · 눈 맞았을 때'], ['sleep', '동그랗게 자기', 5, '쉴 때', '밤 · 집 침대'],
-  ['rub', '몸 비비기', 4, '마음', '친해졌을 때'], ['knead', '꾹꾹이', 4, '마음', '이불 · 무릎 위'], ['belly', '배 보이고 뒹굴', 4.4, '마음', '아주 친할 때'], ['scare', '깜짝! 꼬리 펑', 3.6, '마음', '눈덩이 · 큰 소리'], ['sulk', '시무룩', 4, '마음', '경기에 졌을 때'],
+  ['pet', '쓰다듬 받기', (Math.PI * 2) / 2.6, '마음', '손으로 쓰다듬을 때'], ['rub', '몸 비비기', 4, '마음', '친해졌을 때'], ['knead', '꾹꾹이', 4, '마음', '이불 · 무릎 위'], ['belly', '배 보이고 뒹굴', 4.4, '마음', '아주 친할 때'], ['scare', '깜짝! 꼬리 펑', 3.6, '마음', '눈덩이 · 큰 소리'], ['sulk', '시무룩', 4, '마음', '경기에 졌을 때'],
   ['cheer', '응원하기', 3.4, '놀 때', '탁구 득점'], ['tap', '공 툭툭', 3.2, '놀 때', '탁구공 · 물고기'], ['hunt', '엉덩이 실룩 사냥', 4.2, '놀 때', '긴 랠리 · 장난감'], ['claw', '스크래처 긁기', 3.4, '놀 때', '집 가구'],
 ];
 export const LEN = Object.fromEntries(POSES.map((p) => [p[0], p[2]]));
@@ -235,7 +237,9 @@ function upright(y = 0) { // 두 발로 서기
 
 const DO = {
   sit(t) { const p = sitting(t); p.head[4] = S(t * 0.55) * 0.22; p.head[5] = S(t * 0.9) * 0.05; return p; },
-  walk: (t) => step(t, false), come: (t) => step(t, true),
+  walk: (t) => step(t, false), come: (t) => step(t, true), trot: (t) => { const p = step(t, true); p.eye[1] = 0; return p; },
+  stand(t) { const p = stand(), br = S(t * 2.1); p.chest[0] += br * 0.003; p.head = [0, 0.475 + br * 0.004, 0.19, 0, S(t * 0.7) * 0.5, S(t * 1.4) * 0.05]; p.tail = [0.75, S(t * 1.4) * 0.3, 0.14, S(t * 1.4 - 0.8) * 0.15, 1]; return p; },
+  pet(t) { const p = sitting(t); p.head = [0, 0.505, 0.02, -0.2 + S(t * 5.2) * 0.06, 0, S(t * 2.6) * 0.13]; p.tail = [0.55, S(t * 1.3) * 0.45, 0.2, S(t * 1.3 - 0.8) * 0.15, 1]; p.eye = [1, 1, 0.4, 0]; return p; }, // 고개를 들어 손에 비빔
   eat(t) { // 그릇 = 앞 0.5m
     const p = stand(), n = S(t * 9);
     p.hip = [0.235, -0.13, 0.12, 0]; p.chest = [0.19, 0.07, 0.3, 0]; p.head = [0, 0.33 + n * 0.008, 0.25, 0.3 + n * 0.05, 0, S(t * 1.7) * 0.05];

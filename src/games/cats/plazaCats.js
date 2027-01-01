@@ -2,7 +2,7 @@
 //  · 하트는 사람마다 따로(서버 37_cats.sql). 배부른 고양이(1시간 안에 내가 준)는 내 화면에서만 쉴 때 벌러덩 zzz
 //  · 3b (내 화면에서만, 하트는 내 것): ♥1 선착장에 오면 꼬리 세우고 달려와 다리에 비비기 · ♥2 낚시하면 옆에 앉아 리듬에 까딱,
 //    Perfect '냥!' 폴짝 · 놓치면 귀 접힘 · 잡으면 앞발 툭툭. 한 번에 하트 높은 순 3마리까지. 끝나면 제자리(배회)로 돌아감
-//  · 내 고양이 창(3c)은 아직
+//  · 모형 = 새 고양이를 한꺼번에 그림(catHerd.js). g = 자리·누르기·zzz만 담는 빈 묶음, b = 그리는 고양이 한 마리
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { QUIET, popInk } from '../../quietTag.js';
@@ -13,7 +13,10 @@ const fishSpot = () => addon('fishing')?.spot?.() || null; // 낚시 중인 내 
 import { hud } from '../../ui/hud.js';
 import { QUIET_M, esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
-import { COATS, makeCat, setCatWear } from './models.js';
+import { COATS, makeZzz } from './models.js';
+import { LEN } from './newCat.js';
+import { makeHerd } from './catHerd.js';
+import { BEAT } from '../fishing/beat.js';
 import { playMeow } from '../../audio.js';
 import { does, followList, setPier } from './follow.js';
 import { pinFind } from '../../ui/chatPin.js';
@@ -27,15 +30,54 @@ import { CAT_IDS, CAT_NAME, HOME_CAT_HEART, MAX_HEART, OUTFITS, catAt, catCanSta
 
 const SCALE = 0.75;
 const fishName = (id) => SPECIES.find((s) => s.id === id)?.name || '생선';
-let cats = null, pop = null, loadedFor = null;
+let cats = null, pop = null, loadedFor = null, herd = null;
+
+// ── 모형 한 마리 (배회·따라다니기·남의 고양이 공통) ──
+function makeBody(id, parent) {
+  const g = new THREE.Group(), b = herd.add(id); b.scale = SCALE; b.visible = false; parent.add(g);
+  return { id, g, b, fx: {}, n: Math.floor(b.seed * 1e6) };
+}
+const h01 = (a, b) => { let x = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+// 가만히 있을 때 이따금 딴짓 (14초마다 한 번 정함, 반은 그대로). n·sec가 같으면 어느 PC에서나 같은 동작
+const IDLE_S = 14, ODD = ['groom', 'groom', 'scratch', 'stretch', 'shake'];
+function idle(base, n, sec, now, soft) {
+  const k = Math.floor(sec / IDLE_S), u = sec - k * IDLE_S, r = h01(n, k);
+  if (soft && r < 0.3) return 'knead'; // 방석 위에선 꾹꾹이
+  if (base === 'loaf') return r > 0.65 ? 'sleep' : 'loaf';
+  if (r < 0.5) return base;
+  const odd = ODD[Math.floor(h01(n, k + 7777) * ODD.length)];
+  return u < LEN[odd] && (u < 0.5 || now === odd) ? odd : base; // 한 바퀴만, 늦게 도착했으면 안 함
+}
+// pose = 부르던 이름 그대로('walk' 'sit' 'nod' 'loaf' 'stand' 'belly' 'pet' 'tap' 'eat') → 새 동작 + 고개
+function showBody(a, pose, t, rest) {
+  const { b, g, fx } = a, L = b.look; let m = pose, zz = false;
+  L[0] = L[1] = L[2] = 0;
+  if (pose === 'walk') m = fx.tailUp ? (fx.love ? 'come' : 'trot') : 'walk';
+  else if (pose === 'nod') {
+    m = 'sit';
+    if (BEAT.on && BEAT.fx.body) { const p = BEAT.pulse * (BEAT.accent ? 1.3 : 1); L[0] = p * 0.28; L[2] = BEAT.side * 0.1 * p; } // 진짜 박자에 까딱 (fishing.md 8장 'B')
+    else { L[0] = Math.sin(t * 7.5) * 0.15; L[2] = Math.sin(t * 3.75) * 0.08; }
+  } else if (pose === 'belly') { m = Math.floor(t / 15 + b.seed) % 2 ? 'sleep' : 'belly'; zz = true; } // 배부름: 뒹굴 ↔ 쿨쿨
+  else if (rest) m = idle(pose, rest.n, rest.sec, b.now, rest.soft);
+  if (m === 'sit' && pose === 'sit' && COATS[a.id].eat === 'turn') L[1] = Math.sin(t * 0.5) * 0.3; // 샴: 새침하게 고개 돌리기
+  if (fx.sad) { m = 'sulk'; L[0] = L[2] = 0; } // 놓치면 귀 접고 시무룩
+  b.visible = g.visible; b.x = g.position.x; b.y = g.position.y; b.z = g.position.z; b.yaw = g.rotation.y; b.lift = fx.hop || 0;
+  if (!g.visible) return;
+  b.play(m, t);
+  if (zz && !a.zz) { a.zz = makeZzz(); a.zz.scale.multiplyScalar(SCALE); g.add(a.zz); }
+  if (a.zz) { a.zz.visible = zz; a.zz.position.set(m === 'belly' ? -0.1 : 0.12, 0.5 + Math.sin(t * 1.6) * 0.025, 0.2); }
+}
+// 몸짓 효과: 놓치면 시무룩(1.4초) · 폴짝
+function setFx(a, t, tailUp, love) {
+  const ek = t - a.earT, hk = t - a.hopT, fx = a.fx; fx.sad = ek >= 0 && ek < 1.4; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0; fx.tailUp = tailUp; fx.love = love;
+}
 
 function build() {
   const root = new THREE.Group(); root.name = 'plazaCats';
   plazaApi.view.root.add(root);
-  cats = CAT_IDS.map((id) => {
-    const m = makeCat(id), g = new THREE.Group();
-    m.scale.setScalar(SCALE); g.add(m); root.add(g);
-    return { id, m, g, yaw: null, eatT: -9, eatAt: null, ov: null, cur: null, comeT: -999, earT: -9, hopT: -9, tapT: -9 };
+  herd = makeHerd(200); herd.group.name = 'plazaCats'; plazaApi.view.root.add(herd.group); // 이름 = 렉 재기 판에서 끄고 켜는 것
+  cats = CAT_IDS.map((id, i) => {
+    return { ...makeBody(id, root), n: i + 1, yaw: null, eatT: -9, eatAt: null, ov: null, cur: null, comeT: -999, earT: -9, hopT: -9, tapT: -9 };
   });
   // 누르기: 고양이 둘레 상자 (작아서 조금 넉넉하게)
   const box = new THREE.Box3(), hit = new THREE.Vector3();
@@ -53,6 +95,7 @@ function build() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const x = cv.getContext('2d'); x.font = '52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('💗', 32, 36);
   heartTex = new THREE.CanvasTexture(cv);
+  world.warmObjects?.(herd.group); // 가까이 갔을 때 멈칫하지 않게 셰이더 미리
   const cf = document.createElement('canvas'); cf.width = cf.height = 64;
   const y = cf.getContext('2d'); y.font = '50px sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.fillText('🐟', 32, 36);
   fishTex = new THREE.CanvasTexture(cf);
@@ -156,7 +199,7 @@ async function feed(c) {
   if (pop) pop.busy = false;
   if (r.status === 'ok') {
     c.eatT = performance.now() / 1000; c.eatAt = c.g.position.clone(); if (!c.ov) c.ov = { mode: 'hold' };
-    floatSprite(fishTex, v3.copy(c.g.position).add(new THREE.Vector3(Math.sin(c.yaw || 0) * 0.3, 0.15, Math.cos(c.yaw || 0) * 0.3)), 2.2, 0, 0.3);
+    floatSprite(fishTex, v3.copy(c.g.position).add(new THREE.Vector3(Math.sin(c.yaw || 0) * 0.42, 0.1, Math.cos(c.yaw || 0) * 0.42)), 2.2, 0, 0.3);
     setTimeout(() => floatSprite(heartTex, c.g.position.clone().add(new THREE.Vector3(0, 0.8, 0))), 900);
     meow(c.id, 'happy', 2700); // 다 먹고 '냐아앙~' (먹는 2.6초 뒤)
     const h = heartOf(r.pts);
@@ -224,7 +267,7 @@ function petFrame(t) {
   const { c, f, hand } = P, k = t - P.t0, me = plazaApi.pos();
   if (k > PET.back || !f.c.group.visible || Math.hypot(me[0] - c.cur.x, me[1] - c.cur.z) > 1.6) { stopPet(); return; } // 끝 · 걸어가 버림
   // 손이 갈 곳: 고양이 머리 꼭대기, 고양이 앞뒤로 쓱쓱
-  c.m.userData.parts.head.getWorldPosition(petV);
+  plazaApi.view.root.localToWorld(herd.headOf(c.b, t, petV));
   petV.y += 0.26 * SCALE + hand.scale.x * 0.75; // 머리(반지름 약 0.26 × 크기) 꼭대기 + 손 반지름 조금
   const stroke = k > PET.reach && k < PET.end ? Math.sin((k - PET.reach) * 5.2) : 0;
   petD.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)).multiplyScalar(-0.07 * stroke); // 이마 → 뒤통수
@@ -304,13 +347,14 @@ function frame(now, p) {
   for (const c of cats) {
     const s = catAt(c.id, ms);
     c.cur ||= { x: s.x, z: s.z };
-    let pose = s.pose, y = s.y, tailUp = false;
+    let pose = s.pose, y = s.y, tailUp = false, love = false, rest = null;
     const eating = t - c.eatT < 2.6, ov = c.ov;
     c.wantYaw = s.yaw;
-    if (eating) { pose = 'nod'; c.wantYaw = c.yaw; y = c.eatAt.y; }
+    if (eating) { pose = 'eat'; c.wantYaw = c.yaw; y = c.eatAt.y; }
     else if (!ov) {
       c.cur.x = s.x; c.cur.z = s.z;
       if (pose !== 'walk' && account.cats?.[c.id]?.readyAt > Date.now()) pose = 'belly'; // 배부르면 벌러덩 zzz
+      else if (pose !== 'walk') rest = { n: c.n, sec: (ms / 1000) % 1e6, soft: y - heightAt(s.x, s.z) > 0.05 };
     } else {
       y = heightAt(c.cur.x, c.cur.z);
       const gone = !onP || Math.hypot(p[0] - me[0], p[1] - me[1]) > 30;
@@ -319,14 +363,14 @@ function frame(now, p) {
         else {
           if (Math.hypot(me[0] - ov.aim[0], me[1] - ov.aim[1]) > 2.5) { ov.path = catPath([c.cur.x, c.cur.z], me); ov.aim = me.slice(); }
           ov.path[ov.path.length - 1] = [me[0], me[1] - 0.45];
-          pose = 'walk'; tailUp = true;
+          pose = 'walk'; tailUp = love = true;
           if (walkPath(c, ov.path, 2.0 * dt)) { if (!does(c.id, 'rub')) c.ov = { mode: 'sit', slot: ov.slot, path: null }; else { c.ov = { mode: 'rub', t0: t, a: Math.atan2(c.cur.x - me[0], c.cur.z - me[1]), slot: ov.slot }; meow(c.id, 'hi', ov.slot * 350); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(c.cur.x, y + 0.7, c.cur.z), 1.4, 0.5, 0.4); } }
         }
       } else if (ov.mode === 'rub') { // 다리 둘레를 한 바퀴 반 비비며 돌기
         ov.a += dt * 1.6;
         const r = 0.42, nx = me[0] + Math.sin(ov.a) * r, nz = me[1] + Math.cos(ov.a) * r;
         c.cur.x += (nx - c.cur.x) * Math.min(1, dt * 6); c.cur.z += (nz - c.cur.z) * Math.min(1, dt * 6);
-        c.wantYaw = ov.a + Math.PI / 2; pose = 'walk'; tailUp = true;
+        c.wantYaw = ov.a + Math.PI / 2; pose = 'walk'; tailUp = love = true;
         if (gone) c.ov = { mode: 'return' };
         else if (t - ov.t0 > 4.5) {
           const fishing = fishSpot();
@@ -359,26 +403,23 @@ function frame(now, p) {
       }
     }
     const wear = account.cats?.[c.id]?.outfit || {}, wk = Object.keys(wear).sort().join(); // 내가 입힌 옷 (내 화면)
-    if (c.wearKey !== wk) { c.wearKey = wk; setCatWear(c.m, wear); }
+    if (c.wearKey !== wk) { c.wearKey = wk; c.b.wear = { ...wear }; }
     if (c.ov && !eating) y = heightAt(c.cur.x, c.cur.z); // 계단·광장 풀밭까지 다니니 바닥 높이를 따라감
     c.g.position.set(c.cur.x, y, c.cur.z);
     if (c.yaw == null) c.yaw = c.wantYaw;
     let dy = c.wantYaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     c.yaw += dy * Math.min(1, dt * 7);
     c.g.rotation.y = c.yaw;
-    // 몸짓 효과: 귀 접힘(1.2초) · 폴짝 · 꼬리 세움
-    const fx = c.m.userData.fx;
-    const ek = t - c.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
-    const hk = t - c.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
-    fx.tailUp = tailUp;
+    setFx(c, t, tailUp, love);
     // 멀면(50m 밖) 숨기고 몸짓 계산도 생략 (선착장이 안 보이는 광장 위쪽 · 망원경/줌 중엔 보임)
     v3.set(c.cur.x, y, c.cur.z); plazaApi.view.root.localToWorld(v3);
     const near = world.camera.fov < 35 || v3.distanceTo(camP) < 50;
     c.g.visible = near;
-    if (near) c.m.userData.anim(t + c.m.id, pose);
+    showBody(c, pose, t, rest);
   }
   petFrame(t);
   followFrame(t, dt, p, sp);
+  herd.update(t, world.camera);
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i], k = (t - f.t0) / f.dur;
     if (k >= 1) { plazaApi.view.root.remove(f.sp); f.sp.material.dispose(); floats.splice(i, 1); continue; }
@@ -398,7 +439,7 @@ pinFind.cat = (x, z) => {
   for (const c of cats || []) { if (!c.g.visible) continue; const d = Math.hypot(c.cur.x - x, c.cur.z - z); if (d < bd) { bd = d; best = [c.cur.x, c.cur.z]; } }
   return best;
 };
-export const catsDebug = { get cats() { return cats; }, get follow() { return myFollows[0] || null; }, get follows() { return myFollows; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
+export const catsDebug = { get herd() { return herd; }, get cats() { return cats; }, get follow() { return myFollows[0] || null; }, get follows() { return myFollows; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
 
 // ── 4단계: 데리고 다니는 고양이 (♥3 따라옴 · ♥4 로그인하면 마중 · ♥5는 탁구할 때 matchCat.js) ──
 // 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 내 화면은 ♥3 이상 중 '광장'에 둔 것 모두(follow.js placeOf) 줄지어, 남에겐 맨 앞 한 마리.
@@ -434,17 +475,15 @@ registerAddon({
 let myFollows = [], sentKey = '', greetFor = null;
 const others = new Map(); // 사람 id → 따라다니는 고양이
 function makeFollower(id) {
-  const m = makeCat(id), g = new THREE.Group();
-  m.scale.setScalar(SCALE); g.add(m); plazaApi.view.root.add(g);
-  return { id, m, g, cur: null, yaw: 0, mode: 'follow', t0: 0, idleT: 0, walkT: 0, wearKey: null, hopT: -9, earT: -9, tapT: -9, last: null };
+  return { ...makeBody(id, plazaApi.view.root), cur: null, yaw: 0, mode: 'follow', t0: 0, idleT: 0, walkT: 0, wearKey: null, hopT: -9, earT: -9, tapT: -9, last: null };
 }
-function dropFollower(f) { if (f) { plazaApi.view.root.remove(f.g); f.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } }
+function dropFollower(f) { if (f) { plazaApi.view.root.remove(f.g); herd.remove(f.b); f.zz?.material.map.dispose(); f.zz?.material.dispose(); } }
 const tmpV = new THREE.Vector3();
 // 한 마리 움직이기. own = { x, z(따라갈 곳: 주인 또는 줄의 앞 고양이), moving, fish(낚시 자리|null), vis, slot(줄 순서) }
 function stepFollower(f, own, h, t, dt) {
   const gy = (x, z) => heightAt(x, z) || 0;
   if (f.mode === 'greet' && !f.cur) { // ♥4 마중 시작: 화면 안쪽(카메라 반대편) 7m에서 달려옴 — 들어오자마자 보이게
-    if (!own.vis) { f.g.visible = false; return; } // 내 캐릭터가 아직 안 나타남 → 기다림
+    if (!own.vis) { f.g.visible = f.b.visible = false; return; } // 내 캐릭터가 아직 안 나타남 → 기다림
     tmpV.copy(world.camera.position); plazaApi.view.root.worldToLocal(tmpV);
     let ax = own.x - tmpV.x, az = own.z - tmpV.z; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
     const sl = own.slot || 0; // 여러 마리면 옆으로 조금씩 비켜서 출발
@@ -453,7 +492,7 @@ function stepFollower(f, own, h, t, dt) {
   if (!f.cur || Math.hypot(f.cur.x - own.x, f.cur.z - own.z) > 25) f.cur = { x: own.x + 0.6, z: own.z + 0.6 };
   f.idleT = own.moving ? 0 : f.idleT + dt;
   f.walkT = own.moving ? f.walkT + dt : 0;
-  let pose = 'sit', tailUp = false, y = gy(f.cur.x, f.cur.z);
+  let pose = 'sit', tailUp = false, love = false, rest = null, y = gy(f.cur.x, f.cur.z);
   const dx = own.x - f.cur.x, dz = own.z - f.cur.z, d = Math.hypot(dx, dz);
   // 낚시: 옆에 앉아 구경 (3b와 같은 반응)
   if (own.fish) {
@@ -462,17 +501,17 @@ function stepFollower(f, own, h, t, dt) {
     else { f.mode = 'sit'; f.wantYaw = Math.atan2(own.fish.x - f.cur.x, own.fish.z - 0.8 - f.cur.z); pose = !does(f.id, 'watch') ? 'loaf' : t - f.tapT < 2.5 ? 'tap' : own.fish.mode === 'fight' || own.fish.mode === 'land' ? 'nod' : 'sit'; }
     y = gy(f.cur.x, f.cur.z);
   } else if (f.mode === 'greet') { // ♥4 로그인 마중: 꼬리 세우고 달려옴 → 💕 비비기
-    pose = 'walk'; tailUp = true;
-    if (d > 0.5) { const s = Math.min(d - 0.45, 4 * dt); f.cur.x += (dx / d) * s; f.cur.z += (dz / d) * s; f.wantYaw = Math.atan2(dx, dz); }
+    pose = 'walk'; tailUp = love = true;
+    if (d > 0.5 && !f.t0) { const s = Math.min(d - 0.45, 4 * dt); f.cur.x += (dx / d) * s; f.cur.z += (dz / d) * s; f.wantYaw = Math.atan2(dx, dz); }
     else { if (!f.t0) { f.t0 = t; f.a0 = Math.atan2(-dx, -dz); meow(f.id); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(f.cur.x, y + 0.75, f.cur.z), 1.4, 0.5, 0.4); }
-      const a = (t - f.t0) * 1.6 + f.a0; // 처음 닿은 자리부터 천천히 (예전엔 매 프레임 각도가 더해져 아주 빠르게 돌았음)
-      f.cur.x = own.x + Math.sin(a) * 0.42; f.cur.z = own.z + Math.cos(a) * 0.42; f.wantYaw = a + Math.PI / 2;
+      const a = (t - f.t0) * 1.6 + f.a0 + (own.slot || 0) * 1.05, k = Math.min(1, dt * 5); // 여러 마리면 둘레에 고르게 퍼짐 · 처음 닿은 자리부터 천천히 (예전엔 매 프레임 각도가 더해져 아주 빠르게 돌았음)
+      f.cur.x += (own.x + Math.sin(a) * 0.55 - f.cur.x) * k; f.cur.z += (own.z + Math.cos(a) * 0.55 - f.cur.z) * k; f.wantYaw = a + Math.PI / 2;
       if (t - f.t0 > 3) f.mode = 'follow'; }
     y = gy(f.cur.x, f.cur.z);
   } else { // 따라 걷기: 주인 0.8m 뒤
     const want = 0.8;
     if (d > want + 0.25) { const s = Math.min(d - want, Math.max(1.2, (d - want) * 3.2) * dt); f.cur.x += (dx / d) * s; f.cur.z += (dz / d) * s; f.wantYaw = Math.atan2(dx, dz); pose = 'walk'; tailUp = h >= 4; }
-    else { f.wantYaw = Math.atan2(dx, dz); pose = f.idleT > 6 ? 'loaf' : 'sit'; }
+    else { f.wantYaw = Math.atan2(dx, dz); pose = Math.floor((f.idleT - 6) / 42) % 2 ? 'sit' : 'loaf'; if (f.idleT < 6) pose = 'sit'; else rest = { n: f.n, sec: f.idleT - 6 }; }
     y = gy(f.cur.x, f.cur.z);
   }
   v3.set(f.cur.x, y, f.cur.z); plazaApi.view.root.localToWorld(v3);
@@ -482,11 +521,8 @@ function stepFollower(f, own, h, t, dt) {
   let dy = (f.wantYaw ?? f.yaw) - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   f.yaw += dy * Math.min(1, dt * 8);
   f.g.rotation.y = f.yaw;
-  const fx = f.m.userData.fx;
-  const ek = t - f.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
-  const hk = t - f.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
-  fx.tailUp = tailUp;
-  if (near) f.m.userData.anim(t + f.m.id, pose);
+  setFx(f, t, tailUp, love);
+  showBody(f, pose, t, rest);
 }
 // 말풍선에서 밥 주기·쓰다듬기 하는 동안 데리고 다니는 고양이는 그 자리에 앉아 나를 봄 (배회 고양이의 'pet'·먹기와 같은 몸짓)
 function holdFollower(f, p, t) {
@@ -496,11 +532,11 @@ function holdFollower(f, p, t) {
   let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw += dy * 0.15; f.g.rotation.y = f.yaw;
   const k = pet && petting.t0 != null ? t - petting.t0 : -1;
   f.g.visible = true; f.g.position.set(f.cur.x, heightAt(f.cur.x, f.cur.z) || 0, f.cur.z);
-  f.m.userData.fx.tailUp = false;
-  f.m.userData.anim(t + f.m.id, eating ? 'nod' : k > PET.reach * 0.6 && k < PET.end + 0.2 ? 'pet' : 'sit');
+  setFx(f, t, false, false);
+  showBody(f, eating ? 'eat' : k > PET.reach * 0.6 && k < PET.end + 0.2 ? 'pet' : 'sit', t);
   return true;
 }
-function syncWear(f, o) { const k = Object.keys(o || {}).sort().join(); if (f.wearKey !== k) { f.wearKey = k; setCatWear(f.m, o || {}); } }
+function syncWear(f, o) { const k = Object.keys(o || {}).sort().join(); if (f.wearKey !== k) { f.wearKey = k; f.b.wear = { ...o }; } }
 function followFrame(t, dt, p, sp) {
   const figs = plazaApi.view.figs, myId = plazaApi.myId();
   // 나

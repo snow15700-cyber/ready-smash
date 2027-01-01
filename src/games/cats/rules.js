@@ -96,7 +96,7 @@ const REST = ['sit', 'loaf', 'stand', 'sit', 'loaf'];
 function target(ci, k, depth = 0) {
   if (depth < 12 && h01(ci, k, 1) < 0.45) return target(ci, k - 1, depth + 1); // 45%는 그 자리에 그대로
   const w = h01(ci, k, 2);
-  return w < 0.2 ? Math.floor(h01(ci, k, 3) * 3) : Math.floor(h01(ci, k, 4) * N); // 20%는 쉼터 방석으로 (나머지는 계단 위·횟집 앞까지 어디든)
+  return w < 0.2 ? ci % 3 : Math.floor(h01(ci, k, 4) * N); // 20%는 쉼터 방석으로(방석마다 정해진 두 마리, 나란히) (나머지는 계단 위·횟집 앞까지 어디든)
 }
 // 그 시각 고양이 자리 { x, z, y(바닥 높이 — 광장 0 · 계단 · 판), yaw, pose: 'walk'|'sit'|'loaf'|'stand' }
 export function catAt(id, ms) {
@@ -105,7 +105,7 @@ export function catAt(id, ms) {
   const a = target(ci, k - 1), b = target(ci, k);
   const pts = route(a, b).map((i) => CAT_SPOTS[i]);
   // 같은 자리에 여러 마리가 겹치지 않게 고양이마다 조금 비켜 앉음
-  const off = (s) => (s[2] ? [0, 0] : [(h01(ci, 7, 5) - 0.5) * 0.9, (h01(ci, 7, 6) - 0.5) * 0.7]);
+  const off = (s) => (s[2] ? [ci < 3 ? -0.2 : 0.2, 0] : [(h01(ci, 7, 5) - 0.5) * 0.9, (h01(ci, 7, 6) - 0.5) * 0.7]);
   let walked = into * SPEED, yaw = (h01(ci, k, 8) - 0.5) * 2.4;
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], o0 = off(p), o1 = off(q);

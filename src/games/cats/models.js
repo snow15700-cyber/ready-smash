@@ -141,7 +141,7 @@ export function makeCat(id = 'cheese') {
   return g;
 }
 
-function makeZzz() {
+export function makeZzz() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
   const x = cv.getContext('2d'); x.font = 'bold 54px Jua, sans-serif'; x.fillStyle = '#6d7fd6'; x.strokeStyle = '#fff'; x.lineWidth = 8;
   for (const [s, px, py] of [['z', 20, 110], ['z', 55, 75], ['Z', 85, 45]]) { if (QUIET()) { popInk(x, s, px, py, '#dfe4ff', 50); continue; } x.strokeText(s, px, py); x.fillText(s, px, py); }
