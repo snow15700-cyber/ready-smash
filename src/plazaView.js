@@ -830,6 +830,7 @@ export function createPlazaView(world, handlers) {
     setInput(on) { inputOn = on; if (!on) { if ([...ptrs.values()].some((p) => p.grab)) grab?.cancel?.(); ptrs.clear(); canvas.style.cursor = ''; } },
     setGrab(h) { grab = h; },
     canInput: () => active(), // ⌨️ WASD 걷기도 클릭 걷기와 같은 때만 (ui/plazaKeys.js)
+    phaseOf: (id) => figs.get(id)?.phase ?? null, // 걸음 박자 (π마다 한 걸음 — field/plazaField.js 발소리)
     yawOf: (id) => figs.get(id)?.yaw ?? null, // 캐릭터가 보는 방향 (W = 이쪽)
     // 카메라 날아가기: f = { pos: [x, y, z], look: [x, y, z] } (광장 좌표) | null(3인칭으로 돌아오기)
     // instant: 날아가지 않고 바로 그 자리 (광장이 막 보이기 시작했을 때 — 예: 첫 화면 로그인)
