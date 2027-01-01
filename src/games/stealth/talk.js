@@ -3,6 +3,7 @@ import { makeCharacter } from '../../scene.js';
 import { dressBoss } from '../bigfish/boss.js';
 import { hidePaddle } from '../fishing/world.js';
 import { snap } from '../../items.js';
+import { makeGuardFig } from './look.js';
 import { loadSays, sayLine } from './sound.js';
 
 // 그림 파일: pics/boss-<표정>.webp · guard-<표정>.webp · cut-<편><a·b·c>.webp (프롬프트 = docs/dev/stealth-prompts.md). 없으면 3D로 찍은 사장님 / 검은 화면에 글만
@@ -50,6 +51,8 @@ function portrait() {
   if (shot) return shot; try { const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); c.hands.setShown(false); c.group.rotation.y = Math.PI - 0.3; shot = snap(c.group, 640, 1.02, 0.86); c.group.removeFromParent(); } catch (e) { console.warn('[쉿, 낚시 금지] 사장님 그림', e); }
   return shot;
 }
+let gshot = null; // 평범한 경비 얼굴 그림(pics/guard-hello.webp)이 없으면 3D 경비를 찍어 씀
+function guardPortrait() { if (gshot) return gshot; try { const m = makeGuardFig(); m.pose({ x: 0, z: 0, yaw: 0, st: 'patrol', speed: 0, t: 0, idle: 'hello' }, 0, 1); m.group.position.set(0, 0, 0); m.group.rotation.y = Math.PI - 0.3; m.mark.sp.visible = false; gshot = snap(m.group, 640, 1.02, 0.92); m.group.removeFromParent(); m.free(); } catch (e) { console.warn('[쉿, 낚시 금지] 경비 그림', e); } return gshot; }
 let now = null; // { L, i, done, box }
 export const talking = () => !!now;
 /* ui = #stealth 안에 그림. head = '작전 1 · 빈 상자'. 다 읽거나 건너뛰면 done() */
@@ -62,7 +65,7 @@ const replay = (q) => { q.style.animation = 'none'; void q.offsetWidth; q.style.
 export function next() {
   if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.guard ? '경비 아저씨' : '사장님'; replay(p); sayLine(q.cut ? '' : p.textContent);
   if (q.cut) { const im = box.querySelector('.st-cut'), u = PICS[`cut-${q.cut}`]; if (u) { im.src = u; replay(im); } else im.removeAttribute('src'); }
-  else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
+  else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || (q.guard === 'hello' && guardPortrait()) || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
 }
 export function skip() { if (!now) return; const { done } = now; hush(); done(); }
 export function hush() { if (now) sayLine(''); now?.box.remove(); now = null; } // 이야기 없이 치움 (불려 감)
