@@ -1,5 +1,5 @@
 -- 192 🏠 이웃의 가구: 지각 대리의 전자시계 3개 (docs/dev/npc.md 12장 · 1/1 사용자: 코인으로 사기 · 한 개 500)
--- ⚠️ 현행 아님(P-06): pingpong__furn_npc → 193번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong__furn_npc → 194번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 136·159 다음에.
 --
 --  · 가구 표에 3줄 — 안대 쓴 시계 · 서류가방 시계 · 나무 시계, 모두 500 (src/games/home/rules.js FURN_PRICE와 같게)
