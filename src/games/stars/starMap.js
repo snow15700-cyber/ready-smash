@@ -5,7 +5,7 @@ const TAU = Math.PI * 2, hash = (s) => { let h = 2166136261; for (const c of Str
 const CELL = [300, 240], PER = 8;
 // 소원 번호(no, 서버가 처음부터 셈)대로 8개씩 한 별자리 → 새 소원이 생기거나 하나가 숨겨져도 있던 별은 그대로. 가운데부터 네모난 나선으로 채움
 function cellAt(i) { let x = 0, y = 0, dx = 1, dy = 0, run = 1, left = 1, turn = 0; for (; i > 0; i--) { x += dx; y += dy; if (--left === 0) { [dx, dy] = [-dy, dx]; if (++turn % 2 === 0) run++; left = run; } } return [x, y]; }
-export function layout(list) { // [소원…] → { stars: [{ w, x, y, c(별자리) }], lines: [[별 번호, 별 번호]…] }
+export function layout(list) { // [소원…] → { stars: [{ w, x, y, c(별자리), lx·ly(별자리 안 자리) }], lines: [[별 번호, 별 번호]…] }
   const slots = new Map(list.map((w, i) => [(w.no || i + 1) - 1, w])), cons = [...new Set([...slots.keys()].map((n) => Math.floor(n / PER)))].sort((a, b) => a - b);
   const stars = [], lines = [];
   for (const c of cons) {
@@ -13,7 +13,7 @@ export function layout(list) { // [소원…] → { stars: [{ w, x, y, c(별자�
     let a = hash(`a${c}`) * TAU, x = 0, y = 0; const bend = hash(`b${c}`) < 0.5 ? -1 : 1;
     for (let i = 0; i < PER; i++) { if (i) { let t = 0, nx, ny; do { a += bend * (hash(`t${c}-${i}-${t}`) * 1.7 - 0.45); const r = 42 + hash(`r${c}-${i}-${t}`) * 34; nx = x + Math.cos(a) * r; ny = y + Math.sin(a) * r * 0.85; } while (++t < 12 && pts.some((p) => Math.hypot(p[0] - nx, p[1] - ny) < 38)); x = nx; y = ny; } pts.push([x, y]); }
     const mx = (Math.min(...pts.map((p) => p[0])) + Math.max(...pts.map((p) => p[0]))) / 2, my = (Math.min(...pts.map((p) => p[1])) + Math.max(...pts.map((p) => p[1]))) / 2;
-    for (let i = 0; i < PER; i++) { const w = slots.get(c * PER + i); if (!w) continue; idx[i] = stars.length; stars.push({ w, c, x: cx + pts[i][0] - mx, y: cy + pts[i][1] - my, tw: hash(w.id) * TAU }); let from = i === 5 && hash(`k${c}`) < 0.5 ? 2 : i - 1; while (from >= 0 && idx[from] == null) from--; if (from >= 0) lines.push([idx[from], idx[i]]); } // 숨겨진 별은 건너뛰고 이음
+    for (let i = 0; i < PER; i++) { const w = slots.get(c * PER + i); if (!w) continue; idx[i] = stars.length; stars.push({ w, c, lx: pts[i][0] - mx, ly: pts[i][1] - my, x: cx + pts[i][0] - mx, y: cy + pts[i][1] - my, tw: hash(w.id) * TAU }); let from = i === 5 && hash(`k${c}`) < 0.5 ? 2 : i - 1; while (from >= 0 && idx[from] == null) from--; if (from >= 0) lines.push([idx[from], idx[i]]); } // 숨겨진 별은 건너뛰고 이음
   }
   return { stars, lines };
 }

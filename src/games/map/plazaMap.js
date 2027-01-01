@@ -17,7 +17,7 @@ import { PARK_BY, SHOPS, SPOTS } from '../village/map.js';
 const body = document.body, shop = (id) => () => PLAZA.shops.find((s) => s.id === id).door, spot = (id) => () => PLAZA.spots.find((s) => s.id === id).door;
 // 곳 → 서는 자리 [x, z]
 const PLAZA_AT = {
-  gacha: shop('shop'), closet: shop('closet'), fame: shop('rank'), museum: spot('museum'), study: spot('study'), market: spot('market'), kim: () => PLAZA.kim.spot, realestate: () => REALTY_FRONT, furniture: () => FURN_FRONT, parking: () => PARKING.gate, bigfish: () => DOCK_AT,
+  gacha: shop('shop'), closet: shop('closet'), fame: shop('rank'), museum: spot('museum'), stars: spot('starRing'), study: spot('study'), market: spot('market'), kim: () => PLAZA.kim.spot, realestate: () => REALTY_FRONT, furniture: () => FURN_FRONT, parking: () => PARKING.gate, bigfish: () => DOCK_AT,
   pitch: () => [LAYOUT.pitch[0], LAYOUT.pitch[1] + 10], tables: () => [21.4, 24.4], fishing: () => [11, 46.5],
 };
 const VILLAGE_AT = { view: [SPOTS.view.x, SPOTS.view.z], lake: [0, 20], park: PARK_BY, furn: SHOPS.furn.front, real: SHOPS.real.front, snow: [SPOTS.snow.x - 4, SPOTS.snow.z - 7], sled: [SPOTS.sled.x, SPOTS.sled.z] };

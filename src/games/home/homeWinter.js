@@ -9,6 +9,8 @@ import { liteHouse, readPlan, GARAGE_DX } from '../village/liteHouse.js';
 import { parkedCar } from '../village/carMesh.js';
 import { createClubLive } from '../village/clubLive.js';
 import { buildTipBooks } from '../village/tipBooks.js';
+import { createSkyStars } from '../stars/skyStars.js';
+import { scopeBox } from '../stars/villageScope.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
@@ -45,7 +47,8 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     await new Promise((f) => setTimeout(f, 0)); // rAF가 아니라서 창이 가려져 있어도 계속 지음
     if (!alive()) return null;
   }
-  const world = r.value, books = buildTipBooks(world.boxes); scene.add(books.root); if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
+  const world = r.value, books = buildTipBooks(world.boxes); scene.add(books.root); world.boxes.push(scopeBox); // 🔭
+  if (land.ren) { await world.bake(land.ren, alive); if (!alive()) return null; }
   const fine = () => world.skin?.fine(homeStep() < 3), offFine = onHomeStep(fine); fine(); // 가볍게 3단계↑ = 결·반짝임 끔
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
   if (mine) { const P = new Pile(!!world.skin, LOOK); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
@@ -81,6 +84,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     world.setLit([...by.values()].filter((h) => h.on).map((h) => h.lot));
   };
   setHomes(land.homes || []);
+  const wish = createSkyStars(585); sky.setWish(wish); // 🌟 소원 별자리
   sky.bind(world); const club = createClubLive(scene); // 🪩 얼음 클럽 (iceclub.md)
   // 집 좌표 → 마을 좌표
   const toVillage = (world.home || new THREE.Matrix4()).clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-(world.homeYaw || 0)));
@@ -102,7 +106,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     plate: (t) => plateSprite(t, false),
     drawOut(ren, camera, now) { for (const s of plates.values()) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
-      offFine(); world.skin?.dispose(); club.dispose(); sky.sun.shadow.map?.dispose();
+      offFine(); wish.dispose(); world.skin?.dispose(); club.dispose(); sky.sun.shadow.map?.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); // 만화 단계 그림(gradientMap)은 같이 쓰는 것이라 그대로
     },
   };

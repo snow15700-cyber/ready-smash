@@ -48,8 +48,9 @@ const cut = ({ S, W, H, K, RAW, what }) => { // 페이지 안: shoot(cam) → �
       const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ren.setPixelRatio(K); ren.setSize(W, H, false); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), kind = { sunset: 'dusk', noon: 'day' }[time] || time, sky = makeSky(scene, kind), w = buildIsland(scene, 'winter'); await w.real.ready; w.root.updateMatrixWorld(true); bakeSnow(ren, scene, w.real);
       Object.assign(sky.sun.shadow.camera, { left: -82, right: 82, top: 70, bottom: -74 }); sky.sun.shadow.camera.updateProjectionMatrix(); sky.sun.target.position.set(0, 0, 0); sky.sun.shadow.mapSize.set(4096, 4096); sky.bind({ ...w, skin: null });
-      if (w.farPic) w.farPic.visible = false; const k = w.halo.visible ? Math.min(1, w.halo.material.opacity * 1.15) : 0; w.real.night(k);
-      window.MP = { THREE, ren, scene, cam, shoot: () => { w.water.tick(20, k); w.smoke.tick(20, K); w.real.tick(20, cam); scene.fog.near = 260; scene.fog.far = 1300; sky.sun.shadow.needsUpdate = true; ren.render(scene, cam); } };
+      const { DESIGNS } = await import('/src/games/stars/starSpot.js'), { STAR_RING } = await import('/src/campusLayout.js'), ring = DESIGNS.a.make(); ring.group.position.set(STAR_RING.x, 0, STAR_RING.z); ring.group.rotation.y = STAR_RING.yaw; scene.add(ring.group); // 🌟 별 고리 (게임은 arena-plaza.js가 세움)
+      if (w.farPic) w.farPic.visible = false; const k = w.halo.visible ? Math.min(1, w.halo.material.opacity * 1.15) : 0; w.real.night(k); ring.group.traverse((o) => { const g = o.material?.userData?.glow; if (g) o.material.emissiveIntensity = g[0] + (g[1] - g[0]) * k; });
+      window.MP = { THREE, ren, scene, cam, shoot: () => { w.water.tick(20, k); w.smoke.tick(20, K); ring.tick(3); w.real.tick(20, cam); scene.fog.near = 260; scene.fog.far = 1300; sky.sun.shadow.needsUpdate = true; ren.render(scene, cam); } };
     }, [W, H, K, time]);
   } else {
     await p.evaluate(async ([W, H, K, time]) => {
