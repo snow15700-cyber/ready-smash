@@ -3,7 +3,7 @@
 //   hit = 채 가운데가 진짜 공에 닿는 순간(없으면 공에 안 맞춤, back = 공에서 이만큼 뒤에 겨눔 m · lead = 몇 초 전부터 몇 초 전까지 다가가나) · extra = 떨림·흔들림처럼 시각으로 계산하는 것
 // 무대가 끝나면(출발 0.62초 전) 경기 몸동작(rally.js)으로 돌아가 진짜로 한 번 휘두름
 import { Matrix4, Vector3 } from 'three';
-import { bladeAt, poseAt } from './poses.js';
+import { bladeAt, blendPose, poseAt } from './poses.js';
 import { ST } from '../smashCutSamurai.js';
 import { WT_W } from '../smashCutWestern.js';
 import { WT_B } from '../smashCutBakery.js';
@@ -13,7 +13,6 @@ import { WT_M } from '../smashCutMeteor.js';
 import { WT_T } from '../smashCutTriangle.js';
 import { WT_P } from '../smashCutPrism.js';
 
-const ARM = [0.19, 0.98, 0]; // 어깨 자리 (rally.js와 같음)
 const cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const lin = (x, a, b) => cl((x - a) / (b - a));
 const bump = (e, at, up, down) => (e < at ? cl(1 - (at - e) / up) : 1 - ease((e - at) / down));
@@ -92,14 +91,8 @@ export function cutBody(c, ch, e, D) {
   if (k <= 0) return;
   const p = poseAt(M, Math.max(0, e));
   M.extra?.(p, e, c);
-  const n = rig.now, mix = (a, b) => a + (b - a) * k, r = ch.arm.rotation, a = ch.arm.position;
-  rig.set({ fwd: mix(n.fwd, p.fwd), side: mix(n.side, p.side), twist: mix(n.twist, p.twist), squash: mix(n.squash, p.squash), gaze: mix(n.gaze, p.gaze) });
-  rig.update();
-  if (!M.keep) { ch.body.position.set(p.x * k, mix(ch.body.position.y, p.up), mix(ch.body.position.z, -p.go)); ch.body.rotation.set(0, 0, mix(ch.body.rotation.z, -p.roll)); }
-  r.order = 'YXZ'; r.set(mix(r.x, p.ap), mix(r.y, p.ay), mix(r.z, p.ar));
-  a.set(mix(a.x, ARM[0] + p.ax), mix(a.y, ARM[1] + p.ayy), mix(a.z, ARM[2] + p.az));
-  const h = ch.hands;
-  if (h && !h.holding) h.off.position.set(mix(h.off.position.x, h.rest.x + p.ox), mix(h.off.position.y, h.rest.y + p.oy), mix(h.off.position.z, h.rest.z + p.oz));
+  blendPose(ch, p, k, M.keep);
+  const a = ch.arm.position;
   // 치는 순간엔 채 가운데를 진짜 공 자리로 (점점 빨라져 닿고, 금방 놓아줌)
   const [l0, l1] = M.lead || [0.1, 0];
   const w = M.hit ? (e < M.hit ? lin(e, M.hit - l0, M.hit - l1) ** 2 : 1 - ease((e - M.hit - 0.02) / 0.12)) : 0;
