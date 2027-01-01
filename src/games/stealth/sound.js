@@ -9,6 +9,7 @@ function thud(B, t, f, vol) { const s = B.ctx.createBufferSource(), q = B.ctx.cr
 export function sfx(kind) {
   const B = audioBus(); if (!B?.noise) return; const t = B.ctx.currentTime + 0.005;
   if (kind === 'box') { thud(B, t + 0.1, 700, 0.5); note(B, 120, t + 0.1, 0.12, { type: 'sine', vol: 0.22, to: 70 }); }
+  else if (kind === 'step') thud(B, t, 520, 0.34);
   else if (kind === 'off') { thud(B, t, 1500, 0.28); note(B, 190, t, 0.09, { type: 'sine', vol: 0.1, to: 280 }); }
   else if (kind === 'ask') { note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }
   else if (kind === 'chase') { for (const [f, v] of [[784, 0.1], [831, 0.08], [1175, 0.06]]) note(B, f, t, 0.62, { type: 'sawtooth', vol: v * 0.7 }); thud(B, t, 2600, 0.3); }

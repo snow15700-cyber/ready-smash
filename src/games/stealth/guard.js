@@ -26,26 +26,32 @@ export function createGuard({ nav, say, onState, post = 'water', lv = LEVELS[0] 
     }
     g.speed = 0; return true;
   }
-  /* 부채꼴 안에 보이나 (me.box = 낮은 것 뒤에도 숨음) */
+  /* 부채꼴 안에 보이나 (me.box = 낮은 것 뒤에도 숨음). 바로 옆·등 뒤 G.back m 안도 기척으로 앎 */
   function sees(me) {
     const dx = me.x - g.x, dz = me.z - g.z, d = hypot(dx, dz); if (d > g.range || d < 0.01) return d < 0.01;
-    const a = atan2(-dx, -dz); if (abs(wrap(a - g.yaw)) > g.half) return false; return reach(g.near, [g.x, g.z], a, d, me.box) > d - 0.35;
+    const a = atan2(-dx, -dz); if (d > G.back && abs(wrap(a - g.yaw)) > g.half) return false; return reach(g.near, [g.x, g.z], a, d, me.box) > d - 0.35;
   }
   function next() { // 순찰: 다음 갈 곳
     if (leg + dir < 0 || leg + dir >= pts.length) dir = -dir; leg += dir; to(pts[leg]);
   }
   /* 소리·동료의 외침: 그쪽을 보러 감 */
-  function hear(p) { if (g.st === 'chase' || g.st === 'search') return; last = [...p]; g.sus = max(g.sus, 0.4); set('ask'); say(pick(SAY.hear)); }
-  /* 한 걸음. me = { x, z, box, moving } → 'caught' 또는 undefined */
+  function hear(p, words = SAY.hear) { if (g.st === 'chase' || g.st === 'search') return; last = [...p]; g.sus = max(g.sus, 0.4); set('ask'); say(pick(words)); }
+  /* 뛰는 소리가 들리나 (벽 너머는 가까이서만) */
+  const hears = (me, d) => me.run && d < G.noise && (d < G.noise * G.wall || reach(g.near, [g.x, g.z], atan2(-(me.x - g.x), -(me.z - g.z)), d) > d - 0.35);
+  /* 한 걸음. me = { x, z, box, moving, run } → 'caught' 또는 undefined */
   function update(dt, me) {
     t += dt; g.speed = 0; const hot = g.st === 'chase' || g.st === 'search', k = 1 - Math.exp(-dt * 5); g.range += ((hot ? G.chaseRange : lv.range) - g.range) * k; g.half += ((hot ? G.chaseHalf : G.half) - g.half) * k;
     g.near = around([g.x, g.z], G.chaseRange); const see = sees(me), d = hypot(me.x - g.x, me.z - g.z);
     if (me.box && !wasBox && g.st === 'chase') known = see || blind < 0.25; if (!me.box || g.st === 'patrol') known = false; wasBox = me.box; // 쫓기는 중에 눈앞에서 상자를 쓰면 안 속음
     g.exposed = see && (!me.box || me.moving || known);
-    if (g.exposed) { blind = 0; last = [me.x, me.z]; g.sus = min(1, g.sus + (dt / (G.near + (G.far - G.near) * min(1, d / G.range))) * (me.box ? G.boxed : 1) * (g.st === 'search' ? 2 : 1) * lv.eye); }
+    if (g.exposed) { blind = 0; last = [me.x, me.z]; g.sus = min(1, g.sus + dt / (d < G.back && abs(wrap(atan2(-(me.x - g.x), -(me.z - g.z)) - g.yaw)) > g.half ? G.backT : G.near + (G.far - G.near) * min(1, d / G.range)) * (me.box ? G.boxed : 1) * (g.st === 'search' ? 2 : 1) * lv.eye * (me.run ? G.runSeen : 1)); }
     else { blind += dt; if (g.st !== 'chase' && blind > G.hold) g.sus = max(0, g.sus - G.cool * dt); }
     skip = g.exposed ? 0 : skip - dt; const stay = see && me.box && !g.exposed, fine = stay && beside(me.x, me.z, B.beside); // 가만히 있는 상자가 보임
     const T = !stay || skip > 0 ? 0 : fine ? (d < B.close ? B.closeT : 0) : d < B.see ? B.open + B.perM * d : 0; g.odd = T ? min(1, g.odd + (dt * lv.eye) / T) : max(0, g.odd - 0.3 * dt);
+
+    if (g.st !== 'chase' && hears(me, d)) { // 👟 뛰는 소리: 가까우면 바로 '!', 멀면 '?'가 확 차고 그쪽으로
+      blind = 0; const fresh = g.st === 'patrol' || g.st === 'check'; g.sus = d < G.loud ? 1 : max(g.sus, min(0.95, g.sus + (dt * lv.eye) / G.noiseT)); last = [me.x, me.z]; if (g.sus < 1 && fresh) { hear(last, SAY.step); return; } if (g.st === 'ask') { wait = 0; if (t > 0.7) to(last); }
+    }
 
     if (g.st === 'chase') {
       g.sus = 1; if (d < G.grab && (g.exposed || (blind < G.sense && !me.box))) { say(pick(SAY.grab)); return 'caught'; }
