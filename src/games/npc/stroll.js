@@ -39,7 +39,7 @@ export function dryRoute(rules, from, to) {
   return out;
 }
 
-// o = { scene, rules, st(내 자리), homes() → [{ id, at: [x, z] 문 앞 }], skip(id) → 아직 예전 자리에 보임, shade() → 발밑 그림자 }
+// o = { scene, rules, st(내 자리), homes() → [{ id, at: [x, z] 문 앞 }], skip(id) → 아직 예전 자리에 보임, shade() → 발밑 그림자, face() → 이야기할 때 볼 쪽(카메라) }
 export function createStroll(o) {
   const people = {}, dist = (x, z) => hypot(o.st.x - x, o.st.z - z);
   const go = (s, to) => { const p = o.rules.nearest(...to), r = p && dryRoute(o.rules, [s.x, s.z], p); s.path = r || []; return !!r; };
@@ -59,7 +59,7 @@ export function createStroll(o) {
   function step(s, dt, home, talking) {
     const d = dist(s.x, s.z); let to = null, on = false;
     if (d > MEET + 1) s.hold = 0; else if (d < MEET) s.hold += dt; // 내가 다가가면 잠깐 멈춰서 봄 (계속 서 있으면 가던 길을 감)
-    if (talking || (d < MEET && s.hold < WAIT)) to = atan2(o.st.x - s.x, o.st.z - s.z);
+    if (talking) to = o.face() ?? atan2(o.st.x - s.x, o.st.z - s.z); else if ((d < MEET && s.hold < WAIT)) to = atan2(o.st.x - s.x, o.st.z - s.z);
     else if (s.path.length) {
       let left = SPEED * dt; on = true;
       while (s.path.length && left > 0) { const [x, z] = s.path[0], l = hypot(x - s.x, z - s.z); if (l > 0.02) to = atan2(x - s.x, z - s.z); if (l <= left) { s.x = x; s.z = z; left -= l; s.path.shift(); } else { s.x += ((x - s.x) / l) * left; s.z += ((z - s.z) / l) * left; left = 0; } }

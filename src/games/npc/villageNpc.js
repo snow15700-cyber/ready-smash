@@ -31,7 +31,7 @@ export function createVillageNpc(o) {
   let shot = null, k = 0, near = '', bird = null; // shot = 말할 때 카메라 { pos, q } · bird = 가짜 펭귄 자리 { x, z, yaw, v }
   const here = () => { const t = T.talkNow(); return t && t === mineTalk ? t : null; }; let mineTalk = null;
   const shadeOf = () => { const m = new THREE.Mesh(shadeG, shadeM); m.renderOrder = 2; return m; };
-  const walk = createStroll({ scene: o.scene, rules: o.rules, st: o.st, homes: o.homes || (() => []), shade: shadeOf, skip: (id) => !!people[id]?.n.root.visible }); // 🚶 이사 온 단골의 산책
+  const walk = createStroll({ scene: o.scene, rules: o.rules, st: o.st, homes: o.homes || (() => []), shade: shadeOf, face: () => shot?.a, skip: (id) => !!people[id]?.n.root.visible }); // 🚶 이사 온 단골의 산책
   const who = (id) => (walk.on(id) && walk.people[id]) || people[id];
   const pos = (id) => (walk.on(id) ? walk.pos(id) : id === 'penguin' ? bird && [bird.x, bird.z] : P[id].at);
   const H = { root: o.scene, camera: () => o.camera, at: (id) => { const [x, z] = pos(id); return [x, walkY(x, z) + who(id).n.h + 0.16, z]; }, onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
@@ -82,6 +82,7 @@ export function createVillageNpc(o) {
       T.ask(); const off = T.off(), ids = T.opened(), now = here(); near = '';
       for (const id of Object.keys(P)) {
         if (off || !ids.includes(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; }
+        if (walk.on(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; } // 🚶 산책 중이면 stroll.js가 그림
         const talking = now?.id === id; if (id === 'penguin' && hypot(o.st.x, o.st.z) < 60 && !talking) follow(dt);
         const q = pos(id); if (!q) continue; const d = hypot(o.st.x - q[0], o.st.z - q[1]); let u = people[id];
         if (isNeighbor(id) && !talking && !(u?.n.root.visible && d < 14)) { if (u) u.n.root.visible = u.shade.visible = false; continue; } // 🏠 마을 집으로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
