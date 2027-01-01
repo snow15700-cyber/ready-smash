@@ -1,5 +1,4 @@
 // 🏠 이웃의 가구 — 김제빵·별 보는 사람 (docs/dev/npc.md 12장) + 김제빵 빵집 안의 진열대. 규칙은 neighborFurn.js와 같음: 원점 = 바닥 칸 가운데 · 앞 = +z · 누르면 g.userData.tap()
-//  지금은 그 단골의 집(resident.js)과 시안(home-mock.html ?v=K-10·K-11)만 씀 — 가구점에는 사용자가 고른 뒤에
 import * as THREE from 'three';
 import { canvasTex } from '../../arena-kit.js';
 import { rbox, toon } from '../home/homeBuild.js';
