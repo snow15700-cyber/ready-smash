@@ -97,7 +97,7 @@ function build() {
 const kitShow = (k, on) => { for (const m of k.men) m.man.group.visible = m.fan.mesh.visible = on; for (const q of k.cats) { q.fig.group.visible = on; q.bub.visible = false; } };
 function prepare(i) {
   dropKit(); const want = talking(); setTimeout(() => { // 첫 컷신 그림이 뜬 다음에
-    if (S || kit || !want || !talking() || !picking || chatting || !V()) return; const k = kit = { ...build(), key: String(i) }; kitShow(k, false); if (E().job !== 'give') wheel.load();
+    if (S || kit || !want || !talking() || !picking || chatting || !V()) return; const k = kit = { ...build(), key: String(i) }; kitShow(k, false);
     warmUp([k.box, k.up, k.goal.group, k.pond.group, k.tails.group, k.shade.group, k.noise.mesh, k.cargo, ...k.men.flatMap((m) => [m.man.group, m.fan.mesh]), ...k.cats.map((q) => q.fig.group)], V().root, () => kit === k).catch((e) => console.warn('[쉿, 낚시 금지] 미리 준비', e));
   }, 250);
 }
@@ -108,7 +108,7 @@ function start(i = free1 || ep, n = 0) {
   const f0 = fig(), c = f0?.c; if (!c) { dayBreak(); dropKit(); return; } keepFig(f0); if (kit && (kit.key !== String(i) || kit.gold !== prog().gold)) dropKit(); const k0 = kit || build(), { box, up, gold, goal, pond, tails, shade, noise, men, cats, cargo } = k0; kit = null; kitShow(k0, true);
   let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
   S = { c, f: f0, mv: makeMover(c), up, gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, pond, tails, shown: 0, peek: [], noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
-  box.add(tails.group); if (L.job !== 'give') wheel.load();
+  box.add(tails.group);
   root.add(goal.group, pond.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); if (L.stair && !S.spare && !S.men.some((m) => m.late)) S.spare = recruit(L.stair); warmMen(); ticket(); goIn();
 }
 /* 🎬 밤이 되고 상자를 뒤집어쓰며 놀이로 (enter.js). 그동안 경비·시간은 멈춤 */
