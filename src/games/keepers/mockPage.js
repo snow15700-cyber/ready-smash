@@ -83,7 +83,7 @@ const snd = (kind) => { if (!st.snd) return; keeper().char.group.getWorldPositio
 
 // 부담: 소품을 뺐을 때와 넣었을 때 그리는 횟수 차이 · 계산에 걸린 시간
 let most = 0, calc = 0, costAt = 0;
-function cost(now) { const k = keeper(), a = ren.info.render.calls; k.props.visible = false; ren.render(scene, cam); const d = a - ren.info.render.calls; k.props.visible = true; most = Math.max(most, d); $('cost').innerHTML = `소품 때문에 더 그리는 횟수 <b>${d}</b>번, 가장 많을 때 <b>${most}</b>번 · 계산 ${calc.toFixed(2)}ms`; costAt = now; }
+function cost(now) { const k = keeper(), a = ren.info.render.calls; k.props.visible = false; ren.render(scene, cam); const d = a - ren.info.render.calls; k.props.visible = true; ren.render(scene, cam); /* 소품을 뺀 그림이 화면에 남아 깜빡이지 않게 다시 그림 */ most = Math.max(most, d); $('cost').innerHTML = `소품 때문에 더 그리는 횟수 <b>${d}</b>번, 가장 많을 때 <b>${most}</b>번 · 계산 ${calc.toFixed(2)}ms`; costAt = now; }
 
 let prev = performance.now() / 1000, swing = 0;
 function frame(rdt, now) {
