@@ -7,7 +7,7 @@ import { makeCharacter } from '../../scene.js';
 import { dressBoss } from '../bigfish/boss.js';
 import { hidePaddle } from '../fishing/world.js';
 import { SHOP } from './shop.js';
-import { PI, abs, add3, atan2, ball, box, bump, clamp, clockAt, cos, cyl, ease, exp, floor, hypot, makeBench, makeGlance, makePuff, min, mix, mix3, runSteps, seg, sin, track } from './kit.js';
+import { PI, abs, add3, atan2, ball, box, bump, clamp, clockAt, cos, cyl, ease, exp, floor, hypot, makeBench, LAMP_PROPS, lampLit, makeGlance, makePuff, min, mix, mix3, runSteps, seg, sin, track } from './kit.js';
 
 export const TOP = SHOP.counter.h, BOSS_SCALE = 1.1; // 진열대 윗면 높이(가게 바닥에서)
 const Z = -0.46, BY = TOP + 0.03, C = [0, BY, Z], STONE = [0.4, TOP, Z], PLATE = [-0.42, TOP + 0.002, Z], NET0 = [0.64, 0.62, -0.42];
@@ -169,9 +169,8 @@ function smileOf(tex) { // 눈 자리(faces.js EL·ER + DOWN 45)를 지우고 ^^
 const IN = 0.42, OUTSIDE = 0.1;
 export function shopBoss() {
   const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); bakeChar(c);
-  const lit = new Map(), up = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const n = m.clone(); n.emissive.copy(n.color).lerp(new THREE.Color(0xffe2b8), 0.3); n.emissiveMap = n.map; n.emissiveIntensity = IN; lit.set(m, n); } return lit.get(m); };
-  c.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.material = Array.isArray(o.material) ? o.material.map(up) : up(o.material); } });
-  const b = makeFishman(c, { glow: { emissive: new THREE.Color(0x4a3f33) } }), mats = new Set(); c.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissiveIntensity === IN) mats.add(m); });
+  lampLit(c, IN);
+  const b = makeFishman(c, { glow: LAMP_PROPS }), mats = new Set(); c.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissiveIntensity === IN) mats.add(m); });
   b.root.position.set(MARKET.x + SHOP.x, PIER.y + SHOP.floor, MARKET.z + MARKET.d / 2 - SHOP.back); b.root.rotation.y = PI; let lv = IN;
   const tick = b.tick; b.tick = (...a) => { const P = tick(...a), v = mix(IN, OUTSIDE, ease((-0.9 - (P.z || 0)) / 0.6)); if (abs(v - lv) > 0.004) { lv = v; for (const m of mats) m.emissiveIntensity = v; b.mat.emissiveIntensity = v / IN; } return P; };
   return b;
