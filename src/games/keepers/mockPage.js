@@ -8,19 +8,20 @@ import { initAudio } from '../../audio.js';
 import { MARKET, PIER } from '../../campusLayout.js';
 import { floorMesh } from '../../campusFloor.js';
 import { buildPierArea } from '../../campusPier.js';
-import { bakery } from '../../campusProps.js';
+import { bakery, foodTruck } from '../../campusProps.js';
 import { bakeChar } from '../../charBake.js';
 import { applyLook } from '../../items.js';
 import { AI_LOOK, AI_NAME } from '../../match.js';
 import { makeCharacter } from '../../scene.js';
 import { holdPose } from '../../ui/stage.js';
+import { makeAuntie } from './auntieLook.js';
 import { shopBoss } from './fishman.js';
 import { EDGE, STEP_IN, makeKim } from './kim.js';
 import { CYCLE } from './kit.js';
 import { playWork } from './sound.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), on = (k) => q.get(k) === '1', pick = (k, L) => (L.includes(q.get(k)) ? q.get(k) : L[0]);
-const st = { who: pick('who', ['kim', 'boss']), cam: pick('cam', ['near', 'game', 'side']), case: pick('case', ['none', 'near', 'talk', 'match', 'door']), joke: on('joke'), lite: on('lite'), slow: false, snd: false };
+const st = { who: pick('who', ['kim', 'boss', 'aunt']), cam: pick('cam', ['near', 'game', 'side', 'back', 'face', 'truck']), case: pick('case', ['none', 'near', 'talk', 'match', 'door']), joke: on('joke'), lite: on('lite'), slow: false, snd: false };
 if (on('shot')) document.body.classList.add('shot');
 const ren = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; ren.info.autoReset = true;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 0.1, 300), orbit = new OrbitControls(cam, ren.domElement); orbit.enableDamping = true; orbit.maxPolarAngle = PI2(); orbit.minDistance = 1.2; orbit.maxDistance = 24;
@@ -39,12 +40,16 @@ const kim = makeKim(kimC); kim.root.position.set(KX, 0, 0); kim.root.rotation.y 
 const pierSet = new THREE.Group(), pa = []; scene.add(pierSet); let boss = null; const M = MARKET, z1 = M.z + M.d / 2, top = PIER.y;
 function buildShop() { const g = buildPierArea(pa); delete g.userData.shore; light(g); boss = shopBoss(); pierSet.add(g, boss.root); }
 
+/* ── 🚚 푸드트럭 이모님 (모습 고르기만, 동작은 다음) ── 트럭 창 안에 한 명 + 바닥에 온몸으로 한 명 */
+const AX = -0.27, AZ = 5.6, auntSet = new THREE.Group(); scene.add(auntSet); const aunt = { root: new THREE.Group(), props: new THREE.Group(), steps: [], tick: () => null, char: makeAuntie() }, inside = makeAuntie();
+{ const t = foodTruck(); auntSet.add(floorMesh(60, 50, 0, 0), t); light(auntSet); aunt.root.add(aunt.char.group); aunt.root.position.set(AX, 0, AZ); aunt.root.rotation.y = Math.PI; inside.group.position.set(-0.27, 0.8, 0.42); inside.group.rotation.y = Math.PI; inside.hands.root && (inside.hands.root.visible = false); auntSet.add(aunt.root, inside.group); }
+
 /* ── 나(손님) ── */
 const me = makeCharacter('#e0333c'); me.setHold(true); me.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(me.group); const head = new THREE.Vector3(), walkTo = new THREE.Vector3();
-const AT = { kim: { near: [KX - 0.2, 0, 1.6], talk: [KX - 1.05, 0, 1.4], match: [-1.9, 0, 0.0], far: [-3.6, 0, 4.6] }, boss: { near: [M.x + 0.45, top, z1 + 1.35], door: [M.door[0], top, M.door[1]], far: [M.x + 1.2, top, z1 + 4.6] } };
+const AT = { aunt: { far: [2.4, 0, 6.2], near: [0.75, 0, 6.5] }, kim: { near: [KX - 0.2, 0, 1.6], talk: [KX - 1.05, 0, 1.4], match: [-1.9, 0, 0.0], far: [-3.6, 0, 4.6] }, boss: { near: [M.x + 0.45, top, z1 + 1.35], door: [M.door[0], top, M.door[1]], far: [M.x + 1.2, top, z1 + 4.6] } };
 const spotOf = () => { const A = AT[st.who]; return A[st.case] || A.far; };
 
-const CAMS = { kim: { near: [[KX - 0.45, 0.93, 0], [KX - 1.75, 1.75, 1.9]], game: [[-1.2, 1.1, 1.8], [-4.2, 4.55, 9.0]], side: [[KX - 0.45, 0.88, 0], [KX - 0.5, 1.4, 2.5]] },
+const CAMS = { aunt: { near: [[AX, 0.72, AZ], [AX, 0.88, AZ + 2.1]], game: [[0, 1.1, 2.9], [0.4, 4.55, 10.7]], side: [[AX, 0.74, AZ], [AX + 1.45, 1.0, AZ + 1.4]], back: [[AX, 0.78, AZ], [AX + 0.9, 1.2, AZ - 1.75]], face: [[AX, 1.15, AZ], [AX + 0.2, 1.2, AZ + 1.35]], truck: [[AX, 1.7, 0.5], [AX, 1.75, 2.9]] }, kim: { near: [[KX - 0.45, 0.93, 0], [KX - 1.75, 1.75, 1.9]], game: [[-1.2, 1.1, 1.8], [-4.2, 4.55, 9.0]], side: [[KX - 0.45, 0.88, 0], [KX - 0.5, 1.4, 2.5]] },
   boss: { near: [[M.x + 0.3, top + 1.08, z1 - 0.7], [M.x - 0.25, top + 1.55, z1 + 1.55]], game: [[M.x + 0.4, top + 1.1, z1 + 2.3], [M.x + 1.0, top + 4.55, z1 + 10.1]], side: [[M.x - 0.9, top + 0.9, z1 + 0.4], [M.x - 3.3, top + 1.9, z1 + 3.9]] } };
 const went = new THREE.Vector3(), step = new THREE.Vector3();
 function setCam() { const [a, b] = CAMS[st.who][st.cam]; orbit.target.set(...a); cam.position.set(...b); went.set(0, 0, 0); follow(1); fit(true); orbit.update(); }
@@ -52,19 +57,20 @@ function follow(k) { if (st.who !== 'boss' || st.cam !== 'near' || !boss) return
 function fit(force) { const w = innerWidth, h = Math.max(200, innerHeight - (on('shot') ? 0 : $('bar').offsetHeight)), s = ren.getSize(new THREE.Vector2()); if (!force && s.x === w && s.y === h) return; ren.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect < 1.4 ? 60 : 42; cam.updateProjectionMatrix(); }
 
 /* ── 시간 · 단추 ── */
-let T = q.has('t') ? +q.get('t') : 0, hold = q.has('t'), live = null, shownStep = -1, moved = 0; const keeper = () => (st.who === 'kim' ? kim : boss), startOf = (i) => keeper().steps.slice(0, i).reduce((a, s) => a + s[0], 0);
+let T = q.has('t') ? +q.get('t') : 0, hold = q.has('t'), live = null, shownStep = -1, moved = 0; const keeper = () => (st.who === 'kim' ? kim : st.who === 'aunt' ? aunt : boss), startOf = (i) => keeper().steps.slice(0, i).reduce((a, s) => a + s[0], 0);
 const NOTE = { none: '', near: '가까이 가면 일을 계속하면서 고개만 들어 잠깐 봐요.', talk: '말을 걸면 손을 멈추고 밀가루를 털며 나를 봐요. 끝나면 하던 일로 돌아가요.', match: '누가 도전 중이면 반죽을 치우고 지금처럼 프라이팬을 휘둘러요.', door: '문 앞에 사람이 있으면 밖으로 나오지 않고 안에서 칼을 갈아요.' };
 function row(id, label, L) { $(id).replaceChildren(Object.assign(document.createElement('span'), { textContent: label }), ...L.map((x) => { if (!x) return Object.assign(document.createElement('i'), { className: 'gap' }); const b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.className = x[1] ? 'on' : ''; b.onclick = () => { x[2](); ui(); }; return b; })); }
 function ui() {
-  const C = [['평소', 'none'], ['내가 다가감', 'near'], ...(st.who === 'kim' ? [['말 걸기', 'talk'], ['도전 중', 'match']] : [['문 앞에 손님', 'door']])], V = [['가까이', 'near'], ['광장에서 보는 거리', 'game'], ['옆에서', 'side']];
-  row('r-who', '사장님', [['kim', '김제빵'], ['boss', '횟집 사장님']].map(([k, n]) => [n, st.who === k, () => { st.who = k; st.case = 'none'; T = 0; show(); }]));
+  $('r-step').hidden = $('cost').hidden = st.who === 'aunt'; // 이모님은 아직 모습만
+  const C = st.who === 'aunt' ? [['평소', 'none'], ['내가 다가감', 'near']] : [['평소', 'none'], ['내가 다가감', 'near'], ...(st.who === 'kim' ? [['말 걸기', 'talk'], ['도전 중', 'match']] : [['문 앞에 손님', 'door']])], V = st.who === 'aunt' ? [['앞', 'near'], ['얼굴', 'face'], ['옆', 'side'], ['뒤', 'back'], ['트럭 안', 'truck'], ['광장에서 보는 거리', 'game']] : [['가까이', 'near'], ['광장에서 보는 거리', 'game'], ['옆에서', 'side']];
+  row('r-who', '사장님', [['kim', '김제빵'], ['boss', '횟집 사장님'], ['aunt', '푸드트럭 이모님']].map(([k, n]) => [n, st.who === k, () => { st.who = k; st.case = 'none'; st.cam = 'near'; T = 0; show(); }]));
   row('r-step', '동작', [...keeper().steps.map(([, n], i) => [n, shownStep === i, () => { T = startOf(i) + 0.01; hold = false; if (st.who === 'boss' && !i) boss.restart(st.case === 'door'); }]), null, ['장난 동작', st.joke, () => { st.joke = !st.joke; if (st.joke) T = st.who === 'kim' ? 13.5 : 43.6; }]]);
   row('r-case', '상황', C.map(([n, k]) => [n, st.case === k, () => { st.case = k; if (st.who === 'boss' && (k === 'door' || T < 14)) { T = 0; boss.restart(k === 'door'); } place(false); }]));
   row('r-view', '보기', [...V.map(([n, k]) => [n, st.cam === k, () => { st.cam = k; setCam(); }]), null, ['느리게', st.slow, () => { st.slow = !st.slow; }], ['소리', st.snd, () => { st.snd = !st.snd; if (st.snd) initAudio(); }], ['가볍게 설정', st.lite, () => { st.lite = !st.lite; }]]);
-  $('note').textContent = st.joke && st.case === 'none' ? '장난 동작은 게임에서 세 바퀴에 한 번만 나와요. 여기서는 바퀴마다 나와요.' : NOTE[st.case] || '한 바퀴 1분이에요. 동작 이름을 누르면 그 장면부터 봐요. 화면을 끌면 돌아가요.';
+  $('note').textContent = st.who === 'aunt' ? '모습만 먼저 골라요. 일하는 동작과 간식 건네주기는 다음 단계예요.' : st.joke && st.case === 'none' ? '장난 동작은 게임에서 세 바퀴에 한 번만 나와요. 여기서는 바퀴마다 나와요.' : NOTE[st.case] || '한 바퀴 1분이에요. 동작 이름을 누르면 그 장면부터 봐요. 화면을 끌면 돌아가요.';
 }
 function place(now) { walkTo.set(...spotOf()); me.group.visible = true; if (now) me.group.position.copy(walkTo); }
-function show() { kimSet.visible = st.who === 'kim'; if (st.who === 'boss' && !boss) buildShop(); pierSet.visible = st.who === 'boss'; const o = st.who === 'kim' ? [0, 0, 0] : [M.x, top, z1 + 1]; sun.position.set(o[0] - 7, o[1] + 14, o[2] + 9); sun.target.position.set(...o); ui(); place(true); setCam(); }
+function show() { kimSet.visible = st.who === 'kim'; if (st.who === 'boss' && !boss) buildShop(); pierSet.visible = st.who === 'boss'; auntSet.visible = st.who === 'aunt'; const o = st.who !== 'boss' ? [0, 0, st.who === 'aunt' ? 2 : 0] : [M.x, top, z1 + 1]; sun.position.set(o[0] - 7, o[1] + 14, o[2] + 9); sun.target.position.set(...o); ui(); place(true); setCam(); }
 const snd = (kind) => { if (!st.snd) return; keeper().char.group.getWorldPosition(walkV); playWork(kind, st.case === 'none' ? 1.2 : Math.min(3.4, walkV.distanceTo(me.group.position))); }, walkV = new THREE.Vector3();
 
 // 부담: 소품을 뺐을 때와 넣었을 때 그리는 횟수 차이 · 계산에 걸린 시간
@@ -75,11 +81,12 @@ let prev = performance.now() / 1000, swing = 0;
 function frame(rdt, now) {
   const dt = rdt * (st.slow ? 0.35 : 1); if (!hold) T += dt; const k = keeper(), m = me.group, dx = walkTo.x - m.position.x, dz = walkTo.z - m.position.z, d = Math.hypot(dx, dz);
   if (d > 0.03) { const s = Math.min(d, rdt * 2.6); m.position.x += (dx / d) * s; m.position.z += (dz / d) * s; m.rotation.y = Math.atan2(-dx, -dz); moved += s; m.position.y = walkTo.y + Math.abs(Math.sin(moved * 5)) * 0.03; }
-  else { k.char.group.getWorldPosition(walkV); m.position.y = walkTo.y; m.rotation.y = Math.atan2(-(walkV.x - m.position.x), -(walkV.z - m.position.z)); }
+  else { if (!k) return; k.char.group.getWorldPosition(walkV); m.position.y = walkTo.y; m.rotation.y = Math.atan2(-(walkV.x - m.position.x), -(walkV.z - m.position.z)); }
   m.updateMatrixWorld(true); head.set(m.position.x, m.position.y + 1.17, m.position.z); k.root.updateMatrixWorld(true);
   const o = { me: head, joke: st.joke, lite: st.lite, snd, talk: st.case === 'talk' && d < 0.5, match: st.case === 'match', block: st.case === 'door' }, t0 = performance.now();
   m.visible = !(st.who === 'kim' && st.case === 'match') && cam.position.distanceTo(head) > 1.8; // 카메라 바로 앞이면 내 몸은 숨김
   live = k.tick(hold ? T : T % CYCLE, now, dt, o); calc += (performance.now() - t0 - calc) * 0.05;
+  if (st.who === 'aunt') for (const c of [aunt.char, inside]) { holdPose(c, now, 0); c.hands.sway(now); c.tickOutfit(now, dt); }
   if (st.who === 'kim') { if (!live) { if (now > swing) { kimC.stSwing = now; swing = now + 1.1; } holdPose(kimC, now, 0); kimC.hands.sway(now); kimC.tickOutfit(now, dt); } for (const f of anim) f(now, cam); } else for (const f of pa) f(now, cam);
   follow(1 - Math.exp(-rdt * 5)); const s = live ? live.step : -1; if (s !== shownStep) { shownStep = s; ui(); }
 }
