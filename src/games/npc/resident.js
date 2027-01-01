@@ -7,6 +7,12 @@ import { talkBubble } from '../village/kid.js';
 import { createNpc } from './people.js';
 import { nextSay } from './neighbor.js';
 import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
+import { ANGLER_FURN, BUTLER_FURN, TOWER_TOP } from './neighborFurnPlaza.js';
+import { account, fishDex } from '../../account.js';
+import { CAT_NAME } from '../cats/rules.js';
+import { makeZzz } from '../cats/models.js';
+import { makeNewCat } from '../cats/newCat.js';
+import { FISH } from '../fishing/data.js';
 import * as T from './talk.js';
 
 const { PI, sin, cos, min, max, exp, atan2, hypot } = Math, F = 0.05; // F = 마루 윗면
@@ -32,20 +38,39 @@ const ROOM = {
       [-1.9, F, 2.25, 2.4, 1.3, '#7fc4b4'], [-1.35, F, 2.3, 2.9, 1, '#f39ab0'], [0.9, F, 2.25, -2.9, 1.15, '#8fb7e6'], [1.5, F, 2.2, -2.6, 0.95, '#f2c14e'],
     ],
   },
-  // 🐧 가짜 펭귄: 깔개 옆에서 몸을 흔들고, 미러볼을 켜면 같이 춤. 여벌 펭귄 옷·작은 얼음 하키. props = [만드는 것, x, y, z, 방향, 크기, 부딪히는 반지름]
+  // 🐧 가짜 펭귄: 깔개 옆에서 몸을 흔들고, 미러볼을 켜면 같이 춤. 여벌 펭귄 옷. props = [만드는 것, x, y, z, 방향, 크기, 부딪히는 반지름]
   penguin: {
     stand: [-0.55, F, 0.45], yaw: PI - 0.3, near: [-0.55, 0.45], r: 1.25, pin: [-0.55, 1.05, 0.45], cam: [[0.5, 1.45, -2.0], [-0.6, 0.85, 0.45]], // 문이 뒤쪽(−z) 벽
     toy: { at: [0.75, -0.1], r: 0.95, pin: [0.65, 1.75, 0.15], text: '미러볼 켜기' }, len: 12, wake: ['이 노래 알죠?', '꽥! 아무도 안 볼 때가 제일 신나요!'],
-    props: [[PENGUIN_FURN.A, 0.65, F, 0.15], [PENGUIN_FURN.B, -1.95, F, 1.15, PI * 0.75, 1, 0.42], [PENGUIN_FURN.C, 1.8, F, -1.55, PI + 0.2, 1, 0.45]],
+    props: [[PENGUIN_FURN.A, 0.65, F, 0.15], [PENGUIN_FURN.B, -1.95, F, 1.15, PI * 0.75, 1, 0.42]],
+  },
+  // 🎣 낚시 영감: 벽난로 앞 낚시 의자에 앉아 대야에 드리움. 양동이를 들여다보면 내가 잡은 가장 큰 물고기 이야기
+  angler: {
+    stand: [-1.59, F + 0.26, 0.9], yaw: 2.3, sit: true, near: [-1.3, 0.55], r: 1.15, pin: [-1.5, 1.25, 0.85], cam: [[0.75, 1.55, -1.25], [-1.4, 1.02, 0.75]], // 문이 뒤쪽(−z) 벽
+    toy: { at: [0.25, 0.15], r: 1, pin: [0.35, 0.85, 0.45], text: '양동이 들여다보기' }, len: 6, wake: () => bigFish(),
+    props: [[ANGLER_FURN.B, 0.35, F + 0.03, 0.45, -2.6, 1.1, 0.24], [ANGLER_FURN.A, -1.5, F, 0.82, 2.3, 1, 0.4]],
+  },
+  // 🐱 고양이 집사: 고양이들이 소파·캣타워·깔개를 다 차지하고 집사는 서 있음. 밥상을 열면 깔개 위 셋이 냠냠
+  butler: {
+    stand: [-1.3, F, -0.75], yaw: -PI / 2 + 0.3, near: [-1.3, -0.75], r: 1.25, pin: [-1.3, 1.1, -0.75], cam: [[-3.75, 1.5, 0.35], [-1.35, 0.85, -0.6]], // 문이 왼쪽(−x) 벽
+    toy: { at: [-2.45, 0.55], r: 1.05, pin: [-1.75, 0.75, 1], text: '밥상 열기' }, len: 5, wake: () => bestPal(),
+    props: [[BUTLER_FURN.B, -1.75, F + 0.03, 1, -PI / 2, 1.1, 0.24], [BUTLER_FURN.A, 0.5, F, 1.55, -PI / 2, 1, 0.34]],
+    cats: [['cheese', -2.25, F + 0.03, 1.35, 2.2, 'sit', 1], ['tuxedo', -1.7, F + 0.03, 1.72, PI, 'loaf', 1], ['calico', -1.2, F + 0.03, 1.2, -1.9, 'groom', 1], ['siamese', 0.5, F + TOWER_TOP, 1.55, -1.3, 'sleep'], ['mackerel', -2.8, F + 0.46, -1.95, 0.3, 'loaf'], ['black', -2.15, F + 0.46, -1.95, -0.3, 'sleep']], // [누구, x, y, z, 방향, 몸짓, 밥상에 모임]
   },
   // ⛄ 눈사람 아이: 난로 없는 방, 작은 눈사람들. 큰 눈사람을 누르면 모두 표정을 바꿈
   snowkid: {
     stand: [0.75, F, -0.05], yaw: 0.1, near: [0.75, -0.05], r: 1.2, pin: [0.75, 0.95, -0.05], cam: [[-0.25, 1.35, 2.4], [0.75, 0.75, -0.05]],
     toy: { at: [-0.95, -0.15], r: 1.15, pin: [-0.95, 1.05, -0.45], text: '눈사람 콕 찌르기' }, len: 3.6, wake: ['봤죠? 방금 움직였죠!', '에취! …나는 아니에요.'],
-    props: [[KID_FURN.A, -0.95, F, -0.45, 0.25, 1.75, 0.34], [KID_FURN.A, -1.55, F, -1.75, 0.5, 1.1, 0.25], [KID_FURN.A, -0.55, F, -2.05, 0.1, 0.9, 0.22], [KID_FURN.A, -2.15, F, -0.75, 1.1, 1, 0.22], [KID_FURN.A, 2.1, F, 0.55, -0.5, 1.15, 0.25], [KID_FURN.A, 1.5, F, 1.95, -2.6, 0.9, 0.22], [KID_FURN.B, 2.05, F, 1.35, -0.5, 1, 0.28], [KID_FURN.C, -0.35, F, 1.95, PI, 1, 0.45]],
+    props: [[KID_FURN.A, -0.95, F, -0.45, 0.25, 1.75, 0.34], [KID_FURN.A, -1.55, F, -1.75, 0.5, 1.1, 0.25], [KID_FURN.A, -0.55, F, -2.05, 0.1, 0.9, 0.22], [KID_FURN.A, -2.15, F, -0.75, 1.1, 1, 0.22], [KID_FURN.A, 2.1, F, 0.55, -0.5, 1.15, 0.25], [KID_FURN.A, 1.5, F, 1.95, -2.6, 0.9, 0.22], [KID_FURN.B, 2.05, F, 1.35, -0.5, 1, 0.28]],
   },
 };
 
+
+// 내가 잡은 가장 큰 물고기 (집에 들어올 때 한 번 물어봄) · 나와 가장 친한 고양이
+let big = null;
+const askFish = () => { big = null; fishDex().then((r) => { const e = (r?.dex || []).filter((q) => FISH[q.id] && q.best > 0).sort((a, b) => b.best - a.best)[0]; if (e) big = `${FISH[e.id].name} ${(+e.best).toFixed(1).replace(/\.0$/, '')}cm`; }).catch(() => {}); };
+const bigFish = () => (big ? [`자네 기록이 ${big}였지.`, '나도 그런 놈은 몇 번 못 봤네.'] : ['아직 기록이 없구먼.', '한 마리 잡거든 들르게. 적어 두지.']);
+const bestPal = () => { const e = Object.entries(account.cats || {}).filter(([id, c]) => CAT_NAME[id] && c.pts > 0).sort((a, b) => b[1].pts - a[1].pts)[0]; return e ? ['식사 시간입니다.', `${CAT_NAME[e[0]]} 님은 당신을 제일 기다리십니다.`] : ['식사 시간입니다.', '광장에서 먼저 쓰다듬어 보시지요.']; };
 
 /* ── 놀거리: play(시작) · tick(t, dt, 시작하고 지난 초 | -1) · stop · dispose ── */
 // 자명종 여러 개가 같이 울림
@@ -61,17 +86,19 @@ function propToy(o, R) {
   const L = R.props.map(([make, x, y, z, yaw = 0, s = 1], i) => { const g = new THREE.Group(); make(g, i % 5); g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(s); g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; }); o.scene.add(g); return { g, make }; });
   if (o.id === 'penguin') L[0].g.userData.box = { x0: -2.5 - R.props[0][1], x1: 2.5 - R.props[0][1], z0: -2.25 - R.props[0][3], z1: 2.25 - R.props[0][3], h: 2.3, cam: o.camera };
   const same = L.filter((q) => q.make === L[0].make); let wait = [];
+  const cats = (R.cats || []).map(([id, x, y, z, yaw, pose, eat], i) => { const g = makeNewCat(id), zz = pose === 'sleep' ? makeZzz() : null; g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(0.75); g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; }); o.scene.add(g); if (zz) { zz.scale.multiplyScalar(0.75); zz.position.set(x, y + 0.42, z); o.scene.add(zz); } return { g, zz, pose, eat, i, y }; });
+  if (o.id === 'angler') askFish();
   return {
     play() { playUI(o.id === 'penguin' ? 'rare' : 'click'); wait = same.map((q, i) => ({ q, at: i * 0.13 })); }, // 가까운 것부터 차례로
-    tick(t, dt, k) { wait = wait.filter((w) => (k >= w.at ? (w.q.g.userData.tap(), false) : true)); for (const q of L) q.g.userData.tick(t); },
+    tick(t, dt, k) { wait = wait.filter((w) => (k >= w.at ? (w.q.g.userData.tap(), false) : true)); for (const q of L) q.g.userData.tick(t); for (const c of cats) { c.g.userData.anim(t + c.i * 1.7, c.eat && k > 0.4 && k < 4.2 ? 'eat' : c.pose); if (c.zz) c.zz.position.y = c.y + 0.42 + sin(t * 1.5 + c.i) * 0.03; } },
     stop() { wait = []; },
-    dispose() { for (const { g } of L) { g.removeFromParent(); g.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const a of [].concat(m.material)) if (!a.userData.common) { a.map?.dispose(); a.dispose(); } }); } },
+    dispose() { for (const c of cats) { c.g.removeFromParent(); if (c.zz) { c.zz.removeFromParent(); c.zz.material.map?.dispose(); c.zz.material.dispose(); } } for (const { g } of L) { g.removeFromParent(); g.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const a of [].concat(m.material)) if (!a.userData.common) { a.map?.dispose(); a.dispose(); } }); } },
   };
 }
 
 // o = { id, scene, camera, st(내 자리), me(내 모습 그룹), blob, walkTo(x, z), onTalk(on) }
 export function createResident(o) {
-  const R = ROOM[o.id], n = createNpc(o.id), root = n.root, bub = talkBubble(), toy = (R.clocks ? clockToy : propToy)(o, R), len = R.len || 5, tall = R.h || n.h + 0.16;
+  const R = ROOM[o.id], n = createNpc(o.id, o.id === 'angler'), root = n.root, bub = talkBubble(), toy = (R.clocks ? clockToy : propToy)(o, R), len = R.len || 5, tall = R.h || n.h + 0.16;
   root.rotation.order = 'YXZ'; o.scene.add(root, bub.s); bub.s.visible = false; if (n.char.bag) n.char.bag.visible = false; // 집에서는 가방을 내려놓음
   const shot = (() => { const p = new THREE.Vector3(...R.cam[0]), m = new THREE.Matrix4().lookAt(p, new THREE.Vector3(...R.cam[1]), new THREE.Vector3(0, 1, 0)); return { p, q: new THREE.Quaternion().setFromRotationMatrix(m) }; })();
   const solid = [...(R.stand ? [[R.stand[0], R.stand[2], 0.45]] : []), ...(R.props || []).filter((p) => p[6]).map((p) => [p[1], p[3], p[6] + 0.14])]; // 내가 못 지나가는 둥근 자리
@@ -81,14 +108,14 @@ export function createResident(o) {
   const H = { root: o.scene, camera: () => o.camera, at: head, say: () => nextSay(o.id), onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
   const on = () => !!mineTalk && T.talkNow() === mineTalk, d = ([x, z]) => hypot(o.st.x - x, o.st.z - z);
   const talk = () => { if (T.busy() || gone) return; end(); o.st.path = []; T.open(o.id, H); mineTalk = T.talkNow(); };
-  const play = () => { if (ring >= 0 || T.busy()) return; ring = 0; toy.play(); };
+  let wake = []; const play = () => { if (ring >= 0 || T.busy()) return; ring = 0; wake = typeof R.wake === 'function' ? R.wake() : R.wake; toy.play(); };
   const turn = (to) => atan2(sin(to - R.yaw), cos(to - R.yaw)), look = R.out || R.stand;
   // 침대에서 자는 사람: 놀라면 벌떡 일어났다 다시 잠 · 서 있는 사람: 말하면 카메라를 보고, 놀 땐 들썩임
   function pose(t, dt) {
     const wake = R.bed ? ring > 0.4 && ring < 4.6 : false, want = on() || wake ? 1 : 0; up += (want - up) * (1 - exp(-dt * (want ? 9 : 4))); const u = up, yaw = R.yaw + turn(atan2(R.cam[0][0] - look[0], R.cam[0][2] - look[2])) * u, fun = ring >= 0 && !R.bed;
     if (R.bed) { const A = R.at, B = R.out; root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + R.hop * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u); root.rotation.x = ((u - 1) * PI) / 2; }
     else { const j = fun && o.id === 'snowkid' && ring < 1.6 ? Math.abs(sin(ring * 6)) * 0.12 : 0; root.position.set(R.stand[0], R.stand[1] + j, R.stand[2]); }
-    root.rotation.y = yaw + (fun && o.id === 'penguin' ? sin(ring * 1.5) * 1.1 * min(1, ring, len - ring) : 0);
+    root.rotation.y = (R.sit ? R.yaw : yaw) + (fun && o.id === 'penguin' ? sin(ring * 1.5) * 1.1 * min(1, ring, len - ring) : 0);
     if (n.char.userData) n.char.userData.wing = fun && o.id === 'penguin' ? 0.5 + 0.4 * sin(t * 12) : 0;
     n.tick(t, dt, (on() && !T.bookNow()) || (R.bed && ring > 0.4 && ring < 2.9)); if (R.bed) { const b = n.char.body.rotation; b.x *= u; b.z *= u; }
   }
@@ -99,7 +126,7 @@ export function createResident(o) {
     // 누른 가구가 그 사람 것이면 대신 처리 → true (침대 = 말 걸기)
     tap(it) { if (!R.bed || it?.f !== R.bed) return false; if (d(R.near) < R.r) talk(); else o.walkTo(...R.near); return true; },
     tick(t, dt) {
-      if (ring >= 0) { const was = ring; ring += dt; if (was < 0.5 && ring >= 0.5) bub.set(R.wake[0]); if (was < 2.9 && ring >= 2.9 && len > 3) bub.set(R.wake[1]); if (ring > 6 && bub.s.visible) bub.s.visible = false; if (ring > len) end(); }
+      if (ring >= 0) { const was = ring; ring += dt; if (was < 0.5 && ring >= 0.5) bub.set(wake[0]); if (was < 2.9 && ring >= 2.9 && len > 3) bub.set(wake[1]); if (ring > 6 && bub.s.visible) bub.s.visible = false; if (ring > len) end(); }
       toy.tick(t, dt, ring); pose(t, dt);
       for (const [x, z, r] of solid) { const a = o.st.x - x, b = o.st.z - z, l = hypot(a, b) || 0.01; if (l < r) { o.st.x = x + (a / l) * r; o.st.z = z + (b / l) * r; } }
       if (on()) T.tickBubble(dt); else if (bub.s.visible) { bub.s.position.set(...head()); bub.fit(o.camera, dt); }

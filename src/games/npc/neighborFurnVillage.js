@@ -1,5 +1,5 @@
 // 🏠 이웃의 가구 — 가짜 펭귄·눈사람 아이 (docs/dev/npc.md 12장). 규칙은 neighborFurn.js와 같음: 원점 = 바닥 칸 가운데 · 앞 = +z · 누르면 g.userData.tap()
-//  지금은 그 단골의 집(resident.js)과 시안(home-mock.html ?v=K-6…)만 씀 — 가구점에는 사용자가 고른 뒤에
+//  가구점·내 집(neighborFurn.js NPC_FURNITURE) · 그 단골의 집(resident.js) · 시안(home-mock.html ?v=K-6·K-7)
 import * as THREE from 'three';
 import { canvasTex } from '../../arena-kit.js';
 import { rbox, toon } from '../home/homeBuild.js';
@@ -8,15 +8,7 @@ import { C, cyl, ball, lathe } from '../home/furnKit.js';
 const { PI, sin, cos, min, max, abs, exp, sqrt } = Math, grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 const NAVY = 0x35436b, ORANGE = 0xff9a3c, SNOW = 0xf8fbff, ease = (k) => k * k * (3 - 2 * k);
 // 누른 뒤 지난 시간(초)을 세어 주는 시계: play(지난 시간 | -1, 지금) · len = 한 번에 몇 초
-function act(g, len, play) { let t0 = -1e9, now = 0; g.userData.tick = (t) => { now = t; const k = t - t0; play(k < len ? k : -1, t); }; g.userData.tap = () => { t0 = now; }; play(-1, 0); }
-// 작은 펭귄 (높이 약 0.2m, 앞 = +z)
-function tinyPenguin(p, x, y, z, s = 1) {
-  const g = grp(p, x, y, z), nv = toon(NAVY), wh = toon(0xffffff); g.scale.setScalar(s);
-  ball(g, 0.075, nv, 0, 0.085, 0, 16).scale.set(1, 1.15, 0.92); ball(g, 0.062, wh, 0, 0.08, 0.022, 16).scale.set(0.9, 1.1, 0.9); ball(g, 0.055, nv, 0, 0.18, 0, 16);
-  for (const q of [-1, 1]) { ball(g, 0.008, toon(0x1b2030), q * 0.02, 0.19, 0.05, 8); ball(g, 0.024, toon(ORANGE), q * 0.032, 0.008, 0.03, 10).scale.set(1, 0.4, 1.5); const w = ball(g, 0.04, nv, q * 0.078, 0.1, 0, 10); w.scale.set(0.3, 1.2, 0.7); w.rotation.z = q * 0.35; }
-  const b = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.035, 8), toon(ORANGE)); b.rotation.x = PI / 2; b.position.set(0, 0.176, 0.062); g.add(b); return g;
-}
-
+export function act(g, len, play) { let t0 = -1e9, now = 0; g.userData.tick = (t) => { now = t; const k = t - t0; play(k < len ? k : -1, t); }; g.userData.tap = () => { t0 = now; }; play(-1, 0); }
 const PARTY = [0xff6f91, 0xffc145, 0x4fc3a1, 0x5aa9e6, 0xa78bfa], BALL_Y = 2.12, DOTS = 64;
 export const PENGUIN_FURN = {
   // A 미러볼: 천장에 매달림. 누르면 12초 동안 돌며 색 빛 점이 바닥(벽을 알면 벽에도)을 훑음. g.userData.box = { x0, x1, z0, z1, h, cam } (가구 기준 벽 자리)
@@ -54,23 +46,6 @@ export const PENGUIN_FURN = {
     const wings = [-1, 1].map((q) => { const w = grp(s, q * 0.19, -0.3, 0); const m = ball(w, 0.1, nv, q * 0.03, -0.2, 0, 16); m.scale.set(0.34, 2.1, 0.7); return w; });
     for (const q of [-1, 1]) { const f = ball(g, 0.085, or, q * 0.12, 0.07, 0.13, 14); f.scale.set(0.9, 0.42, 1.4); } // 아래에 나란히 벗어 둔 발
     act(g, 2.2, (k, t) => { const a = k < 0 ? 0 : ease(min(1, k / 0.15)) * ease(min(1, (2.2 - k) / 0.5)); s.rotation.z = a * sin(t * 13) * 0.05; s.position.y = 1.36; wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.13 + a * (0.75 + 0.45 * sin(t * 26))); }); pull.position.y = -0.44 - a * 0.36 * abs(sin(k * 2.9)); });
-  },
-  // C 책상 위 얼음 하키: 누르면 작은 펭귄이 퍽을 쳐서 골 → 빨간 불
-  C(g) {
-    const ice = toon(0xdff1fb), wd = toon(0x5b7fb8), red = toon(C.red);
-    rbox(g, 0.92, 0.07, 0.46, wd, 0, 0.035, 0, 0.03); rbox(g, 0.84, 0.012, 0.38, ice, 0, 0.073, 0, 0.005);
-    for (const z of [-0.21, 0.21]) rbox(g, 0.92, 0.05, 0.03, toon(0xffffff), 0, 0.095, z, 0.012); for (const x of [-0.445, 0.445]) rbox(g, 0.03, 0.05, 0.43, toon(0xffffff), x, 0.095, 0, 0.012);
-    rbox(g, 0.014, 0.003, 0.37, red, 0, 0.08, 0, 0); const ring = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.084, 32).rotateX(-PI / 2), toon(C.blue)); ring.position.y = 0.0815; g.add(ring);
-    const goal = grp(g, 0.36, 0.08, 0); for (const z of [-0.09, 0.09]) cyl(goal, 0.008, 0.008, 0.13, red, 0, 0.065, z, 8); const bar = cyl(goal, 0.008, 0.008, 0.196, red, 0, 0.13, 0, 8); bar.rotation.x = PI / 2;
-    const net = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.18), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })); net.position.set(0.03, 0.06, 0); goal.add(net);
-    const lampM = new THREE.MeshLambertMaterial({ color: 0xd8434b, emissive: 0xff2a2a, emissiveIntensity: 0 }), lamp = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 8, 0, PI * 2, 0, PI / 2), lampM); lamp.position.set(0.445, 0.12, -0.14); g.add(lamp);
-    const bird = tinyPenguin(g, -0.24, 0.08, 0.03, 0.95); bird.rotation.y = PI / 2; const stick = grp(bird, 0.085, 0.1, 0.03); const st = cyl(stick, 0.006, 0.006, 0.15, toon(C.woodDark), 0, -0.03, 0.02, 6); st.rotation.x = -0.35; rbox(stick, 0.014, 0.022, 0.06, toon(C.woodDark), 0, -0.092, 0.07, 0.004);
-    const keeper = tinyPenguin(g, 0.29, 0.08, 0, 0.72); keeper.rotation.y = -PI / 2; const puck = cyl(g, 0.024, 0.024, 0.014, toon(0x2b2a3c), -0.13, 0.087, -0.045, 18);
-    act(g, 3.2, (k) => { // 0.35초 치기 → 1초 안에 골 → 불 깜빡 → 제자리
-      const q = k < 0 ? 0 : k, hit = q < 0.35 ? -sin((q / 0.35) * PI) * 0.8 : q < 0.6 ? sin(((q - 0.35) / 0.25) * PI) * 0.9 : 0, go = k < 0 ? 0 : min(1, max(0, (q - 0.38) / 0.5)); stick.rotation.x = -hit; const back = k < 0 ? 0 : ease(min(1, max(0, (q - 2.5) / 0.6)));
-      puck.position.x = -0.13 + 0.51 * go * (1 - back); puck.position.z = -0.045 - 0.02 * go * (1 - back); keeper.position.z = k < 0 ? 0 : 0.065 * ease(min(1, max(0, (q - 0.45) / 0.3))) * (1 - back); keeper.rotation.x = 0;
-      const win = q > 0.88 && q < 2.5; lampM.emissiveIntensity = win && q % 0.3 < 0.18 ? 1.5 : 0; bird.position.y = 0.08 + (win ? abs(sin((q - 0.88) * 9)) * 0.05 : 0);
-    });
   },
 };
 
@@ -111,18 +86,5 @@ export const KID_FURN = {
     const b = grp(g, 0, 0, -0.17), q = grp(b, 0, 0, 0.17); cyl(q, 0.135, 0.195, 0.33, rd, 0, 0.17, 0, 32); for (const [y, r] of [[0.012, 0.198], [0.33, 0.138]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.011, 8, 36), cr); m.rotation.x = PI / 2; m.position.y = y; q.add(m); }
     const hd = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.006, 6, 28, PI), toon(0xcdd4dc)); hd.position.set(0, 0.04, 0); hd.rotation.x = 1.25; q.add(hd); ball(q, 0.115, sn, 0, 0.335, 0, 20).scale.y = 0.5; ball(q, 0.045, sn, 0.06, 0.37, 0.03, 12);
     act(g, 2.6, (k) => { const u = k < 0 ? 0 : ease(min(1, k / 0.35)) * (1 - ease(min(1, max(0, (k - 1.9) / 0.25)))), w = k > 0.5 && k < 1.9 ? sin(k * 9) : 0; b.rotation.x = -u * 0.95; b.position.y = u * 0.05; kid.position.y = u * 0.02 + abs(w) * 0.02; kid.rotation.y = w * 0.25; kid.visible = u > 0.01; });
-  },
-  // C 눈썰매 언덕 모형: 누르면 꼬마 썰매가 미끄러져 내려갔다가 다시 올라옴
-  C(g) {
-    const L = 0.92, D = 0.44, top = (x) => 0.05 + 0.27 / (1 + exp((x + 0.02) * 13)); // x = −0.46(꼭대기) ~ 0.46
-    const s = new THREE.Shape(); s.moveTo(-L / 2, 0.02); for (let i = 0; i <= 36; i++) { const x = -L / 2 + (i / 36) * L; s.lineTo(x, top(x)); } s.lineTo(L / 2, 0.02);
-    const hill = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: D - 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.02, bevelSegments: 2 }).translate(0, 0, -D / 2 + 0.02), toon(SNOW)); hill.castShadow = hill.receiveShadow = true; g.add(hill); rbox(g, L + 0.06, 0.035, D + 0.04, toon(C.wood), 0, 0.0175, 0, 0.012);
-    const tree = (x, z, k) => { const t = grp(g, x, top(x), z); t.scale.setScalar(k); cyl(t, 0.012, 0.014, 0.04, toon(0x7a5638), 0, 0.02, 0, 6); for (const [y, r] of [[0.06, 0.06], [0.1, 0.046], [0.135, 0.032]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, 0.065, 10), toon(0x4f8f6b)); c.position.y = y; c.castShadow = true; t.add(c); } ball(t, 0.016, toon(SNOW), 0, 0.168, 0, 8); };
-    tree(-0.4, -0.15, 1); tree(-0.27, -0.17, 0.75); tree(0.3, -0.15, 1.15); tree(0.4, -0.06, 0.8); tree(-0.41, 0.16, 0.7);
-    for (const q of [-1, 1]) for (let i = 0; i < 9; i++) { const x = -0.33 + i * 0.075, m = ball(g, 0.007, toon(0xc3d8ee), x, top(x) + 0.013, 0.05 + q * 0.035, 6); m.castShadow = false; } // 썰매 자국
-    const sl = grp(g), rd = toon(0xe0413c); rbox(sl, 0.13, 0.014, 0.07, rd, 0, 0.022, 0, 0.006); const nose = rbox(sl, 0.03, 0.014, 0.07, rd, 0.072, 0.032, 0, 0.006); nose.rotation.z = 0.7; for (const z of [-0.026, 0.026]) rbox(sl, 0.13, 0.008, 0.008, toon(C.wood), 0, 0.008, z, 0.003);
-    ball(sl, 0.03, toon(SNOW), -0.012, 0.055, 0, 14); ball(sl, 0.022, toon(SNOW), -0.012, 0.097, 0, 14); cyl(sl, 0.012, 0.017, 0.024, rd, -0.012, 0.125, 0, 14); const ns = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.02, 6), toon(0xff8a2b)); ns.rotation.z = -PI / 2; ns.position.set(0.018, 0.098, 0); sl.add(ns); // 눈사람 손님 (앞 = +x)
-    const put = (x) => { const e = 0.03, a = Math.atan2(top(x + e) - top(x - e), e * 2); sl.position.set(x, top(x) + 0.013, 0.05); sl.rotation.z = a; };
-    act(g, 4.4, (k) => { const d = k < 0 ? 0 : k < 1.1 ? ease(k / 1.1) ** 1.3 : k < 2 ? 1 : 1 - ease(min(1, (k - 2) / 2.3)); put(-0.33 + 0.64 * d); sl.rotation.y = k > 1.05 && k < 2 ? sin((k - 1.05) * 20) * exp(-(k - 1.05) * 5) * 0.3 : 0; });
   },
 };

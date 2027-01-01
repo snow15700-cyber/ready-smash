@@ -78,14 +78,15 @@ addHat('keep_auntie', (g) => {
 
 /* ── 얼굴: 웃는 눈 · 눈썹 · 볼 · 웃음 주름 ── */
 const { EL, ER, INK } = FACE_KIT, arc = (g, x0, y0, cx, cy, x1, y1, w, c = INK) => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
-addFace('keep_auntie', { frames: 2, anim: 'blink', draw(g, f) {
+addFace('keep_auntie', { frames: 3, anim: 'blink', draw(g, f) {
   for (const [[x, y0], s] of [[EL, -1], [ER, 1]]) { const y = y0 + 16; // 앞머리·안경 사이에 눈썹이 보이게 눈을 조금 내림
    
     circle(g, x + s * 30, y + 58, 34, 'rgba(244,150,130,.55)'); arc(g, x - 24, y - 84 + s * 5, x, y - 104, x + 24, y - 84 - s * 5, 9, '#4a2c20');
-    if (f) arc(g, x - 24, y + 4, x, y + 10, x + 24, y + 4, 9); else arc(g, x - 24, y + 12, x, y - 24, x + 24, y + 12, 10);
+    if (f === 1) arc(g, x - 24, y + 4, x, y + 10, x + 24, y + 4, 9); else arc(g, x - 24, y + 12, x, y - 24, x + 24, y + 12, 10);
     arc(g, 256 + s * 62, 284, 256 + s * 74, 300, 256 + s * 66, 318, 4, 'rgba(150,100,85,.6)');
   }
-  arc(g, 226, 312, 256, 342, 286, 312, 9);
+  if (f === 2) { g.beginPath(); g.moveTo(222, 304); g.quadraticCurveTo(256, 312, 290, 304); g.quadraticCurveTo(284, 350, 256, 350); g.quadraticCurveTo(228, 350, 222, 304); g.fillStyle = '#7c2b2b'; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); circle(g, 256, 338, 12, '#f08a8a'); } // 활짝 (장난·간식 건넬 때)
+  else arc(g, 226, 312, 256, 342, 286, 312, 9);
 } });
 
 export function dressAuntie(c) { c.setOutfit(makeOutfit('keep_auntie', c)); c.setHat(makeHat('keep_auntie', c)); c.setFace(makeFace('keep_auntie')); return c; }
