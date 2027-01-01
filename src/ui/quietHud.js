@@ -206,7 +206,7 @@ const PAGES = {
     // 광장·마을 똑같은 구성 (12/28 사용자). 배경음악 = 광장은 광장 음악, 마을은 얼음 클럽 노래
     if (village) list.push(item('song', '배경음악', clubSong() ? '켜짐' : '꺼짐'));
     else if ($('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
-    if (!inside) list.push(item('field', '발소리, 배경 소리', fieldOn() ? '켜짐' : '꺼짐')); // 👟 집 안에는 아직 없음
+    list.push(item('field', '발소리, 배경 소리', fieldOn() ? '켜짐' : '꺼짐')); // 👟
     list.push(item('pov', '시점', pov));
     if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
     if (shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
