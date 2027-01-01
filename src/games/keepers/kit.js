@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeBend } from '../../motion/bend.js';
 import { hidePaddle } from '../fishing/world.js';
+import { ball, box, cyl, weld } from './weld.js';
 
 export const { sin, cos, PI, max, min, abs, floor, exp, atan2, hypot } = Math;
 export const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -19,16 +20,7 @@ export function track(u, L) {
   return L[L.length - 1][1];
 }
 
-const col = new THREE.Color(), dummy = new THREE.Object3D();
-// 조각 [모양, 색, 자리, 돌리기, 크기] 여러 개 → 한 덩어리 모양
-export function weld(parts) {
-  return mergeGeometries(parts.map(([g, c, p = [0, 0, 0], r = [0, 0, 0], s = 1]) => {
-    dummy.position.set(...p); dummy.rotation.set(...r); if (Array.isArray(s)) dummy.scale.set(...s); else dummy.scale.setScalar(s); dummy.updateMatrix();
-    const q = g.index ? g.toNonIndexed() : g.clone(); g.dispose(); q.applyMatrix4(dummy.matrix); q.deleteAttribute('uv'); col.set(c);
-    const n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q;
-  }));
-}
-export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, a = 16, b = 12) => new THREE.SphereGeometry(r, a, b), cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);
+export { ball, box, cyl, weld };
 
 // 밀가루·물방울: 점 묶음 하나(그리기 1번). fire한 뒤 지난 시간으로만 자리를 계산
 let dot = null;

@@ -5,6 +5,7 @@ import { canvasTex } from '../../arena-kit.js';
 import { rbox, toon } from '../home/homeBuild.js';
 import { C, cyl, ball } from '../home/furnKit.js';
 import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
+import { ANGLER_FURN, BUTLER_FURN } from './neighborFurnPlaza.js';
 
 const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], W = 512, H = 200, NAP = 3, two = (n) => String(n).padStart(2, '0');
 // 일곱 조각 숫자 하나 (왼쪽 위 x, y · 폭 w · 높이 h)
@@ -76,6 +77,11 @@ export const NPC_FURNITURE = [
   { id: 'penguinRack', name: '펭귄 옷걸이', icon: '🐧', w: 0.5, d: 0.5, h: 1.65, npc: 'penguin', note: '걸어 둔 펭귄 옷 · 건드리면 아무도 없는데 날개를 파닥여요' },
   { id: 'miniSnowman', name: '안 녹는 눈사람', icon: '⛄', w: 0.5, d: 0.5, h: 0.5, on: true, npc: 'snowkid', note: '찌를 때마다 표정이 바뀌어요(다섯 가지) · 바닥이나 책상 위에' },
   { id: 'hideBucket', name: '숨바꼭질 양동이', icon: '🪣', w: 0.5, d: 0.5, h: 0.45, on: true, npc: 'snowkid', note: '들추면 안에 숨은 눈덩이가 빼꼼 · 바닥이나 책상 위에' },
+  { id: 'fishChair', name: '캠핑 낚시 의자', icon: '🎣', w: 1, d: 1, h: 1, npc: 'angler', note: '앉아서 낚싯대를 드리우는 의자 · 앉으면 입질이 와요(물고기는 안 잡혀요)' },
+  { id: 'fishBucket', name: '물고기 양동이', icon: '🐟', w: 0.5, d: 0.5, h: 0.35, on: true, npc: 'angler', note: '들여다보면 물고기가 퐁 튀어 올라요 · 바닥이나 책상 위에' },
+  { id: 'catTower', name: '나비넥타이 캣타워', icon: '🐈', w: 0.5, d: 0.5, h: 1, npc: 'butler', note: '내 고양이가 맨 위에 올라가 자요 · 건드리면 방울이 흔들려요' },
+  { id: 'silverDish', name: '은쟁반 밥상', icon: '🍽️', w: 0.5, d: 0.5, h: 0.25, on: true, npc: 'butler', note: '은뚜껑을 열면 고양이 만찬이 나와요 · 바닥이나 책상 위에' },
 ];
 export const NPC_BUILD = { clockMask: (g) => LATE_CLOCKS.A(g), clockBag: (g) => LATE_CLOCKS.B(g), clockWood: (g) => LATE_CLOCKS.C(g),
-  mirrorBall: (g) => PENGUIN_FURN.A(g), penguinRack: (g) => PENGUIN_FURN.B(g), miniSnowman: (g) => KID_FURN.A(g), hideBucket: (g) => KID_FURN.B(g) };
+  mirrorBall: (g) => PENGUIN_FURN.A(g), penguinRack: (g) => PENGUIN_FURN.B(g), miniSnowman: (g) => KID_FURN.A(g), hideBucket: (g) => KID_FURN.B(g),
+  fishChair: (g) => ANGLER_FURN.A(g), fishBucket: (g) => ANGLER_FURN.B(g), catTower: (g) => BUTLER_FURN.A(g), silverDish: (g) => BUTLER_FURN.B(g) };

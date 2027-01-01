@@ -16,6 +16,7 @@ import { LEN, hopAt } from '../cats/newCat.js';
 import { idle } from '../cats/catIdle.js';
 import { does } from '../cats/follow.js';
 import { FURN_BY_ID } from './homeDeco.js';
+import { TOWER_TOP } from '../npc/neighborFurnPlaza.js';
 
 const SCALE = 0.75, SPEED = 0.85, SPACE = 0.5, PASS = 0.42;
 // 올라가 자는 가구 → 윗면 높이 (m) · 가장자리에서 안쪽으로 비킬 만큼(m)
@@ -28,6 +29,7 @@ const SEATS = {
   chair: { at: [[0, 0.04]], y: 0.5, p: 'loaf', front: 0.55 }, paddleChair: { at: [[0, 0.06]], y: 0.51, p: 'loaf', front: 0.8 }, rockingChair: { at: [[0, 0.06]], y: 0.47, p: 'loaf', front: 0.8 },
   ppTable: { at: [[-0.34, 0.1], [0.34, -0.1]], y: 0.42, p: 'sit', d: 'perch' },
   deskB: { at: [[0.2, 0]], y: 0.67, p: 'sit', d: 'high' }, drawers: { at: [[0, 0]], y: 0.895, p: 'sit', d: 'high' }, firewood: { at: [[0, 0]], y: 0.68, p: 'sit', d: 'high' },
+  catTower: { at: [[0, 0]], y: TOWER_TOP, p: 'belly', d: 'high' }, // 고양이 집사의 캣타워: 올려다보고 뛰어올라 맨 위에서 잠
 };
 const TANKS = { tank: [0], tankBig: [-0.4, 0.4] }; // 수조 앞에 서는 자리 x
 const FIRE = [[0, 0.85], [-0.55, 0.75], [0.55, 0.75]]; // 벽난로 앞에 모이는 자리
@@ -140,7 +142,9 @@ export function createHomeCats(o) {
   function pick(c, me) {
     const R = o.rules(), others = taken(c), all = o.items().filter((it) => it.obj && FURN_BY_ID[it.f]), dark = !!o.dark?.(), k0 = dark ? 0 : Math.random();
     let goal = null;
-    if (k0 < 0.35) goal = first(all.filter((it) => NAP_TOP[it.f] != null || (it.f === 'fireplace' && o.lit?.(it))), (it) => napGoal(it, others));
+    if (k0 < 0.15) goal = first(all.filter((it) => it.f === 'catTower'), (it) => seatGoal(it, others)); // 캣타워를 가장 좋아함
+    if (goal) goal.stay = rnd(30, 50);
+    else if (k0 < 0.35) goal = first(all.filter((it) => NAP_TOP[it.f] != null || (it.f === 'fireplace' && o.lit?.(it))), (it) => napGoal(it, others));
     else if (k0 < 0.57) goal = first(all.filter((it) => SEATS[it.f]), (it) => seatGoal(it, others));
     else if (k0 < 0.7) goal = first(all.filter((it) => TANKS[it.f] && it.obj.userData.fishN), (it) => floorGoal(it, shuffle(TANKS[it.f]).map((x) => [x, 0.52]), others, { p: 'sit', d: 'tank', a: (it.r * Math.PI) / 2 + Math.PI, stay: rnd(14, 24) }));
     for (let k = 0; !goal && k < 12; k++) {
@@ -242,7 +246,7 @@ export function createHomeCats(o) {
       else if (d === 'tank') { // 물고기를 눈으로 좇음 → 엉덩이 실룩 → 두 발로 서서 유리 톡톡
         const u = sec % 11; m = u < 4.5 ? 'sit' : u < 6.4 ? 'hunt' : u < 9.5 ? 'claw' : 'sit';
         aim[0] = m === 'claw' ? -0.1 : -0.35; aim[1] = m === 'hunt' ? 0 : Math.sin(t * 0.9 + c.n) * 0.4;
-      } else if (pose === 'belly') { m = Math.floor(sec / 15) % 2 && !o.dark?.() ? 'belly' : 'sleep'; zz = true; } // 쿨쿨 ↔ 뒹굴
+      } else if (pose === 'belly') { m = Math.floor(sec / 15) % 2 && d !== 'high' && !o.dark?.() ? 'belly' : 'sleep'; zz = true; } // 쿨쿨 ↔ 뒹굴
       else { m = idle(pose, c.n, sec, c.b.now, false); if (d === 'high' && m === 'sit') { aim[0] = 0.16; aim[1] = Math.sin(t * 0.45 + c.n) * 0.5; } } // 높은 데서 내려다봄
     }
     for (let i = 0; i < 3; i++) L0[i] += (aim[i] - L0[i]) * Math.min(1, dt * 7);
