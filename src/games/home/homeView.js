@@ -15,6 +15,7 @@ import { houseKit, setGrid, WALL_H } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
 import { addHomeGarage, garageSpot, setGarageCar, garageSpotRoad, roadRooms, rot } from './homeGarage.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
+import { dropFigSay, sayFig, tickFigSay } from '../../motion/figSay.js';
 import { playCarBump, playCarHorn, playCarJump, playEmoteSfx, playUI } from '../../audio.js';
 import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
@@ -406,7 +407,7 @@ export function createHomeView(canvas, o) {
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    furn.forget(id); play.forget(id); stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
+    furn.forget(id); play.forget(id); stopEmote(f); dropFigSay(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -414,6 +415,10 @@ export function createHomeView(canvas, o) {
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
   const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + RY + Math.PI, phase: 0, path: [], pathId: 0, head: 0, moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
   const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
+  // 💬 채팅 몸짓(motion/figSay.js)을 할 수 있나: 탈것·기차놀이·춤·눕기·문 지나기·감정표현 중이면 말풍선만
+  const canSay = (id, f) => !f.emo && f.c.group.visible && (id === 'me'
+    ? !sled?.on && !inCar() && !train?.on && !party?.on && !doorCut.on && furn.on !== 'lie'
+    : !(f.out && (sled?.riding(id) || train?.of(id) || fleet?.of(id) || pals?.riding(id.slice(2)) || party?.who.has(id.slice(2)))) && furn.palOn(id) !== 'lie');
   // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
   let petGo = null; // 쓰다듬으러 가는 고양이 id
   const s0 = rules.nearest(spawn[0] + 0.8, spawn[1] - 0.6) || spawn;
@@ -1096,10 +1101,12 @@ export function createHomeView(canvas, o) {
     me.tickOutfit(now, dt);
     party?.body(o.myId?.() || 'me', me, meBlades, !st.emo, dt);
     furn.pose(now, dt);
+    tickFigSay(meF, dt, canSay('me', meF), !!furn.on);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now, playEmoteSfx); }
     play.tick(now, !out && !store && !drive && !deco.editing && !doorCut.on);
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
+      if (f.sayS?.on && !canSay(id, f)) tickFigSay(f, dt, false);
       if (f.out !== !!out || !!f.shop !== !!store) continue; // f.shop = 🛋️ 가구점 안 사람
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
       const rides = f.out && sled?.riding(id), tr = f.out && !rides ? train?.of(id) : null; // 🚂 tr = 앞사람을 따라가는 중
@@ -1146,6 +1153,7 @@ export function createHomeView(canvas, o) {
       f.c.tickOutfit(now, dt);
       party?.body(id.slice(2), f.c, f.blades, !f.emo, dt);
       if (!f.out && !f.shop) furn.posePal(id, f, now, dt); // 🪑 앉은 친구
+      tickFigSay(f, dt, canSay(id, f), !!furn.palOn(id));
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now, playEmoteSfx); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
@@ -1384,9 +1392,10 @@ export function createHomeView(canvas, o) {
       petGo = id;
     },
     // 💬 말풍선 (id = 'me' 이면 나)
-    say(id, text) {
+    say(id, text, phrase = 0) { // phrase = 문구 번호: 몸짓도 같이
       const f = id === 'me' ? meBub : others.get(id);
       if (!f) return;
+      const F = id === 'me' ? meF : f; if (phrase && canSay(id, F)) sayFig(F, phrase, (g) => ren.compileAsync?.(g, camera, host.scene));
       f.bub.draw(text); f.bub.visible = true; f.bubT = performance.now() / 1000;
     },
     // 🚶 문 열고 나가기 (village.md 15장)

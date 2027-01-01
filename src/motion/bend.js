@@ -93,8 +93,13 @@ export function makeBend(char) {
   char.body.add(chest); chest.add(neck);
   neck.position.y = BEND.neck;
   const neckIn = new THREE.Group(); neckIn.position.y = -BEND.neck; neck.add(neckIn);
-  neckIn.add(char.head, char.hatAt, char.faceAt, char.accAt);
-  chest.add(char.arm, char.hands.off);
+  // 머리·손을 가슴에 붙이기(true)·몸으로 되돌리기(false, 광장·집의 figSay.js가 동작이 끝날 때: 눕기·감정표현 등은 원래 구조를 씀)
+  function attach(on) {
+    (on ? neckIn : char.body).add(char.head, char.hatAt, char.faceAt, char.accAt);
+    const to = on ? chest : char.body; to.add(char.arm); if (!char.hands.holding) to.add(char.hands.off); // 물건을 쥔 손은 그대로
+    char.chest = on ? chest : null;
+  }
+  attach(true);
 
   const patch = (m) => {
     raw.set(m, { f: m.onBeforeCompile, k: m.customProgramCacheKey });
@@ -143,7 +148,8 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
       const used = new Set(); for (const o of list) for (const m of [].concat(o.material)) used.add(m);
       for (const [m, to] of spare) if (!used.has(m)) { to.dispose(); spare.delete(m); }
       const bent = (m) => { if (!m || m.isShaderMaterial) return m; let to = spare.get(m); if (!to) { to = copyMat(m); spare.set(m, to); patch(to); } return to; };
-      for (const o of list) stat.list.push({ o, old: o.material, neu: Array.isArray(o.material) ? o.material.map(bent) : bent(o.material), cull: o.frustumCulled });
+      for (const o of list) stat.list.push({ o, old: o.material, neu: Array.isArray(o.material) ? o.material.map(bent) : bent(o.material), cull: o.frustumCulled, dep: o.customDepthMaterial });
+      stat.depth = depth;
     }
     for (const o of list) {
       if (rigOf.get(o) === api) continue;
@@ -166,7 +172,7 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
 
   const qb = new THREE.Quaternion(), qt = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(), one = new THREE.Quaternion();
   const api = {
-    chest, neck, now: b, refresh,
+    chest, neck, now: b, refresh, attach,
     dispose() { for (const m of spare.values()) m.dispose(); spare.clear(); depth.dispose(); },
     set(p) { for (const k in b) if (p[k] != null) b[k] = p[k]; },
     update() {

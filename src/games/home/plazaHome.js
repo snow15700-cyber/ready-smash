@@ -1388,7 +1388,7 @@ function hearSay(p, m, figId) {
   const text = phraseText(String(m.c), m.v), now = performance.now();
   if (!text || now - (sayGot.get(p.id) ?? -9e9) < SAY_GAP * 0.9) return;
   sayGot.set(p.id, now);
-  view?.say(figId, text);
+  view?.say(figId, text, +m.c);
   logSay(p.nick, text, p.guest);
   plazaApi.chat?.heard(p, String(m.c), m.v, 0); // 2번 대답 대상
 }
@@ -1506,7 +1506,7 @@ function homeSay(c) {
   const m = { k: 'say', c: +c };
   if (p.v) m.v = p.v;
   (vill || link)?.send(m); // 마을에 나와 있으면 마을 사람들에게
-  view?.say('me', p.text);
+  view?.say('me', p.text, +c);
   logSay(myNick(), p.text, !account.loggedIn);
   return true;
 }

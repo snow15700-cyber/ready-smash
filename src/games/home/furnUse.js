@@ -207,6 +207,7 @@ export function createUse(o) {
       if (!A.on) A.want = { key: m.f, i: m.s, n: m.n, t: performance.now() };
     },
     walked(id) { const A = pals.get(id); if (A) { A.want = null; if (A.on) finish(A, false); } }, // 걷기 시작함
+    palOn: (id) => pals.get(id)?.on?.s.kind || null, // 친구가 앉음 'sit' · 누움 'lie'
     forget(id) { const A = pals.get(id); if (A) { if (A.on) finish(A, true); pals.delete(id); } }, // 나감
     posePal(id, f, now, dt) {
       const A = pals.get(id); if (!A) return; const q = A.want;
