@@ -22,7 +22,7 @@ import { GEAR, gearState } from './games/fishing/gear.js'; // 165
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_NPC as HOME_FURN_NPC, FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { bfHomeCoins, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -2130,6 +2130,7 @@ function localServerCore(fn, a) {
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
+    else if (HOME_FURN_NPC[a.p_id] && !(p.npc?.[HOME_FURN_NPC[a.p_id]]?.step >= 5) && !new URLSearchParams(location.search).has('npchome')) out = { status: 'locked' }; // 192 🏠 이웃의 가구 (?npchome=1 = 시험, neighbor.js)
     else if (pack && hadPack()) out = { status: 'had' };
     else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
     else if (!pack && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };

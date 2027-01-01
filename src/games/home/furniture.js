@@ -10,6 +10,7 @@ import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 import { NEW_FURNITURE, NEW_BUILD } from './furnitureNew.js';
 import { SHOW_FURNITURE, SHOW_BUILD, showData } from './furnitureShow.js';
 import { PHOTO_FURNITURE, PHOTO_BUILD } from './furniturePhoto.js';
+import { NPC_FURNITURE, NPC_BUILD } from '../npc/neighborFurn.js';
 import { TANK_FURNITURE, TANK_BUILD } from './furnitureTank.js';
 export { C, cyl, ball, lathe, archPanel };
 
@@ -128,12 +129,13 @@ export const FURNITURE = [
   ...TANK_FURNITURE, // 6-3 🐠 큰 수조 (furnitureTank.js)
   ...SHOW_FURNITURE, // 6단계 🏆 전시 (6-1 🏓 탁구채 벽걸이·트로피 장·기록 액자, furnitureShow.js — 내 기록이 저절로 채워짐)
   ...PHOTO_FURNITURE, // 6-5 🐋 대어 폴라로이드 액자·사진 보드 (furniturePhoto.js — 귀항 기록으로 다시 그린 사진)
+  ...NPC_FURNITURE, // 🏠 이웃의 가구 (npc/neighborFurn.js, npc.md 12장)
 ];
 
 // it = 놓인 가구 줄(전시 가구는 그 줄 + 내 기록으로 그림, 없으면 내 기록만)
 export function makeFurniture(id, it) {
   const g = new THREE.Group(); g.userData.furn = id;
-  (SHOW_BUILD[id] || PHOTO_BUILD[id] || TANK_BUILD[id] || BUILD[id] || NEW_BUILD[id])(g, showData(id, it));
+  (SHOW_BUILD[id] || PHOTO_BUILD[id] || TANK_BUILD[id] || BUILD[id] || NPC_BUILD[id] || NEW_BUILD[id])(g, showData(id, it));
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }
