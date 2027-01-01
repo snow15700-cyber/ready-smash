@@ -90,6 +90,7 @@ const devMockInputs = {
   fishItems: page('fish-items.html'), // 🎣 낚싯대·찌 아이템 0단계 시안 (docs/dev/fishing/items.md)
   turnMock: page('turn-mock.html'), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
   motionMock: page('motion-mock.html'), // 🦴 몸 움직임(허리) 1단계 시안 (docs/dev/motion.md)
+  catLoadMock: page('cat-load-mock.html'), // 🐱 고양이 120마리 부하 시험 (docs/dev/cats.md)
   catMock: page('cat-mock.html'), // 🐱 새 고양이 시안: 지금 ↔ 새 몸 (docs/dev/cats.md)
   glbMock: page('glb-mock.html'), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
   songMock: page('song-mock.html'), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
