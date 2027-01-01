@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { PLAZA } from '../../arena-plaza.js';
 import { makeCharacter } from '../../scene.js';
 import { hidePaddle } from '../fishing/world.js';
+import { GUARD } from './rules.js';
 import { reach } from './sight.js';
 
 const { PI, min, max, abs, sin, cos } = Math;
@@ -62,8 +63,8 @@ function makeMark() {
   } };
 }
 
-/* 바닥 부채꼴 빛 = 경비가 보는 곳. 벽에 닿으면 거기서 끊김 */
-const RAYS = 56, ROWS = 9;
+/* 바닥 부채꼴 빛 = 경비가 보는 곳(등 뒤 작은 원 = 기척). 벽에 닿으면 거기서 끊김 */
+const FRONT = 56, REAR = 30, RAYS = FRONT + REAR, ROWS = 9; // 앞 부채꼴 + 등 뒤 기척 원(G.back)
 export function makeFan() {
   const n = (RAYS + 1) * (ROWS + 1), pos = new Float32Array(n * 3), col = new Float32Array(n * 4), idx = [];
   for (let i = 0; i < RAYS; i++) for (let j = 0; j < ROWS; j++) { const a = i * (ROWS + 1) + j, b = a + ROWS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -73,11 +74,17 @@ export function makeFan() {
   return { mesh: m, update(g) {
     c.copy(calm).lerp(hot, g.st === 'chase' ? 1 : g.sus * 0.8); let p = 0, q = 0;
     for (let i = 0; i <= RAYS; i++) {
-      const a = g.yaw + g.half * (1 - (2 * i) / RAYS), L = reach(g.near, [g.x, g.z], a, g.range), edge = i === 0 || i === RAYS ? 1 : 0;
+      const front = i <= FRONT, a = front ? g.yaw + g.half * (1 - (2 * i) / FRONT) : g.yaw - g.half - ((2 * PI - 2 * g.half) * (i - FRONT)) / REAR, L = reach(g.near, [g.x, g.z], a, front && i < RAYS ? g.range : GUARD.back), edge = i === 0 || i === FRONT ? 1 : 0;
       for (let j = 0; j <= ROWS; j++) { const d = max(0.3, (L * j) / ROWS), x = g.x - sin(a) * d, z = g.z - cos(a) * d; pos[p++] = x; pos[p++] = H(x, z) + 0.05; pos[p++] = z; col[q++] = c.r; col[q++] = c.g; col[q++] = c.b; col[q++] = 0.66 - 0.32 * (d / g.range) + edge * 0.25; }
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
   } };
+}
+
+/* 👟 뛰는 소리: 발밑에서 퍼져 나가는 고리 (소리가 닿는 만큼) */
+export function makeNoise() {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d8', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 5; let k = 9;
+  return { mesh: m, tick(dt, run, [x, z]) { let hit = false; k += dt / 0.55; if (k >= 1) { k = run ? 0 : 9; hit = run; if (run) m.position.set(x, H(x, z) + 0.12, z); } m.visible = k < 1; if (m.visible) { m.scale.setScalar(max(0.3, k * GUARD.noise)); m.material.opacity = 0.75 * (1 - k); } return hit; } };
 }
 
 /* 갈 곳: 바닥 고리 + 옅은 빛기둥 */
