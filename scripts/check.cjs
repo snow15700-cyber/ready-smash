@@ -1173,8 +1173,13 @@ async function sqlCheck() {
       psql(DB, `update public.pingpong_xmas_config set value = to_char((now() at time zone 'Asia/Seoul')::date - 1, 'YYYY-MM-DD') where key = 'xmas_end';`);
       const gs = json(`public.pingpong_xmas_gift_status(${tw})`);
       must(gs.ended === true && gs.on === false && gs.count === 1, '90: 끝난 뒤 선물 상자 상태가 이상해요: ' + JSON.stringify(gs).slice(0, 200));
-      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended' && save('메리 크리스마스').status === 'ended'
-        && json(`public.pingpong_xmas_wish_like(${tw}, '${okW.wish.id}')`).status === 'ended' && json(`public.pingpong_xmas_wishes_list(${tw})`).ended === true, '90: 끝난 뒤에도 소원·공감·선물 상자가 돼요');
+      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended', '90: 끝난 뒤에도 선물 상자가 돼요');
+      // 197 🌟 소원 별자리: 크리스마스가 끝나도 소원·공감은 됨 · 번호 no · 숨긴 소원은 공감 못 함
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${W.player.id}';`);
+      const sw = save('별이 된 소원'), sl = json(`public.pingpong_xmas_wishes_list(${tw})`), me = sl.wishes.find((x) => x.id === sw.wish?.id), lk = () => json(`public.pingpong_xmas_wish_like(${tw}, '${sw.wish.id}')`);
+      must(sw.status === 'ok' && sl.ended === false && me?.no === sw.wish.no && me.no === +psql(DB, 'select count(*) from public.pingpong_xmas_wishes;'), '197: 끝난 뒤 소원 쓰기·번호가 이상해요: ' + JSON.stringify(sw).slice(0, 200));
+      const k1 = lk(), k2 = lk(); must(k1.liked === true && k1.likes === 1 && k2.liked === false && k2.likes === 0, '197: 끝난 뒤 공감이 안 돼요');
+      psql(DB, `update public.pingpong_xmas_wishes set hidden = true where id = '${sw.wish.id}';`); must(lk().status === 'not_found', '197: 숨긴 소원에 공감이 돼요');
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; update public.pingpong_xmas_config set value = null where key = 'xmas_end'; delete from public.pingpong_xmas_checkin where player_id = '${W.player.id}';`);
       psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${W.player.id}';`); // 103: 30초 간격 건너뛰기
       must(save('메리 크리스마스').status === 'ok', '90: 끝나는 날을 지웠는데 소원이 안 돼요');
@@ -1231,19 +1236,19 @@ async function sqlCheck() {
       const a0 = coins(A.player.id), b0 = coins(B.player.id);
       const wa = json(`public.pingpong_xmas_wish_save('${A.token}', '눈 오는 밤', 'ball', false)`);
       const wb = json(`public.pingpong_xmas_wish_save('${B.token}', '눈 오는 밤', 'ball', false)`);
-      must(wa.reward === 'bg_snow' && wa.reward_owned === false && wa.reward_coins === 0 && coins(A.player.id) === a0
-        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 1, '100: 첫 소원 선물이 이상해요: ' + JSON.stringify(wa).slice(0, 200));
-      must(wb.reward === 'bg_snow' && wb.reward_owned === true && wb.reward_coins === 1000 && coins(B.player.id) === b0 + 1000 && wb.player?.coins === b0 + 1000, '100: 이미 가진 소원 선물에 1,000코인이 안 나와요: ' + JSON.stringify(wb).slice(0, 200));
+      must(wa.status === 'ok' && wa.reward == null && coins(A.player.id) === a0
+        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 0, '197: 끝난 첫 소원 선물이 나와요: ' + JSON.stringify(wa).slice(0, 200));
+      must(wb.status === 'ok' && wb.reward == null && coins(B.player.id) === b0, '197: 끝난 첫 소원 선물 코인이 나와요: ' + JSON.stringify(wb).slice(0, 200));
       psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${B.player.id}';`);
       const wb2 = json(`public.pingpong_xmas_wish_save('${B.token}', '두 번째 소원', 'ball', false)`);
-      must(wb2.status === 'ok' && wb2.reward == null && wb2.reward_coins === 0 && coins(B.player.id) === b0 + 1000, '103: 두 번째 소원에 선물·코인이 또 나와요: ' + JSON.stringify(wb2).slice(0, 200));
+      must(wb2.status === 'ok' && wb2.reward == null && wb2.reward_coins === 0 && coins(B.player.id) === b0, '103: 두 번째 소원에 선물·코인이 또 나와요: ' + JSON.stringify(wb2).slice(0, 200));
       // 5번째 상자: 4일치 기록을 미리 넣고 열기
       psql(DB, `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';
         insert into public.pingpong_xmas_checkin(player_id, day_kst, n, coins) select p, (now() at time zone 'Asia/Seoul')::date - (5 - n), n, n * 100
           from unnest(array['${A.player.id}'::uuid, '${B.player.id}'::uuid]) p, generate_series(1, 4) n;`);
       const ga = json(`public.pingpong_xmas_gift_open('${A.token}')`), gb = json(`public.pingpong_xmas_gift_open('${B.token}')`);
       must(ga.n === 5 && ga.special === 'acc_xmas_beard' && ga.already_owned === false && ga.bonus === 0 && ga.player.coins === a0 + 500, '100: 5번째 선물이 이상해요: ' + JSON.stringify(ga).slice(0, 200));
-      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 1000 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
+      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; delete from public.pingpong_xmas_checkin where player_id in ('${A.player.id}', '${B.player.id}');`);
     }
     // 103 🎄 소원 여러 개: 늘 새 소원 · 30초 간격(wait) · 한국 날짜 하루 5개(limit) · 어제 것은 안 셈
