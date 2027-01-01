@@ -138,6 +138,7 @@ html.quiet-hud:not(#q) {
   .gx .t-list .ach.on { padding-left: 12px; background: #efe0c212; box-shadow: inset 3px 0 var(--qh-gold); }
   .gx .t-list .a-name { font-size: 18px; font-weight: 500; color: var(--qh-c); }
   .gx .t-list .a-cond { font-size: 15px; color: var(--qw-dim); }
+  .gx .t-hint { margin: 0; font-size: 14px; color: var(--qw-dim); } .gx .t-list .a-cond b { font-weight: 500; color: var(--qh-gold); } .gx .t-list .a-bar { background: #efe0c226; } .gx .t-list .a-bar i { background: var(--qh-gold); }
 
   /* 칭호 = 상자 없는 고운바탕 글자 (머리 위 이름표와 같은 모양, src/quietTag.js) · 금빛 = 빛줄기가 지나가는 금색 글자 + 별 · 퇴근 완료 = 밤하늘→전조등 빛 글자 */
   :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, #goal-gift, body) .tpill:not(.off) { padding: 0 !important; border-radius: 0; background: none; box-shadow: none; font-family: var(--qw-serif); font-weight: 700; color: var(--qh-c2); }
@@ -288,6 +289,8 @@ html.quiet-hud:not(#q) {
   #mycats .nm { font: 700 23px/1.2 var(--qw-serif); } #mycats .pic { border-radius: 4px; background: #efe0c214; }
   #mycats :is(.duty > *, .wear button) { background: none; border-radius: 4px; box-shadow: none; }
   #mycats .wear button[aria-checked='true'] { background: none; border-color: var(--qh-gold); }
+  #mycats .how { padding: 0 2px 6px; font-size: 15px; color: var(--qw-dim); } #mycats .how b { font-weight: 500; color: var(--qh-c); } #mycats .meal { font-size: 14px; } #mycats .meal b { font-weight: 600; color: var(--qh-gold); }
+  #mycats :is(.tt, .duty b, .wear button) { font-size: 15px; } #mycats :is(.duty small, .wear small, .tt i, .nm small) { font-size: 13px; } #mycats .duty .soon { box-shadow: inset 3px 0 var(--qh-gold); background: #efe0c212; } #mycats .duty .soon em { color: var(--qh-gold); font-size: 14px; }
   #mycats [aria-checked='true'] .sw { background: #d9a659; }
 
   /* ── 부동산 · 가구점 · 도감 · 횟집 · 가방: 속 배치는 그대로, 글꼴·바탕·단추만 ── */
@@ -311,7 +314,9 @@ html.quiet-hud:not(#q) {
   #fshop .sig, #fshop .sig:is(.hi, .mid, .lo) { padding: 0; background: none; box-shadow: none; font-weight: 500; font-size: 14px; }
 
   #fshop :is(.tk, .one) { border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--qw-line); }
+  #fshop .ones .ttl .n { font: 700 23px/1.3 var(--qw-serif); } #fshop .ones .ttl .msg { font-size: 15px; } #fshop :is(.hd, .hd span) { font-size: 14px; font-weight: 400; color: var(--qw-dim); } #fshop .tk .n { font-size: 16px; font-weight: 500; } #fshop .sub { font-size: 14px; }
   #fshop .tk.on { background: #efe0c212; box-shadow: inset 3px 0 var(--qh-gold); } #fshop :is(.tk, .one):hover { background: #efe0c212; transform: none; }
+  #fbag .walk, #fbag .walk:hover:not(:disabled) { background: var(--qh-c); color: var(--qw-ink); font-weight: 700; box-shadow: none; } #fbag .walk small { color: inherit; opacity: .8; } #fbag .hd { font-size: 14px; color: var(--qw-dim); } #fbag .hd b { margin-right: 6px; color: var(--qh-c); font-weight: 600; }
   :is(#fshop, #fbag) .sell.hot { background: var(--qh-c); color: var(--qw-ink); box-shadow: none; }
 
   /* ── 대어잡이 선원 판 ── */

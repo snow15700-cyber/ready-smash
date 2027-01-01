@@ -11,9 +11,12 @@ export function makeOps(w) {
   const put = (i, off) => { const p = w.halo.geometry.attributes.position; w.lampGlass.setColorAt(i, off ? OFF : ON); p.setY(i, off ? -999 : w.lampsAt[i][1] + 3.56); w.lampGlass.instanceColor.needsUpdate = p.needsUpdate = true; };
   const upTo = (m, onOff) => { if (m > n) onOff?.(); while (n < m) put(dark[n++], true); };
   // sec 동안 하나씩 (0 = 남은 것을 바로)
-  return (on, sec = 0, onOff) => {
-    clearInterval(timer); w.cars?.glare(on ? 1 : 0); // 차는 멀리서도 보이게 (보고 피해야 함) if (!on) { while (n) put(dark[--n], false); if (w.dark) { w.dark = false; skinLamps(null); } return; }
+  const ops = (on, sec = 0, onOff) => {
+    clearInterval(timer); w.cars?.glare(on ? 1 : 0); // 차는 멀리서도 보이게 (보고 피해야 함)
+    if (!on) { while (n) put(dark[--n], false); if (w.dark) { w.dark = false; skinLamps(null); } return; }
     if (!sec) { upTo(dark.length); if (!w.dark) { w.dark = true; skinLamps(lit); } return; }
     const t0 = performance.now(); timer = setInterval(() => { const k = (performance.now() - t0) / (sec * 1000); upTo(Math.min(dark.length, Math.floor(k * dark.length)), onOff); if (k > 0.6 && !w.dark) { w.dark = true; skinLamps(lit); } if (k >= 1) { clearInterval(timer); upTo(dark.length); } }, 60);
   };
+  ops.warm = () => skinLamps(lit, true); // 불빛 지도를 미리 그려만 둠 (이야기를 읽는 동안, stealth/warm.js)
+  return ops;
 }

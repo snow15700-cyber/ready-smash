@@ -35,7 +35,7 @@ export function closeChoice() { choice?.el.remove(); choice = null; }
 export function openChoice(on) {
   closeChoice();
   const el = document.createElement('div'); el.id = 'carup-choice'; el.className = 'cu-root'; choice = { el };
-  el.innerHTML = '<div class="cu-card" role="dialog" aria-label="강화 전시대"></div>';
+  el.innerHTML = '<div class="cu-card" role="dialog" aria-label="내 차"></div>';
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (b?.disabled) return;
     if (b?.dataset.car) on.car(b.dataset.car); else if (e.target === el) on.x(); else if (b) on[b.dataset.do]?.();
@@ -43,13 +43,13 @@ export function openChoice(on) {
   fit(el); document.body.append(el); let first = true;
   return (s) => {
     const at = document.activeElement?.closest?.('#carup-choice') && document.activeElement.dataset.car, mine = s.cars?.find((c) => c.id === s.car);
-    el.firstChild.innerHTML = `<h2>강화 전시대</h2>
-      ${s.guest ? '<p>강화는 로그인하면 할 수 있어요. 손님은 구경할 수 있어요.</p>' : `<p>내 차 <small>타고 다니고, 여기에 세워 둘 차예요.</small></p>
-      ${s.cars ? `<div class="cu-cars" role="radiogroup" aria-label="내 차">${s.cars.map((c) => `<button type="button" role="radio" data-car="${c.id}" aria-checked="${c.id === s.car}" class="${c.id === s.car ? 'on' : ''}${c.own ? '' : ' lock'}${c.dented ? ' dent' : ''}"><span>${SHORT_NAME[c.id]}</span><b>${!c.own ? '잠김' : c.lv ? `${c.lv}강` : '강화 없음'}</b></button>`).join('')}</div>
-      <p class="cu-dim">${mine && !mine.lv ? '눈썰매는 타고 다닐 수만 있고 강화는 안 돼요.' : '잠긴 차는 09시의 [차]에서 살 수 있어요.'}</p>` : `<p class="cu-dim">${s.fail ? '내 차를 불러오지 못했어요. 창을 닫고 다시 눌러 주세요.' : '내 차를 불러오는 중…'}</p>`}`}
+    el.firstChild.innerHTML = `<h2>내 차</h2>
+      ${s.guest ? '<p>강화는 로그인하면 할 수 있어요. 손님은 구경할 수 있어요.</p>' : `<p>타고 다닐 차를 고르세요. 여기에도 이 차가 서 있어요.</p>
+      ${s.cars ? `<div class="cu-cars" role="radiogroup" aria-label="내 차">${s.cars.map((c) => `<button type="button" role="radio" data-car="${c.id}" aria-checked="${c.id === s.car}" class="${c.id === s.car ? 'on' : ''}${c.own ? '' : ' lock'}${c.dented ? ' dent' : ''}"><span>${SHORT_NAME[c.id]}</span><b>${!c.own ? (CM_CAR_PRICE[c.id] ? `${fmt(CM_CAR_PRICE[c.id])}코인` : '출석 선물') : c.lv ? `강화 ${c.lv}강` : '강화 없음'}</b></button>`).join('')}</div>
+      <p class="cu-dim">${mine && !mine.lv ? '눈썰매는 타고 다닐 수만 있고 강화는 안 돼요.' : s.cars.every((c) => c.own) ? '' : s.cars.every((c) => c.own || !CM_CAR_PRICE[c.id]) ? '흐린 차는 아직 없는 차예요.' : '흐린 차는 아직 없는 차예요. 주차장의 09시까지 출근하세요 > [차]에서 사요.'}</p>` : `<p class="cu-dim">${s.fail ? '내 차를 불러오지 못했어요. 창을 닫고 다시 눌러 주세요.' : '내 차를 불러오는 중…'}</p>`}`}
       <button type="button" class="${s.guest ? 'cu-rim' : 'cu-main'}" data-do="up"${s.guest ? ' disabled' : ''}>차 강화하기</button>
-      ${on.ride ? '<button type="button" class="cu-rim" data-do="ride">섬 드라이브</button>' : ''}
-      <button type="button" class="${s.guest ? 'cu-main' : 'cu-rim'}" data-do="go">겨울 마을 출발</button>
+      ${on.ride ? '<button type="button" class="cu-rim" data-do="ride">타고 섬 드라이브</button>' : ''}
+      <button type="button" class="${s.guest ? 'cu-main' : 'cu-rim'}" data-do="go">타고 겨울 마을 가기</button>
       <button type="button" class="cu-text" data-do="x">닫기</button>`;
     if (at) el.querySelector(`[data-car="${at}"]`)?.focus({ preventScroll: true }); else if (first) el.querySelector('.cu-main')?.focus({ preventScroll: true });
     first = false;

@@ -155,7 +155,7 @@ export function openTutorial(tab = 0) {
   (tutLoad ||= import('./tutorial.js').then((m) => (tutMod = m)).catch((e) => { tutLoad = null; console.warn('[tutorial]', e); }))
     .then((m) => m?.showTutorialTab(tab));
 }
-$('btn-howto').addEventListener('click', () => { playUI('click'); openTutorial(0); }); // 📖 튜토리얼 (ui/tutorial.js)
+$('btn-howto').addEventListener('click', () => { playUI('click'); openTutorial(1); }); // 📖 튜토리얼 (ui/tutorial.js)
 $('btn-login-guide').addEventListener('click', () => { initAudio(); playUI('click'); openTutorial(0); }); // 로그인 화면 '처음 오셨나요? 1분 가이드' (E-07)
 const closeHowto = () => {
   $('howto').classList.add('hidden');

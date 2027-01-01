@@ -3,6 +3,7 @@
 //  휴대폰(IS_MOBILE)은 마우스 대신 손가락 말로. 서버·네트워크 없음
 //  탁구 탭 그림 = CSS 애니메이션 한 개(마우스가 위로 올라가는 중에 딸깍 → 지나간 자리가 글자 고르듯 파랗게)
 import { $, IS_MOBILE, QUIET_M } from './state.js';
+import { account } from '../account.js';
 import { openBook } from '../games/tips/plazaTips.js';
 
 const M = IS_MOBILE;
@@ -16,6 +17,7 @@ const QM_CHAT = [
 ];
 // 글 앞·사이의 그림 글자는 빼되, 뜻이 있는 것(맞음·틀림, 원 색깔, 좋아요)은 남김
 const plainM = (t) => (QUIET_M ? t.replace(/(?![↖↗❌⭕🟡🔵🟢🟣🔴👍👎👈])\p{Extended_Pictographic}\uFE0F?\s*/gu, '') : t);
+const LOGIN_N = 3; // '처음 시작' 앞의 로그인 이야기 줄 수
 const TABS = [
   { // 🌱 처음 시작 (HANDOVER E-07, 12/10) — 로그인·PIN·손님·탁구 시작·코인·뽑기·미션·칭호
     tab: '🌱 처음 시작',
@@ -183,7 +185,7 @@ inner.querySelector('.tu-body').innerHTML = `
 
 export function showTutorialTab(i = 0) {
   cur = i;
-  const t = TABS[i];
+  const t = i || !account.nick ? TABS[i] : { ...TABS[0], items: [...TABS[0].items.slice(LOGIN_N), ...TABS[0].items.slice(0, LOGIN_N)] }; // 들어온 뒤엔 로그인 이야기를 맨 뒤로
   box.querySelectorAll('.tu-tabs button').forEach((b, j) => b.classList.toggle('on', j === i));
   box.querySelector('.tu-title').textContent = plainM(t.title);
   box.querySelector('.tu-pic').innerHTML = t.pic === 'swing' ? SWING : '';
