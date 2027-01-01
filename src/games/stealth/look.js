@@ -55,19 +55,6 @@ export function makeGuardFig() {
   } };
 }
 
-/* 🏠 경비 초소 (10편): 한 사람 들어가는 작은 나무 집. 앞 = −z(창구), 지붕 눈 · 등불 · '낚시 금지' 팻말 */
-export function makePost() {
-  const g = new THREE.Group(), wood = mat('#3c5573'), dark = mat('#26364e'), trim = mat('#efe3c8'), snow = mat('#f4f7fb'), floor = mat('#6b5138'), glow = new THREE.MeshBasicMaterial({ color: '#ffdf9a' });
-  put(g, new THREE.BoxGeometry(1.9, 0.14, 1.7), floor, 0, 0.07, 0); put(g, new THREE.BoxGeometry(1.6, 0.95, 1.4), wood, 0, 0.6, 0); put(g, new THREE.BoxGeometry(1.6, 0.18, 1.4), wood, 0, 2.06, 0);
-  for (const x of [-0.74, 0.74]) for (const z of [-0.64, 0.64]) put(g, new THREE.BoxGeometry(0.13, 2.05, 0.13), trim, x, 1.12, z);
-  put(g, new THREE.BoxGeometry(1.5, 0.95, 0.05), glow, 0, 1.52, 0.62); for (const x of [-0.72, 0.72]) put(g, new THREE.BoxGeometry(0.04, 0.9, 1.2), new THREE.MeshLambertMaterial({ color: '#bfe0ee', transparent: true, opacity: 0.35 }), x, 1.52, 0); // 안쪽 불빛 · 옆 유리
-  put(g, new THREE.BoxGeometry(1.72, 0.07, 0.42), trim, 0, 1.1, -0.82); // 창구 선반
-  const roof = put(g, new THREE.ConeGeometry(1.5, 0.62, 4), dark, 0, 2.46, 0, 0, PI / 4); roof.scale.z = 0.92; const cap = put(g, new THREE.ConeGeometry(1.36, 0.5, 4), snow, 0, 2.58, 0, 0, PI / 4); cap.scale.z = 0.92; put(g, new THREE.SphereGeometry(0.1, 14, 10), mat('#e8b84a'), 0, 2.88, 0);
-  put(g, new THREE.CylinderGeometry(0.07, 0.09, 0.2, 10), glow, 0.98, 1.72, -0.74); put(g, new THREE.ConeGeometry(0.13, 0.1, 10), dark, 0.98, 1.87, -0.74); put(g, new THREE.BoxGeometry(0.3, 0.03, 0.03), dark, 0.86, 1.94, -0.72);
-  const sign = (w, h, text, size) => new THREE.MeshLambertMaterial({ map: canvasTex(w, h, (k) => { k.fillStyle = '#efe3c8'; k.fillRect(0, 0, w, h); k.strokeStyle = '#a3302c'; k.lineWidth = 8; k.strokeRect(6, 6, w - 12, h - 12); k.fillStyle = '#a3302c'; k.font = `800 ${size}px 'Pretendard Variable', Pretendard, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, w / 2, h / 2 + 3); }) });
-  put(g, new THREE.PlaneGeometry(1.1, 0.27), sign(440, 108, '낚시 금지', 62), 0, 0.64, -0.712, 0, PI); g.userData.noBake = true; return g;
-}
-
 /* 머리 위 '?'(아래부터 차오름) · '!' */
 function makeMark() {
   const c = document.createElement('canvas'); c.width = 96; c.height = 128; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;

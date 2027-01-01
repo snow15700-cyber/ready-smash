@@ -66,9 +66,8 @@ export const POSTS = { // 맡은 길
 export const COVER = { sec: 20, reach: 1.6, backT: 2.8 };
 // 🐈 고양이: 짐 냄새를 맡는 거리 m · 빠르기 m/s · 따라붙는 거리 · 첫 울음·다음 울음까지(초) · 울음이 경비에게 들리는 거리 · 가만히 있는 상자에 싫증 나는 시간 · 딴청 피우는 시간 · 놓치는 거리
 export const CAT = { smell: 9, speed: 3.3, near: 1.3, first: 2.5, again: 5.5, loud: 12, bored: 4, rest: 16, lose: 15 };
-// 🏠 경비 초소 (10편). ⚠️ 자리는 사용자가 고르기 전이라 10편을 하는 동안 내 화면에만 나옴(막지 않음) → 고르면 광장에 늘 세우기. to = 회를 내려놓는 곳
-export const POST_SPOTS = { north: { at: [24, -21.4], yaw: 0.3, to: [23.4, -23.2] }, east: { at: [37.5, 3.2], yaw: -2.9, to: [37.9, 5] }, south: { at: [19, 13.6], yaw: 3.1, to: [19, 15.5] } };
-export const POST = POST_SPOTS.north;
+// 🏠 경비 초소 (사용자 1번 고름: 빵집 옆 물가). 광장에 늘 서 있음 (piles.js). to = 10편에서 회를 내려놓는 곳
+export const POST = { at: [24, -21.4], yaw: 0.3, to: [23.4, -23.2] };
 // 📖 편 (모두 10편). stops = 차례로 갈 곳들(mid = 지나가기만 하면 저장, 잡히면 거기서 다시) · siren = 처음부터 끝까지 경계 태세 · sunja = 순자: 잡는 순간 모두 추격, 잡히면 그 순간부터 다시 · need = 이만큼 낚아야 돌아감 · lift = 벽 옆 상자도 코앞에서 이만큼(초) 보면 들춤 · cover = 상자 씌우기 횟수 · cats = 고양이 자리 · job both = 낚아서 바로 to로 · job: steal = 낚아서 횟집으로 · give = 회를 가게 문 앞까지 · eye = '?'가 차는 빠르기 배수 · grace = 이 시간(초)이 지나면 신선도가 저절로 떨어짐(0 = 안 떨어짐) · rush = 차 빠르기 배수
 export const EPISODES = [
   { name: '빈 상자', note: '물고기 한 마리를 횟집으로', job: 'steal', spots: [0, 1, 2, 3], posts: ['water'], eye: 1.3, walk: 1.1, range: 12, beat: 1, grace: 0, rush: 1 },
