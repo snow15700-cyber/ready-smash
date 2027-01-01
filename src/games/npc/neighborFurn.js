@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { canvasTex } from '../../arena-kit.js';
 import { rbox, toon } from '../home/homeBuild.js';
 import { C, cyl, ball } from '../home/furnKit.js';
+import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
 
 const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], W = 512, H = 200, NAP = 3, two = (n) => String(n).padStart(2, '0');
 // 일곱 조각 숫자 하나 (왼쪽 위 x, y · 폭 w · 높이 h)
@@ -71,5 +72,10 @@ export const NPC_FURNITURE = [
   { id: 'clockMask', name: '안대 쓴 시계', ...CLOCK, h: 0.3, note: '지금 시각을 알려 주는 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
   { id: 'clockBag', name: '서류가방 시계', ...CLOCK, h: 0.35, note: '넥타이가 삐져나온 가방 모양 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
   { id: 'clockWood', name: '나무 시계', ...CLOCK, h: 0.3, note: '큰 단추와 구름이 달린 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
+  { id: 'mirrorBall', name: '미러볼', icon: '🪩', w: 0.5, d: 0.5, h: 2.6, hang: true, npc: 'penguin', note: '천장에 매다는 미러볼 · 켜면 12초 동안 빛 점이 방을 돌아요 · 길을 막지 않아요' },
+  { id: 'penguinRack', name: '펭귄 옷걸이', icon: '🐧', w: 0.5, d: 0.5, h: 1.65, npc: 'penguin', note: '걸어 둔 펭귄 옷 · 건드리면 아무도 없는데 날개를 파닥여요' },
+  { id: 'miniSnowman', name: '안 녹는 눈사람', icon: '⛄', w: 0.5, d: 0.5, h: 0.5, on: true, npc: 'snowkid', note: '찌를 때마다 표정이 바뀌어요(다섯 가지) · 바닥이나 책상 위에' },
+  { id: 'hideBucket', name: '숨바꼭질 양동이', icon: '🪣', w: 0.5, d: 0.5, h: 0.45, on: true, npc: 'snowkid', note: '들추면 안에 숨은 눈덩이가 빼꼼 · 바닥이나 책상 위에' },
 ];
-export const NPC_BUILD = { clockMask: (g) => LATE_CLOCKS.A(g), clockBag: (g) => LATE_CLOCKS.B(g), clockWood: (g) => LATE_CLOCKS.C(g) };
+export const NPC_BUILD = { clockMask: (g) => LATE_CLOCKS.A(g), clockBag: (g) => LATE_CLOCKS.B(g), clockWood: (g) => LATE_CLOCKS.C(g),
+  mirrorBall: (g) => PENGUIN_FURN.A(g), penguinRack: (g) => PENGUIN_FURN.B(g), miniSnowman: (g) => KID_FURN.A(g), hideBucket: (g) => KID_FURN.B(g) };
