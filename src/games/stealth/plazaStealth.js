@@ -99,7 +99,7 @@ const kitShow = (k, on) => { for (const m of k.men) m.man.group.visible = m.fan.
 function prepare(i) {
   dropKit(); const want = talking(); setTimeout(() => { // 첫 컷신 그림이 뜬 다음에
     if (S || kit || !want || !talking() || !picking || chatting || !V()) return; const k = kit = { ...build(), key: String(i) }; kitShow(k, false);
-    warmUp([k.box, k.up, k.goal.group, k.pond.group, k.tails.group, k.shade.group, k.noise.mesh, k.cargo, ...k.men.flatMap((m) => [m.man.group, m.fan.mesh]), ...k.cats.map((q) => q.fig.group)], V().root, () => kit === k).catch((e) => console.warn('[쉿, 낚시 금지] 미리 준비', e));
+    warmUp([k.box, k.up, k.goal.group, k.pond.group, k.tails.group, k.shade.group, k.noise.mesh, k.cargo, ...(E().job === 'give' ? [] : [pool.sample()]), ...k.men.flatMap((m) => [m.man.group, m.fan.mesh]), ...k.cats.map((q) => q.fig.group)], V().root, () => kit === k).catch((e) => console.warn('[쉿, 낚시 금지] 미리 준비', e));
   }, 250);
 }
 function dropKit() { const k = kit; kit = null; if (!k) return; for (const m of k.men) m.man.free(); for (const q of k.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } for (const g of [k.box, k.up, k.goal.group, k.pond.group, k.noise.mesh, k.shade.group, k.cargo, ...k.men.flatMap((m) => [m.man.group, m.fan.mesh])]) { g.removeFromParent(); dispose(g); } }
@@ -275,7 +275,7 @@ function boxFrame(f, dt) {
 function frame(nowS, p) {
   const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); peek?.tick(); S?.enter?.tick(); S?.cine?.tick(); S?.leave?.tick(); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
-  hideFar(V().root.parent === world.scene ? V().root : null); if (!S.enter && !S.over && E().job !== 'give') pool.stock(S.fish.length < most() ? S.bag[S.fish.length] : '', dt);
+  hideFar(V().root.parent === world.scene ? V().root : null); if (S.at && !S.enter && !S.over && E().job !== 'give') pool.stock(S.fish.length < most() ? S.bag[S.fish.length] : '', dt, V().root, [S.at[0], PLAZA.heightAt(...S.at) + 0.05, S.at[1]]);
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS, S.here); S.pond.group.visible = !!S.spot && S.target !== S.spot && S.fish.length < most() && !S.over && !S.leave; S.pond.tick(nowS, S.atSpot); if (S.on) S.tails.tick(nowS, S.moving); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);

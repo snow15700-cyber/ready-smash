@@ -18,7 +18,7 @@ export function makeCargo(kind) {
     put(pail, new THREE.TorusGeometry(0.15, 0.008, 6, 20, PI), dark, 0, 0.11, 0, 0, PI / 2).scale.y = 1.3; // 손잡이
     const top = put(pail, new THREE.CircleGeometry(0.143, 20), water, 0, 0.07, 0, -PI / 2);
     const foam = lit('#e9eef2'), rim = lit('#4f86b8'), ice = lit('#cfeaf5'), W = 0.74, D = 0.36; put(crate, new THREE.BoxGeometry(W, 0.02, D), foam, 0, -0.1, 0); for (const q of [-1, 1]) { put(crate, new THREE.BoxGeometry(W, 0.2, 0.025), foam, 0, 0, (q * D) / 2); put(crate, new THREE.BoxGeometry(0.025, 0.2, D), foam, (q * W) / 2, 0, 0); put(crate, new THREE.BoxGeometry(W + 0.03, 0.035, 0.04), rim, 0, 0.1, (q * D) / 2); put(crate, new THREE.BoxGeometry(0.04, 0.035, D + 0.03), rim, (q * W) / 2, 0.1, 0); }
-    put(crate, new THREE.BoxGeometry(W - 0.03, 0.02, D - 0.03), ice, 0, 0.05, 0); crate.visible = false;
+    put(crate, new THREE.BoxGeometry(W - 0.03, 0.02, D - 0.03), ice, 0, 0.05, 0); // 둘 다 보이는 채로 둠: 미리 준비(warm.js)에서 그려 보게. 드는 순간 fill이 하나만 남김
     const slots = [[-0.03, 0], [0.06, 0.03]]; let held = [];
     g.userData.fill = (kinds) => {
       held.forEach(give); const big = g.userData.crate = kinds.length >= CRATE; pail.visible = !big; crate.visible = big;
