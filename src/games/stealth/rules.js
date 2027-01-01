@@ -15,7 +15,7 @@ export const GREED = {
   walk: [0.5, 0.5, 0.5, 0.4, 0.4, 0.3], run: [1, 1, 0.9, 0.8, 0.8, 0.7], box: [0.3, 0.3, 0.3, 0.3, 0.2, 0.2], eye: [1, 1, 1.1, 1.2, 1.35, 1.5], // 무거워 느려지고, 비린내에 경비가 예민해짐
   bigSec: 1.4, // 큰 놈은 감는 시간이 이만큼 배로
 };
-export const worthOf = (fish) => Math.round(fish.reduce((a, b) => a + GREED.worth[b], 0) * GREED.combo[fish.length]);
+export const worthOf = (fish) => fish.length && Math.round(fish.reduce((a, b) => a + GREED.worth[b], 0) * GREED.combo[fish.length]);
 // 🐟 신선도 0~100: 차에 치이면 · 쫓기며 움직이면 1초에 · 정한 시간이 지나면 1초에 · 별 3개·2개 기준
 export const FRESH = { car: 40, chase: 2, decay: 0.8, star3: 80, star2: 50 };
 // 🚗 차: 이 거리 안에서 다가오면 빵빵 · 넘어져 있는 시간(초) · 일어난 뒤 안 치이는 시간 · 튕겨 나가는 거리 · 부딪힌 소리가 들리는 거리(m)
@@ -88,3 +88,31 @@ export const SAY = { // 임시 대사
   ask: ['거기 누구야?', '방금 뭐였지?'], box: ['웬 상자야?', '이런 데 상자가 있었나?'], none: ['기분 탓인가', '잘못 봤나 보네'], fine: ['그냥 짐이네', '누가 두고 갔나'], lift: ['여기 있었구나!', '상자에 발이 달렸네!'],
   chase: ['거기 서!', '낚시 금지라니까!'], lost: ['어디로 갔지?', '분명히 이쪽이었는데'], give: ['놓쳤네', '다음엔 안 봐준다'], grab: ['잡았다!'], hear: ['무슨 일이야?', '저쪽이다!'], step: ['누가 뛰어?', '발소리가 났는데'], crash: ['무슨 소리야?', '찻길 쪽인데?'], splash: ['물소리가 났는데?', '누가 물장난이야?'], cover: ['앞이 안 보여!', '누가 불 껐어?'], free: ['누구 짓이야!', '이 상자, 낯이 익은데?'], friend: ['거기서 뭐 하는 거야!'], cat: ['웬 고양이지?', '고양이가 왜 울어?'], sunja: ['순자야!!', '우리 순자를!', '순자를 놔줘!'], meow: ['야옹', '미야아옹', '냐앙'],
 };
+
+/* ───── 💰 보상과 자유 배송 (서버 supabase/191과 같은 숫자 — 바꾸면 둘 다) ───── */
+export const STORY_COINS = [100, 150, 200, 250, 300, 300, 350, 400, 450, 500]; // 편마다 처음 깰 때 한 번 (모두 3000)
+export const PAY = [0.6, 0.8, 1]; // 신선도 별 1·2·3개일 때 받는 몫
+export const FISH = { // 🐟 여기서만 나오는 10종 (모양·도감은 6-2단계). big = 큰 그림자
+  st_box: { name: '상자복' }, st_mask: { name: '복면 멸치' }, st_hush: { name: '쉿 망둥어' }, st_gold: { name: '뻐끔 금붕어' }, st_guppy: { name: '꼬리 구피' },
+  st_eel: { name: '그림자 장어', big: 1 }, st_cat: { name: '수염 메기', big: 1 }, st_betta: { name: '새침 베타', big: 1 }, st_koi: { name: '비단잉어 영감', big: 1 }, st_sunja: { name: '순자', big: 2 },
+};
+const SMALL = Object.keys(FISH).filter((k) => !FISH[k].big), BIG = Object.keys(FISH).filter((k) => FISH[k].big === 1), one = (L) => L[(Math.random() * L.length) | 0];
+export const rollRun = (sunja) => (sunja ? ['st_sunja'] : GREED.big.map((p) => one(Math.random() < p ? BIG : SMALL))); // 손님·서버 없을 때
+// 주문: tier 1 쉬움 · 2 보통 · 3 어려움 · pay 코인(낚는 주문은 + 물고기 값) · ep = 어느 편의 경비·시간을 쓰나(0부터), 나머지는 덮어씀
+const order = (ep, tier, pay, name, note, o = {}) => ({ ...EPISODES[ep], name, note, tier, pay, free: true, ...o });
+export const ORDERS = {
+  bread: order(1, 1, 50, '빵집 새벽 간식', '회 한 접시를 빵집으로', { posts: ['gate', 'north'], cover: 1 }),
+  closet: order(1, 1, 50, '옷장 야근 도시락', '회 한 접시를 옷장으로', { place: '옷장', to: [-4.3, -16.1], posts: ['gate', 'north'], cover: 1 }),
+  catch1: order(0, 1, 40, '오늘의 생선', '한 마리 이상을 횟집으로', { cover: 1 }),
+  estate: order(2, 2, 80, '부동산 계약 파티', '찻길을 건너 부동산으로', { cover: 1 }),
+  hall: order(4, 2, 80, '명예의 전당 회식', '고양이를 따돌리고 명예의 전당으로'),
+  catch2: order(3, 2, 60, '단체 손님', '두 마리 이상을 횟집으로'),
+  museum: order(5, 3, 100, '역사관 급한 손님', '낚아서 바로 역사관으로'),
+  gacha: order(6, 3, 110, '뽑기방 당첨 축하', '먼 길을 지나 뽑기방으로'),
+  double: order(7, 3, 140, '비상 경계 두 집', '옷장과 빵집에 연달아'),
+  post: order(9, 3, 130, '초소 아저씨 야식', '경비 초소로 한 접시'),
+};
+export const DAY_MAX = 500; // 자유 배송으로 하루에 버는 코인 상한
+export const TIERS = ['', '쉬움', '보통', '어려움'];
+export const dealOrders = (old = [], used = '') => [1, 2, 3].map((t, i) => (old[i] && old[i] !== used ? old[i] : one(Object.keys(ORDERS).filter((k) => ORDERS[k].tier === t && k !== used))));
+export const payOf = (o, fish, star) => Math.round((o.pay + worthOf(fish)) * PAY[star - 1]);

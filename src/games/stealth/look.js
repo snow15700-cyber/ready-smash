@@ -15,8 +15,9 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 
 /* 종이 상자: 앞(−z)에 내다보는 손잡이 구멍. 원점 = 바닥 가운데 */
 export const BOX = { w: 0.94, h: 0.84, d: 0.82 };
-let boxMats = null;
-export function makeBox() {
+let boxMats = null, goldMats = null;
+/* 상자. gold = 별 30개를 모으면 쓰는 금색 */
+export function makeBox(gold = false) {
   boxMats ||= (() => {
     const face = (kind) => new THREE.MeshLambertMaterial({ map: canvasTex(256, 232, (g, w, h) => {
       g.fillStyle = '#c0905c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? '#a9794820' : '#d9ad7a26'; g.fillRect((i * 97) % w, (i * 53) % h, 18 + (i % 30), 1.5); } // 종이 결
@@ -30,7 +31,8 @@ export function makeBox() {
     }) });
     const s = face('side'), t = face('top'), f = face('front'); return [s, s, t, t, f, f];
   })();
-  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(BOX.w, BOX.h, BOX.d), boxMats); body.position.y = BOX.h / 2 + 0.01; g.add(body); g.userData.body = body;
+  if (gold) goldMats ||= boxMats.map((m) => Object.assign(m.clone(), { color: new THREE.Color('#ffd860'), emissive: new THREE.Color(1.15, 0.72, 0.08), emissiveMap: m.map }));
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(BOX.w, BOX.h, BOX.d), gold ? goldMats : boxMats); body.position.y = BOX.h / 2 + 0.01; g.add(body); g.userData.body = body;
   return g;
 }
 

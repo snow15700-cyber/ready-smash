@@ -19,15 +19,18 @@ import { createCat, makeCatFig } from './cat.js';
 import { makeCargo, makeShade, makeTackle, waterYaw } from './cargo.js';
 import { createGuard } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
-import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FRESH, GREED, GUARD, ME, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, worthOf } from './rules.js';
+import { ALERT, BOXED, CAR, CAT, COVER, DAY_MAX, EPISODES, FISH, FRESH, GREED, GUARD, ME, ORDERS, PAY, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, STORY_COINS, TIERS, payOf, rollRun, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
 import { sfx } from './sound.js';
-import { MANY, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
+import { shareBox } from './boxes.js';
+import { begin, freeOpen, open, prog, sync, won } from './progress.js';
+import { ACH } from '../../achievements.js';
+import { FREE, MANY, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
 // 🧪 테스트할 때만: 테스트 링크 · 내 PC(localhost) · ?stealth=1 (끄기 ?stealth=0)
 const Q = new URLSearchParams(location.search).get('stealth');
-const OPEN = ISLE && !IS_MOBILE && Q !== '0' && (Q === '1' || IS_TEST || ['localhost', '127.0.0.1'].includes(location.hostname));
+const OPEN = ISLE && !IS_MOBILE && Q !== '0' && (Q === '1' || Q === 'all' && IS_TEST || IS_TEST || ['localhost', '127.0.0.1'].includes(location.hostname));
 const HOME = MARKET.door, EYE = { up: 1.45, box: 0.62 }, LOOKY = { up: 1.1, box: 0.72 };
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { abs, hypot, atan2, sin, cos } = Math;
 
@@ -36,19 +39,18 @@ const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v =
 const quiet = () => !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro, .isle-ride') && !document.querySelector('.howto-pop:not(.hidden)');
 const free = () => !S && !picking && plazaApi.canWalk?.() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && quiet() && !addons().some((a) => a.id !== 'stealth' && (a.takesOver?.() || a.seated?.()));
 
-/* 깬 편 (이 브라우저에만, 서버 저장은 6단계): { 편 번호: 별 } */
-const KEY = 'smash-stealth'; let stars = {}; try { stars = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { stars = {}; }
+let free1 = null, page = ''; // free1 = 지금 하는 자유 배송 주문 이름(이야기면 null) · page = 열린 창
 const BEST = 'smash-stealth-best'; let best = {}; try { best = JSON.parse(localStorage.getItem(BEST) || '{}') || {}; } catch { best = {}; } // 편마다 가장 비싸게 가져간 값어치
 const save = (k, v2) => { try { localStorage.setItem(k, JSON.stringify(v2)); } catch { /* 저장 못 해도 계속 */ } };
-const E = () => EPISODES[ep], head = () => `작전 ${ep + 1} · ${E().name}`, rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), stopNow = () => E().stops?.[S?.leg || 0] || E(), most = () => (E().sunja ? 1 : GREED.max), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.fish.length > 0);
+const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`, pick1 = (i) => { free1 = ORDERS[i] ? i : null; if (!free1) ep = i; }, head = () => (free1 ? `자유 배송 · ${E().name}` : `작전 ${ep + 1} · ${E().name}`), rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), stopNow = () => E().stops?.[S?.leg || 0] || E(), most = () => (E().sunja ? 1 : GREED.max), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.fish.length > 0);
 
 /* ───── 시작 · 끝 ───── */
-function choose() { if (!free()) return; initAudio(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); win('list'); } // 편 고르기
-function brief(i) { ep = i; win(''); document.body.classList.add('stealth-on'); talk(ui, head(), STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
+function choose(kind) { if (!free()) return; initAudio(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); prog(); const k = kind === 'orders' && freeOpen() ? 'orders' : 'list'; win(k); sync().then(() => { if (picking && page === k && !talking()) win(k); }); } // 편·주문 고르기
+function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
 function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); }
-function start(i = ep) {
-  unpick(); if (!free()) return; initAudio(); makeUi(); ep = i; const L = E();
-  const root = V().root, box = makeBox(), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
+function start(i = free1 || ep) {
+  unpick(); if (!free()) return; initAudio(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
+  const root = V().root, box = makeBox(gold), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
     m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
   });
@@ -56,11 +58,13 @@ function start(i = ep) {
   const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
   const cargo = makeCargo(L.job === 'give' ? 'dish' : L.sunja ? 'sunja' : 'fish');
   let host = null; if (L.host) { const man = makeGuardFig(), [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
-  S = { c, f: f0, mv: makeMover(c), up: makeBox(), cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
-  root.add(goal.group, noise.mesh, shade.group); document.body.classList.add('stealth-on'); ui.hidden = false; again();
+  S = { c, f: f0, mv: makeMover(c), up: makeBox(gold), gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
+  root.add(goal.group, noise.mesh, shade.group); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket();
 }
+/* 서버에 시작을 알리고, 차례로 걸릴 물고기를 받음 (못 받으면 이 브라우저에서 정한 것) */
+function ticket() { const s = S; if (s) s.ticket = begin(job()).then((run) => { if (run?.length && !s.fish.length) s.bag = run; }); }
 function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.save: 9편 순자를 잡은 순간 · 10편 짐더미)이 있으면 거기서
-  if (S.over === 'win') S.save = null; const back = S.save, root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); S.laid = false; S.cargo.removeFromParent(); S.cargo.rotation.set(0, 0, 0); S.up.removeFromParent(); Object.assign(S, { throwT: -9, catchT: -9, endT: -9, tip: null }); moving = true; plazaApi.jump(back?.at || START); moving = false; if (!S) return;
+  if (S.over === 'win') { S.save = null; S.bag = rollRun(E().sunja); ticket(); } const back = S.save, root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); S.laid = false; S.cargo.removeFromParent(); S.cargo.rotation.set(0, 0, 0); S.up.removeFromParent(); Object.assign(S, { throwT: -9, catchT: -9, endT: -9, tip: null }); moving = true; plazaApi.jump(back?.at || START); moving = false; if (!S) return;
   Object.assign(S, { paused: false, over: '', step: 0, time: 0, seen: 0, leg: 0, target: E().job === 'give' ? (E().stops?.[0] || E()).to : SPOTS[E().spots[(Math.random() * E().spots.length) | 0]], at: null, stillT: 9, left: E().cover || 0, noBox: 0, mark: null, fresh: 100, reel: 0, safeT: 0, hornT: 0, hits: 0, here: false, atSpot: false, fish: [], big: E().sunja ? 2 : 0 }); S.spot = E().job !== 'give' ? S.target : null; if (S.spot) S.spotYaw = waterYaw(S.spot); S.goal.at(S.target); if (S.goal.group.parent !== root) root.add(S.goal.group);
   const f = fig(); if (f) f.yaw = START_YAW; V().setLock(null); V().setLock({ dist: 3.5, pitch: 0.24, minPitch: 0.02, maxPitch: 0.62, side: 0.42, eyeY: EYE.up, lookY: LOOKY.up, obs: camBlocks() }); V().cam.yaw = START_YAW;
   if (back) { Object.assign(S, { leg: back.leg, step: back.step, fish: [...back.fish], fresh: Math.max(60, back.fresh), time: back.time, hits: 0, target: back.target }); S.goal.at(S.target); }
@@ -103,7 +107,7 @@ function reelFrame(nowS, dt, me) {
 }
 
 function caught1(t, me) { // 한 마리 낚음 → 떠날지, 한 마리 더 낚을지
-  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const n = S.fish.length, r = GREED.splash[n]; S.big = n < most() && Math.random() < GREED.big[n] ? 1 : 0; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
+  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const n = S.fish.length, r = GREED.splash[n]; S.big = n < most() ? FISH[S.bag[n]]?.big || 0 : 0; if (!E().sunja) S.tip = [`이번에 낚은 것: ${FISH[S.bag[n - 1]].name}`, S.time + 3]; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
   if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'goal'); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요!', S.time + 4]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } help(6); draw(true);
 }
 
@@ -138,8 +142,8 @@ function bodyFrame(f, nowS, dt) {
 }
 
 function finish(kind) {
-  S.over = kind; S.endT = performance.now(); hold = false; S.up.removeFromParent(); focus(false); S.stars = kind === 'win' ? rate(S.fresh) : 0; if (kind === 'win') { layDown(); if (S.stars > (stars[ep + 1] || 0)) { stars[ep + 1] = S.stars; save(KEY, stars); } S.worth = worthOf(S.fish); S.record = S.worth > (best[ep + 1] || 0); if (S.record) { best[ep + 1] = S.worth; save(BEST, best); } }
-  sfx(kind === 'win' ? 'win' : 'caught'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { if (S?.over !== kind) return; if (kind === 'win') talk(ui, head(), [...(S.fish.length > 2 ? MANY : []), ...STORY[ep][1]], () => win('win')); else win(kind); }, 750);
+  S.over = kind; S.endT = performance.now(); hold = false; S.up.removeFromParent(); focus(false); S.stars = kind === 'win' ? rate(S.fresh) : 0; if (kind === 'win') { layDown(); const s = S; S.got = null; won(job(), S.bag, S.fish.length, S.stars, S.ticket).then((r) => { s.got = r; if (S === s && page === 'win') reward(); }); S.worth = worthOf(S.fish); S.record = !free1 && S.worth > (best[ep + 1] || 0); if (S.record) { best[ep + 1] = S.worth; save(BEST, best); } }
+  sfx(kind === 'win' ? 'win' : 'caught'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { if (S?.over !== kind) return; if (kind === 'win' && !free1) talk(ui, head(), [...(S.fish.length > 2 ? MANY : []), ...STORY[ep][1]], () => win('win')); else win(kind); }, 750);
 }
 
 /* 마우스: 잡아 두고 움직임만 읽음. 풀리면(Esc·다른 창) 멈춤 */
@@ -151,7 +155,7 @@ function wear(on, now = false) {
   const f = fig(), c = f?.c.group; if (!S || (on && S.noBox > 0)) return;
   if (on && c) { S.boxYaw = f.yaw; S.drop = now ? 1 : 0; S.box.visible = true; c.add(S.box); if (!S.hid.length) for (const q of c.children) if (q !== S.box && q !== f.blob && q !== f.bub) { S.hid.push([q, q.visible]); q.visible = false; } sfx('box'); }
   if (!on) { S.box.removeFromParent(); for (const [q, was2] of S.hid) q.visible = was2; S.hid = []; if (S.on && !now) sfx('off'); }
-  S.on = on; const L = V()?.lock; if (L) { L.eyeY = on ? EYE.box : EYE.up; L.lookY = on ? LOOKY.box : LOOKY.up; } document.body.classList.toggle('stealth-box', on); draw(true);
+  S.on = on; shareBox(on ? (S.gold ? 2 : 1) : null); const L = V()?.lock; if (L) { L.eyeY = on ? EYE.box : EYE.up; L.lookY = on ? LOOKY.box : LOOKY.up; } document.body.classList.toggle('stealth-box', on); draw(true);
 }
 function boxFrame(f, dt) {
   if (!S.on) return; if (S.box.parent !== f.c.group) wear(true, true); for (const [q] of S.hid) q.visible = false; // 옷·이름표가 다시 켜져도 숨김
@@ -192,19 +196,31 @@ function makeUi() {
   ui.innerHTML = `<div class="st-slit"></div><div class="st-edge"></div><div class="st-dir"><i></i></div>
     <div class="st-top"><i class="st-arrow"></i><span></span><b></b></div><div class="st-fresh"><em class="st-haul"></em><span>신선도</span><b></b></div><div class="st-greed"><span></span><b></b></div><div class="st-bar"><i></i></div><div class="st-alert"><span>경계 중</span><b></b></div><p class="st-note"></p>
     <div class="st-keys"><span class="st-do"><kbd>E</kbd><em class="st-act"></em></span><span class="st-run"><kbd>Shift</kbd>뛰기</span><span><kbd>Space</kbd><em class="st-wear"></em></span><span><kbd>휠</kbd><em class="st-pov"></em></span><span><kbd>Esc</kbd>멈춤</span></div>
-    <div class="st-win" hidden><img class="st-guard" alt="" hidden><div class="st-box"><h2></h2><div class="st-stars" hidden></div><p></p><p class="st-more" hidden></p><div class="st-lv">${EPISODES.map((L, i) => `<button type="button" data-lv="${i}"><i>${i + 1}</i><b>${L.name}</b><small>${L.note}</small><u></u></button>`).join('')}</div><div class="st-acts"><button type="button" class="st-main"></button><button type="button" class="st-rim">그만하기</button></div></div></div>`;
+    <div class="st-win" hidden><img class="st-guard" alt="" hidden><div class="st-box"><h2></h2><div class="st-stars" hidden></div><p></p><p class="st-more" hidden></p><div class="st-lv">${EPISODES.map((L, i) => `<button type="button" data-lv="${i}"><i>${i + 1}</i><b>${L.name}</b><small>${L.note}</small><u></u></button>`).join('')}</div><div class="st-lv st-od" hidden></div><div class="st-acts"><button type="button" class="st-main"></button><button type="button" class="st-rim">그만하기</button></div></div></div>`;
   document.body.append(ui);
-  $('.st-main').onclick = () => { if (!S) return; if (S.over === 'win' && EPISODES[ep + 1]) { const n = ep + 1; stop(); choose(); if (picking) brief(n); } else if (S.over) again(); else pause(false); }; $('.st-rim').onclick = () => { if (picking) unpick(); else if (S?.over) { stop(); choose(); } else stop(); };
+  $('.st-main').onclick = async () => {
+    if (picking) { win(page === 'list' ? 'orders' : 'list'); return; } if (!S) return; if (S.over !== 'win') { if (S.over) again(); else pause(false); return; }
+    const s = S, n = ep + 1, kind = free1 || n >= EPISODES.length ? 'orders' : ''; for (let i = 0; i < 40 && !s.got; i++) await new Promise((f) => setTimeout(f, 100)); if (S !== s || s.over !== 'win') return; stop(); choose(kind); if (picking && !kind) brief(n); // 저장이 끝난 뒤 다음으로 (4초까지만 기다림)
+  };
+  $('.st-od').onclick = (e) => { const b = e.target.closest('[data-od]'); if (b) brief(b.dataset.od); }; $('.st-rim').onclick = () => { if (picking) unpick(); else if (S?.over) { stop(); choose(free1 ? 'orders' : ''); } else stop(); };
   for (const b of ui.querySelectorAll('[data-lv]')) b.onclick = () => brief(+b.dataset.lv);
 }
 const mmss = (s) => `${(s / 60) | 0}분 ${String((s % 60) | 0).padStart(2, '0')}초`;
 function win(kind) {
-  if (!ui) return; const w = $('.st-win'); w.hidden = !kind; if (!kind) return;
-  const [h, p, b, r = '그만하기'] = { list: ['쉿, 낚시 금지', '어떤 작전을 맡을까요?', '', '닫기'], pause: ['멈췄어요', '경비 아저씨도 기다리고 있어요.', '이어서 하기'], caught: ['잡혔어요', S?.how === 'lift' ? E().lift ? '이제는 벽 옆 상자도 코앞에서 오래 보면 들춰 봐요. 경비가 다가오기 전에 자리를 옮기세요.' : '트인 곳에 놓인 상자는 들춰 봐요. 벽이나 나무 옆에 숨어 보세요.' : E().job === 'give' ? S?.save ? '아깝네요! 짐더미에서부터 다시 할 수 있어요.' : '회는 경비 아저씨의 저녁이 됐어요.' : S?.step && E().sunja ? '순자는 물로 돌아갔어요. 순자를 안은 순간부터 다시 할 수 있어요.' : S?.step ? (S.fish.length > 1 ? `물고기 ${S.fish.length}마리가 모두 물로 돌아갔어요. 값어치 ${worthOf(S.fish)}이 사라졌네요.` : '물고기는 물로 돌아갔어요.') : '물고기를 만나기도 전에 들켰어요.', '다시 하기', '작전 고르기'],
-    rot: ['회가 미지근해졌어요', S?.hits ? '차에 치이면 신선도가 크게 떨어져요. 찻길은 양쪽을 보고 건너세요.' : '조금 더 서둘러 보세요.', '다시 하기', '작전 고르기'], win: ['작전 성공', !S ? '' : S.seen ? `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 ${S.seen}번 쫓겼어요.` : `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 한 번도 안 들켰어요.`, EPISODES[ep + 1] ? '다음 작전' : '다시 하기', '작전 고르기'] }[kind];
-  if (kind === 'win' && S?.fish.length) $('.st-more').textContent = `${S.fish.length}마리, 값어치 ${S.worth}${S.record ? '. 새 기록이에요!' : `. 최고 기록은 ${best[ep + 1]}`}`; $('.st-more').hidden = kind !== 'win' || !S?.fish.length; const gp = $('.st-guard'), gs = kind === 'caught' ? guardPic(S?.how) : ''; gp.hidden = !gs; if (gs) gp.src = gs;
-  const st = $('.st-stars'); st.hidden = kind !== 'win'; st.innerHTML = [1, 2, 3].map((n) => `<i class="${n <= (S?.stars || 0) ? 'on' : ''}"></i>`).join(''); for (const q of ui.querySelectorAll('[data-lv]')) q.querySelector('u').innerHTML = '<i></i>'.repeat(stars[+q.dataset.lv + 1] || 0);
-  $('.st-win h2').textContent = h; $('.st-win p').textContent = p; $('.st-main').textContent = b; $('.st-main').hidden = !b; $('.st-lv').hidden = !!b; $('.st-rim').textContent = r; (b ? $('.st-main') : $(`[data-lv="${ep}"]`)).focus({ preventScroll: true });
+  if (!ui) return; page = kind; const w = $('.st-win'); w.hidden = !kind; if (!kind) return;
+  const [h, p, b, r = '그만하기'] = { list: ['쉿, 낚시 금지', prog().stars.length ? '어떤 작전을 맡을까요?' : '작전을 끝내면 다음 작전이 열려요.', freeOpen() ? '자유 배송' : '', '닫기'], orders: ['자유 배송', '주문 하나를 고르세요. 신선할수록 많이 받고, 끝내면 새 주문이 들어와요.', '이야기 작전', '닫기'], pause: ['멈췄어요', '경비 아저씨도 기다리고 있어요.', '이어서 하기'], caught: ['잡혔어요', S?.how === 'lift' ? E().lift ? '이제는 벽 옆 상자도 코앞에서 오래 보면 들춰 봐요. 경비가 다가오기 전에 자리를 옮기세요.' : '트인 곳에 놓인 상자는 들춰 봐요. 벽이나 나무 옆에 숨어 보세요.' : E().job === 'give' ? S?.save ? '아깝네요! 짐더미에서부터 다시 할 수 있어요.' : '회는 경비 아저씨의 저녁이 됐어요.' : S?.step && E().sunja ? '순자는 물로 돌아갔어요. 순자를 안은 순간부터 다시 할 수 있어요.' : S?.step ? (S.fish.length > 1 ? `물고기 ${S.fish.length}마리가 모두 물로 돌아갔어요. 값어치 ${worthOf(S.fish)}이 사라졌네요.` : '물고기는 물로 돌아갔어요.') : '물고기를 만나기도 전에 들켰어요.', '다시 하기', '작전 고르기'],
+    rot: ['회가 미지근해졌어요', S?.hits ? '차에 치이면 신선도가 크게 떨어져요. 찻길은 양쪽을 보고 건너세요.' : '조금 더 서둘러 보세요.', '다시 하기', '작전 고르기'], win: ['작전 성공', !S ? '' : S.seen ? `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 ${S.seen}번 쫓겼어요.` : `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 한 번도 안 들켰어요.`, free1 ? '주문판 보기' : EPISODES[ep + 1] ? '다음 작전' : '자유 배송', free1 ? '주문판 보기' : '작전 고르기'] }[kind];
+  $('.st-more').hidden = kind !== 'win'; if (kind === 'win') reward(); const gp = $('.st-guard'), gs = kind === 'caught' ? guardPic(S?.how) : ''; gp.hidden = !gs; if (gs) gp.src = gs;
+  const st = $('.st-stars'); st.hidden = kind !== 'win'; st.innerHTML = [1, 2, 3].map((n) => `<i class="${n <= (S?.stars || 0) ? 'on' : ''}"></i>`).join(''); for (const q of ui.querySelectorAll('[data-lv]')) q.querySelector('u').innerHTML = '<i></i>'.repeat(prog().stars[+q.dataset.lv] || 0);
+  for (const q of ui.querySelectorAll('[data-lv]')) { const i = +q.dataset.lv, no = !open(i); q.disabled = no; q.querySelector('small').textContent = no ? '아직 잠겨 있어요' : prog().stars[i] ? EPISODES[i].note : `${EPISODES[i].note}, ${STORY_COINS[i]}코인`; }
+  if (kind === 'orders') $('.st-od').innerHTML = prog().orders.map((k) => { const o = ORDERS[k]; return `<button type="button" data-od="${k}"><i>${TIERS[o.tier]}</i><b>${o.name}</b><small>${o.note}</small><u>${o.pay}코인${o.job === 'give' ? '' : ' +'}</u></button>`; }).join('');
+  $('.st-win h2').textContent = h; $('.st-win p').textContent = p; $('.st-main').textContent = b; $('.st-main').hidden = !b; $('.st-lv').hidden = kind !== 'list'; $('.st-od').hidden = kind !== 'orders'; $('.st-rim').hidden = kind === 'win' && !!free1; $('.st-rim').textContent = r; (kind === 'orders' ? $('[data-od]') : kind === 'list' ? $(`[data-lv="${open(ep) ? ep : 0}"]`) : $('.st-main')).focus({ preventScroll: true });
+}
+/* 결과 창의 보상 줄 */
+function reward() {
+  const g = S?.got, n = S.fish.length, a = []; if (n && !free1) a.push(`${n}마리, 값어치 ${S.worth}${S.record ? '. 새 기록이에요!' : `. 최고 기록은 ${best[ep + 1]}`}`); if (n && free1) a.push(S.bag.slice(0, n).map((k) => FISH[k].name).join(', '));
+  if (!g) a.push('보상을 계산하고 있어요'); else if (g.coins) a.push(`${g.coins}코인을 받았어요${free1 && S.stars < 3 ? ` (신선도 별 ${S.stars}개라 ${Math.round(PAY[S.stars - 1] * 100)}%)` : ''}`); if (g?.cap) a.push(`자유 배송 코인은 하루 ${DAY_MAX}까지예요. 내일 또 받을 수 있어요`); if (g?.guest) a.push(free1 ? `로그인하면 ${payOf(E(), S.fish, S.stars)}코인을 받을 수 있어요` : '로그인하면 기록이 남고 코인을 받아요'); else if (g?.fail) a.push('서버에 저장하지 못했어요. 이 기기에만 남겨 둘게요'); else if (g?.locked) a.push('아직 안 열린 작전이라 보상은 없어요');
+  if (g?.title) a.push(`새 칭호: ${ACH[g.title].title}`); if (g?.item) a.push('활어 상자 모자를 받았어요. 꾸미기에서 쓸 수 있어요'); $('.st-more').innerHTML = a.map((t) => `<span>${t}</span>`).join('');
 }
 let helpEnd = 0; function help(sec) { helpEnd = performance.now() + sec * 1000; }
 let keyTxt = '';
@@ -239,7 +255,7 @@ if (OPEN) {
   const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   addEventListener('keydown', (e) => { // 하는 동안은 걷기 말고 다른 광장 글쇠(채팅·지도·눈싸움…)를 막음
     if (talking()) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') next(); else if (e.code === 'Escape') skip(); return; }
-    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const n = +(/^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1] ?? -1) || 10; if (EPISODES[n - 1]) brief(n - 1); else if (e.code === 'Escape') unpick(); return; }
+    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const n = +(/^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1] ?? -1) || 10, k = page === 'orders' ? prog().orders[n - 1] : EPISODES[n - 1] && n - 1; if (k != null) brief(k); else if (e.code === 'Escape') unpick(); return; }
     if (S && e.key === 'Shift') shift = true;
     if (!S) { if (e.code === 'KeyE' && near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && free()) { e.preventDefault(); e.stopImmediatePropagation(); choose(); } return; }
     if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; const stopped = S.paused || S.over; if (WALK.has(e.code) && !stopped) return; e.stopImmediatePropagation();

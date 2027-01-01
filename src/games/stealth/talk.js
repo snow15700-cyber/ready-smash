@@ -33,6 +33,9 @@ export const STORY = [
 ];
 export const MANY = [['sweat', '한 마리라고 했을 텐데. 이게 다 몇 마리인가.'], ['laugh', '잘했다. 정말 잘했다.']]; // 세 마리 넘게 가져왔을 때
 
+// 자유 배송을 맡길 때 한마디 (이야기를 끝낸 뒤라 짧게)
+export const FREE = { give: [['calm', '주문이다. 식기 전에 부탁하네.'], ['glint', '손님은 배고프고, 경비는 부지런하다. 늘 하던 대로.'], ['proud', '자네라면 눈 감고도 가겠지. 눈은 뜨고 가게.'], ['miss', '초소 쪽을 지나거든, 손은 흔들지 말게. 들킨다.']], steal: [['calm', '수조가 비었다. 무슨 뜻인지 알겠지.'], ['glint', '욕심은 자네 몫, 계산은 내 몫이다.'], ['sweat', '순자는 건드리지 말게. 다른 녀석으로.']] };
+
 let shot = ''; // 사장님 상반신 (한 번만 찍음)
 function portrait() {
   if (shot) return shot; try { const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); c.hands.setShown(false); c.group.rotation.y = Math.PI - 0.3; shot = snap(c.group, 640, 1.02, 0.86); c.group.removeFromParent(); } catch (e) { console.warn('[쉿, 낚시 금지] 사장님 그림', e); }

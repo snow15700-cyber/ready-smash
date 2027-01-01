@@ -1,6 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN } from './account.js';
+import * as SR from './games/stealth/rules.js';
 import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS, inPool, isHigh } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
@@ -1839,6 +1840,27 @@ function localServerCore(fn, a) {
       }
       if (c) p.coins = (p.coins || 0) + c;
       out = bad ? { status: bad } : { status: 'ok', stage: K.stage, lessons: K.lessons, got: { coins: c, title }, player: pj(p) };
+    }
+  } else if (fn === 'pingpong_stealth') { // 191 📦 쉿, 낚시 금지 — SQL과 같은 규칙
+    const p = me(), act = a.p_act, key = String(a.p_key || ''), n = a.p_n, star = a.p_star, ep = /^s([1-9]|10)$/.test(key) ? +key.slice(1) : 0;
+    if (!p) out = { status: 'no_session' };
+    else if (!['me', 'start', 'win'].includes(act)) out = { status: 'bad' };
+    else {
+      const K = (p.stealth ||= { stars: [], orders: [], fish: {}, jobs: 0, best: 0, cur: null, run: [], at: 0 }), o = !ep && Object.hasOwn(SR.ORDERS, key) ? SR.ORDERS[key] : null, need = (ep ? SR.EPISODES[ep - 1] : o)?.job === 'give' ? 0 : (ep ? SR.EPISODES[ep - 1] : o)?.need || 1;
+      let c = 0, title = null, item = null, cap = false, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
+      if (act !== 'me') {
+        if (!ep && !o) bad = 'bad'; else if (ep ? ep > K.stars.length + 1 : K.stars.length < 10 || !K.orders.includes(key)) bad = 'locked';
+        else if (act === 'start') Object.assign(K, { cur: key, at: now, run: need ? SR.rollRun(ep === 9) : [] });
+        else if (!(star >= 1 && star <= 3) || !(n >= need && n <= K.run.length)) bad = 'bad'; else if (K.cur !== key || !K.at) bad = 'not_started'; else if (now < K.at + (8 + 5 * n) * 1000) bad = 'fast';
+        else {
+          const got = K.run.slice(0, n); for (const k of got) K.fish[k] = (K.fish[k] || 0) + 1;
+          if (ep && ep === K.stars.length + 1) { c = SR.STORY_COINS[ep - 1]; K.stars.push(star); if (ep === 5 || ep === 10) (p.ach ||= {})[title = 'stealth' + ep] ||= new Date(now).toISOString(); if (ep === 10) { item = 'head_stealth_box'; p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); K.orders = SR.dealOrders(); } }
+          else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10); if (K.day !== day) { K.day = day; K.dayCoins = 0; } cap = c > SR.DAY_MAX - K.dayCoins; c = Math.min(c, SR.DAY_MAX - K.dayCoins); K.dayCoins += c; }
+          K.cur = null; K.run = []; K.at = 0;
+        }
+      }
+      if (c) p.coins = (p.coins || 0) + c;
+      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, got: { coins: c, title, item, cap }, player: pj(p) };
     }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
