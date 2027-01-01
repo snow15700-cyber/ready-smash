@@ -84,6 +84,8 @@ export function sfx(kind, big = false) {
   else if (kind === 'off') { if (play(B, 'off', { rate: vary })) return; thud(B, t, 1500, 0.28); note(B, 190, t, 0.09, { type: 'sine', vol: 0.1, to: 280 }); }
   else if (kind === 'ask') { note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }
   else if (kind === 'chase') { if (t - lastCry < 0.8 || ((lastCry = t), play(B, 'alert'))) return; for (const [f, v] of [[784, 0.1], [831, 0.08], [1175, 0.06]]) note(B, f, t, 0.62, { type: 'sawtooth', vol: v * 0.7 }); thud(B, t, 2600, 0.3); } // 여러 명이 한꺼번에 알아채도 한 번만
+  else if (kind === 'toss') { note(B, 300, t, 0.3, { type: 'sine', vol: 0.12, to: 760 }); thud(B, t, 1400, 0.16); }
+  else if (kind === 'sting') { thud(B, t, 900, 0.5); note(B, 980, t, 0.3, { type: 'sawtooth', vol: 0.05, to: 420 }); }
   else if (kind === 'lost') { note(B, 494, t, 0.16, { vol: 0.09 }); note(B, 392, t + 0.15, 0.3, { vol: 0.09 }); }
   else if (kind === 'goal') { [659, 880].forEach((f, i) => note(B, f, t + i * 0.09, 0.26, { vol: 0.11 })); }
   else if (kind === 'win') { const q = play(B, 'win'); if (q) { jingle = { g: q.g, end: t + 5.2 }; return; } [523, 659, 784, 1047].forEach((f, i) => note(B, f, t + i * 0.1, 0.34, { vol: 0.12 })); } // 0.75초에 '짠' = 사장님 이야기가 뜨는 순간
