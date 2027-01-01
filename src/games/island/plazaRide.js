@@ -210,6 +210,7 @@ if (ISLE) {
     noEmote: (p) => (p ? !!p.dv : inCar() ? '차에서 내린 뒤에 할 수 있어요' : null),
     takesOver: inCar, noWalk: inCar, yieldTo: leaveCar, frame, hidden: () => { offPin(); leaveCar(); },
     at: () => (inCar() ? spot() : null), mine: () => { const b = drv?.on && drv.block; return b ? { x: b.x, z: b.z, half: b.half, v: b.v, yaw: drv.debug.D.yaw } : null; }, // 차에 탄 내 자리 · 내가 모는 차 (🦺 guards)
+    parked: () => { const b = !drv?.on && drv?.parked && drv.block; return b ? { x: b.x, z: b.z, half: b.half, nose: b.nose, yaw: drv.parked.yaw, body: drv.body } : null; }, // 길가에 세워 둔 내 차
     go, stow, canBack: () => ISLE && !!traffic(), setComing, comeBack, prep: () => load().catch(() => {}), // 전시대 창(plazaCarup.js)이 부름
   });
 }

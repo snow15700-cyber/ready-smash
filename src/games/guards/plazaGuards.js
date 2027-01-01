@@ -50,6 +50,6 @@ function frame(now, pos) {
     if (!(sent && c === parker)) walk(c, dt, p); c.man.pose(c, t, dt);
   }
 }
-if (OPEN) registerAddon({ id: 'guards', order: 83, frame, hidden: () => care.cancel(), yieldTo: () => care.cancel(), hit: (kind) => care.hit(kind), // hit = island/plazaRide.js가 부름
+if (OPEN) registerAddon({ id: 'guards', order: 83, frame, hidden: () => care.cancel(), yieldTo: () => care.cancel(), nearE: () => care.asking, hit: (kind) => care.hit(kind), // hit = island/plazaRide.js가 부름
   things: () => (inGame() ? [] : men.filter((c) => c.man && !(care.job && c === parker)).map((c) => ({ id: `guard-${c.who.id}`, r: 2, txt: '경비원에게 말 걸기', d: (p) => dist(p, c), go: () => talkTo(c) }))) });
 export const guardsDebug = { men, care, talkTo: (id) => talkTo(men.find((c) => c.who.id === id)) };
