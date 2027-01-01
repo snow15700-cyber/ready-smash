@@ -62,7 +62,7 @@ export function setCatWear(g, wear = {}) {
 }
 
 // 동그란 까만 눈 + 반짝이 2개 (ring = 뒤에 색 테)
-function eye(s, ring) {
+export function eye(s, ring) {
   const g = new THREE.Group();
   if (ring) { const r = mesh(sph(0.062 * s, 10, 8), basic(ring)); r.scale.z = 0.4; r.position.z = -0.004; g.add(r); }
   const b = mesh(sph(0.05 * s, 10, 8), basic(0x231c2c)); b.scale.z = 0.5; g.add(b);
@@ -70,7 +70,7 @@ function eye(s, ring) {
   g.add(mesh(sph(0.009 * s, 6, 5), basic(0xffffff), -0.016 * s, -0.018 * s, 0.03 * s));
   return noOl(g);
 }
-function mouthW(mat) { // ω
+export function mouthW(mat) { // ω
   const g = new THREE.Group();
   for (const sx of [1, -1]) { const m = mesh(new THREE.TorusGeometry(0.016, 0.0045, 5, 10, Math.PI), mat, sx * 0.016, 0, 0); m.rotation.z = Math.PI; g.add(m); }
   return noOl(g);
