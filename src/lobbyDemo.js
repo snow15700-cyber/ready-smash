@@ -4,6 +4,8 @@ import { planShot, planServe, planSmash, simulate, findIdealHit, ballPos, sideSi
 import { SMASH_PAUSE, SMASH_FLY, SMASH_CUT } from './match.js';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { armPose } from './game.js';
+import { dressMatchChar } from './motion/bend.js';
+import { rallyPose, restPose, startHit } from './motion/rally.js';
 import * as A from './audio.js';
 
 // 치는 등급 비율 (BAD는 빼서 랠리가 예쁘게 이어지게)
@@ -22,6 +24,8 @@ export function createLobbyDemo() {
   let want = null, hold = null, fly = null, zoomT0 = -9; // zoomT0 = 출발 시각 (그 뒤 0.3초 동안 화면이 원래대로)
   // 🎬 전설 컷신 보여 주기 (옷장 '🎬 컷신 보기' · 뽑기에서 전설 스매시를 얻은 뒤 한 번): wantCut = { label } · cutFov = 컷신 전 화각
   let wantCut = null, cutFov = 0;
+  let bent = null; // 🦴 컷신을 보여 주는 동안만 경기처럼 허리를 쓰는 캐릭터 { c, until }
+  const unbend = () => { if (bent) { restPose(bent.c); bent = null; } };
 
   const pickGrade = () => {
     let x = r();
@@ -82,6 +86,8 @@ export function createLobbyDemo() {
     world.smashLook.start(hold.look);
     if (cut) { // 실제 경기와 같은 ❗ 예고 + 컷신 (전용 무대라 탁구대·상대는 안 보임)
       cutFov = world.camera.fov;
+      dressMatchChar(chars[0]); bent = { c: chars[0], until: hold.t0 + 0.6 };
+      startHit(chars[0], { t: now, t0: hold.t0, p: n.pos, smash: true });
       world.smashAlert?.start({ t: now, char: chars[0], me: true, f: -sideSign(0), now });
       world.smashCut.start(hold.look, { t: now, t0: hold.t0, from: n.pos, side: 0, char: chars[0], mate: null, label: cut.label || '', now });
       if (on) A.playSmashLaunch(hold.pos, A.audioNow() + (hold.t0 - now), hold.look);
@@ -120,6 +126,7 @@ export function createLobbyDemo() {
     stopSmash(world) {
       want = null;
       wantCut = null;
+      unbend();
       if (cutFov) { world.smashCut.stop(); world.smashAlert?.stop(); world.camera.fov = cutFov; cutFov = 0; world.camera.updateProjectionMatrix(); }
       if (!hold && !fly && zoomT0 < 0) return; // 할 것 없음 (경기 화면의 스매시 당김은 건드리지 않음)
       if (hold) { hold = null; world.smashCharge = 0; world.smashLook.chargeOff(); }
@@ -188,9 +195,12 @@ export function createLobbyDemo() {
         charX[s] += (tx - ox) * k;
         c.group.position.set(charX[s], 0, m * CHAR_Z);
         c.group.rotation.y = s === 0 ? 0 : Math.PI;
-        armPose(c, now, remain, ballY);
+        if (bent && now > bent.until) unbend();
+        const bend = bent?.c === c;
+        if (!bend) armPose(c, now, remain, ballY);
         c.body.position.y = Math.sin(now * 2.6 + s) * 0.006;
         c.body.rotation.z = -(tx - ox) * 0.25 * m;
+        if (bend) rallyPose(c, { now, dt, ball: world.ball.position.toArray() });
       }
       // 🎬 컷신: 꾸미기 카메라(main.js dressCam)가 이번 프레임 자리를 잡은 뒤 컷신 카메라가 섞임. 화각은 매 프레임 컷신 전 값에서 시작
       if (cutFov) {

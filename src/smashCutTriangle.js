@@ -94,6 +94,7 @@ function makePhantomClone() {
   aura.position.y = 0.02;
   g.add(torso, head, arm, aura);
   g.userData.arm = arm;
+  g.rotation.order = 'YXZ';
   return g;
 }
 
@@ -468,27 +469,28 @@ export function createTriangleCut({ camera, fx, root, setCam, fitBg, stageShow, 
         const dx0 = vPos[0].x - ch.x, dz0 = vPos[0].z - ch.z;
         c.char.body.position.set(dx0, vPos[0].y, dz0);
         c.char.body.rotation.y = Math.atan2(-dx0, -dz0) - (f > 0 ? 0 : Math.PI);
-        c.char.arm.rotation.y = e < WT_T.hit ? -0.9 * ease(leapK) : -0.9 + 1.8 * easeOut(lin(e, WT_T.hit, WT_T.hit + 0.15));
+        // 허리·팔은 motion/cutPose.js triangle
 
+        // 분신도 같이: 뛰며 젖혔다가 치며 앞으로 숙임
+        const lean = e < WT_T.leap ? 0.22 * spinK : e < WT_T.hit ? 0.22 - 0.6 * ease(leapK) : -0.38 + 0.85 * easeOut(lin(e, WT_T.hit - 0.02, WT_T.hit + 0.12));
         // 꼭짓점 1: 2대2면 실제 팀원 c.mate, 1대1면 보라 분신 clones[0]
         if (c.mate) {
           clones[0].visible = false;
           c.mate.group.visible = true;
           c.mate.group.position.set(vPos[1].x, 0, vPos[1].z);
-          c.mate.group.rotation.y = Math.atan2(ch.x - vPos[1].x, ch.z - vPos[1].z);
+          c.mate.group.rotation.y = Math.atan2(vPos[1].x - ch.x, vPos[1].z - ch.z); // 캐릭터 앞 = -z → 가운데를 봄
           c.mate.body.position.set(0, vPos[1].y, 0);
-          c.mate.arm.rotation.y = e < WT_T.hit ? -0.9 * ease(leapK) : -0.9 + 1.8 * easeOut(lin(e, WT_T.hit, WT_T.hit + 0.15));
         } else {
           clones[0].visible = true;
           clones[0].position.copy(vPos[1]);
-          clones[0].rotation.y = Math.atan2(ch.x - vPos[1].x, ch.z - vPos[1].z);
+          clones[0].rotation.set(lean, Math.atan2(ch.x - vPos[1].x, ch.z - vPos[1].z), 0);
           clones[0].userData.arm.rotation.y = e < WT_T.hit ? -0.9 * ease(leapK) : 0.9;
         }
 
         // 꼭짓점 2: 보라 분신 clones[1]
         clones[1].visible = true;
         clones[1].position.copy(vPos[2]);
-        clones[1].rotation.y = Math.atan2(ch.x - vPos[2].x, ch.z - vPos[2].z);
+        clones[1].rotation.set(lean, Math.atan2(ch.x - vPos[2].x, ch.z - vPos[2].z), 0);
         clones[1].userData.arm.rotation.y = e < WT_T.hit ? -0.9 * ease(leapK) : 0.9;
 
         // 3갈래 에너지 광선 (도약~강타 동안 3인 → 공 중심으로 집중!)

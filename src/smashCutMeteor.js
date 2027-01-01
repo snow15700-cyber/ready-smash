@@ -537,19 +537,12 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
         moonAura.material.color.set(e >= WT_M.throwAt ? '#ff4a18' : '#9e1eff');
       }
 
-      // 친 사람 자세: 하늘로 팔을 높이 들어 힘의 보석 조사 → 1.88 아래(상대 방향)로 묵직하게 끌어내려 투척!
+      // 친 사람 몸동작은 motion/cutPose.js meteor: 하늘로 팔을 높이 들어 힘의 보석 조사 → 1.88 아래(상대 방향)로 묵직하게 끌어내려 투척!
       const handX = ch.x + sx * 0.18, handY = e < WT_M.throwAt ? 1.38 : 1.38 - 0.56 * easeOut(lin(e, WT_M.throwAt, WT_M.hit)), handZ = ch.z + f * 0.28;
       if (onStage) {
         if (e < WT_M.throwAt) {
-          const raise = easeOut(lin(e, WT_M.stage, WT_M.beam + 0.12));
-          const tremor = lin(e, WT_M.beam, WT_M.shatter) * Math.sin(e * 48) * 0.03;
-          c.char.body.position.y = 0.04 * raise;
-          c.char.arm.rotation.set(-1.35 * raise + tremor, -0.25 * sx, 0.3 * sx * raise);
           ball.visible = false; // 공은 아직 운석으로 빚어지기 전
         } else if (e < WT_M.hit) {
-          const pull = ease(lin(e, WT_M.throwAt, WT_M.hit));
-          c.char.body.position.y = 0.12 * Math.sin(pull * Math.PI);
-          c.char.arm.rotation.set(-1.35 + 2.05 * pull, -0.25 * sx - 0.7 * pull, 0.3 * sx * (1 - pull));
           ball.visible = true;
           // 핵심 운석(= 탁구공)이 하늘 행성 쪽에서 플레이어 앞 타점 p로 꽂혀 들어옴!
           const bk = ease(lin(e, WT_M.throwAt + 0.05, WT_M.hit));
@@ -559,9 +552,6 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
             moonZ * 0.3 + ch.z * 0.7 + (p[2] - (moonZ * 0.3 + ch.z * 0.7)) * bk,
           );
         } else {
-          const sw = easeOut(lin(e, WT_M.hit, WT_M.hit + 0.15));
-          c.char.body.position.y = 0;
-          c.char.arm.rotation.set(0.7 - 0.35 * sw, -0.95 + 1.65 * sw, 0);
           ball.visible = true;
           ball.position.set(p[0], p[1], p[2]);
         }

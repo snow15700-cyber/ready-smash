@@ -20,6 +20,7 @@ import { createBlackoutCut } from './smashCutBlackout.js';
 import { createIncursionCut } from './smashCutIncursion.js';
 import { createPrismCut } from './smashCutPrism.js';
 import { createCutLine } from './smashLine.js';
+import { cutBody } from './motion/cutPose.js';
 
 export const CUT_INFO = {
   winter: { name: '이터널 블리자드', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
@@ -592,6 +593,8 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (e >= D + 0.05 || e < -0.5) { this.stop(); return; }
       c.cam = cam;
       line.frame(e, D);
+      if (c.char) cutBody(c, c.char, e, D); // 🦴 몸동작 (허리 뼈대)
+      if (c.kind === 'triangle' && c.mate) cutBody(c, c.mate, e, D);
       if (c.kind === 'samurai') { sam.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'western') { west.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'bakery') { bak.frame(c, e, D, dt, ball); return; }

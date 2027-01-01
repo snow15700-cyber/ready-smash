@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { fxTex } from './fx.js';
 import { canvasTex } from './util.js';
+import { bladeAt } from './motion/poses.js';
 
 export const WT_W = { zoom: 0.15, snap: 0.22, stage: 0.55, bell: 1.55, shot: 1.95 };
 const DUST = 60;
@@ -365,23 +366,11 @@ export function createWesternCut({ camera, fx, root, setCam, fitBg, stageShow, s
         dustGeo.attributes.position.needsUpdate = true;
       }
 
-      // 친 사람 손/팔: 허리춤 까딱 → 종 '뎅' 후 건스핀 뽑아 정면 조준 → '탕!' 강한 팔 반동(위로 확 튕김)
-      if (onStage) {
-        if (e < WT_W.bell) {
-          c.char.body.position.y = -0.05 * ease(lin(e, WT_W.stage, WT_W.stage + 0.2));
-          c.char.arm.rotation.y = -0.75 + Math.sin(e * 18) * 0.08;
-        } else if (e < WT_W.shot) {
-          const sp = lin(e, WT_W.bell, WT_W.shot - 0.12);
-          c.char.arm.rotation.y = sp < 1 ? -0.75 + sp * Math.PI * 2.0 : 0.08; // 빙글 뽑아 앞으로 딱 겨눔!
-          c.char.body.position.y = -0.05 * (1 - Math.min(1, sp));
-        } else {
-          const rec = spike(e, WT_W.shot, 0.012, 0.28, 1);
-          c.char.arm.rotation.y = 0.08 - 0.55 * rec; // '탕!' 강한 총구 반동
-        }
-      }
+      // 친 사람 몸동작은 motion/cutPose.js western
 
-      // 총구 위치 추정 (캐릭터 앞쪽 손 높이) → 공 위치
-      tA.set(ch.x - sx * 0.16, 0.88, ch.z + f * 0.32);
+      // 총구 = 지금 탁구채 자리 → 공 위치 (쏜 뒤엔 반동으로 튄 채를 안 따라가고 쏜 자리 그대로)
+      if (e < WT_W.shot || !c.muzzle) c.muzzle = bladeAt(c.char, c.muzzle || new THREE.Vector3());
+      tA.copy(c.muzzle);
       tB.set(p[0], p[1], p[2]);
       const dist = Math.max(0.1, tA.distanceTo(tB));
 

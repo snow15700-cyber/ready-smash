@@ -22,6 +22,11 @@ const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const spike = (e, at, up, down, amp) => (e < at - up ? 0 : e < at ? amp * (1 - (at - e) / up) : amp * (1 - lin(e, at, at + down)));
 
+// 차선(좌우로 비킨 거리 m)·핸들 꺾기 — 차·공과 차 위에 선 몸(motion/cutPose.js neon)이 같이 씀
+export const laneAt = (e, sx) => (ease(lin(e, WT_N.dodge1 - 0.12, WT_N.dodge1 + 0.16)) * -0.58
+  + ease(lin(e, WT_N.dodge2 - 0.12, WT_N.dodge2 + 0.16)) * 1.12 - ease(lin(e, WT_N.jump, WT_N.jump + 0.25)) * 0.54) * sx;
+export const steerAt = (e, sx) => (spike(e, WT_N.dodge1, 0.1, 0.18, -0.35) + spike(e, WT_N.dodge2, 0.1, 0.18, 0.35)) * sx;
+
 // 🚗 3D 귀여운 미니 네온 로드스터 (분홍·보라 본체 + 하늘색 헤드라이트 + 네온 언더글로우 + 바퀴 4개)
 function makeRoadster() {
   const g = new THREE.Group();
@@ -385,10 +390,7 @@ export function createNeonCut({ camera, fx, root, setCam, fitBg, stageShow, stag
       });
 
       // 🚗 미니 네온 로드스터: 플레이어 발밑에서 칼회피 드리프트!
-      const lane = ease(lin(e, WT_N.dodge1 - 0.12, WT_N.dodge1 + 0.16)) * -0.58 * sx
-        + ease(lin(e, WT_N.dodge2 - 0.12, WT_N.dodge2 + 0.16)) * 1.12 * sx
-        - ease(lin(e, WT_N.jump, WT_N.jump + 0.25)) * 0.54 * sx;
-      const steer = (spike(e, WT_N.dodge1, 0.1, 0.18, -0.35) + spike(e, WT_N.dodge2, 0.1, 0.18, 0.35)) * sx;
+      const lane = laneAt(e, sx), steer = steerAt(e, sx);
       if (roadster.visible) {
         const dropOut = lin(e, WT_N.jump + 0.1, WT_N.hit);
         roadster.position.set(ch.x + lane, 0.02 - 0.12 * dropOut, ch.z - f * dropOut * 1.2);
@@ -412,26 +414,19 @@ export function createNeonCut({ camera, fx, root, setCam, fitBg, stageShow, stag
         bike.rotation.set(0, f > 0 ? Math.PI : 0, sx * 0.24);
       }
 
-      // 친 사람 & 공: 로드스터 위 드리프트 → 1.82 부스터 점프! → 2.18 '⚡ 부스터!!' 스매시
+      // 공 (친 사람 몸동작은 motion/cutPose.js neon): 로드스터 위 드리프트 → 1.82 부스터 점프! → 2.18 '⚡ 부스터!!' 스매시
       if (onStage) {
         ball.visible = true;
         if (e < WT_N.jump) {
-          c.char.body.position.y = 0.22 + Math.abs(Math.sin(e * 12)) * 0.03;
-          c.char.arm.rotation.y = -0.35 + steer * 0.8;
           ball.position.set(ch.x + lane, 0.72 + Math.sin(e * 12) * 0.05, ch.z + f * 0.65);
         } else if (e < WT_N.hit) {
           const jk = lin(e, WT_N.jump, WT_N.hit);
-          c.char.body.position.y = 0.22 + 0.32 * Math.sin(jk * Math.PI);
-          c.char.arm.rotation.y = -0.35 - 0.8 * ease(jk);
           ball.position.set(
             ch.x + (p[0] - ch.x) * jk,
             0.78 + (p[1] - 0.78) * jk + Math.sin(jk * Math.PI) * 0.56,
             ch.z + f * 0.65 + (p[2] - (ch.z + f * 0.65)) * jk,
           );
         } else {
-          const sw = easeOut(lin(e, WT_N.hit, WT_N.hit + 0.16));
-          c.char.body.position.y = 0;
-          c.char.arm.rotation.y = -1.15 + 1.82 * sw;
           ball.position.set(p[0], p[1], p[2]);
         }
       } else {

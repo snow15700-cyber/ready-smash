@@ -120,8 +120,8 @@ export function rallyPose(c, o) {
 
   if (h && now < h.t0) {
     if (h.smash) { // 💥 크게 젖혀 모으다가(떨림) 마지막 15%에 휘둘러 출발 순간 닿음
-      const a = h.hs || h.t, u = cl01((now - a) / Math.max(0.01, h.t0 - a));
-      if (u < 0.85) { want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - 0.85) / 0.15) ** 2; wRate = 200; tgt = h.p; }
+      const a = h.hs || h.t, T = Math.max(0.01, h.t0 - a), u = cl01((now - a) / T), cut = Math.max(0.85, 1 - 0.16 / T); // 긴 컷신 뒤에도 마지막 0.16초에 휘두름
+      if (u < cut) { want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - cut) / (1 - cut)) ** 2; wRate = 200; tgt = h.p; }
     } else { want = pose('hit'); rate = 45; if (h.p) { w = 1; wRate = 3 / T.snap; tgt = h.p; } }
   } else if (h && now < h.t0 + stay) { // 공이 떠난 쪽으로 밀어 주며 끝까지
     want = h.smash ? SMASH.follow : end ? end(pose('hit'), pose('follow'), h.sd, M.fore) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;

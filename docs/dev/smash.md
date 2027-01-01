@@ -34,7 +34,7 @@
 - **시간 정하기** `match.js smashTiming(s, fx)`: seed로 멈춤(`SMASH_PAUSE[fx]`)·날아가는 시간(`SMASH_FLY`) 결정. `computeShot`에서 스매시면 `t0 = t + max(hold, 멈춤)` — 인터넷 지연 때문에 늘어난 hold(`LATE_OK`·`RECV_LAG_MAX`)는 멈춤 안에 흡수. 예전 속도 배수 `SMASH_SPEED`는 없앰.
 - **속도·회전 맞추기** `physics.js planSmash` → `{ v, g }`: 회전 값 `SMASH_SPINS`(중력 0.1~3배)를 작은 것부터 해 보며, 각각 속도 배수를 반씩 좁혀(26번) '출발 → `findIdealHit`'이 정한 시간이 되는 **가장 작은 회전**을 씀. 중력은 첫 구간 `seg.g`, **'shot' 메시지에 `sg`**로 실어 받는 쪽도 같은 궤적(없으면 `SMASH_SPIN` 3배). 판정 창·스매시 BAD 받으면 아웃은 그대로.
 - **연출 id**: 장착 `equip.smash`(아이템 id) → `items.js smashFx`(목록에 있는 것만, 없으면 basic) → `smashLook.js smashLookId`(테스트 주소 `&smashfx=`가 있으면 그것) = `game.fxOf(side, slot)`. 방장 `Match({ fxOf })`(room.js·ai.js가 `game.fxOf`를 넘김)와 친 사람 예측 `predictHit`이 같은 `looks`로 같은 값 → t0 같음. 'shot' 메시지에 `fx`(스매시일 때만)를 실어 관전·받는 쪽은 그걸로 그림(없으면 자기 looks).
-- **화면** `game.js`: `startSmash`(예측 `predictHit` 또는 'shot' 이벤트에서) → `smashFrame` 매 프레임. 멈춤 동안 배경 어둡게(`setFocus`에 `smashDark` 섞음) · 카메라 당김(`world.smashZoom` → `scene.js updateCamera/updateSeatCamera` 화각 −7°, 공 쪽으로 30%) · 공에 따뜻한 빛이 커지며 떨림(`world.smashCharge` → `drawSmashCharge`) · **남이 친 스매시는 휘두르기 직전 자세로 멈춤**(`armPose`의 `c.smashHold`) · 모으는 소리 `audio.playSmashCharge`. 출발 순간: '쾅' `playSmashLaunch`(오디오 시계로 정확히 예약) · 고리+불꽃 `world.smashBurst` · 카메라 흔들림 · 휘두르기 → 0.25초 동안 원래대로. 상수 `SMASH_FX`.
+- **화면** `game.js`: `startSmash`(예측 `predictHit` 또는 'shot' 이벤트에서) → `smashFrame` 매 프레임. 멈춤 동안 배경 어둡게(`setFocus`에 `smashDark` 섞음) · 카메라 당김(`world.smashZoom` → `scene.js updateCamera/updateSeatCamera` 화각 −7°, 공 쪽으로 30%) · 공에 따뜻한 빛이 커지며 떨림(`world.smashCharge` → `drawSmashCharge`) · **친 사람 몸동작**은 `motion/rally.js`, 컷신 무대 위는 `motion/cutPose.js`(`motion.md` 5·9장, 모아 보기 `/smash-mock.html`) · 모으는 소리 `audio.playSmashCharge`. 출발 순간: '쾅' `playSmashLaunch`(오디오 시계로 정확히 예약) · 고리+불꽃 `world.smashBurst` · 카메라 흔들림 · 휘두르기 → 0.25초 동안 원래대로. 상수 `SMASH_FX`.
 - **소식이 늦게 온 경우**: 멈춘 도중에 도착하면 그 시점부터(앞부분은 건너뜀). 출발 0.05초 뒤에 오면 연출 없이 날아감, 렛 판단 `lost`는 `t0` 기준이라 멈춤 중엔 렛이 안 생김.
 - **소식 기다리기**(`game.js waitFrame`, `WAIT_MAX` 0.6초): 찬스볼이 네트워크 너머 선수(김제빵 포함)에게 갈 때 칠 순간이 지나도 결과가 없으면 공을 그 자리에 세워 둠 → 스매시 소식이 오면 멈춤 연출로 그대로 이어짐(공이 상대를 지나쳤다 되돌아오지 않음). 결과 없이 끝나면 세운 자리에서 원래 움직임대로 다시 날아감(순간 이동 없음).
 - **테스트 손잡이**(test 미리보기·`npm run dev`만): 주소 끝 `&smashpause=0.8,1.0&smashfly=0.27,0.35` — 두 창 모두 같은 주소로.
@@ -47,7 +47,7 @@
 2. **기본 효과 꾸미기** (12/12 사용자 요청으로 시작, 두 부분으로 나눔)
    - **2-1 🐢 슬로모션 스윙**(12/12 사용자 아이디어, **✅ test, 사용자가 '나' 고름**): 지금은 휘두른 뒤 공만 혼자 떠 있어 어색함 → 멈춤 동안 스윙을 느리게 보여 주고 **채가 공에 닿는 순간 = 출발 순간(t0)**. 보기만 다름(t0·판정·메시지 그대로).
      - **나(사용자 확정 12/12)**: 채를 천천히 크게 뒤로 끌어당겨 떨며 모았다가(멈춤의 85%) → 마지막 15%에 빠르고 세게.
-     - 코드: `game.js SWING`·`smashPose`(채가 닿는 자세에서 채 가운데와 공의 어긋남을 재서 몸을 옮김 → 출발 순간 채–공 1~3cm) · `armPose`의 `c.smashSwing` · 내 화면 스매시 후보(찬스볼 + 퍼펙트 타이밍)는 `click`에서 `cand`.
+     - 코드: `motion/rally.js`의 `SMASH` 자세(출발 순간 채–공 1~3cm, 컷신처럼 멈춤이 길면 마지막 0.16초에 휘두름) · 내 화면 스매시 후보(찬스볼 + 퍼펙트 타이밍)는 `click`에서 `cand`.
      - 함께: 멈춤 동안 친 사람이 공 옆으로 붙고 채 높이가 공 높이까지 올라가 **실제로 공에 닿게**(지금은 높은 찬스볼에 채가 안 닿음) · 내 화면은 누를 때 평소 스윙 대신 작은 '틱'만, 스매시가 아니면(블록 등) 그때 평소 스윙·타구음 · 남의 화면도 같은 스윙(소식이 늦게 오면 남은 시간에 맞춰 압축, 기다리는 동안엔 뒤로 뺀 자세).
    - **2-2 꾸미기 시안**(✅ test 12/12, **사용자가 고르기 전**): 시안 3개를 주소 `&smashfx=fire|bolt|comic`로 바꿔 봄(미리보기·개발에서만, 없으면 fire). 고른 것 = 기본 효과, 나머지는 3·4단계 뽑기 연출 후보.
      - 모든 시안 공통: **세상이 느려짐**(멈춤 동안 관중·배경·탁구대·채 움직임·효과 알갱이·상대 캐릭터 이동이 0.15배, 친 사람 스윙과 공은 그대로) → 출발 순간 원래대로(밀린 시간은 1.35배로 조금씩 따라잡음) · 어두워짐·카메라 당김(1단계 그대로) · 첫 바운드에 묵직한 '쿵'.

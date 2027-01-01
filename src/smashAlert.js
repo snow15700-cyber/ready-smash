@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 
-export const HITSTOP = 0.1; // 히트스톱 길이(초) — game.js smashFrame·smashPose가 이만큼 세상·스윙을 멈춤
+export const HITSTOP = 0.1; // 히트스톱 길이(초) — game.js smashFrame·motion/rally.js가 이만큼 세상·스윙을 멈춤
 const LIFE = 0.75; // '!'가 보이는 시간
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
