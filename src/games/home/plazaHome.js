@@ -57,6 +57,7 @@ import { createSnowFight } from '../village/snowFight.js';
 import { createRideAsk } from '../village/rideAsk.js';
 import { posAt } from '../../plazaView.js';
 import { HOMES, settle } from '../npc/homes.js';
+import { strollHome } from '../npc/stroll.js';
 import { homeName, neighbors, note, noted } from '../npc/neighbor.js';
 import { NPC } from '../npc/data.js';
 import { ask as askNpc } from '../npc/talk.js';
@@ -702,7 +703,7 @@ async function visitNeighbor(id, lot) {
   const plan = HOUSE_PLANS.find((q) => q.id === HOMES[id]?.plan), at = view?.frontAt(lot); if (!plan || !at || !outNow() || knocking || guestStay()) return;
   const n = spot?.n || 1;
   await leaveHere(`${NPC[id].name}의 집으로 가는 중…`);
-  villBack = { n, npc: id, lot, at: [...at] };
+  strollHome(id); villBack = { n, npc: id, lot, at: [...at] }; // 산책 중이었으면 먼저 돌아와 있음
   await go(plan, 'model');
 }
 // 🥖 광장 빵집 안으로 (김제빵의 부탁을 다 끝낸 사람, props/clockBakery.js) → 나오면 front([x, z]) 자리
@@ -1773,7 +1774,8 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : rs ? { layout: HOMES[rs].layout } : {};
-    view = createHomeView(cv, { plan, land, resident: rs, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : m === 'visit' ? vis.lights : null,
+    view = createHomeView(cv, { plan, land, resident: rs, look: withCarry(myEquip()), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: m === 'walk' ? myRide() : H.car || 'roadster', carLook: m === 'own' || m === 'walk' ? myLook : null, carLk: H.lk || 0, win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onDrawn: () => { pinNear(nearK); photoLink.drawn(); }, onTable: (s) => { if (outNow()) shelter.sit(s < 0 ? null : s); }, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onTalk: (on) => cover?.classList.toggle('npc-talk', on), fight: fightLink.make, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, inShop: (id) => { const q = plazaApi.people?.().get(id); return q && !q.hid ? q.vo || 0 : 0; }, // 1 마을 · 2 가구점 안 (세워 둔 차를 남길지)
+      onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn, lights: m === 'own' ? readLights(plan.id) : m === 'visit' ? vis.lights : null,
       onLights: (s, i, v) => { if (m === 'own') { keepLights(plan.id, s); sendLights(); } else if (m === 'visit') link?.send({ k: 'lt', i, v }); }, onSeat: (q) => { if (people.length) link?.send({ k: 'use', ...q }); }, onPlay: (k, q) => { if (people.length) link?.send({ k, ...q }); }, onDress: m === 'own' ? openCloset : null, // 💡🪑🧸 같은 집 친구에게
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet, onCatGreet: meowCat }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);

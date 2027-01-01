@@ -14,5 +14,5 @@ export const neighbors = () => Object.keys(HOMES).filter(isNeighbor).map((id) =>
 const key = (what) => `smash-npc-${what}:${account.player?.id}`, read = (what) => (store.get(key(what)) || '').split(',').filter(Boolean);
 export const noted = (what, id) => read(what).includes(id);
 export const note = (what, id) => { if (!noted(what, id)) store.set(key(what), [...read(what), id].join()); };
-// 집에 갈 때마다 다음 이야기
-export function nextSay(id) { const k = `smash-npc-say:${account.player?.id}:${id}`, L = HOMES[id].say, i = (+store.get(k) || 0) % L.length; store.set(k, String(i + 1)); return L[i]; }
+// 만날 때마다 다음 이야기 (what = 'say' 집에서 · 'walk' 산책하다가)
+export function nextSay(id, what = 'say') { const k = `smash-npc-${what}:${account.player?.id}:${id}`, L = HOMES[id][what], i = (+store.get(k) || 0) % L.length; store.set(k, String(i + 1)); return L[i]; }

@@ -31,7 +31,7 @@ export function createCarDrive(o) {
   const axis = (z) => toWorld(sx - 0.3, z), outDir = fwd(homeYaw), inDir = [-outDir[0], -outDir[1]];
 
   let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
-  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, boostKey = false, heat = 0, airT = -1e9, flew = false; // heat = 🔥 부스터가 데워진 정도 0~1
+  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, rested = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, boostKey = false, heat = 0, airT = -1e9, flew = false; // heat = 🔥 부스터가 데워진 정도 0~1 · rested = 🛋️ 주인이 가구점 안 (길가의 차는 그대로)
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
   const S = createSeat(me), P = createPose(ground), haze = createHaze(o.scene, SHAPE.village, [0, 1, BRIDGE[0]], () => (pal ? pal.groups() : mine()), () => [village.world.pool, village.world.halo]); let mist = 0, going = false, pal = null; const mine = () => [car.g, me.group, ...(o.bodies?.() || [])]; // 🌫️ 안개 정도 · 광장으로 떠나는 중 · pal = 👥 친구 차에 탄 나의 안개 { groups(), way: 1 짙어짐 | 0 그대로 | -1 걷힘 }
   const fx = createCarFx(o.scene);
@@ -196,7 +196,7 @@ export function createCarDrive(o) {
   }
   // 걸어갈 때 가까이 있나 → 'home' 차고 앞 · 'road' 길가에 세운 차 · 'call' 다리 끝
   function near() {
-    if (on() || o.riding?.()) return null;
+    if (rested || on() || o.riding?.()) return null;
     if (mode === 'road') { const c = center(); if (Math.hypot(c[0] - st.x, c[1] - st.z) < 2.8) return 'road'; }
     return Math.hypot(o.gar[0] - st.x, o.gar[1] - st.z) < 2.6 ? 'home' : st.z > OUT_Z - 4 && Math.abs(st.x) < 6 ? 'call' : null;
   }
@@ -209,14 +209,15 @@ export function createCarDrive(o) {
   if (o.lot) { build(); stow(); }
   return {
     host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, roll: car.roll, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
-    wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id, lk: car.lk } : null), // 길가에 세워 둔 차
+    wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car && !rested ? { x, z, yaw, id: car.id, lk: car.lk } : null), // 길가에 세워 둔 차
     thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, boost, get canBoost() { return on() && !!car?.canBoost; }, jump, get canJump() { return on() && !!car?.canJump; }, get roll() { return on() ? car.roll : 0; }, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, pal ? pal.groups() : mine(), draw), get mist() { return mist; }, cine: (cam) => { if (on() || pal) crossCam(cam, on() ? car.g : pal.groups()[0], camPull(mist)); },
     palFog(groups, way, k = mist) { if (on() || (!groups && !pal)) return; if (!groups) { haze.set(0, night()); pal = null; mist = 0; return; } pal = { groups, way }; mist = k; }, palWay(way) { if (pal) pal.way = way; }, get fogged() { return !!pal; }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(CAR.boost, Math.max(0, v) / CAR.max); },
     rideNear() { const w = near(); if (w) ride(w); },
     canPark: () => on() && !shotOn && !wantOff && !jobs.home && nearMouth(), atGate: () => on() && !shotOn && st.z > OUT_Z - 12 && Math.abs(st.x) < 6,
-    leave() { if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; stow(); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로
+    rest() { if (mode !== 'road') { this.leave(); return; } rested = true; if (uiKey) { uiKey = ''; o.onUI(null); } }, wake() { rested = false; }, // 🛋️ 가구점에 들어감(길가에 세운 차는 그 자리에) · 나옴
+    leave() { rested = false; if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; stow(); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로
     dispose() { if (on()) this.leave(); eng?.stop(); haze.dispose(); fx.dispose(); car?.dispose(); car = null; S.dispose(); },
     debug: { get s() { return { x, z, yaw, v, turn, mode, y: P.y, tip: P.tip, jobs: jobs.length, shotOn, bar, foot: S.foot, tall: S.tall }; }, set: (p, vv = 0) => { setPose(p); v = vv; mode = 'drive'; jobs = []; shotOn = null; P.snap(); }, mouth, parkRuns: (p) => { build(); return parkRuns(...p, 0); }, get car() { return car; } },
   };

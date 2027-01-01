@@ -10,6 +10,7 @@ import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { snowFight } from '../../xmas/snowball.js';
 import { inGame } from '../stealth/plazaStealth.js';
+import { loadSays, sayLine } from '../stealth/sound.js';
 import { talking } from '../stealth/talk.js';
 import { around, judge, spotBy } from './park.js';
 import { HURT, MOVE, PARKED, SORRY } from './people.js';
@@ -34,7 +35,7 @@ export function createCare(c) {
   let owe = null, job = null, bub = null, still = 0, last = { did: -1e9, hurt: -1e9 }, blew = -9, hurtN = 0; // owe = 가야 할 일 { kind, from, until } · job = 가는 중·말하는 중·돌아가는 중
   const now = () => performance.now() / 1000, car = () => addon('iride')?.mine?.() || null, left = () => addon('iride')?.parked?.() || null;
   const way = (to) => { const P = PLAZA.nav.plan([c.x, c.z], to), b = left(); return b ? around(b, [c.x, c.z], P) : P; }; // 세워 둔 차는 돌아서
-  const hush = () => { if (bub) bub.visible = false; c.idle = ''; c.rush = false; ask?.show(false); };
+  const hush = () => { sayLine(''); if (bub) bub.visible = false; c.idle = ''; c.rush = false; ask?.show(false); };
   function home() { hush(); job = null; c.x = c.who.beat[0][0]; c.z = c.who.beat[0][1]; c.i = 1; c.dir = 1; c.rest = 0; c.speed = 0; }
   function cancel() { owe = null; if (job) home(); }
   /* kind: 'did' = 내가 직접 몰다가 사람을 침 · 'hurt' = 내가 치임 */
@@ -53,8 +54,9 @@ export function createCare(c) {
         const P = nav.plan([x, z], G); if (len(P, [x, z]) < 24) { c.x = x; c.z = z; path = way(G); break out; } if (++tries > 7) break out;
       }
     }
-    if (!path) return false; job = { kind: owe.kind, car: owe.car, loop: owe.loop, st: 'run', path, k: 0, t: 0, G, lines: null, i: -1, next: 0, puff: 0 }; owe = null; return true;
+    if (!path) return false; job = { kind: owe.kind, car: owe.car, loop: owe.loop, st: 'run', path, k: 0, t: 0, G, lines: linesOf(owe.kind, owe.car), i: -1, next: 0, puff: 0 }; loadSays(job.car ? [...job.lines, MOVE.yes, MOVE.no, MOVE.gone] : job.lines); owe = null; return true; // 🎙️ 오는 동안 목소리를 받아 둠
   }
+  const linesOf = (kind, car) => { if (car) return PARKED[kind]; if (kind === 'hurt') return HURT[hurtN++ % HURT.length]; const n = count().n; return n < 2 ? SORRY[n] : SORRY[2 + ((n - 2) % (SORRY.length - 2))]; };
   function step(dt, v) { // 길 따라 한 걸음. 다 가면 true
     const q = job.path[job.k]; c.speed = 0; if (!q) return true; const dx = q[0] - c.x, dz = q[1] - c.z, l = hypot(dx, dz), s = min(l, v * dt); if (l > 1e-4) { c.x += (dx / l) * s; c.z += (dz / l) * s; c.speed = v; c.aim = atan2(-dx, -dz); } if (l - s < 0.05) job.k++; return job.k >= job.path.length;
   }
@@ -63,12 +65,12 @@ export function createCare(c) {
   }
   function tell(text, t) {
     if (!bub) { bub = bubble(); bub.scale.multiplyScalar(1.7); bub.position.y = 1.66; bub.userData.noBake = true; }
-    if (bub.parent !== c.man.group) c.man.group.add(bub); bub.draw(text); bub.visible = true; job.next = t + CARE.say;
+    if (bub.parent !== c.man.group) c.man.group.add(bub); bub.draw(text); bub.visible = true; sayLine(text); job.next = t + Math.max(CARE.say, 0.8 + text.length * 0.15); // 말이 끝날 때까지
   }
   function arrive(t) {
     job.st = 'talk'; c.rush = false; c.speed = 0; last[job.car ? 'did' : job.kind] = t;
-    if (job.car) { job.lines = PARKED[job.kind]; c.idle = 'soothe'; if (job.kind === 'neat') count().p = 1; else count().n++; keep(); say(t); return; }
-    if (job.kind === 'hurt') { job.lines = HURT[hurtN++ % HURT.length]; c.idle = 'dust'; } else { const n = count().n++; keep(); job.lines = n < 2 ? SORRY[n] : SORRY[2 + ((n - 2) % (SORRY.length - 2))]; c.idle = 'soothe'; } say(t);
+    if (job.car) { c.idle = 'soothe'; if (job.kind === 'neat') count().p = 1; else count().n++; keep(); say(t); return; }
+    if (job.kind === 'hurt') c.idle = 'dust'; else { count().n++; keep(); c.idle = 'soothe'; } say(t);
   }
   /* p = 내 자리(차에 탔으면 차) */
   function tick(dt, p) {
