@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05) — 다른 시안 페이지와 같음 -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일하는 사장님들 시안</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: #efe0c2; font: 500 16px/1.5 'Pretendard Variable', Pretendard, sans-serif; }
+    #cv { position: fixed; left: 0; top: 0; display: block; cursor: grab; touch-action: none; }
+    #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 28px 16px; background: #1e182df5; }
+    .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 26px; margin-bottom: 6px; }
+    h1 { margin: 0; font: 700 23px/1.35 'Gowun Batang', serif; } .top p { margin: 0; flex: 1 1 300px; color: #c9bda9; font-size: 15px; } #cost { color: #c9bda9; font-size: 15px; font-variant-numeric: tabular-nums; } #cost b { color: #ffd48a; font-weight: 600; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; } .row > span { width: 52px; color: #c9bda9; font-size: 15px; }
+    button { font: inherit; color: #eadfca; background: none; border: 0; padding: 6px 1px 4px; cursor: pointer; border-bottom: 2px solid transparent; } button.on { color: #ffd48a; border-color: #ffd48a; } button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 2px; }
+    .gap { width: 20px; } .shot #bar { display: none; } [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div id="bar">
+    <div class="top"><h1>일하는 사장님들</h1><p id="note"></p><span id="cost"></span></div>
+    <div class="row" id="r-who"></div><div class="row" id="r-step"></div><div class="row" id="r-case"></div><div class="row" id="r-view"></div>
+  </div>
+  <script type="module" src="/src/games/keepers/mockPage.js"></script>
+</body>
+</html>

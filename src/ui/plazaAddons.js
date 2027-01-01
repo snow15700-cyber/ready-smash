@@ -20,6 +20,8 @@
 //   noKeys()      true면 숫자 키로 빠른 채팅을 안 엶 (그 콘텐츠가 숫자 키를 씀)
 //   noBubble()    true면 경기 중인 탁구대 원 안을 지나가도 관전으로 안 들어감 (📦 잠입 낚시)
 //   nearE()       true면 이 콘텐츠의 'E ~하기' 안내가 떠 있음 → 광장 공용 E 안내(ui/plazaNearE.js)가 비킴 · seated() = 앉아 있음(안내 안 띄움)
+//   things()      공용 E 안내(ui/plazaNearE.js)에 끼울 것 [{ id, txt, r(뜨는 거리 m), d(내 자리) = 떨어진 m, go() }] (🕵️ 예고 물건·경비원)
+//   noRun()       true면 🏃 Shift 달리기 안 됨 (❄️ 눈싸움)
 //   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)

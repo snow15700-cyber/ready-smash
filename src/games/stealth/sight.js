@@ -47,4 +47,6 @@ export function beside(x, z, m) {
 }
 /* 카메라와 나 사이에서 화면을 가리는 나무·눈사람 (plazaView setLock의 obs) */
 export const camBlocks = () => { if (!full) build(); return full.filter((o) => o.r != null).map((o) => ({ x: o.x, z: o.z, r: o.r, y1: PLAZA.heightAt(o.x, o.z) + (o.h || 3) })); };
+/* 물이 가장 가까운 쪽 */
+export const waterYaw = (at) => { let best = 9, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * Math.PI, d = shoreAt(at[0] - Math.sin(a) * 3, at[1] - Math.cos(a) * 3).d; if (d < best) { best = d; yaw = a; } } return yaw; };
 const stairs = (x, z) => PLAZA.stairs.some((s) => x > s.x0 && x < s.x1 && z > s.z0 - 0.5 && z < s.z1 + 1), arch = (x, z) => Math.abs(x - 46) < 2.8 && z > -15.5 && z < 4;

@@ -9,10 +9,11 @@ export const furnThumb = (id) => FILES[`../../thumbs/furn/${id}.webp`] || '';
 const NEW_IDS = new Set(NEW_FURNITURE.map((f) => f.id));
 const ids = (test) => FURNITURE.filter(test).map((f) => f.id);
 export const FURN_CATS = [
-  { k: 'base', name: '🏠 기본', ids: ids((f) => !NEW_IDS.has(f.id) && !f.show) },
+  { k: 'base', name: '🏠 기본', ids: ids((f) => !NEW_IDS.has(f.id) && !f.show && !f.npc) },
   { k: 'life', name: '🛋️ 생활', ids: ids((f) => NEW_IDS.has(f.id) && !f.set && !f.show) },
   { k: 'pong', name: '🏓 탁구장', ids: ids((f) => f.set === 'pong') },
   { k: 'winter', name: '❄️ 겨울', ids: ids((f) => f.set === 'winter') },
   { k: 'show', name: '🏆 전시', ids: ids((f) => f.show) },
+  { k: 'npc', name: '이웃의 가구', ids: ids((f) => f.npc) }, // 🏠 npc.md 12장
 ];
 export const furnCatOf = (id) => FURN_CATS.find((c) => c.ids.includes(id))?.k || 'base';
