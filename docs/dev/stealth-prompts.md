@@ -10,7 +10,7 @@
 - 그림 안에 글자 없음(대사는 코드로).
 
 ## ① 사장님 표정 6장
-**제일 먼저.** 참고 사진 `boss.png`를 같이 넣기. 첫 장(진지)이 마음에 들 때까지 뽑고, 나머지는 같은 대화창에서 이어서.
+**제일 먼저.** 참고 사진 `boss.jpg`를 같이 넣기. 첫 장(진지)이 마음에 들 때까지 뽑고, 나머지는 같은 대화창에서 이어서.
 
 ### `boss-calm` 진지 (기본)
 ```
@@ -43,7 +43,7 @@ Waist-up character portrait of the same seafood restaurant owner as the referenc
 ```
 
 ## ② 경비 아저씨 2장
-잡혔을 때 창 옆에 크게 나옴. 참고 사진 `guard.png`를 같이 넣기.
+잡혔을 때 창 옆에 크게 나옴. 참고 사진 `guard.jpg`를 같이 넣기.
 
 ### `guard-proud` 잡았다
 ```
