@@ -1,7 +1,7 @@
 // 👮 광장 경비원 셋: 자리·말 (docs/dev/guards.md). 숫자와 글만 — 움직이기·말 걸기는 plazaGuards.js
 //  beat = 오가는 길 [x, z] · look = 길 끝에 서서 보는 곳('water' 가까운 물 · 'table' 가까운 탁구대 · [x, z]) · rest = 길 끝에서 쉬는 초
 const g = (guard, say) => ({ guard, say }); // guard = 얼굴 그림 pics/guard-<이름>.webp
-const c = (say) => ({ guard: 'car', say, who: '경비원' }); // 얼굴 그림이 아직 없어서 3D로 찍어 씀 (프롬프트 = docs/dev/stealth-prompts.md)
+const c = (say) => ({ guard: 'car', say, who: '경비원' });
 // 말 = 진행(쉿, 낚시 금지)에 따라 셋: before 시작 전 · mid 몇 편 깬 뒤 · after 10편 뒤. 칸마다 [처음, 그다음부터 돌아가며]
 // ⚠️ 목소리는 글로 찾음(scripts/stealth-voice.py) → 글을 고치면 그 말은 목소리가 없어짐
 export const GUARDS = [
