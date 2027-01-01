@@ -397,6 +397,31 @@ async function sqlCheck() {
     must(json(`public.pingpong_furn_get('')`).status === 'no_session', '123: 로그인 없이 가구가 보여요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 192 🏠 이웃의 가구: 그 단골의 다섯 번째 부탁까지 끝낸 사람만 · 500코인 · 여러 개 살 수 있음
+  {
+    const who = `(select id from public.pingpong_players where nick = '점검봇')`, c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    const buy = (id) => json(`public.pingpong_furn_buy(${tk}, '${id}')`), coins = (n) => psql(DB, `update public.pingpong_players set coins = ${n} where nick = '점검봇';`);
+    coins(1200);
+    must(buy('clockBag').status === 'locked', '192: 부탁을 안 끝냈는데 이웃의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'late', 4), (${who}, 'baker', 5);`);
+    must(buy('clockBag').status === 'locked', '192: 네 번째까지만 끝냈거나 다른 단골을 끝냈는데 사져요');
+    psql(DB, `update public.pingpong_npc set step = 5 where player_id = ${who} and npc_id = 'late';`);
+    const a = buy('clockBag'), b = buy('clockBag'), c = buy('clockMask');
+    must(a.status === 'ok' && a.price === 500 && a.coins === 700 && a.furn.clockBag === 1 && b.coins === 200 && b.furn.clockBag === 2, '192: 시계 사기가 이상해요: ' + JSON.stringify([a, b]));
+    must(c.status === 'coins' && c.price === 500, '192: 코인이 모자란데 시계가 사져요: ' + JSON.stringify(c));
+    must(buy('clockWood').status === 'coins', '192: 나무 시계가 없어요');
+    // 193 펭귄·눈사람 아이 가구: 저마다 그 단골을 끝내야 · 산 것은 집에 놓을 수 있음(가진 개수까지)
+    coins(1100); must(buy('mirrorBall').status === 'locked' && buy('hideBucket').status === 'locked', '193: 다른 단골의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'penguin', 5), (${who}, 'snowkid', 4);`);
+    const m = buy('mirrorBall'); must(m.status === 'ok' && m.price === 500 && m.coins === 600 && buy('penguinRack').status === 'ok' && buy('miniSnowman').status === 'locked', '193: 펭귄 가구 사기가 이상해요: ' + JSON.stringify(m));
+    // 194 낚시 영감·고양이 집사 가구
+    coins(1100); must(buy('fishChair').status === 'locked' && buy('catTower').status === 'locked', '194: 다른 단골의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'angler', 5), (${who}, 'butler', 5);`);
+    for (const id of ['fishChair', 'fishBucket', 'catTower', 'silverDish']) { coins(600); const r = buy(id); must(r.status === 'ok' && r.price === 500 && r.coins === 100, `194: ${id} 사기가 이상해요: ` + JSON.stringify(r)); }
+    const h0 = psql(DB, `select lver from public.pingpong_home where player_id = ${who};`).trim();
+    if (h0) { const sv = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`), one = { f: 'mirrorBall', x: 0, z: 0, r: 0, t: 0 }; must(sv([one]).status === 'ok' && sv([one, { ...one, x: 2 }]).status === 'not_owned' && sv([{ ...one, f: 'hideBucket' }]).status === 'not_owned', '193: 이웃의 가구 놓기가 이상해요'); psql(DB, `update public.pingpong_home set layout = '[]', lver = ${+h0} where player_id = ${who};`); }
+    psql(DB, `delete from public.pingpong_npc where player_id = ${who}; delete from public.pingpong_home_furn where player_id = ${who} and (furn_id like 'clock%' or furn_id in ('mirrorBall', 'penguinRack', 'fishChair', 'fishBucket', 'catTower', 'silverDish')); update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 124 ✏️ 꾸미기 저장: 가진 개수 안 · 집 바닥 안 · 정수만 · 40개까지 · 이사하면 비움 (점검봇은 위 122에서 2-A 집, 123에서 스타터팩 + 의자 40)
   {
     const save = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`);
@@ -3534,14 +3559,14 @@ async function browserChecks() {
           must(got.join() === 'junk,paddle,fish', '낚시 잡기 결과가 이상해요: ' + got.join());
           await p.evaluate(() => window.__fish.openDex());
           const cards = await p.evaluate(() => document.querySelectorAll('#dex .card').length);
-          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
+          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 + 📦 쉿, 낚시 금지(놀이가 켜진 곳에서만) — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
           const want = await p.evaluate(async () => {
-            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js')]);
+            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }, { STEALTH }, { FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js'), import('/src/games/stealth/flag.js'), import('/src/games/stealth/rules.js')]);
             const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev'; // dex.js와 같은 규칙
-            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0;
-            return { n: base + xmas + BIG_FISH.length, base, xmas, big: BIG_FISH.length };
+            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0, sneak = STEALTH ? Object.keys(FISH).length : 0;
+            return { n: base + xmas + BIG_FISH.length + sneak, base, xmas, big: BIG_FISH.length, sneak };
           });
-          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big})가 아니에요: ${cards}`);
+          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big} + 📦 쉿, 낚시 금지 ${want.sneak})가 아니에요: ${cards}`);
           // 로그인(가짜 서버) → 던지면 서버가 정하고, 잡으면 코인·도감·월척 랭킹 (28과 같은 규칙)
           await p.evaluate(async () => { const A = await import('/src/account.js'); await A.signup('낚시점검', '1234'); });
           await p.reload({ timeout: LOAD }); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: LOAD });
@@ -3571,7 +3596,7 @@ async function browserChecks() {
             return { cards, rows, got: A.account.player.coins - c0, want, bag: A.account.fishBag.length, say: document.querySelector('#fshop .say').textContent };
           });
           must(shop.cards === 2 && shop.rows === 17 && shop.got === shop.want && shop.bag === 0, '횟집 창·팔기가 이상해요: ' + JSON.stringify(shop));
-          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 17칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
+          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 ${cards}칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
         }
         await p.close();
         flush();

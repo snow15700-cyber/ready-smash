@@ -10,6 +10,7 @@ export const SEATS_OF = {
   chair: [{ x: 0, z: 0.03, y: 0.5, yaw: 0, kind: 'sit' }],
   paddleChair: [{ x: 0, z: 0.04, y: 0.51, yaw: 0, kind: 'sit' }],
   rockingChair: [{ x: 0, z: 0.03, y: 0.5, yaw: 0, kind: 'sit' }],
+  fishChair: [{ x: 0, z: -0.12, y: 0.46, yaw: 0, kind: 'sit' }],
   sofa: [{ x: -0.31, z: 0.1, y: 0.45, yaw: 0, kind: 'sit' }, { x: 0.31, z: 0.1, y: 0.45, yaw: 0, kind: 'sit' }],
   dining: DINING.map((a) => ({ x: Math.sin(a) * 0.55, z: Math.cos(a) * 0.55, y: 0.465, yaw: a + Math.PI, kind: 'sit' })),
   bed: [{ x: 0, z: 0, y: 0.585, yaw: 0, kind: 'lie' }],
@@ -108,7 +109,7 @@ export function createUse(o) {
     const s = SEATS_OF[it.f][i], pose = s.kind === 'sit' ? sitPose(A.c, 'A', s.y) : liePose(A.c);
     A.off = null; A.on = { it, obj: it.obj, key: keyOf(it), i, s, w: world(it, s), pose, t: age / 1000, at: performance.now() - age, from, cover: null };
     if (pose.cover) { A.on.cover = makeCover(); A.on.cover.visible = false; it.obj.add(A.on.cover); }
-    it.obj.userData.sat = true;
+    it.obj.userData.sat = true; if (s.kind === 'sit') it.obj.userData.tap?.(); // 🎣 낚시 의자: 앉으면 입질
   }
   function finish(A, now) {
     const q = A.on, g = A.c.group.position; A.on = null;

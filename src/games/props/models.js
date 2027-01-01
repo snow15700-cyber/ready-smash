@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { canvasTex } from '../../util.js';
 import { SEASON_WINTER } from '../../xmas/flag.js';
 import { XMAS_FOOD, drawXmasFood } from '../../xmas/cozy.js';
+import { hasWinter, winterFood } from './winterFood.js';
 
 const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
 const add = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
@@ -168,9 +169,9 @@ const BUILD = {
 };
 
 // 음식 모형 하나. 돌려줌: Group (userData.tick(t)로 김 같은 움직임)
-export function makeFood(id, seed = 0) {
+export function makeFood(id, seed = 0, winter = SEASON_WINTER) {
   const g = new THREE.Group(), anim = [];
-  BUILD[id](g, anim, seed);
+  if (winter && hasWinter(id)) winterFood(id, g, anim); else BUILD[id](g, anim, seed);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.tick = (t) => { for (const f of anim) f(t); };
   return g;

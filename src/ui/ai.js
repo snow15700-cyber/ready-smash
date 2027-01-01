@@ -29,6 +29,7 @@ export function startAI() {
   setGame(new Game(world, {
     mySide: 0,
     mode: 'ai',
+    chargeServe: true, // 🏓 충전 서브 (docs/dev/serve.md) — 1단계는 여기만
     names: ['나', AI_NAME],
     hud,
     // 김제빵 코스튬: 프라이팬 + 요리사 모자 + 김제빵 앞치마 (보기만)
@@ -54,7 +55,7 @@ export function startAI() {
       if (game === g) { playUI('coin'); hud.stats(game.stats); }
     },
     send: {
-      toss: (side, t, x, slot) => match.toss(side, t, x, slot),
+      toss: (side, t, x, slot, charge) => match.toss(side, t, x, slot, false, charge),
       swing: (side, t, dir, isSwing, slot, spin, power) => match.swing(side, t, dir, isSwing, slot, null, spin, power),
     },
   }));

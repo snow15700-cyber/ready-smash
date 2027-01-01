@@ -11,7 +11,12 @@ export const FURN_PRICE = { bed: 1000, deskB: 700, chair: 300, rug: 500, lamp: 5
   fireplace: 2500, rockingChair: 1750, furRug: 1250, firewood: 1000, wallShelf: 1250,
   paddleRack: 1200, trophyCase: 1600, recordFrame: 800, // 🏆 6-1 탁구 전시 (12/18 사용자 '보통')
   tankBig: 2000, // 🐠 6-3 큰 수조 (12/18 사용자)
-  photoFrame: 800, photoBoard: 1500 }; // 🐋 6-5 대어 폴라로이드 액자·사진 보드 (12/18 사용자) — 서버 SQL 141과 같게
+  photoFrame: 800, photoBoard: 1500, // 🐋 6-5 대어 폴라로이드 액자·사진 보드 (12/18 사용자) — 서버 SQL 141과 같게
+  clockMask: 500, clockBag: 500, clockWood: 500, // 🏠 지각 대리의 전자시계 (1/1 사용자) — 서버 SQL 192와 같게
+  mirrorBall: 500, penguinRack: 500, miniSnowman: 500, hideBucket: 500, // 🏠 가짜 펭귄 · 눈사람 아이 (1/1 사용자) — 서버 SQL 194와 같게
+  fishChair: 500, fishBucket: 500, catTower: 500, silverDish: 500 }; // 🏠 낚시 영감 · 고양이 집사 (1/1 사용자) — 서버 SQL 194와 같게
+// 🏠 이웃의 가구 → 누구의 것 (그 단골의 다섯 번째 부탁까지 끝낸 사람만 삼) — 서버 SQL 194 pingpong__furn_npc와 같게
+export const FURN_NPC = { clockMask: 'late', clockBag: 'late', clockWood: 'late', mirrorBall: 'penguin', penguinRack: 'penguin', miniSnowman: 'snowkid', hideBucket: 'snowkid', fishChair: 'angler', fishBucket: 'angler', catTower: 'butler', silverDish: 'butler' };
 // 🐋 6-5 폴라로이드에 거는 사진 수 (서버 SQL 141과 같게)
 export const PHOTO_CAP = { photoFrame: 1, photoBoard: 5 };
 // 🐟 6-3 수조 한 개에 넣는 물고기 수 (✅ 12/18 사용자 R8) — 서버 SQL 138과 같게

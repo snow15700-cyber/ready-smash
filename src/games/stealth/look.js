@@ -51,7 +51,7 @@ export function makeGuardFig() {
   const mark = makeMark(); mark.sp.position.y = 1.72; c.group.add(mark.sp);
   c.rig = makeBend(c); c.head.parent.add(hx); c.rig.chest.add(torch); c.rig.refresh(); /* ⚠️ 모자·손전등을 옮긴 뒤에 refresh (먼저 하면 두 번 휘어 떨어짐) */ const mv = makeMover(c, torch), hat = new THREE.Group(); c.head.parent.add(hat); // 모자·얼굴은 머리를, 손전등은 가슴을 따라감 · hat = 뒤집어쓴 상자 자리
   let ph = 0;
-  return { group: c.group, mark, hat, free: () => c.rig.dispose(), pose(g, now, dt, end) {
+  return { group: c.group, mark, hat, chest: c.rig.chest, free: () => c.rig.dispose(), pose(g, now, dt, end) {
     const w = min(1, g.speed / 2), run = g.st === 'chase' ? 1 : 0; ph += dt * (g.speed ? 5 + g.speed * 1.7 : 0); c.group.position.set(g.x, H(g.x, g.z), g.z); c.group.rotation.y = g.yaw;
     b.position.y = w * abs(sin(ph)) * (0.06 + run * 0.05) + sin(now * 2.1) * 0.006; mv.to(guardPose(g, now, ph, end), dt, g.st === 'chase' || end || g.st === 'covered' ? 16 : 8);
   } };

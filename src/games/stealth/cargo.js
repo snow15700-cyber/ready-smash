@@ -1,9 +1,9 @@
 // 📦 쉿, 낚시 금지 — 들고 다니는 것과 놓인 것의 모양 (docs/dev/stealth-fishing.md): 물고기 양동이 · 회 보자기 · 물가에서 쓰는 낚싯대
 import * as THREE from 'three';
-import { shoreAt } from '../island/ground.js';
 import { dropGeo, makeBobber, makeLine, makeRod, seaHeight } from '../fishing/world.js';
 import { makeModel } from '../fishing/models.js';
 import { REEL } from './rules.js';
+import { waterYaw } from './sight.js';
 
 const { PI, sin, cos, hypot, atan2 } = Math, mat = (color) => new THREE.MeshLambertMaterial({ color });
 const put = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
@@ -27,7 +27,7 @@ const slots = [[0.01, 0], [-0.075, 0.035], [0.085, 0.03], [-0.03, -0.075], [0.04
   return g;
 }
 
-export const waterYaw = (at) => { let best = 9, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * PI, d = shoreAt(at[0] - sin(a) * 3, at[1] - cos(a) * 3).d; if (d < best) { best = d; yaw = a; } } return yaw; }; // 물이 가장 가까운 쪽
+export { waterYaw };
 /* 다음에 물 물고기의 그림자 (물 위에서 어른거림). big = 큰 놈 */
 export function makeShade() {
   const m = new THREE.MeshBasicMaterial({ color: '#06202e', transparent: true, opacity: 0.62, depthWrite: false, depthTest: true, side: THREE.DoubleSide }), s = new THREE.Shape(); s.ellipse(0, 0, 0.42, 0.15, 0, PI * 2); const t = new THREE.Shape(); t.moveTo(-0.34, 0); t.lineTo(-0.68, 0.19); t.lineTo(-0.58, 0); t.lineTo(-0.68, -0.19);
@@ -56,3 +56,5 @@ export function makeTackle(c, root) {
 }
 export const lookAt = (a, b) => atan2(-(b[0] - a[0]), -(b[1] - a[1]));
 export const far = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+/* 🟢 와사비 한 덩이 (던지는 것) */
+export function makeWasabi() { const g = new THREE.Group(), m = mat('#9cc65a'); for (const [x, y, z, r] of [[0, 0, 0, 0.09], [0.06, 0.03, 0.02, 0.06], [-0.05, 0.04, -0.03, 0.06], [0, 0.09, 0, 0.045]]) put(g, new THREE.SphereGeometry(r, 12, 9), m, x, y, z); return g; }

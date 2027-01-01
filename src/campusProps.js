@@ -311,11 +311,9 @@ export function foodTruck(anim, { menu = true } = {}) {
   box(g, L, UP, Z - 0.1, cream, cx, yU, (-Z - 0.1) / 2); // 뒤 절반
   box(g, OL - X0, UP, Z + 0.1, cream, (X0 + OL) / 2, yU, (Z - 0.1) / 2);
   box(g, X1 - OR, UP, Z + 0.1, cream, (OR + X1) / 2, yU, (Z - 0.1) / 2);
-  // 판매창 안: 불 켜진 뒷벽 · 바닥 · 냄비·컵
+  // 판매창 안: 불 켜진 뒷벽 · 바닥 (조리 도구는 이모님 것 = games/keepers/auntie.js)
   box(g, OR - OL, UP, 0.03, litM(0xfff0d2, 0.3, 1.1), (OL + OR) / 2, yU, -0.085);
   box(g, OR - OL, 0.04, Z + 0.1, flat(0x7a4a2c), (OL + OR) / 2, YC + 0.02, (Z - 0.1) / 2);
-  cyl(g, 0.2, 0.18, 0.22, MAT.alu, -0.6, YC + 0.15, 0.2, 10);
-  for (let i = 0; i < 3; i++) cyl(g, 0.06, 0.05, 0.16, flat([0xf7f4ee, 0xf2c94a, 0xf7f4ee][i]), 0.05 + i * 0.16, YC + 0.1, 0.35, 8);
   // 나무 기둥·들보 (판매창 쪽 + 네 모서리)
   const post = (x, z) => box(g, 0.12, YT - YF, 0.12, wd, x, (YF + YT) / 2, z);
   for (const x of [X0 + 0.06, OL - 0.45, OL, OR, X1 - 0.06]) post(x, Z + 0.01);

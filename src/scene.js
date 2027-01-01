@@ -1,4 +1,5 @@
 // Three.js 로우폴리 카툰 체육관, 탁구대, 캐릭터
+import { createChargeRing } from './chargeRing.js';
 import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
@@ -621,6 +622,7 @@ export function createWorld(canvas) {
   ring.add(ringTarget, ringMove);
   ring.visible = false;
   scene.add(ring);
+  const chargeRing = createChargeRing(scene); // 🏓 충전 서브 표시 (serve.md)
 
   // 노리는 방향 표시 (상대 테이블 위)
   const aim = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.09, 28), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.55, depthWrite: false }));
@@ -718,7 +720,7 @@ export function createWorld(canvas) {
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
   const world = {
-    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
+    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, chargeRing, aim, crowd,
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
@@ -739,6 +741,9 @@ export function createWorld(canvas) {
       return slow.t;
     },
     smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
+    tossLook: false, // 🏓 충전 서브로 뜬 공이 화면 위로 나가면 그만큼 올려다봄 (serve.md)
+    tossTilt: 0,
+    serveCam: null, // 🏓 충전 서브 줌인 { fov, look, push } (serveShow.js)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
@@ -813,13 +818,22 @@ export function createWorld(canvas) {
       }
       this.shake *= Math.exp(-dt * 12);
       // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
-      const z = this.smashZoom, r = this.smashRecv;
+      const z = this.smashZoom, r = this.smashRecv || this.serveCam;
       const fov = P.fov - SMASH_CAM.fov * z - (r ? r.fov : 0);
       const lk = Math.max(SMASH_CAM.look * z, r ? r.look : 0);
       if (r && r.push > 0.001) camera.position.add(camLookZ.subVectors(ball.position, camera.position).normalize().multiplyScalar(r.push));
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       if (lk > 0.001) camLookZ.copy(camLook).lerp(ball.position, lk);
       camera.lookAt(lk > 0.001 ? camLookZ : camLook);
+      // 🏓 높이 뜬 서브 공: 화면 위쪽 85% 선을 넘는 만큼만 고개를 듦 → 떨어져서 칠 때쯤엔 저절로 원래 화면
+      let up = 0;
+      if (this.tossLook) {
+        camera.updateMatrixWorld();
+        const q = camera.worldToLocal(camLookZ.copy(ball.position));
+        up = Math.max(0, Math.atan2(q.y, -q.z) - Math.atan(Math.tan((camera.fov * Math.PI) / 360) * 0.85));
+      }
+      this.tossTilt += (up - this.tossTilt) * (1 - Math.exp(-dt * 24));
+      if (this.tossTilt > 0.0005) camera.rotateX(this.tossTilt);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
