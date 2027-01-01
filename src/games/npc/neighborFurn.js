@@ -1,4 +1,4 @@
-// 🏠 이웃이 된 단골의 가구 (docs/dev/npc.md 12장) — 지금은 시안(home-mock.html ?v=K-…)만 씀, 가구점에는 아직 없음
+// 🏠 이웃이 된 단골의 가구 (docs/dev/npc.md 12장) — 가구점 '이웃의 가구' 칸(다섯 번째 부탁까지 끝낸 단골 것만 삼, 서버 SQL 192가 확인) · 내 집 · 그 단골의 집 · 시안(home-mock.html ?v=K-…)
 //  규칙은 home/furniture.js와 같음: 원점 = 바닥 칸 가운데 · 앞 = +z · 책상 위에 올리는 가구. 누르면 g.userData.tap()
 import * as THREE from 'three';
 import { canvasTex } from '../../arena-kit.js';
@@ -64,3 +64,12 @@ export const LATE_CLOCKS = {
     for (const x of [-0.17, 0.17]) cyl(b, 0.02, 0.022, 0.01, sk, x, 0.002, 0, 12); wire(g, b, s, btn);
   },
 };
+
+// home/furniture.js FURNITURE 목록 끝에 붙음. npc = 누구의 가구인가 (값은 rules.js FURN_PRICE)
+const CLOCK = { icon: '⏰', w: 0.5, d: 0.5, on: true, npc: 'late' };
+export const NPC_FURNITURE = [
+  { id: 'clockMask', name: '안대 쓴 시계', ...CLOCK, h: 0.3, note: '지금 시각을 알려 주는 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
+  { id: 'clockBag', name: '서류가방 시계', ...CLOCK, h: 0.35, note: '넥타이가 삐져나온 가방 모양 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
+  { id: 'clockWood', name: '나무 시계', ...CLOCK, h: 0.3, note: '큰 단추와 구름이 달린 전자시계 · 누르면 "5분만 더" · 바닥이나 책상 위에' },
+];
+export const NPC_BUILD = { clockMask: (g) => LATE_CLOCKS.A(g), clockBag: (g) => LATE_CLOCKS.B(g), clockWood: (g) => LATE_CLOCKS.C(g) };

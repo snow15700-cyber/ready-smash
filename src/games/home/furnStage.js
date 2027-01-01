@@ -31,13 +31,13 @@ export function disposeTree(o) {
 // 가구 하나: 둥근 받침 위에(벽 가구는 작은 벽에 걸어서) → { root, span, cy }
 function buildOne(id) {
   const it = byId[id], g = new THREE.Group();
-  const r = Math.max(0.55, Math.hypot(it.w, it.d || 0.5) / 2 + 0.25);
+  const tiny = it.npc && it.on, r = tiny ? 0.34 : Math.max(0.55, Math.hypot(it.w, it.d || 0.5) / 2 + 0.25);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.04, 0.08, 40), toon(0xf8efdf)); base.position.y = -0.04; g.add(base);
   const f = makeFurniture(id);
   if (it.hang) { base.visible = false; g.add(f); return { root: g, span: 1.3, cy: 2.0, item: f, size: [0.8, 0.8, 0.8], base: 1.6, pivot: 2.0 }; } // 천장 등: 공 둘레만
   if (it.wall) { wall(g, [-0.55, -0.06], [0.55, -0.06], { h: 1.3, paint: COL.cream }); f.position.set(0, 0.68, 0.02); }
   g.add(f);
-  return { root: g, span: Math.max(it.w, it.d || 0.3, it.wall ? 1.3 : it.h) + 0.5, cy: it.wall ? 0.68 : Math.max(0.12, it.h * 0.45),
+  return { root: g, span: tiny ? 0.45 : Math.max(it.w, it.d || 0.3, it.wall ? 1.3 : it.h) + 0.5, cy: it.wall ? 0.68 : Math.max(0.12, it.h * 0.45),
     item: f, size: [Math.max(0.55, it.w + 0.1), it.wall ? 0.9 : Math.max(0.4, it.h + 0.06), Math.max(0.5, (it.d || 0.3) + 0.1)], base: it.wall ? 0.24 : 0 }; // item·size·base = 🎁 상자 (giftBox.js)
 }
 // 🎁 묶음: 원룸 1-A에 놓은 모습

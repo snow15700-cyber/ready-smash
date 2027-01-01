@@ -1388,7 +1388,7 @@ function onHomeMsg(m) {
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
   if (m.k === 'use') { const a = cleanUse(m); if (a) view?.useOther(p.id, a); return; } // 🪑 앉음·일어남
   if (m.k === 'lt') { const a = mode === 'own' && cleanLight(m); if (a && view) { view.light().put(...a); sendLights(); } return; } // 💡 손님이 불을 켜고 끔 (주인만 받아 모두에게)
-  if (m.k === 'mug' || m.k === 'snow') { const a = cleanPlay(m); if (a) view?.playOther(p.id, a); return; } // 🧸 잔을 듦·스노볼
+  if (m.k === 'mug' || m.k === 'snow' || m.k === 'clock') { const a = cleanPlay(m); if (a) view?.playOther(p.id, a); return; } // 🧸 잔을 듦·스노볼
   if (m.k === 'cpet') { // 🐱 누가 우리 집 고양이를 쓰다듬음 (연출만 · 주인에게 알림)
     const now = performance.now(), id = m.c;
     if (!isHomeCat(id) || now - (petGot.get(p.id) ?? -9e9) < 2500) return;
