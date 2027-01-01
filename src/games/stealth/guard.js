@@ -106,7 +106,7 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
       if (g.sus > G.ask && last) { set('ask'); say(pick(SAY.ask)); return; }
       if (idle > 0) { idle -= dt; face(base, dt, 3); if (idle <= 0) { g.idle = ''; next(); } return; }
       if (wait > 0) { wait -= dt; face(base + sin((1.8 - wait) * 3.4) * 0.95, dt, 2.6); if (wait <= 0) next(); return; }
-      if (!route.length) next(); if (walk(G.walk * lv.walk * (me.alert ? ALERT.walk : 1), dt, 3.4, sin(t * 1.3) * 0.28)) { if ((leg === 0 || leg === pts.length - 1) && lv.rest && !me.alert) { idle = lv.rest; g.idle = Math.random() < 0.5 ? 'yawn' : 'view'; base = post === lv.stair ? g.yaw : waterYaw([g.x, g.z]); say(g.idle === 'yawn' ? SAY.rest[0] : pick(SAY.rest.slice(1))); } else if (Math.random() < 0.5) { wait = 1.8; base = g.yaw; } } return;
+      if (!route.length) next(); if (walk(G.walk * lv.walk * (me.alert ? ALERT.walk : 1), dt, 3.4, sin(t * 1.3) * 0.28)) { if ((leg === 0 || leg === pts.length - 1) && lv.rest && !me.alert) { idle = (post === lv.stair && lv.stairRest) || lv.rest; g.idle = Math.random() < 0.5 ? 'yawn' : 'view'; base = post === lv.stair ? g.yaw : waterYaw([g.x, g.z]); say(g.idle === 'yawn' ? SAY.rest[0] : pick(SAY.rest.slice(1))); } else if (Math.random() < 0.5) { wait = 1.8; base = g.yaw; } } return;
     }
     // ask: 잠깐 쳐다봄 → 본 곳까지 다가감 → 둘러봄 → 돌아감
     if (g.exposed && t > 0.7) to(last);
