@@ -1,6 +1,6 @@
 // 🐾 고양이마다 있는 곳 (docs/dev/cats.md 4단계): 'plaza' 광장(나를 따라옴) · 'home' 우리 집 · 'pier' 선착장 — 늘 한 곳에만 (12/25 사용자: 광장 고양이와 집 고양이를 나눔)
 //  · 기본 = ♥3 이상 모두 광장(12/4 사용자: 피리 부는 사나이처럼 줄지어) · 집 = 서버 account.home.cats(SQL 144, ♥6) · 선착장 = 이 PC localStorage(선수마다)
-//  · 다른 사람에게는 맨 앞 한 마리만 보임(그래픽 부하, plazaCats.js myCatState)
+//  · 다른 사람에게도 줄 전체가 보임(plazaCats.js myCatState)
 //  · three·화면 코드 없음 → 탁구 화면(matchCat.js)도 가볍게 씀
 import { account } from '../../account.js';
 import { HOME_OPEN } from '../home/rules.js';
