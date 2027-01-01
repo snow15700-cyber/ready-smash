@@ -28,6 +28,7 @@ import { makeAway, makeDawn, makeGrab, makeLay, makeSpoil, STAND, layYaw } from 
 import { litBox, litFig, night, sunrise } from './night.js';
 import { hideFar, showFar } from './farHide.js';
 import { STEALTH } from './flag.js';
+import { warmUp } from './warm.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, landed, open, prog, saw, sawAt, sync, won } from './progress.js';
 import { makeWheel } from './wheel.js';
@@ -61,14 +62,14 @@ function load() { const L = S.bag.slice(0, S.fish.length); grip(false); S.cargo.
 
 /* ───── 시작 · 끝 ───── */
 function choose(kind) { if (!free()) return; initAudio(); loadSounds(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); prog(); const k = kind === 'orders' && freeOpen() ? 'orders' : 'list'; win(k); sync().then(() => { if (picking && page === k && !talking()) win(k); }); } // 편·주문 고르기
-function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
+function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); prepare(i); } // 사장님이 맡기는 말 → 시작
 function knockBox() { if (!free() || !prop) return; choose(); if (!picking) return; win(''); document.body.classList.add('stealth-on'); peek = makePeek(prop, fig()?.disp || START, hushText, () => { document.body.classList.remove('stealth-on'); if (picking) win('list'); }); } // 상자에 E: 인트로 → 작전 창
 function hushText(t) { const q = $('.st-hush'); q.classList.toggle('on', !!t || (!!peek && !peek.over)); q.querySelector('p').textContent = t; q.querySelector('b').hidden = !t; }
 function unpeek() { const q = peek; peek = null; q?.free(); ui?.querySelector('.st-hush').classList.remove('on'); }
 /* 🕵️ 작전 밖에서 나누는 말 (lure.js 경비원) */
 export const inGame = () => !!S;
 export function chat(title, lines) { if (!free()) return; initAudio(); makeUi(); picking = chatting = true; ui.hidden = false; ui.classList.add('pick'); win(''); document.body.classList.add('stealth-on'); talk(ui, title, lines, unpick); }
-function unpick(go) { if (!picking) return; if (!go) dayBreak(); picking = chatting = false; unpeek(); hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
+function unpick(go) { if (!picking) return; if (!go) { dayBreak(); dropKit(); } picking = chatting = false; unpeek(); hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
 function dayBreak() { if (dusk) { dusk = false; sunrise(2); } } // 밤인 채로 고르다가 그만둠 → 동이 틈
 /* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
 function recruit(post) {
@@ -84,15 +85,27 @@ function warmMen() {
   const list = []; for (const m of [...S.men, S.spare]) m?.man.group.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; list.push(o); } });
   let n = 0; const s = S, end = () => { for (const o of list) o.frustumCulled = true; if (s.spare) s.spare.man.group.visible = s.spare.fan.mesh.visible = false; }, go = () => { if (S !== s || ++n > 4) end(); else requestAnimationFrame(go); }; if (S.spare) S.spare.man.group.position.y = -40; requestAnimationFrame(go);
 }
-function start(i = free1 || ep, n = 0) {
-  unpick(true); if (!free()) { const B = document.body.classList; if (n < 20 && !S) { B.add('stealth-on'); requestAnimationFrame(() => start(i, n + 1)); } else if (!S) { B.remove('stealth-on'); dayBreak(); } return; } // 상자 인트로 카메라가 풀리는 한두 장면을 기다림
-  initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
-  const root = V().root, box = litBox(makeBox(gold)), goal = makeGoal(), pond = makeGoal(), tails = makeTails(BOX.w, BOX.d), shade = makeShade(), noise = makeNoise(), men = L.posts.map(recruit);
+/* ⚡ 놀이에 쓸 것을 이야기를 읽는 동안 미리 만들어 둠(kit): 이야기가 끝나고 밤이 되는 순간 멈칫하지 않게. 못 만든 채 건너뛰면 start()가 만듦 */
+let kit = null;
+function build() {
+  const L = E(), gold = prog().gold, root = V().root;
   const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
-  const f0 = fig(), c = f0?.c; if (!c) { dayBreak(); return; } keepFig(f0);
-  const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
+  return { box: litBox(makeBox(gold)), up: makeBox(gold), gold, goal: makeGoal(), pond: makeGoal(), tails: makeTails(BOX.w, BOX.d), shade: makeShade(), noise: makeNoise(), men: L.posts.map(recruit), cats, cargo: makeCargo(L.job === 'give' ? 'dish' : 'fish') };
+}
+const kitShow = (k, on) => { for (const m of k.men) m.man.group.visible = m.fan.mesh.visible = on; for (const q of k.cats) { q.fig.group.visible = on; q.bub.visible = false; } };
+function prepare(i) {
+  dropKit(); const want = talking(); setTimeout(() => { // 첫 컷신 그림이 뜬 다음에
+    if (S || kit || !want || !talking() || !picking || chatting || !V()) return; const k = kit = { ...build(), key: String(i) }; kitShow(k, false); if (E().job !== 'give') wheel.load();
+    warmUp([k.box, k.up, k.goal.group, k.pond.group, k.tails.group, k.shade.group, k.noise.mesh, k.cargo, ...k.men.flatMap((m) => [m.man.group, m.fan.mesh]), ...k.cats.map((q) => q.fig.group)], V().root, () => kit === k).catch((e) => console.warn('[쉿, 낚시 금지] 미리 준비', e));
+  }, 250);
+}
+function dropKit() { const k = kit; kit = null; if (!k) return; for (const m of k.men) m.man.free(); for (const q of k.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } for (const g of [k.box, k.up, k.goal.group, k.pond.group, k.noise.mesh, k.shade.group, k.cargo, ...k.men.flatMap((m) => [m.man.group, m.fan.mesh])]) { g.removeFromParent(); dispose(g); } }
+function start(i = free1 || ep, n = 0) {
+  unpick(true); if (!free()) { const B = document.body.classList; if (n < 20 && !S) { B.add('stealth-on'); requestAnimationFrame(() => start(i, n + 1)); } else if (!S) { B.remove('stealth-on'); dayBreak(); dropKit(); } return; } // 상자 인트로 카메라가 풀리는 한두 장면을 기다림
+  initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), root = V().root;
+  const f0 = fig(), c = f0?.c; if (!c) { dayBreak(); dropKit(); return; } keepFig(f0); if (kit && (kit.key !== String(i) || kit.gold !== prog().gold)) dropKit(); const k0 = kit || build(), { box, up, gold, goal, pond, tails, shade, noise, men, cats, cargo } = k0; kit = null; kitShow(k0, true);
   let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
-  S = { c, f: f0, mv: makeMover(c), up: makeBox(gold), gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, pond, tails, shown: 0, peek: [], noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
+  S = { c, f: f0, mv: makeMover(c), up, gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, pond, tails, shown: 0, peek: [], noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
   box.add(tails.group); if (L.job !== 'give') wheel.load();
   root.add(goal.group, pond.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); if (L.stair && !S.spare && !S.men.some((m) => m.late)) S.spare = recruit(L.stair); warmMen(); ticket(); goIn();
 }
