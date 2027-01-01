@@ -743,6 +743,7 @@ export function createWorld(canvas) {
     smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
     tossLook: false, // 🏓 충전 서브로 뜬 공이 화면 위로 나가면 그만큼 올려다봄 (serve.md)
     tossTilt: 0,
+    serveCam: null, // 🏓 충전 서브 줌인 { fov, look, push } (serveShow.js)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
@@ -817,7 +818,7 @@ export function createWorld(canvas) {
       }
       this.shake *= Math.exp(-dt * 12);
       // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
-      const z = this.smashZoom, r = this.smashRecv;
+      const z = this.smashZoom, r = this.smashRecv || this.serveCam;
       const fov = P.fov - SMASH_CAM.fov * z - (r ? r.fov : 0);
       const lk = Math.max(SMASH_CAM.look * z, r ? r.look : 0);
       if (r && r.push > 0.001) camera.position.add(camLookZ.subVectors(ball.position, camera.position).normalize().multiplyScalar(r.push));
