@@ -13,11 +13,11 @@ import { hidePaddle, showPaddle } from '../fishing/world.js';
 import { ISLE } from '../island/flag.js';
 import { nearRoad } from '../island/roads.js';
 import { HALF, NOSE } from '../island/traffic.js';
-import { coverSolids, makeCargo, makePiles, makeTackle } from './cargo.js';
+import { makeCargo, makeTackle } from './cargo.js';
 import { createGuard } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, EPISODES, FRESH, GUARD, ME, REACH, REEL, SAY, SPOTS, START, START_YAW } from './rules.js';
-import { beside, camBlocks, setCovers } from './sight.js';
+import { beside, camBlocks } from './sight.js';
 import { sfx } from './sound.js';
 import { STORY, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
@@ -28,7 +28,7 @@ const OPEN = ISLE && !IS_MOBILE && Q !== '0' && (Q === '1' || IS_TEST || ['local
 const HOME = MARKET.door, EYE = { up: 1.45, box: 0.62 }, LOOKY = { up: 1.1, box: 0.72 };
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { hypot, atan2, sin, cos } = Math;
 
-let S = null, ui = null, prop = null, pin = null, near = false, picking = false, ep = 0, shift = false, hold = false, piles = null, was = 0, moving = false; // S = 지금 판 · ep = 고른 편(0부터) · hold = 꾹 누르는 중(왼쪽 단추·E) · prop = 횟집 옆 빈 상자 · moving = 시작 자리로 옮기는 중
+let S = null, ui = null, prop = null, pin = null, near = false, picking = false, ep = 0, shift = false, hold = false, was = 0, moving = false; // S = 지금 판 · ep = 고른 편(0부터) · hold = 꾹 누르는 중(왼쪽 단추·E) · prop = 횟집 옆 빈 상자 · moving = 시작 자리로 옮기는 중
 const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v = new THREE.Vector3(), canvas = () => world.renderer.domElement;
 const quiet = () => !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro, .isle-ride') && !document.querySelector('.howto-pop:not(.hidden)');
 const free = () => !S && !picking && plazaApi.canWalk?.() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && quiet() && !addons().some((a) => a.id !== 'stealth' && (a.takesOver?.() || a.seated?.()));
@@ -47,7 +47,7 @@ function start(i = ep) {
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
     m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
   });
-  covers(true); const c = fig()?.c, cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
+  const c = fig()?.c, cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
   S = { c, cargo, tackle: c && makeTackle(c, root), box, men, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
   root.add(goal.group, noise.mesh); document.body.classList.add('stealth-on'); ui.hidden = false; again();
 }
@@ -58,13 +58,8 @@ function again() { // 처음 자리에서 (다시 하기도)
   S.alert = 0; for (const m of S.men) { m.guard.reset(S.target); m.bub.visible = false; } win(''); help(12); grabMouse(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; covers(false); const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const g of [s.box, s.goal.group, s.noise.mesh, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
+  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const g of [s.box, s.goal.group, s.noise.mesh, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
   V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
-}
-/* 짐더미: 놀이 동안만 세우고 걷기·시야를 막음 (자리를 고르면 광장에 늘) */
-function covers(on) {
-  if (on === !!piles) return; if (on) { piles = makePiles(); piles.userData.noBake = true; V().root.add(piles); } else { dispose(piles); piles = null; }
-  setCovers(on ? coverSolids : []); PLAZA.nav.add([...(PLAZA.isle?.solids || []), ...(on ? coverSolids : [])]);
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
 function grip(on) {

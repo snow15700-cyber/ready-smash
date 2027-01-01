@@ -12,6 +12,7 @@ import { buildIsleLights } from './lights.js';
 import { REAL, bakeSnow } from './real.js';
 import { PAD } from './nav.js';
 import { WAY, openRoom } from './roads.js';
+import { coverSolids, makePiles } from '../stealth/piles.js';
 import { makeRoom } from '../village/roadRoom.js';
 import { ISLE_SNOW } from './snowMap.js';
 import { SK, SKIN, bakeSkin } from './skin.js';
@@ -27,6 +28,7 @@ export function buildIsleCampus() {
   const dolphins = makeDolphins(SEA_Y); dolphins.group.name = 'dolphins'; root.add(dolphins.group); anim.push(dolphins.update);
   if (FAR_ON) { const far = buildFarVillage(); root.add(far, buildFarBridge()); if (far.userData.tick) anim.push(far.userData.tick); } // 바다 건너 겨울 마을 + 돌다리
   let lanterns = []; if (SEASON_WINTER) { const lt = buildIsleLights(w, anim); lanterns = lt.dots; root.add(lt.root); w.solids.push(...lt.solids); } // 💡 줄전구 · 빛 터널 · 길가 랜턴
+  const piles = makePiles(); piles.name = 'piles'; root.add(piles); w.solids.push(...coverSolids); // 📦 짐더미 7곳 (잠입 놀이의 숨을 곳)
   // 찻길 차 · 굴뚝 연기
   w.cars.group.userData.dyn = true; let was = null; anim.push((t) => { w.cars.tick(Math.min(0.1, Math.max(0, t - (was ?? t)))); was = t; });
   PLAZA.isle = w; // 섬 드라이브(plazaRide.js)가 찻길 차를 씀
