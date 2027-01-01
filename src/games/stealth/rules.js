@@ -73,7 +73,7 @@ export const COVER = { sec: 20, reach: 1.6, backT: 2.8 };
 // 🐈 고양이: 짐 냄새를 맡는 거리 m · 빠르기 m/s · 따라붙는 거리 · 첫 울음·다음 울음까지(초) · 울음이 경비에게 들리는 거리 · 가만히 있는 상자에 싫증 나는 시간 · 딴청 피우는 시간 · 놓치는 거리
 export const CAT = { smell: 9, speed: 3.3, near: 1.3, first: 2.5, again: 5.5, loud: 12, bored: 4, rest: 16, lose: 15 };
 // 🏠 경비 초소 (사용자 1번 고름: 빵집 옆 물가). 광장에 늘 서 있음 (piles.js). to = 10편에서 회를 내려놓는 곳
-export const POST = { at: [24, -21.4], yaw: 0.3, to: [23.4, -23.2] };
+export const POST = { at: [24, -21.4], yaw: 0.3 + Math.PI, to: [24.6, -19.5] };
 // stairRest = 그 경비가 길 끝에서 딴짓하는 시간(없으면 rest) · stair = 🪜 물고기를 다 낚은 뒤에만 계단 위에 나타나는 경비의 길. 이 경비만 CALM_Z 남쪽도 봄
 // 📖 편 (모두 10편). stops = 차례로 갈 곳들(mid = 지나가기만 하면 저장, 잡히면 거기서 다시) · siren = 처음부터 끝까지 경계 태세 · sunja = 순자: 잡는 순간 모두 추격, 잡히면 그 순간부터 다시 · need = 이만큼 낚아야 돌아감 · lift = 벽 옆 상자도 코앞에서 이만큼(초) 보면 들춤 · cover = 상자 씌우기 횟수 · cats = 고양이 자리 · job both = 낚아서 바로 to로 · job: steal = 낚아서 횟집으로 · give = 회를 가게 문 앞까지 · eye = '?'가 차는 빠르기 배수 · grace = 이 시간(초)이 지나면 신선도가 저절로 떨어짐(0 = 안 떨어짐) · rush = 차 빠르기 배수
 export const EPISODES = [
