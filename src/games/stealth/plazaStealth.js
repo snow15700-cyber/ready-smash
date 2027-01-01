@@ -336,7 +336,7 @@ if (OPEN) {
   addEventListener('blur', () => { shift = hold = false; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   registerAddon({
     id: 'stealth', order: 80, frame, hidden: () => { unpick(); stop(); silence(); pin?.classList.remove('on'); near = false; },
-    nearE: () => !!S || picking || near, noBubble: () => !!S, noWalk: () => picking || (!!S && (S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : GREED[S.on ? 'box' : shift ? 'run' : 'walk'][S.fish.length]),
+    nearE: () => !!S || picking || near, noBubble: () => !!S, noRun: () => !!S, /* 자기 달리기(Shift)가 따로 */ noWalk: () => picking || (!!S && (S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : GREED[S.on ? 'box' : shift ? 'run' : 'walk'][S.fish.length]),
     noEmote: (p) => (!p && S ? '숨어드는 중에는 할 수 없어요' : null), yieldTo: () => { if (!moving) { unpick(); stop(); } },
   });
 }

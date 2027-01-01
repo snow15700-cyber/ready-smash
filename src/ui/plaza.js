@@ -29,7 +29,7 @@ import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/x
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, goPerson, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
-import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
+import { RUN, cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
@@ -367,6 +367,7 @@ const keys = initKeys({
 function walkMul() {
   let m = 1, n = 5;
   for (const a of addons()) { const v = a.walkMul?.(); if (v != null) { m = Math.min(m, v); if (a.walkFine) n = 10; } }
+  if (m === 1 && keys.shift && !addons().some((a) => a.noRun?.())) return RUN; // 🏃 Shift 달리기
   if (m <= 0.16) return 0.15; // 꽉 찬 큰 눈덩이 = 15% (12/14)
   return Math.max(0.2, Math.min(1, Math.round(m * n) / n));
 }
@@ -395,7 +396,7 @@ function walkTo(pt, { then = null, keepSeat = false } = {}) {
 }
 function stepWalk(from, to, nowMs) {
   const v = walkMul();
-  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) };
+  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v !== 1 ? { v } : {}) };
   view.put(myFig());
   sendInfo();
 }

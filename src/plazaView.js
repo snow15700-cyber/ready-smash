@@ -26,6 +26,7 @@ import { makeCharacter } from './scene.js';
 import { disposeTree, shared } from './util.js';
 import { camInvert } from './camPrefs.js';
 
+export const RUN = 1.3; // 🏃 Shift 달리기 = 걷기의 몇 배 (1/1 사용자)
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 40; // 카메라에서 이 거리(m)보다 먼 사람은 이름표 생략 (12/27 사용자 요청 16 → 40: 카메라가 내 뒤 8~15m라 16이면 바로 옆 사람만 보였음)
 const KEEPER_TICK = 25, KEEPER_SEE = 48; // 일하는 사장님들이 움직이는 거리 · 횟집 사장님을 그리는 거리 (m, 카메라에서)
@@ -38,7 +39,7 @@ export const CAM = {
 };
 const TOUCH_SLOP = 8; // 이만큼(px) 안 움직이고 떼면 '클릭(탭)'
 
-// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.1~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
+// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.1~1, 없으면 1, 🏃 달리기 RUN — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
 export function posAt(w, nowMs) {
   const [fx, fz] = w.from, [tx, tz] = w.to;
   const dx = tx - fx, dz = tz - fz, d = Math.hypot(dx, dz);
@@ -46,6 +47,7 @@ export function posAt(w, nowMs) {
   const s = Math.min(d, Math.max(0, (nowMs - w.t) / 1000) * WALK_SPEED * (w.v || 1)) / d;
   return [fx + dx * s, fz + dz * s];
 }
+const pace = (v = 1) => (v > 1 ? v : 0.4 + 0.6 * v); // 발 박자 배수
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // 받은 걷기 정보 다듬기: 숫자 아님·광장 밖은 버리거나 광장 안으로
 export function cleanWalk(w, nowMs) {
@@ -58,7 +60,7 @@ export function cleanWalk(w, nowMs) {
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
     ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 — 12/12 예전 WASD 버전이 보냄 (12/13부터 화면 기준이라 안 보냄)
-    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.1, w.v) } : {}), // 느리게 걷기 (0.1~1로 자름 — ❄️ 큰 눈덩이 15%, 12/14)
+    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v !== 1 ? { v: clampN(w.v, 0.1, RUN) } : {}), // 느리게 걷기·달리기 (0.1~RUN으로 자름 — ❄️ 큰 눈덩이 15%, 12/14)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }
@@ -890,7 +892,7 @@ export function createPlazaView(world, handlers) {
         g.visible = f.me ? !meHidden : !f.hold && (!filter || filter(f, f.disp));
         const left = Math.hypot(f.w.to[0] - f.disp[0], f.w.to[1] - f.disp[1]);
         const moving = left > 0.04, held = lock && f.me; // held = 📦 몸은 화면이 보는 쪽 (옆걸음·뒷걸음)
-        if (held) { f.yaw = cam.yaw; if (moving) f.phase += dt * 11 * (0.4 + 0.6 * (f.w.v || 1)); }
+        if (held) { f.yaw = cam.yaw; if (moving) f.phase += dt * 11 * pace(f.w.v); }
         else if (moving) {
           const dx = f.w.to[0] - f.w.from[0], dz = f.w.to[1] - f.w.from[1];
           if (Math.hypot(dx, dz) > 0.01) {
@@ -899,7 +901,7 @@ export function createPlazaView(world, handlers) {
             d = Math.atan2(Math.sin(d), Math.cos(d));
             f.yaw += d * (1 - Math.exp(-dt * 12));
           }
-          f.phase += dt * 11 * (0.4 + 0.6 * (f.w.v || 1)); // 느리게 걸으면 발걸음도 느리게
+          f.phase += dt * 11 * pace(f.w.v); // 느리게 걸으면 발걸음도 느리게, 달리면 빠르게
         }
         else if (f.face != null) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다
           let d = f.face - f.yaw;
@@ -918,9 +920,9 @@ export function createPlazaView(world, handlers) {
         if (f.emo && (moving || (!seen && now - f.emo.t0 > 6))) stopEmote(f);
         if (!seen) { tickFigSay(f, dt, false); continue; }
         // 걷는 모습: 통통 튀며 살짝 앞으로 기울기 (다리가 없는 캐릭터)
-        const walkK = moving ? 1 : 0;
-        f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.phase) * 0.006;
-        f.c.body.rotation.x += ((moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
+        const walkK = moving ? 1 : 0, run = moving && f.w.v > 1; // 🏃 달리면 더 기울고 더 통통
+        f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * (run ? 0.1 : 0.07) + Math.sin(now * 2.2 + f.phase) * 0.006;
+        f.c.body.rotation.x += ((run ? -0.22 : moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
         tickCarry(f.c, { seat: f.seat, emo: !!f.emo, now, walk: walkK, phase: f.phase }); // ✋ 평소 손에 드는 것
