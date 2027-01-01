@@ -20,7 +20,7 @@ const ACTIONS = [
   { id: 'rank', label: '랭킹 · 명예의 전당', kw: 'rank leaderboard 랭킹 순위', run: () => openRank() },
   { id: 'dex', label: '낚시 도감', kw: 'fish dex 도감 낚시', run: () => import('../games/fishing/dex.js').then((m) => { if (account.loggedIn) m.useServerDex(fishDex, fishDexImport); m.openDex(); }) },
   { id: 'fshop', label: '횟집까지 걸어가기 (시세 · 판매)', kw: 'fish shop market 횟집 시세 판매', run: () => { closeWindow(); return import('./fishing.js').then((m) => m.walkToMarket()); } },
-  { id: 'fbag', label: '물고기 가방 (도매 판매)', kw: 'fish bag 가방 물고기 도매 판매', run: () => import('./fishing.js').then((m) => m.openBagWin()) },
+  { id: 'fbag', label: '물고기 가방 (바로 팔기)', kw: 'fish bag 가방 물고기 도매 판매', run: () => import('./fishing.js').then((m) => m.openBagWin()) },
   { id: 'album', label: '사진 앨범', kw: 'photo album 사진 앨범 네컷', run: () => import('./photoAlbum.js').then((m) => m.openAlbum()) },
   { id: 'howto', label: '튜토리얼 · 도움말', kw: 'help tutorial guide 튜토리얼 도움말', run: () => document.getElementById('btn-howto')?.click() },
   { id: 'feedback', label: '건의 · 버그 제보', kw: 'feedback bug report 건의 버그 제보 신고 문의 오류', run: () => import('./feedback.js').then((m) => m.openFeedback('빠른 이동')) },
