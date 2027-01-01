@@ -53,3 +53,15 @@ export function applyPose(char, rig, p, amt = 1) {
 }
 // 채 가운데 자리 (장면 기준) — 총구 위치처럼 소품을 채에 붙일 때
 export function bladeAt(c, out) { c.group.updateMatrixWorld(true); return c.arm.localToWorld(out.set(0, 0.15, -0.4)); }
+
+// 지금 자세(경기 몸동작)에 p를 k만큼 섞음 (컷신 cutPose.js · 맞은 사람 finishPose.js). p.yaw = 몸 전체 돌기, keep = 몸 자리·방향은 안 건드림
+export function blendPose(ch, p, k, keep = false) {
+  if (k <= 0) return;
+  const rig = ch.rig, n = rig.now, mix = (a, b) => a + (b - a) * k, r = ch.arm.rotation, a = ch.arm.position, b = ch.body, h = ch.hands;
+  rig.set({ fwd: mix(n.fwd, p.fwd), side: mix(n.side, p.side), twist: mix(n.twist, p.twist), squash: mix(n.squash, p.squash), gaze: mix(n.gaze, p.gaze) });
+  rig.update();
+  if (!keep) { b.position.set(p.x * k, mix(b.position.y, p.up), mix(b.position.z, -p.go)); b.rotation.set(0, (p.yaw || 0) * k, mix(b.rotation.z, -p.roll)); }
+  r.order = 'YXZ'; r.set(mix(r.x, p.ap), mix(r.y, p.ay), mix(r.z, p.ar));
+  a.set(mix(a.x, 0.19 + p.ax), mix(a.y, 0.98 + p.ayy), mix(a.z, p.az));
+  if (h && !h.holding) h.off.position.set(mix(h.off.position.x, h.rest.x + p.ox), mix(h.off.position.y, h.rest.y + p.oy), mix(h.off.position.z, h.rest.z + p.oz));
+}

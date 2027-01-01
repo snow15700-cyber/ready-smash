@@ -8,6 +8,7 @@ import { canvasTex } from './util.js';
 import { makeModel } from './games/fishing/models.js';
 import { makeNeonBike } from './smashCutNeon.js';
 import { triSealTex } from './smashCutTriangle.js';
+import { chestFrom, finishBody, headFrom } from './motion/finishPose.js';
 
 export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9, incursion: 1.9, prism: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
@@ -37,7 +38,8 @@ const BO = { off: [0.06, 0.18, 0.3], blink: [0.56, 0.86], on: 1.18, sit: 1.16 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
-  const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tD = new THREE.Vector3();
+  const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tD = new THREE.Vector3(), tH = new THREE.Vector3();
+  tH.q = new THREE.Quaternion();
   const root = new THREE.Group();
   root.visible = false;
   root.userData.noFocus = true;
@@ -582,7 +584,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (ui) ui.style.display = 'none';
     const c = cur;
     if (c?.hat) { c.hat.o.position.copy(c.hat.p); c.hat.o.rotation.copy(c.hat.r); c.hat = null; } // 떨어진 모자 제자리로
-    if (c?.char) { c.char.body.rotation.x = 0; c.char.body.rotation.y = 0; }
+    if (c?.char) { c.char.body.rotation.x = 0; c.char.body.rotation.y = 0; c.char.body.position.x = 0; }
   }
   // 카메라: 남이 당하면 그 사람 쪽으로 살짝 당김 (점수가 난 뒤라 경기에 영향 없음, 끝나기 전에 원래대로)
   function pullCam(c, e, p) {
@@ -624,14 +626,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     // 모자가 스르륵 미끄러져 떨어짐 (모자가 없으면 건너뜀)
     if (c.hat) {
       const k = lin(e, SAM.hat, SAM.hat + 0.5), o = c.hat.o;
-      o.position.set(c.hat.p.x + 0.12 * k + 0.04 * Math.sin(e * 3), c.hat.p.y - 1.05 * k * k, c.hat.p.z);
+      o.position.set(c.hat.p.x + 0.12 * k + 0.04 * Math.sin(e * 3), c.hat.p.y - 0.9 * k * k, c.hat.p.z);
       o.rotation.set(c.hat.r.x, c.hat.r.y, c.hat.r.z - 1.3 * k);
     }
-    // 털썩 주저앉음 (몸이 쑥 내려가 살짝 튀고 앞으로 숙임). 몸 높이는 게임이 다음 프레임에 다시 정함
-    const sk = lin(e, SAM.sit, SAM.sit + 0.12);
-    const bounce = e > SAM.sit + 0.12 ? 0.03 * Math.sin(lin(e, SAM.sit + 0.12, SAM.sit + 0.4) * Math.PI) : 0;
-    ch.body.position.y += -0.22 * sk * sk + bounce;
-    ch.body.rotation.x = -0.25 * ease(lin(e, SAM.sit, SAM.sit + 0.3)) * (1 - lin(e, c.D - 0.25, c.D));
     if (e >= SAM.sit && !c.sat) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#e9dccf', size: 0.08, grow: 2.2, life: 0.6, speed: 0.9, up: 0.15, drag: 3, alpha: 0.6 }), [p.x, 0.05, p.z], 2);
@@ -671,16 +668,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#d8d0c5', size: 0.045, grow: 2.2, life: 0.75, speed: 0.12, up: 0.65, g: -0.2, alpha: 0.5 }), [p.x, 0.85, p.z], 2);
     }
     bhMark.visible = !c.me && e >= WST.hit && e < c.D - 0.15;
-    bhMark.position.set(0, 0.86, 0);
+    chestFrom(ch, 0.86, bhMark.position); // 젖혀지고 도는 가슴을 따라감
     bhMark.scale.setScalar(0.24 * back(lin(e, WST.hit, WST.hit + 0.12)));
     bhMark.material.opacity = 1 - lin(e, c.D - 0.4, c.D - 0.15);
-    // 빙글 한 바퀴 돌고 털썩 주저앉음
-    const sp = ease(lin(e, WST.spin0, WST.sit));
-    ch.body.rotation.y = sp * Math.PI * 2 * (1 - lin(e, c.D - 0.15, c.D));
-    const sk = lin(e, WST.sit, WST.sit + 0.12);
-    const bounce = e > WST.sit + 0.12 ? 0.03 * Math.sin(lin(e, WST.sit + 0.12, WST.sit + 0.4) * Math.PI) : 0;
-    ch.body.position.y += -0.22 * sk * sk + bounce;
-    ch.body.rotation.x = -0.26 * ease(lin(e, WST.sit, WST.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
     if (e >= WST.sit && !c.sat) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 7, color: '#e2c499', size: 0.08, grow: 2.3, life: 0.65, speed: 1.0, up: 0.18, drag: 3, alpha: 0.65 }), [p.x, 0.05, p.z], 2);
@@ -732,19 +722,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       c.flk = e;
       fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#fffdf7', size: 0.05, grow: 2.0, life: 0.65, speed: 0.14, up: 0.65, g: -0.2, alpha: 0.52 }), [p.x, 1.42, p.z], 2);
     }
-    // 0.92: 어안이 벙벙해 털썩 주저앉음
-    const sk = lin(e, BAK.sit, BAK.sit + 0.14);
-    const bounce = e > BAK.sit + 0.14 ? 0.028 * Math.sin(lin(e, BAK.sit + 0.14, BAK.sit + 0.42) * Math.PI) : 0;
-    const dropY = -0.2 * sk * sk + bounce;
-    ch.body.position.y += dropY;
-    if (e >= BAK.splat && e < BAK.sit) {
-      // 철썩! 맞은 직후 어이없어 좌우로 부르르
-      const imp = Math.sin(e * 48) * 0.014 * (1 - lin(e, BAK.splat, BAK.sit));
-      p.x += imp;
-      ch.body.rotation.x = 0.12 * (1 - lin(e, BAK.splat, BAK.splat + 0.25));
-    } else if (e >= BAK.sit) {
-      ch.body.rotation.x = 0.24 * ease(lin(e, BAK.sit, BAK.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
-    }
     if (e >= BAK.sit && !c.sat) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#fff2d8', size: 0.075, grow: 2.1, life: 0.58, speed: 0.9, up: 0.16, drag: 3, alpha: 0.62 }), [p.x, 0.05, p.z], 2);
@@ -754,9 +731,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (headEgg.visible) {
       const ek = back(lin(e, BAK.splat, BAK.splat + 0.14));
       const fade = 1 - lin(e, c.D - 0.28, c.D - 0.08);
-      headEgg.position.set(0, 1.35 + dropY, 0);
+      headFrom(ch, 0.18, tH); headEgg.position.copy(tH); headEgg.quaternion.copy(tH.q);
       headEgg.scale.set(ek * fade, Math.max(0.01, (1.3 - 0.3 * ek) * fade), ek * fade);
-      headEgg.rotation.set(0.12 * Math.sin(e * 5), 0.3, 0.08);
+      headEgg.rotateX(0.12 * Math.sin(e * 5)); headEgg.rotateZ(0.08);
     }
     // 내 화면: 화면 한가운데에 계란 후라이(🍳)가 '철썩!' 부딪혔다 아래로 스르륵 미끄러져 내림
     if (c.me) {
@@ -807,18 +784,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         emit({ tex: 'star4', n: 7, color: ['#ffffff', '#ffe570'], size: 0.045, grow: 0.4, life: 0.44, speed: 2.0, up: 0.8, add: true, spin: 9 });
       }, [p.x, 1.18, p.z], 2);
     }
-    // 캐릭터: 0.30 뺨 맞고 고개 홱! → 0.85 어이없어 털썩!
-    if (e >= FSH.slap && e < FSH.sit) {
-      const k = lin(e, FSH.slap, FSH.sit);
-      ch.body.rotation.y = -0.85 * (1 - k) + Math.sin(e * 42) * 0.08 * (1 - k);
-      ch.body.rotation.x = -0.15 * (1 - k);
-    } else if (e >= FSH.sit) {
-      const sk = lin(e, FSH.sit, FSH.sit + 0.14);
-      const bounce = e > FSH.sit + 0.14 ? 0.028 * Math.sin(lin(e, FSH.sit + 0.14, FSH.sit + 0.42) * Math.PI) : 0;
-      ch.body.position.y += -0.2 * sk * sk + bounce;
-      ch.body.rotation.x = 0.24 * ease(lin(e, FSH.sit, FSH.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
-      ch.body.rotation.y = 0;
-    }
     if (e >= FSH.sit && !c.sat) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#dffaff', size: 0.075, grow: 2.2, life: 0.58, speed: 0.9, up: 0.16, drag: 3, alpha: 0.65 }), [p.x, 0.05, p.z], 2);
@@ -867,13 +832,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         emit({ tex: 'star4', n: 14, color: ['#ffffff', '#ff38b8', '#42f0ff'], size: 0.055, grow: 0.48, life: 0.48, speed: 2.8, up: 0.8, drag: 2.2, add: true, spin: 10 });
       }, [p.x, 0.72, p.z], 2);
     }
-    // 바람에 팽이처럼 두 바퀴 빙글 → 0.88 털썩!
-    const sp = ease(lin(e, NEO.spin0, NEO.sit));
-    ch.body.rotation.y = sp * Math.PI * 4 * (1 - lin(e, c.D - 0.16, c.D));
-    const sk = lin(e, NEO.sit, NEO.sit + 0.14);
-    const bounce = e > NEO.sit + 0.14 ? 0.03 * Math.sin(lin(e, NEO.sit + 0.14, NEO.sit + 0.42) * Math.PI) : 0;
-    ch.body.position.y += -0.22 * sk * sk + bounce;
-    ch.body.rotation.x = -0.26 * ease(lin(e, NEO.sit, NEO.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
     if (e >= NEO.sit && !c.sat) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 7, color: '#f2b8ff', size: 0.08, grow: 2.3, life: 0.62, speed: 1.0, up: 0.18, drag: 3, alpha: 0.68 }), [p.x, 0.05, p.z], 2);
@@ -952,10 +910,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     }
     // 맞은 캐릭터: 크레이터 한가운데 납작 뻗고 검은 연기 모락모락!
     if (hit) {
-      const sk = lin(e, MET.impact, MET.impact + 0.12);
-      const recover = 1 - lin(e, c.D - 0.28, c.D);
-      ch.body.position.y += -0.34 * sk * recover;
-      ch.body.rotation.x = -0.42 * ease(sk) * recover;
       if (e - c.flk > 0.16 && e < c.D - 0.3) {
         c.flk = e;
         fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#2b1b24', size: 0.1, grow: 2.5, life: 0.72, speed: 0.2, up: 0.7, g: -0.2, alpha: 0.65 }), [p.x, 0.82, p.z], 2);
@@ -1029,16 +983,12 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     }
     // 0.92~1.9 머리 위 노란 별 3개 빙빙(기절) + 털썩 주저앉음!
     const recover = 1 - lin(e, c.D - 0.25, c.D);
-    if (bursted) {
-      const sk = lin(e, TRI.burst, TRI.burst + 0.16);
-      ch.body.position.y += -0.24 * sk * sk * recover;
-      ch.body.rotation.x = -0.26 * ease(sk) * recover;
-    }
+    if (!c.me && bursted) headFrom(ch, 0.21, tH);
     for (let i = 0; i < 3; i++) {
       stunStars[i].visible = !c.me && bursted;
       if (stunStars[i].visible) {
         const a = (i / 3) * Math.PI * 2 + e * 6.5;
-        stunStars[i].position.set(Math.cos(a) * 0.32, 1.38 + Math.sin(a * 2) * 0.04, Math.sin(a) * 0.32);
+        stunStars[i].position.set(tH.x + Math.cos(a) * 0.32, tH.y + Math.sin(a * 2) * 0.04, tH.z + Math.sin(a) * 0.32);
         stunStars[i].rotation.y += dt * 7;
         stunStars[i].scale.setScalar(Math.max(0.01, recover));
       }
@@ -1075,19 +1025,12 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     boEyes.visible = boSweat.visible = !c.me && inDark;
     if (inDark) {
       const k = ease(lin(e, BO.off[2], BO.off[2] + 0.16));
-      boSweat.position.set(0, 1.12, 0);
+      headFrom(ch, -0.04, tH); boSweat.position.copy(tH); // 어둠 속에서 움츠린 얼굴 자리
       boSweat.scale.set(1.15 * k, 0.24 * k, 1);
       boSweat.material.opacity = 0.9 * k;
-      boEyes.position.set(0, 1.14, 0);
+      boEyes.position.copy(tH); boEyes.position.y += 0.02;
       boEyes.scale.set(0.54 * k, 0.236 * k, 1);
       boEyes.material.opacity = k;
-    }
-    // 불 켜지면 이미 털썩 주저앉아 있음!
-    const recover = 1 - lin(e, c.D - 0.25, c.D);
-    if (e >= BO.sit) {
-      const sk = lin(e, BO.sit, BO.sit + 0.08);
-      ch.body.position.y += -0.24 * sk * sk * recover;
-      ch.body.rotation.x = -0.24 * ease(sk) * recover;
     }
     if (e >= BO.on && !c.sat) {
       c.sat = true;
@@ -1134,11 +1077,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     incBeam.scale.set(0.75 + 0.35 * Math.sin(e * 48), 1, 0.75 + 0.35 * Math.sin(e * 48));
     incBeamMat.opacity = 0.84 * bK;
 
-    if (e >= 0.42 && e < 0.92) {
-      ch.body.position.x = Math.sin(e * 90) * 0.035;
-    } else {
-      ch.body.position.x = 0;
-    }
     if (e >= 0.45 && !c.sat) {
       c.sat = true;
       fx.hit((emit) => {
@@ -1147,13 +1085,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         emit({ tex: 'star4', n: 14, color: ['#ffffff', '#00ff7f', '#ff2a4b'], size: 0.055, grow: 0.5, life: 0.55, speed: 3.1, up: 1.5, g: 3, add: true, spin: 10 });
       }, [p.x, 0.85, p.z], 2);
     }
-    const recover = 1 - lin(e, c.D - 0.25, c.D);
-    if (e >= 0.86) {
-      const sk = lin(e, 0.86, 0.96);
-      ch.body.position.y += -0.25 * sk * sk * recover;
-      ch.body.rotation.x = -0.25 * ease(sk) * recover;
-    }
-
     if (c.me) {
       const o = overlay();
       if (o) {
@@ -1189,11 +1120,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     priBeamOuterMat.opacity = 0.85 * bK;
     priBeamCoreMat.opacity = 0.98 * bK;
 
-    if (e >= 0.38 && e < 0.94) {
-      ch.body.position.x = Math.sin(e * 95) * 0.04;
-    } else {
-      ch.body.position.x = 0;
-    }
     if (e >= 0.4 && !c.sat) {
       c.sat = true;
       fx.hit((emit) => {
@@ -1202,13 +1128,6 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         emit({ tex: 'star4', n: 16, color: ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'], size: 0.058, grow: 0.52, life: 0.56, speed: 3.3, up: 1.5, g: 3, add: true, spin: 10 });
       }, [p.x, 0.85, p.z], 2);
     }
-    const recover = 1 - lin(e, c.D - 0.25, c.D);
-    if (e >= 0.86) {
-      const sk = lin(e, 0.86, 0.96);
-      ch.body.position.y += -0.25 * sk * sk * recover;
-      ch.body.rotation.x = -0.25 * ease(sk) * recover;
-    }
-
     if (c.me) {
       const o = overlay();
       if (o) {
@@ -1315,6 +1234,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (!cur) return;
       const c = cur, e = now - c.t;
       if (e >= c.D || e < -0.5) { this.stop(); return; }
+      finishBody(c.kind, c.char, e, c.D, c.me); // 🦴 몸동작 (허리 뼈대)
       if (c.kind === 'samurai') { samurai(c, e, dt, cam); return; }
       if (c.kind === 'western') { western(c, e, dt, cam); return; }
       if (c.kind === 'bakery') { bakery(c, e, dt, cam); return; }
