@@ -4,7 +4,7 @@
 // 시간표 WT_T (D = 3.2초, 공 출발 = D, audio.js triangle 타이밍과 일치):
 //   0 ❗ 예고·히트스톱(smashAlert.js) → 0.15 얼굴 스냅 줌(눈동자에 보라 △ 결계 문양 번쩍!)
 //   → 0.48 아공간 보라 차원 결계 무대(/smash-bg/triangle.webp 우선): 거대 3D 삼각 마법진 + 3개의 보라 빛 기둥 + 하단 사선 띠 '△ 결계 : 삼위일체'
-//   → 0.65~1.55 3인(본체+팀원/분신)이 정삼각형 궤도를 고속 회전 질주하며 보라 에너지 결계 링 상승!
+//   → 0.65~1.55 3인(본체+팀원/분신)이 정삼각형 궤도를 돌며 질주하고 보라 에너지 결계 링 상승!
 //   → 1.55~2.15 삼위일체 동시 도약 → 3갈래 보라 광선이 공 한 점으로 집중 → 2.15 '△ 삼위일체!!' 흑백/보라 임팩트 프레임 + 3인 동시 강타!
 //   → D-0.62 탁구대로 → D-0.3 카메라 원래 자리 → D 출발(smashLook.js)
 // 🖥️ 노트북(Iris Xe): 소품은 처음에 한 번만 생성 · 배경은 AI 그림(/smash-bg/triangle.webp) 우선 · 띠/섬광/임팩트는 CSS
@@ -446,8 +446,9 @@ export function createTriangleCut({ camera, fx, root, setCam, fitBg, stageShow, 
         ball.visible = true;
         ball.position.set(bX, bY, bZ);
 
-        // 3인 꼭짓점 궤도 (0.65~1.55 고속 회전 → 1.55~2.15 공중 도약 & 수렴 → 2.15 동시 강타!)
-        const orbitAng = e < WT_T.spin ? 0 : (e - WT_T.spin) * (3.2 + 4.8 * spinK);
+        // 3인 꼭짓점 궤도 (0.65~1.55 회전 → 1.55~2.15 공중 도약 & 수렴 → 2.15 동시 강타!)
+        // 1/1 사용자 요청으로 절반쯤 느리게(옛 3.2 + 4.8). 강타(2.15) 때 각도가 옛것과 딱 한 바퀴 차이라 치는 순간 구도는 그대로 — 바꿀 땐 두 수의 합 3.81을 지키기
+        const orbitAng = e < WT_T.spin ? 0 : (e - WT_T.spin) * (1.6 + 2.21 * spinK);
         const radius = e < WT_T.leap
           ? 1.55 - 0.25 * spinK
           : e < WT_T.hit ? 1.3 - 0.72 * ease(leapK) : 0.58 + 0.5 * easeOut(hitK);
