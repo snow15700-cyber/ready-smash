@@ -299,7 +299,7 @@ export function photoZone() {
 // +z = 판매창 쪽(광장을 봄), +x = 운전석. 흰 평지붕 · 판매창(앞으로 나온 나무 계산대 · 천 가림막 '간식' · 종이 등 2개 — 밤에 켜짐)
 // 판매창 양옆 기둥 칠판 = 메뉴판(☕🥤 / 🐟🌭 그림, 사용자 확정) · 뒤쪽 나무 차양 + 가림막 + 작은 계산대 · 둥근 탁자 + 의자 2개(앉기)
 // opts.menu = false: 칠판 메뉴판 빼기
-export function foodTruck(anim, { menu = true, pots = true } = {}) {
+export function foodTruck(anim, { menu = true } = {}) {
   const g = new THREE.Group();
   const red = flat(0xe23a35), cream = flat(0xf6ecd6), wd = flat(0xd49b5d), wdD = flat(0xa36d3c), roofW = flat(0xf8f4ea), blk = flat(0x2b2a2e), gray = flat(0xb9b5ae), cloth = flat(0xf3eee2);
   const X0 = -2.25, X1 = 1.0, Z = 1.0, YF = 0.78, YC = 1.22, YT = 2.85; // 짐칸: 뒤·앞 x, 반 폭, 바닥·계산대·지붕 높이
@@ -311,11 +311,9 @@ export function foodTruck(anim, { menu = true, pots = true } = {}) {
   box(g, L, UP, Z - 0.1, cream, cx, yU, (-Z - 0.1) / 2); // 뒤 절반
   box(g, OL - X0, UP, Z + 0.1, cream, (X0 + OL) / 2, yU, (Z - 0.1) / 2);
   box(g, X1 - OR, UP, Z + 0.1, cream, (OR + X1) / 2, yU, (Z - 0.1) / 2);
-  // 판매창 안: 불 켜진 뒷벽 · 바닥 · 냄비·컵
+  // 판매창 안: 불 켜진 뒷벽 · 바닥 (조리 도구는 이모님 것 = games/keepers/auntie.js)
   box(g, OR - OL, UP, 0.03, litM(0xfff0d2, 0.3, 1.1), (OL + OR) / 2, yU, -0.085);
   box(g, OR - OL, 0.04, Z + 0.1, flat(0x7a4a2c), (OL + OR) / 2, YC + 0.02, (Z - 0.1) / 2);
-  if (pots) cyl(g, 0.2, 0.18, 0.22, MAT.alu, -0.6, YC + 0.15, 0.2, 10);
-  if (pots) for (let i = 0; i < 3; i++) cyl(g, 0.06, 0.05, 0.16, flat([0xf7f4ee, 0xf2c94a, 0xf7f4ee][i]), 0.05 + i * 0.16, YC + 0.1, 0.35, 8);
   // 나무 기둥·들보 (판매창 쪽 + 네 모서리)
   const post = (x, z) => box(g, 0.12, YT - YF, 0.12, wd, x, (YF + YT) / 2, z);
   for (const x of [X0 + 0.06, OL - 0.45, OL, OR, X1 - 0.06]) post(x, Z + 0.01);

@@ -2,7 +2,7 @@
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
 import { RUN } from './games/home/homeWalk.js';
-import { CLIFF, MARKET, PIER } from './campusLayout.js';
+import { CLIFF, MARKET, PIER, SPOTS, toWorld as spotAt } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
 import { dropFigSay, sayFig, tickFigSay } from './motion/figSay.js';
 import * as THREE from 'three';
@@ -19,7 +19,9 @@ import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeKim } from './games/keepers/kim.js';
+import { SEASON_WINTER } from './xmas/flag.js';
 import { shopBoss } from './games/keepers/fishman.js';
+import { GIVE, SERVE_AT, TRUCK, truckAuntie } from './games/keepers/auntie.js';
 import { HEAR, playWork } from './games/keepers/sound.js';
 import { IS_MOBILE } from './ui/state.js';
 import { lite } from './plazaLook.js';
@@ -414,6 +416,15 @@ export function createPlazaView(world, handlers) {
   kim.at.add(kim.c.group); root.add(kim.at);
   // 🍣 횟집 사장님 (games/keepers/fishman.js): 회 썰고 칼 갈고, 가끔 뜰채를 들고 앞 수조로 나옴. 처음 가까이 갔을 때 만듦. stay = '쉿, 낚시 금지' 중엔 안에만
   const shop = { work: null, stay: false, at: [MARKET.x, MARKET.z + MARKET.d / 2] };
+  // 🚚 푸드트럭 이모님 (games/keepers/auntie.js): 트럭 안에서 간식을 만들고, 내가 사면 직접 내밀어 줌(내 화면에서만)
+  const truck = { work: null, at: spotAt(SPOTS.truck, TRUCK.x, TRUCK.z) };
+  // 가까이(KEEPER_SEE) 가면 만들고, 셰이더를 미리 준비한 뒤에 보임 (멈칫 막기). 돌려줌: 보일 거리인가
+  function keeperSee(k, x, y, z, make) {
+    const see = toWorld(tmpV.set(x, y + 1, z)).distanceTo(world.camera.position) < KEEPER_SEE;
+    if (see && !k.work) { const b = k.work = make(); b.root.visible = false; root.add(b.root); Promise.resolve(world.warmObjects?.(b.root)).then(() => { k.ready = true; }); }
+    if (k.work) k.work.root.visible = see && !!k.ready;
+    return see;
+  }
   // 일하는 사람이 지금 움직여야 하나: 내가 4m 안(소리) 이거나, 카메라 25m 안이면서 화면에 보일 때. 아니면 그 자세로 멈춤(계산 0)
   const keeperMe = new THREE.Vector3();
   function keeperNear(x, y, z, myId) {
@@ -789,6 +800,13 @@ export function createPlazaView(world, handlers) {
     get kimWork() { return kim.work; },
     setShopStay(on) { shop.stay = on; }, // 🍣 횟집 사장님은 안에만 ('쉿, 낚시 금지' 중, games/stealth)
     get shopWork() { return shop.work; },
+    get truckWork() { return truck.work; },
+    // 🚚 간식을 사면 이모님이 내밀어 줌. 돌려줌: { at 내민 자리(광장 좌표), wait 몇 초 뒤, yaw, release() 손을 떠남 } — 이모님이 안 보이면 null
+    serveSnack(food) {
+      if (!truck.on) return null;
+      food.rotation.y = Math.PI; truck.work.serve(food, truck.now, true); truck.work.root.updateMatrix();
+      return { at: new THREE.Vector3(...GIVE).applyMatrix4(truck.work.root.matrix), wait: SERVE_AT, yaw: SPOTS.truck.yaw || 0, release: truck.work.release };
+    },
     // 불려 온 김제빵들 [{ key, seat, face, at, bye }]
     setKimRuns(list) { runners.sync(list); },
     get kimRuns() { return runners.count; },
@@ -941,14 +959,16 @@ export function createPlazaView(world, handlers) {
         holdPose(kim.c, now, 0); kim.c.tickOutfit(now, dt);
       }
       // 횟집 사장님
-      const sx = shop.at[0], sz = shop.at[1], see = toWorld(tmpV.set(sx, PIER.y + 1, sz)).distanceTo(camP) < KEEPER_SEE;
-      if (see && !shop.work) { const b = shop.work = shopBoss(); b.root.visible = false; root.add(b.root); Promise.resolve(world.warmObjects?.(b.root)).then(() => { shop.ready = true; }); } // 셰이더를 미리 준비한 뒤에 보임 (멈칫 막기)
-      if (shop.work) shop.work.root.visible = see && !!shop.ready;
+      const sx = shop.at[0], sz = shop.at[1], see = keeperSee(shop, sx, PIER.y, sz, shopBoss);
       const sn = see ? keeperNear(sx, PIER.y, sz, myId) : null;
       if (sn) { // 문 앞·나오는 길에 누가 서 있으면 이번 바퀴는 안에서
         let block = shop.stay; for (const f of figs.values()) if (!block && f.disp && f.c.group.visible && Math.abs(f.disp[0] - sx + 0.45) < 1.4 && f.disp[1] > sz - 0.2 && f.disp[1] < sz + 1.9) block = true;
         shop.work.tick(nowMs / 1000, now, dt, { me: sn.me, block, lite: keepLite, snd: sn.snd });
       }
+      // 푸드트럭 이모님
+      const [ux, uz] = truck.at, un = keeperSee(truck, ux, TRUCK.y, uz, () => { const b = truckAuntie({ winter: SEASON_WINTER }); b.root.position.set(ux, TRUCK.y, uz); b.root.rotation.y = (SPOTS.truck.yaw || 0) + Math.PI; return b; }) ? keeperNear(ux, TRUCK.y, uz, myId) : null;
+      truck.now = now; truck.on = !!un && truck.work.root.visible;
+      if (un) truck.work.tick(nowMs / 1000, now, dt, { me: un.me, lite: keepLite, snd: un.snd });
       // 카메라 바로 앞의 탁구대 표지판은 흐리게 (화면을 가리지 않게)
       for (const T of tables) {
         if (T.rune?.visible) { T.r1.rotation.z = now * 0.25; T.r2.rotation.z = -now * 0.4; }

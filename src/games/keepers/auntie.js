@@ -2,8 +2,9 @@
 //  평소 = 붕어빵·핫도그·커피, 겨울 = 군고구마·진저브레드·핫초코. 손동작은 같이 쓰고 소품만 바뀜
 //  root 기준: 발밑 (0,0,0) = 트럭 안 바닥, 앞(손님 쪽) = -z, +x = 이모님 오른손. 소품은 모두 한 덩어리(뼈대 메시) = 그리기 1번
 import * as THREE from 'three';
-import { PI, abs, add3, ball, box, bump, clamp, clockAt, cos, cyl, ease, floor, LAMP_PROPS, lampLit, makeBench, makeGlance, makeParts, makePuff, max, min, mix, mix3, runSteps, seg, sin, track } from './kit.js';
+import { PI, abs, add3, ball, box, bump, clamp, clockAt, cos, cyl, ease, floor, lampLit, makeBench, makeGlance, makeParts, makePuff, max, min, mix, mix3, runSteps, seg, sin, track } from './kit.js';
 import { bakeChar } from '../../charBake.js';
+import { pack, selfLit } from './weld.js';
 import { makeAuntie } from './auntieLook.js';
 
 export const TRUCK = { x: -0.27, y: 0.8, z: 0.32 }, AUNT_STEPS = { // 푸드트럭 모형(campusProps.js foodTruck) 안에서 서는 곳
@@ -13,7 +14,7 @@ export const TRUCK = { x: -0.27, y: 0.8, z: 0.32 }, AUNT_STEPS = { // 푸드트�
 const T = 0.44, SHELF = 0.495, REST = [[-0.25, 0.68, -0.3], [0.25, 0.68, -0.3]]; // 안쪽 상판 · 손님 쪽 나무판 높이
 const G = [0.44, T + 0.085, -0.45], RACK = [0.06, T + 0.03, -0.5], DRIP = [-0.62, T, -0.45], READY = [-0.5, SHELF, -0.86], mold = (i) => G[0] + (1 - i) * 0.125, rack = (i) => [RACK[0] + (1 - i) * 0.088, RACK[1] + 0.022, RACK[2]];
 const SERVE = 2.1; // 간식 건네주는 시간
-export const SERVE_AT = 0.95; // 내민 순간 (이때 음식이 내 손으로)
+export const SERVE_AT = 0.95, GIVE = [0, 0.72, -0.86]; // 내민 순간 (이때 음식이 내 손으로)
 
 function shapes(W) { // 소품 모양 [조각들, 쉬는 자리, 돌리기, 처음 보이나]
   const iron = '#2f2e33', wood = '#d49b5d', steel = '#c3c9d0', X = (r, l, c, p, rot = [0, 0, PI / 2]) => [cyl(r, r, l, 12), c, p, rot];
@@ -61,7 +62,7 @@ function shapes(W) { // 소품 모양 [조각들, 쉬는 자리, 돌리기, 처�
     line2: [[[ball(0.0055, 8, 6), '#3f8f4a', [0.012, 0, -0.0115]], [ball(0.0055, 8, 6), '#3f8f4a', [-0.008, 0, -0.0115]], ...[-1, 1].map((s) => [new THREE.ConeGeometry(0.008, 0.014, 4), '#d6262c', [0.033, s * 0.008, -0.012], [0, 0, s * PI / 2]])]],
     tube1: [piping('#fbf8f1', '#c9a24a'), [-0.145, T + 0.01, -0.39]], tube2: [piping('#e05a5e', '#c9a24a'), [-0.145, T + 0.01, -0.5]],
     jug: [[[cyl(0.056, 0.05, 0.075, 20), '#b8643a', [0, 0.0375, 0]], [cyl(0.05, 0.05, 0.003, 18), '#4a2413', [0, 0.076, 0]], [new THREE.ConeGeometry(0.018, 0.03, 4), '#b8643a', [0.06, 0.068, 0], [0, 0, -1.9]], [cyl(0.008, 0.01, 0.12, 10), '#8a5a34', [-0.11, 0.055, 0], [0, 0, 1.35]]], [-0.79, T + 0.036, -0.42]],
-    cup: [[[cyl(0.04, 0.036, 0.08, 18), '#8e2436', [0, 0.04, 0]], [cyl(0.041, 0.0405, 0.012, 18), '#f4efe4', [0, 0.055, 0]], [cyl(0.036, 0.036, 0.003, 16), '#5a2e1a', [0, 0.08, 0]], [new THREE.TorusGeometry(0.022, 0.006, 6, 14), '#8e2436', [0.048, 0.04, 0]]], [DRIP[0], T + 0.012, DRIP[2]]],
+    cup: [[[cyl(0.04, 0.036, 0.08, 18), '#94b4c1', [0, 0.04, 0]], [cyl(0.041, 0.0405, 0.012, 18), '#f4efe4', [0, 0.055, 0]], [cyl(0.036, 0.036, 0.003, 16), '#5a2e1a', [0, 0.08, 0]], [new THREE.TorusGeometry(0.022, 0.006, 6, 14), '#547792', [0.048, 0.04, 0]]], [DRIP[0], T + 0.012, DRIP[2]]],
     top: [[[ball(0.034, 14, 8), '#fffaf0', [0, 0.002, 0], [0, 0, 0], [1, 0.5, 1]], [ball(0.022, 12, 8), '#fffaf0', [0, 0.018, 0], [0, 0, 0], [1, 0.7, 1]], [new THREE.ConeGeometry(0.011, 0.02, 8), '#fffaf0', [0, 0.036, 0]], [cyl(0.009, 0.009, 0.014, 8), '#ffd3dc', [0.022, 0.016, -0.012], [0.4, 0, 0.5]], [cyl(0.009, 0.009, 0.014, 8), '#ffffff', [-0.02, 0.016, -0.015], [0.5, 0, -0.6]]]],
     flow: [[[box(0.001, 0.001, 0.001), '#000000']]], flow2: [[[cyl(0.006, 0.004, 1, 7), '#5a2e1a', [0, -0.5, 0]]]],
   };
@@ -74,7 +75,7 @@ export function makeAuntieWork(char, { glow = null, winter = false } = {}) {
   const steam = makePuff(14, { color: '#ffffff', size: 0.11, fall: -0.35 }); B.props.add(steam.m);
   const HOME = (k) => D[k][1] || [0, 0, 0], HROT = (k) => D[k][2] || [0, 0, 0], glance = makeGlance(), gift = new THREE.Group(); gift.userData.noBake = true; B.props.add(gift);
   const fg = char.parts().face?.group, fm = fg?.children[0]?.material, setFace = (i) => { const m = fg?.userData.maps[i]; if (!m || fm.map === m) return; fm.map = m; if (fm.emissiveMap) fm.emissiveMap = m; };
-  let calm = 0, lag = 0, sv = -99, last = ''; const S = {}, follow = { L: { off: [0, 0, 0], k: 0 }, R: { off: [0, 0, 0], k: 0 } };
+  let held1 = false, gone = false, calm = 0, lag = 0, sv = -99, last = ''; const S = {}, follow = { L: { off: [0, 0, 0], k: 0 }, R: { off: [0, 0, 0], k: 0 } };
   // 소품 놓기. 간식을 건네는 동안(calm)은 손에 든 것이 제자리(back)로 돌아가 있음
   const put = (k, p, r = HROT(k), s = 1, back = null) => { if (calm > 0 && back) { p = mix3(p, back[0], calm); r = mix3(r, back[1] || HROT(k), calm); } K.set(k, p, r, s); }, home = (k) => K.set(k, HOME(k), HROT(k), 1), hide = (k) => K.set(k, [0, -5, 0], [0, 0, 0], 0);
   const held = (k, p, r = [0, 0, 0]) => put(k, p, r, 1, [HOME(k), HROT(k)]);
@@ -153,15 +154,17 @@ export function makeAuntieWork(char, { glow = null, winter = false } = {}) {
 
   return { ...B, steps: list, gift,
     // 간식 건네주기 (내 화면에서만). food = 내밀 음식 모형. SERVE_AT초 뒤에 내 손으로 옮기면 됨
-    serve(food, now) { gift.clear(); if (food) { food.traverse((m) => { m.castShadow = false; }); gift.add(food); } sv = now; },
+    // hold = true면 release()를 부를 때까지 들고 있음 (간식이 내 손으로 떠나는 순간에 맞추기)
+    serve(food, now, hold = false) { held1 = hold; gone = false; gift.clear(); if (food) { const g = pack(food, glow); g.rotation.copy(food.rotation); gift.add(g); } sv = now; },
+    release() { gone = true; gift.visible = false; },
     tick(sec, now, dt, o = {}) { // o = { me, lite, joke, snd }
       const v = now - sv, serving = v >= 0 && v < SERVE; if (serving) lag += dt; else lag = max(0, lag - dt * 0.25); if (lag > 20) lag = 0; calm = serving ? seg(v, 0, 0.3) * (1 - seg(v, 1.7, SERVE)) : 0;
       const { t, joke } = clockAt(sec - lag); Object.assign(S, { steam: null, grin: false, fresh: null, joke: o.joke ?? joke }); for (const k in D) if (D[k][1]) home(k); else hide(k); K.set('base', [0, 0, 0], [0, 0, 0], 1); K.set('fixed', [0, 0, 0], [0, 0, 0], 1);
       B.hold(true); const P = runSteps(steps, t, { L: [...REST[0]], R: [...REST[1]], fwd: 0, twist: 0, yaw: 0, pitch: 0, tilt: 0 }, REST), look = glance(now, dt, char.group, o.me, serving);
       let a = 0; for (let i = 0; i < P.step; i++) a += list[i][0]; P.x = mix(SHIFT[(P.step + 4) % 5], SHIFT[P.step], seg(t - a, -0.01, 1.0));
       if (serving) { // 아래에서 꺼내 → 두 손으로 나무판 너머로 내밈 → 거둠
-        const d = bump(v, 0, 0.75), out = seg(v, 0.45, 0.9) * (1 - seg(v, 1.45, SERVE - 0.1)), p = mix3([0, 0.36, -0.28], [0, 0.72, -0.86], out); for (const q of ['fwd', 'side', 'twist', 'pitch', 'yaw', 'tilt']) P[q] = mix(P[q], 0, calm); P.squash = mix(P.squash, 1, calm) - d * 0.12; P.fwd += out * 0.34 + d * 0.15; P.x = mix(P.x, 0, calm); P.L = mix3(P.L, add3(p, -0.075, -0.01, 0.02), calm); P.R = mix3(P.R, add3(p, 0.075, -0.01, 0.02), calm);
-        gift.visible = v > 0.35 && v < SERVE_AT + 0.05; gift.position.set(...p); S.grin = v > 0.6 && v < 1.8; P.snd = v > 0.8 && v < 1 ? ['pop', 'g'] : null;
+        const d = bump(v, 0, 0.75), out = seg(v, 0.45, 0.9) * (1 - seg(v, 1.45, SERVE - 0.1)), p = mix3([0, 0.36, -0.28], GIVE, out); for (const q of ['fwd', 'side', 'twist', 'pitch', 'yaw', 'tilt']) P[q] = mix(P[q], 0, calm); P.squash = mix(P.squash, 1, calm) - d * 0.12; P.fwd += out * 0.34 + d * 0.15; P.x = mix(P.x, 0, calm); P.L = mix3(P.L, add3(p, -0.075, -0.01, 0.02), calm); P.R = mix3(P.R, add3(p, 0.075, -0.01, 0.02), calm);
+        gift.visible = v > 0.35 && !gone && v < SERVE_AT + (held1 ? 0.5 : 0.05); gift.position.set(...p); S.grin = v > 0.6 && v < 1.8; P.snd = v > 0.8 && v < 1 ? ['pop', 'g'] : null;
       } else gift.visible = false;
       if (S.steam && !o.lite && calm < 0.5) steam.at(S.steam[0], S.steam[1], S.steam[2], 1.5); else steam.m.visible = false;
       for (const k of ['L', 'R']) { // 손 목표가 한 번에 멀리 바뀌면 0.3초에 걸쳐 따라감 (순간이동 안 하게)
@@ -174,5 +177,7 @@ export function makeAuntieWork(char, { glow = null, winter = false } = {}) {
   };
 }
 
+// 소품이 제 색 그대로 등불을 받은 것처럼 (검은 틀은 검게). 밤에도 음식이 보이게
+const LAMP = selfLit(0.42);
 // 진짜 트럭에 세우는 이모님 (광장·시안). 트럭 안은 그늘이라 안쪽 등불을 받은 것처럼 밝힘
-export function truckAuntie({ winter = false } = {}) { const c = makeAuntie(); bakeChar(c); lampLit(c, 0.2); return makeAuntieWork(c, { winter, glow: { ...LAMP_PROPS, emissiveIntensity: 0.3 } }); }
+export function truckAuntie({ winter = false } = {}) { const c = makeAuntie(); bakeChar(c); lampLit(c, 0.26); return makeAuntieWork(c, { winter, glow: LAMP }); }
