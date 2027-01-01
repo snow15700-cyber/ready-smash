@@ -160,58 +160,197 @@ function furMat(C) {
   m.customProgramCacheKey = () => 'newcat' + list.length;
   return m;
 }
+const PUFF = [0.3, 0.95, 1.2, 1.05, 0.55]; // 꼬리 마디마다 부푸는 정도
 const LINE = new THREE.MeshBasicMaterial({ color: OUTLINE.uniforms.c.value.clone(), side: THREE.BackSide });
 LINE.color.convertSRGBToLinear(); LINE.toneMapped = false; // 지금 테두리(색 바꾸기를 안 거침)와 같은 색으로 보이게
-LINE.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * 0.0165;'); };
+LINE.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+  transformed += normalize(mat3(bindMatrixInverse) * mat3(boneMatX * skinWeight.x + boneMatY * skinWeight.y + boneMatZ * skinWeight.z + boneMatW * skinWeight.w) * normal) * 0.0165;`); }; // 몸이 늘거나 부풀어도 선 굵기는 그대로
 
-// ── 자세 ── 몸 [y, z, 숙임] · 머리 [x, y, z, 숙임, 돌림, 갸웃] · 발 [x, y, z, 크기, 숙임, 바깥 기울기] · 꼬리 [밑동 들기, 밑동 옆, 마디 위로, 마디 옆] · 눈 0~1 · 감은 눈(1 웃음 ^ ^, -1 스르르 ‿) · 귀 접힘 · 입 벌림
-export const POSES = [['sit', '앉기'], ['walk', '걷기'], ['come', '꼬리 세우고 오기'], ['stretch', '기지개'], ['loaf', '식빵 굽기'], ['cheer', '응원하기']];
-export function poseOf(name, t) {
-  const S = Math.sin, br = S(t * 2.4);
-  const p = { root: [0, 0, 0], hip: [0.235, -0.1, 0], chest: [0.24, 0.1, 0], sway: [0, 0], fat: [1, 1], head: [0, 0.475, 0.19, 0, 0, 0],
-    paw: LEG.flatMap(([x, z]) => [x, PAW_Y, z, 1, 0, 0]), tail: [0.5, 0, 0.15, 0], eye: [1, 0, 0, 0] };
-  const paw = (i, ...v) => v.forEach((n, j) => { p.paw[i * 6 + j] = n; });
-  if (name === 'sit') {
-    p.hip = [0.135, -0.05, -0.95]; p.chest = [0.255, 0.005, -1.1]; p.fat = [1.2 + br * 0.012, 1.14 + br * 0.01];
-    p.head = [0, 0.5 + br * 0.004, 0.03, 0, S(t * 0.55) * 0.22, S(t * 0.9) * 0.05];
-    for (const i of [0, 1]) paw(i, i ? -0.06 : 0.06, 0.055, 0.14, 1.14, 0);
-    for (const i of [2, 3]) paw(i, i === 3 ? -0.145 : 0.145, 0.05, 0.08, 1.05, 0);
-    p.tail = [0.2, 0.95 + S(t * 2) * 0.1, 0.28, 0.27 + S(t * 2 - 0.8) * 0.08];
-  } else if (name === 'walk' || name === 'come') {
-    const come = name === 'come', w = t * (come ? 10.5 : 8), s = S(w), A = come ? 0.062 : 0.055;
-    LEG.forEach(([x, z], i) => { const q = w + (i === 0 || i === 3 ? 0 : Math.PI); paw(i, x * 0.92, PAW_Y + Math.max(0, Math.cos(q)) * (come ? 0.05 : 0.035), z + S(q) * A, 1, Math.max(0, Math.cos(q)) * 0.35); });
-    const bob = Math.abs(Math.cos(w)) * (come ? 0.022 : 0.012);
-    p.hip = [0.235 + bob, -0.1, 0]; p.chest = [0.24 + bob, 0.1, come ? -0.08 : 0]; p.sway = [s * 0.1, -s * 0.07];
-    p.head = [0, 0.475 + bob * 0.7 + (come ? 0.02 : 0), 0.19, come ? -0.08 : S(w * 2) * 0.03, 0, s * (come ? 0.07 : 0.03)];
-    p.tail = come ? [1.42, S(t * 5) * 0.08, 0.03, S(t * 5 - 1) * 0.07] : [0.75, S(w * 0.5) * 0.2, 0.12, S(w * 0.5 - 0.8) * 0.1];
-    if (come) p.eye = [1, 1, 0, 0];
-  } else if (name === 'stretch') { // 5.2초: 앞으로 쭉(엉덩이 번쩍 + 하품) → 뒷다리 하나 쭉
-    const u = t % 5.2, a = sm(0.1, 0.9, u) * sm(2.9, 2.3, u), b = sm(2.7, 3.5, u) * sm(5.1, 4.5, u), sh = S(t * 38) * 0.0025 * sm(1, 1.3, u) * a;
-    const mix = (base, A, B) => base.map((v, i) => v + (A[i] - v) * a + (B[i] - v) * b);
-    p.hip = mix(p.hip, [0.3, -0.13 + sh, 0.42], [0.215, -0.05, -0.1]); p.chest = mix(p.chest, [0.145, 0.1 + sh, 0.38], [0.26, 0.17, -0.22]);
-    p.head = mix(p.head, [0, 0.315, 0.27 + sh, -0.28, 0, 0], [0, 0.52, 0.27, -0.25, 0, 0]);
-    for (const i of [0, 1]) { const x = LEG[i][0]; p.paw.splice(i * 6, 5, ...mix([x, PAW_Y, LEG[i][1], 1, 0], [x * 1.25, 0.05, 0.43 + sh, 1.1, -0.9], [x, PAW_Y, 0.2, 1, 0])); }
-    p.paw.splice(12, 5, ...mix([LEG[2][0], PAW_Y, LEG[2][1], 1, 0], [0.09, PAW_Y, -0.15, 1, 0], [0.08, 0.07 + S(t * 30) * 0.002, -0.36, 1, 1.1]));
-    p.paw.splice(18, 5, ...mix([LEG[3][0], PAW_Y, LEG[3][1], 1, 0], [-0.09, PAW_Y, -0.15, 1, 0], [-0.085, PAW_Y, -0.08, 1, 0]));
-    p.tail = mix(p.tail, [1.25, 0, 0.2, 0], [0.9, 0, 0.1, 0]);
-    p.eye = [1, a > 0.5 ? -1 : 0, a * 0.7, sm(0.9, 1.4, u) * sm(2.5, 2.1, u)];
-  } else if (name === 'loaf') {
-    p.hip = [0.135 + br * 0.002, -0.1, 0]; p.chest = [0.14 + br * 0.003, 0.07, 0]; p.fat = [1.42 + br * 0.014, 1.36 + br * 0.014];
-    p.head = [0, 0.375 + br * 0.004, 0.08, 0.04 + S(t * 0.8) * 0.025, 0, S(t * 0.5) * 0.03];
-    for (const i of [0, 1]) paw(i, i ? -0.062 : 0.062, 0.05, 0.16, 0.9, 0);
-    for (const i of [2, 3]) paw(i, i === 3 ? -0.09 : 0.09, 0.05, -0.08, 0.8, 0);
-    p.tail = [-0.5, 0.75, 0.13, 0.4 + S(t * 0.9) * 0.05]; p.eye = [0, -1, 0, 0];
-  } else if (name === 'cheer') { // 두 발로 서서 앞발 번쩍 + 폴짝
-    const w = t * 7.5, j = Math.max(0, S(w)), q = Math.max(0, -S(w)) * 0.03;
-    p.root = [j * 0.11, 0, S(w / 2) * 0.05]; p.hip = [0.16 - q, -0.03, -1.3]; p.chest = [0.33 - q * 1.6, 0.0, -1.45]; p.fat = [1.1, 1];
-    p.head = [0, 0.575 - q * 2, 0.03, -0.12, 0, S(w / 2) * 0.1];
-    for (const i of [0, 1]) { const x = i ? -1 : 1; paw(i, x * (0.3 + S(w + i) * 0.015), 0.47 + j * 0.04 + S(w * 2 + i * 2) * 0.02, 0.1, 1.15, -2.3, -x * 0.7); }
-    for (const i of [2, 3]) paw(i, i === 3 ? -0.1 : 0.1, 0.05 - j * 0.015, 0.03, 1, j * 0.4);
-    p.tail = [0.5, S(w) * 0.5, 0.2, S(w - 0.8) * 0.15]; p.eye = [1, 1, 0, 0.55];
-  }
+// ── 자세 ── 통째 [y, 숙임, 구르기, x, z, 돌기] · 몸(엉덩이·가슴) [y, z, 숙임, x] · 좌우로 틀기 [엉덩이, 가슴] · 몸 너비 [엉덩이, 가슴] · 머리 [x, y, z, 숙임, 돌림, 갸웃]
+// 발 [x, y, z, 크기, 숙임, 바깥 기울기] × 4 · 꼬리 [밑동 들기, 밑동 옆, 마디 위로, 마디 옆, 부풀기] · 눈 [뜨기 0~1.2, 감은 눈(1 웃음 ^ ^, -1 스르르 ‿), 귀 접힘, 입 벌림]
+// 목록: [이름, 보이는 이름, 한 바퀴 초, 묶음, 쓸 곳]
+export const POSES = [
+  ['sit', '앉기', 4, '기본', '어디서나'], ['walk', '걷기', 3, '기본', '따라다닐 때'], ['come', '꼬리 세우고 오기', 3, '기본', '반길 때'], ['eat', '냠냠 먹기', 3.5, '기본', '밥 줄 때'],
+  ['climb', '높은 곳 올라가기', 4.6, '기본', '집 가구 · 계단'],
+  ['stretch', '기지개', 5.2, '쉴 때', '자다 일어날 때'], ['loaf', '식빵 굽기', 4, '쉴 때', '오래 서 있을 때'], ['groom', '그루밍', 6, '쉴 때', '심심할 때'], ['scratch', '뒷발로 귀 긁기', 3.6, '쉴 때', '심심할 때'],
+  ['shake', '몸 털기', 3, '쉴 때', '비 · 눈 맞았을 때'], ['sleep', '동그랗게 자기', 5, '쉴 때', '밤 · 집 침대'],
+  ['rub', '몸 비비기', 4, '마음', '친해졌을 때'], ['knead', '꾹꾹이', 4, '마음', '이불 · 무릎 위'], ['belly', '배 보이고 뒹굴', 4.4, '마음', '아주 친할 때'], ['scare', '깜짝! 꼬리 펑', 3.6, '마음', '눈덩이 · 큰 소리'], ['sulk', '시무룩', 4, '마음', '경기에 졌을 때'],
+  ['cheer', '응원하기', 3.4, '놀 때', '탁구 득점'], ['tap', '공 툭툭', 3.2, '놀 때', '탁구공 · 물고기'], ['hunt', '엉덩이 실룩 사냥', 4.2, '놀 때', '긴 랠리 · 장난감'], ['claw', '스크래처 긁기', 3.4, '놀 때', '집 가구'],
+];
+const LEN = Object.fromEntries(POSES.map((p) => [p[0], p[2]]));
+export const CLIMB_H = 0.42; // 시안 상자 높이 (게임에선 가구 높이를 넘겨줌)
+const KEYS = ['root', 'hip', 'chest', 'sway', 'fat', 'head', 'paw', 'tail', 'eye'], S = Math.sin;
+// 자세 둘 섞기. 감은 눈은 반쯤에서 바뀜(apply)
+export const mixPose = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : Object.fromEntries(KEYS.map((n) => [n, a[n].map((v, i) => v + (b[n][i] - v) * k)])));
+const bump = (a, b, c, d, u) => sm(a, b, u) * (1 - sm(c, d, u)); // a~b 올라가고 c~d 내려감
+const setPaw = (p, i, ...v) => { v.forEach((n, j) => { p.paw[i * 6 + j] = n; }); };
+const side = (i) => (i % 2 ? -1 : 1);
+
+function stand() {
+  return { root: [0, 0, 0, 0, 0, 0], hip: [0.235, -0.1, 0, 0], chest: [0.24, 0.1, 0, 0], sway: [0, 0], fat: [1, 1], head: [0, 0.475, 0.19, 0, 0, 0],
+    paw: LEG.flatMap(([x, z]) => [x, PAW_Y, z, 1, 0, 0]), tail: [0.5, 0, 0.15, 0, 1], eye: [1, 0, 0, 0] };
+}
+function sitting(t) {
+  const p = stand(), br = S(t * 2.4);
+  p.hip = [0.135, -0.05, -0.95, 0]; p.chest = [0.255, 0.005, -1.1, 0]; p.fat = [1.2 + br * 0.012, 1.14 + br * 0.01];
+  p.head = [0, 0.5 + br * 0.004, 0.03, 0, 0, 0];
+  for (const i of [0, 1]) setPaw(p, i, side(i) * 0.06, 0.055, 0.14, 1.14);
+  for (const i of [2, 3]) setPaw(p, i, side(i) * 0.145, 0.05, 0.08, 1.05);
+  p.tail = [0.2, 0.95 + S(t * 2) * 0.1, 0.28, 0.27 + S(t * 2 - 0.8) * 0.08, 1];
   return p;
 }
-const KEYS = ['root', 'hip', 'chest', 'sway', 'fat', 'head', 'paw', 'tail', 'eye'];
+function crouch() { // 웅크림 (뛰기 전 · 사냥)
+  const p = stand();
+  p.hip = [0.19, -0.1, 0.12, 0]; p.chest = [0.145, 0.08, 0.12, 0]; p.fat = [1.15, 1.15]; p.head = [0, 0.325, 0.19, -0.05, 0, 0];
+  for (const i of [0, 1]) setPaw(p, i, side(i) * 0.1, PAW_Y, 0.19);
+  for (const i of [2, 3]) setPaw(p, i, side(i) * 0.105, PAW_Y, -0.08);
+  p.tail = [0.1, 0, 0.06, 0, 1]; return p;
+}
+function leap() { // 공중에서 쭉
+  const p = stand();
+  p.hip = [0.2, -0.13, -0.35, 0]; p.chest = [0.29, 0.1, -0.35, 0]; p.head = [0, 0.52, 0.2, -0.1, 0, 0];
+  for (const i of [0, 1]) setPaw(p, i, side(i) * 0.08, 0.2, 0.32, 1.05, -1.1);
+  for (const i of [2, 3]) setPaw(p, i, side(i) * 0.08, 0.04, -0.29, 1, 0.9);
+  p.tail = [0.35, 0, 0.08, 0, 1]; p.eye = [1.1, 0, 0.35, 0]; return p;
+}
+function upright(y = 0) { // 두 발로 서기
+  const p = stand();
+  p.hip = [0.16, -0.03, -1.3, 0]; p.chest = [0.33 + y, 0, -1.45, 0]; p.fat = [1.1, 1]; p.head = [0, 0.575 + y, 0.03, 0, 0, 0];
+  for (const i of [2, 3]) setPaw(p, i, side(i) * 0.1, 0.05, 0.03); return p;
+}
+
+const DO = {
+  sit(t) { const p = sitting(t); p.head[4] = S(t * 0.55) * 0.22; p.head[5] = S(t * 0.9) * 0.05; return p; },
+  walk: (t) => step(t, false), come: (t) => step(t, true),
+  eat(t) { // 그릇 = 앞 0.5m
+    const p = stand(), n = S(t * 9);
+    p.hip = [0.235, -0.13, 0.12, 0]; p.chest = [0.19, 0.07, 0.3, 0]; p.head = [0, 0.33 + n * 0.008, 0.25, 0.3 + n * 0.05, 0, S(t * 1.7) * 0.05];
+    for (const i of [0, 1]) setPaw(p, i, side(i) * 0.1, PAW_Y, 0.15);
+    p.tail = [0.9, S(t * 2.2) * 0.25, 0.12, S(t * 2.2 - 0.8) * 0.12, 1]; p.eye = [1, -1, 0, 0.35 + n * 0.3]; return p;
+  },
+  climb(t, u) { // 올려다보기 → 웅크림 → 폴짝 → 착지 → 위에 앉기. 앞 0.62m, 위로 CLIMB_H
+    const look = stand(); look.head[3] = -0.38; look.tail = [0.9, S(t * 5) * 0.2, 0.1, 0, 1];
+    const low = crouch(); low.head[3] = -0.35;
+    let p = mixPose(look, low, sm(0.75, 1.15, u));
+    p = mixPose(p, leap(), sm(1.3, 1.42, u)); p = mixPose(p, crouch(), sm(1.72, 1.9, u)); p = mixPose(p, DO.sit(t), sm(2.15, 2.7, u));
+    const k = Math.max(0, Math.min(1, (u - 1.32) / 0.5));
+    p.root = [CLIMB_H * k + S(Math.PI * k) * 0.2, -S(Math.PI * k) * 0.25 * (1 - k), 0, 0, -0.4 + 0.62 * k, 0];
+    return p;
+  },
+  stretch(t, u) { // 앞으로 쭉(엉덩이 번쩍 + 하품) → 뒷다리 하나 쭉
+    const a = bump(0.1, 0.9, 2.3, 2.9, u), b = bump(2.7, 3.5, 4.5, 5.1, u), sh = S(t * 38) * 0.0025 * sm(1, 1.3, u);
+    const A = stand(), B = stand();
+    A.hip = [0.3, -0.13 + sh, 0.42, 0]; A.chest = [0.145, 0.1 + sh, 0.38, 0]; A.head = [0, 0.315, 0.27 + sh, -0.28, 0, 0]; A.tail = [1.25, 0, 0.2, 0, 1]; A.eye = [1, -1, 0.7, bump(0.9, 1.4, 2.1, 2.5, u)];
+    for (const i of [0, 1]) setPaw(A, i, side(i) * 0.098, 0.05, 0.43 + sh, 1.1, -0.9);
+    for (const i of [2, 3]) setPaw(A, i, side(i) * 0.09, PAW_Y, -0.15);
+    B.hip = [0.215, -0.05, -0.1, 0]; B.chest = [0.26, 0.17, -0.22, 0]; B.head = [0, 0.52, 0.27, -0.25, 0, 0]; B.tail = [0.9, 0, 0.1, 0, 1];
+    for (const i of [0, 1]) setPaw(B, i, LEG[i][0], PAW_Y, 0.2);
+    setPaw(B, 2, 0.08, 0.07 + S(t * 30) * 0.002, -0.36, 1, 1.1); setPaw(B, 3, -0.085, PAW_Y, -0.08);
+    return mixPose(mixPose(stand(), A, a), B, b);
+  },
+  loaf(t) {
+    const p = stand(), br = S(t * 2.4);
+    p.hip = [0.135 + br * 0.002, -0.1, 0, 0]; p.chest = [0.14 + br * 0.003, 0.07, 0, 0]; p.fat = [1.42 + br * 0.014, 1.36 + br * 0.014];
+    p.head = [0, 0.375 + br * 0.004, 0.08, 0.04 + S(t * 0.8) * 0.025, 0, S(t * 0.5) * 0.03];
+    for (const i of [0, 1]) setPaw(p, i, side(i) * 0.062, 0.05, 0.16, 0.9);
+    for (const i of [2, 3]) setPaw(p, i, side(i) * 0.09, 0.05, -0.08, 0.8);
+    p.tail = [-0.5, 0.75, 0.13, 0.4 + S(t * 0.9) * 0.05, 1]; p.eye = [1, -1, 0, 0]; return p;
+  },
+  groom(t, u) { // 앞발 핥기 → 그 발로 얼굴 닦기
+    const A = sitting(t), B = sitting(t), l = S(t * 8.5), w = S(t * 5), c = Math.cos(t * 5);
+    setPaw(A, 1, -0.06, 0.36 + l * 0.008, 0.27, 1.12, -1.9, -0.1); A.head = [-0.02, 0.485, 0.02, 0.16 + l * 0.07, -0.1, 0.08]; A.eye = [1, -1, 0, 0.3 + l * 0.25];
+    setPaw(B, 1, -0.17 + c * 0.035, 0.56 + w * 0.085, 0.235 + c * 0.015, 1.12, -2.5, -0.25); B.head = [-0.02, 0.48 - w * 0.012, 0.02, 0.14 - w * 0.07, -0.12, 0.16 - w * 0.05]; B.eye = [1, -1, 0.15 + Math.max(0, w) * 0.35, 0];
+    return mixPose(mixPose(sitting(t), A, bump(0.1, 0.5, 5.5, 5.9, u)), B, bump(2.7, 3.1, 5.5, 5.9, u));
+  },
+  scratch(t, u) {
+    const p = sitting(t), q = S(t * 24), r = bump(0.15, 0.5, 2.9, 3.3, u), B = sitting(t);
+    B.root[2] = -0.1; B.hip[3] = 0.02; B.head = [-0.07, 0.47 + q * 0.005, 0.03, 0.1, -0.15, 0.34 + q * 0.03]; B.eye = [1, -1, 0.35 + q * 0.2, 0];
+    setPaw(B, 3, -0.335 - q * 0.012, 0.41 + q * 0.04, 0.12, 1.1, -2.6, 0.75); setPaw(B, 2, 0.15, 0.05, 0.08, 1.05);
+    const o = mixPose(p, B, r), arc = S(Math.PI * r), k = Math.min(1, r * 2.2); // 다리를 바깥으로 돌려서 듦 (엉덩이를 뚫고 지나가지 않게)
+    o.paw[18] -= arc * 0.13; o.paw[20] += arc * 0.13; o.paw[22] = -2.6 * k; o.paw[23] = 0.75 * k; return o;
+  },
+  shake(t, u) {
+    const p = stand(), a = bump(0.3, 0.6, 1.7, 2.2, u), h = S(t * 30), k = S(t * 30 - 1.4);
+    p.head[5] = h * 0.34 * a; p.head[3] = 0.1 * a; p.sway = [k * 0.24 * a, h * 0.2 * a]; p.root[2] = k * 0.07 * a; p.chest[0] -= 0.02 * a; p.head[1] -= 0.02 * a;
+    p.tail = [0.5, S(t * 30 - 2.6) * 0.5 * a, 0.15, S(t * 30 - 3.4) * 0.25 * a, 1]; p.eye = [1, a > 0.3 ? -1 : 0, a * (0.5 + h * 0.5), 0]; return p;
+  },
+  sleep(t) {
+    const p = stand(), br = S(t * 1.5);
+    p.hip = [0.135, -0.1, 0, -0.1]; p.chest = [0.14 + br * 0.004, 0.02, 0, 0.06]; p.sway = [0.9, 0.5]; p.fat = [1.45 + br * 0.02, 1.35 + br * 0.03];
+    p.head = [0.1, 0.262 + br * 0.003, 0.17, 0.12, -0.2, -0.3];
+    setPaw(p, 0, 0.16, 0.05, 0.12, 0.85); setPaw(p, 1, -0.05, 0.05, 0.17, 0.95); setPaw(p, 2, -0.02, 0.05, -0.1, 0.8); setPaw(p, 3, -0.2, 0.05, 0.02, 0.95);
+    p.tail = [-0.42, 0.75, 0.1, 0.55, 1.1]; p.eye = [1, -1, 0.15, 0]; return p;
+  },
+  rub(t) { // 오른쪽(+x)에 있는 것에 머리부터 쓱
+    const p = step(t * 0.45, true), k = S(t * 1.57), a = 0.5 + 0.5 * k;
+    p.root[3] = 0.05 * a; p.root[2] = -0.06 * a; p.head[0] = 0.05 * a; p.head[3] = -0.06 + S(t * 3.14) * 0.14; p.head[4] = -0.25 * a; p.head[5] = -0.38 * a; p.sway = [0.1 * k, 0.16 * a];
+    p.tail = [1.4, 0.15 * k, 0.06, -0.2 * a, 1]; p.eye = [1, 1, a * 0.3, 0]; return p;
+  },
+  knead(t) {
+    const p = sitting(t), w = S(t * 5.2);
+    p.hip = [0.15, -0.09, -0.6, 0]; p.chest = [0.235, 0.05, -0.65, 0]; p.head = [0, 0.475 - Math.abs(w) * 0.008, 0.11, 0.1, 0, w * 0.07]; p.sway = [0, w * 0.08];
+    for (const i of [0, 1]) { const k = side(i) * w; setPaw(p, i, side(i) * 0.085, 0.055 + Math.max(0, k) * 0.065, 0.25 - Math.max(0, k) * 0.03, 1.12 + Math.max(0, -k) * 0.12, -0.3 - Math.max(0, k) * 0.4); }
+    p.tail = [0.6, S(t * 1.6) * 0.4, 0.2, S(t * 1.6 - 0.8) * 0.15, 1]; p.eye = [1, -1, 0.1, 0]; return p;
+  },
+  belly(t) { // 옆으로 벌러덩, 앞(+z)으로 배
+    const p = stand(), w = S(t * 1.43), q = S(t * 4.3);
+    p.root = [0.215, 0, 1.38 + w * 0.13, 0.33, 0, 0]; p.hip = [0.12, -0.02, -1.25, -0.07]; p.chest = [0.3, 0, -1.4, -0.06]; p.fat = [1.2, 1.15];
+    p.head = [0.0, 0.53, 0.03, 0.05, 0, -0.32 - w * 0.12];
+    setPaw(p, 0, 0.13, 0.37 + q * 0.015, 0.19, 1.08, -1.5, 0.3); setPaw(p, 1, -0.07, 0.35 - q * 0.02, 0.2, 1.08, -1.4, -0.2);
+    setPaw(p, 2, 0.13, 0.09, 0.15 + q * 0.015, 1.05, -1.1, 0.3); setPaw(p, 3, -0.07, 0.07, 0.17 - q * 0.012, 1.05, -1.1, -0.2);
+    p.tail = [0.1, -0.4 + S(t * 2.4) * 0.3, 0.12, S(t * 2.4 - 0.8) * 0.18, 1]; p.eye = [1, 1, 0, 0.45]; return p;
+  },
+  scare(t, u) { // 펑! 등 둥글게 · 꼬리 부풀기 · 옆으로 총총
+    const on = bump(0.5, 0.6, 2.7, 3.3, u), B = stand(), tr = S(t * 45) * 0.004, hop = Math.max(0, Math.min(1, (u - 0.5) / 0.45)), st = bump(1, 1.1, 1.9, 2.1, u), q = S(t * 16);
+    B.hip = [0.31, -0.075, -0.6, 0]; B.chest = [0.31, 0.075, 0.6, 0]; B.head = [tr, 0.5, 0.2, 0.02, 0, tr * 4]; B.fat = [1.12, 1.12];
+    LEG.forEach(([x, z], i) => setPaw(B, i, x * 0.9 + tr, PAW_Y + Math.max(0, q * (i === 0 || i === 3 ? 1 : -1)) * 0.03 * st, z * 0.85, 0.95));
+    B.tail = [1.5 + tr * 5, tr * 6, 0.02, 0, 2.05]; B.eye = [1.22, 0, 0.75, 0.5 * bump(0.5, 0.6, 1.4, 1.8, u)];
+    const p = mixPose(DO.sit(t), B, on); p.root[0] = S(Math.PI * hop) * 0.3; p.root[5] = 0.7 * on; p.root[3] = -0.14 * sm(1, 2, u) * on; return p;
+  },
+  sulk(t, u) {
+    const p = sitting(t), sigh = bump(1.6, 2, 2.2, 3, u);
+    p.chest[0] = 0.235 + sigh * 0.012; p.head = [0, 0.455 + sigh * 0.015, 0.06, 0.26 - sigh * 0.05, S(t * 0.8) * 0.08, 0.04]; p.tail = [-0.02, 0.9, 0.03, 0.42 + S(t * 1.1) * 0.04, 1]; p.eye = [0.5, 0, 1, 0]; return p;
+  },
+  cheer(t) { // 두 발로 서서 앞발 번쩍 + 폴짝
+    const w = t * 7.5, j = Math.max(0, S(w)), q = Math.max(0, -S(w)) * 0.03, p = upright(-q * 1.6);
+    p.root[0] = j * 0.11; p.root[2] = S(w / 2) * 0.05; p.hip[0] -= q; p.head[3] = -0.12; p.head[5] = S(w / 2) * 0.1;
+    for (const i of [0, 1]) setPaw(p, i, side(i) * (0.3 + S(w + i) * 0.015), 0.47 + j * 0.04 + S(w * 2 + i * 2) * 0.02, 0.1, 1.15, -2.3, -side(i) * 0.7);
+    for (const i of [2, 3]) setPaw(p, i, side(i) * 0.1, 0.05 - j * 0.015, 0.03, 1, j * 0.4);
+    p.tail = [0.5, S(w) * 0.5, 0.2, S(w - 0.8) * 0.15, 1]; p.eye = [1, 1, 0, 0.55]; return p;
+  },
+  tap(t, u) { // 앞 0.42m의 공을 톡 (TAP_AT초에 닿음)
+    const p = sitting(t), up = bump(0.5, 0.85, 1.0, 1.15, u), hit = bump(1.02, 1.14, 1.3, 1.6, u);
+    setPaw(p, 0, 0.06, 0.055 + up * 0.17 + hit * 0.02, 0.14 + up * 0.08 + hit * 0.2, 1.14, -0.9 * Math.max(up, hit), 0);
+    p.chest[2] += 0.15 * hit; p.head = [0, 0.49, 0.05 + hit * 0.03, 0.22, 0.05, bump(1.6, 1.9, 2.7, 3, u) * 0.3]; p.eye = [1.08, 0, 0, 0]; return p;
+  },
+  hunt(t, u) { // 웅크려 노려보기 → 엉덩이 실룩 → 덮치기 (앞 0.5m)
+    const w = S(t * 17) * bump(0.9, 1.2, 1.9, 2, u), low = crouch();
+    low.hip[3] = w * 0.03; low.sway = [w * 0.28, 0]; low.hip[0] += 0.03; low.tail = [0.35, S(t * 7) * 0.25, 0.1, S(t * 7 - 1) * 0.2, 1]; low.eye = [1.15, 0, 0.1, 0]; for (const i of [2, 3]) low.paw[i * 6 + 1] += Math.max(0, w * side(i)) * 0.02;
+    const got = crouch(); got.head[3] = 0.15; got.tail = [1.1, S(t * 9) * 0.3, 0.12, 0, 1]; got.eye = [1, 1, 0, 0]; for (const i of [0, 1]) setPaw(got, i, side(i) * 0.055, PAW_Y, 0.25);
+    let p = mixPose(stand(), low, sm(0, 0.5, u)); p = mixPose(p, leap(), bump(1.98, 2.1, 2.4, 2.55, u)); if (u > 2.25) p = mixPose(p, got, sm(2.35, 2.55, u)); p = mixPose(p, stand(), sm(3.4, 3.8, u));
+    const k = Math.max(0, Math.min(1, (u - 2) / 0.48)), back = sm(3.45, 4.1, u);
+    p.root = [S(Math.PI * k) * 0.16 + S(Math.PI * back) * 0.05, 0, 0, 0, (k - back) * 0.42 - 0.24, 0]; return p;
+  },
+  claw(t) { // 앞 0.42m의 기둥
+    const w = S(t * 9), p = upright(0.02);
+    p.head = [0, 0.575 + w * 0.006, -0.06, -0.14, 0, w * 0.04]; p.chest[1] = -0.02; p.sway = [0, w * 0.1];
+    for (const i of [0, 1]) setPaw(p, i, side(i) * 0.085, 0.47 + side(i) * w * 0.075, 0.29, 1.12, -1.95, 0);
+    p.tail = [0.5, S(t * 3) * 0.3, 0.2, S(t * 3 - 0.8) * 0.15, 1]; p.eye = [1, 0, 0.45, 0]; return p;
+  },
+};
+export const TAP_AT = 1.12; // '공 툭툭'에서 발이 공에 닿는 때
+function step(t, come) {
+  const p = stand(), w = t * (come ? 10.5 : 8), s = S(w), A = come ? 0.062 : 0.055;
+  LEG.forEach(([x, z], i) => { const q = w + (i === 0 || i === 3 ? 0 : Math.PI), c = Math.max(0, Math.cos(q)); setPaw(p, i, x * 0.92, PAW_Y + c * (come ? 0.05 : 0.035), z + S(q) * A, 1, c * 0.35); });
+  const bob = Math.abs(Math.cos(w)) * (come ? 0.022 : 0.012);
+  p.hip[0] += bob; p.chest[0] += bob; p.chest[2] = come ? -0.08 : 0; p.sway = [s * 0.1, -s * 0.07];
+  p.head = [0, 0.475 + bob * 0.7 + (come ? 0.02 : 0), 0.19, come ? -0.08 : S(w * 2) * 0.03, 0, s * (come ? 0.07 : 0.03)];
+  p.tail = come ? [1.42, S(t * 5) * 0.08, 0.03, S(t * 5 - 1) * 0.07, 1] : [0.75, S(w * 0.5) * 0.2, 0.12, S(w * 0.5 - 0.8) * 0.1, 1];
+  if (come) p.eye[1] = 1;
+  return p;
+}
+// t = 시각(살랑임), u = 그 동작을 시작한 뒤 흐른 시간(한 바퀴 안)
+export const poseOf = (name, t, u = t) => DO[name](t, u % LEN[name]);
 
 export function makeNewCat(id = 'cheese') {
   const C = COATS[id] || COATS.cheese, g = new THREE.Group(), root = new THREE.Group(); g.add(root);
@@ -233,31 +372,31 @@ export function makeNewCat(id = 'cheese') {
     put(makeBlush(1.2), s * 0.17, -0.07, 0.008, s * 0.6);
   }
   const ny = -0.06;
-  for (const e of eyes) e.scale.z = 0.6; // 옆에서 봤을 때 반짝이가 튀어나오지 않게
   const nose = put(noOl(mesh(sph(0.016, 10, 8), basic(0xff8fa6))), 0, ny, 0.004, 0); nose.scale.set(1.15, 0.85, 0.8);
   const mw = put(mouthW(basic(0x3a2a33)), 0, ny - 0.026, 0.004, 0);
   const yawn = put(noOl(new THREE.Group()), 0, ny - 0.055, 0.004, 0);
   yawn.add(mesh(new THREE.CircleGeometry(0.036, 20), basic(0x6b2436))); const tg = mesh(new THREE.CircleGeometry(0.02, 16), basic(0xff8fa6), 0, -0.014, 0.002); yawn.add(tg);
 
-  let now = null, from = null, t0 = 0, cur = null;
-  const blink = (t) => { const u = (t + 1.3) % 4.1; return u < 0.16 ? 0.1 : 1; };
+  let now = null, from = null, t0 = 0, cur = null, lastU = 0;
+  const blink = (t) => { const u = (t + 1.3) % 4.1; return u < 0.14; }; // 깜빡일 땐 가늘게 뜨지 않고 ‿ 로 (째려보는 눈이 안 되게)
   function apply(p, t) {
-    root.position.y = p.root[0]; root.rotation.set(p.root[1], 0, p.root[2]);
-    hip.position.set(0, p.hip[0], p.hip[1]); hip.rotation.set(p.hip[2], p.sway[0], 0, 'YXZ'); hip.scale.set(p.fat[0], 1, 1);
-    chest.position.set(0, p.chest[0], p.chest[1]); chest.rotation.set(p.chest[2], p.sway[1], 0, 'YXZ'); chest.scale.set(p.fat[1], 1, 1);
+    root.position.set(p.root[3], p.root[0], p.root[4]); root.rotation.set(p.root[1], p.root[5], p.root[2], 'YXZ');
+    hip.position.set(p.hip[3], p.hip[0], p.hip[1]); hip.rotation.set(p.hip[2], p.sway[0], 0, 'YXZ'); hip.scale.set(p.fat[0], 1, 1);
+    chest.position.set(p.chest[3], p.chest[0], p.chest[1]); chest.rotation.set(p.chest[2], p.sway[1], 0, 'YXZ'); chest.scale.set(p.fat[1], 1, 1);
     head.position.set(p.head[0], p.head[1], p.head[2]); head.rotation.set(p.head[3], p.head[4], p.head[5], 'YXZ');
     paws.forEach((b, i) => { const q = p.paw.slice(i * 6, i * 6 + 6); b.position.set(q[0], q[1], q[2]); b.scale.setScalar(q[3]); b.rotation.set(q[4], 0, q[5], 'ZXY'); });
-    tail.forEach((b, i) => { b.rotation.set(i ? p.tail[2] : p.tail[0] - p.hip[2], i ? p.tail[3] : p.tail[1], 0, 'XYZ'); });
+    let big0 = 1; // 부풀기: 가운데가 가장 굵게, 길이는 그대로
+    tail.forEach((b, i) => { const c = 1 + (p.tail[4] - 1) * PUFF[i]; b.scale.setScalar(c / big0); if (i) b.position.z = -TAIL_L / big0; big0 = c; b.rotation.set(i ? p.tail[2] : p.tail[0] - p.hip[2], i ? p.tail[3] : p.tail[1], 0, 'XYZ'); });
     const ef = p.eye[2]; ears.forEach((b, i) => { b.rotation.set(-ef * 0.7, 0, (i ? 1 : -1) * ef * -0.5); });
-    const shut = Math.abs(p.eye[1]) > 0.5, happy = p.eye[1] > 0, open = Math.min(p.eye[0], blink(t));
-    eyes.forEach((e) => { e.visible = !shut; e.scale.y = Math.max(0.1, open); }); smiles.forEach((e) => { e.visible = shut; e.rotation.z = happy ? 0 : Math.PI; e.position.y = ey + (happy ? -0.014 : 0.012); });
+    const shut = Math.abs(p.eye[1]) > 0.5 || blink(t), happy = p.eye[1] > 0.5, open = p.eye[0];
+    eyes.forEach((e) => { e.visible = !shut; const big = Math.max(1, p.eye[0]); e.scale.set(big, Math.max(0.1, open), 0.6); }); smiles.forEach((e) => { e.visible = shut; e.rotation.z = happy ? 0 : Math.PI; e.position.y = ey + (happy ? -0.014 : 0.012); });
     const m = p.eye[3]; yawn.visible = m > 0.05; yawn.scale.set(0.5 + m * 0.5, Math.max(0.01, m), 1); mw.visible = m <= 0.05;
   }
   // name이 바뀌면 0.35초 동안 앞 자세에서 섞여 넘어감
-  g.userData = { id, anim(t, name = 'sit') {
+  g.userData = { id, get u() { return lastU; }, anim(t, name = 'sit') {
     if (name !== now) { from = cur; now = name; t0 = t; }
-    const p = poseOf(name, name === 'stretch' ? t - t0 : t), k = from ? sm(0, 0.35, t - t0) : 1;
-    if (k < 1) for (const a of KEYS) p[a] = p[a].map((v, i) => from[a][i] + (v - from[a][i]) * k);
+    lastU = (t - t0) % LEN[name]; let p = poseOf(name, t, t - t0); const k = from ? sm(0, 0.35, t - t0) : 1;
+    if (k < 1) p = mixPose(from, p, k);
     cur = p; apply(p, t);
   } };
   g.userData.anim(0, 'sit');
