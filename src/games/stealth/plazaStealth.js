@@ -198,7 +198,7 @@ function boxFrame(f, dt) {
 
 /* ───── 한 장면 ───── */
 function frame(nowS, p) {
-  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
+  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
