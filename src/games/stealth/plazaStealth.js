@@ -18,6 +18,7 @@ import { createCat, makeCatFig } from './cat.js';
 import { makeCargo, makeShade, makeTackle, makeTails, makeWasabi, waterYaw } from './cargo.js';
 import { seaHeight } from '../fishing/world.js';
 import { blindNow, createGuard, hunting } from './guard.js';
+import { makeSight } from './sightLight.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME, ORDERS, PAY, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, STORY_COINS, TIERS, TOSS, WHEEL, payOf, rollRun, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
@@ -70,10 +71,11 @@ export const inGame = () => !!S;
 export function chat(title, lines) { if (!free()) return; initAudio(); makeUi(); picking = chatting = true; ui.hidden = false; ui.classList.add('pick'); win(''); document.body.classList.add('stealth-on'); talk(ui, title, lines, unpick); }
 function unpick(go) { if (!picking) return; if (!go) dayBreak(); picking = chatting = false; unpeek(); hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
 function dayBreak() { if (dusk) { dusk = false; sunrise(2); } } // 밤인 채로 고르다가 그만둠 → 동이 틈
+const OLD_FAN = new URLSearchParams(location.search).get('sight') === 'old'; // 예전 단색 빛 (렉 비교용)
 /* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
 function recruit(post) {
   const root = V().root, L = E();
-  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; litFig(m.man.group); m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
+  const man = makeGuardFig(), m = { man, fan: OLD_FAN ? makeFan() : makeSight('best', man.torch), bub: makeBubble() }; litFig(m.man.group); m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
   m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
 }
 /* 🪜 물고기를 다 낚으면 횟집 앞 계단 위에 한 명 더 (E().stair). 다시 하면 없앰 */
@@ -82,7 +84,7 @@ function sendHome() { S.men = S.men.filter((m) => { if (!m.late) return true; dr
 /* 경비를 처음 그릴 때 툭 끊기지 않게: 시작 연출 동안 화면 밖이어도 몇 장면 그려 그래픽카드에 올려 둠 */
 function warmMen() {
   const list = []; for (const m of [...S.men, S.spare]) m?.man.group.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; list.push(o); } });
-  let n = 0; const s = S, end = () => { for (const o of list) o.frustumCulled = true; if (s.spare) s.spare.man.group.visible = s.spare.fan.mesh.visible = false; }, go = () => { if (S !== s || ++n > 4) end(); else requestAnimationFrame(go); }; if (S.spare) S.spare.man.group.position.y = -40; requestAnimationFrame(go);
+  let n = 0; const s = S, end = () => { s.warming = false; for (const o of list) o.frustumCulled = true; if (s.spare) s.spare.man.group.visible = s.spare.fan.mesh.visible = false; }, go = () => { if (S !== s || ++n > 4) end(); else requestAnimationFrame(go); }; S.warming = true; if (S.spare) S.spare.man.group.position.y = -40; requestAnimationFrame(go);
 }
 function start(i = free1 || ep, n = 0) {
   unpick(true); if (!free()) { const B = document.body.classList; if (n < 20 && !S) { B.add('stealth-on'); requestAnimationFrame(() => start(i, n + 1)); } else if (!S) { B.remove('stealth-on'); dayBreak(); } return; } // 상자 인트로 카메라가 풀리는 한두 장면을 기다림
@@ -271,12 +273,12 @@ function frame(nowS, p) {
     leapFrame(dt); tossFrame(nowS, dt); S.time += dt; callFrame(); if (S.noBox > 0 && (S.noBox -= dt) <= 0) { S.noBox = 0; draw(true); } const who = { food: carrying(), x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0, smell: GREED.eye[S.fish.length] }; S.mark = S.left > 0 && !S.noBox && !S.down && !(hold && S.atSpot) && !(S.here && !S.on && (E().job === 'give' || S.step)) ? S.men.find((m) => m.guard.open(who)) || null : null; S.prey = S.down || S.on || S.air || !ammo() ? null : S.men.filter(({ guard: { g } }) => ['chase', 'search', 'ask'].includes(g.st)).map((m) => [hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]), m]).filter(([a]) => a < TOSS.reach).sort((a, b) => a[0] - b[0])[0]?.[1] || null; catFrame(nowS, dt, who); const by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.by = by; S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
   } else { S.mark = S.prey = null; catFrame(nowS, 0, null); for (const m of S.men) m.guard.g.speed = 0; }
   bodyFrame(f, nowS, dt); if (S.host) S.host.man.pose(S.host.g, nowS, dt, S.over === 'win' ? 'eat' : ''); if (S.leave?.yaw != null && S.gone) S.c.group.rotation.y = S.leave.yaw;
-  for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blindNow(g); if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
-    if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } if (S.gone) { for (const m of S.men) m.man.group.visible = m.fan.mesh.visible = false; for (const q of S.cats) q.fig.group.visible = q.bub.visible = false; if (S.host) S.host.man.group.visible = false; } draw();
+  for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blindNow(g) && inView(g); if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
+    if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); if (fan.mesh.visible) fan.update(g, nowS, !!won); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } if (S.gone) { for (const m of S.men) m.man.group.visible = m.fan.mesh.visible = false; for (const q of S.cats) q.fig.group.visible = q.bub.visible = false; if (S.host) S.host.man.group.visible = false; } draw();
 }
 const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();
 /* 경비의 바닥 빛이 화면에 들어오나 (보기만: 들키는 판정은 guard.js가 따로) */
-function inView(g) { const c = world.camera; fr.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); ball.center.set(g.x, PLAZA.heightAt(g.x, g.z), g.z); V().root.localToWorld(ball.center); ball.radius = g.range + 3; return fr.intersectsSphere(ball); }
+function inView(g) { if (S.warming) return true; const c = world.camera; fr.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); ball.center.set(g.x, PLAZA.heightAt(g.x, g.z), g.z); V().root.localToWorld(ball.center); ball.radius = g.range + 3; return fr.intersectsSphere(ball); }
 /* 🎙️ 경비 목소리: 나와의 거리·화면에서의 방향대로. 여러 명이면 사람마다 높낮이가 조금 다름 */
 function cry(m, text) {
   if (!S) return; const { g } = m.guard, me = S.at || START, dx = g.x - me[0], dz = g.z - me[1]; voice(text, { d: hypot(dx, dz), pan: sin(V().cam.yaw - atan2(-dx, -dz)), rate: [1, 1.07, 1.14][S.men.indexOf(m) % 3] });

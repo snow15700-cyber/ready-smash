@@ -51,7 +51,7 @@ export function makeGuardFig() {
   const mark = makeMark(); mark.sp.position.y = 1.72; c.group.add(mark.sp);
   c.rig = makeBend(c); c.head.parent.add(hx); c.rig.chest.add(torch); c.rig.refresh(); /* ⚠️ 모자·손전등을 옮긴 뒤에 refresh (먼저 하면 두 번 휘어 떨어짐) */ const mv = makeMover(c, torch), hat = new THREE.Group(); c.head.parent.add(hat); // 모자·얼굴은 머리를, 손전등은 가슴을 따라감 · hat = 뒤집어쓴 상자 자리
   let ph = 0;
-  return { group: c.group, mark, hat, chest: c.rig.chest, free: () => c.rig.dispose(), pose(g, now, dt, end) {
+  return { group: c.group, mark, hat, chest: c.rig.chest, torch, free: () => c.rig.dispose(), pose(g, now, dt, end) {
     const w = min(1, g.speed / 2), run = g.st === 'chase' ? 1 : 0; ph += dt * (g.speed ? 5 + g.speed * 1.7 : 0); c.group.position.set(g.x, H(g.x, g.z), g.z); c.group.rotation.y = g.yaw;
     b.position.y = w * abs(sin(ph)) * (0.06 + run * 0.05) + sin(now * 2.1) * 0.006; mv.to(guardPose(g, now, ph, end), dt, g.st === 'chase' || end || g.st === 'covered' ? 16 : 8);
   } };
@@ -68,7 +68,7 @@ function makeMark() {
   } };
 }
 
-/* 바닥 부채꼴 빛 = 경비가 보는 곳(양옆 흐린 곳 = 옆눈, 등 뒤 작은 원 = 기척). 벽에 닿으면 거기서 끊김 */
+/* (예전 모양, ?sight=old 비교용 — 지금은 sightLight.js) 바닥 부채꼴 빛 = 경비가 보는 곳(양옆 흐린 곳 = 옆눈, 등 뒤 작은 원 = 기척). 벽에 닿으면 거기서 끊김 */
 const FRONT = 56, SIDE = 12, REAR = 20, RAYS = FRONT + 2 * SIDE + REAR + 3, ROWS = 9; // 앞 부채꼴 · 옆눈(흐림) 둘 · 등 뒤 기척 원 (구역 끝마다 줄을 하나씩 더 둬서 경계가 또렷)
 export function makeFan() {
   const n = (RAYS + 1) * (ROWS + 1), pos = new Float32Array(n * 3), col = new Float32Array(n * 4), idx = [];
