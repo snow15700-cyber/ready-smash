@@ -31,7 +31,7 @@ import { floorAt, waterAt } from './ground.js';
 import { FREE, MANY, RADIO, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
-const OPEN = STEALTH && ISLE && !IS_MOBILE; // 켜진 곳 = flag.js
+export const OPEN = STEALTH && ISLE && !IS_MOBILE; // 켜진 곳 = flag.js
 const HOME = MARKET.door, EYE = { up: 1.45, box: 0.62 }, LOOKY = { up: 1.1, box: 0.72 };
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { abs, hypot, atan2, sin, cos } = Math;
 
@@ -40,7 +40,7 @@ const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v =
 const quiet = () => !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro, .isle-ride') && !document.querySelector('.howto-pop:not(.hidden)');
 const free = () => !S && !picking && plazaApi.canWalk?.() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && quiet() && !addons().some((a) => a.id !== 'stealth' && (a.takesOver?.() || a.seated?.()));
 
-let free1 = null, page = ''; // free1 = 지금 하는 자유 배송 주문 이름(이야기면 null) · page = 열린 창
+let chatting = false, free1 = null, page = ''; // free1 = 지금 하는 자유 배송 주문 이름(이야기면 null) · page = 열린 창
 const BEST = 'smash-stealth-best'; let best = {}; try { best = JSON.parse(localStorage.getItem(BEST) || '{}') || {}; } catch { best = {}; } // 편마다 가장 비싸게 가져간 값어치
 const save = (k, v2) => { try { localStorage.setItem(k, JSON.stringify(v2)); } catch { /* 저장 못 해도 계속 */ } };
 const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`, pick1 = (i) => { free1 = ORDERS[i] ? i : null; if (!free1) ep = i; }, head = () => (free1 ? `자유 배송 · ${E().name}` : `작전 ${ep + 1} · ${E().name}`), rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), stopNow = () => E().stops?.[S?.leg || 0] || E(), most = () => (E().sunja ? 1 : GREED.max), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.fish.length > 0);
@@ -48,7 +48,10 @@ const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`
 /* ───── 시작 · 끝 ───── */
 function choose(kind) { if (!free()) return; initAudio(); loadSounds(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); prog(); const k = kind === 'orders' && freeOpen() ? 'orders' : 'list'; win(k); sync().then(() => { if (picking && page === k && !talking()) win(k); }); } // 편·주문 고르기
 function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
-function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
+/* 🕵️ 작전 밖에서 나누는 말 (lure.js 경비원) */
+export const inGame = () => !!S;
+export function chat(title, lines) { if (!free()) return; initAudio(); makeUi(); picking = chatting = true; ui.hidden = false; ui.classList.add('pick'); win(''); document.body.classList.add('stealth-on'); talk(ui, title, lines, unpick); }
+function unpick() { if (!picking) return; picking = chatting = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
 /* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
 function recruit(post) {
   const root = V().root, L = E();
@@ -234,7 +237,7 @@ function callEnd() { sayLine(''); ui?.querySelector('.st-radio').classList.remov
 /* 🎵 지금 나야 할 소리 (sound.js). 이야기·작전 고르기·성공 = 작전 지시 곡, 잡히면 조용히 */
 function tune() {
   const go = S && !S.paused && !S.over && !S.down, hot = S?.men.some((m) => hunting(m.guard.g));
-  music(talking() || picking || S?.over === 'win' ? 'brief' : !S || S.over ? '' : hot ? 'chase' : 'sneak', { alert: S?.alert > 0, low: !!S?.paused });
+  music(chatting ? '' : talking() || picking || S?.over === 'win' ? 'brief' : !S || S.over ? '' : hot ? 'chase' : 'sneak', { alert: S?.alert > 0, low: !!S?.paused });
   const live = S && !S.over && S.at && !talking() && !picking, k = !live ? 0 : S.paused ? 0.3 : hot ? 0.5 : S.on ? 0.6 : 1, wet = live ? waterAt(S.at[0], S.at[1]) : 0; air({ wave: k * wet ** 1.5, wind: k * (0.35 + 0.65 * (1 - wet)) }); // 상자 안·추격 중에는 작게
   loop('slide', !!(go && S.on && S.moving)); loop('reel', !!(go && hold && S.atSpot && !S.on && S.tackle?.on), S?.big ? 0.85 : 1);
 }

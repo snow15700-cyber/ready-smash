@@ -62,6 +62,7 @@ function find(p, cur) {
   let best = null, bs = 9;
   const see = (o, s) => { if (o.id === cur) s -= 0.15; if (s < bs) { bs = s; best = o; } };
   for (const o of list) { const d = o.d(p); if (d < o.r * (o.id === cur ? 1.1 : 1) && (!o.ok || o.ok())) see(o, d / o.r); }
+  for (const a of addons()) for (const o of a.things?.() || []) { const d = o.d(p); if (d < o.r * (o.id === cur ? 1.1 : 1)) see(o, d / o.r); }
   if (best) return best;
   const c = petAt(p, 1.3), s = seatAt(p, 0.9);
   if (c) see({ id: 'cat', txt: '고양이 보기', go: c.go }, c.d / 1.3);
