@@ -11,7 +11,7 @@ import { sayBusy, sayLine, sfx } from './sound.js';
 
 const KEY = 'smash-stealth-seen', { sin, cos, abs, max, min } = Math, now = () => performance.now() / 1000;
 let seen = {}; try { seen = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* 저장 못 해도 */ }
-const first = (k) => { if (seen[k]) return false; seen[k] = 1; try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch { /* */ } return true; };
+export const first = (k) => { if (seen[k]) return false; seen[k] = 1; try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch { /* */ } return true; };
 const Y = () => PLAZA.heightAt(...START), at = (fwd, side, up, yaw) => [START[0] - sin(yaw) * fwd + cos(yaw) * side, Y() + up, START[1] - cos(yaw) * fwd - sin(yaw) * side];
 export const PROP_YAW = -1.4; // 횟집 옆 상자가 놓인 방향: 구멍이 서쪽(트인 쪽)을 봄 → 카메라 앞에 기둥이 없음
 const PEEK_YAW = PROP_YAW - Math.PI;
@@ -50,8 +50,9 @@ export function makePeek(prop, me, text, done) {
 /* ───── 놀이로 들어가기 ───── */
 // ⚙️ wear 상자를 뒤집어씀 · eye 구멍으로 내다봄 · out 등 뒤로 빠짐 · end 조작 시작
 const FULL = { night: 1.7, wear: 2.1, eye: 2.75, out: 3.5, end: 4.1 }, QUICK = { night: 0.6, wear: 0.75, eye: 1.3, out: 1.75, end: 2.25 };
-export function makeEnter({ dark, wear, slit, done }) {
-  const T = first('enter') ? FULL : QUICK, t0 = now(), did = {}; let over = false, open = -1; dark(T.night);
+/* lit = false: 이미 밤('다음 작전') → 가로등 장면 없이 상자부터 */
+export function makeEnter({ lit = true, dark, wear, slit, done }) {
+  const T = first('enter') ? FULL : QUICK, t0 = now() - (lit ? 0 : T.night), did = {}; let over = false, open = -1; dark(lit ? T.night : 0);
   const once = (k, t, fn) => { if (t >= T[k] && !did[k]) { did[k] = 1; fn(); } };
   const E = {
     cam() {

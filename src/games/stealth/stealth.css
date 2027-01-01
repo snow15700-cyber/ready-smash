@@ -40,7 +40,10 @@
 #stealth .st-hush { position: absolute; inset: 0; display: none; pointer-events: auto; cursor: pointer; } #stealth .st-hush.on, #stealth.pick > .st-hush.on { display: block; }
 #stealth .st-hush :is(b, p) { position: absolute; left: 0; right: 0; margin: 0; text-align: center; text-shadow: var(--ink); } #stealth .st-hush b { bottom: calc(20% + 62px * var(--s)); font: 700 calc(24px * max(var(--s), .72))/1.3 var(--font-ui); color: #ffd48a; } #stealth .st-hush b[hidden] { display: none; }
 #stealth .st-hush p { bottom: 20%; font: 700 calc(38px * max(var(--s), .7))/1.4 var(--qw-serif, serif); color: #fff3d8; }
-#stealth.enter > :not(.st-slit, .st-win) { visibility: hidden; }
+#stealth:is(.enter, .ending) > :not(.st-slit, .st-win, .st-talk, .st-light, .st-veil) { visibility: hidden; }
+body:has(#stealth:is(.enter, .ending)) #toast { visibility: hidden; } /* 연출 위로 광장 알림이 안 뜨게 */
+/* 🎬 자연스러운 끝 (leave.js): 손전등 빛 · 상자 안의 어둠 */
+#stealth :is(.st-light, .st-veil) { position: absolute; inset: 0; display: none; } #stealth .st-veil { background: #2b1b12; }
 /* 멈춤·결과 창 */
 #stealth .st-win { position: absolute; inset: 0; display: grid; place-items: center; background: #120e2066; pointer-events: auto; }
 #stealth .st-box { box-sizing: border-box; width: calc(580px * max(var(--s), .72)); padding: calc(32px * var(--s)) calc(36px * var(--s)) calc(28px * var(--s)); border-radius: 6px; background: var(--qw, #1e182df5); }

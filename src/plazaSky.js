@@ -125,6 +125,8 @@ export function phaseAt(m) {
 // 📦 쉿, 낚시 금지의 밤 (하는 사람 화면만, games/stealth/night.js): 어두운 달빛 + 창문·간판·줄전구도 어둡게. 가로등 절반 끄기는 island/ops.js
 //   달빛을 줄여야 어두워짐(노출 exk만 낮추면 '눈 편하게'가 어두운 곳을 되살림)
 P.ops = { ...P.night, top: '#01030c', hor: '#050a1a', hs: '#4a62a4', hi: 0.12, si: 0.11, exk: 0.5, glow: 0.9, vg: 0.4, ops: 1 };
+// 🌅 잠입 놀이를 해낸 뒤 동트는 하늘 (games/stealth/leave.js dawn): 잠깐 머물렀다가 진짜 시각으로
+P.sunup = { ...P.dawn, top: '#4a6bb4', hor: '#ffb27c', hs: '#ffd8c0', hg: '#b08a78', hi: 1.15, sc: '#ffa860', si: 2.4, el: 9, az: 0, fw: 0.45, fn: 0.7, glow: 0.2, stars: 0, vg: 0.24 };
 // 🎉 잠깐 다른 시간대로 (겨울 잔치 npc/party.js: 해 질 녘 + 맑음, null = 원래대로). 섞지 않고 바로 바뀜 → 까만 화면일 때 부르기
 let held = null, jump = false, recheck = false, rush = null;
 // soft = 바로 안 바뀌고 스르르 (true 약 4초 · 숫자 = 그 초 동안)
@@ -405,6 +407,7 @@ export function createPlazaSky(world) {
       // 해·달 그림 (맑을수록 잘 보임)
       sunSp.position.set(dir[0] * 80, Math.max(3, dir[1] * 80), dir[2] * 80);
       if (SEA2) { // 바다 2단계 윤슬: 해(밤엔 달) 쪽, 흐릴수록 약하게
+        SEA_U.uSeaDark.value = L.ops; // 📦 잠입 놀이의 밤엔 얕은 옥색·거품도 어둡게
         SEA_U.uSunDir.value.set(dir[0], Math.max(0.05, dir[1]), dir[2]).normalize();
         SEA_U.uSunCol.value.set(L.stars > 0.4 ? '#dfe6ff' : L.sc);
         SEA_U.uSunK.value = (1 - cov) * (L.stars > 0.4 ? 0.55 : Math.min(1, L.si / 2.6));
