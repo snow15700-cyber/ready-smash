@@ -4,7 +4,6 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { lightMat, plazaTable } from '../../arena-plaza.js';
-import { addBox, std } from '../../arena-kit.js';
 import { initAudio } from '../../audio.js';
 import { MARKET, PIER } from '../../campusLayout.js';
 import { floorMesh } from '../../campusFloor.js';
@@ -15,9 +14,7 @@ import { applyLook } from '../../items.js';
 import { AI_LOOK, AI_NAME } from '../../match.js';
 import { makeCharacter } from '../../scene.js';
 import { holdPose } from '../../ui/stage.js';
-import { dressBoss } from '../bigfish/boss.js';
-import { hidePaddle } from '../fishing/world.js';
-import { SHOP, makeFishman } from './fishman.js';
+import { shopBoss } from './fishman.js';
 import { EDGE, STEP_IN, makeKim } from './kim.js';
 import { CYCLE } from './kit.js';
 import { playWork } from './sound.js';
@@ -38,20 +35,9 @@ const kimSet = new THREE.Group(), anim = []; scene.add(kimSet);
 const KX = 2.12 - STEP_IN, kimC = makeCharacter('#2f8a4e'); kimC.setHold(true); applyLook(kimC, AI_LOOK); bakeChar(kimC); kimC.setTag(AI_NAME, false, ''); kimC.group.traverse((o) => { if (o.isMesh) o.castShadow = o === kimC.body.children[0]; });
 const kim = makeKim(kimC); kim.root.position.set(KX, 0, 0); kim.root.rotation.y = Math.PI / 2; kimSet.add(kim.root);
 
-/* ── 🍣 진짜 횟집(선착장 통째) — 진열대만 옆으로 옮기고, 수조 뚜껑을 테두리로 ── */
+/* ── 🍣 진짜 횟집(선착장 통째) — 게임과 같은 건물·같은 사장님 ── */
 const pierSet = new THREE.Group(), pa = []; scene.add(pierSet); let boss = null; const M = MARKET, z1 = M.z + M.d / 2, top = PIER.y;
-function buildShop() {
-  const g = buildPierArea(pa); delete g.userData.shore; pierSet.add(g); g.updateMatrixWorld(true); const p = new THREE.Vector3(), hit = (x, y, z, e = 0.06) => Math.hypot(p.x - x, p.y - y, p.z - z) < e; const gone = [];
-  g.traverse((o) => { o.getWorldPosition(p); if (o.isMesh && (hit(M.x - 0.2, top + 0.45, z1 - 0.95) || hit(M.x - 0.2, top + 0.75, z1 - 0.95) || hit(M.x - M.w / 2 + 0.5, top + 1.06, z1 + 0.42))) gone.push(o); if (o.isGroup && hit(M.x - 0.15, top + 0.18, z1 - 1.4)) gone.push(o); });
-  console.info('[시안] 횟집에서 바꿔 놓은 것', gone.length); for (const o of gone) o.removeFromParent();
-  const w = SHOP.counter, wood = std(0x8a5532, { roughness: 0.85 }), cx = M.x + w.x, cz = z1 - w.back; addBox(g, w.w, w.h - 0.05, w.d, wood, cx, top + SHOP.floor + (w.h - 0.05) / 2, cz); addBox(g, w.w + 0.06, 0.05, w.d + 0.06, std(0xf3efe6), cx, top + SHOP.floor + w.h - 0.025, cz);
-  const base = std(0x3e3a37, { roughness: 0.9 }), tx = M.x - M.w / 2 + 0.5, tz = z1 + 0.42; for (const s of [-1, 1]) { addBox(g, 1.04, 0.04, 0.05, base, tx, top + 1.06, tz + s * 0.255); addBox(g, 0.05, 0.04, 0.46, base, tx + s * 0.495, top + 1.06, tz); }
-  light(g);
-  const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); bakeChar(c); c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  // 가게 안 그늘에서도 밝게 (지금 게임의 glowUp과 같은 값)
-  const lit = new Map(), up = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const n = m.clone(); n.emissive.copy(n.color).lerp(new THREE.Color(0xffe2b8), 0.3); n.emissiveMap = n.map; n.emissiveIntensity = 0.42; lit.set(m, n); } return lit.get(m); }; c.group.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(up) : up(o.material); });
-  boss = makeFishman(c, { glow: { emissive: new THREE.Color(0x4a3f33) } }); boss.root.position.set(M.x + SHOP.x, top + SHOP.floor, z1 - SHOP.back); boss.root.rotation.y = Math.PI; pierSet.add(boss.root);
-}
+function buildShop() { const g = buildPierArea(pa); delete g.userData.shore; light(g); boss = shopBoss(); pierSet.add(g, boss.root); }
 
 /* ── 나(손님) ── */
 const me = makeCharacter('#e0333c'); me.setHold(true); me.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(me.group); const head = new THREE.Vector3(), walkTo = new THREE.Vector3();

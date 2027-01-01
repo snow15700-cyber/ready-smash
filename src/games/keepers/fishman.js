@@ -1,11 +1,15 @@
 // 🍣 일하는 횟집 사장님 — 수조에서 건지기 → 회 썰기 → 칼 갈기 한 바퀴 60초 (docs/dev/shopkeepers.md 2장)
 //  root 기준: 발밑 (0,0,0) = 가게 안 바닥, 앞(문·손님 쪽) = -z. 자리 숫자는 횟집(campusPier.js)에 맞춤 → SHOP
 import * as THREE from 'three';
+import { bakeChar } from '../../charBake.js';
+import { PIER, MARKET } from '../../campusLayout.js';
+import { makeCharacter } from '../../scene.js';
+import { dressBoss } from '../bigfish/boss.js';
+import { hidePaddle } from '../fishing/world.js';
+import { SHOP } from './shop.js';
 import { PI, abs, add3, atan2, ball, box, bump, clamp, clockAt, cos, cyl, ease, exp, floor, hypot, makeBench, makeGlance, makePuff, min, mix, mix3, runSteps, seg, sin, track } from './kit.js';
 
-// 횟집 가운데(문 가운데 x, 앞벽 z, 선착장 바닥 y)에서: 사람 자리 · 새 진열대(문 오른쪽으로 옮겨 왼쪽에 나오는 길 55cm)
-export const SHOP = { x: 0.38, back: 1.05, floor: 0.18, counter: { w: 1.15, d: 0.4, h: 0.78, x: 0.38, back: 0.59 } };
-export const TOP = 0.78, BOSS_SCALE = 1.1; // 진열대 윗면 높이(가게 바닥에서)
+export const TOP = SHOP.counter.h, BOSS_SCALE = 1.1; // 진열대 윗면 높이(가게 바닥에서)
 const Z = -0.46, BY = TOP + 0.03, C = [0, BY, Z], STONE = [0.4, TOP, Z], PLATE = [-0.42, TOP + 0.002, Z], NET0 = [0.64, 0.62, -0.42];
 const REST = [[-0.26, 0.95, -0.34], [0.26, 0.95, -0.34]], KN0 = [0.235, TOP + 0.02, Z + 0.03];
 const PATH = [[0, 0], [0.82, 0.06], [0.87, -1.9], [1.62, -2.12]], TANK = [2.2, 0.72, -1.5], OUT = -SHOP.floor; // 걷는 길 · 수조 물속(가까운 쪽) · 문밖 바닥
@@ -141,7 +145,7 @@ export function makeFishman(char, { glow = null } = {}) {
     ...B, steps: BOSS_STEPS,
     // o = { me, block 문 앞에 손님이 있음 | 쉿 낚시 금지 중, lite, joke, snd }
     tick(sec, now, dt, o = {}) {
-      const { t, joke } = clockAt(sec); if (t < was || t < 0.5) stay = !!o.block; was = t; // 나갈지 말지는 바퀴를 시작할 때만 정함
+      const { t, joke } = clockAt(sec); if (t < was || t < 0.5 || t > was + 0.5) stay = !!o.block; was = t; // 나갈지 말지는 바퀴를 시작할 때(또는 멀리 있다 다시 볼 때)만 정함
       Object.assign(S, { knife: null, net: null, fish: null, fil: null, plate: null, cloth: null, n: 0, done: 0, carry: null, drops: null, glint: null, grin: false, joke: o.joke ?? joke, lite: o.lite });
       B.hold(true); const P = runSteps(steps, t, {}, REST), look = glance(now, dt, char.group, o.me); draw();
       P.up = (P.up || 0) + sin(now * 2.3) * 0.005; B.pose(P, look); char.tickOutfit(now, dt); setFace(S.grin ? 2 : now % 3.7 < 0.13 ? 1 : 0);
@@ -159,4 +163,16 @@ function smileOf(tex) { // 눈 자리(faces.js EL·ER + DOWN 45)를 지우고 ^^
   const s = tex.image, c = document.createElement('canvas'); c.width = s.width; c.height = s.height; const g = c.getContext('2d'), k = s.width / 512; g.drawImage(s, 0, 0); g.scale(k, k);
   for (const x of [158, 354]) { g.clearRect(x - 30, 230, 60, 60); g.strokeStyle = '#2b2522'; g.lineWidth = 13; g.lineCap = 'round'; g.beginPath(); g.arc(x, 273, 24, PI * 1.12, PI * 1.88); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = tex.colorSpace; t.flipY = tex.flipY; return t;
+}
+
+// 진짜 횟집에 세우는 사장님 (광장·시안). 가게 안은 그늘이라 안쪽 등불을 받은 것처럼 밝히고, 문밖으로 나오면 밝힘을 줄임
+const IN = 0.42, OUTSIDE = 0.1;
+export function shopBoss() {
+  const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); bakeChar(c);
+  const lit = new Map(), up = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const n = m.clone(); n.emissive.copy(n.color).lerp(new THREE.Color(0xffe2b8), 0.3); n.emissiveMap = n.map; n.emissiveIntensity = IN; lit.set(m, n); } return lit.get(m); };
+  c.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.material = Array.isArray(o.material) ? o.material.map(up) : up(o.material); } });
+  const b = makeFishman(c, { glow: { emissive: new THREE.Color(0x4a3f33) } }), mats = new Set(); c.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissiveIntensity === IN) mats.add(m); });
+  b.root.position.set(MARKET.x + SHOP.x, PIER.y + SHOP.floor, MARKET.z + MARKET.d / 2 - SHOP.back); b.root.rotation.y = PI; let lv = IN;
+  const tick = b.tick; b.tick = (...a) => { const P = tick(...a), v = mix(IN, OUTSIDE, ease((-0.9 - (P.z || 0)) / 0.6)); if (abs(v - lv) > 0.004) { lv = v; for (const m of mats) m.emissiveIntensity = v; b.mat.emissiveIntensity = v / IN; } return P; };
+  return b;
 }

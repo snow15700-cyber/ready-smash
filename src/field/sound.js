@@ -23,4 +23,5 @@ export function air(w) {
     if (!v) { A.g.gain.setTargetAtTime(0, t, 0.3); A.s.stop(t + 2); delete airs[k]; } else if (Math.abs(v - A.v) > 0.01) { A.v = v; A.g.gain.setTargetAtTime(AIR[k] * v, t, 0.4); }
   }
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) air({}); }); // 다른 탭을 보는 동안은 조용히 (돌아오면 다음 프레임에 다시 켜짐)
 export const fieldDebug = () => ({ foot: lastOn, air: Object.fromEntries(Object.entries(airs).map(([k, A]) => [k, +A.v.toFixed(2)])), bufs: Object.keys(bufs).length });

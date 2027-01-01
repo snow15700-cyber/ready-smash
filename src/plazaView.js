@@ -1,7 +1,7 @@
 // 광장 로비 3D 쪽 (docs/dev/plaza.md 1장·8장): 사람 캐릭터, 걷기, 3인칭 카메라, 바닥·가게 클릭.
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
-import { CLIFF } from './campusLayout.js';
+import { CLIFF, MARKET, PIER } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
 import { dropFigSay, sayFig, tickFigSay } from './motion/figSay.js';
 import * as THREE from 'three';
@@ -18,6 +18,7 @@ import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeKim } from './games/keepers/kim.js';
+import { shopBoss } from './games/keepers/fishman.js';
 import { HEAR, playWork } from './games/keepers/sound.js';
 import { IS_MOBILE } from './ui/state.js';
 import { lite } from './plazaLook.js';
@@ -27,7 +28,7 @@ import { camInvert } from './camPrefs.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 40; // 카메라에서 이 거리(m)보다 먼 사람은 이름표 생략 (12/27 사용자 요청 16 → 40: 카메라가 내 뒤 8~15m라 16이면 바로 옆 사람만 보였음)
-const KIM_TICK = 25; // 김제빵이 움직이는 거리 (m, 카메라에서)
+const KEEPER_TICK = 25, KEEPER_SEE = 48; // 일하는 사장님들이 움직이는 거리 · 횟집 사장님을 그리는 거리 (m, 카메라에서)
 const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
@@ -405,14 +406,20 @@ export function createPlazaView(world, handlers) {
   kim.c.group.traverse((o) => { o.castShadow = false; });
   kim.c.group.add(blobShadow());
   // 👩‍🍳 평소엔 탁구대를 조리대 삼아 빵을 만듦 (games/keepers/kim.js, docs/dev/shopkeepers.md). kim.at = 서는 자리, work = 일하는 몸(옷을 입힌 뒤 setKim에서 만듦)
-  Object.assign(kim, { at: new THREE.Group(), work: null, talk: false, me: new THREE.Vector3() });
+  Object.assign(kim, { at: new THREE.Group(), work: null, talk: false });
   kim.at.position.set(K.chef[0], 0, K.chef[1]);
   kim.at.rotation.y = Math.PI / 2; // 서쪽(탁구대 쪽)을 본다
   kim.at.add(kim.c.group); root.add(kim.at);
-  const kimSnd = (kind) => { // 내 캐릭터가 4m 안일 때만 작게 (화면 왼쪽·오른쪽)
-    const f = figs.get(kim.myId); if (!f?.disp || !f.c.group.visible) return;
-    const d = Math.hypot(f.disp[0] - K.chef[0], f.disp[1] - K.chef[1]); if (d < HEAR) playWork(kind, d, Math.max(-0.6, Math.min(0.6, toWorld(tmpV.set(K.chef[0], 1, K.chef[1])).project(world.camera).x * 0.5)));
-  };
+  // 🍣 횟집 사장님 (games/keepers/fishman.js): 회 썰고 칼 갈고, 가끔 뜰채를 들고 앞 수조로 나옴. 처음 가까이 갔을 때 만듦. stay = '쉿, 낚시 금지' 중엔 안에만
+  const shop = { work: null, stay: false, at: [MARKET.x, MARKET.z + MARKET.d / 2] };
+  // 일하는 사람이 지금 움직여야 하나: 내가 4m 안(소리) 이거나, 카메라 25m 안이면서 화면에 보일 때. 아니면 그 자세로 멈춤(계산 0)
+  const keeperMe = new THREE.Vector3();
+  function keeperNear(x, y, z, myId) {
+    const f = figs.get(myId), shown = !!f?.disp && f.c.group.visible, d = shown ? Math.hypot(f.disp[0] - x, f.disp[1] - z) : 99, far = toWorld(tmpV.set(x, y + 1, z)).distanceTo(world.camera.position);
+    if (d >= HEAR && !(far < KEEPER_TICK && viewFr.intersectsSphere(viewS.set(tmpV, SEEN_R)))) return null;
+    return { me: shown ? toWorld(keeperMe.set(f.disp[0], f.c.group.position.y + 1.17, f.disp[1])) : null,
+      snd: (kind) => { if (d < HEAR) playWork(kind, d, Math.max(-0.6, Math.min(0.6, toWorld(tmpV.set(x, y + 1, z)).project(world.camera).x * 0.5))); } }; // 4m 안에서만 작게 (화면 왼쪽·오른쪽)
+  }
   kim.sign.sp.position.set(K.x - 0.4, 3.05, K.z); // 김제빵 이름표 위로
   root.add(kim.sign.sp);
   tables.push({ sign: kim.sign }); // 카메라 앞 흐리게 (아래 update)
@@ -778,6 +785,8 @@ export function createPlazaView(world, handlers) {
     // 김제빵에게 말 거는 중 (games/npc/plazaNpc.js) — 손을 멈추고 나를 봄
     setKimTalk(on) { kim.talk = on; },
     get kimWork() { return kim.work; },
+    setShopStay(on) { shop.stay = on; }, // 🍣 횟집 사장님은 안에만 ('쉿, 낚시 금지' 중, games/stealth)
+    get shopWork() { return shop.work; },
     // 불려 온 김제빵들 [{ key, seat, face, at, bye }]
     setKimRuns(list) { runners.sync(list); },
     get kimRuns() { return runners.count; },
@@ -922,18 +931,21 @@ export function createPlazaView(world, handlers) {
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);
       // 김제빵: 평소엔 시각에 맞춰 빵을 만들고, 누가 도전 중이면 프라이팬을 자주 휘두른다 (같이 치는 중).
-      // 25m 밖이거나 화면 밖이면 그 자세로 멈춤(계산 0) — 내가 바로 옆이면 소리 때문에 계속
-      if (kim.work && kim.at.visible) {
-        const f = figs.get(myId), shown = f?.disp && f.c.group.visible, d = shown ? Math.hypot(f.disp[0] - K.chef[0], f.disp[1] - K.chef[1]) : 99;
-        toWorld(tmpV.set(K.chef[0], 1, K.chef[1])); kim.myId = myId;
-        if (d < HEAR || (tmpV.distanceTo(camP) < KIM_TICK && viewFr.intersectsSphere(viewS.set(tmpV, SEEN_R)))) {
-          const me = kim.talk ? kim.me.copy(camP) : shown ? toWorld(kim.me.set(f.disp[0], 1.17, f.disp[1])) : null; // 말할 때는 카메라 = 나
-          if (!kim.work.tick(nowMs / 1000, now, dt, { me, talk: kim.talk, match: kim.n > 0, lite: IS_MOBILE || lite.step >= 1, snd: kimSnd })) {
-            if (now > kim.swingAt) { kim.c.stSwing = now; kim.c.stBlock = Math.random() < 0.25; kim.swingAt = now + 0.9 + Math.random() * 0.6; }
-            kim.c.body.position.y = Math.sin(now * 2.6) * 0.008;
-            holdPose(kim.c, now, 0); kim.c.tickOutfit(now, dt);
-          }
-        }
+      const keepLite = IS_MOBILE || lite.step >= 1, kn = kim.work && kim.at.visible ? keeperNear(K.chef[0], 0, K.chef[1], myId) : null;
+      // 말할 때는 카메라 = 나
+      if (kn && !kim.work.tick(nowMs / 1000, now, dt, { me: kim.talk ? keeperMe.copy(camP) : kn.me, talk: kim.talk, match: kim.n > 0, lite: keepLite, snd: kn.snd })) {
+        if (now > kim.swingAt) { kim.c.stSwing = now; kim.c.stBlock = Math.random() < 0.25; kim.swingAt = now + 0.9 + Math.random() * 0.6; }
+        kim.c.body.position.y = Math.sin(now * 2.6) * 0.008;
+        holdPose(kim.c, now, 0); kim.c.tickOutfit(now, dt);
+      }
+      // 횟집 사장님
+      const sx = shop.at[0], sz = shop.at[1], see = toWorld(tmpV.set(sx, PIER.y + 1, sz)).distanceTo(camP) < KEEPER_SEE;
+      if (see && !shop.work) { const b = shop.work = shopBoss(); b.root.visible = false; root.add(b.root); Promise.resolve(world.warmObjects?.(b.root)).then(() => { shop.ready = true; }); } // 셰이더를 미리 준비한 뒤에 보임 (멈칫 막기)
+      if (shop.work) shop.work.root.visible = see && !!shop.ready;
+      const sn = see ? keeperNear(sx, PIER.y, sz, myId) : null;
+      if (sn) { // 문 앞·나오는 길에 누가 서 있으면 이번 바퀴는 안에서
+        let block = shop.stay; for (const f of figs.values()) if (!block && f.disp && f.c.group.visible && Math.abs(f.disp[0] - sx + 0.45) < 1.4 && f.disp[1] > sz - 0.2 && f.disp[1] < sz + 1.9) block = true;
+        shop.work.tick(nowMs / 1000, now, dt, { me: sn.me, block, lite: keepLite, snd: sn.snd });
       }
       // 카메라 바로 앞의 탁구대 표지판은 흐리게 (화면을 가리지 않게)
       for (const T of tables) {
