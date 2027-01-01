@@ -3,6 +3,7 @@ import { makeCharacter } from '../../scene.js';
 import { dressBoss } from '../bigfish/boss.js';
 import { hidePaddle } from '../fishing/world.js';
 import { snap } from '../../items.js';
+import { loadSays, sayLine } from './sound.js';
 
 // 그림 파일: pics/boss-<표정>.webp · guard-<표정>.webp · cut-<편><a·b·c>.webp (프롬프트 = docs/dev/stealth-prompts.md). 없으면 3D로 찍은 사장님 / 검은 화면에 글만
 const PICS = Object.fromEntries(Object.entries(import.meta.glob('./pics/*.webp', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(7, -5), v]));
@@ -47,13 +48,13 @@ export const talking = () => !!now;
 export function talk(ui, head, lines, done) {
   const box = document.createElement('div'); box.className = 'st-talk'; box.innerHTML = '<img class="st-cut" alt=""><img class="st-face" alt=""><h3></h3><div class="st-say"><b>사장님</b><p></p><small><kbd>Space</kbd>다음 <kbd>Esc</kbd>건너뛰기</small></div>';
   for (const q of lines) { const u = PICS[q.cut ? `cut-${q.cut}` : q.guard ? `guard-${q.guard}` : `boss-${q[0]}`]; if (u) new Image().src = u; } // 미리 받아 둠
-  box.querySelector('h3').textContent = head; box.onclick = () => next(); ui.append(box); now = { L: lines, i: -1, done, box }; next();
+  loadSays(lines.map((q) => (q.cut ? '' : q.say || q[1]))); box.querySelector('h3').textContent = head; box.onclick = () => next(); ui.append(box); now = { L: lines, i: -1, done, box }; next();
 }
 const replay = (q) => { q.style.animation = 'none'; void q.offsetWidth; q.style.animation = ''; };
 export function next() {
-  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.guard ? '경비 아저씨' : '사장님'; replay(p);
+  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.guard ? '경비 아저씨' : '사장님'; replay(p); sayLine(q.cut ? '' : p.textContent);
   if (q.cut) { const im = box.querySelector('.st-cut'), u = PICS[`cut-${q.cut}`]; if (u) { im.src = u; replay(im); } else im.removeAttribute('src'); }
   else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
 }
 export function skip() { if (!now) return; const { done } = now; hush(); done(); }
-export function hush() { now?.box.remove(); now = null; } // 이야기 없이 치움 (불려 감)
+export function hush() { if (now) sayLine(''); now?.box.remove(); now = null; } // 이야기 없이 치움 (불려 감)

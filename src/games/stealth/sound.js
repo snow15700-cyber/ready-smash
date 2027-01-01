@@ -39,6 +39,21 @@ export function voice(text, { d = 0, pan = 0, rate = 1 } = {}) {
 }
 const said = [];
 
+/* ───── 📻 이야기 속 목소리 (사장님 = 로봇 무전기, 경비 = 웅얼) ───── 대사마다 파일 하나(scripts/stealth-voice.py). 파일이 없는 대사는 글만 */
+const LINES = Object.fromEntries(Object.entries(import.meta.glob('./voice/say/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(12, -4), v]));
+const sayId = (t) => { let h = 5381; for (const c of t) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
+const SAY_VOL = 0.75; let says = {}, nowSay = null, sayText = '';
+export function loadSays(L) { // 이번 이야기의 대사를 미리 받음 (지난 이야기 것은 버림)
+  const B = audioBus(); if (!B) return; says = {}; for (const t of L) { const u = t && LINES[sayId(t)]; if (u) says[t] = fetch(u).then((r) => r.arrayBuffer()).then((a) => B.ctx.decodeAudioData(a)).catch(() => null); }
+}
+export function sayLine(text) { // 앞 대사를 끊고 이 대사를 말함. '' = 조용히
+  const B = audioBus(); if (!B) return; const t = B.ctx.currentTime; if (nowSay) { nowSay.g.gain.setTargetAtTime(0, t, 0.02); nowSay.s.stop(t + 0.12); nowSay = null; }
+  sayText = text; says[text]?.then((b) => {
+    if (!b || sayText !== text || nowSay) return; const s = B.ctx.createBufferSource(), g = B.ctx.createGain(); s.buffer = b; g.gain.value = SAY_VOL; s.connect(g).connect(B.out); s.start(); const me = (nowSay = { s, g, text }); s.onended = () => { if (nowSay === me) nowSay = null; };
+    if (jingle) ramp(B, jingle.g, VOL.win * 0.3, 0.4); // 성공 음악이 말을 덮지 않게
+  });
+}
+
 /* ───── 음악 ───── */
 const tracks = {}; let cur = '', level = 1, hotAt = -9, jingle = null;
 function track(k) {
@@ -65,7 +80,7 @@ export function silence() {
   setTimeout(() => { if (!cur) for (const q of Object.values(tracks)) { q.off = 0; q.el.pause(); } }, 2500);
 }
 document.addEventListener('visibilitychange', () => { const q = tracks[cur]; if (!q) return; if (document.hidden) q.el.pause(); else q.el.play()?.catch(() => {}); }); // 다른 탭을 보는 동안
-export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
+export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
 
 /* ───── 합성음 ───── */
 function note(B, f, t, len, { type = 'triangle', vol = 0.1, to = f } = {}) {
