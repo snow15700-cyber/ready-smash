@@ -26,6 +26,7 @@ const SPOT = {
   parking: [() => PARKING.gate, 2.4, '09시까지 출근하기'],
   market: [(sp) => sp.door, 1.9, '횟집 들어가기'],
   ...Object.fromEntries(Object.entries({ fishBoard: '낚시', tipTable: '탁구', tipBoat: '대어잡이', tipCommute: '09시', tipCarup: '자동차 강화', tipSnow: '눈싸움' }).map(([k, t]) => [k, [(sp) => sp.door, 1.5, `${t} 길잡이 보기`]])), // 📖
+  starRing: [(sp) => sp.door, 1.6, '소원 별 보기'],
   gearStand: [(sp) => sp.door, 1.3, '낚싯대 보기'],
   bfboat: [() => DOCK_AT, 1.8, '대어잡이 배 타기'],
   furniture: [() => FURN_FRONT, 1.9, '가구점 들어가기'],

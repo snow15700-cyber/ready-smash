@@ -76,6 +76,7 @@ import { lureDebug } from './games/stealth/lure.js'; // 🕵️ 예고: 바닥 �
 import { guardsDebug } from './games/guards/plazaGuards.js'; // 👮 광장 경비원 셋
 import { studyDebug } from './games/study/plazaStudy.js'; // 📖 독서실 들어가기 (docs/dev/study.md)
 import { museumDebug } from './games/museum/plazaMuseum.js'; // 🏛️ 역사관 들어가기 (docs/dev/museum.md)
+import { starsDebug } from './games/stars/plazaStars.js'; // 🌟 소원 별자리: 별 고리 → 밤하늘 소원 (docs/dev/stars.md)
 import './games/tips/plazaTips.js'; // 📖 길잡이 책 → 팁 창 (docs/dev/tips.md)
 import { nearEDebug } from './ui/plazaNearE.js'; // ⌨️ 광장 E 상호작용 (plaza/basics.md 1-2)
 import { npcDebug } from './games/npc/plazaNpc.js'; // 🧭 숨은 단골들 (docs/dev/npc.md)
@@ -235,7 +236,7 @@ function loop() {
   // ❄️ 겨울 맞이 대단장 창(src/ui/newsWin.js, body.news-cover)도 같이 쉼 — 흐린 배경 + 영상 여러 개 + 3D가 한꺼번에 돌면 약한 노트북 그래픽이 버거움(12/14)
   const bc = document.body.classList;
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
-  if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
+  if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || bc.contains('star-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
   // 접속 화면(src/ui/entrySplash.js): 준비 중이거나 누르기를 기다리는 동안엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
@@ -371,7 +372,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null; probe.panel = perf;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { field: plazaFieldDebug, vfield: villageFieldDebug, stealth: stealthDebug, lure: lureDebug, guards: guardsDebug, ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { stars: starsDebug, field: plazaFieldDebug, vfield: villageFieldDebug, stealth: stealthDebug, lure: lureDebug, guards: guardsDebug, ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

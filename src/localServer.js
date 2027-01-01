@@ -2259,12 +2259,14 @@ function localServerCore(fn, a) {
     const likes = (db.xmasWishLikes ||= {});
     const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
     const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
-      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 300); // 103: 단 순서 = 단 때
+      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 1000); // 103: 단 순서 = 단 때
+    const no = new Map([...list].sort((x, y) => (x.created_at || 0) - (y.created_at || 0)).map((w, i) => [w.id, i + 1])); // 197: 처음부터 센 번호 (숨긴 것까지)
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
         id: w.id,
-        nick: w.anonymous ? '익명의 산타' : w.nickname,
+        no: no.get(w.id),
+        nick: w.anonymous ? '익명' : w.nickname,
         anonymous: !!w.anonymous,
         ornament: w.ornament,
         text: w.text,
@@ -2290,14 +2292,13 @@ function localServerCore(fn, a) {
     } : null;
     const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), today = kday(now);
     const last = mineRow ? mineRow.created_at || 0 : 0;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now),
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: false, // 197: 크리스마스 뒤에도 계속
       my_today: myRows.filter((w) => kday(w.created_at || 0) === today).length, my_max: wishDailyMax(db),
       my_wait: last && now - last < 30e3 ? Math.ceil((last + 30e3 - now) / 1000) : 0,
       my_hidden: myRows.filter((w) => w.hidden).length, my_count: myRows.length };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
       if (text.length < 1) out = { status: 'empty' };
@@ -2308,14 +2309,14 @@ function localServerCore(fn, a) {
         const anon = !!a.p_anonymous;
         const list = (db.xmasWishes ||= []);
         const likes = (db.xmasWishLikes ||= {});
-        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 · 첫 선물은 처음 한 번
+        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 (첫 소원 선물은 197에서 끝)
         const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
         const mine = list.filter((w) => w.player_id === p.id);
         const nToday = mine.filter((w) => kday(w.created_at || 0) === kday(now)).length, max = wishDailyMax(db);
         const last = Math.max(0, ...mine.map((w) => w.created_at || 0));
         if (nToday >= max) { out = { status: 'limit', max, today: nToday }; return out; }
         if (last && now - last < 30e3) { out = { status: 'wait', wait: Math.ceil((last + 30e3 - now) / 1000) }; return out; }
-        const isNew = true, first = !mine.some((w) => w.rewarded);
+        const isNew = true;
         const row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
         list.push(row);
         row.nickname = p.nick;
@@ -2323,29 +2324,20 @@ function localServerCore(fn, a) {
         row.ornament = orn;
         row.text = text;
         row.updated_at = now;
-        // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
-        let reward = null, rOwned = false, rCoins = 0;
-        const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
-        if (first && rcfg && ITEM[rcfg]) {
-          p.owned ||= [];
-          rOwned = p.owned.includes(rcfg);
-          if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
-          row.rewarded = true;
-          reward = rcfg;
-        }
         const lk = likes[row.id] || [];
         out = {
           status: 'ok',
           is_new: isNew,
-          reward,
-          reward_owned: rOwned,
-          reward_coins: rCoins,
+          reward: null,
+          reward_owned: false,
+          reward_coins: 0,
           today: nToday + 1,
           max,
           player: pj(p),
           wish: {
             id: row.id,
-            nick: row.anonymous ? '익명의 산타' : row.nickname,
+            no: list.length,
+            nick: row.anonymous ? '익명' : row.nickname,
             anonymous: row.anonymous,
             ornament: row.ornament,
             text: row.text,
@@ -2361,7 +2353,6 @@ function localServerCore(fn, a) {
     const p = me(), photos = (db.xmasWishPhotos ||= {}), ph = String(a.p_photo || '');
     const row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' };
     else if (ph.length > 160000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(ph)) out = { status: 'bad_photo' };
     else if (!row || row.player_id !== p.id) out = { status: 'not_found' };
     else if (now - (row.created_at || 0) > 10 * 60e3) out = { status: 'too_late' };
@@ -2464,11 +2455,10 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const list = (db.xmasWishes ||= []);
       const row = list.find((w) => w.id === a.p_wish_id);
-      if (!row) out = { status: 'not_found' };
+      if (!row || row.hidden) out = { status: 'not_found' };
       else {
         const likes = (db.xmasWishLikes ||= {});
         const arr = (likes[row.id] ||= []);

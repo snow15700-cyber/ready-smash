@@ -42,6 +42,8 @@ export const PARKING = { ...pick({ x: -28.6, z: 25, gate: [-21.1, 23.3] }, { x: 
 export const MUSEUM = { ...pick({ x: 20.45, z: -5.5, yaw: 0 }, put('museum')), door: [0.35, 2.8], front: [0.35, 4.75], yard: [-3.95, 5.8, -4.2, 4.6] };
 // 📖 독서실 입구 = 본관 1층 유리 로비 (docs/dev/study.md, campusBuilding.js core lobby). x·z·y = 문턱 가운데, front = 문 앞에 서는 곳
 export const STUDY = { x: -4 + HALL[0], z: -19.5 + HALL[1], y: HALL[2], yaw: 0, front: [0, 1.85] };
+// 🌟 소원 별자리 관측대 '별 고리' (docs/dev/stars.md): 분수 북쪽, 시계탑 앞. 들어오는 자리 쪽을 봄. 새 섬에만 · front = 앞에 서는 곳(안쪽 좌표)
+export const STAR_RING = ISLE ? { x: -11.6, z: 5.3, yaw: Math.atan2(8.1, 11.7), r: 1.8, front: [0, 2.55] } : null;
 export const inMuseumYard = (x, z) => x > MUSEUM.x + MUSEUM.yard[0] && x < MUSEUM.x + MUSEUM.yard[1] && z > MUSEUM.z + MUSEUM.yard[2] && z < MUSEUM.z + MUSEUM.yard[3];
 export const LAWNS = [[-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
 export const PATHS = [

@@ -638,7 +638,7 @@ async function loadAlbum() {
   if (isOpen) render();
 }
 // 가로·세로 480px 안의 JPEG data URL (16만 자 아래 — 서버 109와 같은 상한)
-async function shrinkPhoto(blob) {
+export async function shrinkPhoto(blob) {
   const img = await createImageBitmap(blob);
   for (const [max, q] of [[480, 0.8], [400, 0.65], [320, 0.55]]) {
     const k = Math.min(1, max / Math.max(img.width, img.height));
