@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { PLAZA } from '../../arena-plaza.js';
 import { makeCharacter } from '../../scene.js';
+import { makeBend } from '../../motion/bend.js';
 import { hidePaddle } from '../fishing/world.js';
+import { guardPose, makeMover } from './moves.js';
 import { GUARD } from './rules.js';
 import { reach } from './sight.js';
 
@@ -32,7 +34,7 @@ export function makeBox() {
   return g;
 }
 
-/* 경비 (임시): 남색 옷·모자·손전등·콧수염. 몸짓은 광장 캐릭터와 같음 */
+/* 경비: 남색 옷·모자·손전등·콧수염. 허리가 휘는 새 몸(motion/bend.js), 몸동작은 moves.js */
 export function makeGuardFig() {
   const c = makeCharacter('#2b3a67'); c.setHold(true); hidePaddle(c); c.setTag(null);
   const navy = mat('#2d3b63'), dark = mat('#1d2744'), gold = mat('#e8b84a'), hair = mat('#54382a'), skin = mat('#f1cfa9'); const torso = c.body.children[0]; torso.material = navy; c.head.material = skin;
@@ -41,14 +43,15 @@ export function makeGuardFig() {
   const brim = put(hx, new THREE.CylinderGeometry(0.17, 0.17, 0.018, 24, 1, false, PI / 2, PI), dark, 0, 0.075, -0.05, -0.16); brim.scale.z = 1.25; put(hx, new THREE.OctahedronGeometry(0.034), gold, 0, 0.14, -0.175).scale.z = 0.4;
   for (const s of [-1, 1]) { put(hx, new THREE.SphereGeometry(0.02, 10, 8), dark, s * 0.06, 0.015, -0.15).scale.y = 0.55; const m = put(hx, new THREE.CapsuleGeometry(0.019, 0.06, 4, 8), hair, s * 0.042, -0.055, -0.152, 0, 0, s * 1.25); m.scale.z = 0.8; } // 졸린 눈 · 콧수염
   put(b, new THREE.TorusGeometry(0.187, 0.018, 8, 28), dark, 0, 0.42, 0, PI / 2); put(b, new THREE.BoxGeometry(0.055, 0.045, 0.02), gold, 0, 0.42, -0.198); put(b, new THREE.OctahedronGeometry(0.032), gold, -0.08, 0.77, -0.165).scale.z = 0.4;
-  const torch = new THREE.Group(); torch.position.set(0.27, 0.6, -0.2); b.add(torch); put(torch, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12), dark, 0, 0, 0.035, PI / 2); c.hands.gripPaddleIn(torch, 0, 0, 0.045); /* 오른손으로 쥠 */ put(torch, new THREE.CylinderGeometry(0.052, 0.034, 0.06, 14), dark, 0, 0, -0.11, -PI / 2); put(torch, new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: '#fff2c4' }), 0, 0, -0.142, 0, PI);
+  const torch = new THREE.Group(); torch.position.set(0.27, 0.6, -0.2); b.add(torch); put(torch, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12), dark, 0, 0, 0.035, PI / 2); put(torch, new THREE.CylinderGeometry(0.052, 0.034, 0.06, 14), dark, 0, 0, -0.11, -PI / 2); put(torch, new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: '#fff2c4' }), 0, 0, -0.142, 0, PI);
   c.group.traverse((o) => { o.castShadow = false; });
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); blob.position.y = 0.02; c.group.add(blob);
   const mark = makeMark(); mark.sp.position.y = 1.72; c.group.add(mark.sp);
+  c.rig = makeBend(c); c.head.parent.add(hx); c.rig.chest.add(torch); c.rig.refresh(); /* ⚠️ 모자·손전등을 옮긴 뒤에 refresh (먼저 하면 두 번 휘어 떨어짐) */ const mv = makeMover(c, torch), hat = new THREE.Group(); c.head.parent.add(hat); // 모자·얼굴은 머리를, 손전등은 가슴을 따라감 · hat = 뒤집어쓴 상자 자리
   let ph = 0;
-  return { group: c.group, mark, pose(g, now, dt) {
+  return { group: c.group, mark, hat, free: () => c.rig.dispose(), pose(g, now, dt, end) {
     const w = min(1, g.speed / 2), run = g.st === 'chase' ? 1 : 0; ph += dt * (g.speed ? 5 + g.speed * 1.7 : 0); c.group.position.set(g.x, H(g.x, g.z), g.z); c.group.rotation.y = g.yaw;
-    b.position.y = w * abs(sin(ph)) * (0.06 + run * 0.05) + sin(now * 2.1) * 0.006; b.rotation.x += ((g.speed ? -0.1 - run * 0.16 : 0) - b.rotation.x) * (1 - Math.exp(-dt * 9)); b.rotation.z = w * sin(ph) * 0.06; c.hands?.sway?.(now, w, ph);
+    b.position.y = w * abs(sin(ph)) * (0.06 + run * 0.05) + sin(now * 2.1) * 0.006; mv.to(guardPose(g, now, ph, end), dt, g.st === 'chase' || end || g.st === 'covered' ? 16 : 8);
   } };
 }
 

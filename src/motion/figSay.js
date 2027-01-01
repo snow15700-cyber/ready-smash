@@ -29,7 +29,7 @@ function end(f) {
 }
 
 export function sayFig(f, id, ready) {
-  const c = f.c; if (!moveOf(id)) return;
+  const c = f.c; if (!moveOf(id) || f.sayS?.keep) return;
   if (f.sayS?.on) { startSay(c, id); return; } // 앞 동작에서 이어 감
   if (!c.rig) { c.rig = makeBend(c); c.rig.update(); } else c.rig.attach(true);
   const S = (f.sayS ||= { on: false, list: [], n: 0 }), n = ++S.n, t0 = performance.now();
@@ -60,5 +60,14 @@ export function tickFigSay(f, dt, on, sit = false) {
   if (c.carryS?.bare) h.paddle.position.z = lerp(h.paddle.position.z, MATCH_Z, k); else h.syncPaddle(); // 맨손·낚싯대여도 손은 같은 곳으로
   h.off.position.set(lerp(h.off.position.x, OFF_MATCH.x + p.ox, k), lerp(h.off.position.y, OFF_MATCH.y + p.oy, k), lerp(h.off.position.z, OFF_MATCH.z + p.oz, k));
 }
-export function dropFigSay(f) { if (!f.sayS) return; end(f); f.sayS.n++; f.c.rig?.dispose(); }
+/* 놀이 내내 휘는 몸을 쓸 때 (쉿, 낚시 금지: games/stealth/moves.js). keepFig로 시작, 끝나면 꼭 freeFig. 그동안 채팅 몸짓은 쉼 */
+export function keepFig(f) {
+  const c = f.c; end(f); if (!c.rig) { c.rig = makeBend(c); c.rig.update(); } else c.rig.attach(true);
+  const S = (f.sayS ||= { on: false, list: [], n: 0 }); S.n++; ({ list: S.list, depth: S.depth } = c.rig.refresh(true)); follow(S.list); S.keep = { op: opOf(c) }; swap(f, true);
+}
+export function freeFig(f) {
+  const S = f.sayS, c = f.c; if (!S?.keep) return; const { op } = S.keep; S.keep = null; swap(f, false); c.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); c.rig.update(); c.rig.attach(false);
+  if (opOf(c) !== op && c.opacity()) { const o = c.opacity(); c.group.userData.op = null; c.setOpacity(...o); }
+}
+export function dropFigSay(f) { if (!f.sayS) return; freeFig(f); end(f); f.sayS.n++; f.c.rig?.dispose(); }
 
