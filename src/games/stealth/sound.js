@@ -2,8 +2,10 @@
 //  · 음악 3곡(brief 작전 지시 · sneak 잠입 · chase 추격) = <audio>로 흘려 받음(긴 곡을 통째로 풀면 메모리를 많이 씀), 바뀔 때 겹쳐서 넘어감
 //  · 효과음 = 미리 풀어 둠. 아직 못 받았으면 합성음이 대신 남
 import { audioBus } from '../../audio.js';
+import { VOICE } from './rules.js';
 
 const URLS = Object.fromEntries(Object.entries(import.meta.glob('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(9, -4), v]));
+const SAYS = Object.fromEntries(Object.entries(import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(8, -4), v]));
 /* ⚙️ 크기. 음악 파일은 셋 다 같은 크기(-18 LUFS)로 맞춰 둠 */
 const MUSIC = { brief: 0.26, sneak: 0.24, chase: 0.42 }, VOL = { box: 0.45, off: 0.35, slide: 0.3, reel: 0.34, splash1: 0.4, splash2: 0.55, alert: 0.6, win: 0.5 };
 const CALM = 2.5, RUSH = 1.06, PAD = 0.1; // CALM = 추격이 끝나고 이만큼 더 추격 곡 · RUSH = 경계 중 잠입 곡 빠르기 · PAD = 도는 소리 앞뒤에 덧댄 길이(초)
@@ -12,7 +14,7 @@ const CALM = 2.5, RUSH = 1.06, PAD = 0.1; // CALM = 추격이 끝나고 이만�
 const bufs = {}; let asked = false;
 export function loadSounds() { // 작전 고르기를 열 때
   const B = audioBus(); if (!B || asked) return; asked = true;
-  for (const k of Object.keys(VOL)) fetch(URLS[k]).then((r) => r.arrayBuffer()).then((a) => B.ctx.decodeAudioData(a)).then((b) => { bufs[k] = b; }).catch((e) => console.warn('[쉿, 낚시 금지] 소리', k, e));
+  for (const [k, u] of [...Object.keys(VOL).map((q) => [q, URLS[q]]), ...Object.entries(SAYS).map(([q, w]) => [`v-${q}`, w])]) fetch(u).then((r) => r.arrayBuffer()).then((a) => B.ctx.decodeAudioData(a)).then((b) => { bufs[k] = b; }).catch((e) => console.warn('[쉿, 낚시 금지] 소리', k, e));
   track('brief'); track('sneak'); track('chase');
 }
 function play(B, k, { vol = 1, rate = 1 } = {}) {
@@ -26,6 +28,16 @@ export function loop(k, on, rate = 1) {
   if (L) { L.s.playbackRate.value = rate; return; } const b = bufs[k]; if (!b) return;
   const s = B.ctx.createBufferSource(), g = B.ctx.createGain(), len = b.duration - PAD * 2; s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = b.duration - PAD; s.playbackRate.value = rate; g.gain.value = 0; g.gain.setTargetAtTime(VOL[k], t, 0.03); s.connect(g).connect(B.out); s.start(t, PAD + Math.random() * len); loops[k] = { s, g };
 }
+
+/* ───── 🎙️ 경비 목소리 ───── d = 나와의 거리(m) · pan = -1 왼쪽 ~ 1 오른쪽 · rate = 사람마다 다른 높낮이 */
+const TALK = { vol: 0.85, far: 26 }; let talkEnd = 0, talkAt = -9; // ⚙️ far m 밖은 안 들림
+export function voice(text, { d = 0, pan = 0, rate = 1 } = {}) {
+  const B = audioBus(), k = VOICE[text], b = bufs[`v-${k}`]; if (!B || !b || d > TALK.far) return; const t = B.ctx.currentTime, got = k === 'grab' || k === 'lift', loud = got || /^(chase|sunja)/.test(k);
+  if (!got && t < (loud ? talkAt + 0.5 : talkEnd)) return; // 여러 명이 한꺼번에 떠들지 않게 (잡았을 때는 꼭 들림)
+  const s = B.ctx.createBufferSource(), g = B.ctx.createGain(), p = B.ctx.createStereoPanner(), at = t + (loud && !got ? 0.3 : 0.02); // 들킴 소리 바로 뒤에 외침
+  s.buffer = b; s.playbackRate.value = rate; g.gain.value = TALK.vol * (loud ? Math.max(0.35, 1 - d / TALK.far) : (1 - d / TALK.far) ** 1.4); p.pan.value = pan * 0.7 * Math.min(1, d / 3); s.connect(g).connect(p).connect(B.out); s.start(at); talkAt = t; talkEnd = at + b.duration / rate; said.push(k); if (said.length > 9) said.shift();
+}
+const said = [];
 
 /* ───── 음악 ───── */
 const tracks = {}; let cur = '', level = 1, hotAt = -9, jingle = null;
@@ -53,7 +65,7 @@ export function silence() {
   setTimeout(() => { if (!cur) for (const q of Object.values(tracks)) { q.off = 0; q.el.pause(); } }, 2500);
 }
 document.addEventListener('visibilitychange', () => { const q = tracks[cur]; if (!q) return; if (document.hidden) q.el.pause(); else q.el.play()?.catch(() => {}); }); // 다른 탭을 보는 동안
-export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
+export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
 
 /* ───── 합성음 ───── */
 function note(B, f, t, len, { type = 'triangle', vol = 0.1, to = f } = {}) {

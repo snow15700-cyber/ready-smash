@@ -21,7 +21,7 @@ import { createGuard } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME, ORDERS, PAY, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, STORY_COINS, TIERS, payOf, rollRun, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
-import { loadSounds, loop, music, sfx, silence, soundDebug } from './sound.js';
+import { loadSounds, loop, music, sfx, silence, soundDebug, voice } from './sound.js';
 import { shareBox } from './boxes.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
@@ -52,7 +52,7 @@ function start(i = free1 || ep) {
   unpick(); if (!free()) return; initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
   const root = V().root, box = makeBox(gold), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
-    m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
+    m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
   });
   const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
   const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
@@ -188,6 +188,10 @@ function frame(nowS, p) {
   bodyFrame(f, nowS, dt); if (S.host) S.host.man.pose(S.host.g, nowS, dt, S.over === 'win' ? 'eat' : '');
   for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blind; if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
     if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
+}
+/* 🎙️ 경비 목소리: 나와의 거리·화면에서의 방향대로. 여러 명이면 사람마다 높낮이가 조금 다름 */
+function cry(m, text) {
+  if (!S) return; const { g } = m.guard, me = S.at || START, dx = g.x - me[0], dz = g.z - me[1]; voice(text, { d: hypot(dx, dz), pan: sin(V().cam.yaw - atan2(-dx, -dz)), rate: [1, 0.92, 1.08][S.men.indexOf(m) % 3] });
 }
 /* 🎵 지금 나야 할 소리 (sound.js). 이야기·작전 고르기·성공 = 작전 지시 곡, 잡히면 조용히 */
 function tune() {

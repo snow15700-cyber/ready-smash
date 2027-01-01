@@ -2,10 +2,10 @@
 // patrol 순찰 → ask '?' 멈춰 보고 다가옴 → chase '!' 추격 → search 놓치고 둘레 뒤지기 → patrol
 //  · covered = 상자를 뒤집어써서 아무것도 못 보고 못 들음 (COVER.sec초) → 벗고 둘레를 뒤짐
 //  · check = 가만히 있는 상자를 보러 와 들여다봄: 트인 자리면 들춰서 잡고, 벽·나무 옆이면 그냥 짐인 줄 알고 돌아감
-import { ALERT, BEAT, BOXED as B, CALM_Z, COVER, EPISODES, GUARD as G, PATROL, POSTS, SAY } from './rules.js';
+import { ALERT, BEAT, BOXED as B, CALM_Z, COVER, EPISODES, GUARD as G, PATROL, POSTS, SAY, line } from './rules.js';
 import { around, beside, reach } from './sight.js';
 
-const { hypot, atan2, sin, cos, min, max, abs, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), pick = (L) => L[(Math.random() * L.length) | 0];
+const { hypot, atan2, sin, cos, min, max, abs, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), pick = line;
 /* nav = PLAZA.nav · say(글) · onState(새 상태) · post = 맡은 곳(water 또는 POSTS 이름) · lv = EPISODES 하나 */
 export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0] }) {
   const g = { x: 0, z: 0, yaw: 0, st: 'patrol', sus: 0, odd: 0, exposed: false, speed: 0, range: lv.range, half: G.half, near: null, get t() { return t; }, get peeking() { return g.st === 'check' && peek > 0; } }; // odd = 상자가 이상해 보이는 정도 0~1
