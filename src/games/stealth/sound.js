@@ -39,7 +39,7 @@ export function voice(text, { d = 0, pan = 0, rate = 1 } = {}) {
 }
 const said = [];
 
-/* ───── 📻 이야기 속 목소리 (사장님 = 로봇 무전기, 경비 = 웅얼) ───── 대사마다 파일 하나(scripts/stealth-voice.py). 파일이 없는 대사는 글만 */
+/* ───── 📻 사장님 목소리 (만나서 = 쉰 목소리로 웅얼, 이동 중 = 로봇 무전기) · 이야기 속 경비 = 웅얼 ───── 대사마다 파일 하나(scripts/stealth-voice.py). 파일이 없는 대사는 글만 */
 const LINES = Object.fromEntries(Object.entries(import.meta.glob('./voice/say/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(12, -4), v]));
 const sayId = (t) => { let h = 5381; for (const c of t) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
 const SAY_VOL = 0.75; let says = {}, nowSay = null, sayText = '';
@@ -80,6 +80,7 @@ export function silence() {
   setTimeout(() => { if (!cur) for (const q of Object.values(tracks)) { q.off = 0; q.el.pause(); } }, 2500);
 }
 document.addEventListener('visibilitychange', () => { const q = tracks[cur]; if (!q) return; if (document.hidden) q.el.pause(); else q.el.play()?.catch(() => {}); }); // 다른 탭을 보는 동안
+export const sayBusy = () => !!nowSay;
 export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
 
 /* ───── 합성음 ───── */

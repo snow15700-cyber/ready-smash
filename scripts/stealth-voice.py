@@ -1,6 +1,6 @@
 # 📦 쉿, 낚시 금지 — 목소리 만들기 (docs/dev/stealth-fishing.md 2장). 사용자가 녹음한 경비 대사 한 파일(1/1, 저장소에 없음) →
 #   voice/*.mp3      경비 '조금 웅얼' 17마디
-#   voice/say/*.mp3  사장님 '로봇 무전기'(+ 이야기 속 경비) : 녹음에서 글자 소리를 뽑아 대사에 맞춰 이어 붙임. 파일 이름 = 대사 글의 번호(talk.js의 sayId)
+#   voice/say/*.mp3  사장님(만나서 = 쉰 목소리 웅얼, 이동 중 무전 = 로봇 무전기)·이야기 속 경비 : 녹음에서 글자 소리를 뽑아 대사에 맞춰 이어 붙임. 파일 이름 = 대사 글의 번호(talk.js의 sayId)
 # 쓰기: python3 scripts/stealth-voice.py <녹음.m4a> [say]   (say = 이야기 대사만) · 필요: ffmpeg, pip install numpy scipy pyworld "setuptools<80"
 # ⚠️ talk.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
 import sys,os,re,json,zlib,subprocess as sp,numpy as np,pyworld as pw
@@ -47,6 +47,10 @@ def mumble(L,A,V,pitch,form,key,m=(4.5,.14,1000,1.25)): # 입을 다문 듯: 말
     lv=sm(np.maximum(lev,lev.max()-9),1.6);lv=lv+.9*(lv-sm(lv,16));q=sm(spk.astype(float),3);L2=warp(L1+tilt,form)+(lv+np.log(np.clip(q,1e-5,1))*2.5)[:,None];return synth(L2,np.clip(sm(A,6)*.5,0,1),sm(pitch,5)*(1+.012*np.sin(np.arange(len(pitch))*.005*2*np.pi*5.2)))
 def robot(L,A,V,pitch,form,key): # 음높이를 계단처럼 + 쇳소리
     q=12*np.log2(pitch/82);q=np.round(np.median(np.pad(q,12,mode='edge')[np.arange(len(q))[:,None]+np.arange(0,25)],axis=1)/2)*2;f=np.where(V|(sm(V.astype(float),4)>.3),82*2**(q/12),0.);y=synth(warp(L,form),A*.7,f);t=np.arange(len(y))/sr;y=y/abs(y).max();return .62*y+.38*y*np.sign(np.sin(2*np.pi*55*t))
+def chief(L,A,V,pitch,form,key,rough=.5,breath=.35,nose=0): # 사장님 '쉰 목소리': 경비와 달리 음절이 또박또박 끊기고, 쇳소리·숨소리가 섞임
+    rng=np.random.default_rng(zlib.crc32(key.encode()));lev=np.log(np.exp(L).sum(1));L0=L-lev[:,None];B=L.shape[1];hz=np.arange(B)*sr/2/(B-1);L1=sm(L0,3.2)-np.clip(np.log2(np.maximum(hz,1)/1500),0,None)*.8+1.6*np.exp(-((hz-2100)/700)**2)
+    if nose: L1=L1+nose*(1.8*np.exp(-((hz-1050)/260)**2)-1.6*np.exp(-((hz-600)/200)**2))
+    f=sm(pitch,2)*(1+rough*.05*sm(rng.normal(size=len(pitch)),1.2));y=synth(warp(L1,form)+lev[:,None],np.clip(sm(A,3)+breath,0,1),f);n=len(y);ph=np.cumsum(np.interp(np.arange(n)/sr/.005,np.arange(len(f)),f))/sr;return y*(1-rough*.55*(.5+.5*np.sin(np.pi*ph*1.0)))
 def radio(y,key): # 무전기: 좁은 소리 + 찌그러짐 + 잡음 + 시작 '치직' · 끝 '칙-삑'
     from scipy.signal import butter,sosfilt
     rng=np.random.default_rng(zlib.crc32(key.encode()));bp=lambda x,a,b,o=3:sosfilt(butter(o,[a,b],'band',fs=sr,output='sos'),x);y=bp(y,420,2700);y=np.tanh(y/np.percentile(abs(y),98)*1.5);a,b=int(.13*sr),int(.2*sr);z=np.r_[np.zeros(a),y,np.zeros(b)];n=rng.normal(size=len(z));n=bp(n,700,3600);n/=n.std();g=np.full(len(z),.028)
@@ -68,10 +72,11 @@ def say(z):
     t,who=z;q=t
     for a,b in NUM.items(): q=q.replace(a,b)
     L,A,V,H=boss(q);o=ROOT+f'voice/say/{sid(t)}.mp3'
-    if who=='boss': wr(o,radio(robot(L,A,V,96*2**(H*1.3/12),.86,q),q),-18,br='40k',rate='22050')
+    if who=='boss': wr(o,chief(L,A,V,150*2**(H*1.4/12),1.02,q),-18,br='40k',rate='22050')
+    elif who=='radio': wr(o,radio(robot(L,A,V,96*2**(H*1.3/12),.86,q),q),-18,br='40k',rate='22050')
     else: wr(o,mumble(L,A,V,100*2**(H*1.5/12),.84,q),-18,br='40k',rate='22050')
 def lines(): # talk.js에서 대사 읽기
-    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE}')(),o={};for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';console.log(JSON.stringify(o))"
+    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE,RADIO}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE,RADIO}')(),o={};for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';for(const t of Object.values(RADIO).flat())o[t]='radio';console.log(JSON.stringify(o))"
     return json.loads(sp.run(['node','-e',js,ROOT+'talk.js'],capture_output=True,text=True,check=True).stdout)
 if __name__=='__main__':
     os.makedirs(ROOT+'voice/say',exist_ok=True);G=lines();keep={sid(t)+'.mp3' for t in G};assert len(keep)==len(G)
