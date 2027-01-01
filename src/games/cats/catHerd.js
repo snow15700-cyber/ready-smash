@@ -1,6 +1,6 @@
-// 🐱 고양이 떼 한꺼번에 그리기 (docs/dev/cats.md '새 고양이' 2단계) — 광장·선착장(plazaCats.js)과 시험 페이지(/cat-load-mock.html)에서 씀
+// 🐱 고양이 떼 한꺼번에 그리기 (docs/dev/cats.md '새 고양이' 2단계) — 광장·선착장(plazaCats.js)·내 집(homeCat.js)과 시험 페이지(/cat-load-mock.html)에서 씀
 // 고양이가 몇 마리든 그리기 수가 거의 그대로다:
-//  · 동작 20가지를 처음에 한 번 계산해 뼈 자리를 그림(텍스처) 한 장에 담음 → 고양이마다 '몇 번째 줄'만 알려 주면 그래픽카드가 몸을 움직임 (매 프레임 뼈 계산 없음)
+//  · 동작을 처음에 한 번 계산해 뼈 자리를 그림(텍스처) 한 장에 담음 → 고양이마다 '몇 번째 줄'만 알려 주면 그래픽카드가 몸을 움직임 (매 프레임 뼈 계산 없음)
 //  · 같은 종류끼리 한 번에(인스턴싱). 거리마다 모양 셋(가까이·중간·멀리), 화면 밖은 뺌 · 얼굴도 몸과 한 덩어리 · 테두리는 6종이 같이
 //   const herd = makeHerd(300); scene.add(herd.group);
 //   const c = herd.add('cheese'); c.x = 1; c.yaw = 0; c.wear = { bell: true }; c.play('loaf', t);   // c.look = [끄덕, 좌우, 갸웃] 동작 위에 고개만 더 돌리기 · c.lift 폴짝 높이
@@ -27,7 +27,7 @@ function bake() {
     const { n, len } = clip[name];
     for (let i = 0; i <= n; i++) { // 마지막 줄 = 첫 줄 (한 바퀴 이어짐)
       const u = ((i % n) / n) * len; let p = poseOf(name, u, u);
-      if (name !== 'climb' && u > len - TAIL_MIX) p = mixPose(p, poseOf(name, u - len, 0), (u - len + TAIL_MIX) / TAIL_MIX); // 끝을 처음으로 녹여 이음
+      if (name !== 'climb' && name !== 'hop' && u > len - TAIL_MIX) p = mixPose(p, poseOf(name, u - len, 0), (u - len + TAIL_MIX) / TAIL_MIX); // 끝을 처음으로 녹여 이음
       pose(p); cat.updateMatrixWorld(true);
       for (const b of bones) { const e = b.matrixWorld.elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o++] = H(e[c * 4 + r]); }
       data[o++] = H(p.eye[0]); data[o++] = H(p.eye[1]); data[o++] = H(p.eye[3]); data[o++] = 0;
@@ -144,7 +144,7 @@ export function makeHerd(max = 200) {
   // 그리는 묶음: 종류 6 × 거리 3 + 테두리 3 + 바닥 그림자 1. 비어 있으면 안 그림
   const batch = (geo, mat, n = max) => {
     const g = geo.clone(), clipA = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); const lookA = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); clipA.setUsage(THREE.DynamicDrawUsage); lookA.setUsage(THREE.DynamicDrawUsage); g.setAttribute('clip', clipA); g.setAttribute('look', lookA);
-    const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; group.add(m);
+    const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.raycast = () => {}; group.add(m); // 누르기는 쓰는 쪽이 자리로 셈
     return m;
   };
   const fur = {}, lines = LODS.map((_, l) => batch(geometry(shapeOf(l)), line));
@@ -163,7 +163,8 @@ export function makeHerd(max = 200) {
   const sg = new THREE.CircleGeometry(0.24, 20); sg.rotateX(-Math.PI / 2); sg.scale(0.85, 1, 1.15);
   const shade = batch(sg, new THREE.MeshBasicMaterial({ color: 0x2a2030, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const all = () => [...Object.values(fur).flat(), ...lines, ...Object.values(wears).flat(), shade];
-  const row = (name, t) => { const c = clip[name], u = (((t % c.len) + c.len) % c.len) / c.len; return (c.at + u * c.n + 0.5) / rows; };
+  const row = (name, t) => { const c = clip[name], u = name === 'hop' ? Math.max(0, Math.min(1, t / c.len)) : (((t % c.len) + c.len) % c.len) / c.len; // 폴짝은 한 번만(끝에서 멈춤)
+    return (c.at + u * c.n + 0.5) / rows; };
   const write = (m, c, s, sn, cs, a, b, k, y = c.y + c.lift) => {
     const i = m.count++, M = m.instanceMatrix.array, o = i * 16, A = m.geometry.attributes.clip.array, q = i * 4;
     M[o] = cs * s; M[o + 2] = -sn * s; M[o + 5] = s; M[o + 8] = sn * s; M[o + 10] = cs * s; M[o + 12] = c.x; M[o + 13] = y; M[o + 14] = c.z; M[o + 15] = 1;
@@ -201,7 +202,7 @@ export function makeHerd(max = 200) {
       const p = poseOf(c.now, t - c.t0), x = (p.root[3] + p.head[0]) * c.scale, z = (p.root[4] + p.head[2]) * c.scale, s = Math.sin(c.yaw), k = Math.cos(c.yaw);
       return out.set(c.x + k * x + s * z, c.y + c.lift + (p.root[0] + p.head[1]) * c.scale, c.z - s * x + k * z);
     },
-    dispose() { for (const m of all()) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } group.removeFromParent(); },
+    dispose() { for (const m of all()) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } group.removeFromParent(); baked?.tex.dispose(); }, // 그림은 같이 쓰는 것이라 다른 화면은 다음에 그릴 때 저절로 다시 올림 (안 비우면 치운 집 렌더러가 메모리에 남음)
   };
   return herd;
 }

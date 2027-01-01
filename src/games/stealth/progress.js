@@ -14,7 +14,7 @@ function take(r, who) { if (r.status !== 'ok' || who !== key()) return r; prog()
 
 export async function sync() { if (account.loggedIn) { const who = key(); take(await stealthCall('me'), who); } }
 /* 시작: 차례로 걸릴 물고기를 돌려줌 (k = 's1'~'s10' 또는 주문 이름) */
-export async function begin(k) { if (!account.loggedIn) return null; const who = key(), r = take(await stealthCall('start', k), who); return r.status === 'ok' ? r.run : null; }
+export async function begin(k) { if (!account.loggedIn) return null; const who = key(); let r; for (let i = 0; i < 3; i++) { if (i) await new Promise((f) => setTimeout(f, 1000 * i)); r = take(await stealthCall('start', k), who); if (r.status !== 'error') break; } return r.status === 'ok' ? r.run : null; } // 잠깐 끊기면 두 번 더
 /* 끝냄 → { coins, title, item } · guest 손님 · fail 저장 못 함 · locked 아직 안 열린 편(시험) */
 export async function won(k, run, n, star, ticket) {
   const who = key(); await ticket;

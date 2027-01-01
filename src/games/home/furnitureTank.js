@@ -147,6 +147,7 @@ function aquarium(g, data, o) {
   bubbles(g, o.bub.map(([x, z]) => [x * GW / 2, z]), sy, gb + WH, sway);
   // 진짜 물고기
   const fish = (Array.isArray(data?.fish) ? data.fish : []).slice(0, o.max);
+  g.userData.fishN = fish.length; // 🐱 물고기가 있으면 고양이가 구경 옴 (homeCat.js)
   const swim = swimFish(g, fish, { hx: GW / 2 - 0.03, hz: GD / 2 - 0.05, y0: sy + 0.02, y1: gb + WH - 0.03 }, o.len, o.seed + fish.length);
   plaque(g, fish, 0, CH - 0.075, D / 2 + 0.006);
   g.userData.tick = (t) => { swim(t); for (const s of sway) s(t); };

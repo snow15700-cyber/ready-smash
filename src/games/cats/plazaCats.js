@@ -14,7 +14,7 @@ import { hud } from '../../ui/hud.js';
 import { QUIET_M, esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeZzz } from './models.js';
-import { LEN } from './newCat.js';
+import { idle } from './catIdle.js';
 import { makeHerd } from './catHerd.js';
 import { BEAT } from '../fishing/beat.js';
 import { playMeow } from '../../audio.js';
@@ -36,17 +36,6 @@ let cats = null, pop = null, loadedFor = null, herd = null;
 function makeBody(id, parent) {
   const g = new THREE.Group(), b = herd.add(id); b.scale = SCALE; b.visible = false; parent.add(g);
   return { id, g, b, fx: {}, n: Math.floor(b.seed * 1e6) };
-}
-const h01 = (a, b) => { let x = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-// 가만히 있을 때 이따금 딴짓 (14초마다 한 번 정함, 반은 그대로). n·sec가 같으면 어느 PC에서나 같은 동작
-const IDLE_S = 14, ODD = ['groom', 'groom', 'scratch', 'stretch', 'shake'];
-function idle(base, n, sec, now, soft) {
-  const k = Math.floor(sec / IDLE_S), u = sec - k * IDLE_S, r = h01(n, k);
-  if (soft && r < 0.3) return 'knead'; // 방석 위에선 꾹꾹이
-  if (base === 'loaf') return r > 0.65 ? 'sleep' : 'loaf';
-  if (r < 0.5) return base;
-  const odd = ODD[Math.floor(h01(n, k + 7777) * ODD.length)];
-  return u < LEN[odd] && (u < 0.5 || now === odd) ? odd : base; // 한 바퀴만, 늦게 도착했으면 안 함
 }
 // pose = 부르던 이름 그대로('walk' 'sit' 'nod' 'loaf' 'stand' 'belly' 'pet' 'tap' 'eat') → 새 동작 + 고개
 function showBody(a, pose, t, rest) {
@@ -75,7 +64,7 @@ function setFx(a, t, tailUp, love) {
 function build() {
   const root = new THREE.Group(); root.name = 'plazaCats';
   plazaApi.view.root.add(root);
-  herd = makeHerd(200); herd.group.name = 'plazaCats'; plazaApi.view.root.add(herd.group); // 이름 = 렉 재기 판에서 끄고 켜는 것
+  herd = makeHerd(300); herd.group.name = 'plazaCats'; plazaApi.view.root.add(herd.group); // 이름 = 렉 재기 판에서 끄고 켜는 것
   cats = CAT_IDS.map((id, i) => {
     return { ...makeBody(id, root), n: i + 1, yaw: null, eatT: -9, eatAt: null, ov: null, cur: null, comeT: -999, earT: -9, hopT: -9, tapT: -9 };
   });
@@ -442,24 +431,41 @@ pinFind.cat = (x, z) => {
 export const catsDebug = { get herd() { return herd; }, get cats() { return cats; }, get follow() { return myFollows[0] || null; }, get follows() { return myFollows; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
 
 // ── 4단계: 데리고 다니는 고양이 (♥3 따라옴 · ♥4 로그인하면 마중 · ♥5는 탁구할 때 matchCat.js) ──
-// 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 내 화면은 ♥3 이상 중 '광장'에 둔 것 모두(follow.js placeOf) 줄지어, 남에겐 맨 앞 한 마리.
-// 다른 사람에게는 내 상태(myState)의 ct = { c: 종류, h: 하트, o: 옷 } 하나만(바뀔 때만). 움직임은 각 PC가 주인 위치로 계산
-// 맨 앞 고양이 = 다른 사람에게 보이는 한 마리 (12/4: 내 화면은 ♥3 이상 모두 줄지어 따라옴, follow.js)
+// 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 내 화면은 ♥3 이상 중 '광장'에 둔 것 모두(follow.js placeOf) 줄지어, 남에게도 똑같이 모두.
+// 다른 사람에게는 내 상태(myState)의 ct = { c: 종류, h: 하트, o: 옷, m: 나머지 } 하나만. 움직임은 각 PC가 주인 위치로 계산
+// 맨 앞 고양이 (내 고양이 창이 먼저 여는 쪽)
 export function followChoice() { return followList()[0] || null; }
 export function setFollowing(id, on) { setPier(id, !on); plazaApi.sendInfo(); }
 const wearOf = (o) => Object.fromEntries(OUTFITS.filter((x) => o?.[x.slot]).map((x) => [x.slot, true]));
+// 둘째부터는 m = 한 마리에 숫자 세 개(종류 번호 · 하트 · 옷) 글자 — 걸을 때마다 가는 상태라 짧게 (6마리여도 15글자).
+// ⚠️ 종류 번호 = CAT_IDS 순서, 옷 = WB 순서 → 순서를 바꾸지 말고 뒤에만 더하기. 옛 화면은 m을 모르고 맨 앞 한 마리만 봄
+const WB = ['bell', 'ribbon', 'hat'], packWear = (o) => WB.reduce((n, k, i) => n + (o?.[k] ? 1 << i : 0), 0);
 function myCatState() {
-  const id = account.loggedIn && account.cats ? followChoice() : null;
-  return id ? { c: id, h: Math.min(5, heartOf(account.cats[id].pts)), o: wearOf(account.cats[id].outfit) } : null; // ♥6(143)은 광장에선 ♥5와 같음 — 옛 화면(clean ≤ 5)도 받게
+  const ids = account.loggedIn && account.cats ? followList() : [], hOf = (id) => Math.min(5, heartOf(account.cats[id].pts)); // ♥6(143)은 광장에선 ♥5와 같음 — 옛 화면(clean ≤ 5)도 받게
+  if (!ids.length) return null;
+  const st = { c: ids[0], h: hOf(ids[0]), o: wearOf(account.cats[ids[0]].outfit) };
+  if (ids.length > 1) st.m = ids.slice(1).map((id) => `${CAT_IDS.indexOf(id)}${hOf(id)}${packWear(account.cats[id].outfit)}`).join('');
+  return st;
+}
+// 받은 것 → { list: [{ c, h, o }] } (맨 앞부터, 종류마다 한 마리까지) | null
+const okHeart = (h) => Number.isInteger(h) && h >= 3 && h <= MAX_HEART;
+function cleanCats(v) {
+  if (!v || typeof v !== 'object' || !CAT_IDS.includes(v.c) || !okHeart(v.h)) return null;
+  const list = [{ c: v.c, h: v.h, o: wearOf(v.o) }];
+  if (typeof v.m === 'string' && /^(\d{3}){1,8}$/.test(v.m)) for (let i = 0; i < v.m.length; i += 3) {
+    const c = CAT_IDS[+v.m[i]], h = +v.m[i + 1], w = +v.m[i + 2];
+    if (c && okHeart(h) && w < 8 && !list.some((x) => x.c === c)) list.push({ c, h, o: Object.fromEntries(WB.filter((_, b) => w & (1 << b)).map((k) => [k, true])) });
+  }
+  return { list };
 }
 
 // ── 광장에 꽂기 (ui/plazaAddons.js, cleanup.md 12번). order -1 = 낚시보다 먼저 (낚시가 이번 프레임에 멈춰도 고양이는 앉은 자리 그대로 한 번 더)
 registerAddon({
   id: 'cats',
   order: -1,
-  key: 'ct', // 광장 상태 메시지의 칸 이름 (바꾸지 않기): 데리고 다니는 고양이 { c: 종류, h: 하트, o: 옷 }
+  key: 'ct', // 광장 상태 메시지의 칸 이름 (바꾸지 않기): 데리고 다니는 고양이 { c: 종류, h: 하트, o: 옷, m: 둘째부터 }
   state: myCatState,
-  clean: (v) => (v && typeof v === 'object' && CAT_IDS.includes(v.c) && Number.isInteger(v.h) && v.h >= 3 && v.h <= MAX_HEART ? { c: v.c, h: v.h, o: wearOf(v.o) } : null),
+  clean: cleanCats,
   frame,
   hidden: () => closePop(),
   fishEvent,
@@ -473,7 +479,7 @@ registerAddon({
 });
 
 let myFollows = [], sentKey = '', greetFor = null;
-const others = new Map(); // 사람 id → 따라다니는 고양이
+const others = new Map(); // 사람 id → { cats: [따라다니는 고양이들], last }
 function makeFollower(id) {
   return { ...makeBody(id, plazaApi.view.root), cur: null, yaw: 0, mode: 'follow', t0: 0, idleT: 0, walkT: 0, wearKey: null, hopT: -9, earT: -9, tapT: -9, last: null };
 }
@@ -537,6 +543,15 @@ function holdFollower(f, p, t) {
   return true;
 }
 function syncWear(f, o) { const k = Object.keys(o || {}).sort().join(); if (f.wearKey !== k) { f.wearKey = k; f.b.wear = { ...o }; } }
+// 한 줄 안에서 서로 겹치지 않게 살짝 밀어 냄 (마중 중인 고양이 빼고)
+function spread(L, dt) {
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j];
+    if (!a.cur || !b.cur || a.mode === 'greet' || b.mode === 'greet') continue;
+    const ex = b.cur.x - a.cur.x, ez = b.cur.z - a.cur.z, e = Math.hypot(ex, ez);
+    if (e < 0.5) { const k = Math.min(0.5 - e, dt) / 2, ux = e > 1e-3 ? ex / e : 1, uz = e > 1e-3 ? ez / e : 0; a.cur.x -= ux * k; a.cur.z -= uz * k; b.cur.x += ux * k; b.cur.z += uz * k; }
+  }
+}
 function followFrame(t, dt, p, sp) {
   const figs = plazaApi.view.figs, myId = plazaApi.myId();
   // 나
@@ -566,13 +581,7 @@ function followFrame(t, dt, p, sp) {
       const lead = i && f.mode !== 'greet' && myFollows[i - 1].cur ? myFollows[i - 1].cur : { x: p[0], z: p[1] };
       if (!holdFollower(f, p, t)) stepFollower(f, { x: lead.x, z: lead.z, moving, fish: sp, vis, slot: i }, heartOf(c.pts), t, dt);
     });
-    // 서로 겹치지 않게 살짝 밀어 냄 (마중·낚시 자리 빼고)
-    for (let i = 0; i < myFollows.length; i++) for (let j = i + 1; j < myFollows.length; j++) {
-      const a = myFollows[i], b = myFollows[j];
-      if (!a.cur || !b.cur || sp || a.mode === 'greet' || b.mode === 'greet') continue;
-      const ex = b.cur.x - a.cur.x, ez = b.cur.z - a.cur.z, e = Math.hypot(ex, ez);
-      if (e < 0.5) { const k = Math.min(0.5 - e, dt) / 2, ux = e > 1e-3 ? ex / e : 1, uz = e > 1e-3 ? ez / e : 0; a.cur.x -= ux * k; a.cur.z -= uz * k; b.cur.x += ux * k; b.cur.z += uz * k; }
-    }
+    if (!sp) spread(myFollows, dt);
   }
   // 다른 사람들
   const seen = new Set();
@@ -581,11 +590,19 @@ function followFrame(t, dt, p, sp) {
     if (!ct || !f?.disp || id === myId) continue;
     seen.add(id);
     let o = others.get(id);
-    if (!o || o.id !== ct.c) { dropFollower(o); o = makeFollower(ct.c); others.set(id, o); }
-    syncWear(o, ct.o);
-    const moving = o.last && Math.hypot(f.disp[0] - o.last[0], f.disp[1] - o.last[1]) > 0.002;
+    if (!o) others.set(id, (o = { cats: [], last: null }));
+    const want = ct.list;
+    if (o.cats.length !== want.length || want.some((w, i) => o.cats[i].id !== w.c)) { // 바뀐 것만 새로 (줄 순서가 바뀌어도 있던 고양이는 그 자리에서)
+      const old = o.cats; o.cats = want.map((w) => { const i = old.findIndex((f) => f.id === w.c); return i < 0 ? makeFollower(w.c) : old.splice(i, 1)[0]; }); old.forEach(dropFollower);
+    }
+    const moving = o.last && Math.hypot(f.disp[0] - o.last[0], f.disp[1] - o.last[1]) > 0.002, vis = !!f.c.group.visible;
     o.last = [f.disp[0], f.disp[1]];
-    stepFollower(o, { x: f.disp[0], z: f.disp[1], moving, fish: null, vis: !!f.c.group.visible }, ct.h, t, dt);
+    o.cats.forEach((c, i) => {
+      syncWear(c, want[i].o);
+      const lead = i ? o.cats[i - 1].cur : { x: f.disp[0], z: f.disp[1] };
+      stepFollower(c, { x: lead.x, z: lead.z, moving, fish: null, vis, slot: i }, want[i].h, t, dt);
+    });
+    if (vis) spread(o.cats, dt);
   }
-  for (const [id, o] of others) if (!seen.has(id)) { dropFollower(o); others.delete(id); }
+  for (const [id, o] of others) if (!seen.has(id)) { o.cats.forEach(dropFollower); others.delete(id); }
 }
