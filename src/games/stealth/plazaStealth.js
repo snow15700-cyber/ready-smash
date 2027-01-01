@@ -21,7 +21,7 @@ import { createGuard } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FRESH, GREED, GUARD, ME, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
-import { sfx } from './sound.js';
+import { loadSounds, loop, music, sfx, silence, soundDebug } from './sound.js';
 import { MANY, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
@@ -43,11 +43,11 @@ const save = (k, v2) => { try { localStorage.setItem(k, JSON.stringify(v2)); } c
 const E = () => EPISODES[ep], head = () => `작전 ${ep + 1} · ${E().name}`, rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), stopNow = () => E().stops?.[S?.leg || 0] || E(), most = () => (E().sunja ? 1 : GREED.max), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.fish.length > 0);
 
 /* ───── 시작 · 끝 ───── */
-function choose() { if (!free()) return; initAudio(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); win('list'); } // 편 고르기
+function choose() { if (!free()) return; initAudio(); loadSounds(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); win('list'); } // 편 고르기
 function brief(i) { ep = i; win(''); document.body.classList.add('stealth-on'); talk(ui, head(), STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
-function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); }
+function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
 function start(i = ep) {
-  unpick(); if (!free()) return; initAudio(); makeUi(); ep = i; const L = E();
+  unpick(); if (!free()) return; initAudio(); loadSounds(); makeUi(); ep = i; const L = E();
   const root = V().root, box = makeBox(), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
     m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
@@ -67,7 +67,7 @@ function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.sa
   S.alert = 0; for (const m of S.men) { m.guard.reset(S.spot || S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); if (back && E().sunja) { S.at = [...back.at]; for (const m of S.men) { m.guard.away(back.at); m.guard.alarm(back.at, SAY.sunja); } } draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
+  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
   V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
@@ -99,12 +99,12 @@ function reelFrame(nowS, dt, me) {
   if (S.spot) S.shade.tick(nowS, dt, S.atSpot && !S.over, S.big, S.spot, S.spotYaw, hold && at); focus(at && hold, dt);
   if (!at || (S.step && !hold && !S.reel)) { t.show(false); if (!S.atSpot && S.reel) S.reel = Math.max(0, S.reel - dt * REEL.slip); return; }
   grip(false); t.show(true, me); const pull = hold; S.reel = Math.max(0, Math.min(1, S.reel + (pull ? dt / (REEL.sec * (S.big ? GREED.bigSec : 1)) : -dt * REEL.slip))); S.c.group.rotation.y = t.yaw; t.tick(nowS, S.reel, pull ? 1 : 0, me); // 몸은 물을 보고, 고개(화면)만 돎
-  if (pull && (S.tickT = (S.tickT || 0) - dt) <= 0) { S.tickT = 0.16; sfx('reel'); } if (S.reel >= 1) caught1(t, me);
+  if (S.reel >= 1) caught1(t, me);
 }
 
 function caught1(t, me) { // 한 마리 낚음 → 떠날지, 한 마리 더 낚을지
-  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const n = S.fish.length, r = GREED.splash[n]; S.big = n < most() && Math.random() < GREED.big[n] ? 1 : 0; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
-  if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'goal'); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요!', S.time + 4]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } help(6); draw(true);
+  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const got = S.big, n = S.fish.length, r = GREED.splash[n]; S.big = n < most() && Math.random() < GREED.big[n] ? 1 : 0; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
+  if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'catch', got > 0); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요!', S.time + 4]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } help(6); draw(true);
 }
 
 /* ───── 자동차 (광장 섬을 도는 차, 내 화면에서만. noBrake라 내 앞에서 안 멈춤) ───── */
@@ -144,7 +144,7 @@ function finish(kind) {
 
 /* 마우스: 잡아 두고 움직임만 읽음. 풀리면(Esc·다른 창) 멈춤 */
 function grabMouse() { S.lockAt = performance.now(); try { canvas().requestPointerLock()?.catch?.(() => {}); } catch { /* 못 잡아도 창 안 움직임으로 돎 */ } }
-function pause(on) { if (!S || S.over || S.paused === on) return; S.paused = on; hold = false; win(on ? 'pause' : ''); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
+function pause(on) { if (!S || S.over || S.paused === on) return; S.paused = on; hold = false; win(on ? 'pause' : ''); tune(); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
 
 /* ───── 상자 ───── */
 function wear(on, now = false) {
@@ -161,7 +161,7 @@ function boxFrame(f, dt) {
 
 /* ───── 한 장면 ───── */
 function frame(nowS, p) {
-  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); if (!S) return;
+  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
@@ -176,6 +176,12 @@ function frame(nowS, p) {
   bodyFrame(f, nowS, dt); if (S.host) S.host.man.pose(S.host.g, nowS, dt, S.over === 'win' ? 'eat' : '');
   for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blind; if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
     if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
+}
+/* 🎵 지금 나야 할 소리 (sound.js). 이야기·작전 고르기·성공 = 작전 지시 곡, 잡히면 조용히 */
+function tune() {
+  const go = S && !S.paused && !S.over && !S.down, hot = S?.men.some((m) => m.guard.g.st === 'chase');
+  music(talking() || picking || S?.over === 'win' ? 'brief' : !S || S.over ? '' : hot ? 'chase' : 'sneak', { alert: S?.alert > 0, low: !!S?.paused });
+  loop('slide', !!(go && S.on && S.moving)); loop('reel', !!(go && hold && S.atSpot && !S.on && S.tackle?.on), S?.big ? 0.85 : 1);
 }
 function onState(m, st) { if (!S) return; if (st === 'ask' || st === 'check') sfx('ask'); else if (st === 'chase') { S.seen++; const a = m.guard.g; for (const o of S.men) if (o !== m && hypot(o.guard.g.x - a.x, o.guard.g.z - a.z) < GUARD.shout) o.guard.hear(S.at); sfx('chase'); ui.classList.remove('hit'); void ui.offsetWidth; ui.classList.add('hit'); } else if (st === 'search') sfx('lost'); }
 
@@ -254,10 +260,10 @@ if (OPEN) {
   document.addEventListener('pointerlockchange', () => { if (!S) return; const on = document.pointerLockElement === canvas(); if (S.locked && !on) pause(true); S.locked = on; if (on && (S.paused || S.over)) document.exitPointerLock(); });
   addEventListener('blur', () => { shift = hold = false; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   registerAddon({
-    id: 'stealth', order: 80, frame, hidden: () => { unpick(); stop(); pin?.classList.remove('on'); near = false; },
+    id: 'stealth', order: 80, frame, hidden: () => { unpick(); stop(); silence(); pin?.classList.remove('on'); near = false; },
     nearE: () => !!S || picking || near, noBubble: () => !!S, noWalk: () => picking || (!!S && (S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : GREED[S.on ? 'box' : shift ? 'run' : 'walk'][S.fish.length]),
     noEmote: (p) => (!p && S ? '숨어드는 중에는 할 수 없어요' : null), yieldTo: () => { if (!moving) { unpick(); stop(); } },
   });
 }
 const put = (x, z) => { moving = true; plazaApi.jump([x, z]); moving = false; }; // 시험용 자리 옮기기
-export const stealthDebug = { put, choose, brief, start, act, hold: (v) => { hold = v; }, knock: () => knock(S.at, [1, 0], 1), stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus() };
+export const stealthDebug = { put, choose, brief, start, act, hold: (v) => { hold = v; }, knock: () => knock(S.at, [1, 0], 1), stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus(), sound: soundDebug };

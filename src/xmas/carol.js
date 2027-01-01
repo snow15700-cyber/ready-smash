@@ -27,7 +27,7 @@ const TRACKS = [
 const TOTAL = TRACKS.reduce((a, t) => a + t.d, 0);
 const VOL_BGM = 0.16; // 광장·선착장·산책로·섬 모두 같은 크기
 const VOL_MATCH = 0.12; // 탁구 경기 '눈 오는 밤' 배경 (광장보다 작게)
-const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on', 'home-on', 'tt-watch']; // body에 이 중 하나라도 있으면 바로 끔
+const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on', 'home-on', 'tt-watch', 'stealth-on']; // body에 이 중 하나라도 있으면 바로 끔
 const blocked = () => BLOCK.some((c) => document.body.classList.contains(c));
 const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤 → 다시 켤 때 시계로 다시 맞춤
 const DRIFT = 1.5; // 초: 시계와 이만큼 어긋나면 다시 맞춤
