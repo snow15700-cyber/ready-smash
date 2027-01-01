@@ -297,7 +297,8 @@ export function createPerfPanel(world) {
         const pr = world.renderer.properties.get(m)?.currentProgram;
         if (!pr || !newProgs.has(pr)) continue;
         let a = o; while (a && !a.name) a = a.parent;
-        const n = a?.name || m.type;
+        let n = a?.name || m.type;
+        if (n === 'plaza-people') { const up = []; for (let q = o; q !== a && up.length < 4; q = q.parent) up.push(q.type + (q.children.length > 1 ? q.children.length : '')); n += ` [${up.join('<')} · ${(o.geometry?.type || '').replace('Geometry', '')}${o.geometry?.attributes.position?.count || ''} · ${m.type.replace('Material', '')}${m.map ? '+그림' : ''}${m.transparent ? '+투명' : ''}${m.color ? ' #' + m.color.getHexString() : ''}]`; } // 사람·고양이·놀이 물건이 다 이 묶음이라 어느 것인지까지
         names.set(n, (names.get(n) || 0) + 1);
       }
     });
