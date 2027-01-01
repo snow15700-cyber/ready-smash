@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전설 스매시 컷신 모아 보기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100dvh; overflow: hidden; font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; color: #efe0c2; background: #1e182d; }
+    canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #bar { z-index: 20; position: fixed; left: 0; right: 0; bottom: 0; padding: 26px 20px 14px; display: flex; flex-wrap: wrap; gap: 6px 26px; justify-content: center; align-items: center; background: linear-gradient(#1e182d00, #1e182ddd 45%); }
+    #bar div { display: flex; gap: 2px; align-items: center; }
+    #bar span { color: #c9bda9; font-size: 13px; margin-right: 6px; }
+    button { font: inherit; font-size: 15px; min-height: 36px; padding: 4px 10px; color: #eadfca; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+    button.on { color: #ffd48a; border-bottom-color: #ffd48a; }
+    .main { color: #3a2c3f; background: #efe0c2; border-radius: 5px; padding: 8px 14px; font-size: 15px; font-weight: 600; text-decoration: none; }
+    .main:focus-visible, button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 1px; }
+    #load { position: fixed; inset: 0; display: grid; place-items: center; background: #1e182d; }
+    .shot #bar { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+    <div id="bar"></div><div id="load">무대를 준비하는 중…</div>
+  <script type="module" src="/src/dev/smashMock.js"></script>
+</body>
+</html>

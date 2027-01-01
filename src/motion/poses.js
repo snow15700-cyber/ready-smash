@@ -51,3 +51,5 @@ export function applyPose(char, rig, p, amt = 1) {
   char.hands.off.position.set(r.x + p.ox, r.y + p.oy, r.z + p.oz);
   rig.update();
 }
+// 채 가운데 자리 (장면 기준) — 총구 위치처럼 소품을 채에 붙일 때
+export function bladeAt(c, out) { c.group.updateMatrixWorld(true); return c.arm.localToWorld(out.set(0, 0.15, -0.4)); }

@@ -372,21 +372,7 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
         ball.scale.setScalar(1);
       }
 
-      // 친 사람 모션: 리듬 타며 기대 → 고양이 토스에 맞춰 점프 준비 → '팡!!' 스매시
-      if (onStage) {
-        if (e < WT_F.cat) {
-          c.char.arm.rotation.y = -0.35 + Math.sin(e * 11) * 0.14;
-          c.char.body.position.y = Math.abs(Math.sin(e * 11)) * 0.04;
-        } else if (e < WT_F.hit) {
-          const rk = ease(lin(e, WT_F.cat, WT_F.hit));
-          c.char.arm.rotation.y = -0.35 - 0.78 * rk;
-          c.char.body.position.y = 0.14 * Math.sin(rk * Math.PI);
-        } else {
-          const sw = easeOut(lin(e, WT_F.hit, WT_F.hit + 0.16));
-          c.char.arm.rotation.y = -1.13 + 1.8 * sw;
-          c.char.body.position.y = 0;
-        }
-      }
+      // 친 사람 몸동작은 motion/cutPose.js fishing
 
       // 반짝 기포 알갱이
       if (bubPts.visible) {

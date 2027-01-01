@@ -80,6 +80,7 @@ function makeChefHat() {
 }
 
 export function createBakeryCut({ camera, fx, root, setCam, fitBg, stageShow, stageLight, topOf, onTex, getCanvas }) {
+  const tHat = new THREE.Vector3();
   const tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const grp = new THREE.Group();
   grp.visible = false;
@@ -339,9 +340,10 @@ export function createBakeryCut({ camera, fx, root, setCam, fitBg, stageShow, st
       // 요리사 모자: 뿅! 캐릭터 머리 위
       if (chefHat.visible) {
         const hk = back(lin(e, WT_B.stage, WT_B.stage + 0.22));
-        chefHat.position.set(ch.x, 1.32 + (c.char.body.position.y || 0), ch.z);
+        const hat = c.char.hatAt; // 숙이고 젖히는 머리를 따라감
+        hat.updateWorldMatrix(true, false); hat.getWorldQuaternion(chefHat.quaternion); chefHat.position.set(0, 0.15, 0).applyQuaternion(chefHat.quaternion).add(tHat.setFromMatrixPosition(hat.matrixWorld));
         chefHat.scale.setScalar(Math.max(0.01, hk));
-        chefHat.rotation.z = Math.sin(e * 6) * 0.05;
+        chefHat.rotateZ(Math.sin(e * 6) * 0.05);
       }
 
       // 🍳 게임 내 프라이팬(PADDLE_MODELS.pan) 애니메이션:
@@ -455,21 +457,7 @@ export function createBakeryCut({ camera, fx, root, setCam, fitBg, stageShow, st
         ball.position.set(p[0], p[1], p[2]);
       }
 
-      // 친 사람 팔/몸: 요리사 웍질 → '캉!!' 풀스윙
-      if (onStage) {
-        if (e < WT_B.toss) {
-          c.char.arm.rotation.y = -0.3 + Math.sin(e * 12) * 0.08;
-          c.char.body.position.y = Math.abs(Math.sin(e * 8)) * 0.03;
-        } else if (e < WT_B.hit) {
-          const rk = ease(lin(e, WT_B.toss, WT_B.hit));
-          c.char.arm.rotation.y = -0.3 - 0.8 * rk;
-          c.char.body.position.y = 0.09 * Math.sin(rk * Math.PI);
-        } else {
-          const sw = easeOut(lin(e, WT_B.hit, WT_B.hit + 0.16));
-          c.char.arm.rotation.y = -1.1 + 1.75 * sw;
-          c.char.body.position.y = 0;
-        }
-      }
+      // 친 사람 몸동작은 motion/cutPose.js bakery
 
       // 따뜻한 주방 김 둥실둥실
       if (steamPts.visible) {
