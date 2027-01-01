@@ -126,8 +126,10 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
 
   const rel = new THREE.Matrix4(), inv = new THREE.Matrix4();
   // 몸·옷 조각에 붙이기. 돌려줌 { meshes, before, after } = 조각 수, 나누기 전·뒤 꼭짓점 수
-  function refresh() {
-    const { outfit } = char.parts(), stat = { meshes: 0, before: 0, after: 0, still: 0 };
+  // swap = 광장용(figSay.js): 재질을 갈아 끼우지 않고 휘는 재질을 따로 만들어 list로 돌려줌 [{ o, old, neu, cull }]
+  const spare = new Map(); // swap: 원래 재질 → 휘는 재질
+  function refresh(swap = false) {
+    const { outfit } = char.parts(), stat = { meshes: 0, before: 0, after: 0, still: 0, list: [] };
     char.group.updateMatrixWorld(true); inv.copy(char.body.matrixWorld).invert();
     const list = [], own = new Map();
     const walk = (o) => { if (o === chest) return; if ((o.isMesh || o.isPoints) && o.material && !o.material.isShaderMaterial) list.push(o); for (const c of o.children) walk(c); };
@@ -136,7 +138,13 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
     const upper = new Set(); chest.traverse((o) => { for (const m of [].concat(o.material || [])) upper.add(m); });
     // 스스로 모양을 바꾸는 조각(펄럭이는 망토 등)은 나누지 않는다: 잠깐 돌려 보고 찾음
     const k0 = new Map(list.map((o) => [o, geoKey(o.geometry)]));
-    if (outfit?.update) for (let i = 0; i < 12; i++) outfit.update(i * 0.21, 0.05);
+    if (outfit?.update && (!swap || list.some((o) => rigOf.get(o) !== api))) for (let i = 0; i < 12; i++) outfit.update(i * 0.21, 0.05);
+    if (swap) {
+      const used = new Set(); for (const o of list) for (const m of [].concat(o.material)) used.add(m);
+      for (const [m, to] of spare) if (!used.has(m)) { to.dispose(); spare.delete(m); }
+      const bent = (m) => { if (!m || m.isShaderMaterial) return m; let to = spare.get(m); if (!to) { to = copyMat(m); spare.set(m, to); patch(to); } return to; };
+      for (const o of list) stat.list.push({ o, old: o.material, neu: Array.isArray(o.material) ? o.material.map(bent) : bent(o.material), cull: o.frustumCulled });
+    }
     for (const o of list) {
       if (rigOf.get(o) === api) continue;
       rigOf.set(o, api); stat.meshes++;
@@ -147,6 +155,7 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
         if (g) { if (!isShared(o.geometry)) o.geometry.dispose(); o.geometry = g; }
       }
       stat.after += o.geometry.attributes.position?.count || 0;
+      if (swap) continue;
       const fix = (m) => { if (!m || m.isShaderMaterial || rigOf.get(m) === api) return m; let to = own.get(m); if (!to) { to = rigOf.has(m) || isShared(m) || upper.has(m) ? copyMat(m) : m; own.set(m, to); patch(to); } return to; };
       o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
       if (o.isMesh) o.customDepthMaterial = depth;
@@ -158,6 +167,7 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
   const qb = new THREE.Quaternion(), qt = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(), one = new THREE.Quaternion();
   const api = {
     chest, neck, now: b, refresh,
+    dispose() { for (const m of spare.values()) m.dispose(); spare.clear(); depth.dispose(); },
     set(p) { for (const k in b) if (p[k] != null) b[k] = p[k]; },
     update() {
       b.squash = Math.max(0.5, Math.min(1.3, b.squash));

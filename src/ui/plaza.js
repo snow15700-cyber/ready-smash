@@ -340,7 +340,7 @@ function onMsg(link, m) {
   const now = performance.now() / 1000;
   if (now - (pz.lastSay.get(m.id) ?? -9) < SAY_GAP * 0.9) return; // 너무 자주 오면 무시
   pz.lastSay.set(m.id, now);
-  view.say(m.id, text);
+  view.say(m.id, text, +m.c);
   logSay(pz.people.get(m.id).nick, text, pz.people.get(m.id).guest); // 📜 기록 창
   if (pinOf(String(m.c)) && Array.isArray(m.at) && m.at.length === 2) { // 📍 말한 사람 40m 안 자리만 (엉뚱한 자리 막기)
     const q = pz.people.get(m.id), a = q.w && posAt(q.w, Date.now()), x = m.at[0] / 10, z = m.at[1] / 10;
@@ -724,7 +724,7 @@ function say(c) {
   if (p.v) m.v = p.v;
   if (at) m.at = [Math.round(at[0] * 10), Math.round(at[1] * 10)];
   pz.link?.send(m);
-  view.say(myId, p.text);
+  view.say(myId, p.text, +c);
   if (at) showPin(myId, myNick(), at[0], at[1], true);
   logSay(myNick(), p.text, !account.loggedIn);
   return true;

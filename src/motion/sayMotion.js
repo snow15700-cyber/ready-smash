@@ -1,4 +1,4 @@
-// 💬 경기 중 빠른 채팅을 보내면 몸도 같이 움직임 (docs/dev/motion.md 8장, chat.md 0-3). 보기만 다름: 채팅 번호만 오가고, 어떤 동작인지는 화면마다 SAY 표로 정함
+// 💬 빠른 채팅을 보내면 몸도 같이 움직임: 경기 중(여기 + game.js) · 광장(figSay.js) (docs/dev/motion.md 8장, chat.md 0-3). 보기만 다름: 채팅 번호만 오가고, 어떤 동작인지는 화면마다 SAY 표로 정함
 //   startSay(c, 번호)              : 말풍선이 뜰 때 (ui/matchChat.js)
 //   sayNow(c, { dt, on, calm })    : 매 프레임 (game.js) → { p: 자세, k: 세기 0~1 } | null. on = 점수 사이(false면 바로 준비 자세로), calm = 내 화면의 우리 편
 // 자세 값의 뜻은 poses.js. 상대는 탁구대 건너편 '정면'에서 보이므로 앞뒤로 휘는 것보다 키(squash·up)·손 높이·옆·비틀기로 구별되게. 너무 숙이면 탁구대에 가려짐
@@ -63,9 +63,23 @@ export const SAY = Object.fromEntries(Object.entries(BY).flatMap(([k, ids]) => i
 // 내 화면의 우리 편: 카메라 바로 앞이라 뛰거나 뒤로 젖히면 화면을 가림 → 덜 뛰고 덜 젖힘. 상대 화면에는 그대로 보임
 export const calmSay = (p) => ({ ...p, up: p.up * 0.25, fwd: p.fwd < 0 ? p.fwd * 0.25 : p.fwd, squash: Math.min(1, p.squash), ayy: p.ayy * 0.5, oy: p.oy * 0.6 });
 
+// 광장에서만 쓰는 문구 (경기 문구와 겹치지 않음). 여기에도 없으면 말풍선만
+const MORE = {
+  pump: [103, 113, 312, 322, 356], // 딱 한 판만 더·손 좀 풀리네요·여기 기포!·곧 출항합니다~·같이 대어 낚으러
+  hop: [102, 120, 123, 125, 150, 314, 315], // 쉬는 시간이다~!·네컷 찍어요·메리 크리스마스!·전설 떴다!!·고양이 있어요·무거운 게 걸렸다!!·낚았다!
+  proud: [121, 124, 318], // 소원 달고 왔어요·이 옷 어때요?·도감 채웠어요
+  slump: [105, 110, 126, 316, 324], // 시간 너무 빨라요…·배고프다…·또 꽝이야…·놓쳤다…·묻고 더블로 갈걸…
+  oops: [104, 128, 325, 354], // 몇 분 남았어요!·그거 전설이에요?·더블은 무리였어…·마음도 스매시당했어요
+  bow: [111, 127, 326], // 맛점하세요!·행운을 빌어 주세요!·응원 고마워요!
+  nod: [122, 351, 355, 403, 404, 405], // 트리 진짜 예쁘다·핫초코 한 잔·더 따끈해요·갈게요·탈게요!
+  wave: [101, 106, 108, 109, 119, 129, 311, 317, 321, 352, 353], // 인사·다음 쉬는 시간에 봐요!·점심 뭐 먹어요?·산책 갈래요?·같이 낚시해요~·한 명 구해요!
+};
+const SAY_MORE = Object.fromEntries(Object.entries(MORE).flatMap(([k, ids]) => ids.map((id) => [id, k])));
+export const moveOf = (id) => SAY[id] || SAY_MORE[id] || null;
+
 const now = () => performance.now() / 1000;
 export function startSay(c, id) {
-  const k = SAY[id];
+  const k = moveOf(id);
   if (k && c.rig) c.say = { m: MOVES[k], t0: now(), p: c.say?.p || null, k: c.say?.k || 0 }; // 앞 동작 중이면 그 자세에서 이어 감
 }
 export function sayNow(c, { dt, on, calm }) {

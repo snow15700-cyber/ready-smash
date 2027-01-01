@@ -3,6 +3,7 @@
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
 import { CLIFF } from './campusLayout.js';
 import { bakeChar } from './charBake.js';
+import { dropFigSay, sayFig, tickFigSay } from './motion/figSay.js';
 import * as THREE from 'three';
 import { setPlazaFrame } from './plazaFrame.js';
 import { makeSign, drawSign } from './plazaSigns.js';
@@ -352,7 +353,7 @@ export function createPlazaView(world, handlers) {
   // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
   // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
   const drop = (id, f) => {
-    stopEmote(f);
+    stopEmote(f); dropFigSay(f);
     root.remove(f.c.group);
     figs.delete(id);
     parked.delete(id);
@@ -723,9 +724,11 @@ export function createPlazaView(world, handlers) {
     // 그 사람 캐릭터 (🎬 소원 달기 컷씬이 손 위치를 읽음, xmas/wishCut.js). 없으면 null
     charOf(id) { return figs.get(id)?.c || null; },
     // 머리 위 말풍선 (약 3초)
-    say(id, text) {
+    // phrase = 문구 번호: 몸짓도 같이 (motion/figSay.js)
+    say(id, text, phrase = 0) {
       const f = figs.get(id);
       if (!f) return;
+      if (phrase && f.c.group.visible && !f.emo && (f.me || f.near)) sayFig(f, phrase, (g) => world.renderer.compileAsync?.(g, world.camera, world.scene));
       f.bub.draw(text);
       f.bub.visible = true;
       f.bubT = performance.now() / 1000;
@@ -889,7 +892,7 @@ export function createPlazaView(world, handlers) {
         if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
         // 😀 감정표현: 걷기 시작하면 멈춤 · 안 보이는 동안 끝날 시간이 지나면 치움
         if (f.emo && (moving || (!seen && now - f.emo.t0 > 6))) stopEmote(f);
-        if (!seen) continue;
+        if (!seen) { tickFigSay(f, dt, false); continue; }
         // 걷는 모습: 통통 튀며 살짝 앞으로 기울기 (다리가 없는 캐릭터)
         const walkK = moving ? 1 : 0;
         f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.phase) * 0.006;
@@ -898,6 +901,7 @@ export function createPlazaView(world, handlers) {
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
         tickCarry(f.c, { seat: f.seat, emo: !!f.emo, now, walk: walkK, phase: f.phase }); // ✋ 평소 손에 드는 것
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
+        tickFigSay(f, dt, !f.emo); // 💬 채팅 몸짓
         if (f.emo) tickEmote(f, now, playEmoteSfx);
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
