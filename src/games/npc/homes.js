@@ -2,9 +2,39 @@
 //  · 다섯 번째 부탁까지 끝낸 사람의 화면에만 이웃이 됨(네트워크·서버 0건, 진행은 이미 서버에 있음). 사람을 더할 때 = HOMES에 한 묶음 + resident.js의 ROOM에 한 묶음
 import { DECO_PLAN } from '../village/map.js';
 
+// 🥖 김제빵 빵집 안 (네모 원룸 1-B와 같은 크기 — 왼쪽 벽 = 문 + 큰 진열창)
+function bakeryShell(k) {
+  k.room('빵집', -2.5, -2.5, 2.5, 2.5, { color: 0xe2b98a, seed: 5 });
+  k.wall([-2.5, -2.5], [2.5, -2.5], { paint: 0xf6e3c0 });
+  k.wall([-2.5, 2.5], [-2.5, -2.5], { paint: 0xe9b48a, holes: [{ k: 'door', u: 0.95, w: 1.0, h: 2.1, panel: 0x8a5a34 }, { k: 'win', u: 3.0, w: 2.1, y0: 0.55, y1: 2.2, cols: 2, rows: 1 }] });
+  k.low([-2.5, 2.5], [2.5, 2.5], { paint: 0xe9b48a }).low([2.5, -2.5], [2.5, 2.5], { paint: 0xe9b48a });
+  return { spawn: [-1.3, 1.5] };
+}
+
 // lot = 살고 싶은 땅 · plan = 집 안 모양(그 땅 장식 집과 같은 것으로) · layout = 가구 [{ f, x, z, r, t }] (x·z = 0.25m 단위, homeDeco.js)
 // move = 마지막 부탁을 끝낸 뒤 하는 말 · say = 집에 놀러 갔을 때 차례로 하는 말(갈 때마다 다음 묶음)
+//  lot가 없으면 겨울 마을에 안 살고 그 자리 그대로 (김제빵 = 광장 빵집 건물 안, where = 그 집 이름 · build = 집 안 벽·바닥)
 export const HOMES = {
+  baker: {
+    plan: '1-B', where: '김제빵 빵집', build: bakeryShell, move: '이제 빵집 문은 당신한테 늘 열려 있어요. 안으로 들어와요.',
+    layout: [{ f: 'plant', x: -9, z: 9, r: 0 }, { f: 'rug', x: 4, z: 6, r: 0 }],
+    say: [
+      ['어서 와요! 안쪽은 아무나 안 보여 주는데, 당신은 괜찮아요.', '저 오븐 열어 볼래요? 마침 다 구워졌을 거예요.', '빵 방석도 앉아 봐요. 먹으면 안 돼요.'],
+      ['공을 천 번 넘긴 손은 반죽도 잘할 것 같은데요.', '새벽 네 시에 일어날 수 있으면 말해 줘요.'],
+      ['빵은 기다리는 시간이 반이에요.', '랠리도 그렇더라고요. 당신이랑 치면서 배웠어요.'],
+    ],
+  },
+  star: {
+    lot: '1-8', plan: '1-A', move: '저도 내려가려고요. 여기 말고, 아래 집으로요. 창문으로도 별은 보이거든요.',
+    layout: [
+      { f: 'bed', x: 8, z: 5, r: 2 }, { f: 'rug', x: -2, z: 1, r: 0 }, { f: 'bookshelf', x: -9, z: 5, r: 1 }, { f: 'drawers', x: 4, z: 8, r: 2 }, { f: 'plant', x: -9, z: -7, r: 0 },
+    ],
+    say: [
+      ['왔네요. 마침 하나까지 셌어요.', '저 등을 켜 봐요. 구름 낀 밤에는 집에서 세거든요.', '망원경은 창밖을 보고 있어요. 가끔 저를 보기도 하고요.'],
+      ['전망대보다 낮아서 걱정했는데요.', '하늘은 어디서나 똑같이 멀더라고요.'],
+      ['별을 세다가 까먹으면 처음부터 다시 세요.', '그러면 밤이 두 배로 길어져서 좋아요.'],
+    ],
+  },
   late: {
     lot: '1-4', plan: '1-B', move: '저 이사 가요. 겨울 마을로. 회사에서 제일 먼 동네거든요.',
     layout: [
@@ -71,7 +101,7 @@ export const HOMES = {
 export function settle(laid, folk, last = new Map(), hold = null) {
   const by = new Map(laid.map((h) => [h.lot, h])), used = new Set(), all = Object.keys(DECO_PLAN);
   for (const { id, nick } of folk) {
-    const H = HOMES[id]; if (!H) continue;
+    const H = HOMES[id]; if (!H?.lot) continue;
     const cost = (l) => (by.has(l) ? 1000 : 0) + (l === last.get(id) ? 0 : l === H.lot ? 1 : 10 + (DECO_PLAN[l] === H.plan ? 0 : 100) + Math.abs(l[2] - H.lot[2]));
     const lot = all.filter((l) => l[0] === H.lot[0] && l !== hold && !used.has(l) && !by.get(l)?.on).sort((a, b) => cost(a) - cost(b))[0];
     if (!lot) { last.delete(id); continue; } // 같은 크기 땅에 모두 접속한 사람 → 이번엔 못 놓음

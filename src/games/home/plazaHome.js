@@ -56,7 +56,7 @@ import { createSnowFight } from '../village/snowFight.js';
 import { createRideAsk } from '../village/rideAsk.js';
 import { posAt } from '../../plazaView.js';
 import { HOMES, settle } from '../npc/homes.js';
-import { neighbors, note, noted } from '../npc/neighbor.js';
+import { homeName, neighbors, note, noted } from '../npc/neighbor.js';
 import { NPC } from '../npc/data.js';
 import { ask as askNpc } from '../npc/talk.js';
 import { cleanSpot, layVillage, pickIn, pickSpot, spotKey } from '../village/allot.js';
@@ -450,7 +450,8 @@ function laidHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { get out() { return villBack?.npc ? '마을로 나가기' : mode === 'model' ? '🏢 부동산으로 돌아가기' : '🚪 문 열고 나가기'; }, in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return villBack?.npc ? '마을로 나가기' : mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const npcOut = () => (villBack.plaza ? '광장으로 나가기' : '마을로 나가기'); // 🏠 단골 집 문
+const NEAR_TXT = { get out() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 돌아가기' : '🚪 문 열고 나가기'; }, in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 const BOOK_TXT = { ice: '얼음 호수 길잡이 보기', sled: '눈썰매 길잡이 보기', snowman: '눈사람 길잡이 보기', shelter: '탁구 쉼터 길잡이 보기' };
 let pinNear = () => {}; // 🌙 안내를 문·물건 옆에 (ui/nearPin.js)
 function setNear(k) {
@@ -562,7 +563,7 @@ async function backToShop() {
   await go(plan || HOUSE_PLANS[0], plan ? 'own' : 'walk', { n: b.n, at: b.at || 'real' });
   if (!b.npc && outNow()) openShop('real', b.id); // 보던 집으로 창을 다시 엶
 }
-const exitHere = () => (mode === 'model' && villBack ? backToShop() : leave());
+const exitHere = () => (mode === 'model' && villBack && !villBack.plaza ? backToShop() : leave());
 // 🛷 눈썰매 (village.md 19장, village/sledRide.js)
 function sledInfo(k) {
   const s = view?.sled(); if (!s) return null;
@@ -702,8 +703,13 @@ async function visitNeighbor(id, lot) {
   villBack = { n, npc: id, lot, at: [...at] };
   await go(plan, 'model');
 }
+// 🥖 광장 빵집 안으로 (김제빵의 부탁을 다 끝낸 사람, props/clockBakery.js) → 나오면 front([x, z]) 자리
+async function enterBakery(front) {
+  if (inHome || moving || trip) return; const why = busyWhy(); if (why) { hud.toast(why, 2200); return; }
+  const H = HOMES.baker; villBack = { npc: 'baker', plaza: front }; note('told', 'baker'); await go({ ...HOUSE_PLANS.find((q) => q.id === H.plan), build: H.build }, 'model');
+}
 function refreshVillage() { askNpc(); layNow = villageHomes(); view?.setHomes(layNow); if (nearK?.startsWith('d:')) setNear(nearK); }
-const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return villBack?.npc ? `${NPC[villBack.npc].name}의 집` : mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
+const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return villBack?.npc ? homeName(villBack.npc) : mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
 const VO = { 1: '🏘️ 겨울 마을 산책 중', 2: '🛋️ 마을 가구점 구경 중' };
 let placeNow = '', vill = null; // vill = 🏘️ 마을 채널 (바깥에 나와 있는 동안만, village.md 17장)
 const setPlace = (pl = placeNow) => { const ice = pl?.startsWith('⛸️'), was = placeNow?.startsWith('⛸️'); placeNow = pl; if (cover && ice !== was) setHelp(); cover?.classList.toggle('on-ice', !!ice); if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}` : nameText(); };
@@ -836,7 +842,7 @@ function setHelp(editing = false) {
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E · 🕺 G 춤추기')
     : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요 · 🚗 주차장의 차도 타 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요 · 🚗 주차장의 차도 타 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
-    : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : `끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 ${mode === 'model' && !villBack?.npc ? '부동산으로' : '마을로'}`);
+    : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : `끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 ${mode === 'model' && !villBack?.npc ? '부동산으로' : villBack?.plaza ? '광장으로' : '마을로'}`);
 }
 
 // 👕 서랍장·옷걸이 = 내 옷장 (furniture-use.md 4단계): 광장과 같은 창을 집 위에. 캐릭터 옷만 (탁구·낚시·뽑기·칭호는 광장에서)
@@ -1711,9 +1717,9 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   if (m === 'own') { hostCode = makeHomeCode(); admit.clear(); invited.clear(); invSent.clear(); for (const id of [...knocks.keys()]) dropKnock(id); } // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
   if (plazaApi.seat?.()) plazaApi.unseat?.(); // 탁구대 자리에서 내려옴
   const rs = m === 'model' ? villBack?.npc : null; // 🏠 이사 온 단골의 집
-  cover.querySelector('.hm-name').textContent = rs ? `${NPC[rs].name}의 집` : m === 'walk' ? '🏘️ 겨울 마을' : `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
+  cover.querySelector('.hm-name').textContent = rs ? homeName(rs) : m === 'walk' ? '🏘️ 겨울 마을' : `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
   renderBtnName();
-  cover.querySelector('.hm-exit').textContent = rs ? '🏘️ 마을로' : m === 'model' ? '🏢 부동산으로' : '🚪 광장으로';
+  cover.querySelector('.hm-exit').textContent = rs ? (villBack.plaza ? '광장으로' : '🏘️ 마을로') : m === 'model' ? '🏢 부동산으로' : '🚪 광장으로';
   cover.classList.toggle('model', m === 'model' || m === 'walk'); cover.classList.toggle('walk', m === 'walk');
   cover.classList.toggle('visit', m === 'visit');
   cover.classList.toggle('hosting', m === 'own');
@@ -1724,7 +1730,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   const foot = m === 'walk' && !storm; // 🌫️ 집 없는 사람·손님의 [마을 가기]: 열쇠 대신 바다 안개 (cutscene.md 4-4장)
   if (foot) { storm = true; playUI('click'); cover.classList.add('to-plaza'); crossCover(cover, null, plazaNight(), 1, true, true); stormShut(cover, ''); fogText('겨울 마을로 가는 중…'); await wait(STORM_IN); cover.classList.remove('to-plaza'); }
   if (hush) { cover.classList.remove('key-done', 'key-open', 'fade-out'); cover.classList.add('on'); } // 🚪 접속 화면이 덮고 있음 → 열쇠 화면 없이
-  else if (storm) { keySteps = KEY_STEPS; keyStep(-1); } else keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : rs ? `${NPC[rs].name}의 집 문을 여는 중…` : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
+  else if (storm) { keySteps = KEY_STEPS; keyStep(-1); } else keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : rs ? `${homeName(rs)} 문을 여는 중…` : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
   if (!storm && !hush) { playUI('click'); await wait(260); }
   if (cutAt > since) { endTrip(); cover.classList.remove('on', 'key-shut'); line?.off(); stormOff(cover); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
   document.body.classList.add('home-on'); // main.js: 광장 3D 쉬기
@@ -1733,13 +1739,13 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   // 🏘️ 어느 땅에 놓일지 먼저 정함 (늦거나 안 되면 장식 집만으로 지음)
   spot = null;
   const lkOk = readyLook(); // 🚗 내 차의 강화 단계 (집에서 바로 시작한 날은 아직 안 읽었음)
-  const homes = m === 'model' && !rs ? [] : (await Promise.race([loadHomes().catch(() => null), wait(2500)])) || [];
+  const homes = m === 'model' && !villBack?.lot ? [] : (await Promise.race([loadHomes().catch(() => null), wait(2500)])) || [];
   if (no !== goN) return; // 그사이 나감
   homesAll = homes;
   if (m === 'own' && account.home?.lot) { const on = plazaApi.online?.() || new Set(), busy = new Set(homesAll.filter((h) => on.has(h.nick)).map((h) => h.lot)); spot = (n && pickIn(n, account.home.lot, claims(), busy)) || pickSpot(account.home.lot, claims(), busy); }
   else if (m === 'visit' && vis?.home?.lot) spot = { n: vis.home.dong, lot: vis.home.lot };
   else if (m === 'walk') spot = { n: n || busyVillage() };
-  else if (rs) spot = { n: villBack.n, lot: villBack.lot };
+  else if (rs && villBack.lot) spot = { n: villBack.n, lot: villBack.lot };
   const spotT = performance.now();
   plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음' + 자리
   try {
@@ -1758,7 +1764,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
       const me = plazaApi.myId?.() || '';
       if ([...(plazaApi.people?.().values() || [])].some((p) => spotKey(p.vl) === spotKey(spot) && p.id < me)) { spot = (n && pickIn(n, account.home.lot, claims())) || pickSpot(account.home.lot, claims()); plazaApi.sendInfo?.(); }
     }
-    const land = { walk: m === 'walk', lot: spot?.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : rs ? NPC[rs].name : '', homes: villageHomes() };
+    const land = { walk: m === 'walk', lot: spot?.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : rs ? NPC[rs].name : '', homes: villageHomes(), bare: !!villBack?.plaza };
     clearInterval(landT); landT = setInterval(refreshVillage, 3000); // 🏘️ 접속·나감에 맞춰 문패·불빛 (받은 광장 명단만 봄 = 보내는 것 없음)
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
@@ -1843,11 +1849,11 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { sh
   keyStep(2);
   if (cold && !stay) await warmCold();
   if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)
-  const model = mode === 'model' && !villBack?.npc; villBack = null;
+  const model = mode === 'model' && !villBack?.npc, front = villBack?.plaza; villBack = null;
   mode = 'own';
   const isle = car && !stay && addon('iride')?.canBack?.() ? addon('iride') : null; isle?.setComing(true); // 🌉 새 광장 섬: 다리를 건너와 그대로 직접 운전 (island/plazaRide.js comeBack)
   const mod = car && !stay && !isle ? await import('../village/plazaDrive.js').catch(() => null) : null;
-  if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 전시대 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
+  if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : front || (model ? REALTY_FRONT : GARAGE_FRONT)); // 내 집 = 섬 전시대 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   keyStep(3);
   plazaApi.sendInfo?.();
   if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); line?.off(); stormOff(cover); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
@@ -1876,7 +1882,7 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { sh
   moving = false;
   if (why === 'cut') return;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
-  else if (!quiet && !isle) hud.toast('🏓 광장으로 나왔어요 · 섬 전시대 앞', 1800);
+  else if (!quiet && !isle) hud.toast(front ? '광장으로 나왔어요' : '🏓 광장으로 나왔어요 · 섬 전시대 앞', 1800);
 }
 
 // 광장 왼쪽 아래 버튼: 집이 있으면 '🏠 내 집' · 손님·집 없는 사람은 '🏘️ 마을 가기' (12/22 사용자)
@@ -1942,6 +1948,7 @@ async function goBack() {
 }
 // 지금 자리로 돌아올 표 { m, id, out, n 마을 번호, at 쉼터에 있었으면 그 자리 }
 const backTicket = () => {
+  if (villBack?.plaza) return null; // 🥖 빵집 안이었으면 광장 그대로
   if (mode === 'model' && villBack?.npc) return { m: 'walk', id: '', out: true, n: villBack.n, at: villBack.at }; // 🏠 단골 집에 있었으면 그 집 앞으로
   const out = !!view?.isOut(), p = out ? view.myPos() : null;
   return { m: mode, id: modelId, out: !!view?.isAway(), n: spot?.n || 0, at: p && Math.hypot(p.x - PARK_TABLE[0], p.z - PARK_TABLE[1]) < 6 ? [p.x, p.z] : null };
@@ -1957,7 +1964,7 @@ registerAddon({
   crossOk, crossReady, crossTown, crossDrive: (...a) => crossDrive(...a).catch((e) => console.error(e)),
   calm: () => inHome && !moving && !entry && !trip && !shop && !shopBusy && !shelter.playing && !shooting() && !/ (key-shut|key-closing|storm-shut|to-plaza|tt-go|editing|tanking|picking) /.test(` ${cover.className} `), // 🌅 대단장 창이 떠도 되나 (ui/login.js)
   leave: () => (inHome ? leave() : null), // 🌅 대단장 바로 가기: 광장으로 나간 뒤
-  visit, toVillage, prepare: prepareEntry, arrive: arriveEntry, drop: dropEntry, startIfDue, // 🚪 접속 (ui/entrySplash.js, main.js)
+  visit, toVillage, enterBakery, prepare: prepareEntry, arrive: arriveEntry, drop: dropEntry, startIfDue, // 🚪 접속 (ui/entrySplash.js, main.js)
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => openShowChoice(() => enter(true))) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 전시대 누르기 = [차 강화하기]·[겨울 마을 출발] 고르는 창 (12/25 사용자, carup.md) → 출발 = 고른 차를 타고 마을로 (26장)
   takesOver: () => !!trip, noWalk: () => !!trip || shelter.joining,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때

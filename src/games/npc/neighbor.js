@@ -7,6 +7,8 @@ import { HOMES } from './homes.js';
 // 🧪 ?npchome=1 = ⑤를 안 끝냈어도 이사 온 것처럼 (게임 켜기.bat·테스트 버전에서만, 손님도). 서버 기록은 안 바뀜
 const TRY = (() => { try { const env = import.meta.env || {}; return !!(env.DEV || !env.VITE_SUPABASE_URL || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production')) && new URLSearchParams(location.search).has('npchome'); } catch { return false; } })();
 export const isNeighbor = (id) => !!(HOME_OPEN && HOMES[id]) && (TRY || !!(account.loggedIn && account.npc && account.npc[id]?.step >= 5 && (!account.npcOpen || account.npcOpen.includes(id))));
+export const isMoved = (id) => !!HOMES[id]?.lot && isNeighbor(id); // 겨울 마을로 떠났나 (김제빵은 광장에 그대로)
+export const homeName = (id) => HOMES[id]?.where || `${NPC[id].name}의 집`;
 export const neighbors = () => Object.keys(HOMES).filter(isNeighbor).map((id) => ({ id, nick: NPC[id].name }));
 // what = 'told' 이사 소식 · 'lit' 불 켜지는 것을 봄
 const key = (what) => `smash-npc-${what}:${account.player?.id}`, read = (what) => (store.get(key(what)) || '').split(',').filter(Boolean);
