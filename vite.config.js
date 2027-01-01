@@ -30,7 +30,7 @@ const until09Pack = {
   closeBundle() {
     const dir = until09Pack.out;
     if (!existsSync(dir + 'index.html')) return;
-    let html = readFileSync(dir + 'index.html', 'utf8');
+    let html = readFileSync(dir + 'index.html', 'utf8').replace(/\r\n/g, '\n'); // 윈도우에서 받으면 줄 끝이 CRLF라 아래 찾기가 안 맞음
     const put = (name, ext, text) => { const f = `${ext}/${name}-${createHash('sha256').update(text).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(dir + f, text); return f; };
     const pack = (re, make) => { // 이어진 줄들을 첫 줄 자리의 하나로
       const files = [...html.matchAll(re)].map((m) => m[1]);
