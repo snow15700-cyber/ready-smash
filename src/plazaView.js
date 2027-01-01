@@ -17,12 +17,17 @@ import { stopEmote, tickEmote } from './emotes.js';
 import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
+import { makeKim } from './games/keepers/kim.js';
+import { HEAR, playWork } from './games/keepers/sound.js';
+import { IS_MOBILE } from './ui/state.js';
+import { lite } from './plazaLook.js';
 import { makeCharacter } from './scene.js';
 import { disposeTree, shared } from './util.js';
 import { camInvert } from './camPrefs.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 40; // 카메라에서 이 거리(m)보다 먼 사람은 이름표 생략 (12/27 사용자 요청 16 → 40: 카메라가 내 뒤 8~15m라 16이면 바로 옆 사람만 보였음)
+const KIM_TICK = 25; // 김제빵이 움직이는 거리 (m, 카메라에서)
 const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
@@ -399,9 +404,15 @@ export function createPlazaView(world, handlers) {
   kim.c.setHold(true);
   kim.c.group.traverse((o) => { o.castShadow = false; });
   kim.c.group.add(blobShadow());
-  kim.c.group.position.set(K.chef[0], 0, K.chef[1]);
-  kim.c.group.rotation.y = Math.PI / 2; // 서쪽(탁구대 쪽)을 본다
-  root.add(kim.c.group);
+  // 👩‍🍳 평소엔 탁구대를 조리대 삼아 빵을 만듦 (games/keepers/kim.js, docs/dev/shopkeepers.md). kim.at = 서는 자리, work = 일하는 몸(옷을 입힌 뒤 setKim에서 만듦)
+  Object.assign(kim, { at: new THREE.Group(), work: null, talk: false, me: new THREE.Vector3() });
+  kim.at.position.set(K.chef[0], 0, K.chef[1]);
+  kim.at.rotation.y = Math.PI / 2; // 서쪽(탁구대 쪽)을 본다
+  kim.at.add(kim.c.group); root.add(kim.at);
+  const kimSnd = (kind) => { // 내 캐릭터가 4m 안일 때만 작게 (화면 왼쪽·오른쪽)
+    const f = figs.get(kim.myId); if (!f?.disp || !f.c.group.visible) return;
+    const d = Math.hypot(f.disp[0] - K.chef[0], f.disp[1] - K.chef[1]); if (d < HEAR) playWork(kind, d, Math.max(-0.6, Math.min(0.6, toWorld(tmpV.set(K.chef[0], 1, K.chef[1])).project(world.camera).x * 0.5)));
+  };
   kim.sign.sp.position.set(K.x - 0.4, 3.05, K.z); // 김제빵 이름표 위로
   root.add(kim.sign.sp);
   tables.push({ sign: kim.sign }); // 카메라 앞 흐리게 (아래 update)
@@ -758,12 +769,15 @@ export function createPlazaView(world, handlers) {
     busyTables() { const out = []; tables.forEach((T, i) => { if (T.busy) out.push({ i, x: T.t.x, z: T.t.z }); }); return out; },
     // 김제빵 모습 (꾸미기·이름표) + 도전 중인 사람 수
     setKim(look, name, n) {
-      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); }
+      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); kim.work = makeKim(kim.c); kim.at.add(kim.work.root); }
       if (n === kim.n) return;
       kim.n = n;
       drawSign(kim.sign, ['🤖 김제빵 탁구대', n > 0 ? `🔥 ${n}명 도전 중` : '누르면 혼자 하기 · 휴대폰도 OK'], n > 0 ? '#ff8a3d' : '#2f8a4e');
     },
     get kimN() { return kim.n; },
+    // 김제빵에게 말 거는 중 (games/npc/plazaNpc.js) — 손을 멈추고 나를 봄
+    setKimTalk(on) { kim.talk = on; },
+    get kimWork() { return kim.work; },
     // 불려 온 김제빵들 [{ key, seat, face, at, bye }]
     setKimRuns(list) { runners.sync(list); },
     get kimRuns() { return runners.count; },
@@ -811,7 +825,7 @@ export function createPlazaView(world, handlers) {
     // 🪧 콘텐츠가 만든 떠 있는 판도 탁구대 판처럼 (가까우면 흐리게·거품 안에서 숨김). off() = true면 숨김
     addSign(sign, off) { root.add(sign.sp); tables.push({ sign, off }); },
     // 탁구대 자리 칸·표지판·김제빵·걷기 표시 (광장 것: 거품 안에서는 숨김)
-    setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.c.group.visible = on; plazaBits = on; },
+    setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.at.visible = on; plazaBits = on; },
     // 걷기·돌리기·휠 받기 (창이 떠 있는 동안은 끔)
     setInput(on) { inputOn = on; if (!on) { if ([...ptrs.values()].some((p) => p.grab)) grab?.cancel?.(); ptrs.clear(); canvas.style.cursor = ''; } },
     setGrab(h) { grab = h; },
@@ -906,15 +920,20 @@ export function createPlazaView(world, handlers) {
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);
-      // 김제빵: 탁구채를 든 채 숨 쉬듯 흔들리고, 가끔 한 번씩 휘두른다 (도전하는 사람이 있으면 자주 — 같이 치는 중)
-      if (now > kim.swingAt) {
-        kim.c.stSwing = now;
-        kim.c.stBlock = Math.random() < 0.25;
-        kim.swingAt = now + (kim.n > 0 ? 0.9 + Math.random() * 0.6 : 3 + Math.random() * 3);
+      // 김제빵: 평소엔 시각에 맞춰 빵을 만들고, 누가 도전 중이면 프라이팬을 자주 휘두른다 (같이 치는 중).
+      // 25m 밖이거나 화면 밖이면 그 자세로 멈춤(계산 0) — 내가 바로 옆이면 소리 때문에 계속
+      if (kim.work && kim.at.visible) {
+        const f = figs.get(myId), shown = f?.disp && f.c.group.visible, d = shown ? Math.hypot(f.disp[0] - K.chef[0], f.disp[1] - K.chef[1]) : 99;
+        toWorld(tmpV.set(K.chef[0], 1, K.chef[1])); kim.myId = myId;
+        if (d < HEAR || (tmpV.distanceTo(camP) < KIM_TICK && viewFr.intersectsSphere(viewS.set(tmpV, SEEN_R)))) {
+          const me = kim.talk ? kim.me.copy(camP) : shown ? toWorld(kim.me.set(f.disp[0], 1.17, f.disp[1])) : null; // 말할 때는 카메라 = 나
+          if (!kim.work.tick(nowMs / 1000, now, dt, { me, talk: kim.talk, match: kim.n > 0, lite: IS_MOBILE || lite.step >= 1, snd: kimSnd })) {
+            if (now > kim.swingAt) { kim.c.stSwing = now; kim.c.stBlock = Math.random() < 0.25; kim.swingAt = now + 0.9 + Math.random() * 0.6; }
+            kim.c.body.position.y = Math.sin(now * 2.6) * 0.008;
+            holdPose(kim.c, now, 0); kim.c.tickOutfit(now, dt);
+          }
+        }
       }
-      kim.c.body.position.y = Math.sin(now * 2.6) * 0.008;
-      holdPose(kim.c, now, 0);
-      kim.c.tickOutfit(now, dt);
       // 카메라 바로 앞의 탁구대 표지판은 흐리게 (화면을 가리지 않게)
       for (const T of tables) {
         if (T.rune?.visible) { T.r1.rotation.z = now * 0.25; T.r2.rotation.z = -now * 0.4; }

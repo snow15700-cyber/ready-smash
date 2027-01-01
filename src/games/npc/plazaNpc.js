@@ -62,7 +62,7 @@ const free = () => !T.busy() && !partyOn() && !plazaApi.seat?.() && !plazaApi.bu
 function frame(_, p) {
   const view = plazaApi.view; if (!view) return; if (!pin) build();
   const rt = performance.now() / 1000, dt = min(0.05, rt - (last || rt)); last = rt;
-  T.ask(); const off = T.off(), talk = here(), ids = T.opened();
+  T.ask(); const off = T.off(), talk = here(), ids = T.opened(); view.setKimTalk(talk?.id === 'baker');
   for (const id of ids) {
     const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[2]); let o = people[id];
     if (!o && !off && d < 26) { const n = createNpc(id); n.root.rotation.order = 'YXZ'; n.root.rotation.y = S.yaw; view.root.add(n.root); if (S.rock) view.root.add((n.rock = seaRock(S))); o = people[id] = { n, up: 0 }; }
@@ -86,7 +86,7 @@ function frame(_, p) {
   if (partyOn()) tickParty(); else if (talk) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
   (stars ||= createStars(view.root, 'plaza', PLAZA.heightAt)).tick(rt, dt, p, !off && !T.busy());
 }
-const quit = () => { endParty(); T.closeBook(true); if (here()) T.close(); };
+const quit = () => { plazaApi.view?.setKimTalk(false); endParty(); T.closeBook(true); if (here()) T.close(); };
 function hidden() { nearId = ''; pin?.classList.remove('on'); if (partyOn() || here() || (T.bookNow() && !document.body.classList.contains('home-on'))) quit(); } // 마을에서 연 수첩은 그대로
 
 registerAddon({

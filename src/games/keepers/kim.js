@@ -1,7 +1,7 @@
 // 🍞 일하는 김제빵 — 탁구대 끝을 조리대 삼아 빵 만들기 한 바퀴 60초 (docs/dev/shopkeepers.md 2장)
-//  root 기준: 발밑 (0,0,0), 앞(탁구대 쪽) = -z, 탁구대 끝 = z EDGE, 윗면 = y TOP. 광장에서는 지금 자리(PLAZA.kim.chef)에서 STEP_IN만큼 탁구대 쪽으로
+//  root 기준: 발밑 (0,0,0), 앞(탁구대 쪽) = -z, 탁구대 끝 = z EDGE, 윗면 = y TOP. 광장에서는 PLAZA.kim.chef(선수 자리에서 STEP_IN만큼 탁구대 쪽, arena-plaza.js)
 import * as THREE from 'three';
-import { PI, abs, add3, ball, box, bump, clamp, clockAt, cyl, ease, floor, makeBench, makeGlance, makePuff, max, min, mix, mix3, runSteps, seg, sin, cos, track, weld } from './kit.js';
+import { CYCLE, PI, abs, add3, ball, box, bump, clamp, clockAt, cyl, ease, floor, hypot, makeBench, makeGlance, makePuff, max, min, mix, mix3, runSteps, seg, sin, cos, track } from './kit.js';
 
 export const STEP_IN = 0.35, EDGE = -0.4, TOP = 0.762;
 const BD = TOP + 0.03, C = [0, BD, -0.68]; // 도마 윗면 · 가운데
@@ -27,7 +27,7 @@ export function makeKim(char) {
   const tray = B.prop([[box(0.34, 0.01, 0.44), '#8d949e', [0, 0.005, 0]], ...[[0.34, 0.012, 0, 0.215], [0.34, 0.012, 0, -0.215]].map(([w, d, x, z]) => [box(w, 0.026, d), '#a9b0ba', [x, 0.013, z]]), ...[-0.165, 0.165].map((x) => [box(0.012, 0.026, 0.44), '#a9b0ba', [x, 0.013, 0]])]);
   const bun = []; for (let i = -3; i <= 3; i++) { const a = i * 0.36; bun.push([ball(0.05 - abs(i) * 0.0085, 14, 10), i % 2 ? '#e9c88e' : '#f3d8a4', [sin(a) * 0.1, 0.034, cos(a) * 0.1 - 0.09], [0, 0, 0], [1, 0.9, 1.1]]); } // 초승달 크루아상
   const buns = B.many(bun, 4), puff = makePuff(30, { color: '#fffaf0', size: 0.11 }); props.add(puff.m);
-  const glance = makeGlance(); let show = 1, talk = 0, last = '', busy = 0;
+  const glance = makeGlance(); let show = 1, talk = 0, last = '', busy = 0, lag = 0, sec0 = null, calm = true;
 
   const S = {};
   const F = [
@@ -64,10 +64,11 @@ export function makeKim(char) {
         P.fwd = 0.12 - open * 0.3; P.pitch = -0.2 + open * 0.5; P.squash = 1 - 0.07 * bump(v2, 0.6, 1.15) - 0.07 * bump(v2, 3.5, 4); if (v2 > 1.1) P.snd = v2 > 4.6 ? ['slam', 9] : v2 > 3.6 ? ['knead', 999] : ['flour', 9];
         if (v2 > 4.6) S.puff = [add3(C, 0, 0.03, 0), v2 - 4.6, 1.4];
       }
+      if (slam) { const k = seg(u, A, A + 0.22) * (1 - seg(u, Z - 0.22, Z)); P.L = mix3(add3(C, -0.055, 0.135, 0.1), P.L, k); P.R = mix3(add3(C, 0.055, 0.135, 0.1), P.R, k); } // 치대던 손에서 부드럽게 이어짐
     },
     // ③ 밀대: 앞뒤로 밀수록 반죽이 넓어짐
     (u, len, P) => {
-      const w = clamp((u - 1.1) / (len - 2.4)), on = seg(u, 0.3, 1) * (1 - seg(u, len - 1.1, len - 0.4)), a = (u - 1.1) / ROLL, z = on * sin(a * PI * 2) * 0.15;
+      const w = clamp((u - 1.1) / (len - 2.4)), on = S.lift = seg(u, 0.3, 1) * (1 - seg(u, len - 1.1, len - 0.4)), a = (u - 1.1) / ROLL, z = on * sin(a * PI * 2) * 0.15;
       S.d = { p: add3(C, 0, mix(0.07, 0.022, w), 0), s: [mix(0.115, 0.215, w), mix(0.085, 0.02, w), mix(0.115, 0.175, w)], r: floor(max(0, a) / 2) * 0.5 * (1 - w) };
       const h = max(mix(0.19, 0.075, w) * 0.72 + 0.0, 0.07); S.pin = mix3(PIN, add3(C, 0, h, z), on); S.spin = z * 20; const g = mix3([0, 0, 0], [0, 0.005, 0.01], on);
       P.L = add3(S.pin, -0.2, 0.02 + g[1], g[2]); P.R = add3(S.pin, 0.2, 0.02 + g[1], g[2]); P.fwd = 0.2 - z * 1.1; P.pitch = -0.28; P.squash = 1 - on * 0.02; if (on > 0.9) P.snd = ['roll', floor(a * 2)];
@@ -88,7 +89,7 @@ export function makeKim(char) {
       const e = seg(u, 0, 0.5) * (1 - seg(u, 4.5, 5)), s = bump(u, 1.2, 3.8); P.L = mix3(REST[0], add3(S.tray, -0.18, 0.03, 0.1), e); P.R = mix3(REST[1], add3(S.tray, 0.18, 0.03, 0.1), e);
       P.squash = 1 - s * 0.24; P.fwd = 0.1 + s * 0.35; P.twist = 0.35 * (bump(u, 0, 1.5) + bump(u, 3.3, 4.9)); P.pitch = -0.25;
       const v = u - 5.1; if (v > 0) { const n = floor(v / 0.55), q = (v / 0.55) % 1, on = v < 2.75, k = on ? abs(sin(q * PI)) : 0, y = 0.98; P.fwd = 0.02; P.pitch = -0.18 + seg(v, 2.8, 3.3) * 0.25; P.side = on ? (n % 2 ? 1 : -1) * 0.03 : 0; // 짝짝 → 흐뭇하게 끄덕
-        const done = seg(v, 2.75, 3.1), a = [-0.04 - k * 0.12, y + (n % 2) * 0.03, -0.42], b = [0.04 + k * 0.12, y - (n % 2) * 0.03, -0.42]; P.L = mix3(a, [-0.24, 0.8, -0.2], done); P.R = mix3(b, [0.24, 0.8, -0.2], done);
+        const done = seg(v, 2.75, 3.1), a = [-0.04 - k * 0.12, y + (n % 2) * 0.03, -0.42], b = [0.04 + k * 0.12, y - (n % 2) * 0.03, -0.42]; const on0 = seg(v, 0, 0.25); P.L = mix3(mix3(REST[0], a, on0), [-0.24, 0.8, -0.2], done); P.R = mix3(mix3(REST[1], b, on0), [0.24, 0.8, -0.2], done);
         if (on && n > 0) S.puff = [[0, y, -0.42], q * 0.55, 0.8]; if (on) P.snd = ['clap', n]; if (v > 3) P.pitch += sin((v - 3) * 7) * 0.1 * (1 - seg(v, 4, 4.6)); }
     },
   ];
@@ -106,13 +107,17 @@ export function makeKim(char) {
     ...B, steps: KIM_STEPS,
     // sec = 시각(초) · o = { me 내 머리 자리(세계)|null, talk 말 거는 중, match 도전 중, lite 가볍게, snd(종류) }
     tick(sec, now, dt, o = {}) {
-      const { t, joke } = clockAt(sec); Object.assign(S, { d: null, pin: null, spin: 0, made: 0, bit: null, tray: null, puff: null, joke: o.joke ?? joke, lite: o.lite });
+      // 말을 걸면 하던 일을 그 자리에서 멈춤(반죽·빵을 들고 있으면 얼른 내려놓고 나서). 끝나면 조금 빠르게 일해서 다시 모두와 같은 시각으로
+      const d = sec0 == null ? 0 : sec - sec0; sec0 = sec; if (d < 0 || d > 0.5) lag = 0; else if (o.talk) lag += calm ? d : -d; else lag -= Math.sign(lag) * min(abs(lag), d * 0.25);
+      if (lag > CYCLE / 2) lag -= CYCLE; else if (lag < -CYCLE / 2) lag += CYCLE;
+      const { t, joke } = clockAt(sec - lag), stop = o.talk && calm; Object.assign(S, { lift: 0, d: null, pin: null, spin: 0, made: 0, bit: null, tray: null, puff: null, joke: o.joke ?? joke, lite: o.lite });
       const k0 = show; show = clamp(show + (o.match ? -dt : dt) / 0.45); busy = show; // 도전 중: 반죽을 치우고 프라이팬
       B.props.visible = show > 0.01; B.props.position.y = -(1 - ease(show)) * 0.32; B.props.scale.setScalar(mix(0.85, 1, ease(show)));
       if (show <= 0) { if (k0 > 0) { B.hold(false); B.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); B.rig.update(); B.rig.neck.rotation.set(0, 0, 0); char.group.position.set(0, 0, 0); } return null; }
       B.hold(true);
       const P = runSteps(steps, t, { z: 0 }, REST), look = glance(now, dt, B.root, o.me, o.talk); draw(P);
-      talk += ((o.talk ? 1 : 0) - talk) * (1 - Math.exp(-dt * 8)); // 말 걸기: 손을 모으고 밀가루를 툭툭 털며 나를 봄
+      calm = (stop || !S.puff) && !S.bit && (S.lift === 0 || S.lift === 1) && (!S.d || S.d.p[1] < BD + 0.09) && (!S.tray || hypot(S.tray[0] - TRAY[0], S.tray[1] - TRAY[1]) < 0.01);
+      talk += ((stop ? 1 : 0) - talk) * (1 - Math.exp(-dt * 8)); // 말 걸기: 손을 모으고 밀가루를 툭툭 털며 나를 봄
       if (talk > 0.01) { const q = abs(sin(now * 5)) * (1 - seg(now - (B.talkAt ??= now), 1.4, 2)), y = 0.9; P.L = mix3(P.L, [-0.07 - q * 0.07, y, -0.34], talk); P.R = mix3(P.R, [0.07 + q * 0.07, y, -0.34], talk); for (const f of ['fwd', 'side', 'twist', 'pitch']) P[f] *= 1 - talk; P.squash = mix(P.squash, 1, talk); } else B.talkAt = null;
       P.up = sin(now * 2.6) * 0.006; B.pose(P, look); char.tickOutfit(now, dt);
       const key = P.snd && !o.talk ? P.step + P.snd.join() : ''; if (key && key !== last && last !== null) o.snd?.(P.snd[0]); last = key; return P;

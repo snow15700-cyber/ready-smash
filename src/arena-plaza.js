@@ -37,7 +37,7 @@ const tableAt = (n, x, z) => ({
 export const BUBBLE_IN = 6, BUBBLE_OUT = 8;
 const TABLES = TABLE_SPOTS.map(([x, z], i) => tableAt(i + 1, x, z));
 // 김제빵 탁구대 (③ 혼자 하기): 서쪽 끝 spot에 서면 혼자 하기, 동쪽 끝 chef에 김제빵이 늘 서 있다
-const KIM = { ...tableAt(0, KIM_SPOT[0], KIM_SPOT[1]), spot: [KIM_SPOT[0] - SEAT_X, KIM_SPOT[1]], chef: [KIM_SPOT[0] + SEAT_X, KIM_SPOT[1]] };
+const KIM = { ...tableAt(0, KIM_SPOT[0], KIM_SPOT[1]), spot: [KIM_SPOT[0] - SEAT_X, KIM_SPOT[1]], chef: [KIM_SPOT[0] + SEAT_X - 0.35, KIM_SPOT[1]] }; // chef 0.35 = 탁구대를 조리대로 쓰게 바짝 섬 (games/keepers/kim.js STEP_IN)
 
 // 걸어서 못 지나가는 곳(장애물). 종류 둘:
 //  네모 { x, z, yaw, x0, x1, z0, z1 } — (x, z)를 가운데로 yaw만큼 돌린 물건 안쪽 좌표의 네모 (yaw 0·x 0·z 0이면 광장 좌표 그대로)
