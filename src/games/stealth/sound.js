@@ -32,7 +32,7 @@ export function loop(k, on, rate = 1) {
 /* ───── 🎙️ 경비 목소리 ───── d = 나와의 거리(m) · pan = -1 왼쪽 ~ 1 오른쪽 · rate = 사람마다 다른 높낮이 */
 const TALK = { vol: 0.85, far: 26 }; let talkEnd = 0, talkAt = -9; // ⚙️ far m 밖은 안 들림
 export function voice(text, { d = 0, pan = 0, rate = 1 } = {}) {
-  const B = audioBus(), k = VOICE[text], b = bufs[`v-${k}`]; if (!B || !b || d > TALK.far) return; const t = B.ctx.currentTime, got = k === 'grab' || k === 'lift', loud = got || /^(chase|sunja)/.test(k);
+  const B = audioBus(), k = VOICE[text], b = bufs[`v-${k}`]; if (!B || !b || d > TALK.far) return; const t = B.ctx.currentTime, got = /^(grab|lift)/.test(k), loud = got || /^(chase|sunja|friend)/.test(k);
   if (!got && t < (loud ? talkAt + 0.5 : talkEnd)) return; // 여러 명이 한꺼번에 떠들지 않게 (잡았을 때는 꼭 들림)
   const s = B.ctx.createBufferSource(), g = B.ctx.createGain(), p = B.ctx.createStereoPanner(), at = t + (loud && !got ? 0.3 : 0.02); // 들킴 소리 바로 뒤에 외침
   s.buffer = b; s.playbackRate.value = rate; g.gain.value = TALK.vol * (loud ? Math.max(0.35, 1 - d / TALK.far) : (1 - d / TALK.far) ** 1.4); p.pan.value = pan * 0.7 * Math.min(1, d / 3); s.connect(g).connect(p).connect(B.out); s.start(at); talkAt = t; talkEnd = at + b.duration / rate; said.push(k); if (said.length > 9) said.shift();
