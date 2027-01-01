@@ -13,12 +13,13 @@ function noise(b, t, dur, { type, f0, f1, q = 0.8, env }) {
 }
 
 // 모으기 시작. 돌려주는 stop()을 부르면 바로 끊김. 짧게 누르면(톡) 아무 소리도 안 남
-export function serveChargeSound() {
+// vol: 남이 모으는 소리는 작게
+export function serveChargeSound(vol = 1) {
   const b = audioBus();
   if (!b) return null;
   const { ctx } = b, t0 = ctx.currentTime + CHARGE.tap, end = ctx.currentTime + CHARGE.full;
   const out = ctx.createGain(), srcs = [];
-  out.gain.value = 1; out.connect(b.out);
+  out.gain.value = vol; out.connect(b.out);
   // 낮은 울림 (노트북 스피커에서도 들리게 한 옥타브 위도 섞음)
   for (const [f, amp] of [[72, 0.16], [144, 0.07], [217, 0.025]]) {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -42,19 +43,20 @@ export function serveChargeSound() {
 }
 
 // 던짐: 위로 올라가는 '휙' (높을수록 길고 크게)
-export function serveTossSound(c) {
+export function serveTossSound(c, vol = 1) {
   const b = audioBus();
   if (!b || c < 0.1) return;
-  const t = b.ctx.currentTime, d = 0.16 + 0.16 * c, amp = 0.05 + 0.12 * c;
+  const t = b.ctx.currentTime, d = 0.16 + 0.16 * c, amp = (0.05 + 0.12 * c) * vol;
   const g = noise(b, t, d, { type: 'bandpass', f0: 450, f1: 1500 + 900 * c, q: 1.3, env: (p) => { p.linearRampToValueAtTime(amp, t + d * 0.35); p.linearRampToValueAtTime(0, t + d); } });
   g.connect(b.out);
 }
 
 // 침: 타구음 아래 깔리는 '쿵' + 넓게 퍼지는 울림 (충전한 만큼)
-export function serveHitSound(c) {
+export function serveHitSound(c, when = null, vol = 1) { // when = 소리 낼 시각(오디오 시계)
   const b = audioBus();
   if (!b || c < 0.1) return;
-  const { ctx } = b, t = ctx.currentTime;
+  c *= vol;
+  const { ctx } = b, t = Math.max(ctx.currentTime, when ?? 0);
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.13);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 * c, t + 0.003); g.gain.setTargetAtTime(0, t + 0.02, 0.06);

@@ -850,12 +850,13 @@ export function createWorld(canvas) {
       // 세로로 긴 화면(휴대폰)은 양쪽 선수가 들어오게 화각을 넓힌다
       const dist = Math.abs(sx) + 0.5;
       const need = (Math.atan(halfW / (camera.aspect * dist)) * 360) / Math.PI;
-      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom; // 💥 스매시 멈춤: 살짝 당김
+      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom - (this.serveCam ? this.serveCam.fov : 0); // 💥 스매시 멈춤: 살짝 당김
       camera.position.copy(camPos);
       if (this.shake > 0.001) camera.position.y += (Math.random() - 0.5) * this.shake * CAM.shake * 0.4;
       this.shake *= Math.exp(-dt * 12);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      camera.lookAt(camLook);
+      if (this.serveCam) camLookZ.copy(camLook).lerp(ball.position, this.serveCam.look); // 🏓 서브를 모으는 동안 그 공 쪽으로
+      camera.lookAt(this.serveCam ? camLookZ : camLook);
     },
     // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 팡!(빠른 직선)
     setBall(p, visible = true, smash = false, spinAx = 0, fast = false) {

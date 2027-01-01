@@ -1,5 +1,5 @@
 // 🏓 충전 서브 (docs/dev/serve.md): 꾹 누른 만큼(0~1) 높이 띄우고, 높을수록 빠른 서브 + 좁은 타이밍. 숫자는 모두 여기서
-// charge = null이면 예전 서브(사람끼리 경기 등, 아직 안 바꾼 곳) 그대로
+// charge = null이면 예전 서브(⏱️ 자동 서브) 그대로
 export const CHARGE = {
   tap: 0.12,      // 이보다 짧게 누르면 톡 서브(0)
   full: 1.0,      // 가득 차는 시간(초)
@@ -14,6 +14,10 @@ const TOSS0 = 3.6; // 예전 토스의 위 속도
 export const cleanCharge = (c) => (c === null || c === undefined || !Number.isFinite(+c) ? null : Math.max(0, Math.min(1, +c)));
 // 누르고 있던 시간(초) → 충전 0~1
 export const chargeOf = (sec) => Math.max(0, Math.min(1, (sec - CHARGE.tap) / (CHARGE.full - CHARGE.tap)));
+// 충전 0~1 → 누르고 있어야 하는 시간(초) — 김제빵용
+export const holdOf = (c) => CHARGE.tap + c * (CHARGE.full - CHARGE.tap);
+// 김제빵이 모으는 만큼: 1/4은 톡, 나머지는 max까지 골고루
+export const botCharge = (max = 1) => (Math.random() < 0.25 ? 0 : max * (0.3 + 0.7 * Math.random()));
 // 토스의 위 속도 (뜨는 높이: 톡 0.42m · 절반 0.81m · 가득 1.69m)
 export const tossSpeed = (c) => (c === null ? TOSS0 : 2.6 + 1.4 * c + 1.2 * c * c);
 // 서브 공의 빠르기 배수. BAD·블록은 충전과 상관없이 1

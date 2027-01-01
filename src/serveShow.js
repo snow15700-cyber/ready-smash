@@ -9,18 +9,22 @@ export const SERVE_SHOW = {
   out: 0.3,       // 던진 뒤 줌이 풀리는 시간(초)
   darkOut: 0.5,   // 밝기가 돌아오는 시간(초)
   tremble: 0.003, // 가득 찼을 때 공이 떨리는 폭(m)
+  rate: 5,        // 남이 모을 때: 소식이 늦게 와도 줌이 튀지 않게 1초에 이만큼까지만 따라감
+  others: 0.6,    // 남이 모으는 소리 크기
   trail: 0.6,     // 이만큼 넘게 모은 서브에는 빠른 공 꼬리
 };
 
 export class ServeShow {
-  constructor() { this.k = 0; this.dark = 0; this.tremble = 0; this.from = null; this.stop = null; this.c = 0; }
+  constructor() { this.k = 0; this.dark = 0; this.tremble = 0; this.from = null; this.stop = null; this.c = 0; this.at = 0; }
   // 매 프레임. since = 모으기 시작한 시각 또는 null, cam = world.serveCam에 넣을 값
-  frame(now, since) {
-    const P = SERVE_SHOW;
+  frame(now, since, other = false) {
+    const P = SERVE_SHOW, dt = Math.min(0.1, Math.max(0, now - this.at));
+    this.at = now;
     if (since != null) {
-      if (!this.on) { this.on = true; this.stop?.(); this.stop = serveChargeSound(); }
+      if (!this.on) { this.on = true; this.stop?.(); this.stop = serveChargeSound(other ? P.others : 1); }
       this.c = chargeOf(now - since);
-      this.k = this.dark = smoothstep(this.c);
+      const to = smoothstep(this.c);
+      this.k = this.dark = other ? Math.min(to, this.k + P.rate * dt) : to;
       this.from = null;
       this.tremble = this.c >= 1 ? P.tremble : 0;
     } else {
@@ -34,8 +38,9 @@ export class ServeShow {
     return this.k > 0.001 ? { fov: P.fov * this.k, look: P.look * this.k, push: P.push * this.k } : null;
   }
   hush() { this.stop?.(); this.stop = null; }
-  toss(c) { this.hush(); serveTossSound(c); }
-  // 친 순간 (PERFECT·GOOD만)
+  toss(c, other = false) { this.hush(); serveTossSound(c, other ? SERVE_SHOW.others : 1); }
+  otherHit(c, when, grade) { if (c && (grade === 'perfect' || grade === 'good')) serveHitSound(c, when, SERVE_SHOW.others); }
+  // 내가 친 순간 (PERFECT·GOOD만)
   hit(world, c, grade) {
     if (!c || (grade !== 'perfect' && grade !== 'good')) return;
     serveHitSound(c);

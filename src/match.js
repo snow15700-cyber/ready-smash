@@ -1,6 +1,6 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
-import { cleanCharge } from './serveCharge.js';
+import { botCharge, cleanCharge, holdOf } from './serveCharge.js';
 import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD, cleanSpin, spinAx, G } from './physics.js';
 import { blockGrade, shotOf, MAX_X } from './stroke.js';
 
@@ -176,7 +176,8 @@ export class Match {
   // brain(ball): 김제빵이 이번 공을 어떻게 칠지 정하는 함수 — 챌린지 단계마다 다름(games/kimch/brain.js). 없으면 연습 상대 aiPlan. ball = { serve, incoming, rally, last(내가 친 공), score }
   //   계획에 miss: true면 못 받고 놓침 · as: 'chance'면 찬스볼을 받은 것처럼 침(수업에서 스매시를 보여 줄 때)
   // fxOf(side, slot): 그 선수의 스매시 연출 키 (smashLook.js smashLookId — 멈춤 시간이 연출마다 조금 다름)
-  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic', brain = null, chanceFrom = CHANCE_RALLY }) {
+  constructor({ mode, emit, seed = (Math.random() * 1e9) | 0, isRemote = () => false, lagOf = () => 0, bots = [], fxOf = () => 'basic', brain = null, chanceFrom = CHANCE_RALLY, botServe = botCharge }) {
+    this.botServe = botServe; // 김제빵이 서브를 얼마나 모을지 0~1 (serveCharge.js)
     this.brain = brain;
     this.chanceFrom = chanceFrom;
     this.last = null; // 마지막으로 친 공 (brain이 봄)
@@ -218,7 +219,10 @@ export class Match {
     // 김제빵 차례면 잠깐 뒤 스스로 토스
     const who = this.order[this.turn];
     const bot = this.isBot(who.side, who.slot);
-    if (bot) this.pending = { t: now + 1.3, fn: (n) => this.toss(who.side, n, (Math.random() - 0.5) * 0.4, who.slot) };
+    if (bot) {
+      const c = this.botServe(), go = (n) => this.toss(who.side, n, 0, who.slot, false, c);
+      this.pending = { t: now + 1, fn: c > 0 ? (n) => { this.charge(who.side, n, true, who.slot); this.pending = { t: n + holdOf(c), fn: go }; } : go };
+    }
     // ⏱️ 사람이 서브할 차례면 SERVE_AUTO초 뒤 자동 서브 (혼자 하기는 기다리는 사람이 없어서 안 함)
     this.autoAt = this.mode === 'ai' || this.brain || bot ? null : again && this.autoAt ? Math.max(this.autoAt, now + SERVE_CD) : now + SERVE_AUTO;
     this.segs = null;
@@ -230,6 +234,13 @@ export class Match {
     // order: 치는 순서를 방장이 직접 알려 줌 (12/16 — 화면마다 자기 코드로 계산하면, 업데이트 전 창을 연 사람은 순서가 달라 서브할 사람이 안 나타났다)
     // auto = ⏱️ 자동 서브까지 남은 초 (받은 화면이 자기 시계로 카운트다운)
     this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score], order: this.order.map((o) => ({ ...o })), ...(this.autoAt ? { auto: +(this.autoAt - now).toFixed(2) } : null) });
+  }
+
+  // 서브를 모으기 시작함(on)·그만둠: 다른 화면에 연출로만 알림 (결과는 toss의 charge가 정함)
+  charge(side, t, on, slot = 0) {
+    const who = this.order[this.turn];
+    if (this.phase !== 'serve' || side !== who.side || slot !== who.slot || !Number.isFinite(t)) return;
+    this.emit({ type: 'charge', side, slot, t, on: !!on });
   }
 
   // 서버가 클릭: 토스 (auto = ⏱️ 시간이 지나 방장이 대신 하는 서브)

@@ -7,6 +7,7 @@ import { applyLook } from '../../items.js';
 import { dressMatchChar } from '../../motion/bend.js';
 import { AI_LOOK, AI_NAME, Match } from '../../match.js';
 import { WIN } from '../../physics.js';
+import { botCharge } from '../../serveCharge.js';
 import { hud } from '../../ui/hud.js';
 import { waveMoving } from '../../ui/plazaBubble.js';
 import { show, stopGame } from '../../ui/screen.js';
@@ -67,7 +68,7 @@ function build(mode, names, look, brain, extra = {}) {
   const g = new Game(world, {
     mySide: 0, mode, names, looks: [[me], [look]], best: 0, code: `kimch${id}`, humans: ['me'], myId: 'me',
     hud: { ...hud, resultTime(d, up, o) { const left = hud.resultTime(d, up, o); clearTimeout(afterT); afterT = setTimeout(() => { if (tok === id) extra.after?.(); }, left * 1000); } },
-    send: { toss: (s, t, x, slot) => match?.toss(s, t, x, slot), swing: (s, t, dir, sw, slot, spin, power) => match?.swing(s, t, dir, sw, slot, null, spin, power) },
+    send: { toss: (s, t, x, slot, charge) => match?.toss(s, t, x, slot, false, charge), swing: (s, t, dir, sw, slot, spin, power) => match?.swing(s, t, dir, sw, slot, null, spin, power) },
   });
   g.solo = 'kimch'; g.paused = true; document.documentElement.classList.add('kc-on');
   setGame(g);
@@ -78,7 +79,7 @@ function build(mode, names, look, brain, extra = {}) {
     if (ev.type !== 'point' && ev.type !== 'rallyEnd') return;
     kimchRally(hits).then(() => { if (tok === id && !extra.noPose) npcDoneToast(); }); hits = 0; // 9·10단계는 알림을 안 띄움 (광장에서 뜸)
   };
-  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { if (ev.type === 'gameOver' && !extra.noPose) ev.best = game?.rec.pickBest(); /* 🎬 명장면 (9·10단계는 자기 결말) */ game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
+  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, botServe: extra.botServe, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { if (ev.type === 'gameOver' && !extra.noPose) ev.best = game?.rec.pickBest(); /* 🎬 명장면 (9·10단계는 자기 결말) */ game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
   hud.stats(g.stats);
   room ||= createBackroom(world);
   menuOn = false;
@@ -91,7 +92,7 @@ const settled = async (id) => { while (waveMoving() || !game) await beat(0.1, id
 function startStage(n, easy = false) {
   const st = STAGES[n - 1], p = prog(), dark = st.dark || 0;
   const id = build('1v1', [myNick(), st.rank], st.look, stageBrain(st, { easy }), {
-    noPose: !!dark, on: (ev) => onStageEvent(ev, st), after: () => finish(st),
+    noPose: !!dark, botServe: () => botCharge(Math.min(1, 0.3 + 0.1 * n)), /* 높은 단계일수록 빠른 서브 */ on: (ev) => onStageEvent(ev, st), after: () => finish(st),
   });
   cur = { kind: 'stage', n, easy, id, got: null, win: false };
   world.team[1][0].setTag(dark ? st.rank : `${st.rank} 김제빵`);
