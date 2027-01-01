@@ -190,7 +190,7 @@ export function createHomeCats(o) {
   function tickOne(c, t, dt, me) {
     let pose = c.pose, moving = false, lift = 0;
     const petting = t - c.petT < 2.6;
-    const waking = t >= c.wakeT && t < c.wakeT + WAKE, run = c.goal?.d === 'greet', L0 = c.b.look, aim = [0, 0, 0]; // aim = 고개
+    const waking = t >= c.wakeT - 0.1 && t < c.wakeT + WAKE, run = c.goal?.d === 'greet', L0 = c.b.look, aim = [0, 0, 0]; // aim = 고개
     if (o.auth && !petting && !waking && !c.path.length && !c.hop && t > c.nextT) { pick(c, me); c.nextT = t + (c.goal?.stay || 10) + 3; }
     const arrive = () => { c.pose = c.goal.p; c.yaw = c.goal.a; if (o.auth) c.nextT = t + (c.goal.stay || 10); };
     if (waking) pose = 'stretch';
