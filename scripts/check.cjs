@@ -3549,14 +3549,14 @@ async function browserChecks() {
           must(got.join() === 'junk,paddle,fish', '낚시 잡기 결과가 이상해요: ' + got.join());
           await p.evaluate(() => window.__fish.openDex());
           const cards = await p.evaluate(() => document.querySelectorAll('#dex .card').length);
-          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
+          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 + 📦 쉿, 낚시 금지(놀이가 켜진 곳에서만) — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
           const want = await p.evaluate(async () => {
-            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js')]);
+            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }, { STEALTH }, { FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js'), import('/src/games/stealth/flag.js'), import('/src/games/stealth/rules.js')]);
             const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev'; // dex.js와 같은 규칙
-            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0;
-            return { n: base + xmas + BIG_FISH.length, base, xmas, big: BIG_FISH.length };
+            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0, sneak = STEALTH ? Object.keys(FISH).length : 0;
+            return { n: base + xmas + BIG_FISH.length + sneak, base, xmas, big: BIG_FISH.length, sneak };
           });
-          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big})가 아니에요: ${cards}`);
+          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big} + 📦 쉿, 낚시 금지 ${want.sneak})가 아니에요: ${cards}`);
           // 로그인(가짜 서버) → 던지면 서버가 정하고, 잡으면 코인·도감·월척 랭킹 (28과 같은 규칙)
           await p.evaluate(async () => { const A = await import('/src/account.js'); await A.signup('낚시점검', '1234'); });
           await p.reload({ timeout: LOAD }); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: LOAD });
@@ -3586,7 +3586,7 @@ async function browserChecks() {
             return { cards, rows, got: A.account.player.coins - c0, want, bag: A.account.fishBag.length, say: document.querySelector('#fshop .say').textContent };
           });
           must(shop.cards === 2 && shop.rows === 17 && shop.got === shop.want && shop.bag === 0, '횟집 창·팔기가 이상해요: ' + JSON.stringify(shop));
-          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 17칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
+          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 ${cards}칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
         }
         await p.close();
         flush();

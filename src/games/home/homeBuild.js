@@ -325,6 +325,7 @@ export function houseKit(opt = {}) {
       rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0), zone });
       return kit;
     },
+    floorId: (x, z) => deco[rooms[rooms.findIndex((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)]?.zone]?.f || null, // 그 자리에 깔린 바닥 (👟 발소리)
     restyle(next = []) {
       deco = next;
       for (const f of faces) f.mesh.material[f.idx] = wpOf(f.zone) || f.base;
