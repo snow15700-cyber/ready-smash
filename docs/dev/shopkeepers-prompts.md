@@ -32,4 +32,5 @@ Three small game scenes side by side, each showing a warm-hearted middle-aged Ko
 ```
 
 ## 고른 그림
-(아직 없음)
+- **1번 = C**(사용자): 꽃무늬 두건·빨간 앞치마·줄 달린 안경 → `ref/keepers/auntie-c.jpg` (세 안 모두 = `auntie-abc.jpg`)
+- 2~4번은 아직 없음
