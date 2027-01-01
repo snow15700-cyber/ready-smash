@@ -7,7 +7,7 @@ import { CLIMB_H, POSES, TAP_AT, WEARS, makeNewCat } from '../games/cats/newCat.
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const freeze = Q.has('t') ? +Q.get('t') : null;
-const S = { mask: Q.get('mask') === '1', id: CAT_IDS.includes(Q.get('cat')) ? Q.get('cat') : Q.has('p') ? 'cheese' : null, wear: Object.fromEntries((Q.get('wear') || '').split(',').filter((k) => WEARS.includes(k)).map((k) => [k, true])), p: POSES.some((p) => p[0] === Q.get('p')) ? Q.get('p') : null, cmp: Q.get('cmp') === '1', far: Q.get('far') === '1', yaw: +(Q.get('yaw') || (Q.has('p') || Q.has('cat') ? 0.55 : 0.35)), pitch: 0.16 };
+const S = { id: CAT_IDS.includes(Q.get('cat')) ? Q.get('cat') : Q.has('p') ? 'cheese' : null, wear: Object.fromEntries((Q.get('wear') || '').split(',').filter((k) => WEARS.includes(k)).map((k) => [k, true])), p: POSES.some((p) => p[0] === Q.get('p')) ? Q.get('p') : null, cmp: Q.get('cmp') === '1', far: Q.get('far') === '1', yaw: +(Q.get('yaw') || (Q.has('p') || Q.has('cat') ? 0.55 : 0.35)), pitch: 0.16 };
 // 지금 고양이가 할 수 있는 비슷한 동작 (없으면 앉아 있음)
 const OLD = { sit: ['sit'], walk: ['walk'], come: ['walk', 1], loaf: ['loaf'], belly: ['belly'], tap: ['tap'], eat: ['nod'] };
 
@@ -37,7 +37,7 @@ function makeCell(cat, pose) {
   return { scene, cat, turn, tick, pose };
 }
 const VIEW = { climb: 0.6, claw: 0.55, belly: -0.55, sleep: -0.2, tap: 0.3, hunt: 0.3, stretch: 0.35 }; // 잘 보이는 쪽으로 더 돌려 놓기
-const made = new Map(), cellOf = (id, k) => { const mask = id === 'siamese' && S.mask && k !== 'old', key = id + k + mask; if (!made.has(key)) made.set(key, k === 'old' ? makeCell(makeCat(id)) : makeCell(makeNewCat(id, mask && { mask: 0xb08a6c }), k)); const c = made.get(key); if (k === 'old') setCatWear(c.cat, S.wear); else c.cat.userData.wear(S.wear); return c; };
+const made = new Map(), cellOf = (id, k) => { const key = id + k; if (!made.has(key)) made.set(key, k === 'old' ? makeCell(makeCat(id)) : makeCell(makeNewCat(id), k)); const c = made.get(key); if (k === 'old') setCatWear(c.cat, S.wear); else c.cat.userData.wear(S.wear); return c; };
 let cells = [];
 function build() {
   if (!S.id) { // 털 6종 한눈에 (비교를 켜면 윗줄 = 지금 고양이)
@@ -64,9 +64,8 @@ function bar() {
   const line = () => document.createElement('i'), step = (d) => { const i = POSES.findIndex((p) => p[0] === S.p); S.p = POSES[(i + d + POSES.length) % POSES.length][0]; };
   const look = (label, yaw) => b(label, Math.abs(S.yaw - yaw) < 0.02, () => { S.yaw = yaw; });
   const wears = [['bell', '방울'], ['ribbon', '리본'], ['hat', '산타 모자']].map(([k, n]) => b(n, !!S.wear[k], () => { S.wear = { ...S.wear, [k]: !S.wear[k] }; }));
-  const mask = b('샴 얼굴 무늬', S.mask, () => { S.mask = !S.mask; });
-  if (!S.id) return $('bar').replaceChildren(...wears, line(), look('앞', 0.35), look('옆', 1.45), look('뒤', 2.75), line(), b('지금 고양이와 비교', S.cmp, () => { S.cmp = !S.cmp; }), mask);
-  $('bar').replaceChildren(b('털 6종 보기', false, () => { S.id = null; S.p = null; S.cmp = false; S.far = false; S.yaw = 0.35; }), line(), ...CAT_IDS.map((id) => b(COATS[id].name, S.id === id, () => { S.id = id; })), line(), ...wears, ...(S.id === 'siamese' ? [mask] : []), line(), b('동작 모두 보기', !S.p, () => { S.p = null; }), ...(S.p ? [line(), b('이전 동작', false, () => step(-1)), b('다음 동작', false, () => step(1)), line(), b('지금 고양이와 비교', S.cmp, () => { S.cmp = !S.cmp; }), b('광장에서 보는 거리', S.far, () => { S.far = !S.far; })] : []));
+  if (!S.id) return $('bar').replaceChildren(...wears, line(), look('앞', 0.35), look('옆', 1.45), look('뒤', 2.75), line(), b('지금 고양이와 비교', S.cmp, () => { S.cmp = !S.cmp; }));
+  $('bar').replaceChildren(b('털 6종 보기', false, () => { S.id = null; S.p = null; S.cmp = false; S.far = false; S.yaw = 0.35; }), line(), ...CAT_IDS.map((id) => b(COATS[id].name, S.id === id, () => { S.id = id; })), line(), ...wears, line(), b('동작 모두 보기', !S.p, () => { S.p = null; }), ...(S.p ? [line(), b('이전 동작', false, () => step(-1)), b('다음 동작', false, () => step(1)), line(), b('지금 고양이와 비교', S.cmp, () => { S.cmp = !S.cmp; }), b('광장에서 보는 거리', S.far, () => { S.far = !S.far; })] : []));
 }
 let drag = null, moved = false;
 const stage = $('stage');

@@ -137,7 +137,7 @@ export function patches(C) { // 맨 끝 칸: 1 = 그 자리에만(양쪽에 같�
   const P = [], tip = [0, TAIL0[1], TAIL0[2] - TAIL_N * TAIL_L - 0.02, 0.1, 0.1, 0.07, 0, C.mark];
   if (C.points) { // 샴: 얼굴·귀·발·꼬리 끝이 진함
     P.push([0.078, 0.02, 0.14, 0.09, 0.075, 0.1, 0, C.mark], [0.085, 0.015, -0.095, 0.09, 0.07, 0.1, 0, C.mark], [0, TAIL0[1], TAIL0[2] - TAIL_N * TAIL_L, 0.1, 0.1, 0.17, 0, C.mark]);
-    if (C.mask) P.push(H(0, -0.03, 0.25, 0.175, 0.115, 0.12, 0, C.mask)); // 얼굴 무늬 (시안에서 고르는 중, 지금 고양이는 눈에 안 보임)
+    if (C.mask) P.push(H(0, -0.03, 0.25, 0.175, 0.115, 0.12, 0, C.mask)); // 얼굴 무늬 (✅ 사용자 확정)
     P.push(H(0.215, 0.28, -0.02, 0.1, 0.1, 0.12, 0, C.mark), EAR_IN); return P;
   }
   const chest = C.light;
@@ -394,8 +394,8 @@ function step(t, come) {
 // t = 시각(살랑임), u = 그 동작을 시작한 뒤 흐른 시간(한 바퀴 안)
 export const poseOf = (name, t, u = t) => DO[name](t, u % LEN[name]);
 
-export function makeNewCat(id = 'cheese', more) { // more = 털 표를 조금 바꿔 보기 (시안용)
-  const C = { ...(COATS[id] || COATS.cheese), ...more }, g = new THREE.Group(), root = new THREE.Group(); g.add(root);
+export function makeNewCat(id = 'cheese') {
+  const C = COATS[id] || COATS.cheese, g = new THREE.Group(), root = new THREE.Group(); g.add(root);
   const bones = REST.map(() => new THREE.Bone()), [hip, chest, head] = bones, paws = bones.slice(3, 7), tail = bones.slice(7, 12), ears = bones.slice(12, 14), neck = bones[14];
   const inv = REST.map((v) => new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z));
   root.add(hip, chest, head, neck, ...paws);

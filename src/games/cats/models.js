@@ -11,14 +11,14 @@ import { BEAT } from '../fishing/beat.js';
 
 const { toon, basic, finish, sph, mesh, noOl, makeBlush } = KIT;
 
-// base 몸 · light 배·입가 · mark 무늬 · ring 눈 테(털이 까만 고양이는 눈이 묻히지 않게) · paws 발 색 · eat 먹는 몸짓
+// base 몸 · light 배·입가 · mark 무늬 · ring 눈 테(털이 까만 고양이는 눈이 묻히지 않게) · paws 발 색 · eat 먹는 몸짓 · mask 샴 얼굴 무늬(새 고양이만)
 export const COATS = {
   cheese: { meow: 0.95, name: '치즈', base: 0xffb65c, light: 0xfff3dc, mark: 0xf08a2c, stripes: true, eat: 'dance', note: '먹보 · 먹을 때 춤' },
   mackerel: { meow: 1.0, name: '고등어', base: 0xb2aea6, light: 0xf6f3ee, mark: 0x5a554f, stripes: true, backStripes: true, eat: 'gulp', note: '고등어 무늬 · 허겁지겁' },
   calico: { meow: 1.05, name: '삼색이', base: 0xfffaf2, light: 0xfffaf2, mark: 0xf3a24f, mark2: 0x3a3433, spots: true, eat: 'slow', note: '얌전 · 천천히 냠냠' },
   tuxedo: { meow: 0.9, name: '턱시도', base: 0x34323a, light: 0xffffff, mark: 0x34323a, ring: 0xbfe58a, paws: 0xffffff, eat: 'bow', note: '신사 · 먹기 전에 꾸벅' },
   black: { meow: 1.1, name: '까망이', base: 0x2e2c34, light: 0x45424c, mark: 0x2e2c34, ring: 0xffd23f, eat: 'peek', note: '수줍음 · 주위를 살피고 냠' },
-  siamese: { meow: 1.15, name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
+  siamese: { meow: 1.15, name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, mask: 0xb08a6c, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
 };
 export const CAT_IDS = Object.keys(COATS);
 // 고양이 옷 색 (3c): 🔔 방울 목걸이 줄 · 🎀 리본 — 털 색에 잘 보이는 색으로 고양이마다
