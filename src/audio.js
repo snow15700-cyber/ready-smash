@@ -1584,6 +1584,12 @@ export function playCarHorn(vol = 1) { // 빵빵
   const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);
   for (const dt of [0, 0.2]) for (const [f, a] of [[392, 0.07], [494, 0.06]]) synthNote(out, t + dt, f, { type: 'square', amp: a, hold: 0.11, rel: 0.09, lp: 1700 });
 }
+export function playWhistle(vol = 1) { // 🦺 호루라기 '삑' (짧고 부드럽게: 구슬 떨림 + 바람 소리 조금)
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(), trill = ctx.createOscillator(), dep = ctx.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.055 * vol, t + 0.02); out.gain.setValueAtTime(0.055 * vol, t + 0.2); out.gain.exponentialRampToValueAtTime(0.0001, t + 0.34); out.connect(master);
+  trill.frequency.value = 34; dep.gain.value = 110; trill.connect(dep); trill.start(t); trill.stop(t + 0.36);
+  for (const [f, a] of [[2350, 1], [2790, 0.45]]) { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = a; o.frequency.setValueAtTime(f * 0.94, t); o.frequency.linearRampToValueAtTime(f, t + 0.04); dep.connect(o.frequency); o.connect(g).connect(out); o.start(t); o.stop(t + 0.36); }
+}
 export function playCarBump(k = 1) { // 연석·눈 둔덕에 툭
   if (!ctx) return;
   const t = at(), out = chain(t, null, 0.3); out.gain.value = 0.5 * Math.min(1, k); mode(out, t, 78, 0.34, 0.07, 0.6); mode(out, t, 190, 0.08, 0.03);

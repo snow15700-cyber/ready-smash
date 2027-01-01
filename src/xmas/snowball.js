@@ -1046,7 +1046,7 @@ function setStage(next) {
 export const snowFight = {
   enter: (stage) => setStage(stage),
   leave(stage) { if (S === stage) setStage(PLAZA_S); }, // 다른 무대로 이미 바뀌었으면 그대로
-  frame, onMsg, onHits, knock, setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
+  frame, onMsg, onHits, knock, puff: (x, y, z, n) => spawnPuff(x, y, z, n), setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
   get mode() { return mode; }, get charging() { return !!charge; }, throwAt, balls, holds,
 };
 
