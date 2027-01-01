@@ -2492,6 +2492,11 @@ async function sqlCheck() {
     k('start', 's1'); back(); const again = k('win', 's1', 1); must(again.got.coins === 0 && again.gold === true, '191: 다시 깨도 코인을 주거나 별이 안 올라요');
     const L = psql(DB, `select id || ' ' || tier || ' ' || pay || ' ' || need from public.pingpong__stealth_orders();`).trim().split('\n').sort().join(), W = Object.entries(R.ORDERS).map(([i, o]) => [i, o.tier, o.pay, needOf(o)].join(' ')).sort().join(); must(L === W, '191: 주문표가 rules.js와 달라요 ' + L);
     for (let i = 0; i < 12; i++) { const o = k('me').orders; must(o.length === 3 && o.every((x, j) => R.ORDERS[x].tier === j + 1), '191: 주문판이 이상해요 ' + o); const key = o[i % 3], O = R.ORDERS[key], run = k('start', key).run, n = needOf(O) ? Math.min(5, needOf(O) + (i % 4)) : 0, star = 1 + (i % 3); back(); const r = k('win', key, n, star), want = R.payOf(O, run.slice(0, n).map((x) => R.FISH[x].big || 0), star); must(r.got.coins === want && !r.orders.includes(key) && r.jobs === i + 1, `191: 자유 배송 코인이 이상해요 ${key} ${r.got.coins} ${want}`); }
+    { // 196 다음 물고기는 낚아야만 바뀜: 다시 시작·작전 바꾸기로는 그대로, 낚은 자리만 새로, 너무 빨리 낚았다는 말은 안 믿음
+      const go = (key, n = 0) => k('start', key, n).run.join(), tail = (r, n) => r.split(',').slice(n).join(), pend = () => psql(DB, `select pend from public.pingpong_stealth where player_id = '${id}';`).trim(), a = go('s1'); for (const x of ['s1', 's4', 's6', 's2', 's9', 's1']) { const r = go(x); must(x === 's2' ? r === '' : x === 's9' ? r === 'st_sunja' : r === a, '196: 다시 시작하면 물고기가 바뀌어요 ' + x); }
+      must(go('s1', 5) === a, '196: 낚을 틈이 없었는데 새로 뽑아요'); let now = a, moved = 0; for (let i = 0; i < 12; i++) { back(); const r = go('s1', 2); must(tail(r, 2) === tail(now, 2), '196: 안 낚은 자리가 바뀌어요'); if (r !== now) moved++; now = r; } must(moved > 0, '196: 낚아도 안 바뀌어요');
+      back(); must(k('win', 's1', 3).status === 'ok' && tail(go('s4'), 3) === tail(now, 3), '196: 가져간 뒤 안 낚은 자리가 바뀌어요'); const b4 = pend(); go('s9'); back(); must(k('win', 's9', 1).status === 'ok' && pend() === b4, '196: 순자를 데려오면 다른 물고기가 바뀌어요');
+    }
     must(k('win', 's1', 0).status !== 'ok' && json(`public.pingpong_set_title(${t}, 'stealth10')`).status === 'ok', '191: 시작 안 하고 끝내거나 칭호를 못 달아요');
     psql(DB, `delete from public.pingpong_players where id = '${id}';`);
   }
@@ -3281,7 +3286,7 @@ async function browserChecks() {
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
       await b.evaluate(() => window.__smash.plaza.kim());
-      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win .kc-acts button')].find((e) => e.textContent === '랠리 연습'); x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
+      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win [data-d="rally"]')][0]; x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
       await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, JOIN, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
       await waitFor(a, (id) => window.__smash.plaza.kimN === 1 && !window.__smash.plaza.view.figs.has(id) && window.__smash.plaza.view.kimN === 1, bId, 15000, "상대 화면: 도전자는 안 보이고 '🔥 1명 도전 중'");
       await b.evaluate(() => document.querySelector('#exit').click());

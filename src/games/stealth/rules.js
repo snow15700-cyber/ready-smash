@@ -15,8 +15,8 @@ export const GREED = {
   walk: [0.5, 0.5, 0.5, 0.4, 0.4, 0.3], run: [1, 1, 0.9, 0.8, 0.8, 0.7], box: [0.3, 0.3, 0.3, 0.3, 0.2, 0.2], eye: [1, 1, 1.1, 1.2, 1.35, 1.5], // 무거워 느려지고, 비린내에 경비가 예민해짐
   bigSec: 1.4, // 큰 놈은 감는 시간이 이만큼 배로
 };
-// 🎡 등급 룰렛: 이만큼 감으면 멈추며 등급이 드러남(0~1) · 도는 바퀴 수 · 칸 무늬를 몇 번 되풀이하나
-export const WHEEL = { stop: 0.5, spins: 4, turns: 3 };
+// 🎡 등급 룰렛: 이만큼 감으면 멈추며 등급이 드러남(0~1) · 도는 바퀴 수 · edge = 칸 가장자리에서 몇 도 안에 멈추나(가운데엔 안 걸림) · over = 그중 겨우 넘어온 쪽의 몫 · 칸 무늬를 몇 번 되풀이하나
+export const WHEEL = { stop: 0.5, spins: 4, edge: [2.5, 6], over: 0.7, turns: 3 };
 export const worthOf = (fish) => fish.length && Math.round(fish.reduce((a, b) => a + GREED.worth[b], 0) * GREED.combo[fish.length]);
 // 🐟 신선도 0~100: 차에 치이면 · 쫓기며 움직이면 1초에 · 정한 시간이 지나면 1초에 · 별 3개·2개 기준
 export const FRESH = { car: 40, chase: 2, decay: 0.8, star3: 80, star2: 50 };
@@ -113,6 +113,8 @@ export const FISH = { // 🐟 여기서만 나오는 10종 (모양·도감은 6-
 };
 const SMALL = Object.keys(FISH).filter((k) => !FISH[k].big), BIG = Object.keys(FISH).filter((k) => FISH[k].big === 1), one = (L) => L[(Math.random() * L.length) | 0];
 export const rollRun = (sunja) => (sunja ? ['st_sunja'] : GREED.big.map((p) => one(Math.random() < p ? BIG : SMALL))); // 손님·서버 없을 때
+/* 다음에 물 다섯 마리: 낚아 올린 n자리만 새로 뽑음 (서버 196과 같게, 리세마라 방지) */
+export const nextRun = (old, n) => { const r = rollRun(); return r.map((k, i) => (i < n || old?.length !== 5 ? k : old[i])); };
 // 주문: tier 1 쉬움 · 2 보통 · 3 어려움 · pay 코인(낚는 주문은 + 물고기 값) · ep = 어느 편의 경비·시간을 쓰나(0부터), 나머지는 덮어씀
 const order = (ep, tier, pay, name, note, o = {}) => ({ ...EPISODES[ep], name, note, tier, pay, free: true, ...o });
 export const ORDERS = {

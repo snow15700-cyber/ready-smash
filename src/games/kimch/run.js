@@ -41,7 +41,7 @@ addEventListener('pointerdown', next, true);
 const scene = (f) => f().catch((e) => { if (e !== 'stop') console.warn('[kimch]', e); });
 
 // ───── 메뉴 ─────
-export function openMenu(h, sel = null, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
+export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
   if (h) host = h;
   menuOn = true;
   let win = null;
@@ -54,7 +54,7 @@ export function openMenu(h, sel = null, auto = false) { // auto = 바로 수업 
     say(''); near = true; host.go(fn, bakery()); near = false; kimOff(); menuOn = gate = false;
   };
   const rally = async () => { if (cur) { close(); leave(); host.rally(true); return; } closeWin(); win = null; if (await kimTake()) { host.rally(false); kimOff(); menuOn = false; } };
-  const draw = () => { win = menuWin({ sel, side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
+  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
   if (!cur) kimMenu(close);
   if (auto) launch(() => startLesson(1)); else draw();
   const s0 = prog().stage, l0 = prog().lessons;
@@ -111,7 +111,7 @@ function startStage(n, easy = false) {
   scene(async () => {
     await settled(id);
     if (!dark) {
-      room.shot(SHOT.kim); say(st.line, { big: `${n}단계 ${st.rank}`, small: easy ? '이번엔 조금 살살 할게요' : `약점: ${st.weak}` });
+      room.shot(SHOT.kim); say(st.line, { big: `${n}단계 ${st.rank}`, small: easy ? '이번엔 조금 살살 할게요' : `잘 통하는 기술: ${st.weak}` });
       await beat(3.4, id); go(); return;
     }
     const again = p.seen[n]; p.seen[n] = 1; save();
@@ -177,7 +177,7 @@ async function finish(st) {
       acts: [...(more ? [{ t: n === SHOWN + 1 ? '뒷문으로 들어가기' : `${n}단계 ${STAGES[n - 1].rank}`, main: true, fn: () => startStage(n) }] : [{ t: '광장으로', main: true, fn: exit }]), menu, ...(more ? [out] : [])], esc: exit });
   } else {
     const soft = !st.dark && c.lose >= SOFT_AFTER;
-    resultWin({ title: '아쉬워요', say: st.lose || '', tip: st.dark ? '' : `약점: ${st.weak}`, dark: !!st.dark,
+    resultWin({ title: '아쉬워요', say: st.lose || '', tip: st.dark ? '' : `잘 통하는 기술: ${st.weak}`, dark: !!st.dark,
       acts: [{ t: '다시 도전', main: true, fn: () => startStage(st.n, c.easy) }, ...(soft && !c.easy ? [{ t: '살살 해 주세요', fn: () => startStage(st.n, true) }] : []), menu, out], esc: exit });
   }
 }

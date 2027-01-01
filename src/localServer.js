@@ -1850,17 +1850,17 @@ function localServerCore(fn, a) {
       let c = 0, title = null, item = null, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
       if (act !== 'me') {
         if (!ep && !o) bad = 'bad'; else if (ep ? ep > K.stars.length + 1 : K.stars.length < 10 || !K.orders.includes(key)) bad = 'locked';
-        else if (act === 'start') Object.assign(K, { cur: key, at: now, run: need ? SR.rollRun(ep === 9) : [] });
+        else if (act === 'start') { K.pend = SR.nextRun(K.pend, K.run.length === 5 && K.at ? Math.min(Math.max(n || 0, 0), 5, Math.floor((now - K.at) / 5000)) : 0); Object.assign(K, { cur: key, at: now, run: ep === 9 ? SR.rollRun(true) : need ? [...K.pend] : [] }); } // 196
         else if (!(star >= 1 && star <= 3) || !(n >= need && n <= K.run.length)) bad = 'bad'; else if (K.cur !== key || !K.at) bad = 'not_started'; else if (now < K.at + (8 + 5 * n) * 1000) bad = 'fast';
         else {
           const got = K.run.slice(0, n); for (const k of got) K.fish[k] = (K.fish[k] || 0) + 1;
           if (ep && ep === K.stars.length + 1) { c = SR.STORY_COINS[ep - 1]; K.stars.push(star); if (ep === 5 || ep === 10) (p.ach ||= {})[title = 'stealth' + ep] ||= new Date(now).toISOString(); if (ep === 10) { item = 'head_stealth_box'; p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); K.orders = SR.dealOrders(); } }
           else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); }
-          K.cur = null; K.run = []; K.at = 0;
+          if (K.run.length === 5) K.pend = SR.nextRun(K.pend, n); K.cur = null; K.run = []; K.at = 0;
         }
       }
       if (c) p.coins = (p.coins || 0) + c;
-      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, got: { coins: c, title, item }, player: pj(p) };
+      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, keep: true, got: { coins: c, title, item }, player: pj(p) };
     }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];

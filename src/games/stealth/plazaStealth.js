@@ -30,7 +30,7 @@ import { hideFar, showFar } from './farHide.js';
 import { STEALTH } from './flag.js';
 import { warmUp } from './warm.js';
 import { makeModel } from '../fishing/models.js';
-import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
+import { begin, fishKinds, freeOpen, landed, open, prog, saw, sawAt, sync, won } from './progress.js';
 import { makeWheel } from './wheel.js';
 import { ACH } from '../../achievements.js';
 import { floorAt, waterAt } from '../../field/floor.js';
@@ -56,7 +56,7 @@ const save = (k, v2) => { try { localStorage.setItem(k, JSON.stringify(v2)); } c
 const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`, pick1 = (i) => { free1 = ORDERS[i] ? i : null; if (!free1) ep = i; }, head = () => (free1 ? `자유 배송 · ${E().name}` : `작전 ${ep + 1} · ${E().name}`), rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), stopNow = () => E().stops?.[S?.leg || 0] || E(), most = () => (E().sunja ? 1 : GREED.max), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.fish.length > 0);
 
 /* 🎡 다음 물고기의 등급이 드러났나 (룰렛이 멈춘 뒤). 그 전에는 그림자·값·감는 빠르기로도 안 새게 bigNow()만 씀 */
-const known = () => S.fish.length < S.shown, bigNow = () => (S && (E().sunja || known()) ? S.big : 0), place1 = () => (E().job === 'both' ? E().place : '횟집');
+const known = () => S.fish.length < S.shown || (!E().sunja && S.peek.includes(S.fish.length)), bigNow = () => (S && (E().sunja || known()) ? S.big : 0), place1 = () => (E().job === 'both' ? E().place : '횟집');
 /* 든 물고기가 바뀌면 짐과 상자 꼬리를 새로 */
 function load() { const L = S.bag.slice(0, S.fish.length); grip(false); S.cargo.userData.fill?.(L); S.tails.fill(E().job === 'give' ? [] : L); }
 
@@ -105,7 +105,7 @@ function start(i = free1 || ep, n = 0) {
   initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), root = V().root;
   const f0 = fig(), c = f0?.c; if (!c) { dayBreak(); dropKit(); return; } keepFig(f0); if (kit && (kit.key !== String(i) || kit.gold !== prog().gold)) dropKit(); const k0 = kit || build(), { box, up, gold, goal, pond, tails, shade, noise, men, cats, cargo } = k0; kit = null; kitShow(k0, true);
   let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
-  S = { c, f: f0, mv: makeMover(c), up, gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, pond, tails, shown: 0, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
+  S = { c, f: f0, mv: makeMover(c), up, gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, pond, tails, shown: 0, peek: [], noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
   box.add(tails.group); if (L.job !== 'give') wheel.load();
   root.add(goal.group, pond.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); if (L.stair && !S.spare && !S.men.some((m) => m.late)) S.spare = recruit(L.stair); warmMen(); ticket(); goIn();
 }
@@ -135,9 +135,9 @@ function leave() {
   s.leave = makeAway({ box: s.box, root, veil: veilTo, slit: slitTo, sky: (sec) => night(false, sec), done: done(), off: () => wear(false, true), move: () => { hide(); s.cine = null; lightTo(0); moving = true; plazaApi.jump(STAND); moving = false; if (S !== s) return; V().cam.yaw = START_YAW; s.noBox = 0; wear(true, true); } });
 }
 /* 서버에 시작을 알리고, 차례로 걸릴 물고기를 받음 (못 받으면 이 브라우저에서 정한 것) */
-function ticket() { const s = S; if (!s) return; const t = s.ticket = begin(job()).then((run) => { if (run?.length && !s.fish.length && s.ticket === t) s.bag = run; }); }
+function ticket() { const s = S; if (!s) return; const t = s.ticket = begin(job(), !!E().sunja).then((run) => { if (run?.length && !s.fish.length && s.ticket === t) { s.bag = run; s.peek = sawAt(); } }); s.peek = sawAt(); }
 function again() { if (S.cine) { S.cine = null; snap = true; lightTo(0); } ui.classList.remove('ending'); // 처음 자리에서 (다시 하기도). 저장한 곳(S.save: 9편 순자를 잡은 순간 · 10편 짐더미)이 있으면 거기서
-  if (S.over === 'win') S.save = null; if (S.over === 'win' || (S.over && E().job !== 'give' && !S.save)) { S.bag = rollRun(E().sunja); ticket(); } S.shown = 0; runNo++; const back = S.save, root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); S.laid = false; S.cargo.removeFromParent(); S.cargo.rotation.set(0, 0, 0); S.up.removeFromParent(); Object.assign(S, { throwT: -9, catchT: -9, endT: -9, tip: null }); moving = true; plazaApi.jump(back?.at || START); moving = false; if (!S) return;
+  if (S.over === 'win') S.save = null; if (S.over === 'win' || (S.over && E().job !== 'give' && !S.save)) { S.bag = rollRun(E().sunja); ticket(); } S.shown = 0; S.peek = sawAt(); runNo++; const back = S.save, root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); S.laid = false; S.cargo.removeFromParent(); S.cargo.rotation.set(0, 0, 0); S.up.removeFromParent(); Object.assign(S, { throwT: -9, catchT: -9, endT: -9, tip: null }); moving = true; plazaApi.jump(back?.at || START); moving = false; if (!S) return;
   Object.assign(S, { paused: false, over: '', step: 0, time: 0, seen: 0, leg: 0, target: E().job === 'give' ? (E().stops?.[0] || E()).to : SPOTS[E().spots[(Math.random() * E().spots.length) | 0]], at: null, stillT: 9, left: E().cover || 0, noBox: 0, mark: null, prey: null, wasabi: E().wasabi || 0, fresh: 100, reel: 0, safeT: 0, hornT: 0, hits: 0, here: false, atSpot: false, fish: [], big: E().sunja ? 2 : 0 }); S.spot = E().job !== 'give' ? S.target : null; if (S.spot) S.spotYaw = waterYaw(S.spot); S.goal.at(S.target); S.goal.group.visible = true; if (S.goal.group.parent !== root) root.add(S.goal.group); if (S.spot) S.pond.at(S.spot); if (S.pond.group.parent !== root) root.add(S.pond.group); S.pond.group.visible = false;
   const f = fig(); if (f) f.yaw = START_YAW; V().setLock(null); V().setLock({ dist: 3.5, pitch: 0.24, minPitch: 0.02, maxPitch: 0.62, side: 0.42, eyeY: EYE.up, lookY: LOOKY.up, obs: camBlocks() }); V().cam.yaw = START_YAW;
   if (back) { Object.assign(S, { leg: back.leg, step: back.step, fish: [...back.fish], fresh: Math.max(60, back.fresh), time: back.time, hits: 0, target: back.target }); S.goal.at(S.target); } load();
@@ -177,7 +177,7 @@ function reelFrame(nowS, dt, me) {
   if (S.spot) S.shade.tick(nowS, dt, S.atSpot && !S.over, bigNow(), S.spot, S.spotYaw, hold && at); focus(at && hold, dt); spin(at && !S.down);
   if (!at || (S.step && !hold && !S.reel)) { t.show(false); if (!S.atSpot && S.reel) S.reel = Math.max(0, S.reel - dt * REEL.slip); return; }
   grip(false); t.show(true, me); const pull = hold; S.reel = Math.max(0, Math.min(1, S.reel + (pull ? dt / (REEL.sec * (bigNow() && S.reel >= WHEEL.stop ? (GREED.bigSec - WHEEL.stop) / (1 - WHEEL.stop) : 1)) : -dt * REEL.slip))); S.c.group.rotation.y = t.yaw; t.tick(nowS, S.reel, pull ? 1 : 0, me); // 몸은 물을 보고, 고개(화면)만 돎
-  if (!known() && S.reel >= WHEEL.stop) { S.shown = S.fish.length + 1; sfx('grade', S.big > 0); draw(true); }
+  if (!known() && S.reel >= WHEEL.stop) { S.shown = S.fish.length + 1; if (!E().sunja) { saw(S.fish.length); S.peek = sawAt(); } sfx('grade', S.big > 0); draw(true); }
   if (S.reel >= 1) caught1(t, me);
 }
 /* 🎡 룰렛: 물가에 상자를 벗고 서 있는 동안 (wheel.js) */
@@ -209,7 +209,7 @@ function leapFrame(dt) {
 }
 
 function caught1(t, me) { // 한 마리 낚음 → 떠날지, 한 마리 더 낚을지
-  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const got = S.big, n = S.fish.length, r = GREED.splash[n]; S.big = n < most() ? FISH[S.bag[n]]?.big || 0 : 0; const k = S.bag[n - 1]; if (!E().sunja) S.tip = [`${prog().fish[k] ? '이번에 낚은 것' : '처음 만난 물고기'}: ${FISH[k].name}${prog().fish[k] ? '' : `. ${place1()}까지 가져가면 도감에 남아요`}`, S.time + (prog().fish[k] ? 3 : 4.5)]; load(); leap(k, me);
+  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); if (!E().sunja) { landed(S.fish.length); S.peek = sawAt(); } const got = S.big, n = S.fish.length, r = GREED.splash[n]; S.big = n < most() ? FISH[S.bag[n]]?.big || 0 : 0; const k = S.bag[n - 1]; if (!E().sunja) S.tip = [`${prog().fish[k] ? '이번에 낚은 것' : '처음 만난 물고기'}: ${FISH[k].name}${prog().fish[k] ? '' : `. ${place1()}까지 가져가면 도감에 남아요`}`, S.time + (prog().fish[k] ? 3 : 4.5)]; load(); leap(k, me);
   if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'catch', got > 0); call(E().sunja ? 'sunja' : n > (E().need || 1) ? 'greed' : S.step ? E().job === 'both' ? 'go' : 'caught' : '', E().sunja ? 2.5 : 1.2); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요! 계단에도 경비가 있어요', S.time + 5]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } if (S.step && guardStairs() && !E().sunja) S.tip = ['횟집 앞 계단에 경비가 섰대요. 멀리 동쪽 계단은 비어 있어요', S.time + 5]; help(6); draw(true);
 }
 
@@ -381,7 +381,7 @@ function draw(force) {
   const give = E().job === 'give', more = S.atSpot && S.step === 1, fish = !give && !S.step || more, can = !!S.mark || (S.here || more || S.atSpot) && !S.on && !S.down; if (more) { gd.firstChild.textContent = `지금 돌아가면 ${worthOf(S.fish)}`; gd.lastChild.textContent = known() ? `한 마리 더면 ${worthOf([...S.fish, S.big])}` : `한 마리 더면 ${worthOf([...S.fish, 0])}~${worthOf([...S.fish, 1])}`; } $('.st-haul').textContent = S.fish.length ? E().sunja ? '순자' : `물고기 ${S.fish.length}마리` : ''; ui.classList.toggle('can', can); $('.st-act').textContent = S.mark ? `상자 씌우기 (${S.left}번 남음)` : more ? '꾹 눌러 한 마리 더' : fish ? '꾹 눌러 감기' : '내려놓기';
   $('.st-toss').textContent = E().wasabi ? `와사비 던지기 (${S.wasabi}개 남음)` : `물고기 던지기 (${S.fish.length}마리 있음)`;
   const place = stopNow().place, mid = stopNow().mid;
-  $('.st-top span').textContent = S.mark ? '등 뒤예요. E로 상자를 씌우세요' : !give && S.step === 0 && S.fish.length && S.here && !S.on && !hold ? `${E().need - S.fish.length}마리 더 낚으세요` : S.step && E().job === 'both' && !S.here && !more ? `${E().place} 문 앞까지 배달하세요` : more && !S.on ? (hold ? '감는 중, 놓으면 풀려요' : bigNow() ? '커다란 그림자가 다가와요' : '물고기가 또 있어요') : S.here ? (S.on ? '상자를 벗으세요' : fish ? (hold ? '감는 중, 놓으면 풀려요' : 'E나 마우스 왼쪽을 꾹 누르세요') : 'E를 눌러 내려놓으세요') : give ? mid ? `${place}까지 숨어 가세요` : `${place}${E().host ? '까지' : ' 문 앞까지'} 배달하세요` : fish ? E().sunja ? '순자가 있는 물가로 숨어 가세요' : '빛나는 물가까지 숨어 가세요' : '횟집으로 돌아가세요'; $('.st-wear').textContent = S.noBox > 0 ? `상자 없음 ${Math.ceil(S.noBox)}초` : S.on ? '상자 벗기' : '상자 쓰기'; $('.st-pov').textContent = cam.fp ? '등 뒤에서 보기' : '눈으로 보기';
+  ui.classList.toggle('seen', known()); $('.st-top span').textContent = S.atSpot && known() && !S.on && !hold && !S.mark && !E().sunja ? '아까 본 물고기예요. 낚아야 다음으로 바뀌어요' : S.mark ? '등 뒤예요. E로 상자를 씌우세요' : !give && S.step === 0 && S.fish.length && S.here && !S.on && !hold ? `${E().need - S.fish.length}마리 더 낚으세요` : S.step && E().job === 'both' && !S.here && !more ? `${E().place} 문 앞까지 배달하세요` : more && !S.on ? (hold ? '감는 중, 놓으면 풀려요' : bigNow() ? '커다란 그림자가 다가와요' : '물고기가 또 있어요') : S.here ? (S.on ? '상자를 벗으세요' : fish ? (hold ? '감는 중, 놓으면 풀려요' : 'E나 마우스 왼쪽을 꾹 누르세요') : 'E를 눌러 내려놓으세요') : give ? mid ? `${place}까지 숨어 가세요` : `${place}${E().host ? '까지' : ' 문 앞까지'} 배달하세요` : fish ? E().sunja ? '순자가 있는 물가로 숨어 가세요' : '빛나는 물가까지 숨어 가세요' : '횟집으로 돌아가세요'; $('.st-wear').textContent = S.noBox > 0 ? `상자 없음 ${Math.ceil(S.noBox)}초` : S.on ? '상자 벗기' : '상자 쓰기'; $('.st-pov').textContent = cam.fp ? '등 뒤에서 보기' : '눈으로 보기';
   $('.st-note').textContent = puff ? '경비가 숨을 고르고 있어요. 지금 벽 옆에 숨으세요!' : S.tip?.[1] > S.time ? S.tip[0] : S.down ? '차에 치였어요' : S.noBox > 0 ? '경비가 상자를 벗기 전에 멀리 가세요' : S.cats.some((q) => q.brain.c.st === 'follow') && !S.moving && S.on ? '가만히 있으면 고양이가 싫증을 내요' : S.run ? '뛰는 소리가 멀리까지 들려요' : !S.on ? '상자를 쓰고 벽이나 나무 옆에 가만히 있으면 짐인 줄 알아요.' : S.moving ? '움직이는 상자는 의심받아요' : S.odd ? '트인 곳이라 눈에 띄어요' : E().lift ? '벽 옆이지만 코앞에서 오래 보면 들춰요' : '벽 옆이라 자연스러워요';
 }
 
