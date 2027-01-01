@@ -23,6 +23,7 @@ import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME,
 import { beside, camBlocks } from './sight.js';
 import { loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
 import { shareBox } from './boxes.js';
+import { litFig, night } from './night.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
@@ -56,7 +57,7 @@ function unpick() { if (!picking) return; picking = chatting = false; hush(); if
 /* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
 function recruit(post) {
   const root = V().root, L = E();
-  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
+  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; litFig(m.man.group); m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
   m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
 }
 /* 🪜 물고기를 다 낚으면 횟집 앞 계단 위에 한 명 더 (E().stair). 다시 하면 없앰 */
@@ -68,9 +69,9 @@ function start(i = free1 || ep) {
   const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
   const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
   const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
-  let host = null; if (L.host) { const man = makeGuardFig(), [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
+  let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
   S = { c, f: f0, mv: makeMover(c), up: makeBox(gold), gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
-  root.add(goal.group, noise.mesh, shade.group); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket();
+  root.add(goal.group, noise.mesh, shade.group); night(true); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket();
 }
 /* 서버에 시작을 알리고, 차례로 걸릴 물고기를 받음 (못 받으면 이 브라우저에서 정한 것) */
 function ticket() { const s = S; if (s) s.ticket = begin(job()).then((run) => { if (run?.length && !s.fish.length) s.bag = run; }); }
@@ -84,7 +85,7 @@ function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.sa
 }
 function stop() { // 광장으로 (벌 없음)
   if (!S) return; shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
-  V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
+  night(false); V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
 function grip(on) {

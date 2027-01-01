@@ -1,5 +1,5 @@
 // 🏠 이웃의 가구 — 낚시 영감·고양이 집사 (docs/dev/npc.md 12장). 규칙은 neighborFurn.js와 같음: 원점 = 바닥 칸 가운데 · 앞 = +z · 누르면 g.userData.tap()
-//  지금은 그 단골의 집(resident.js)과 시안(home-mock.html ?v=K-8·K-9)만 씀 — 가구점에는 사용자가 고른 뒤에
+//  가구점·내 집(neighborFurn.js NPC_FURNITURE) · 그 단골의 집(resident.js) · 시안(home-mock.html ?v=K-8·K-9)
 import * as THREE from 'three';
 import { rbox, toon } from '../home/homeBuild.js';
 import { C, cyl, ball, lathe } from '../home/furnKit.js';

@@ -57,7 +57,7 @@ const P = {
 // 2단계(11/29): 마무리 값(밝은 곳 색·그늘 색·노출·빛 번짐)은 시간대마다 손으로 적지 않고, 위 하늘 값에서 매 프레임 계산한다(postFromSky).
 // 새 값: pp 마무리 그리기·구석 그늘 세기(0이면 예전 모습) · vg 가장자리 어둡게 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
 //   이상한 시간대만 손으로 덮어쓰기: exk 노출 배 · blk 번짐 배 · hlw 밝은 곳 물들이기 세기 · shw 그늘 물들이기 세기 (기본 1)
-const LOOK_DEF = { pp: 1, vg: 0.22, fw: 0, fn: 1, sr: 1, exk: 1, blk: 1, hlw: 1, shw: 1 };
+const LOOK_DEF = { pp: 1, vg: 0.22, fw: 0, fn: 1, sr: 1, exk: 1, blk: 1, hlw: 1, shw: 1, ops: 0 };
 for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
 // 떠다니는 입자(plazaDust.js, plaza.md 9장): du 낮 먼지 양 · bu 밤 가로등 빛 점 양 (0~1)
 //   사용자 확정 11/29: 은은하게, 한낮은 아주 옅게, 밤은 가로등 둘레에만
@@ -122,9 +122,13 @@ export function phaseAt(m) {
   if (m < set + 20) return 'sunset';
   return 'evening';
 }
+// 📦 쉿, 낚시 금지의 밤 (하는 사람 화면만, games/stealth/night.js): 어두운 달빛 + 창문·간판·줄전구도 어둡게. 가로등 절반 끄기는 island/ops.js
+//   달빛을 줄여야 어두워짐(노출 exk만 낮추면 '눈 편하게'가 어두운 곳을 되살림)
+P.ops = { ...P.night, top: '#03071a', hor: '#0b142e', hi: 0.21, si: 0.18, exk: 0.6, glow: 0.9, vg: 0.34, ops: 1 };
 // 🎉 잠깐 다른 시간대로 (겨울 잔치 npc/party.js: 해 질 녘 + 맑음, null = 원래대로). 섞지 않고 바로 바뀜 → 까만 화면일 때 부르기
-let held = null, jump = false;
-export function skyHold(phase) { if (held === phase) return; held = phase; jump = true; }
+let held = null, jump = false, recheck = false;
+// soft = 바로 안 바뀌고 몇 초에 걸쳐 스르르
+export function skyHold(phase, soft = false) { if (held === phase) return; held = phase; if (soft) recheck = true; else jump = true; }
 // 시간대 모습 (섞인 값). ?sky= 이면 그 시간대 그대로
 function lookAt(m) {
   const forced = held || Q.get('sky');
@@ -346,8 +350,8 @@ export function createPlazaSky(world) {
       // 날씨: 15분마다 받기
       if (!Q.get('wx') && Date.now() - weather.at > 15 * 60e3) fetchWeather();
       // 시간대 목표: 1초마다 다시 계산
-      if (now - lookT > 1 || !target || jump) {
-        lookT = now; if (jump) { jump = false; cur.look = null; }
+      if (now - lookT > 1 || !target || jump || recheck) {
+        lookT = now; recheck = false; if (jump) { jump = false; cur.look = null; }
         const m = kstMinutes();
         target = lookAt(m);
         state.phase = Q.get('sky') && P[Q.get('sky')] && Q.get('sky') !== 'dawn' ? Q.get('sky') : phaseAt(m);
@@ -418,7 +422,8 @@ export function createPlazaSky(world) {
       // 불빛: 가로등·창문·전구 (밤·흐린 날 켜짐)
       const glowK = Math.min(1, L.glow + (state.wx === 'rain' ? 0.35 : state.wx === 'cloudy' || state.wx === 'snow' ? 0.15 : 0));
       // 불빛 재질: 광장 20장 건물은 userData.glow = [낮, 밤] (창문·간판·가로등 모델), 예전 것은 glowBase
-      for (const m of plaza.glow) m.emissiveIntensity = m.userData.glow ? m.userData.glow[0] + (m.userData.glow[1] - m.userData.glow[0]) * glowK : m.userData.glowBase + glowK * 1.1;
+      const dim = 1 - 0.75 * (L.ops || 0); // 📦 잠입 놀이의 밤엔 창문·간판·줄전구가 어두움
+      for (const m of plaza.glow) m.emissiveIntensity = m.userData.glow ? m.userData.glow[0] * dim + (m.userData.glow[1] - m.userData.glow[0]) * glowK * dim : m.userData.glowBase + glowK * 1.1 * dim;
       for (const f of plaza.nightFx || []) f(glowK); // 가로등 바닥 빛 웅덩이·빛 번짐
       for (const h of plaza.halos) { h.visible = glowK > 0.3; h.material.opacity = Math.min(0.9, (glowK - 0.3) * 1.6); }
       // 눈이 쌓이면 잔디가 하얗게
