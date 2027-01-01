@@ -8,7 +8,7 @@ export const REACH = 1.7; // 이만큼 가까이 가면 도착
 export const REEL = { sec: 6, slip: 0.22, cast: 3.2 };
 // 🎣 한 마리 더 (사용자 1/2: 오래 낚을수록 더 많이, 더 위험하게). 물가를 떠나기 전까지 max마리. 배열 = 지금 든 마릿수에 따라
 export const GREED = {
-  max: 5, worth: [12, 30], big: [0, 0.25, 0.4, 0.55, 0.75], // 마리 값(작은 것·큰 것) · 다음 그림자가 큰 놈일 확률
+  max: 5, worth: [12, 30, 80], big: [0, 0.25, 0.4, 0.55, 0.75], // 마리 값(작은 것·큰 것·순자) · 다음 그림자가 큰 놈일 확률
   combo: [0, 1, 1.25, 1.6, 2.1, 3], // 모두 무사히 가져가면 합계에 곱함
   splash: [0, 0, 9, 12, 15, 20], // n번째를 낚아 올릴 때 첨벙 소리가 들리는 거리(m)
   // 빠르기 = 광장 걷기 5m/s의 몇 배 (0.1 단위): 살금살금 2.5 · Shift 뛰기 5 · 상자 1.5. 물고기가 늘면 느려짐
@@ -66,7 +66,10 @@ export const POSTS = { // 맡은 길
 export const COVER = { sec: 20, reach: 1.6, backT: 2.8 };
 // 🐈 고양이: 짐 냄새를 맡는 거리 m · 빠르기 m/s · 따라붙는 거리 · 첫 울음·다음 울음까지(초) · 울음이 경비에게 들리는 거리 · 가만히 있는 상자에 싫증 나는 시간 · 딴청 피우는 시간 · 놓치는 거리
 export const CAT = { smell: 9, speed: 3.3, near: 1.3, first: 2.5, again: 5.5, loud: 12, bored: 4, rest: 16, lose: 15 };
-// 📖 편 (지금 1~7편). need = 이만큼 낚아야 돌아감 · lift = 벽 옆 상자도 코앞에서 이만큼(초) 보면 들춤 · cover = 상자 씌우기 횟수 · cats = 고양이 자리 · job both = 낚아서 바로 to로 · job: steal = 낚아서 횟집으로 · give = 회를 가게 문 앞까지 · eye = '?'가 차는 빠르기 배수 · grace = 이 시간(초)이 지나면 신선도가 저절로 떨어짐(0 = 안 떨어짐) · rush = 차 빠르기 배수
+// 🏠 경비 초소 (10편). ⚠️ 자리는 사용자가 고르기 전이라 10편을 하는 동안 내 화면에만 나옴(막지 않음) → 고르면 광장에 늘 세우기. to = 회를 내려놓는 곳
+export const POST_SPOTS = { north: { at: [24, -21.4], yaw: 0.3, to: [23.4, -23.2] }, east: { at: [37.5, 3.2], yaw: -2.9, to: [37.9, 5] }, south: { at: [19, 13.6], yaw: 3.1, to: [19, 15.5] } };
+export const POST = POST_SPOTS.north;
+// 📖 편 (모두 10편). stops = 차례로 갈 곳들(mid = 지나가기만 하면 저장, 잡히면 거기서 다시) · siren = 처음부터 끝까지 경계 태세 · sunja = 순자: 잡는 순간 모두 추격, 잡히면 그 순간부터 다시 · need = 이만큼 낚아야 돌아감 · lift = 벽 옆 상자도 코앞에서 이만큼(초) 보면 들춤 · cover = 상자 씌우기 횟수 · cats = 고양이 자리 · job both = 낚아서 바로 to로 · job: steal = 낚아서 횟집으로 · give = 회를 가게 문 앞까지 · eye = '?'가 차는 빠르기 배수 · grace = 이 시간(초)이 지나면 신선도가 저절로 떨어짐(0 = 안 떨어짐) · rush = 차 빠르기 배수
 export const EPISODES = [
   { name: '빈 상자', note: '물고기 한 마리를 횟집으로', job: 'steal', spots: [0, 1, 2, 3], posts: ['water'], eye: 1.3, walk: 1.1, range: 12, beat: 1, grace: 0, rush: 1 },
   { name: '첫 손님', note: '회 한 접시를 빵집으로', job: 'give', place: '빵집', to: [18.7, -23], posts: ['gate', 'shore', 'north'], eye: 1.1, walk: 1, range: 11, grace: 0, rush: 1 },
@@ -75,11 +78,14 @@ export const EPISODES = [
   { name: '냄새', note: '회를 명예의 전당으로', job: 'give', place: '명예의 전당', to: [6.2, -22.4], posts: ['gate', 'north'], eye: 1.5, walk: 1.2, range: 12.5, grace: 150, rush: 1, lift: 7, cover: 1, cats: [[-9, 1]] },
   { name: '두 개의 그림자', note: '물고기를 구해 역사관으로', job: 'both', place: '역사관', to: [29.2, -20.3], spots: [0, 1], posts: ['water', 'museum'], eye: 1.8, walk: 1.3, range: 13.5, beat: 1, grace: 150, rush: 1.3, lift: 6, cover: 2 },
   { name: '먼 길', note: '가까운 위험한 길, 먼 안전한 길', job: 'give', place: '뽑기방', to: [-8, -6.4], posts: ['gate', 'shore'], eye: 1.3, walk: 1.1, range: 12, grace: 180, rush: 1.5, lift: 7, cover: 2, cats: [[-21, 4]] },
+  { name: '비상 경계', note: '두 집에 연달아 배달', job: 'give', stops: [{ place: '옷장', to: [-4.3, -16.1] }, { place: '빵집', to: [18.7, -23] }], posts: ['gate', 'north', 'water'], eye: 1.2, walk: 1, range: 11.5, grace: 120, rush: 1.3, lift: 7, cover: 3, siren: true },
+  { name: '순자', note: '호수에서 순자를 데려오기', job: 'steal', sunja: true, spots: [4], posts: ['gate', 'water'], eye: 1.1, walk: 1, range: 11, beat: 1, grace: 120, rush: 1.3, lift: 7, cover: 2 },
+  { name: '마지막 한 접시', note: '경비 초소로 화해의 회를', job: 'give', stops: [{ place: '명예의 전당 옆 짐더미', to: [0.4, -23.6], mid: true }, { place: '경비 초소', to: POST.to }], posts: ['gate', 'north', 'museum'], eye: 1.8, walk: 1.2, range: 13, grace: 90, rush: 1.5, lift: 6, cover: 3, cats: [[-9, 1]], host: true },
 ];
 // 📦 짐더미 7곳 [x, z, 모양(0 나무통 · 1 궤짝), 방향] (사용자 1/2 고름: 1번 탁구대 옆은 뺌). 광장에 늘 서 있음 (piles.js)
 // ⚠️ [-7, 20] 둘레는 비워 두기: 길 찾기(island/nav.js)가 거기서부터 갈 수 있는 땅을 셈 · 찻길 가운데에서 3.5m 밖
 export const COVERS = [[5, 18.5, 0, 0.3], [-4, 22.5, 1, -0.5], [-12, 7.5, 0, 1.2], [-8.5, -11.2, 1, 0.1], [2, -24, 0, -0.4], [-19, 10, 1, 0.7], [-29.5, 9, 0, 0]];
 export const SAY = { // 임시 대사
   ask: ['거기 누구야?', '방금 뭐였지?'], box: ['웬 상자야?', '이런 데 상자가 있었나?'], none: ['기분 탓인가', '잘못 봤나 보네'], fine: ['그냥 짐이네', '누가 두고 갔나'], lift: ['여기 있었구나!', '상자에 발이 달렸네!'],
-  chase: ['거기 서!', '낚시 금지라니까!'], lost: ['어디로 갔지?', '분명히 이쪽이었는데'], give: ['놓쳤네', '다음엔 안 봐준다'], grab: ['잡았다!'], hear: ['무슨 일이야?', '저쪽이다!'], step: ['누가 뛰어?', '발소리가 났는데'], crash: ['무슨 소리야?', '찻길 쪽인데?'], splash: ['물소리가 났는데?', '누가 물장난이야?'], cover: ['앞이 안 보여!', '누가 불 껐어?'], free: ['누구 짓이야!', '이 상자, 낯이 익은데?'], friend: ['거기서 뭐 하는 거야!'], cat: ['웬 고양이지?', '고양이가 왜 울어?'], meow: ['야옹', '미야아옹', '냐앙'],
+  chase: ['거기 서!', '낚시 금지라니까!'], lost: ['어디로 갔지?', '분명히 이쪽이었는데'], give: ['놓쳤네', '다음엔 안 봐준다'], grab: ['잡았다!'], hear: ['무슨 일이야?', '저쪽이다!'], step: ['누가 뛰어?', '발소리가 났는데'], crash: ['무슨 소리야?', '찻길 쪽인데?'], splash: ['물소리가 났는데?', '누가 물장난이야?'], cover: ['앞이 안 보여!', '누가 불 껐어?'], free: ['누구 짓이야!', '이 상자, 낯이 익은데?'], friend: ['거기서 뭐 하는 거야!'], cat: ['웬 고양이지?', '고양이가 왜 울어?'], sunja: ['순자야!!', '우리 순자를!', '순자를 놔줘!'], meow: ['야옹', '미야아옹', '냐앙'],
 };

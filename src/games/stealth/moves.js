@@ -24,6 +24,7 @@ export function makeMover(c, torch = null) {
 const TORCH = [0.27, 0.6, -0.2];
 export function guardPose(g, now, ph, end) {
   const s = sin(ph), go = g.speed > 0;
+  if (end === 'eat') return { fwd: 0.5 + max(0, sin(now * 3)) * 0.14, squash: 0.95, gaze: 0.2, l: [-0.12, 0.95 + max(0, sin(now * 3)) * 0.1, -0.3], r: [...TORCH], tp: -0.6 }; // 회 한 점
   if (end === 'lift') return { fwd: -0.22, squash: 1.05 + sin(now * 9) * 0.025, l: [-0.36, 1.42, -0.12], r: [0.36, 1.42, -0.12], tp: 1.2 };
   if (end === 'grab') return { fwd: 0.62, squash: 0.94, gaze: 1, l: [-0.17, 0.86, -0.56], r: [0.2, 0.82, -0.52], tp: 0.2 };
   if (g.st === 'covered') { const k = now * 11; return { fwd: sin(k * 0.37) * 0.42, side: cos(k * 0.29) * 0.34, twist: sin(k * 0.23) * 0.6, squash: 0.94 + abs(sin(k * 0.5)) * 0.08, gaze: 0, up: abs(sin(k * 0.5)) * 0.06, l: [-0.4 + sin(k) * 0.12, 0.95 + cos(k * 0.8) * 0.26, -0.15 + sin(k * 0.7) * 0.2], r: [0.4 + cos(k * 0.9) * 0.12, 0.9 + sin(k) * 0.26, -0.15 + cos(k * 0.6) * 0.2], tp: sin(k * 0.6) * 0.9, ty: cos(k * 0.5) * 0.9 }; } // 허우적
