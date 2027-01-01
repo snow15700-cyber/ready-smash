@@ -877,7 +877,7 @@ export function plazaFrame(now) {
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
-  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look); }
+  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look, addonCam()); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();

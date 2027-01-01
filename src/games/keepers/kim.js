@@ -15,19 +15,22 @@ export function makeKim(char) {
   const B = makeBench(char, { rest: REST });
   const { props } = B, M4 = new THREE.Object3D();
   // 안 움직이는 것 한 덩어리: 나무 도마 · 밀가루 통 · 반죽 그릇 · 내려놓은 프라이팬
-  B.prop([
+  const PAN = [[cyl(0.115, 0.1, 0.026, 28), '#33363d', [0.28, 0, 0]], [cyl(0.1, 0.1, 0.004, 28), '#4a4e57', [0.28, 0.014, 0]], [box(0.2, 0.016, 0.03), '#2a2c32', [0.08, 0.012, 0]]], GRIP = [-0.68, TOP + 0.014, -1.12]; // 손잡이 쥐는 곳이 원점
+  const still = [
     [box(0.62, 0.03, 0.46), '#c9935a', [C[0], TOP + 0.015, C[2]]], [box(0.62, 0.031, 0.03), '#a8743f', [0, TOP + 0.015, C[2] - 0.215]], [box(0.62, 0.031, 0.03), '#a8743f', [0, TOP + 0.015, C[2] + 0.215]],
     [cyl(0.24, 0.24, 0.002, 28), '#f0e3cd', [0.01, BD + 0.001, C[2]], [0, 0, 0], [1, 1, 0.82]], // 도마에 묻은 밀가루
     [cyl(0.085, 0.075, 0.12), '#d8343c', add3(TIN, 0, 0.06, 0)], [cyl(0.088, 0.088, 0.018), '#f6efe2', add3(TIN, 0, 0.118, 0)], [cyl(0.074, 0.074, 0.01), '#ffffff', add3(TIN, 0, 0.125, 0)],
     [cyl(0.15, 0.085, 0.11, 28), '#8fb7d6', add3(BOWL, 0, 0.055, 0)], [cyl(0.155, 0.155, 0.014, 28), '#f3f7fa', add3(BOWL, 0, 0.112, 0)], [cyl(0.137, 0.137, 0.008, 28), '#6f97b8', add3(BOWL, 0, 0.117, 0)],
-    [cyl(0.115, 0.1, 0.026, 28), '#33363d', [-0.4, TOP + 0.014, -1.12]], [cyl(0.1, 0.1, 0.004, 28), '#4a4e57', [-0.4, TOP + 0.028, -1.12]], [box(0.2, 0.016, 0.03), '#2a2c32', [-0.6, TOP + 0.026, -1.12]],
-  ]);
+  ], withPan = () => PAN.map(([g, c, p]) => [g.clone(), c, add3(GRIP, ...p)]);
+  const bench = B.prop([...still.map(([g, ...o]) => [g.clone(), ...o]), ...withPan()]); // 평소엔 프라이팬까지 한 덩어리(그리기 1번)
+  let bare = null, pan = null, duelKey = ''; // 🎬 프라이팬을 집는 동안만: 프라이팬 없는 덩어리 + 따로 움직이는 프라이팬
+  const loose = (on) => { if (on && !pan) { bare = B.prop(still); pan = B.prop(PAN, B.root); } if (pan) { bare.visible = pan.visible = on; } bench.visible = !on; };
   const dough = B.prop([[ball(1, 28, 18), '#f4e1ba'], [ball(0.34, 12, 8), '#fbf0d6', [0.3, 0.72, 0.3], [0, 0, 0], [1.3, 0.62, 1]]]);
   const pin = B.prop([[cyl(0.032, 0.032, 0.34, 18), '#dca866', [0, 0, 0], [0, 0, PI / 2]], [cyl(0.014, 0.018, 0.09, 12), '#a8743f', [0.21, 0, 0], [0, 0, PI / 2]], [cyl(0.018, 0.014, 0.09, 12), '#a8743f', [-0.21, 0, 0], [0, 0, PI / 2]]]);
   const tray = B.prop([[box(0.34, 0.01, 0.44), '#8d949e', [0, 0.005, 0]], ...[[0.34, 0.012, 0, 0.215], [0.34, 0.012, 0, -0.215]].map(([w, d, x, z]) => [box(w, 0.026, d), '#a9b0ba', [x, 0.013, z]]), ...[-0.165, 0.165].map((x) => [box(0.012, 0.026, 0.44), '#a9b0ba', [x, 0.013, 0]])]);
   const bun = []; for (let i = -3; i <= 3; i++) { const a = i * 0.36; bun.push([ball(0.05 - abs(i) * 0.0085, 14, 10), i % 2 ? '#e9c88e' : '#f3d8a4', [sin(a) * 0.1, 0.034, cos(a) * 0.1 - 0.09], [0, 0, 0], [1, 0.9, 1.1]]); } // 초승달 크루아상
   const buns = B.many(bun, 4), puff = makePuff(30, { color: '#fffaf0', size: 0.11 }); props.add(puff.m);
-  const glance = makeGlance(); let show = 1, talk = 0, last = '', busy = 0, lag = 0, sec0 = null, calm = true;
+  const glance = makeGlance(); let show = 1, talk = 0, faced = false, last = '', busy = 0, lag = 0, sec0 = null, calm = true;
 
   const S = {};
   const F = [
@@ -103,22 +106,38 @@ export function makeKim(char) {
     buns.instanceMatrix.needsUpdate = true; buns.visible = S.made > 0 || !!S.bit;
     if (S.puff && !S.lite) puff.at(...S.puff); else puff.m.visible = false;
   }
+  /* 🎬 챌린지 시작·끝 (games/kimch/cutPlaza.js): 반죽을 톡톡 정리 → 왼손으로 프라이팬을 집음 → 휙 던져 오른손으로 받음. u = 0~1, 끝(put)은 거꾸로 */
+  const CATCH = 0.86, hand = [0.34, 0.84, -0.12], v3 = new THREE.Vector3();
+  function grabPan(P, u, snd) {
+    const w = seg(u, 0, 0.1), pat = abs(sin(seg(u, 0.1, 0.34) * PI * 2)) * 0.05, d = add3(C, 0, 0.11 + pat, 0.05), lift = [-0.2, 1.02, -0.62];
+    P.L = mix3(P.L, track(u, [[0.1, add3(d, -0.08, 0, 0)], [0.32, add3(d, -0.08, 0, 0)], [0.48, GRIP], [0.52, GRIP], [0.7, lift], [0.76, add3(lift, 0.06, 0.14, 0)], [1, [-0.26, 0.8, -0.2]]]), w);
+    P.R = mix3(P.R, track(u, [[0.1, add3(d, 0.08, 0, 0)], [0.34, add3(d, 0.08, 0, 0)], [0.6, [0.3, 0.9, -0.35]], [0.74, add3(hand, 0, 0.16, -0.08)], [CATCH, hand], [1, hand]]), w);
+    P.fwd = 0.26 * bump(u, 0.04, 0.4) + 0.42 * bump(u, 0.34, 0.66) - 0.1 * bump(u, 0.66, 0.9); P.twist = 0.3 * bump(u, 0.34, 0.66) - 0.25 * bump(u, 0.7, 1); P.squash = 1 - 0.05 * bump(u, 0.1, 0.36); P.pitch = -0.1;
+    const f = clamp((u - 0.72) / (CATCH - 0.72)), at = u < 0.52 ? GRIP : u < 0.72 ? track(u, [[0.52, GRIP], [0.7, lift], [0.72, add3(lift, 0.03, 0.07, 0)]]) : mix3(add3(lift, 0.03, 0.07, 0), hand, f);
+    pan.position.set(at[0], at[1] + sin(f * PI) * 0.2, at[2] - sin(f * PI) * 0.12); pan.rotation.set(0, seg(u, 0.54, 0.7) * 0.5, f * PI * 2 + seg(u, 0.54, 0.7) * 0.35);
+    const k = u < 0.14 ? '' : u < 0.48 ? 'knead' : u < 0.72 ? 'clank' : 'toss'; if (k && k !== duelKey) snd?.(k); duelKey = k;
+  }
   return {
     ...B, steps: KIM_STEPS,
-    // sec = 시각(초) · o = { me 내 머리 자리(세계)|null, talk 말 거는 중, match 도전 중, lite 가볍게, snd(종류) }
+    // sec = 시각(초) · o = { me 내 머리 자리(세계)|null, talk 말 거는 중, match 도전 중, lite 가볍게, snd(종류), duel 챌린지 연출 { kind: take 집기 · pan 들고 나를 봄 · put 내려놓기, t0, sec, mood: bow 진 인사 · proud 으쓱 } }
     tick(sec, now, dt, o = {}) {
+      const D = o.duel, q0 = D ? clamp((now - D.t0) / D.sec) : 0, u = o.match || !D ? 0 : D.kind === 'pan' ? 1 : D.kind === 'put' ? 1 - q0 : q0, duel = u > 0; if (duel) o.talk = true; // 집는 동안은 하던 일을 멈춤
       // 말을 걸면 하던 일을 그 자리에서 멈춤(반죽·빵을 들고 있으면 얼른 내려놓고 나서). 끝나면 조금 빠르게 일해서 다시 모두와 같은 시각으로
       const d = sec0 == null ? 0 : sec - sec0; sec0 = sec; if (d < 0 || d > 0.5) lag = 0; else if (o.talk) lag += calm ? d : -d; else lag -= Math.sign(lag) * min(abs(lag), d * 0.25);
       if (lag > CYCLE / 2) lag -= CYCLE; else if (lag < -CYCLE / 2) lag += CYCLE;
       const { t, joke } = clockAt(sec - lag), stop = o.talk && calm; Object.assign(S, { lift: 0, d: null, pin: null, spin: 0, made: 0, bit: null, tray: null, puff: null, joke: o.joke ?? joke, lite: o.lite });
-      const k0 = show; show = clamp(show + (o.match ? -dt : dt) / 0.45); busy = show; // 도전 중: 반죽을 치우고 프라이팬
+      const k0 = show; show = duel ? (u >= CATCH ? 0 : 1 - seg(u, 0.52, CATCH) * 0.999) : clamp(show + (o.match ? -dt : dt) / 0.45); loose(duel && u < CATCH); busy = show; // 도전 중: 반죽을 치우고 프라이팬
       B.props.visible = show > 0.01; B.props.position.y = -(1 - ease(show)) * 0.32; B.props.scale.setScalar(mix(0.85, 1, ease(show)));
-      if (show <= 0) { if (k0 > 0) { B.hold(false); B.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); B.rig.update(); B.rig.neck.rotation.set(0, 0, 0); char.group.position.set(0, 0, 0); } return null; }
+      if (show <= 0) { if (k0 > 0) { B.hold(false); B.rig.set({ fwd: 0, side: 0, twist: 0, squash: 1, gaze: 0 }); B.rig.update(); B.rig.neck.rotation.set(0, 0, 0); char.group.position.set(0, 0, 0); if (duel && D.kind === 'take') o.snd?.('catch'); }
+        if (!D && !faced) return null; faced = !!D;
+        const look = glance(now, dt, B.root, o.me, !!D), a = D && !D.kind.startsWith('t') ? now - D.t0 : 0, m = D?.mood, bow = m === 'bow' ? bump(a, 0.25, 1.5) : 0; // 프라이팬을 든 채 나를 봄
+        B.rig.neck.rotation.order = 'YXZ'; B.rig.neck.rotation.set(look.pitch * look.k - bow * 0.15, look.yaw * look.k, 0); B.rig.set({ fwd: bow * 0.5 - (m === 'proud' ? bump(a, 0.2, 1.3) * 0.16 : 0), side: 0, twist: 0, squash: 1, gaze: 0 }); B.rig.update(); return null; }
       B.hold(true);
       const P = runSteps(steps, t, { z: 0 }, REST), look = glance(now, dt, B.root, o.me, o.talk); draw(P);
       calm = (stop || !S.puff) && !S.bit && (S.lift === 0 || S.lift === 1) && (!S.d || S.d.p[1] < BD + 0.09) && (!S.tray || hypot(S.tray[0] - TRAY[0], S.tray[1] - TRAY[1]) < 0.01);
       talk += ((stop ? 1 : 0) - talk) * (1 - Math.exp(-dt * 8)); // 말 걸기: 손을 모으고 밀가루를 툭툭 털며 나를 봄
       if (talk > 0.01) { const q = abs(sin(now * 5)) * (1 - seg(now - (B.talkAt ??= now), 1.4, 2)), y = 0.9; P.L = mix3(P.L, [-0.07 - q * 0.07, y, -0.34], talk); P.R = mix3(P.R, [0.07 + q * 0.07, y, -0.34], talk); for (const f of ['fwd', 'side', 'twist', 'pitch']) P[f] *= 1 - talk; P.squash = mix(P.squash, 1, talk); } else B.talkAt = null;
+      if (duel) { grabPan(P, u, o.snd); look.k *= 1 - bump(u, 0.02, 0.6); }
       P.up = sin(now * 2.6) * 0.006; B.pose(P, look); char.tickOutfit(now, dt);
       const key = P.snd && !o.talk ? P.step + P.snd.join() : ''; if (key && key !== last && last !== null) o.snd?.(P.snd[0]); last = key; return P;
     },

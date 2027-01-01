@@ -6,6 +6,7 @@
 :is(#kc-win, #kc-guide) button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
 #kc-win { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: #120e2066; }
 #kc-win.res { align-items: flex-end; padding-bottom: 7vh; box-sizing: border-box; background: linear-gradient(#120e2000 35%, #120e20a6); }
+@media (min-width: 901px) and (min-aspect-ratio: 5/4) { #kc-win.side { justify-content: flex-end; padding-right: 5vw; background: linear-gradient(90deg, #120e2000 20%, #120e2080); } } /* 광장: 왼쪽에 김제빵이 보이게 (cutPlaza.js) */
 #kc-win .kc-box { zoom: var(--kc-s, 1); box-sizing: border-box; width: 820px; max-width: calc(100vw / var(--kc-s, 1) - 24px); max-height: calc(100vh / var(--kc-s, 1) - 32px); display: flex; flex-direction: column; padding: 30px 36px 26px; border-radius: 6px; background: var(--qw); box-shadow: 0 20px 60px #0008; }
 #kc-win.res .kc-box { width: 640px; }
 #kc-win.res.dark .kc-box { background: #150a10f5; }

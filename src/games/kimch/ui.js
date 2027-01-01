@@ -27,7 +27,7 @@ function openWin(html, acts, onEsc, cls = '') {
 }
 
 // ── 고르는 창: 챌린지(수업 4 + 단계) · 랠리 연습 ──
-export function menuWin({ onStage, onLesson, onRally, onClose, sel = null }) {
+export function menuWin({ onStage, onLesson, onRally, onClose, sel = null, side = false }) { // side = 광장: 창을 오른쪽에 (왼쪽에 김제빵이 보이게)
   const p = prog(), n = shownStages(), next = Math.min(p.stage + 1, n), all = p.stage >= n;
   const first = !p.lessons && !p.stage;
   let cur = sel || (first ? 'L1' : next);
@@ -37,14 +37,13 @@ export function menuWin({ onStage, onLesson, onRally, onClose, sel = null }) {
     <div class="kc-cols"><section><h3>수업</h3>${LESSONS.map((l, i) => row('L' + (i + 1), i + 1, l.name, '', p.lessons & (1 << i) ? '들음' : `+${LESSON_COINS}`)).join('')}
       <p class="kc-note">점수 없이 천천히 배워요. 안 듣고 바로 겨뤄도 돼요.</p></section>
     <section><h3>5점 내기</h3>${STAGES.slice(0, n).map((s) => row(s.n, s.n, s.rank, s.n <= p.stage + 1 ? (RED(s.n) ? '' : `약점: ${s.weak}`) : '', s.n <= p.stage ? '통과' : s.n === p.stage + 1 ? `+${s.coins}` : '', s.n > p.stage + 1)).join('')}</section></div>`,
-  [{ t: '', main: true, fn: () => (typeof cur === 'number' ? onStage(cur) : onLesson(+cur.slice(1))) }, { t: '랠리 연습', fn: onRally }, { t: '닫기', text: true, fn: onClose }], onClose, 'menu');
+  [{ t: '', main: true, fn: () => (typeof cur === 'number' ? onStage(cur) : onLesson(+cur.slice(1))) }, { t: '랠리 연습', fn: onRally }, { t: '닫기', text: true, fn: onClose }], onClose, `menu${side ? ' side' : ''}`);
   const go = w.querySelector('.kc-main');
   const paint = () => { w.querySelectorAll('.kc-row').forEach((b) => b.classList.toggle('on', b.dataset.id === String(cur))); go.textContent = typeof cur === 'number' ? `${cur}단계 ${cur <= p.stage ? '다시 ' : ''}도전` : `수업 ${cur.slice(1)} 듣기`; };
   w.querySelectorAll('.kc-row').forEach((b) => b.addEventListener('click', () => { playUI('click'); const id = b.dataset.id, was = cur; cur = id[0] === 'L' ? id : +id; paint(); if (was === cur && !IS_MOBILE) go.focus(); }));
   if (all && !sel) cur = n;
   paint();
   w.querySelector('.kc-row.on')?.scrollIntoView({ block: 'nearest' });
-  return { busy: (t) => { go.disabled = true; go.textContent = t; } };
 }
 
 export const coinLine = (r) => (!r ? '' : r.guest ? '<p class="kc-note">로그인하면 처음 통과할 때 코인을 받아요</p>' : r.fail ? '<p class="kc-note">서버에 저장하지 못했어요. 코인은 다시 이기면 받을 수 있어요</p>' : r.coins ? `<p class="kc-coin">코인 <b>+${r.coins}</b></p>` : '');
@@ -54,7 +53,7 @@ export function resultWin(o) { return openWin(`<h2>${o.title}</h2>${o.say ? `<p 
 let subT = 0;
 export function say(text, { sec = 0, big = '', small = '', red = false } = {}) {
   const e = el('kc-sub'); clearTimeout(subT);
-  if (!text && !big) { e.hidden = true; return; }
+  if (!text && !big && !small) { e.hidden = true; return; }
   e.className = red ? 'red' : ''; e.innerHTML = `${big ? `<b>${esc(big)}</b>` : ''}${text ? `<p>${esc(text)}</p>` : ''}${small ? `<small>${esc(small)}</small>` : ''}`;
   e.hidden = false; void e.offsetWidth; e.classList.add('in');
   if (sec) subT = setTimeout(() => { e.hidden = true; }, sec * 1000);

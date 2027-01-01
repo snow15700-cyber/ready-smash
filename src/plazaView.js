@@ -797,6 +797,8 @@ export function createPlazaView(world, handlers) {
     get kimN() { return kim.n; },
     // 김제빵에게 말 거는 중 (games/npc/plazaNpc.js) — 손을 멈추고 나를 봄
     setKimTalk(on) { kim.talk = on; },
+    setKimDuel(d) { kim.duel = d; }, // 🎬 챌린지 시작·끝 (games/kimch/cutPlaza.js): null · { kind: look|take|pan|put, … }
+    showKim(on) { kim.at.visible = on; },
     get kimWork() { return kim.work; },
     setShopStay(on) { shop.stay = on; }, // 🍣 횟집 사장님은 안에만 ('쉿, 낚시 금지' 중, games/stealth)
     get shopWork() { return shop.work; },
@@ -867,7 +869,7 @@ export function createPlazaView(world, handlers) {
     setZoomHook(fn) { zoomHook = fn; },
     setZoom(k) { zoomK = Math.max(1, k || 1); },
     setFocus(f, instant = false) {
-      if (!f) { focus.want = null; return; }
+      if (!f) { focus.want = null; if (instant) focus.p = 0; return; }
       focus.rate = f.rate || 5; // 목표가 바뀔 때 따라가는 빠르기
       focus.dur = f.dur || FOCUS_DUR; // 3인칭으로 돌아갈 때 걸리는 시간(초)
       focus.to.pos.set(...f.pos); focus.to.look.set(...f.look);
@@ -952,9 +954,10 @@ export function createPlazaView(world, handlers) {
       runners.update(now, dt);
       // 김제빵: 평소엔 시각에 맞춰 빵을 만들고, 누가 도전 중이면 프라이팬을 자주 휘두른다 (같이 치는 중).
       const keepLite = IS_MOBILE || lite.step >= 1, kn = kim.work && kim.at.visible ? keeperNear(K.chef[0], 0, K.chef[1], myId) : null;
+      if (kim.duel?.kind === 'put' && now > kim.duel.t0 + kim.duel.sec) kim.duel = null;
       // 말할 때는 카메라 = 나
-      if (kn && !kim.work.tick(nowMs / 1000, now, dt, { me: kim.talk ? keeperMe.copy(camP) : kn.me, talk: kim.talk, match: kim.n > 0, lite: keepLite, snd: kn.snd })) {
-        if (now > kim.swingAt) { kim.c.stSwing = now; kim.c.stBlock = Math.random() < 0.25; kim.swingAt = now + 0.9 + Math.random() * 0.6; }
+      if (kn && !kim.work.tick(nowMs / 1000, now, dt, { me: kim.talk || kim.duel ? keeperMe.copy(camP) : kn.me, talk: kim.talk || kim.duel?.kind === 'look', duel: kim.duel && kim.duel.kind !== 'look' ? kim.duel : null, match: kim.n > 0, lite: keepLite, snd: kn.snd })) {
+        if (now > kim.swingAt && !kim.duel) { kim.c.stSwing = now; kim.c.stBlock = Math.random() < 0.25; kim.swingAt = now + 0.9 + Math.random() * 0.6; }
         kim.c.body.position.y = Math.sin(now * 2.6) * 0.008;
         holdPose(kim.c, now, 0); kim.c.tickOutfit(now, dt);
       }
