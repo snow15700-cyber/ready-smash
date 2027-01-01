@@ -37,6 +37,7 @@ import { createPuckPlay } from '../village/puckPlay.js';
 import { createTrain } from '../village/trainPlay.js';
 import { createParty } from '../village/clubParty.js';
 import { createSnowPlay } from '../village/snowPlay.js';
+import { SCOPE, scopeNear, scopePin } from '../stars/villageScope.js';
 import { BOOKS, bookNear, bookPin } from '../village/tipBooks.js';
 import { createVillageNpc } from '../npc/villageNpc.js';
 import { createClues, reading } from '../stealth/clues.js';
@@ -724,7 +725,7 @@ export function createHomeView(canvas, o) {
     const tr = out && sk.on && !sled?.on ? train?.near() : null;
     const clue = out && clues && !car?.on && !sled?.on && !pals?.on && !train?.on && !fight?.on ? clues.near(st.x, st.z) : '';
     const pal = out && !car?.on && !sled?.on ? pals?.near() : null;
-    const n = npc?.near ? 'np:' + npc.near : npc?.talking ? null : clue ? 'cl:' + clue : car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on || pals?.on ? null : pal ? 'rd:' + pal : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : d(...PARK_TABLE) < 2.9 ? 'tt' : bookNear(st.x, st.z) ? 'tp:' + bookNear(st.x, st.z) : nearShop(d) || nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : nearIn(d);
+    const n = npc?.near ? 'np:' + npc.near : npc?.talking ? null : clue ? 'cl:' + clue : car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on || pals?.on ? null : pal ? 'rd:' + pal : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : d(...PARK_TABLE) < 2.9 ? 'tt' : bookNear(st.x, st.z) ? 'tp:' + bookNear(st.x, st.z) : scopeNear(st.x, st.z) ? 'scope' : nearShop(d) || nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : nearIn(d);
     if (n !== near) { near = n; o.onNear?.(n); if (n === 'out' || n === 'in') prepHome(); else if (n === 'sh:real') shopDoor.prep(realAt()); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
@@ -742,6 +743,7 @@ export function createHomeView(canvas, o) {
     if (k === 'car') { const c = car?.standing(); return c ? [c.x, walkY(c.x, c.z) + 1, c.z] : Math.hypot(out.gar[0] - st.x, out.gar[1] - st.z) < 2.6 ? gar() : null; }
     if (k?.startsWith('cl:')) return clues?.pin(k.slice(3)); // 🕵️
     if (k?.startsWith('np:')) return npc?.pin(k.slice(3)); // 🧭
+    if (k === 'scope') return scopePin(); // 🔭
     if (k === 'tt') return [PARK_TABLE[0], walkY(...PARK_TABLE) + 1.15, PARK_TABLE[1]];
     if (k === 'sm:put' || k === 'sm:look') { const p = snow.spot(); return [p[0], walkY(...p) + 1.3, p[1]]; }
     const [t, v] = [k?.slice(0, 3), k?.slice(3)];
@@ -763,6 +765,7 @@ export function createHomeView(canvas, o) {
   // 🛋️🏢 가게 문 앞까지 걸어가서 창 열기 (이미 문 앞이면 바로)
   function toShop(k) { const [x, z] = SHOPS[k].front; if (near === 'sh:' + k && !st.moving) { o.onDoor?.(near); return; } walkTo(x, z); if (st.path.length) doorGo = 'sh:' + k; }
   function toBook(id) { if (near === 'tp:' + id && !st.moving) { o.onDoor?.(near); return; } walkTo(...BOOKS[id].front); if (st.path.length) doorGo = 'tp:' + id; } // 📖 책 앞까지 걸어가서 펼치기
+  function toScope() { if (near === 'scope' && !st.moving) { o.onDoor?.(near); return; } walkTo(...SCOPE.front); if (st.path.length) doorGo = 'scope'; } // 🔭 망원경 뒤로 걸어가서 들여다보기
   function atShop(k) { if (!out) return; const s = SHOPS[k], p = rules.nearest(...s.front); if (!p) return; [st.x, st.z] = p; st.path = []; st.yaw = cam.yaw = s.rot; out.y = walkY(...p); cam.init = false; lookNear(); } // 문 앞에 세우기 (모델 하우스에서 돌아올 때, 막 뒤에서)
   // 🛷 언덕 위 썰매까지 걸어가서 바로 타기
   function toSled(l = 0) { if (!out || !sled || sled.on || inCar()) return; walkTo(...sled.spot(l)); if (st.path.length) doorGo = 'sl:' + l; }
@@ -831,6 +834,7 @@ export function createHomeView(canvas, o) {
       if (shot) { walkTo(h[0], h[1]); return; } // 📸 사진 찍는 중 = 걷기만
       const seat = hitTable(ray.ray, h); if (seat != null) { o.onTable?.(seat); return; } // 🏓 쉼터 탁구대·자리 칸
       if (h[2]?.shop) toShop(h[2].shop); // 🛋️🏢 가게
+      else if (h[2]?.scope) toScope(); // 🔭
       else if (h[2]?.tip) toBook(h[2].tip); // 📖 길잡이 책
       else if (h[2]?.lot === village.world.myLot && isGarage(h[0], h[1])) toGarage(); // 🚗 내 차고 = 광장으로
       else if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor();
@@ -1084,7 +1088,7 @@ export function createHomeView(canvas, o) {
   }
   const indoorFloor = () => (store ? roomFloor(store.cur?.kit?.floorId(st.x, st.z), null, st.x, st.z) : roomFloor(kit.floorId(st.x, st.z), deco.items, st.x, st.z));
   function tickAll(t) {
-    if (held || document.body.classList.contains('photo-cover') || document.body.classList.contains('news-cover')) { last = 0; return; } // 📁 사진 앨범이 덮은 동안도 쉼 · 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
+    if (held || document.body.classList.contains('photo-cover') || document.body.classList.contains('news-cover') || document.body.classList.contains('star-cover')) { last = 0; return; } // 📁 사진 앨범이 덮은 동안도 쉼 · 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
     fit(); inset();
     const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
     sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;

@@ -49,18 +49,18 @@ export function makeSky(scene, start = 'dusk') {
   { const d = new THREE.Vector3(...TIMES.night.at).setY(74).normalize().multiplyScalar(560); moon.position.copy(d); moon.lookAt(0, 0, 0); const a = new THREE.Mesh(new THREE.CircleGeometry(15, 32), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false, transparent: true, depthWrite: false })), b = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ map: dot(), color: 0x9fb6ff, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); a.renderOrder = -1; b.renderOrder = -2; moon.add(b, a); }
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); sun.target.position.set(0, 0, -20); for (const o of [dome, st, au, moon]) o.name = 'vill-sky'; scene.add(dome, st, au, moon, hemi, sun, sun.target);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -135, right: 135, top: 95, bottom: -95, near: 10, far: 420 }); sun.shadow.normalBias = 0.32; sun.shadow.bias = -0.0008; sun.shadow.autoUpdate = false;
-  let village = null, cur = flat(TIMES[start]), from = cur, to = cur, k = 1, next = start, swapped = true, kind = start; const c1 = new THREE.Color();
+  let village = null, wish = null, cur = flat(TIMES[start]), from = cur, to = cur, k = 1, next = start, swapped = true, kind = start; const c1 = new THREE.Color();
   const place = (n) => { sun.position.set(...TIMES[n].at); sun.shadow.needsUpdate = true; };
   function apply() {
     const v = cur, col = g.attributes.color; for (let i = 0; i < hs.length; i++) { let q = 0; while (q < 3 && hs[i] > H[q + 1]) q++; const f = Math.max(0, Math.min(1, (hs[i] - H[q]) / (H[q + 1] - H[q]))); col.setXYZ(i, ...[0, 1, 2].map((j) => v[q * 3 + j] + (v[q * 3 + 3 + j] - v[q * 3 + j]) * f)); } col.needsUpdate = true;
     scene.fog.color.fromArray(v, 15); scene.background.fromArray(v, 15); hemi.color.fromArray(v, 18); hemi.groundColor.fromArray(v, 21); sun.color.fromArray(v, 24);
     const [near, far, hI, sI, pool, halo, star, aur] = v.slice(33); scene.fog.near = near; scene.fog.far = far; hemi.intensity = hI; sun.intensity = sI * (k < 1 ? Math.abs(2 * k - 1) : 1); // 해 자리가 바뀌는 순간엔 빛을 잠깐 줄임 → 그림자가 튀지 않음
-    st.visible = moon.visible = star > 0.01; st.material.opacity = star; moon.children[0].material.opacity = star * 0.75; moon.children[1].material.opacity = star; au.visible = aur > 0.01; au.material.uniforms.k.value = aur;
+    st.visible = moon.visible = star > 0.01; st.material.opacity = star; wish?.set(star * 0.95); moon.children[0].material.opacity = star * 0.75; moon.children[1].material.opacity = star; au.visible = aur > 0.01; au.material.uniforms.k.value = aur;
     if (village) { village.glow.color.fromArray(v, 27); village.smoke.tint(c1.fromArray(v, 30)); village.pool.visible = pool > 0.01; village.pool.material.opacity = pool; village.halo.visible = halo > 0.01; village.halo.material.opacity = halo; village.farNight.value = halo; village.skin?.sky(pool, scene.fog.color, sun.color); }
   }
   place(start); apply();
   return {
-    sun, hemi, get kind() { return kind; }, bind(v) { village = v; sun.shadow.needsUpdate = true; apply(); },
+    sun, hemi, get kind() { return kind; }, setWish(w) { wish = w; scene.add(w.root); apply(); }, /* 🌟 소원 별자리 (stars/skyStars.js) */ bind(v) { village = v; sun.shadow.needsUpdate = true; apply(); },
     setTime(t, now = false) { const n = t || 'day'; if (!TIMES[n]) return; kind = n; from = cur; to = flat(TIMES[n]); next = n; if (now) { k = 1; cur = to; place(n); apply(); } else { k = 0; swapped = false; } },
     tick(dt, t) { au.material.uniforms.t.value = t; if (k >= 1) return; k = Math.min(1, k + dt / 1.6); const e = k * k * (3 - 2 * k); cur = from.map((a, i) => a + (to[i] - a) * e); if (!swapped && k >= 0.5) { swapped = true; place(next); } apply(); },
   };

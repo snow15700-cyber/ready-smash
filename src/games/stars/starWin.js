@@ -6,6 +6,7 @@ import { hud } from '../../ui/hud.js';
 import { listShots } from '../../ui/photoAlbum.js';
 import { esc } from '../../ui/state.js';
 import { shrinkPhoto } from '../../xmas/wishes.js';
+import { setSkyWishes } from './skyStars.js';
 import { createStarMap, STAR_COLOR } from './starMap.js';
 
 const STARS = [['ball', '붉은 별'], ['star', '금빛 별'], ['cane', '하얀 별'], ['gift', '초록 별']], GAP = 30; // 이름은 예전 오너먼트 4가지 그대로(서버 칸) · 30초 = 서버(103)와 같게
@@ -32,7 +33,7 @@ export function openStarWin({ onClose, onWish, lens = false } = {}) {
     if (!r) { if (!list.length) $('.sw-n').textContent = '별을 불러오지 못했어요. 닫고 다시 열어 주세요'; return; }
     list = (r.wishes || []).map((w, i, a) => ({ ...w, no: w.no || a.length - i, nick: w.anonymous ? '익명' : w.nick })); // no가 없는 옛 서버: 최신 순서를 뒤집어 셈
     ended = !!r.ended; my = { today: r.my_today || 0, max: r.my_max || 5, until: r.my_wait ? Date.now() + r.my_wait * 1000 : my.until, hidden: r.my_hidden || 0 };
-    map.setWishes(list); if (first) { map.fit(); first = false; } if (pick) { pick = list.find((w) => w.id === pick.id) || null; drawCard(); } head(); if (mode === 'list') drawList(); if (mode === 'write') status();
+    map.setWishes(list); setSkyWishes(list); if (first) { map.fit(); first = false; } if (pick) { pick = list.find((w) => w.id === pick.id) || null; drawCard(); } head(); if (mode === 'list') drawList(); if (mode === 'write') status();
     if (again) { again = false; load(); }
   }
   function head() { $('.sw-n').textContent = list.length ? `소원 ${list.length.toLocaleString()}개가 떠 있어요` : '아직 별이 없어요. 첫 소원을 띄워 보세요'; $('[data-a=mine]').hidden = !list.some((w) => w.is_mine); $('.sw-hint').hidden = !list.length || !!pick || !!mode; $('[data-a=list]').textContent = mode === 'list' ? '목록 닫기' : '목록으로'; el.classList.toggle('sided', !!mode); }
@@ -81,7 +82,7 @@ export function openStarWin({ onClose, onWish, lens = false } = {}) {
     saving = true; status(); const r = await xmasWishSave(text, draft.orn, draft.anon).catch(() => ({})); saving = false;
     if (r.status === 'ok' && r.wish) {
       const w = { ...r.wish, no: r.wish.no || Math.max(0, ...list.map((q) => q.no)) + 1, nick: r.wish.anonymous ? '익명' : r.wish.nick }, pic = shot; draft.text = ''; shot = null; missions(); onWish?.(w); if (pic) upload(w, pic.blob); if (closed) return;
-      my.today = r.today ?? my.today + 1; my.until = Date.now() + GAP * 1000; list.unshift(w); map.setWishes(list); map.birth(w.id); setMode(''); show(w, true); playUI('legend'); return;
+      my.today = r.today ?? my.today + 1; my.until = Date.now() + GAP * 1000; list.unshift(w); map.setWishes(list); setSkyWishes(list); map.birth(w.id); setMode(''); show(w, true); playUI('legend'); return;
     }
     if (closed) return; if (r.status === 'limit') { my.today = my.max = r.max || my.max; hud.toast(`소원은 하루 ${my.max}개까지 쓸 수 있어요`, 2400); } else if (r.status === 'wait') my.until = Date.now() + (r.wait || GAP) * 1000; else { if (r.status === 'ended') ended = true; hud.toast(SAVE[r.status] || '소원을 띄우지 못했어요. 잠시 뒤 다시 해 주세요', 2600); } status();
   }

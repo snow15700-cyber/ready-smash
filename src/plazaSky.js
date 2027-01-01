@@ -5,6 +5,7 @@
 // 시험용 주소: ?sky=morning|noon|afternoon|sunset|evening|night  ?wx=clear|cloudy|rain|snow  (?clock=HH:MM 도 따름)
 // 보기만 다름 — 경기·판정과 상관없음. 경기장 배경(배경 아이템)에는 적용하지 않는다.
 import * as THREE from 'three';
+import { createSkyStars } from './games/stars/skyStars.js';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
 import { LOOK, look, AO, liteGuard, pxRatio, createPost } from './plazaLook.js';
@@ -312,6 +313,7 @@ export function createPlazaSky(world) {
   const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff4cc', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunSp.renderOrder = -8;
   root.add(sky, st, cl.root, sunSp);
+  const wish = createSkyStars(84); root.add(wish.root); // 🌟 소원 별자리 (stars.md)
   const neon = createNeonSky(root, sunSp, cl.mat); // 🌃 네온 하늘 (그림만 덧입힘, plazaNeon.js — 끄면 null)
   // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
   const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
@@ -419,7 +421,7 @@ export function createPlazaSky(world) {
       neon?.sun(dir, world.camera, 1 - L.glow, cov);
       // 별·구름
       st.material.opacity = L.stars * (1 - cov);
-      st.visible = st.material.opacity > 0.02;
+      st.visible = st.material.opacity > 0.02; wish.set(st.material.opacity * 0.9);
       const bright = Math.min(1, L.hi / 1.4);
       cl.mat.color.copy(c1.set('#ffffff').lerp(c2.set('#6b7380'), W.cloudGray)).multiplyScalar(0.35 + 0.65 * bright);
       if (L.stars < 0.5) cl.mat.color.lerp(c3.set(L.hor), 0.15);

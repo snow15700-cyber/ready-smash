@@ -12,6 +12,7 @@ import { TANK_SAMPLE, cmText } from './furnitureTank.js';
 import { PHOTO_SAMPLE } from './furniturePhoto.js';
 import { gotAch } from '../../ui/titles.js';
 import { withCarry } from '../../carry.js';
+import { openStars } from '../stars/plazaStars.js';
 import { openBook } from '../tips/plazaTips.js';
 import { ACH } from '../../achievements.js';
 import { ITEM, swatch, emoteSlots } from '../../items.js';
@@ -451,7 +452,7 @@ function laidHomes() {
   return layVillage(spot.n, homesAll, c, on);
 }
 const npcOut = () => (villBack.plaza ? '광장으로 나가기' : '마을로 나가기'); // 🏠 단골 집 문
-const NEAR_TXT = { get out() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 돌아가기' : '🚪 문 열고 나가기'; }, in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const NEAR_TXT = { scope: '망원경으로 소원 별 보기', get out() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 돌아가기' : '🚪 문 열고 나가기'; }, in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return villBack?.npc ? npcOut() : mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 const BOOK_TXT = { ice: '얼음 호수 길잡이 보기', sled: '눈썰매 길잡이 보기', snowman: '눈사람 길잡이 보기', shelter: '탁구 쉼터 길잡이 보기' };
 let pinNear = () => {}; // 🌙 안내를 문·물건 옆에 (ui/nearPin.js)
 function setNear(k) {
@@ -504,6 +505,7 @@ function useNear(k = nearK) {
   else if (k?.startsWith('np:')) view?.npc()?.talk(k.slice(3)); // 🧭 숨은 단골 (npc.md)
   else if (k?.startsWith('rs:')) view?.resident()?.play(); // 🏠 단골 집의 놀거리
   else if (k?.startsWith('tp:')) openBook(k.slice(3), outNow); // 📖 길잡이 책 (tips.md)
+  else if (k === 'scope') openStars(outNow, true); // 🔭 소원 별 (stars.md)
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
