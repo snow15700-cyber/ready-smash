@@ -22,7 +22,7 @@ const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', Ar
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // ctx: { pz, view, myId, myFig, sendInfo, canMove(), start(), bubbleClip(from, to), bubbleLeave(), speed() }
-//   speed() = 걷는 빠르기 배수(0.15~1, 몇 단계로 끊어서) — ❄️ 눈덩이 모으는 동안 느려짐 (snowball.md 2-1). 바뀌면 새 구간에 v로 실어 바로 보냄
+//   speed() = 걷는 빠르기 배수(0.15~1, 몇 단계로 끊어서 · 🏃 달리기 1.3) — ❄️ 눈덩이 모으는 동안 느려짐 (snowball.md 2-1). 바뀌면 새 구간에 v로 실어 바로 보냄
 export function initKeys(ctx) {
   const { pz, view } = ctx;
   const down = new Set(); // 'f' 'b' 'l' 'r'
@@ -36,7 +36,10 @@ export function initKeys(ctx) {
     down.add(k);
   });
   addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) down.delete(k); });
-  const clear = () => down.clear();
+  // 🏃 Shift 누르는 동안 달리기 (클릭 걷기도). 빠르기는 plaza.js walkMul이 정함. 글을 쓰는 중의 Shift는 아님
+  let shift = false;
+  for (const ev of ['keydown', 'keyup']) addEventListener(ev, (e) => { shift = e.shiftKey && !typing(e); });
+  const clear = () => { down.clear(); shift = false; };
   addEventListener('blur', clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clear(); stop(Date.now()); } }); // 탭을 가리면 화면이 쉬므로 멈춤을 바로 알림
 
@@ -75,7 +78,7 @@ export function initKeys(ctx) {
     if (!now && fits && gap(to, me) <= rest + 0.3) return; // 거기가 길 끝(벽 앞) → 그대로
     if (now && gap(his, me) < 0.02 && rest < 0.02 && gap(to, me) < 0.05) return; // 벽 앞에 서서 누르기만 함
     k = Math.round(k * 100) / 100;
-    kb.out = { from: [me[0], me[1]], to: [to[0], to[1]], t: nowMs, ...(k < 1 ? { v: Math.max(0.1, k) } : {}) };
+    kb.out = { from: [me[0], me[1]], to: [to[0], to[1]], t: nowMs, ...(k !== 1 ? { v: Math.max(0.1, k) } : {}) };
     kb.outT = nowMs;
     ctx.sendInfo();
   }
@@ -115,10 +118,10 @@ export function initKeys(ctx) {
     if (clip.exit && Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.3 && nowMs - kb.leaveT > 1500) { kb.leaveT = nowMs; ctx.bubbleLeave(); }
     kb.moving = true;
     if (fresh) { kb.trail.length = 0; kb.slidT = -9e9; kb.out = { from: w.from, to: w.to, t: w.t, ...(w.v ? { v: w.v } : {}) }; } // 누르기 전까지 친구들이 알던 구간
-    setW({ from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) });
+    setW({ from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v !== 1 ? { v } : {}) });
     if (gap(from, to) > 0.05 && Math.abs(Math.sin((Math.atan2(from[0] - to[0], from[1] - to[1]) - yaw) / 2)) > 0.1) kb.slidT = nowMs; // 누르는 쪽이 아니라 비스듬히
     share(from, nowMs, fresh || vChanged);
   }
-  return { frame, get moving() { return kb.moving; },
+  return { frame, get shift() { return shift; }, get moving() { return kb.moving; },
     outW: () => (kb.moving && kb.out && pz.myW === kb.w ? kb.out : pz.myW) }; // 친구들에게 보낼 걷기 (plaza.js myState) — 키보드로 걷는 동안은 share가 정한 구간
 }

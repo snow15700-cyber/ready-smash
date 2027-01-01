@@ -2,10 +2,11 @@
 //  E 안내 = 'np:이름'(말 걸기) · 'rs:이름'(그 집 놀거리). 가구 자리 = homes.js
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { playAlarmClock } from '../../audio.js';
+import { playAlarmClock, playUI } from '../../audio.js';
 import { talkBubble } from '../village/kid.js';
 import { createNpc } from './people.js';
 import { nextSay } from './neighbor.js';
+import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
 import * as T from './talk.js';
 
 const { PI, sin, cos, min, max, exp, atan2, hypot } = Math, F = 0.05; // F = 마루 윗면
@@ -31,34 +32,76 @@ const ROOM = {
       [-1.9, F, 2.25, 2.4, 1.3, '#7fc4b4'], [-1.35, F, 2.3, 2.9, 1, '#f39ab0'], [0.9, F, 2.25, -2.9, 1.15, '#8fb7e6'], [1.5, F, 2.2, -2.6, 0.95, '#f2c14e'],
     ],
   },
+  // 🐧 가짜 펭귄: 깔개 옆에서 몸을 흔들고, 미러볼을 켜면 같이 춤. 여벌 펭귄 옷·작은 얼음 하키. props = [만드는 것, x, y, z, 방향, 크기, 부딪히는 반지름]
+  penguin: {
+    stand: [-0.55, F, 0.45], yaw: PI - 0.3, near: [-0.55, 0.45], r: 1.25, pin: [-0.55, 1.05, 0.45], cam: [[0.5, 1.45, -2.0], [-0.6, 0.85, 0.45]], // 문이 뒤쪽(−z) 벽
+    toy: { at: [0.75, -0.1], r: 0.95, pin: [0.65, 1.75, 0.15], text: '미러볼 켜기' }, len: 12, wake: ['이 노래 알죠?', '꽥! 아무도 안 볼 때가 제일 신나요!'],
+    props: [[PENGUIN_FURN.A, 0.65, F, 0.15], [PENGUIN_FURN.B, -1.95, F, 1.15, PI * 0.75, 1, 0.42], [PENGUIN_FURN.C, 1.8, F, -1.55, PI + 0.2, 1, 0.45]],
+  },
+  // ⛄ 눈사람 아이: 난로 없는 방, 작은 눈사람들. 큰 눈사람을 누르면 모두 표정을 바꿈
+  snowkid: {
+    stand: [0.75, F, -0.05], yaw: 0.1, near: [0.75, -0.05], r: 1.2, pin: [0.75, 0.95, -0.05], cam: [[-0.25, 1.35, 2.4], [0.75, 0.75, -0.05]],
+    toy: { at: [-0.95, -0.15], r: 1.15, pin: [-0.95, 1.05, -0.45], text: '눈사람 콕 찌르기' }, len: 3.6, wake: ['봤죠? 방금 움직였죠!', '에취! …나는 아니에요.'],
+    props: [[KID_FURN.A, -0.95, F, -0.45, 0.25, 1.75, 0.34], [KID_FURN.A, -1.55, F, -1.75, 0.5, 1.1, 0.25], [KID_FURN.A, -0.55, F, -2.05, 0.1, 0.9, 0.22], [KID_FURN.A, -2.15, F, -0.75, 1.1, 1, 0.22], [KID_FURN.A, 2.1, F, 0.55, -0.5, 1.15, 0.25], [KID_FURN.A, 1.5, F, 1.95, -2.6, 0.9, 0.22], [KID_FURN.B, 2.05, F, 1.35, -0.5, 1, 0.28], [KID_FURN.C, -0.35, F, 1.95, PI, 1, 0.45]],
+  },
 };
 
-// o = { id, scene, camera, st(내 자리), me(내 모습 그룹), blob, walkTo(x, z), onTalk(on) }
-export function createResident(o) {
-  const R = ROOM[o.id], n = createNpc(o.id), root = n.root, bub = talkBubble(), V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-  root.rotation.order = 'YXZ'; o.scene.add(root, bub.s); bub.s.visible = false; if (n.char.bag) n.char.bag.visible = false; // 집에서는 가방을 내려놓음
+
+/* ── 놀거리: play(시작) · tick(t, dt, 시작하고 지난 초 | -1) · stop · dispose ── */
+// 자명종 여러 개가 같이 울림
+function clockToy(o, R) {
+  const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   const clocks = [[bodyGeo(), false], [faceGeo(), true]].map(([g, vertexColors]) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors }), R.clocks.length); m.castShadow = true; o.scene.add(m); return m; });
   const lay = (t = 0, a = 0) => { R.clocks.forEach(([x, y, z, yaw, s], i) => { const w = a * sin(t * 62 + i * 1.7); M.compose(V.set(x, y + Math.abs(w) * 0.02, z), Q.setFromEuler(E.set(0, yaw + w * 0.12, w * 0.2)), new THREE.Vector3(s, s, s)); for (const m of clocks) m.setMatrixAt(i, M); }); for (const m of clocks) m.instanceMatrix.needsUpdate = true; };
   R.clocks.forEach((c, i) => clocks[0].setColorAt(i, new THREE.Color(c[5]))); lay(); for (const m of clocks) m.computeBoundingSphere();
+  return { play: playAlarmClock, tick: (t, dt, k) => { if (k >= 0) lay(k, k < 2.4 ? 1 : 0); }, stop: () => lay(), dispose() { for (const m of clocks) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); m.material.dispose(); } } };
+}
+// 그 단골의 가구들을 놓고, 첫째 것(눈사람은 모두)을 누름
+function propToy(o, R) {
+  const L = R.props.map(([make, x, y, z, yaw = 0, s = 1], i) => { const g = new THREE.Group(); make(g, i % 5); g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(s); g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; }); o.scene.add(g); return { g, make }; });
+  if (o.id === 'penguin') L[0].g.userData.box = { x0: -2.5 - R.props[0][1], x1: 2.5 - R.props[0][1], z0: -2.25 - R.props[0][3], z1: 2.25 - R.props[0][3], h: 2.3, cam: o.camera };
+  const same = L.filter((q) => q.make === L[0].make); let wait = [];
+  return {
+    play() { playUI(o.id === 'penguin' ? 'rare' : 'click'); wait = same.map((q, i) => ({ q, at: i * 0.13 })); }, // 가까운 것부터 차례로
+    tick(t, dt, k) { wait = wait.filter((w) => (k >= w.at ? (w.q.g.userData.tap(), false) : true)); for (const q of L) q.g.userData.tick(t); },
+    stop() { wait = []; },
+    dispose() { for (const { g } of L) { g.removeFromParent(); g.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const a of [].concat(m.material)) if (!a.userData.common) { a.map?.dispose(); a.dispose(); } }); } },
+  };
+}
+
+// o = { id, scene, camera, st(내 자리), me(내 모습 그룹), blob, walkTo(x, z), onTalk(on) }
+export function createResident(o) {
+  const R = ROOM[o.id], n = createNpc(o.id), root = n.root, bub = talkBubble(), toy = (R.clocks ? clockToy : propToy)(o, R), len = R.len || 5, tall = R.h || n.h + 0.16;
+  root.rotation.order = 'YXZ'; o.scene.add(root, bub.s); bub.s.visible = false; if (n.char.bag) n.char.bag.visible = false; // 집에서는 가방을 내려놓음
   const shot = (() => { const p = new THREE.Vector3(...R.cam[0]), m = new THREE.Matrix4().lookAt(p, new THREE.Vector3(...R.cam[1]), new THREE.Vector3(0, 1, 0)); return { p, q: new THREE.Quaternion().setFromRotationMatrix(m) }; })();
-  let up = 0, k = 0, ring = -1, mineTalk = null, gone = false; // up 0 누움 ~ 1 일어섬 · k = 말하는 카메라 · ring = 자명종이 울린 뒤 지난 시간(초)
-  const head = () => [root.position.x, root.position.y + R.h, root.position.z];
+  const solid = [...(R.stand ? [[R.stand[0], R.stand[2], 0.45]] : []), ...(R.props || []).filter((p) => p[6]).map((p) => [p[1], p[3], p[6] + 0.14])]; // 내가 못 지나가는 둥근 자리
+  let up = 0, k = 0, ring = -1, mineTalk = null, gone = false; // up 0 평소(누움) ~ 1 일어섬·나를 봄 · k = 말하는 카메라 · ring = 놀거리를 시작한 뒤 지난 시간(초)
+  const end = () => { if (ring < 0) return; ring = -1; toy.stop(); bub.s.visible = false; };
+  const head = () => [root.position.x, root.position.y + tall, root.position.z];
   const H = { root: o.scene, camera: () => o.camera, at: head, say: () => nextSay(o.id), onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
   const on = () => !!mineTalk && T.talkNow() === mineTalk, d = ([x, z]) => hypot(o.st.x - x, o.st.z - z);
-  const talk = () => { if (T.busy() || gone) return; if (ring >= 0) { ring = -1; lay(); bub.s.visible = false; } o.st.path = []; T.open(o.id, H); mineTalk = T.talkNow(); };
-  const play = () => { if (ring >= 0 || T.busy()) return; ring = 0; playAlarmClock(); };
+  const talk = () => { if (T.busy() || gone) return; end(); o.st.path = []; T.open(o.id, H); mineTalk = T.talkNow(); };
+  const play = () => { if (ring >= 0 || T.busy()) return; ring = 0; toy.play(); };
+  const turn = (to) => atan2(sin(to - R.yaw), cos(to - R.yaw)), look = R.out || R.stand;
+  // 침대에서 자는 사람: 놀라면 벌떡 일어났다 다시 잠 · 서 있는 사람: 말하면 카메라를 보고, 놀 땐 들썩임
+  function pose(t, dt) {
+    const wake = R.bed ? ring > 0.4 && ring < 4.6 : false, want = on() || wake ? 1 : 0; up += (want - up) * (1 - exp(-dt * (want ? 9 : 4))); const u = up, yaw = R.yaw + turn(atan2(R.cam[0][0] - look[0], R.cam[0][2] - look[2])) * u, fun = ring >= 0 && !R.bed;
+    if (R.bed) { const A = R.at, B = R.out; root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + R.hop * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u); root.rotation.x = ((u - 1) * PI) / 2; }
+    else { const j = fun && o.id === 'snowkid' && ring < 1.6 ? Math.abs(sin(ring * 6)) * 0.12 : 0; root.position.set(R.stand[0], R.stand[1] + j, R.stand[2]); }
+    root.rotation.y = yaw + (fun && o.id === 'penguin' ? sin(ring * 1.5) * 1.1 * min(1, ring, len - ring) : 0);
+    if (n.char.userData) n.char.userData.wing = fun && o.id === 'penguin' ? 0.5 + 0.4 * sin(t * 12) : 0;
+    n.tick(t, dt, (on() && !T.bookNow()) || (R.bed && ring > 0.4 && ring < 2.9)); if (R.bed) { const b = n.char.body.rotation; b.x *= u; b.z *= u; }
+  }
   const api = {
     get talking() { return on(); }, get noWalk() { return on() || !!T.bookNow(); }, get up() { return up; }, get ringing() { return ring >= 0; }, talk, play,
     near() { if (T.busy()) return null; const a = d(R.near), b = d(R.toy.at), L = [a < R.r && { key: 'np:' + o.id, d: a }, b < R.toy.r && ring < 0 && { key: 'rs:' + o.id, d: b }].filter(Boolean).sort((p, q) => p.d - q.d); return L[0] || null; },
     text: () => R.toy.text, pin: (key) => (key.startsWith('np:') ? R.pin : R.toy.pin),
     // 누른 가구가 그 사람 것이면 대신 처리 → true (침대 = 말 걸기)
-    tap(it) { if (it?.f !== R.bed) return false; if (d(R.near) < R.r) talk(); else o.walkTo(...R.near); return true; },
+    tap(it) { if (!R.bed || it?.f !== R.bed) return false; if (d(R.near) < R.r) talk(); else o.walkTo(...R.near); return true; },
     tick(t, dt) {
-      if (ring >= 0) { const was = ring; ring += dt; const a = ring < 2.4 ? 1 : 0; lay(ring, a); if (was < 0.5 && ring >= 0.5) bub.set(R.wake[0]); if (was < 2.9 && ring >= 2.9) bub.set(R.wake[1]); if (ring > 5) { ring = -1; lay(); bub.s.visible = false; } }
-      const want = on() || (ring > 0.4 && ring < 4.6) ? 1 : 0; up += (want - up) * (1 - exp(-dt * (want ? 9 : 4))); const u = up, A = R.at, B = R.out;
-      root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + R.hop * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u);
-      const a = atan2(R.cam[0][0] - B[0], R.cam[0][2] - B[2]) - R.yaw; root.rotation.y = R.yaw + atan2(sin(a), cos(a)) * u; root.rotation.x = ((u - 1) * PI) / 2;
-      n.tick(t, dt, (on() && !T.bookNow()) || (ring > 0.4 && ring < 2.9)); const b = n.char.body.rotation; b.x *= u; b.z *= u;
+      if (ring >= 0) { const was = ring; ring += dt; if (was < 0.5 && ring >= 0.5) bub.set(R.wake[0]); if (was < 2.9 && ring >= 2.9 && len > 3) bub.set(R.wake[1]); if (ring > 6 && bub.s.visible) bub.s.visible = false; if (ring > len) end(); }
+      toy.tick(t, dt, ring); pose(t, dt);
+      for (const [x, z, r] of solid) { const a = o.st.x - x, b = o.st.z - z, l = hypot(a, b) || 0.01; if (l < r) { o.st.x = x + (a / l) * r; o.st.z = z + (b / l) * r; } }
       if (on()) T.tickBubble(dt); else if (bub.s.visible) { bub.s.position.set(...head()); bub.fit(o.camera, dt); }
     },
     // 평소 카메라가 정해진 뒤에 부름 → 말하는 동안 그 사람 앞으로 (사이를 내 몸이 가리면 잠깐 숨김)
@@ -66,7 +109,7 @@ export function createResident(o) {
       k = max(0, min(1, k + (on() ? dt / 0.55 : -dt / 0.4))); if (!k) return; const e = k * k * (3 - 2 * k); camera.position.lerp(shot.p, e); camera.quaternion.slerp(shot.q, e);
       const [a, b] = R.cam, x = b[0] - a[0], z = b[2] - a[2], f = max(-0.3, min(1, ((o.st.x - a[0]) * x + (o.st.z - a[2]) * z) / (x * x + z * z))); if (k > 0.3 && hypot(o.st.x - a[0] - x * f, o.st.z - a[2] - z * f) < 0.75) o.me.visible = o.blob.visible = false;
     },
-    dispose() { gone = true; if (on()) { T.closeBook(true); T.close(); } root.removeFromParent(); for (const m of clocks) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); m.material.dispose(); } bub.s.removeFromParent(); bub.dispose(); },
+    dispose() { gone = true; if (on()) { T.closeBook(true); T.close(); } root.removeFromParent(); toy.dispose(); bub.s.removeFromParent(); bub.dispose(); },
   };
   return api;
 }
