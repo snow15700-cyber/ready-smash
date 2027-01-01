@@ -64,6 +64,8 @@ export const POSTS = { // 맡은 길
   shore: [[-4.6, 9.4], [-8.4, 4], [-8.4, -5], [-7, -13]], // 서쪽 물가
   west: [[-8.4, 17.5], [-16.5, 14], [-22, 7], [-27.8, 1.4]], // 부동산 가는 길
   yard: [[-35, -1.6], [-28.4, 0.6], [-22.5, -1]], // 부동산 앞
+  stairs: [[-4, 36.8], [8, 36.8]], // 🪜 횟집 앞 가운데 계단 위 (동쪽 계단 x 20은 비움)
+  stairs2: [[-1, 36.8], [10, 36.8], [22.5, 36.8]], // 두 계단 사이
   museum: [[24, -23], [28, -19], [33, -17]], // 역사관 앞
 };
 // 📦 상자 씌우기 (어려운 편): 등 뒤 reach m 안에서 E → sec초 동안 허우적댐, 그동안 나는 상자가 없음 · backT = 이 편들에서 바로 등 뒤 기척이 다 차는 시간(초, 살금살금일 때)
@@ -72,17 +74,18 @@ export const COVER = { sec: 20, reach: 1.6, backT: 2.8 };
 export const CAT = { smell: 9, speed: 3.3, near: 1.3, first: 2.5, again: 5.5, loud: 12, bored: 4, rest: 16, lose: 15 };
 // 🏠 경비 초소 (사용자 1번 고름: 빵집 옆 물가). 광장에 늘 서 있음 (piles.js). to = 10편에서 회를 내려놓는 곳
 export const POST = { at: [24, -21.4], yaw: 0.3, to: [23.4, -23.2] };
+// stair = 🪜 물고기를 다 낚은 뒤에만 계단 위에 나타나는 경비의 길. 이 경비만 CALM_Z 남쪽도 봄
 // 📖 편 (모두 10편). stops = 차례로 갈 곳들(mid = 지나가기만 하면 저장, 잡히면 거기서 다시) · siren = 처음부터 끝까지 경계 태세 · sunja = 순자: 잡는 순간 모두 추격, 잡히면 그 순간부터 다시 · need = 이만큼 낚아야 돌아감 · lift = 벽 옆 상자도 코앞에서 이만큼(초) 보면 들춤 · cover = 상자 씌우기 횟수 · cats = 고양이 자리 · job both = 낚아서 바로 to로 · job: steal = 낚아서 횟집으로 · give = 회를 가게 문 앞까지 · eye = '?'가 차는 빠르기 배수 · grace = 이 시간(초)이 지나면 신선도가 저절로 떨어짐(0 = 안 떨어짐) · rush = 차 빠르기 배수
 export const EPISODES = [
   { name: '빈 상자', note: '물고기 한 마리를 횟집으로', job: 'steal', spots: [0, 1, 2, 3], posts: ['water'], eye: 1.3, walk: 1.1, range: 12, beat: 3, grace: 0, rush: 1 },
   { name: '첫 손님', note: '회 한 접시를 빵집으로', job: 'give', place: '빵집', to: [18.7, -23], posts: ['gate', 'shore', 'north'], eye: 1.1, walk: 1, range: 11, grace: 0, rush: 1 },
   { name: '빨간불', note: '찻길을 건너 부동산으로', job: 'give', place: '부동산', to: [-29.8, -3.1], posts: ['west', 'yard'], eye: 1.6, walk: 1.3, range: 13.5, grace: 180, rush: 1.5 },
-  { name: '수상한 상자', note: '물고기 두 마리를 횟집으로', job: 'steal', need: 2, spots: [0, 1, 2, 3], posts: ['water'], eye: 1.3, walk: 1.2, range: 12, beat: 2, grace: 165, rush: 1, lift: 6, cover: 1 },
+  { name: '수상한 상자', note: '물고기 두 마리를 횟집으로', job: 'steal', need: 2, spots: [0, 1, 2, 3], posts: ['water'], eye: 1.3, walk: 1.2, range: 12, beat: 2, grace: 165, rush: 1, lift: 6, cover: 1, stair: 'stairs' },
   { name: '냄새', note: '회를 명예의 전당으로', job: 'give', place: '명예의 전당', to: [6.2, -22.4], posts: ['gate', 'north'], eye: 1.5, walk: 1.2, range: 12.5, grace: 150, rush: 1, lift: 7, cover: 1, cats: [[-9, 1]] },
   { name: '두 개의 그림자', note: '물고기를 구해 역사관으로', job: 'both', place: '역사관', to: [29.2, -20.3], spots: [0, 1], posts: ['water', 'museum'], eye: 1.8, walk: 1.3, range: 13.5, beat: 2, grace: 150, rush: 1.3, lift: 6, cover: 2 },
   { name: '먼 길', note: '가까운 위험한 길, 먼 안전한 길', job: 'give', place: '뽑기방', to: [-8, -6.4], posts: ['gate', 'shore'], eye: 1.3, walk: 1.1, range: 12, grace: 180, rush: 1.5, lift: 7, cover: 2, cats: [[-21, 4]] },
   { name: '비상 경계', note: '두 집에 연달아 배달', job: 'give', stops: [{ place: '옷장', to: [-4.3, -16.1] }, { place: '빵집', to: [18.7, -23] }], posts: ['gate', 'north', 'water'], eye: 1.2, walk: 1, range: 11.5, grace: 120, rush: 1.3, lift: 7, cover: 3, siren: true },
-  { name: '순자', note: '호수에서 순자를 데려오기', job: 'steal', sunja: true, spots: [4], posts: ['gate', 'water'], eye: 1.1, walk: 1, range: 11, beat: 1, grace: 120, rush: 1.3, lift: 7, cover: 2 },
+  { name: '순자', note: '호수에서 순자를 데려오기', job: 'steal', sunja: true, spots: [4], posts: ['gate', 'water'], eye: 1.1, walk: 1, range: 11, beat: 1, grace: 120, rush: 1.3, lift: 7, cover: 2, stair: 'stairs2' },
   { name: '마지막 한 접시', note: '경비 초소로 화해의 회를', job: 'give', stops: [{ place: '명예의 전당 옆 짐더미', to: [0.4, -23.6], mid: true }, { place: '경비 초소', to: POST.to }], posts: ['gate', 'north', 'museum'], eye: 1.8, walk: 1.2, range: 13, grace: 90, rush: 1.5, lift: 6, cover: 3, cats: [[-9, 1]], host: true },
 ];
 // 뒤로 갈수록 (사용자 확정): rest = 순찰 길 양 끝에서 딴짓하는 시간 · alert = 들킨 뒤 경계 태세(초) · wasabi = 와사비 개수 (물고기를 던질 수 있는 편은 0)

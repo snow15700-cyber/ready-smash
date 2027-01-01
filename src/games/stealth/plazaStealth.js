@@ -48,12 +48,18 @@ const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`
 function choose(kind) { if (!free()) return; initAudio(); loadSounds(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); prog(); const k = kind === 'orders' && freeOpen() ? 'orders' : 'list'; win(k); sync().then(() => { if (picking && page === k && !talking()) win(k); }); } // 편·주문 고르기
 function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
 function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
+/* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
+function recruit(post) {
+  const root = V().root, L = E();
+  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
+  m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
+}
+/* 🪜 물고기를 다 낚으면 횟집 앞 계단 위에 한 명 더 (E().stair). 다시 하면 없앰 */
+function guardStairs() { const p = E().stair; if (!p || S.men.some((m) => m.late)) return false; const m = recruit(p); m.late = true; m.guard.reset(HOME); S.men.push(m); return true; }
+function sendHome() { S.men = S.men.filter((m) => { if (!m.late) return true; dropPet(m); m.man.free(); dispose(m.man.group); dispose(m.fan.mesh); return false; }); }
 function start(i = free1 || ep) {
   unpick(); if (!free()) return; initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
-  const root = V().root, box = makeBox(gold), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
-    const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
-    m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
-  });
+  const root = V().root, box = makeBox(gold), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map(recruit);
   const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
   const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
   const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
@@ -69,7 +75,7 @@ function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.sa
   const f = fig(); if (f) f.yaw = START_YAW; V().setLock(null); V().setLock({ dist: 3.5, pitch: 0.24, minPitch: 0.02, maxPitch: 0.62, side: 0.42, eyeY: EYE.up, lookY: LOOKY.up, obs: camBlocks() }); V().cam.yaw = START_YAW;
   if (back) { Object.assign(S, { leg: back.leg, step: back.step, fish: [...back.fish], fresh: Math.max(60, back.fresh), time: back.time, hits: 0, target: back.target }); S.goal.at(S.target); }
   callEnd(); loadSays(Object.values(RADIO).flat()); S.calls = { n: {}, old: S.calls?.old || {}, next: null, on: null, free: 0, still: 0 };
-  untoss(); S.alert = 0; for (const m of S.men) { dropPet(m); m.guard.reset(S.spot || S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); if (back && E().sunja) { S.at = [...back.at]; for (const m of S.men) { m.guard.away(back.at); m.guard.alarm(back.at, SAY.sunja); } } draw(true);
+  untoss(); sendHome(); S.alert = 0; for (const m of S.men) { dropPet(m); m.guard.reset(S.spot || S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); if (back && E().sunja) { S.at = [...back.at]; for (const m of S.men) { m.guard.away(back.at); m.guard.alarm(back.at, SAY.sunja); } } if (back?.step) guardStairs(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
   if (!S) return; shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
@@ -134,7 +140,7 @@ function leapFrame(dt) {
 
 function caught1(t, me) { // 한 마리 낚음 → 떠날지, 한 마리 더 낚을지
   hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const got = S.big, n = S.fish.length, r = GREED.splash[n]; S.big = n < most() ? FISH[S.bag[n]]?.big || 0 : 0; const k = S.bag[n - 1]; if (!E().sunja) S.tip = [`${prog().fish[k] ? '이번에 낚은 것' : '처음 만난 물고기'}: ${FISH[k].name}`, S.time + 3]; S.cargo.userData.fill?.(S.bag.slice(0, n)); leap(k, me);
-  if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'catch', got > 0); call(E().sunja ? 'sunja' : n > (E().need || 1) ? 'greed' : S.step ? E().job === 'both' ? 'go' : 'caught' : '', E().sunja ? 2.5 : 1.2); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요!', S.time + 4]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } help(6); draw(true);
+  if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'catch', got > 0); call(E().sunja ? 'sunja' : n > (E().need || 1) ? 'greed' : S.step ? E().job === 'both' ? 'go' : 'caught' : '', E().sunja ? 2.5 : 1.2); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } if (E().sunja) { keep(); S.tip = ['순자를 데려왔어요. 모두가 쫓아와요! 계단에도 경비가 있어요', S.time + 5]; for (const m of S.men) m.guard.alarm(me, SAY.sunja); } if (S.step && guardStairs() && !E().sunja) S.tip = ['횟집 앞 계단에 경비가 섰대요. 멀리 동쪽 계단은 비어 있어요', S.time + 5]; help(6); draw(true);
 }
 
 /* ───── 자동차 (광장 섬을 도는 차, 내 화면에서만. noBrake라 내 앞에서 안 멈춤) ───── */
