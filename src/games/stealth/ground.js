@@ -3,7 +3,7 @@
 import { CLIFF, DECK, onPondBridge } from '../../campusLayout.js';
 import { SEASON_WINTER } from '../../xmas/flag.js';
 import { ISLE } from '../island/flag.js';
-import { stepY } from '../island/ground.js';
+import { shoreAt, stepY } from '../island/ground.js';
 import { LAYOUT as L } from '../island/layouts.js';
 import { nearRoad, WAY } from '../island/roads.js';
 import { spline } from '../island/spline.js';
@@ -14,6 +14,9 @@ function onPath(x, z) {
   ways ||= [...L.paths.filter((p) => !p.road), L.tunnel].map((p) => ({ r: p.w / 2, q: spline(p.pts, false, 0) }));
   return ways.some(({ r, q }) => q.some((A, i) => { const B = q[i + 1]; if (!B) return false; const dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t) < r; }));
 }
+/* 🌊 물가에 얼마나 가까운지 0~1 (물 바로 옆·선착장 = 1, NEAR m 안쪽부터 0) */
+const NEAR = 16; // ⚙️
+export const waterAt = (x, z) => (z > CLIFF.face ? 1 : ISLE ? Math.max(0, Math.min(1, 1 - (shoreAt(x, z).d - 1.5) / NEAR)) : 0.4);
 export function floorAt(x, z) {
   if ((x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1) || z > CLIFF.face || onPondBridge(x, z)) return 'wood';
   if (!ISLE) return 'stone';

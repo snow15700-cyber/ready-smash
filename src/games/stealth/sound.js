@@ -7,7 +7,7 @@ import { VOICE } from './rules.js';
 const URLS = Object.fromEntries(Object.entries(import.meta.glob('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(9, -4), v]));
 const SAYS = Object.fromEntries(Object.entries(import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(8, -4), v]));
 /* ⚙️ 크기. 음악 파일은 셋 다 같은 크기(-18 LUFS)로 맞춰 둠 */
-const MUSIC = { brief: 0.26, sneak: 0.24, chase: 0.42 }, VOL = { box: 0.45, off: 0.35, slide: 0.3, reel: 0.34, splash1: 0.4, splash2: 0.55, alert: 0.6, win: 0.5, caught: 0.5, car: 0.5, lost: 0.4, ask: 0.4, ...Object.fromEntries(Object.entries({ road: 0.3, stone: 0.3, snow: 0.34, wood: 0.22 }).flatMap(([k, v]) => [1, 2, 3, 4, 5, 6].map((i) => [`${k}${i}`, v]))) }; // road~wood = 바닥마다 발소리 6개 (ground.js)
+const MUSIC = { brief: 0.26, sneak: 0.24, chase: 0.42 }, VOL = { box: 0.45, off: 0.35, slide: 0.3, reel: 0.34, splash1: 0.4, splash2: 0.55, alert: 0.6, win: 0.5, caught: 0.5, car: 0.5, lost: 0.4, ask: 0.4, wave: 0.26, wind: 0.13, ...Object.fromEntries(Object.entries({ road: 0.3, stone: 0.3, snow: 0.34, wood: 0.22 }).flatMap(([k, v]) => [1, 2, 3, 4, 5, 6].map((i) => [`${k}${i}`, v]))) }; // road~wood = 바닥마다 발소리 6개 (ground.js)
 const CALM = 2.5, RUSH = 1.06, PAD = 0.1; // CALM = 추격이 끝나고 이만큼 더 추격 곡 · RUSH = 경계 중 잠입 곡 빠르기 · PAD = 도는 소리 앞뒤에 덧댄 길이(초)
 
 /* ───── 효과음 파일 ───── */
@@ -27,6 +27,17 @@ export function loop(k, on, rate = 1) {
   if (!on) { if (L) { L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, 0.05); L.s.stop(t + 0.3); delete loops[k]; } return; }
   if (L) { L.s.playbackRate.value = rate; return; } const b = bufs[k]; if (!b) return;
   const s = B.ctx.createBufferSource(), g = B.ctx.createGain(), len = b.duration - PAD * 2; s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = b.duration - PAD; s.playbackRate.value = rate; g.gain.value = 0; g.gain.setTargetAtTime(VOL[k], t, 0.03); s.connect(g).connect(B.out); s.start(t, PAD + Math.random() * len); loops[k] = { s, g };
+}
+
+/* 🌊 장소마다 다른 배경 소리: wave 물결 · wind 바람, 크기 0~1. 매 프레임 불러도 됨 (자리가 바뀌면 1초쯤에 걸쳐 스르륵) */
+const airs = {};
+export function air(w) {
+  const B = audioBus(); if (!B) return; const t = B.ctx.currentTime;
+  for (const k of ['wave', 'wind']) {
+    const v = w[k] || 0; let A = airs[k];
+    if (!A) { const b = bufs[k]; if (!v || !b) continue; const s = B.ctx.createBufferSource(), g = B.ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = b.duration - PAD; g.gain.value = 0; s.connect(g).connect(B.out); s.start(t, PAD + Math.random() * (b.duration - PAD * 2)); A = airs[k] = { s, g, v: 0 }; }
+    if (!v) { A.g.gain.setTargetAtTime(0, t, 0.3); A.s.stop(t + 2); delete airs[k]; } else if (Math.abs(v - A.v) > 0.02) { A.v = v; A.g.gain.setTargetAtTime(VOL[k] * v, t, 0.4); }
+  }
 }
 
 /* ───── 🎙️ 경비 목소리 ───── d = 나와의 거리(m) · pan = -1 왼쪽 ~ 1 오른쪽 · rate = 사람마다 다른 높낮이 */
@@ -75,13 +86,13 @@ export function music(want, { alert = false, low = false } = {}) {
 }
 /* 놀이를 그만둠: 다 끔 (다음 장면이 안 불려도 저절로 멈추게 타이머로) */
 export function silence() {
-  loop('slide', false); loop('reel', false); music(''); const B = audioBus(); if (!B) return; if (jingle) { ramp(B, jingle.g, 0, 0.4); jingle = null; }
+  loop('slide', false); loop('reel', false); air({}); music(''); const B = audioBus(); if (!B) return; if (jingle) { ramp(B, jingle.g, 0, 0.4); jingle = null; }
   if (tracks.sneak) setTimeout(() => { if (cur !== 'sneak') { tracks.sneak.el.pause(); tracks.sneak.el.currentTime = 0; } }, 2500);
   setTimeout(() => { if (!cur) for (const q of Object.values(tracks)) { q.off = 0; q.el.pause(); } }, 2500);
 }
 document.addEventListener('visibilitychange', () => { const q = tracks[cur]; if (!q) return; if (document.hidden) q.el.pause(); else q.el.play()?.catch(() => {}); }); // 다른 탭을 보는 동안
 export const sayBusy = () => !!nowSay;
-export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], foot: lastStep, talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
+export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], foot: lastStep, air: Object.fromEntries(Object.entries(airs).map(([k, A]) => [k, +A.v.toFixed(2)])), talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
 
 /* ───── 합성음 ───── */
 function note(B, f, t, len, { type = 'triangle', vol = 0.1, to = f } = {}) {
