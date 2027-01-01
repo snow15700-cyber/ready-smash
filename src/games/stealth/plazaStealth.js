@@ -9,6 +9,8 @@ import { audioBus, initAudio, playCarHorn, playMeow } from '../../audio.js';
 import { IS_TEST } from '../../net.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { freeFig, keepFig } from '../../motion/figSay.js';
+import { makeMover, myPose } from './moves.js';
 import { hidePaddle, showPaddle } from '../fishing/world.js';
 import { ISLE } from '../island/flag.js';
 import { nearRoad } from '../island/roads.js';
@@ -27,7 +29,7 @@ import './stealth.css';
 const Q = new URLSearchParams(location.search).get('stealth');
 const OPEN = ISLE && !IS_MOBILE && Q !== '0' && (Q === '1' || IS_TEST || ['localhost', '127.0.0.1'].includes(location.hostname));
 const HOME = MARKET.door, EYE = { up: 1.45, box: 0.62 }, LOOKY = { up: 1.1, box: 0.72 };
-const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { hypot, atan2, sin, cos } = Math;
+const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { abs, hypot, atan2, sin, cos } = Math;
 
 let S = null, ui = null, prop = null, pin = null, near = false, picking = false, ep = 0, shift = false, hold = false, was = 0, moving = false; // S = 지금 판 · ep = 고른 편(0부터) · hold = 꾹 누르는 중(왼쪽 단추·E) · prop = 횟집 옆 빈 상자 · moving = 시작 자리로 옮기는 중
 const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v = new THREE.Vector3(), canvas = () => world.renderer.domElement;
@@ -50,24 +52,25 @@ function start(i = ep) {
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
     m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
   });
-  const cats = (L.cats || []).map((at) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
-  const c = fig()?.c, cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
-  S = { c, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
+  const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
+  const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
+  const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
+  S = { c, f: f0, mv: makeMover(c), up: makeBox(), cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
   root.add(goal.group, noise.mesh, shade.group); document.body.classList.add('stealth-on'); ui.hidden = false; again();
 }
 function again() { // 처음 자리에서 (다시 하기도)
-  const root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); moving = true; plazaApi.jump(START); moving = false; if (!S) return;
+  const root = V().root; hold = false; getUp(); focus(false); S.tackle?.show(false); wear(false, true); S.laid = false; S.cargo.removeFromParent(); S.cargo.rotation.set(0, 0, 0); S.up.removeFromParent(); Object.assign(S, { throwT: -9, catchT: -9, endT: -9 }); moving = true; plazaApi.jump(START); moving = false; if (!S) return;
   Object.assign(S, { paused: false, over: '', step: 0, time: 0, seen: 0, target: E().job === 'give' ? E().to : SPOTS[E().spots[(Math.random() * E().spots.length) | 0]], at: null, stillT: 9, left: E().cover || 0, noBox: 0, mark: null, fresh: 100, reel: 0, safeT: 0, hornT: 0, hits: 0, here: false, atSpot: false, fish: [], big: 0 }); S.spot = E().job !== 'give' ? S.target : null; if (S.spot) S.spotYaw = waterYaw(S.spot); S.goal.at(S.target); if (S.goal.group.parent !== root) root.add(S.goal.group);
   const f = fig(); if (f) f.yaw = START_YAW; V().setLock(null); V().setLock({ dist: 3.5, pitch: 0.24, minPitch: 0.02, maxPitch: 0.62, side: 0.42, eyeY: EYE.up, lookY: LOOKY.up, obs: camBlocks() }); V().cam.yaw = START_YAW;
   S.alert = 0; for (const m of S.men) { m.guard.reset(S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const g of [s.box, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh]), ...s.cats.flatMap((q) => [q.fig.group, q.bub])]) dispose(g);
+  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
   V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
 function grip(on) {
-  const { c, cargo } = S || {}; if (!c || on === (cargo.parent != null)) return; if (on) { cargo.position.set(0, 0.7, -0.34); c.body.add(cargo); c.hands.holdIn(cargo, -0.19, -0.03, 0); c.hands.gripPaddleIn(cargo, 0.19, -0.03, 0); return; }
+  const { c, cargo } = S || {}; if (!c || S.laid || on === (cargo.parent != null)) return; if (on) { cargo.position.set(0, 0.7, -0.34); (c.chest || c.body).add(cargo); c.hands.holdIn(cargo, -0.19, -0.03, 0); c.hands.gripPaddleIn(cargo, 0.19, -0.03, 0); return; }
   cargo.removeFromParent(); if (c.hands.holding === cargo) c.hands.release(); if (c.hands.paddleHeld === cargo) c.hands.releasePaddle();
 }
 /* 물가에서 낚기·내려놓기 */
@@ -75,12 +78,12 @@ function act() { if (!S || S.paused || S.over || S.down ) return; if (S.mark) { 
 /* 📦 등 뒤에서 상자 씌우기: COVER.sec초 동안 그 경비는 허우적대고, 나는 상자가 없음. 다른 경비가 보면 바로 '!' */
 function throwBox(m) {
   hold = false; if (S.on) wear(false, true); S.left--; S.noBox = COVER.sec; S.mark = null; const me = { x: S.at[0], z: S.at[1], box: false };
-  if (!m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); m.man.group.add(m.hat); } m.hat.visible = true; m.guard.cover(); sfx('box'); help(6);
+  if (!m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); m.man.hat.add(m.hat); } m.hatAt = S.time; S.throwT = S.time; m.hat.visible = true; m.guard.cover(); sfx('box'); help(6);
   for (const o of S.men) if (o !== m && o.guard.sees(me)) o.guard.alarm(S.at); draw(true);
 }
 function catFrame(nowS, dt, who) { // 고양이: 울면 가까운 경비가 보러 옴
   for (const q of S.cats) {
-    const c = q.brain.c, ev = who && q.brain.update(dt, who); q.fig.pose(c, nowS); q.bub.position.set(c.x, PLAZA.heightAt(c.x, c.z) + 0.95, c.z); if (q.bub.visible && nowS > q.bub.userData.end) q.bub.visible = false; if (!ev) continue;
+    const c = q.brain.c, ev = who && q.brain.update(dt, who); q.fig.pose(c, nowS, S.men.some((m) => m.guard.g.st === 'chase' && hypot(m.guard.g.x - c.x, m.guard.g.z - c.z) < 7)); q.bub.position.set(c.x, PLAZA.heightAt(c.x, c.z) + 0.95, c.z); if (q.bub.visible && nowS > q.bub.userData.end) q.bub.visible = false; if (!ev) continue;
     if (ev === 'smell') { speak(q, '킁킁'); playMeow('hi'); } else if (ev === 'bored') speak(q, '흥'); else { speak(q, SAY.meow[(Math.random() * SAY.meow.length) | 0]); playMeow('happy'); S.noise.ping([c.x, c.z], CAT.loud); for (const m of S.men) if (hypot(m.guard.g.x - c.x, m.guard.g.z - c.z) < CAT.loud) m.guard.hear([c.x, c.z], SAY.cat); }
   }
 }
@@ -95,7 +98,7 @@ function reelFrame(nowS, dt, me) {
 }
 
 function caught1(t, me) { // 한 마리 낚음 → 떠날지, 한 마리 더 낚을지
-  hold = false; focus(false); t.show(false); S.reel = 0; S.fish.push(S.big); const n = S.fish.length, r = GREED.splash[n]; S.big = n < GREED.max && Math.random() < GREED.big[n] ? 1 : 0; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
+  hold = false; focus(false); t.show(false); S.reel = 0; S.catchT = S.time; S.fish.push(S.big); const n = S.fish.length, r = GREED.splash[n]; S.big = n < GREED.max && Math.random() < GREED.big[n] ? 1 : 0; S.cargo.userData.tails?.forEach((q, i) => { q.visible = i < n; });
   if (!S.step && n >= (E().need || 1)) { S.step = 1; S.target = E().job === 'both' ? E().to : HOME; S.here = false; S.goal.at(S.target); } sfx(r ? 'splash' : 'goal'); if (r) { S.noise.ping(me, r); for (const m of S.men) if (hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]) < r) m.guard.hear(me, SAY.splash); } help(6); draw(true);
 }
 
@@ -121,8 +124,16 @@ function downFrame(f, dt) { // 날아가서 눕고 → 일어남
 }
 function getUp() { if (!S) return; S.down = null; if (S.c) S.c.group.rotation.x = 0; }
 
+/* 짐을 발 앞에 내려놓음 */
+function layDown() { const f = fig(); grip(false); if (!f) return; const y = f.yaw ?? 0, x = S.at[0] - sin(y) * 0.55, z = S.at[1] - cos(y) * 0.55; S.laid = true; V().root.add(S.cargo); S.cargo.position.set(x, PLAZA.heightAt(x, z) + (E().job === 'give' ? 0.1 : 0.12), z); S.cargo.rotation.y = y; }
+/* 🦴 내 몸동작 (moves.js) */
+function bodyFrame(f, nowS, dt) {
+  const mark = !!S.mark && !S.on && !S.tackle?.on, n = V().root; if (mark && !S.up.parent) { S.c.group.add(S.up); S.up.scale.setScalar(0.72); } else if (!mark && S.up.parent) S.up.removeFromParent(); if (mark) S.up.position.set(0, 0.52 + abs(sin(nowS * 3)) * 0.02, -0.62); if (!n) return;
+  S.mv.to(myPose({ go: S.moving && !S.over, run: S.run, ph: f.phase || 0, reel: S.tackle?.on && hold ? 1 : 0, big: S.big, mark, tired: S.fish.length, end: S.over, fly: S.down && S.down.t < 0.7, since: { throw: S.time - S.throwT, catch: S.time - S.catchT, end: (performance.now() - S.endT) / 1000 } }, nowS), dt, S.over || S.time - S.throwT < 0.5 ? 18 : 10);
+}
+
 function finish(kind) {
-  S.over = kind; hold = false; focus(false); S.stars = kind === 'win' ? rate(S.fresh) : 0; if (kind === 'win') { grip(false); if (S.stars > (stars[ep + 1] || 0)) { stars[ep + 1] = S.stars; save(KEY, stars); } S.worth = worthOf(S.fish); S.record = S.worth > (best[ep + 1] || 0); if (S.record) { best[ep + 1] = S.worth; save(BEST, best); } }
+  S.over = kind; S.endT = performance.now(); hold = false; S.up.removeFromParent(); focus(false); S.stars = kind === 'win' ? rate(S.fresh) : 0; if (kind === 'win') { layDown(); if (S.stars > (stars[ep + 1] || 0)) { stars[ep + 1] = S.stars; save(KEY, stars); } S.worth = worthOf(S.fish); S.record = S.worth > (best[ep + 1] || 0); if (S.record) { best[ep + 1] = S.worth; save(BEST, best); } }
   sfx(kind === 'win' ? 'win' : 'caught'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { if (S?.over !== kind) return; if (kind === 'win') talk(ui, head(), [...(S.fish.length > 2 ? MANY : []), ...STORY[ep][1]], () => win('win')); else win(kind); }, 750);
 }
 
@@ -150,14 +161,16 @@ function frame(nowS, p) {
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
-  S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !(S.step && S.tackle?.on) && !S.on && !S.down && !S.over); reelFrame(nowS, dt, me);
+  S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !(S.step && S.tackle?.on) && !S.on && !S.down && !S.over && !S.mark); reelFrame(nowS, dt, me);
   if (!S.paused && !S.over) {
     carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step');
     if (S.men.some((m) => m.guard.g.st === 'chase')) S.alert = ALERT.sec; else S.alert = Math.max(0, S.alert - dt);
     if (carrying()) { const hot = S.men.some((m) => m.guard.g.st === 'chase'); S.fresh = Math.max(0, S.fresh - dt * ((hot && S.moving ? FRESH.chase : 0) + (E().grace && S.time > E().grace ? FRESH.decay : 0))); }
-    S.time += dt; if (S.noBox > 0 && (S.noBox -= dt) <= 0) { S.noBox = 0; draw(true); } const who = { food: carrying(), x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0, smell: GREED.eye[S.fish.length] }; S.mark = S.left > 0 && !S.noBox && !S.down && !(hold && S.atSpot) ? S.men.find((m) => m.guard.open(who)) || null : null; catFrame(nowS, dt, who); const by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
+    S.time += dt; if (S.noBox > 0 && (S.noBox -= dt) <= 0) { S.noBox = 0; draw(true); } const who = { food: carrying(), x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0, smell: GREED.eye[S.fish.length] }; S.mark = S.left > 0 && !S.noBox && !S.down && !(hold && S.atSpot) ? S.men.find((m) => m.guard.open(who)) || null : null; catFrame(nowS, dt, who); const by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.by = by; S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
   } else { S.mark = null; catFrame(nowS, 0, null); for (const m of S.men) m.guard.g.speed = 0; }
-  for (const { man, fan, bub, hat, guard: { g } } of S.men) { man.pose(g, nowS, dt); const blind = g.st === 'covered'; fan.mesh.visible = !blind; if (hat) { hat.visible = blind; hat.position.set(0, 0.72 + Math.abs(sin(nowS * 9)) * 0.05, 0); hat.rotation.set(sin(nowS * 7) * 0.1, sin(nowS * 2.9) * 0.3, sin(nowS * 8.3) * 0.13); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
+  bodyFrame(f, nowS, dt);
+  for (const m of S.men) { const { man, fan, bub, guard: { g } } = m, blind = g.st === 'covered', won = S.over === 'caught' && S.by === m ? S.how : ''; man.pose(g, nowS, dt, won); fan.mesh.visible = !blind; if (won === 'lift' && !m.hat) { m.hat = makeBox(); m.hat.scale.setScalar(0.92); man.hat.add(m.hat); }
+    if (m.hat) { m.hat.visible = blind || won === 'lift'; const drop = blind ? Math.max(0, 1 - (S.time - m.hatAt) / 0.16) * 0.5 : 0; m.hat.position.set(0, won === 'lift' ? 1.5 : 0.72 + drop + abs(sin(nowS * 9)) * 0.04, won === 'lift' ? -0.12 : 0); m.hat.rotation.set(0, won === 'lift' ? 0 : sin(nowS * 2.9) * 0.35, 0); } man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
 }
 function onState(m, st) { if (!S) return; if (st === 'ask' || st === 'check') sfx('ask'); else if (st === 'chase') { S.seen++; const a = m.guard.g; for (const o of S.men) if (o !== m && hypot(o.guard.g.x - a.x, o.guard.g.z - a.z) < GUARD.shout) o.guard.hear(S.at); sfx('chase'); ui.classList.remove('hit'); void ui.offsetWidth; ui.classList.add('hit'); } else if (st === 'search') sfx('lost'); }
 

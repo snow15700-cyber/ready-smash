@@ -8,7 +8,7 @@ import { around, beside, reach } from './sight.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), pick = (L) => L[(Math.random() * L.length) | 0];
 /* nav = PLAZA.nav · say(글) · onState(새 상태) · post = 맡은 곳(water 또는 POSTS 이름) · lv = EPISODES 하나 */
 export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0] }) {
-  const g = { x: 0, z: 0, yaw: 0, st: 'patrol', sus: 0, odd: 0, exposed: false, speed: 0, range: lv.range, half: G.half, near: null }; // odd = 상자가 이상해 보이는 정도 0~1
+  const g = { x: 0, z: 0, yaw: 0, st: 'patrol', sus: 0, odd: 0, exposed: false, speed: 0, range: lv.range, half: G.half, near: null, get t() { return t; }, get peeking() { return g.st === 'check' && peek > 0; } }; // odd = 상자가 이상해 보이는 정도 0~1
   let pts = PATROL, spot = null, sure = false, peek = 0, skip = 0, route = [], leg = 0, dir = 1, wait = 0, t = 0, last = null, blind = 9, known = false, wasBox = false, planT = 0, base = 0;
   const to = (p) => { route = nav.plan([g.x, g.z], p); };
   const set = (st) => { if (g.st === st) return; g.st = st; t = 0; route = []; wait = 0; onState?.(st); };
