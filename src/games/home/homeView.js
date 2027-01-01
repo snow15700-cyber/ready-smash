@@ -27,6 +27,7 @@ import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { openRoom } from '../village/driveStep.js';
 import { villageRoom, villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
+import { villageField, villageFieldOff } from '../../field/villageField.js';
 import { walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
 import { createDoorCut } from '../village/doorCut.js';
 import { createShopDoor } from '../village/shopDoor.js';
@@ -1100,6 +1101,7 @@ export function createHomeView(canvas, o) {
     g.position.set(st.x, by + (out ? 0 : 0.05), st.z); g.rotation.y = st.yaw; blob.position.y = by + (out ? 0.03 : 0.06); mark.position.y = out ? walkY(mark.position.x, mark.position.z) + 0.05 : 0.07;
     blob.position.x = st.x; blob.position.z = st.z; blob.visible = g.visible && !sled?.on && !inCar();
     const skating = !!(out && sk.on && !sled?.on), walkK = st.moving && !skating ? 1 : 0;
+    villageField(!!out, !!walkK && !sled?.on && !inCar(), st.x, st.z, st.phase); // 👟 발소리·바람·물결
     meBlades.visible = skating;
     me.body.position.y = walkK * Math.abs(Math.sin(st.phase)) * 0.07 + Math.sin(now * 2.2) * 0.006 + (skating ? LIFT : 0);
     me.body.rotation.x += ((sled?.on ? sled.me.lean : skating ? (st.moving ? -0.24 : -0.08) : st.moving ? (snow?.rolling ? -0.3 : -0.13) : 0) - me.body.rotation.x) * (1 - Math.exp(-dt * 10));
@@ -1259,7 +1261,7 @@ export function createHomeView(canvas, o) {
       for (let i = 0; i < 3 && !disposed; i++) await nextFrame();
     },
     entryShot,
-    stop() { on = false; village?.club?.hush(); cancelAnimationFrame(raf); keys.clear(); fight?.cancel(); ptrs.clear(); },
+    stop() { on = false; village?.club?.hush(); villageFieldOff(); cancelAnimationFrame(raf); keys.clear(); fight?.cancel(); ptrs.clear(); },
     setFP,
     isFP: () => cam.fp,
     deco,

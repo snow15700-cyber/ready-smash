@@ -21,13 +21,14 @@ import { blindNow, createGuard, hunting } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME, ORDERS, PAY, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, STORY_COINS, TIERS, TOSS, payOf, rollRun, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
-import { air, loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
+import { loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
 import { shareBox } from './boxes.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
 import { ACH } from '../../achievements.js';
-import { floorAt, waterAt } from './ground.js';
+import { floorAt, waterAt } from '../../field/floor.js';
+import { air } from '../../field/sound.js';
 import { FREE, MANY, RADIO, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
@@ -201,7 +202,7 @@ function boxFrame(f, dt) {
 
 /* ───── 한 장면 ───── */
 function frame(nowS, p) {
-  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
+  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
@@ -238,7 +239,7 @@ function callEnd() { sayLine(''); ui?.querySelector('.st-radio').classList.remov
 function tune() {
   const go = S && !S.paused && !S.over && !S.down, hot = S?.men.some((m) => hunting(m.guard.g));
   music(chatting ? '' : talking() || picking || S?.over === 'win' ? 'brief' : !S || S.over ? '' : hot ? 'chase' : 'sneak', { alert: S?.alert > 0, low: !!S?.paused });
-  const live = S && !S.over && S.at && !talking() && !picking, k = !live ? 0 : S.paused ? 0.3 : hot ? 0.5 : S.on ? 0.6 : 1, wet = live ? waterAt(S.at[0], S.at[1]) : 0; air({ wave: k * wet ** 1.5, wind: k * (0.35 + 0.65 * (1 - wet)) }); // 상자 안·추격 중에는 작게
+  const live = S && !S.over && S.at && !talking() && !picking, k = !live ? 0 : S.paused ? 0.3 : hot ? 0.5 : S.on ? 0.6 : 1, wet = live ? waterAt(S.at[0], S.at[1]) : 0; if (S || (picking && !chatting)) air({ wave: k * wet ** 1.5, wind: k * (0.35 + 0.65 * (1 - wet)) }); // 상자 안·추격 중에는 작게
   loop('slide', !!(go && S.on && S.moving)); loop('reel', !!(go && hold && S.atSpot && !S.on && S.tackle?.on), S?.big ? 0.85 : 1);
 }
 function onState(m, st) { if (!S) return; if (st === 'ask' || st === 'check') sfx('ask'); else if (st === 'chase') { S.seen++; if (S.seen === 1 && !E().sunja) { S.tip = ['벽 뒤로 돌아가 안 보일 때 상자를 쓰세요. 오래 뛰면 경비가 지쳐요', S.time + 5]; } const a = m.guard.g; for (const o of S.men) if (o !== m && hypot(o.guard.g.x - a.x, o.guard.g.z - a.z) < GUARD.shout) o.guard.hear(S.at); sfx('chase'); if (!E().sunja || !S.step) call('seen', 1.7); ui.classList.remove('hit'); void ui.offsetWidth; ui.classList.add('hit'); } else if (st === 'search') { sfx('lost'); if (S.men.every((o) => o.guard.g.st !== 'chase')) call('lost', 2.5); } }
