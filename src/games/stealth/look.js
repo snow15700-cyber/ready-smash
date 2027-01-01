@@ -63,8 +63,8 @@ function makeMark() {
   } };
 }
 
-/* 바닥 부채꼴 빛 = 경비가 보는 곳(등 뒤 작은 원 = 기척). 벽에 닿으면 거기서 끊김 */
-const FRONT = 56, REAR = 30, RAYS = FRONT + REAR, ROWS = 9; // 앞 부채꼴 + 등 뒤 기척 원(G.back)
+/* 바닥 부채꼴 빛 = 경비가 보는 곳(양옆 흐린 곳 = 옆눈, 등 뒤 작은 원 = 기척). 벽에 닿으면 거기서 끊김 */
+const FRONT = 56, SIDE = 12, REAR = 20, RAYS = FRONT + 2 * SIDE + REAR + 3, ROWS = 9; // 앞 부채꼴 · 옆눈(흐림) 둘 · 등 뒤 기척 원 (구역 끝마다 줄을 하나씩 더 둬서 경계가 또렷)
 export function makeFan() {
   const n = (RAYS + 1) * (ROWS + 1), pos = new Float32Array(n * 3), col = new Float32Array(n * 4), idx = [];
   for (let i = 0; i < RAYS; i++) for (let j = 0; j < ROWS; j++) { const a = i * (ROWS + 1) + j, b = a + ROWS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -73,9 +73,10 @@ export function makeFan() {
   const calm = new THREE.Color('#ffb02e'), hot = new THREE.Color('#ff3b30'), c = new THREE.Color();
   return { mesh: m, update(g) {
     c.copy(calm).lerp(hot, g.st === 'chase' ? 1 : g.sus * 0.8); let p = 0, q = 0;
-    for (let i = 0; i <= RAYS; i++) {
-      const front = i <= FRONT, a = front ? g.yaw + g.half * (1 - (2 * i) / FRONT) : g.yaw - g.half - ((2 * PI - 2 * g.half) * (i - FRONT)) / REAR, L = reach(g.near, [g.x, g.z], a, front && i < RAYS ? g.range : GUARD.back), edge = i === 0 || i === FRONT ? 1 : 0;
-      for (let j = 0; j <= ROWS; j++) { const d = max(0.3, (L * j) / ROWS), x = g.x - sin(a) * d, z = g.z - cos(a) * d; pos[p++] = x; pos[p++] = H(x, z) + 0.05; pos[p++] = z; col[q++] = c.r; col[q++] = c.g; col[q++] = c.b; col[q++] = 0.66 - 0.32 * (d / g.range) + edge * 0.25; }
+    const S = max(GUARD.side, g.half), zones = [[FRONT, g.half, -g.half, g.range, 0.66, 1], [SIDE, -g.half, -S, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0], [REAR, -S, S - 2 * PI, GUARD.back, 0.6, 0], [SIDE, S - 2 * PI, g.half - 2 * PI, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0]];
+    for (const [N, a0, a1, R, A, E] of zones) for (let i = 0; i <= N; i++) {
+      const a = g.yaw + a0 + ((a1 - a0) * i) / N, L = reach(g.near, [g.x, g.z], a, R), edge = E && (i === 0 || i === N) ? 1 : 0;
+      for (let j = 0; j <= ROWS; j++) { const d = max(0.3, (L * j) / ROWS), x = g.x - sin(a) * d, z = g.z - cos(a) * d; pos[p++] = x; pos[p++] = H(x, z) + 0.05; pos[p++] = z; col[q++] = c.r; col[q++] = c.g; col[q++] = c.b; col[q++] = A * (1 - 0.48 * (d / g.range)) + edge * 0.25; }
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
   } };
