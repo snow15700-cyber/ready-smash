@@ -1,14 +1,19 @@
 # 📦 쉿, 낚시 금지 — 목소리 만들기 (docs/dev/stealth-fishing.md 2장). 사용자가 녹음한 경비 대사 한 파일(1/1, 저장소에 없음) →
-#   voice/*.mp3      경비 '조금 웅얼' 17마디
+#   voice/*.mp3      경비 '조금 웅얼' 17 + 30마디 (이야기 대사의 글자 소리는 첫 녹음에서만 뽑음)
 #   voice/say/*.mp3  사장님(만나서 = 쉰 목소리 웅얼, 이동 중 무전 = 로봇 무전기)·이야기 속 경비 : 녹음에서 글자 소리를 뽑아 대사에 맞춰 이어 붙임. 파일 이름 = 대사 글의 번호(talk.js의 sayId)
-# 쓰기: python3 scripts/stealth-voice.py <녹음.m4a> [say]   (say = 이야기 대사만) · 필요: ffmpeg, pip install numpy scipy pyworld "setuptools<80"
+# 쓰기: python3 scripts/stealth-voice.py <첫 녹음.m4a> [둘째 녹음.m4a] [say]   (say = 이야기 대사만) · 필요: ffmpeg, pip install numpy scipy pyworld "setuptools<80"
 # ⚠️ talk.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
 import sys,os,re,json,zlib,subprocess as sp,numpy as np,pyworld as pw
 from concurrent.futures import ThreadPoolExecutor as P
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/src/games/stealth/';sr=48000
-X=np.frombuffer(sp.run(['ffmpeg','-v','error','-i',sys.argv[1],'-ac','1','-ar',str(sr),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float)
+REC=[a for a in sys.argv[1:] if a!='say'];ONLY='say' in sys.argv
+load=lambda f:np.frombuffer(sp.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar',str(sr),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float)
+X=load(REC[0])
 # 녹음 속 자리: (파일 이름, 말, 시작 초, 끝 초)
 T=[('ask0','음?',.03,.75),('ask1','거기 누구야?',1.94,2.54),('ask2','방금 뭐였지?',4.0,4.74),('chase1','거기 서!',6.1,6.74),('chase2','낚시 금지라니까!',7.8,9.27),('grab','잡았다!',11.03,11.69),('lift','여기 있었구나!',12.84,13.69),('cover1','앞이 안 보여!',15.35,16.23),('cover2','누가 불 껐어?',17.63,18.51),('lost','어디로 갔지?',20.2,20.85),('give','다음엔 안 봐준다',22.56,23.47),('none','기분 탓인가',25.27,26.06),('fine','그냥 짐이네',27.45,28.44),('hear','무슨 소리야?',30.37,30.9),('splash','물소리가 났는데?',32.54,33.42),('sunja1','순자야!!',35.0,35.96),('sunja2','순자를 놔줘!',36.84,38.46)]
+# 두 번째 녹음 (30마디)
+T2=[('puff1', '헉... 헉...', 0.29, 2.14), ('puff2', '아이고, 숨차...', 2.91, 4.14), ('rest1', '하아암...', 5.0, 6.28), ('rest2', '물 참 좋다', 7.58, 9.14), ('rest3', '오늘도 조용하네', 10.67, 11.76), ('fish1', '어이쿠, 물고기!', 13.53, 14.57), ('fish2', '얘가 왜 여기 있어!', 15.79, 16.51), ('bye1', '잘 가라', 18.02, 18.79), ('bye2', '다신 잡히지 마라', 20.01, 21.57), ('sting1', '아이고 매워!', 22.75, 24.41), ('sting2', '내 눈!', 25.75, 27.21), ('free1', '누구 짓이야!', 28.6, 29.77), ('free2', '이 상자, 낯이 익은데?', 31.55, 33.16), ('friend', '거기서 뭐 하는 거야!', 34.77, 35.73), ('box1', '웬 상자야?', 37.88, 38.59), ('box2', '이런 데 상자가 있었나?', 40.45, 41.62), ('none2', '잘못 봤나 보네', 43.47, 44.42), ('fine2', '누가 두고 갔나', 46.42, 47.28), ('lift2', '상자에 발이 달렸네!', 49.1, 50.53), ('lost2', '분명히 이쪽이었는데', 52.33, 53.58), ('give2', '놓쳤네', 55.28, 56.77), ('hear1', '무슨 일이야?', 57.86, 58.51), ('hear2', '저쪽이다!', 60.21, 60.8), ('step1', '누가 뛰어?', 62.93, 63.47), ('step2', '발소리가 났는데', 65.46, 66.7), ('crash2', '찻길 쪽인데?', 68.16, 69.08), ('splash2', '누가 물장난이야?', 70.83, 72.05), ('cat1', '웬 고양이지?', 73.71, 74.51), ('cat2', '고양이가 왜 울어?', 76.33, 77.21), ('sunja3', '우리 순자를!', 78.97, 80.38)]
+RAW=('puff','rest1') # 숨소리·하품: 웅얼거리게 하지 않고 굵기만 바꿈
 def ana(t):
     n,txt,s,e=t;x=X[int(max(0,s-.04)*sr):int((e+.06)*sr)].copy();f0,tt=pw.harvest(x,sr,f0_floor=65,f0_ceil=420);f0=pw.stonemask(x,f0,tt,sr)
     S=pw.cheaptrick(x,f0,tt,sr);A=pw.d4c(x,f0,tt,sr);E=10*np.log10(S.sum(1)+1e-9);on=np.where(E>E.max()-26)[0];a,b=on[0],on[-1]+1
@@ -62,7 +67,8 @@ COV='lowpass=f=900:p=2,equalizer=f=260:t=q:w=1.2:g=6,aecho=0.9:0.6:9|17:0.45|0.3
 
 def guard(d): # 경비 '조금 웅얼'
     n,txt,f0,S,A,cut=d;a,b=max(0,cut[0]-4),min(len(S),cut[-1]+8);L,A,V,p=stretch(.85,np.log(S[a:b]+1e-16),A[a:b],f0[a:b]>0,fill(f0)[a:b])
-    wr(ROOT+f'voice/{n}.mp3',mumble(L,A,V,p*2**(-5/12),.84,n),-15 if re.match('chase|grab|sunja|lift',n) else -18,COV if n.startswith('cover') else 'highpass=f=60')
+    y=synth(warp(L,.84),A,np.where(V,p*2**(-5/12),0.)) if n.startswith(RAW) else mumble(L,A,V,p*2**(-5/12),.84,n)
+    wr(ROOT+f'voice/{n}.mp3',y,-15 if re.match('chase|grab|sunja|lift|friend|fish|sting|free1',n) else -18,COV if n.startswith('cover') else 'highpass=f=60')
 def sid(t): # talk.js의 sayId와 같은 계산
     h=5381
     for c in t: h=(h*33^ord(c))&0xffffffff
@@ -83,6 +89,8 @@ if __name__=='__main__':
     for f in os.listdir(ROOT+'voice/say'):
         if f not in keep: os.remove(ROOT+'voice/say/'+f) # 없어진 대사
     with P(4) as p:
-        if sys.argv[2:]!=['say']: list(p.map(guard,D))
+        if not ONLY:
+            list(p.map(guard,D))
+            if len(REC)>1: X=load(REC[1]);list(p.map(guard,p.map(ana,T2)))
         list(p.map(say,G.items()))
     print('경비',len(D),'이야기',len(G))

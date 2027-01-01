@@ -22,7 +22,7 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
     Object.assign(g, { st: 'patrol', sus: 0, odd: 0, exposed: false, speed: 0, range: lv.range, half: G.half, idle: '', carry: false }); route = []; wind = idle = job = 0; wait = 0; t = 0; last = null; blind = 9; skip = 0; known = wasBox = false; look();
   }
   /* 둘레의 가리는 것. 순찰 중에는 CALM_Z 남쪽을 안 봄 */
-  function look() { g.near = around([g.x, g.z], G.chaseRange); g.near.calm = g.st === 'patrol' || g.st === 'check' ? CALM_Z : null; }
+  function look() { g.near = around([g.x, g.z], G.chaseRange); g.near.calm = post !== lv.stair && (g.st === 'patrol' || g.st === 'check') ? CALM_Z : null; }
   const face = (yaw, dt, k) => { const d = wrap(yaw - g.yaw); g.yaw = wrap(g.yaw + max(-k * dt, min(k * dt, d))); return abs(d); };
   /* 길을 따라 한 걸음. 다 왔으면 true */
   function walk(v, dt, k = 5, sway = 0) {
@@ -106,7 +106,7 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
       if (g.sus > G.ask && last) { set('ask'); say(pick(SAY.ask)); return; }
       if (idle > 0) { idle -= dt; face(base, dt, 3); if (idle <= 0) { g.idle = ''; next(); } return; }
       if (wait > 0) { wait -= dt; face(base + sin((1.8 - wait) * 3.4) * 0.95, dt, 2.6); if (wait <= 0) next(); return; }
-      if (!route.length) next(); if (walk(G.walk * lv.walk * (me.alert ? ALERT.walk : 1), dt, 3.4, sin(t * 1.3) * 0.28)) { if ((leg === 0 || leg === pts.length - 1) && lv.rest && !me.alert) { idle = lv.rest; g.idle = Math.random() < 0.5 ? 'yawn' : 'view'; base = waterYaw([g.x, g.z]); say(g.idle === 'yawn' ? SAY.rest[0] : pick(SAY.rest.slice(1))); } else if (Math.random() < 0.5) { wait = 1.8; base = g.yaw; } } return;
+      if (!route.length) next(); if (walk(G.walk * lv.walk * (me.alert ? ALERT.walk : 1), dt, 3.4, sin(t * 1.3) * 0.28)) { if ((leg === 0 || leg === pts.length - 1) && lv.rest && !me.alert) { idle = (post === lv.stair && lv.stairRest) || lv.rest; g.idle = Math.random() < 0.5 ? 'yawn' : 'view'; base = post === lv.stair ? g.yaw : waterYaw([g.x, g.z]); say(g.idle === 'yawn' ? SAY.rest[0] : pick(SAY.rest.slice(1))); } else if (Math.random() < 0.5) { wait = 1.8; base = g.yaw; } } return;
     }
     // ask: 잠깐 쳐다봄 → 본 곳까지 다가감 → 둘러봄 → 돌아감
     if (g.exposed && t > 0.7) to(last);
