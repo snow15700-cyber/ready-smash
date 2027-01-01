@@ -43,7 +43,7 @@ const pierSet = new THREE.Group(), pa = []; scene.add(pierSet); let boss = null;
 function buildShop() { const g = buildPierArea(pa); delete g.userData.shore; light(g); boss = shopBoss(); pierSet.add(g, boss.root); }
 
 /* ── 🚚 푸드트럭 이모님 (평소 메뉴 · 겨울 메뉴) ── */
-const AX = TRUCK.x, auntSet = new THREE.Group(), truckAt = new THREE.Group(); scene.add(auntSet); truckAt.position.set(TRUCK.x, TRUCK.y, TRUCK.z); truckAt.rotation.y = Math.PI; auntSet.add(floorMesh(60, 50, 0, 0), foodTruck(null, { pots: false }), truckAt); light(auntSet);
+const AX = TRUCK.x, auntSet = new THREE.Group(), truckAt = new THREE.Group(); scene.add(auntSet); truckAt.position.set(TRUCK.x, TRUCK.y, TRUCK.z); truckAt.rotation.y = Math.PI; auntSet.add(floorMesh(60, 50, 0, 0), foodTruck(null), truckAt); light(auntSet);
 const auntOf = (winter) => { const a = truckAuntie({ winter }); truckAt.add(a.root); return a; }, aunts = {}, aunt = () => (aunts[st.menu] ||= auntOf(st.menu === 'winter'));
 
 /* ── 나(손님) ── */
@@ -72,7 +72,7 @@ function ui() {
   $('note').textContent = st.joke && st.case === 'none' ? '장난 동작은 게임에서 세 바퀴에 한 번만 나와요. 여기서는 바퀴마다 나와요.' : NOTE[st.case] || '한 바퀴 1분이에요. 동작 이름을 누르면 그 장면부터 봐요. 화면을 끌면 돌아가요.';
 }
 function place(now) { walkTo.set(...spotOf()); me.group.visible = true; if (now) me.group.position.copy(walkTo); }
-const IDS = ['bungeo', 'hotdog', 'coffee', 'ade']; function buy() { const f = makeFood(IDS[st.food++ % 4]); f.rotation.y = Math.PI; aunt().serve(f, performance.now() / 1000 + 0.05); }
+const IDS = ['bungeo', 'hotdog', 'coffee', 'ade']; function buy() { const f = makeFood(IDS[st.food++ % 4], 0, st.menu === 'winter'); f.rotation.y = Math.PI; aunt().serve(f, performance.now() / 1000 + 0.05); }
 function show() { for (const k in aunts) aunts[k].root.visible = k === st.menu; kimSet.visible = st.who === 'kim'; if (st.who === 'boss' && !boss) buildShop(); pierSet.visible = st.who === 'boss'; auntSet.visible = st.who === 'aunt'; const o = st.who !== 'boss' ? [0, 0, st.who === 'aunt' ? 2 : 0] : [M.x, top, z1 + 1]; sun.position.set(o[0] - 7, o[1] + 14, o[2] + 9); sun.target.position.set(...o); ui(); place(true); setCam(); }
 const snd = (kind) => { if (!st.snd) return; keeper().char.group.getWorldPosition(walkV); playWork(kind, st.case === 'none' ? 1.2 : Math.min(3.4, walkV.distanceTo(me.group.position))); }, walkV = new THREE.Vector3();
 
