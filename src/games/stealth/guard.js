@@ -1,14 +1,15 @@
 // 📦 잠입 낚시 — 경비 한 명의 머릿속 (docs/dev/stealth-fishing.md 2장). three 없음: 자리·방향·'?'만 계산하고 모양은 look.js
 // patrol 순찰 → ask '?' 멈춰 보고 다가옴 → chase '!' 추격 → search 놓치고 둘레 뒤지기 → patrol
+//  · covered = 상자를 뒤집어써서 아무것도 못 보고 못 들음 (COVER.sec초) → 벗고 둘레를 뒤짐
 //  · check = 가만히 있는 상자를 보러 와 들여다봄: 트인 자리면 들춰서 잡고, 벽·나무 옆이면 그냥 짐인 줄 알고 돌아감
-import { ALERT, BEAT, BOXED as B, CALM_Z, EPISODES, GUARD as G, PATROL, POSTS, SAY } from './rules.js';
+import { ALERT, BEAT, BOXED as B, CALM_Z, COVER, EPISODES, GUARD as G, PATROL, POSTS, SAY } from './rules.js';
 import { around, beside, reach } from './sight.js';
 
 const { hypot, atan2, sin, cos, min, max, abs, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), pick = (L) => L[(Math.random() * L.length) | 0];
 /* nav = PLAZA.nav · say(글) · onState(새 상태) · post = 맡은 곳(water 또는 POSTS 이름) · lv = EPISODES 하나 */
 export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0] }) {
   const g = { x: 0, z: 0, yaw: 0, st: 'patrol', sus: 0, odd: 0, exposed: false, speed: 0, range: lv.range, half: G.half, near: null }; // odd = 상자가 이상해 보이는 정도 0~1
-  let pts = PATROL, spot = null, peek = 0, skip = 0, route = [], leg = 0, dir = 1, wait = 0, t = 0, last = null, blind = 9, known = false, wasBox = false, planT = 0, base = 0;
+  let pts = PATROL, spot = null, sure = false, peek = 0, skip = 0, route = [], leg = 0, dir = 1, wait = 0, t = 0, last = null, blind = 9, known = false, wasBox = false, planT = 0, base = 0;
   const to = (p) => { route = nav.plan([g.x, g.z], p); };
   const set = (st) => { if (g.st === st) return; g.st = st; t = 0; route = []; wait = 0; onState?.(st); };
   function reset(goal) { // goal(지킬 물가) 앞뒤를 오가며 순찰
@@ -39,19 +40,24 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
     if (leg + dir < 0 || leg + dir >= pts.length) dir = -dir; leg += dir; to(pts[leg]);
   }
   /* 소리·동료의 외침: 그쪽을 보러 감 */
-  function hear(p, words = SAY.hear) { if (g.st === 'chase' || g.st === 'search') return; last = [...p]; g.sus = max(g.sus, 0.4); set('ask'); say(pick(words)); }
+  function hear(p, words = SAY.hear) { if (g.st === 'chase' || g.st === 'search' || g.st === 'covered') return; last = [...p]; g.sus = max(g.sus, 0.4); set('ask'); say(pick(words)); }
   /* 뛰는 소리가 들리나 (벽 너머는 가까이서만) */
   const hears = (me, d) => me.run && !(g.near.calm && me.z > g.near.calm) && d < G.noise && (d < G.noise * G.wall || reach(g.near, [g.x, g.z], atan2(-(me.x - g.x), -(me.z - g.z)), d) > d - 0.35);
+  /* 📦 등 뒤에서 상자를 씌울 수 있나 · 씌움 · 동료가 당하는 걸 봄(바로 '!') */
+  const open = (me) => { const dx = me.x - g.x, dz = me.z - g.z; return g.st !== 'chase' && g.st !== 'covered' && hypot(dx, dz) < COVER.reach && abs(wrap(atan2(-dx, -dz) - g.yaw)) > G.side; };
+  function cover() { set('covered'); g.sus = g.odd = 0; g.exposed = false; g.speed = 0; base = g.yaw; say(pick(SAY.cover)); }
+  function alarm(p) { if (g.st === 'chase' || g.st === 'covered') return; last = [...p]; blind = 0; g.sus = 1; planT = 0; set('chase'); say(pick(SAY.friend)); }
   /* 한 걸음. me = { x, z, box, moving, run, alert(경계 태세), smell(비린내 배수) } → 'caught' 또는 undefined */
   function update(dt, me) {
+    if (g.st === 'covered') { t += dt; g.speed = 0; g.yaw = wrap(base + sin(t * 2.3) * 0.7); if (t < COVER.sec) return; last = [g.x, g.z]; blind = 9; set('search'); g.sus = 0.6; base = g.yaw; say(pick(SAY.free)); return; }
     t += dt; g.speed = 0; const hot = g.st === 'chase' || g.st === 'search', k = 1 - Math.exp(-dt * 5); g.range += ((hot ? G.chaseRange : lv.range + (me.alert ? ALERT.range : 0)) - g.range) * k; g.half += ((hot ? G.chaseHalf : G.half) - g.half) * k;
     look(); const see = sees(me), d = hypot(me.x - g.x, me.z - g.z), zone = zoneOf(atan2(-(me.x - g.x), -(me.z - g.z)), d), eye = lv.eye * (me.alert ? ALERT.eye : 1) * (me.smell || 1);
     if (me.box && !wasBox && g.st === 'chase') known = see || blind < 0.25; if (!me.box || g.st === 'patrol') known = false; wasBox = me.box; // 쫓기는 중에 눈앞에서 상자를 쓰면 안 속음
     g.exposed = see && (!me.box || me.moving || known);
-    if (g.exposed) { blind = 0; last = [me.x, me.z]; g.sus = min(1, g.sus + dt / (zone === 'back' ? G.backT : (G.near + (G.far - G.near) * min(1, d / G.range)) * (zone === 'side' ? G.sideT : 1)) * (me.box ? G.boxed : 1) * (g.st === 'search' ? 2 : 1) * eye * (me.run ? G.runSeen : 1)); }
+    if (g.exposed) { blind = 0; last = [me.x, me.z]; g.sus = min(1, g.sus + dt / (zone === 'back' ? (lv.cover && !me.run && abs(wrap(atan2(-(me.x - g.x), -(me.z - g.z)) - g.yaw)) > G.side ? COVER.backT : G.backT) : (G.near + (G.far - G.near) * min(1, d / G.range)) * (zone === 'side' ? G.sideT : 1)) * (me.box ? G.boxed : 1) * (g.st === 'search' ? 2 : 1) * eye * (me.run ? G.runSeen : 1)); }
     else { blind += dt; if (g.st !== 'chase' && blind > G.hold) g.sus = max(0, g.sus - G.cool * dt); }
     skip = g.exposed ? 0 : skip - dt; const stay = see && zone !== 'side' && me.box && !g.exposed, fine = stay && beside(me.x, me.z, B.beside); // 가만히 있는 상자가 보임
-    const T = !stay || skip > 0 ? 0 : fine ? (d < B.close ? B.closeT : 0) : d < B.see ? B.open + B.perM * d : 0; g.odd = T ? min(1, g.odd + (dt * eye) / T) : max(0, g.odd - 0.3 * dt);
+    const T = !stay || skip > 0 ? 0 : fine ? (d < B.close ? lv.lift || B.closeT : 0) : d < B.see ? B.open + B.perM * d : 0; g.odd = T ? min(1, g.odd + (dt * eye) / T) : max(0, g.odd - 0.3 * dt);
 
     if (g.st !== 'chase' && hears(me, d)) { // 👟 뛰는 소리: 가까우면 바로 '!', 멀면 '?'가 확 차고 그쪽으로
       blind = 0; const fresh = g.st === 'patrol' || g.st === 'check'; g.sus = d < G.loud ? 1 : max(g.sus, min(0.95, g.sus + (dt * eye) / G.noiseT)); last = [me.x, me.z]; if (g.sus < 1 && fresh) { hear(last, SAY.step); return; } if (g.st === 'ask') { wait = 0; if (t > 0.7) to(last); }
@@ -70,10 +76,10 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
       if (!stay && hypot(me.x - spot[0], me.z - spot[1]) > 0.8) g.odd = 0.5; const D = hypot(spot[0] - g.x, spot[1] - g.z);
       if (D > 1.3 && t < 9) { if (!route.length) to(spot); walk(G.look, dt); return; }
       if (!peek) say(pick(SAY.box)); peek += dt; face(atan2(-(spot[0] - g.x), -(spot[1] - g.z)), dt, 6); if (peek < B.peek) return;
-      const here = me.box && hypot(me.x - spot[0], me.z - spot[1]) < 0.8; g.odd = g.sus = 0; if (here && D < 1.8 && !beside(me.x, me.z, B.beside)) { say(pick(SAY.lift)); return 'caught'; }
+      const here = me.box && hypot(me.x - spot[0], me.z - spot[1]) < 0.8; g.odd = g.sus = 0; if (here && D < 1.8 && ((lv.lift && sure) || !beside(me.x, me.z, B.beside))) { say(pick(SAY.lift)); return 'caught'; }
       say(pick(here ? SAY.fine : SAY.none)); skip = B.skip; set('patrol'); return;
     }
-    if (g.odd >= 1 || (g.st === 'ask' && stay && d < 2.6 && skip <= 0)) { spot = [me.x, me.z]; peek = 0; g.odd = 1; set('check'); return; }
+    if (g.odd >= 1 || (g.st === 'ask' && stay && d < 2.6 && skip <= 0)) { sure = g.odd >= 1; spot = [me.x, me.z]; peek = 0; g.odd = 1; set('check'); return; }
     if (g.st === 'search') {
       if (wait > 0) { wait -= dt; face(base + sin(t * 2.6) * 1.1, dt, 4); }
       else if (!route.length) { if (t > G.searchT) { set('patrol'); say(pick(SAY.give)); return; } const a = Math.random() * 2 * PI, r = 2.5 + Math.random() * 3.5, c = last || [g.x, g.z], p = [c[0] + cos(a) * r, c[1] + sin(a) * r]; if (!nav.solid(...p)) to(p); }
@@ -91,5 +97,5 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
     if (wait > 0) { wait -= dt; face(base + sin((2 - wait) * 3) * 0.7, dt, 3); if (g.exposed) wait = 0; else if (wait <= 0) { say(pick(SAY.none)); g.sus = 0; set('patrol'); } return; }
     if (!route.length && hypot(last[0] - g.x, last[1] - g.z) > 0.8) to(last); if (walk(G.look, dt)) { wait = 2; base = g.yaw; }
   }
-  return { g, reset, update, hear, get known() { return known; } };
+  return { g, reset, update, hear, open, cover, alarm, sees, get known() { return known; } };
 }
