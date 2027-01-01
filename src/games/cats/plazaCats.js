@@ -557,7 +557,7 @@ function followFrame(t, dt, p, sp) {
   // 나
   const st = myCatState(), key = st ? JSON.stringify(st) : '';
   if (key !== sentKey) { sentKey = key; plazaApi.sendInfo(); } // 바뀔 때만 (하트·옷·고른 고양이)
-  const ids = account.loggedIn && account.cats ? followList() : [];
+  const ids = account.loggedIn && account.cats && !document.body.classList.contains('stealth-on') ? followList() : []; // '쉿, 낚시 금지' 작전 중엔 잠깐 쉬고, 끝나면 마중 나옴
   if (ids.join() !== myFollows.map((f) => f.id).join()) {
     const old = new Map(myFollows.map((f) => [f.id, f]));
     myFollows = ids.map((id) => {

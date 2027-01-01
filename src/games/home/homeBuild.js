@@ -404,14 +404,6 @@ export function houseKit(opt = {}) {
       walls.push({ a: [xe, z0], b: [xe, z1], h: 2.6, holes: [], mesh: m, beam: true });
       return kit;
     },
-    // 창가 앉는 자리 (붙박이 — 집 모양의 일부)
-    windowSeat(cx, cz, w) {
-      blocks.push([cx - w / 2, cz - 0.31, cx + w / 2, cz + 0.31]);
-      rbox(root, w, 0.42, 0.62, toon(COL.trim), cx, 0.21, cz, 0.05);
-      rbox(root, w - 0.08, 0.12, 0.56, toon(COL.blue), cx, 0.48, cz, 0.06);
-      for (const sx of [-1, 1]) { const c = rbox(root, 0.42, 0.3, 0.14, toon(sx < 0 ? COL.orange : 0xfff4dc), cx + sx * (w / 2 - 0.35), 0.66, cz - 0.18, 0.07); c.rotation.y = sx * 0.2; }
-      return kit;
-    },
     outside(x0, z0, x1, z1, kind, seed) { outside(root, x0, z0, x1, z1, kind, seed); return kit; },
   };
   return kit;

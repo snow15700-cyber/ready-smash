@@ -6,6 +6,7 @@ import { TABLES, makeTable } from './tables.js';
 import { HATS, makeHat } from './hats.js';
 import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
+import './games/stealth/hat.js'; // 📦 활어 상자 모자 (addHat)
 import './games/npc/looks.js'; // 🧭 숨은 단골 옷·머리 (addOutfit·addHat)
 import { NPCS, OPEN } from './games/npc/data.js';
 import { HAND_R } from './hands.js';
@@ -152,6 +153,7 @@ export const ITEMS = [
   { id: 'head_none', cat: 'head', name: '없음', grade: 'default' },
   ...HATS.map((h) => ({ id: 'head_' + h.id, cat: 'head', name: h.name, grade: h.grade, hat: h.id, ...(h.pool ? { pool: h.pool } : {}), ...(h.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
+  { id: 'head_stealth_box', cat: 'head', name: '활어 상자 모자', grade: 'rare', hat: 'stealth_box', sale: false, ach: 'stealth10' }, // 📦 쉿, 낚시 금지 10편 (supabase/191)
   ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: 'rare', hat: n.look.hat, sale: false, npc: n.id })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),

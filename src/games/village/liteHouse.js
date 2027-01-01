@@ -24,7 +24,7 @@ export function readPlan(id) {
       for (let u = 1.4; u <= L - 1.4; u += 3) if (!d || Math.abs(u - d.u) > d.w / 2 + 1.1) holes.push({ k: 'win', u, w: 1.5, y0: 1, y1: 2.15, cols: 2, rows: 1 });
       raw.push({ a, b, o, holes }); return k;
     },
-    beam: () => k, portal: () => k, eave: () => k, windowSeat: () => k, outside: () => k,
+    beam: () => k, portal: () => k, eave: () => k, outside: () => k,
   };
   HOUSE_PLANS.find((p) => p.id === id).build(k);
   const inR = (x, z) => rooms.some((q) => x > q.x0 + 1e-3 && x < q.x1 - 1e-3 && z > q.z0 + 1e-3 && z < q.z1 - 1e-3), walls = [];

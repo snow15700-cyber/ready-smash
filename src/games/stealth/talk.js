@@ -7,7 +7,7 @@ import { snap } from '../../items.js';
 // 그림 파일: pics/boss-<표정>.webp · guard-<표정>.webp · cut-<편><a·b·c>.webp (프롬프트 = docs/dev/stealth-prompts.md). 없으면 3D로 찍은 사장님 / 검은 화면에 글만
 const PICS = Object.fromEntries(Object.entries(import.meta.glob('./pics/*.webp', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(7, -5), v]));
 export const guardPic = (how) => PICS[how === 'lift' ? 'guard-proud' : 'guard-angry'] || ''; // lift = 상자를 들춰서 잡음 · 나머지 = 쫓아와서 잡음
-// 한 줄 = [표정, 말] 또는 { cut: 그림 이름, say: 내레이션 }. 표정: calm 진지 · glint 눈 번뜩 · proud 만족 · sweat 식은땀 · miss 그리움 · laugh 큰 웃음
+// 한 줄 = [표정, 말] · { guard: 표정(proud·angry·soft), say: 경비 아저씨의 말 } · { cut: 그림 이름, say: 내레이션 }. 표정: calm 진지 · glint 눈 번뜩 · proud 만족 · sweat 식은땀 · miss 그리움 · laugh 큰 웃음
 // 편마다 [맡길 때, 끝났을 때]. 말투 = 진지한 첩보물, 하는 일 = 회 배달
 export const STORY = [
   [[{ cut: '1a', say: '새벽 다섯 시. 항구에는 칼 가는 소리만 남아 있었다.' }, ['calm', '왔나. 문 닫게.'], ['glint', '안쪽 바다에 물고기가 산다. 문제는, 거기가 낚시 금지라는 거지.'], { cut: '1b', say: '그리고 그곳에, 상자 하나가 있었다.' }, ['calm', '저 상자를 쓰게. 경비는 움직이는 상자만 의심한다.'], ['glint', '한 마리면 된다. 더 욕심내는 건 자네 자유지만, 욕심낸 요원치고 돌아온 사람이 없다.']],
@@ -24,8 +24,17 @@ export const STORY = [
     [{ cut: '6b', say: '역사관 창고에서 오래된 사진 한 장이 나왔다.' }, ['proud', '잘 도착했다는군. 답례로 옛날 사진을 보내왔다.'], ['miss', '...이 호수도, 옛날엔 낚시 금지가 아니었지.'], ['calm', '사진은 내가 보관하겠다. 묻지 마라.']]],
   [[['calm', '섬 반대편, 뽑기방이다. 길은 두 개.'], { cut: '7a', say: '갈림길. 한쪽은 짧고, 한쪽은 길었다.' }, ['glint', '호숫가는 가깝다. 대신 경비가 둘이나 지킨다.'], ['calm', '서쪽 마을은 멀다. 경비는 없지만 자동차와 고양이가 있다.'], ['glint', '어느 쪽이 빠른지는, 잡혀 보면 안다.']],
     [{ cut: '7b', say: '뽑기 기계에서 나온 캡슐 안에는 쪽지가 들어 있었다.' }, ['proud', '뽑기방 주인이 답장을 보냈다. "꽝 아님."'], ['laugh', '최고의 칭찬이다!'], ['sweat', '그런데 쪽지가 하나 더 있다. 경비 아저씨가 보낸 거다.'], ['miss', '"상자 주인에게. 나는 누군지 안다."']]],
+  [[{ cut: '8a', say: '사이렌이 울렸다. 섬의 모든 손전등이 한꺼번에 켜졌다.' }, ['sweat', '비상 경계다. 쪽지 때문에 들킨 모양이야.'], ['calm', '그런데 하필 주문이 두 집이다. 옷장, 그다음 빵집.'], ['glint', '경비는 처음부터 예민하다. 대신 상자는 세 번 씌울 수 있다.'], ['calm', '취소하자고? 배달에 취소는 없다.']],
+    [{ cut: '8b', say: '사이렌이 멎었을 때, 빈 접시 두 개가 나란히 놓여 있었다.' }, ['laugh', '두 집 모두 성공! 섬 전체를 따돌렸군.'], ['proud', '이제 자네에게 진짜 작전을 맡길 수 있겠다.'], ['miss', '...이 가게를 연 이유이기도 하지.']]],
+  [[{ cut: '9a', say: '호수 깊은 곳에서, 금빛 무언가가 천천히 몸을 돌렸다.' }, ['calm', '이번 목표는 한 마리. 이름은 순자다.'], ['glint', '금빛 비단잉어. 경비 아저씨가 가장 아끼는 물고기지.'], ['sweat', '잡는 순간 모두가 쫓아온다. 숨을 곳부터 봐 두게.'], ['miss', '그리고... 살살 다뤄 주게. 꼭.']],
+    [{ cut: '9b', say: '사장님은 칼을 들지 않았다. 물을 채운 큰 대야를 꺼냈다.' }, ['miss', '...순자야. 많이 컸구나.'], ['calm', '팔 거냐고? 이 아이를? 말도 안 되는 소리.'], { cut: '9c', say: '오래된 사진 속에는 두 친구와, 손바닥만 한 금빛 물고기가 있었다.' }, ['miss', '그 경비와 나는 단짝이었다. 순자는 우리가 같이 키웠지.'], ['miss', '내가 횟집을 열던 날, 그 친구는 호수에 팻말을 세웠다. "낚시 금지."'], ['sweat', '나는 그냥, 한 번 보고 싶었던 거야.'], ['calm', '자, 봤으니 됐다. 오늘 밤에 도로 놓아주게.']]],
+  [[{ cut: '10a', say: '그날 밤, 순자는 호수로 돌아갔다. 사장님은 처음으로 칼을 천천히 갈았다.' }, ['calm', '마지막 작전이다. 손님은... 경비 초소.'], ['miss', '20년 만에 그 친구에게 회를 썬다.'], ['sweat', '문제는 다른 경비들이 이 사정을 모른다는 거지.'], ['glint', '1분 30초. 가장 차가울 때, 가장 먼저 그 친구에게.']],
+    [{ cut: '10b', say: '초소의 창문에 불이 켜졌다. 경비 아저씨는 접시를 오래 내려다보았다.' }, { guard: 'proud', say: '...이 칼솜씨. 그 녀석이군.' }, { guard: 'soft', say: '순자를 데려간 것도, 밤에 돌려놓은 것도 다 봤다.' }, { guard: 'soft', say: '맛은 그대로네. 바보 같은 녀석.' }, { cut: '10c', say: '그날, 횟집에는 의자가 하나 더 놓였다.' }, ['miss', '왔나. ...앉게.'], { guard: 'proud', say: '회는 회고, 규칙은 규칙이다. 낚시는 금지야.' }, { guard: 'angry', say: '그리고 거기 상자! 너는 거기 서!' }, ['laugh', '뛰게! 작전은 계속된다!']]],
 ];
 export const MANY = [['sweat', '한 마리라고 했을 텐데. 이게 다 몇 마리인가.'], ['laugh', '잘했다. 정말 잘했다.']]; // 세 마리 넘게 가져왔을 때
+
+// 자유 배송을 맡길 때 한마디 (이야기를 끝낸 뒤라 짧게)
+export const FREE = { give: [['calm', '주문이다. 식기 전에 부탁하네.'], ['glint', '손님은 배고프고, 경비는 부지런하다. 늘 하던 대로.'], ['proud', '자네라면 눈 감고도 가겠지. 눈은 뜨고 가게.'], ['miss', '초소 쪽을 지나거든, 손은 흔들지 말게. 들킨다.']], steal: [['calm', '수조가 비었다. 무슨 뜻인지 알겠지.'], ['glint', '욕심은 자네 몫, 계산은 내 몫이다.'], ['sweat', '순자는 건드리지 말게. 다른 녀석으로.']] };
 
 let shot = ''; // 사장님 상반신 (한 번만 찍음)
 function portrait() {
@@ -37,14 +46,14 @@ export const talking = () => !!now;
 /* ui = #stealth 안에 그림. head = '작전 1 · 빈 상자'. 다 읽거나 건너뛰면 done() */
 export function talk(ui, head, lines, done) {
   const box = document.createElement('div'); box.className = 'st-talk'; box.innerHTML = '<img class="st-cut" alt=""><img class="st-face" alt=""><h3></h3><div class="st-say"><b>사장님</b><p></p><small><kbd>Space</kbd>다음 <kbd>Esc</kbd>건너뛰기</small></div>';
-  for (const q of lines) { const u = PICS[q.cut ? `cut-${q.cut}` : `boss-${q[0]}`]; if (u) new Image().src = u; } // 미리 받아 둠
+  for (const q of lines) { const u = PICS[q.cut ? `cut-${q.cut}` : q.guard ? `guard-${q.guard}` : `boss-${q[0]}`]; if (u) new Image().src = u; } // 미리 받아 둠
   box.querySelector('h3').textContent = head; box.onclick = () => next(); ui.append(box); now = { L: lines, i: -1, done, box }; next();
 }
 const replay = (q) => { q.style.animation = 'none'; void q.offsetWidth; q.style.animation = ''; };
 export function next() {
-  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.cut ? q.say : q[1]; replay(p);
+  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.guard ? '경비 아저씨' : '사장님'; replay(p);
   if (q.cut) { const im = box.querySelector('.st-cut'), u = PICS[`cut-${q.cut}`]; if (u) { im.src = u; replay(im); } else im.removeAttribute('src'); }
-  else { const im = box.querySelector('.st-face'), u = PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
+  else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
 }
 export function skip() { if (!now) return; const { done } = now; hush(); done(); }
 export function hush() { now?.box.remove(); now = null; } // 이야기 없이 치움 (불려 감)

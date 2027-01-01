@@ -46,7 +46,9 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
   /* 📦 등 뒤에서 상자를 씌울 수 있나 · 씌움 · 동료가 당하는 걸 봄(바로 '!') */
   const open = (me) => { const dx = me.x - g.x, dz = me.z - g.z; return g.st !== 'chase' && g.st !== 'covered' && hypot(dx, dz) < COVER.reach && abs(wrap(atan2(-dx, -dz) - g.yaw)) > G.side; };
   function cover() { set('covered'); g.sus = g.odd = 0; g.exposed = false; g.speed = 0; base = g.yaw; say(pick(SAY.cover)); }
-  function alarm(p) { if (g.st === 'chase' || g.st === 'covered') return; last = [...p]; blind = 0; g.sus = 1; planT = 0; set('chase'); say(pick(SAY.friend)); }
+  function alarm(p, words = SAY.friend) { if (g.st === 'chase' || g.st === 'covered') return; last = [...p]; blind = 0; g.sus = 1; planT = 0; set('chase'); say(pick(words)); }
+  /* 저장한 곳에서 다시: 맡은 길에서 p와 가장 먼 점에 섬 (달아날 틈) */
+  function away(p) { let b = 0; pts.forEach((q, i) => { if (hypot(q[0] - p[0], q[1] - p[1]) > hypot(pts[b][0] - p[0], pts[b][1] - p[1])) b = i; }); [g.x, g.z] = pts[leg = b]; look(); }
   /* 한 걸음. me = { x, z, box, moving, run, alert(경계 태세), smell(비린내 배수) } → 'caught' 또는 undefined */
   function update(dt, me) {
     if (g.st === 'covered') { t += dt; g.speed = 0; g.yaw = wrap(base + sin(t * 2.3) * 0.7); if (t < COVER.sec) return; last = [g.x, g.z]; blind = 9; set('search'); g.sus = 0.6; base = g.yaw; say(pick(SAY.free)); return; }
@@ -97,5 +99,5 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
     if (wait > 0) { wait -= dt; face(base + sin((2 - wait) * 3) * 0.7, dt, 3); if (g.exposed) wait = 0; else if (wait <= 0) { say(pick(SAY.none)); g.sus = 0; set('patrol'); } return; }
     if (!route.length && hypot(last[0] - g.x, last[1] - g.z) > 0.8) to(last); if (walk(G.look, dt)) { wait = 2; base = g.yaw; }
   }
-  return { g, reset, update, hear, open, cover, alarm, sees, get known() { return known; } };
+  return { g, reset, update, hear, open, cover, alarm, away, sees, get known() { return known; } };
 }

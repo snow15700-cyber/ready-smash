@@ -7,11 +7,11 @@ import { REEL } from './rules.js';
 const { PI, sin, cos, hypot, atan2 } = Math, mat = (color) => new THREE.MeshLambertMaterial({ color });
 const put = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
 
-/* 두 손으로 드는 짐. fish = 꼬리가 나온 양동이 · dish = 보자기에 싼 회 */
+/* 두 손으로 드는 짐. fish·sunja(금빛) = 꼬리가 나온 양동이 · dish = 보자기에 싼 회 */
 export function makeCargo(kind) {
   const g = new THREE.Group();
-  if (kind === 'fish') {
-    const tin = mat('#8fa3b5'), dark = mat('#5f7385'), fish = mat('#ff9a4a'), fin = mat('#ffc46b');
+  if (kind !== 'dish') {
+    const tin = mat('#8fa3b5'), dark = mat('#5f7385'), gold = kind === 'sunja', fish = mat(gold ? '#ffc42e' : '#ff9a4a'), fin = mat(gold ? '#fff0b0' : '#ffc46b'); if (gold) fish.emissive.set('#7a4a00');
     put(g, new THREE.CylinderGeometry(0.15, 0.115, 0.22, 20, 1, true), tin, 0, 0, 0).material.side = THREE.DoubleSide; put(g, new THREE.CylinderGeometry(0.115, 0.115, 0.01, 20), dark, 0, -0.105, 0); put(g, new THREE.TorusGeometry(0.15, 0.011, 6, 24), dark, 0, 0.11, 0, PI / 2);
     put(g, new THREE.CircleGeometry(0.143, 20), new THREE.MeshLambertMaterial({ color: '#4db4d8' }), 0, 0.07, 0, -PI / 2);
     g.userData.tails = [[0.02, 0], [-0.07, 0.04], [0.085, 0.03], [-0.03, -0.075], [0.05, 0.08]].map(([x, z], i) => { const tail = new THREE.Group(); tail.position.set(x, 0.07, z); tail.rotation.set(0, i * 1.3, (x > 0 ? -1 : 1) * 0.16); tail.visible = i === 0; g.add(tail);
@@ -29,7 +29,7 @@ export const waterYaw = (at) => { let best = 9, yaw = 0; for (let i = 0; i < 24;
 export function makeShade() {
   const m = new THREE.MeshBasicMaterial({ color: '#06202e', transparent: true, opacity: 0.62, depthWrite: false, depthTest: true, side: THREE.DoubleSide }), s = new THREE.Shape(); s.ellipse(0, 0, 0.42, 0.15, 0, PI * 2); const t = new THREE.Shape(); t.moveTo(-0.34, 0); t.lineTo(-0.68, 0.19); t.lineTo(-0.58, 0); t.lineTo(-0.68, -0.19);
   const g = new THREE.Group(); g.visible = false; for (const q of [s, t]) put(g, new THREE.ShapeGeometry(q, 20), m, 0, 0, 0, -PI / 2).renderOrder = 3; let k = 0;
-  return { group: g, tick(now, dt, on, big, at, yaw, pull) { k += ((on ? 1 : 0) - k) * Math.min(1, dt * 3); g.visible = k > 0.03; if (!g.visible) return; const a = now * (pull ? 2.6 : 0.7), R = pull ? 0.9 : 1.6, x = at[0] - sin(yaw) * 8.5 + cos(a) * R, z = at[1] - cos(yaw) * 8.5 + sin(a) * R; g.position.set(x, seaHeight(x, z, now) + 0.16, z); g.rotation.y = -a - PI / 2; g.scale.setScalar((big ? 2.8 : 1.3) * k); } };
+  return { group: g, tick(now, dt, on, big, at, yaw, pull) { k += ((on ? 1 : 0) - k) * Math.min(1, dt * 3); g.visible = k > 0.03; if (!g.visible) return; const a = now * (pull ? 2.6 : 0.7), R = pull ? 0.9 : 1.6, x = at[0] - sin(yaw) * 8.5 + cos(a) * R, z = at[1] - cos(yaw) * 8.5 + sin(a) * R; m.color.set(big === 2 ? '#ffb52e' : '#06202e'); g.position.set(x, seaHeight(x, z, now) + 0.16, z); g.rotation.y = -a - PI / 2; g.scale.setScalar((big ? 2.8 : 1.3) * k); } };
 }
 
 /* 🎣 물가에서만 드는 낚싯대. tick: 감은 만큼(0~1) 찌가 다가오고 대가 휨 */

@@ -379,6 +379,13 @@ export async function kimchCall(act, n) {
   return r;
 }
 
+// 📦 쉿, 낚시 금지 (supabase/191, docs/dev/stealth-fishing.md 5장): act = me·start·win · key = 's1'~'s10' 또는 주문 이름 · n 마리 · star 신선도 별. 결과 { status, stars, orders, fish, jobs, best, gold, run, got: { coins, title, item } }
+export async function stealthCall(act, key = '', n = 0, star = 1) {
+  const r = await call('pingpong_stealth', { p_token: token(), p_act: act, p_key: key, p_n: n, p_star: star });
+  if (r.status === 'ok' && r.player) { account.player = { ...EMPTY_STATS, ...r.player }; if (r.got.item) account.shop = null; } // 모자를 받음 → 옷장 다시 받기
+  return r;
+}
+
 // 챌린지 랠리도 김제빵의 부탁에 셈 (185): 내가 친 횟수. 코인·최고 기록은 없음
 export async function kimchRally(hits) {
   if (!account.loggedIn || hits < 1) return;
