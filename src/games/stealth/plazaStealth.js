@@ -191,7 +191,7 @@ function frame(nowS, p) {
 }
 /* 🎙️ 경비 목소리: 나와의 거리·화면에서의 방향대로. 여러 명이면 사람마다 높낮이가 조금 다름 */
 function cry(m, text) {
-  if (!S) return; const { g } = m.guard, me = S.at || START, dx = g.x - me[0], dz = g.z - me[1]; voice(text, { d: hypot(dx, dz), pan: sin(V().cam.yaw - atan2(-dx, -dz)), rate: [1, 0.92, 1.08][S.men.indexOf(m) % 3] });
+  if (!S) return; const { g } = m.guard, me = S.at || START, dx = g.x - me[0], dz = g.z - me[1]; voice(text, { d: hypot(dx, dz), pan: sin(V().cam.yaw - atan2(-dx, -dz)), rate: [1, 1.07, 1.14][S.men.indexOf(m) % 3] });
 }
 /* 🎵 지금 나야 할 소리 (sound.js). 이야기·작전 고르기·성공 = 작전 지시 곡, 잡히면 조용히 */
 function tune() {
