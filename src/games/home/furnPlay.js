@@ -3,14 +3,15 @@
 import { holdFood } from '../props/models.js';
 
 const ACTS = { coffeeTable: { a: 'mug', r: 0.95, y: 0.75 }, wallShelf: { a: 'snow', r: 1, y: 0.25 }, drawers: { a: 'dress', r: 0.85, y: 1.05 }, coatRack: { a: 'dress', r: 0.8, y: 1.3 },
-  clockMask: { a: 'clock', r: 0.9, y: 0.45 }, clockBag: { a: 'clock', r: 0.9, y: 0.5 }, clockWood: { a: 'clock', r: 0.9, y: 0.45 } };
+  clockMask: { a: 'clock', r: 0.9, y: 0.45 }, clockBag: { a: 'clock', r: 0.9, y: 0.5 }, clockWood: { a: 'clock', r: 0.9, y: 0.45 },
+  mirrorBall: { a: 'clock', r: 1.1, y: 1.7, text: '미러볼 켜기' }, penguinRack: { a: 'clock', r: 0.95, y: 1.15, text: '건드려 보기' }, miniSnowman: { a: 'clock', r: 0.9, y: 0.65, text: '콕 찌르기' }, hideBucket: { a: 'clock', r: 0.9, y: 0.6, text: '들춰 보기' } }; // a: 'clock' = 이웃의 가구 (누르면 userData.tap)
 const TEXT = { mug: '마시기', down: '내려놓기', snow: '스노볼 흔들기', dress: '옷 갈아입기', clock: '시계 누르기' };
 const keyOf = (it) => `${it.f}:${Math.round(it.x * 4)}:${Math.round(it.z * 4)}`;
 const LIFE = 30; // 한 잔(초, models.js EAT.life)
 // 받은 것 확인: 'mug' { f, n 든 지 ms } (f '' = 내려놓음) · 'snow'·'clock' { f } → 다듬은 것 | null
 export function cleanPlay(m) {
   if (m?.k === 'mug' && m.f === '') return { a: 'mug', f: '' };
-  const f = (m?.k === 'mug' ? /^coffeeTable:-?\d{1,2}:-?\d{1,2}$/ : m?.k === 'clock' ? /^clock(Mask|Bag|Wood):-?\d{1,2}:-?\d{1,2}$/ : /^wallShelf:-?\d{1,2}:-?\d{1,2}$/).exec(typeof m?.f === 'string' ? m.f : '')?.[0];
+  const f = (m?.k === 'mug' ? /^coffeeTable:-?\d{1,2}:-?\d{1,2}$/ : m?.k === 'clock' ? /^(?:clock(?:Mask|Bag|Wood)|mirrorBall|penguinRack|miniSnowman|hideBucket):-?\d{1,2}:-?\d{1,2}$/ : /^wallShelf:-?\d{1,2}:-?\d{1,2}$/).exec(typeof m?.f === 'string' ? m.f : '')?.[0];
   return f ? { a: m.k, f, n: Number.isFinite(m.n) ? Math.min(LIFE * 1000, Math.max(0, m.n)) : 0 } : null;
 }
 /* o: { deco, st, me(캐릭터), seen(a, b), seated(), standUp(), walkTo(x, z), dress(누름) | null, onMsg(글), onAct(), send(k, m) } */
@@ -27,7 +28,7 @@ export function createPlay(o) {
   function put(id) { const q = held.get(id); if (!q) return false; held.delete(id); q.h.drop(); return true; }
   function down() { go = null; if (put('me')) o.send?.('mug', { f: '' }); }
   function shake(key) { const it = find(key); return !!it?.obj.userData.shake?.(); }
-  function press(key) { const f = find(key)?.obj.userData.tap; f?.(); return !!f; }
+  function press(key) { const it = find(key), f = it?.obj.userData.tap; if (!f) return false; if (it.f === 'mirrorBall') { it.obj.rotation.y = 0; it.obj.userData.box = o.boxAt?.(it.obj.position) || null; } f(); return true; } // 🪩 빛 점이 그 방 벽까지
   function take(key) { const who = taker(key); if (who) { if (who !== 'me') o.onMsg('친구가 마시고 있어요'); return; } hold('me', o.me, key); o.onAct(); o.send?.('mug', { f: key, n: 0 }); }
   function use(it) {
     const a = act(it).a, key = keyOf(it);
@@ -48,7 +49,7 @@ export function createPlay(o) {
       return at && { key: `pl:${this.kind()}:${keyOf(at)}`, d };
     },
     kind() { const a = at && act(at)?.a; return a === 'mug' && held.get('me')?.key === keyOf(at) ? 'down' : a; },
-    text() { return TEXT[this.kind()] || ''; },
+    text() { return (at && ACTS[at.f].text) || TEXT[this.kind()] || ''; },
     act() { if (at && deco.items.includes(at)) use(at); },
     pin() { const [x, z] = at?.obj ? spot(at) : []; return at?.obj ? [x, at.obj.position.y + ACTS[at.f].y, z] : null; },
     down,

@@ -410,7 +410,13 @@ async function sqlCheck() {
     must(a.status === 'ok' && a.price === 500 && a.coins === 700 && a.furn.clockBag === 1 && b.coins === 200 && b.furn.clockBag === 2, '192: 시계 사기가 이상해요: ' + JSON.stringify([a, b]));
     must(c.status === 'coins' && c.price === 500, '192: 코인이 모자란데 시계가 사져요: ' + JSON.stringify(c));
     must(buy('clockWood').status === 'coins', '192: 나무 시계가 없어요');
-    psql(DB, `delete from public.pingpong_npc where player_id = ${who}; delete from public.pingpong_home_furn where player_id = ${who} and furn_id like 'clock%'; update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+    // 193 펭귄·눈사람 아이 가구: 저마다 그 단골을 끝내야 · 산 것은 집에 놓을 수 있음(가진 개수까지)
+    coins(1100); must(buy('mirrorBall').status === 'locked' && buy('hideBucket').status === 'locked', '193: 다른 단골의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'penguin', 5), (${who}, 'snowkid', 4);`);
+    const m = buy('mirrorBall'); must(m.status === 'ok' && m.price === 500 && m.coins === 600 && buy('penguinRack').status === 'ok' && buy('miniSnowman').status === 'locked', '193: 펭귄 가구 사기가 이상해요: ' + JSON.stringify(m));
+    const h0 = psql(DB, `select lver from public.pingpong_home where player_id = ${who};`).trim();
+    if (h0) { const sv = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`), one = { f: 'mirrorBall', x: 0, z: 0, r: 0, t: 0 }; must(sv([one]).status === 'ok' && sv([one, { ...one, x: 2 }]).status === 'not_owned' && sv([{ ...one, f: 'hideBucket' }]).status === 'not_owned', '193: 이웃의 가구 놓기가 이상해요'); psql(DB, `update public.pingpong_home set layout = '[]', lver = ${+h0} where player_id = ${who};`); }
+    psql(DB, `delete from public.pingpong_npc where player_id = ${who}; delete from public.pingpong_home_furn where player_id = ${who} and (furn_id like 'clock%' or furn_id in ('mirrorBall', 'penguinRack')); update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
   // 124 ✏️ 꾸미기 저장: 가진 개수 안 · 집 바닥 안 · 정수만 · 40개까지 · 이사하면 비움 (점검봇은 위 122에서 2-A 집, 123에서 스타터팩 + 의자 40)
   {

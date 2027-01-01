@@ -492,7 +492,7 @@ export function createHomeView(canvas, o) {
   });
   // 🧸 머그잔·스노볼·옷장 (furnPlay.js)
   let dressing = null; // 👕 옷장을 연 동안 { 원래 카메라 }
-  const play = createPlay({ deco, st, me, seen: furn.seen, seated: () => !!furn.on, standUp: () => furn.stand(), walkTo: (x, z) => walkTo(x, z), dress: o.onDress || null, onMsg: (t) => o.onMsg?.(t), onAct: () => { stopEmote(meF); playUI('click'); }, send: (k, m) => o.onPlay?.(k, m) });
+  const play = createPlay({ boxAt: (p) => { const r = kit.rooms.find((q) => p.x >= q.x0 && p.x <= q.x1 && p.z >= q.z0 && p.z <= q.z1); return r && { x0: r.x0 - p.x, x1: r.x1 - p.x, z0: r.z0 - p.z, z1: r.z1 - p.z, h: 2.3, cam: camera }; }, deco, st, me, seen: furn.seen, seated: () => !!furn.on, standUp: () => furn.stand(), walkTo: (x, z) => walkTo(x, z), dress: o.onDress || null, onMsg: (t) => o.onMsg?.(t), onAct: () => { stopEmote(meF); playUI('click'); }, send: (k, m) => o.onPlay?.(k, m) });
   // 걷기 표시 (누른 곳 동그라미)
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
   mark.rotation.x = -Math.PI / 2; mark.position.y = 0.07; mark.visible = false; scene.add(mark);

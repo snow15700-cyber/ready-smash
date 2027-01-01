@@ -5,6 +5,7 @@ import { makeFurniture } from '../home/furniture.js';
 import { COL, rbox, toon } from '../home/homeBuild.js';
 import { LATE_CLOCKS } from './neighborFurn.js';
 import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
+import { ANGLER_FURN, BUTLER_FURN } from './neighborFurnPlaza.js';
 
 const Y = 0.05, TOP = 0.67; // 마루 · 책상 윗면
 const clock = (root, id, x, y, z, ry = 0, at, only) => { const g = new THREE.Group(); LATE_CLOCKS[id](g, at, only); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
@@ -18,13 +19,12 @@ function shelf(k, rows, dist, ty) {
   rows.forEach((row, j) => { const y = -j * 0.56; rbox(r, 1.95, 0.05, 0.42, toon(COL.slab), 0, y - 0.025, 0, 0.015); rbox(r, 1.95, 0.56, 0.03, toon(0xf3e7d2), 0, y + 0.255, -0.21, 0.01); row.forEach(([id, text, at, only], i) => { clock(r, id, (i - 1) * 0.62, y, -0.02, 0, at, only); const s = label(text); s.position.set((i - 1) * 0.62, y - 0.06, 0.216); s.scale.setScalar(0.9); r.add(s); }); });
   return { noChar: true, cam: { target: [0, ty, 0], dir: [0.1, 0.24, 1], dist } };
 }
-// 가구 세 가지를 방에 나란히 · one = 하나만 가까이 · play = 처음부터 누른 모습(스크린샷용)
-const three = (k, SET, xs, dist, ty, { wide = 5, floor = COL.pale, box = false } = {}) => {
-  const W = wide / 2; k.room('', -W, -1.1, W, 1.3, { color: floor, seed: 4 }); k.wall([-W, -1.1], [W, -1.1], { paint: COL.cream, h: 2.7 });
-  Object.keys(SET).forEach((id, i) => { const g = new THREE.Group(); SET[id](g); g.position.set(xs[i], Y, 0); if (id === 'A' && box) g.userData.box = { x0: -W - xs[i], x1: 99, z0: -1.1, z1: 99, h: 2.6 }; k.root.add(g); const s = label(`${id} ${NAMES[box ? 0 : 1][i]}`); s.position.set(xs[i], Y + 0.02, box ? 0.7 : 0.55); s.rotation.x = -PI / 2.6; s.scale.setScalar(box ? 2 : 1.3); k.root.add(s); });
+// 가구 두 가지를 방에 나란히
+const pair = (k, SET, names, gap, dist, ty, { wide = 3, ball = false } = {}) => {
+  const W = wide / 2; k.room('', -W, -1.1, W, 1.3, { color: COL.pale, seed: 4 }); k.wall([-W, -1.1], [W, -1.1], { paint: COL.cream, h: 2.7 });
+  Object.keys(SET).forEach((id, i) => { const g = new THREE.Group(), x = (i - 0.5) * gap; SET[id](g); g.position.set(x, Y, 0); if (id === 'A' && ball) g.userData.box = { x0: -W - x, x1: 99, z0: -1.1, z1: 99, h: 2.6 }; k.root.add(g); const s = label(`${id} ${names[i]}`); s.position.set(x, Y + 0.02, ball ? 0.7 : 0.62); s.rotation.x = -Math.PI / 2.6; s.scale.setScalar(ball ? 2 : 1.3); k.root.add(s); });
   return { noChar: true, cam: { target: [0, ty, 0], dir: [0.08, 0.35, 1], dist } };
 };
-const PI = Math.PI, NAMES = [['미러볼', '펭귄 옷걸이', '얼음 하키'], ['미니 눈사람', '숨바꼭질 양동이', '썰매 언덕']];
 const T = (h, m) => new Date(2027, 0, 1, h, m);
 const room = (id) => (k) => {
   const p = HOUSE_PLANS.find((q) => q.id === '1-B'); p.build(k); const r = k.root, put = (f, x, z, ry = 0) => { const g = makeFurniture(f); g.position.set(x, Y, z); g.rotation.y = ry; r.add(g); };
@@ -36,6 +36,8 @@ export const NEIGHBOR_VIEWS = [
   { id: 'K-1', size: 'K', name: '지각 대리 전자시계 세 가지', note: '지금 시각을 보여 줌 · 시계를 클릭하면 "5분만 더"', build: (k) => shelf(k, [[['A', 'A 안대 쓴 시계'], ['B', 'B 서류가방 시계'], ['C', 'C 나무 시계']]], 2.9, 0.13) },
   { id: 'K-2', size: 'K', name: '눌렀을 때 · 아침 9시', note: '위 = 눌렀을 때 · 아래 = 아침 9시부터 10분 동안 시각과 번갈아', build: (k) => shelf(k, [[['A', '눌렀을 때', T(7, 30), 'nap'], ['B', '눌렀을 때', T(7, 30), 'nap'], ['C', '눌렀을 때', T(7, 30), 'nap']], [['A', '아침 9시', T(9, 3), 'late'], ['B', '아침 9시', T(9, 3), 'late'], ['C', '아침 9시', T(9, 3), 'late']]], 3.6, -0.16) },
   ...['A', 'B', 'C'].map((id, i) => ({ id: `K-${i + 3}`, size: 'K', name: `책상 위 ${id}`, note: '내 집 원룸 책상에 올린 모습 (실제 크기)', build: room(id) })),
-  { id: 'K-6', size: 'K', name: '가짜 펭귄의 가구 세 가지', note: '하나씩 클릭해 보세요 · 미러볼 = 빛 점이 돎 · 옷걸이 = 날개를 파닥 · 얼음 하키 = 골!', build: (k) => three(k, PENGUIN_FURN, [-1.1, 0.25, 1.45], 6.6, 1.3, { box: true }) },
-  { id: 'K-7', size: 'K', name: '눈사람 아이의 가구 세 가지', note: '하나씩 클릭해 보세요 · 눈사람 = 표정 다섯 · 양동이 = 빼꼼 · 썰매 언덕 = 슝', build: (k) => three(k, KID_FURN, [-0.85, -0.12, 0.8], 3.1, 0.25, { wide: 3 }) },
+  { id: 'K-6', size: 'K', name: '가짜 펭귄의 가구', note: '하나씩 클릭해 보세요 · 미러볼 = 빛 점이 돎 · 옷걸이 = 날개를 파닥', build: (k) => pair(k, PENGUIN_FURN, ['미러볼', '펭귄 옷걸이'], 1.5, 6.6, 1.3, { wide: 5, ball: true }) },
+  { id: 'K-7', size: 'K', name: '눈사람 아이의 가구', note: '하나씩 클릭해 보세요 · 눈사람 = 표정 다섯 · 양동이 = 빼꼼', build: (k) => pair(k, KID_FURN, ['안 녹는 눈사람', '숨바꼭질 양동이'], 0.9, 2.9, 0.25) },
+  { id: 'K-8', size: 'K', name: '낚시 영감의 가구', note: '하나씩 클릭해 보세요 · 낚시 의자 = 입질(집에서는 앉을 수 있어요) · 양동이 = 물고기가 퐁', build: (k) => pair(k, ANGLER_FURN, ['캠핑 낚시 의자', '물고기 양동이'], 1.25, 3.6, 0.4) },
+  { id: 'K-9', size: 'K', name: '고양이 집사의 가구', note: '하나씩 클릭해 보세요 · 캣타워 = 방울이 흔들(집에서는 내 고양이가 올라가요) · 은쟁반 = 고양이 만찬', build: (k) => pair(k, BUTLER_FURN, ['나비넥타이 캣타워', '은쟁반 밥상'], 1.1, 3.6, 0.45) },
 ];
