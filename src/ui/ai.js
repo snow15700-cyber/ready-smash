@@ -29,7 +29,6 @@ export function startAI() {
   setGame(new Game(world, {
     mySide: 0,
     mode: 'ai',
-    chargeServe: true, // 🏓 충전 서브 (docs/dev/serve.md) — 1단계는 여기만
     names: ['나', AI_NAME],
     hud,
     // 김제빵 코스튬: 프라이팬 + 요리사 모자 + 김제빵 앞치마 (보기만)
