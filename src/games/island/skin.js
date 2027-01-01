@@ -161,17 +161,17 @@ export function bakeSkin(ren, { snow, ground, paves, lamps, shops, dots }) {
   const prev = ren.getRenderTarget(), au = ren.shadowMap.autoUpdate, ne = ren.shadowMap.needsUpdate; ren.shadowMap.autoUpdate = ren.shadowMap.needsUpdate = false;
   ren.setRenderTarget(g0); ren.clear(); ren.render(S, cam); ren.setRenderTarget(RT); ren.render(S2, c2); ren.setRenderTarget(prev); ren.shadowMap.autoUpdate = au; ren.shadowMap.needsUpdate = ne;
   let R2 = null; // 📦 불빛만 다른 지도 한 장 더 (잠입 놀이의 밤, ops.js). 처음 쓸 때 한 번 그림
-  alt = (lit) => {
+  alt = (lit, ready) => { // ready = 그려만 두고 갈아 끼우지 않음
     if (!lit) { SK.skMap.value = RT.texture; return; }
     if (!R2) {
       const t = lightTex(lit, shops, [], box), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { a: { value: RT.texture }, lt: { value: t } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 u; uniform sampler2D a, lt; void main(){ gl_FragColor = vec4(textureLod(a, u, 0.0).rg, texture2D(lt, u).rg); }' });
       const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), old = ren.getRenderTarget(), au2 = ren.shadowMap.autoUpdate; q.frustumCulled = false; s.add(q); R2 = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
       ren.shadowMap.autoUpdate = false; ren.setRenderTarget(R2); ren.render(s, new THREE.Camera()); ren.setRenderTarget(old); ren.shadowMap.autoUpdate = au2; t.dispose(); m.dispose(); q.geometry.dispose();
     }
-    SK.skMap.value = R2.texture;
+    if (!ready) SK.skMap.value = R2.texture;
   };
   SK.skMap.value = RT.texture; g0.depthTexture.dispose(); g0.dispose(); lt.dispose(); mat.dispose(); fs.geometry.dispose(); S.children.forEach((o) => o.material.dispose());
 }
 
-export const skinLamps = (lit) => alt?.(lit); // lit = 켜 둘 가로등 [[x, y, z]] · null = 원래대로
+export const skinLamps = (lit, ready) => alt?.(lit, ready); // lit = 켜 둘 가로등 [[x, y, z]] · null = 원래대로
 export { noiseTex }; // 겨울 마을도 같은 결 그림을 씀 (village/vskin.js)

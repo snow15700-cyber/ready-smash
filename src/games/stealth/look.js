@@ -36,16 +36,31 @@ export function makeBox(gold = false) {
   return g;
 }
 
-/* 경비: 남색 옷·모자·손전등·콧수염. 허리가 휘는 새 몸(motion/bend.js), 몸동작은 moves.js */
-export function makeGuardFig() {
+/* 주차 담당의 형광 조끼(앞이 살짝 트임, 은색 띠 둘)와 목에 건 호루라기 */
+function makeVest(b) {
+  const lime = mat('#d6ee3c'), silver = mat('#eef1f4'), gap = 0.16; lime.emissive.set('#3c4700'); for (const m of [lime, silver]) m.side = THREE.DoubleSide;
+  const ring = (r, h, m, y) => put(b, new THREE.CylinderGeometry(r, r, h, 32, 1, true, PI + gap, PI * 2 - gap * 2), m, 0, y, 0);
+  ring(0.19, 0.33, lime, 0.645); put(b, new THREE.SphereGeometry(0.19, 32, 8, PI * 1.5 + gap, PI * 2 - gap * 2, 0.62, PI / 2 - 0.62), lime, 0, 0.81, 0); ring(0.193, 0.034, silver, 0.55); ring(0.193, 0.034, silver, 0.67);
+  const red = mat('#e2483d'); for (const s of [-1, 1]) put(b, new THREE.CapsuleGeometry(0.006, 0.15, 3, 6), red, s * 0.035, 0.8, -0.186, 0.16, 0, s * -0.42); // 목줄
+  put(b, new THREE.CylinderGeometry(0.022, 0.022, 0.022, 14), red, 0, 0.71, -0.205, 0, 0, PI / 2); put(b, new THREE.BoxGeometry(0.018, 0.014, 0.045), red, 0, 0.725, -0.222);
+}
+/* 빨간 경광봉 (손전등 자리, 앞 = −z) */
+function makeBaton(t, dark) {
+  put(t, new THREE.CylinderGeometry(0.026, 0.026, 0.15, 12), dark, 0, 0, 0.045, PI / 2); put(t, new THREE.CylinderGeometry(0.034, 0.034, 0.018, 12), dark, 0, 0, -0.035, PI / 2);
+  put(t, new THREE.CapsuleGeometry(0.027, 0.24, 6, 14), new THREE.MeshLambertMaterial({ color: '#ff4a32', emissive: '#d42a12' }), 0, 0, -0.19, PI / 2);
+}
+
+/* 경비: 남색 옷·모자·손전등·콧수염. 허리가 휘는 새 몸(motion/bend.js), 몸동작은 moves.js. kind 'car' = 주차 담당(광장, games/guards): 형광 조끼·호루라기·빨간 경광봉, 콧수염 없음 */
+export function makeGuardFig(kind = '') {
+  const car = kind === 'car';
   const c = makeCharacter('#2b3a67'); c.setHold(true); hidePaddle(c); c.setTag(null);
   const navy = mat('#2d3b63'), dark = mat('#1d2744'), gold = mat('#e8b84a'), hair = mat('#54382a'), skin = mat('#f1cfa9'); const torso = c.body.children[0]; torso.material = navy; c.head.material = skin;
   const b = c.body, hx = new THREE.Group(); hx.position.set(0, 1.17, 0); b.add(hx);
   put(hx, new THREE.CylinderGeometry(0.19, 0.17, 0.11, 24), navy, 0, 0.13, 0.01); put(hx, new THREE.CylinderGeometry(0.205, 0.19, 0.035, 24), navy, 0, 0.195, 0.01); put(hx, new THREE.CylinderGeometry(0.173, 0.173, 0.03, 24), dark, 0, 0.085, 0.01);
   const brim = put(hx, new THREE.CylinderGeometry(0.17, 0.17, 0.018, 24, 1, false, PI / 2, PI), dark, 0, 0.075, -0.05, -0.16); brim.scale.z = 1.25; put(hx, new THREE.OctahedronGeometry(0.034), gold, 0, 0.14, -0.175).scale.z = 0.4;
-  for (const s of [-1, 1]) { put(hx, new THREE.SphereGeometry(0.02, 10, 8), dark, s * 0.06, 0.015, -0.15).scale.y = 0.55; const m = put(hx, new THREE.CapsuleGeometry(0.019, 0.06, 4, 8), hair, s * 0.042, -0.055, -0.152, 0, 0, s * 1.25); m.scale.z = 0.8; } // 졸린 눈 · 콧수염
-  put(b, new THREE.TorusGeometry(0.187, 0.018, 8, 28), dark, 0, 0.42, 0, PI / 2); put(b, new THREE.BoxGeometry(0.055, 0.045, 0.02), gold, 0, 0.42, -0.198); put(b, new THREE.OctahedronGeometry(0.032), gold, -0.08, 0.77, -0.165).scale.z = 0.4;
-  const torch = new THREE.Group(); torch.position.set(0.27, 0.6, -0.2); b.add(torch); put(torch, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12), dark, 0, 0, 0.035, PI / 2); put(torch, new THREE.CylinderGeometry(0.052, 0.034, 0.06, 14), dark, 0, 0, -0.11, -PI / 2); put(torch, new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: '#fff2c4' }), 0, 0, -0.142, 0, PI);
+  for (const s of [-1, 1]) { put(hx, new THREE.SphereGeometry(0.02, 10, 8), dark, s * 0.06, 0.015, -0.15).scale.y = car ? 1.15 : 0.55; if (car) continue; const m = put(hx, new THREE.CapsuleGeometry(0.019, 0.06, 4, 8), hair, s * 0.042, -0.055, -0.152, 0, 0, s * 1.25); m.scale.z = 0.8; } // 졸린 눈 · 콧수염
+  put(b, new THREE.TorusGeometry(0.187, 0.018, 8, 28), dark, 0, 0.42, 0, PI / 2); put(b, new THREE.BoxGeometry(0.055, 0.045, 0.02), gold, 0, 0.42, -0.198); put(b, new THREE.OctahedronGeometry(0.032), gold, -0.08, 0.77, car ? -0.18 : -0.165).scale.z = 0.4; if (car) makeVest(b);
+  const torch = new THREE.Group(); torch.position.set(0.27, 0.6, -0.2); b.add(torch); if (car) makeBaton(torch, dark); else { put(torch, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12), dark, 0, 0, 0.035, PI / 2); put(torch, new THREE.CylinderGeometry(0.052, 0.034, 0.06, 14), dark, 0, 0, -0.11, -PI / 2); put(torch, new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: '#fff2c4' }), 0, 0, -0.142, 0, PI); }
   c.group.traverse((o) => { o.castShadow = false; });
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); blob.position.y = 0.02; c.group.add(blob);
   const mark = makeMark(); mark.sp.position.y = 1.72; c.group.add(mark.sp);
