@@ -93,7 +93,9 @@ function thud(B, t, f, vol) { const s = B.ctx.createBufferSource(), q = B.ctx.cr
 /* big = 큰 물고기 · step은 바닥 이름(field/floor.js) */
 export function sfx(kind, big = false) {
   const B = audioBus(); if (!B?.noise) return; const t = B.ctx.currentTime + 0.005, vary = 0.95 + Math.random() * 0.1;
-  if (kind === 'box') { if (play(B, 'box', { rate: vary })) return; thud(B, t + 0.1, 700, 0.5); note(B, 120, t + 0.1, 0.12, { type: 'sine', vol: 0.22, to: 70 }); }
+  if (kind === 'tick') note(B, 1150, t, 0.035, { vol: 0.05 }); // 룰렛 칸 넘어가는 소리
+  else if (kind === 'grade') { note(B, big ? 784 : 523, t, 0.12, { vol: 0.11 }); if (big) { note(B, 988, t + 0.09, 0.14, { vol: 0.11 }); note(B, 1318, t + 0.19, 0.34, { vol: 0.12 }); } } // 멈춤 (희귀는 세 음)
+  else if (kind === 'box') { if (play(B, 'box', { rate: vary })) return; thud(B, t + 0.1, 700, 0.5); note(B, 120, t + 0.1, 0.12, { type: 'sine', vol: 0.22, to: 70 }); }
   else if (kind === 'step') { if (footstep(big)) footstep(big, { wait: 0.275 }); else thud(B, t, 520, 0.34); } // 0.55초마다 불림 = 두 걸음
   else if (kind === 'splash') { if (play(B, big ? 'splash2' : 'splash1', { rate: vary })) return; thud(B, t, 1800, 0.5); thud(B, t + 0.07, 900, 0.4); thud(B, t + 0.17, 2600, 0.16); }
   else if (kind === 'catch') { play(B, big ? 'splash2' : 'splash1', { vol: 0.5, rate: vary }); sfx('goal'); } // 첫 마리: 경비에게 안 들리는 작은 첨벙 + 띠링
