@@ -422,7 +422,7 @@ export function createHomeView(canvas, o) {
   // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
   let petGo = null; // 쓰다듬으러 가는 고양이 id
   const s0 = rules.nearest(spawn[0] + 0.8, spawn[1] - 0.6) || spawn;
-  const cats = createHomeCats({ scene, camera, rules: () => homeRules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0, busy: () => (out || store ? [] : furn.busy()) });
+  const cats = createHomeCats({ scene, camera, rules: () => homeRules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0, here: () => !out && !store && !doorCut.on, dark: () => !!lit && !lit.room, lit: (it) => !!lit?.isOn(it), onGreet: (id) => o.onCatGreet?.(id), busy: () => (out || store ? [] : furn.busy()) });
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
   let snow = null; // ⛄ 눈사람 만들기 (처음 나갈 때 만듦)
@@ -1456,6 +1456,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { sk, get npc() { return npc; }, get store() { return store; }, get fleet() { return fleet; }, get autos() { return autos; }, get train() { return train; }, get party() { return party; }, get fight() { return fight; }, get pals() { return pals; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id, carLk(id), ren); village?.setCar?.(id, carLk(id), ren); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
+    debug: { sk, get npc() { return npc; }, get store() { return store; }, get fleet() { return fleet; }, get autos() { return autos; }, get train() { return train; }, get party() { return party; }, get fight() { return fight; }, get pals() { return pals; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id, carLk(id), ren); village?.setCar?.(id, carLk(id), ren); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catDo: (id, k) => cats.goNow(id, k), catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
   };
 }
