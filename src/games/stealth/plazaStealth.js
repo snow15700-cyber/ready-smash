@@ -1,20 +1,25 @@
-// 📦 쉿, 낚시 금지 — 광장에 붙는 곳 + 한 판 진행 (docs/dev/stealth-fishing.md). 지금 = 1단계: 상자·등 뒤 고정 시점·경비 1~3명·상자 들추기·추격 (배달·신선도·차는 2단계)
-//  횟집 옆 빈 상자에서 E → 물가의 빛나는 곳까지 숨어감 → 거기서 상자를 벗고 6초 버팀(낚시 흉내) → 횟집으로 돌아오면 성공
-//  · 걷기는 광장 WASD(ui/plazaKeys.js) 그대로라 남에게 내 자리는 보통처럼 보임. 상자·경비는 내 화면에만(소식 0건, 남에게 상자 보이기는 5단계)
+// 📦 쉿, 낚시 금지 — 광장에 붙는 곳 + 한 판 진행 (docs/dev/stealth-fishing.md). 지금 = 2단계: 이야기 1~3편 · 배달 · 신선도 · 자동차 · 꾹 눌러 감기 · 짐더미
+//  횟집 옆 빈 상자에서 E → 편 고르기 → 사장님 이야기(talk.js) → steal: 물가에서 꾹 눌러 감아 낚고 횟집으로 · give: 회를 가게 문 앞까지 → 상자를 벗고 내려놓으면 성공
+//  · 걷기는 광장 WASD(ui/plazaKeys.js) 그대로라 남에게 내 자리는 보통처럼 보임. 상자·경비는 내 화면에만(소식 0건, 남에게 상자 보이기는 6단계)
 //  · 카메라는 plazaView.js setLock(등 뒤 고정)·lookBy(마우스). 마우스가 풀리면(Esc) 멈춤
 import * as THREE from 'three';
 import { PLAZA } from '../../arena-plaza.js';
 import { MARKET } from '../../campusLayout.js';
-import { audioBus, initAudio } from '../../audio.js';
+import { audioBus, initAudio, playCarHorn } from '../../audio.js';
 import { IS_TEST } from '../../net.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { hidePaddle, showPaddle } from '../fishing/world.js';
 import { ISLE } from '../island/flag.js';
+import { nearRoad } from '../island/roads.js';
+import { HALF, NOSE } from '../island/traffic.js';
+import { coverSolids, makeCargo, makePiles, makeTackle } from './cargo.js';
 import { createGuard } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
-import { ALERT, BOXED, GOALS, GUARD, LEVELS, ME, REACH, START, START_YAW, WATCH } from './rules.js';
-import { beside, camBlocks } from './sight.js';
+import { ALERT, BOXED, CAR, EPISODES, FRESH, GUARD, ME, REACH, REEL, SAY, SPOTS, START, START_YAW } from './rules.js';
+import { beside, camBlocks, setCovers } from './sight.js';
 import { sfx } from './sound.js';
+import { STORY, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
 // 🧪 테스트할 때만: 테스트 링크 · 내 PC(localhost) · ?stealth=1 (끄기 ?stealth=0)
@@ -23,38 +28,87 @@ const OPEN = ISLE && !IS_MOBILE && Q !== '0' && (Q === '1' || IS_TEST || ['local
 const HOME = MARKET.door, EYE = { up: 1.45, box: 0.62 }, LOOKY = { up: 1.1, box: 0.72 };
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable), $ = (q) => ui.querySelector(q), { hypot, atan2, sin, cos } = Math;
 
-let S = null, ui = null, prop = null, pin = null, near = false, picking = false, level = 1, shift = false, was = 0, moving = false; // S = 지금 판 · prop = 횟집 옆 빈 상자 · moving = 시작 자리로 옮기는 중
+let S = null, ui = null, prop = null, pin = null, near = false, picking = false, ep = 0, shift = false, hold = false, piles = null, was = 0, moving = false; // S = 지금 판 · ep = 고른 편(0부터) · hold = 꾹 누르는 중(왼쪽 단추·E) · prop = 횟집 옆 빈 상자 · moving = 시작 자리로 옮기는 중
 const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v = new THREE.Vector3(), canvas = () => world.renderer.domElement;
 const quiet = () => !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro, .isle-ride') && !document.querySelector('.howto-pop:not(.hidden)');
 const free = () => !S && !picking && plazaApi.canWalk?.() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && quiet() && !addons().some((a) => a.id !== 'stealth' && (a.takesOver?.() || a.seated?.()));
 
+/* 깬 편 (이 브라우저에만, 서버 저장은 6단계): { 편 번호: 별 } */
+const KEY = 'smash-stealth'; let stars = {}; try { stars = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { stars = {}; }
+const E = () => EPISODES[ep], head = () => `작전 ${ep + 1} · ${E().name}`, rate = (f) => (f >= FRESH.star3 ? 3 : f >= FRESH.star2 ? 2 : 1), carrying = () => !!S && (E().job === 'give' ? S.step === 0 : S.step === 1);
+
 /* ───── 시작 · 끝 ───── */
-function choose() { if (!free()) return; initAudio(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); win('level'); } // 난이도 고르기
-function unpick() { if (!picking) return; picking = false; ui.hidden = true; ui.classList.remove('pick'); win(''); }
-function start(lv = level) {
-  unpick(); if (!free()) return; initAudio(); makeUi(); level = lv; const L = LEVELS[lv];
+function choose() { if (!free()) return; initAudio(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); win('list'); } // 편 고르기
+function brief(i) { ep = i; win(''); document.body.classList.add('stealth-on'); talk(ui, head(), STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
+function unpick() { if (!picking) return; picking = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); }
+function start(i = ep) {
+  unpick(); if (!free()) return; initAudio(); makeUi(); ep = i; const L = E();
   const root = V().root, box = makeBox(), goal = makeGoal(), noise = makeNoise(), men = L.posts.map((post) => { // 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선
     const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
     m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => speak(m, t), onState: (st) => onState(m, st) }); return m;
   });
-  S = { box, men, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: GOALS[0], lockAt: 0, locked: false };
+  covers(true); const c = fig()?.c, cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
+  S = { c, cargo, tackle: c && makeTackle(c, root), box, men, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
   root.add(goal.group, noise.mesh); document.body.classList.add('stealth-on'); ui.hidden = false; again();
 }
 function again() { // 처음 자리에서 (다시 하기도)
-  const root = V().root; wear(false, true); moving = true; plazaApi.jump(START); moving = false; if (!S) return;
-  Object.assign(S, { paused: false, over: '', step: 0, time: 0, seen: 0, target: GOALS[(Math.random() * GOALS.length) | 0], at: null, stillT: 9 }); S.goal.at(S.target); if (S.goal.group.parent !== root) root.add(S.goal.group);
+  const root = V().root; hold = false; getUp(); S.tackle?.show(false); wear(false, true); moving = true; plazaApi.jump(START); moving = false; if (!S) return;
+  Object.assign(S, { paused: false, over: '', step: 0, time: 0, seen: 0, target: E().job === 'give' ? E().to : SPOTS[E().spots[(Math.random() * E().spots.length) | 0]], at: null, stillT: 9, fresh: 100, reel: 0, safeT: 0, hornT: 0, hits: 0, here: false }); S.goal.at(S.target); if (S.goal.group.parent !== root) root.add(S.goal.group);
   const f = fig(); if (f) f.yaw = START_YAW; V().setLock(null); V().setLock({ dist: 3.5, pitch: 0.24, minPitch: 0.02, maxPitch: 0.62, side: 0.42, eyeY: EYE.up, lookY: LOOKY.up, obs: camBlocks() }); V().cam.yaw = START_YAW;
-  S.look = 0; S.alert = 0; for (const m of S.men) { m.guard.reset(S.target); m.bub.visible = false; } win(''); help(12); grabMouse(); draw(true);
+  S.alert = 0; for (const m of S.men) { m.guard.reset(S.target); m.bub.visible = false; } win(''); help(12); grabMouse(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; shift = false; const s = S; wear(false, true); S = null; for (const g of [s.box, s.goal.group, s.noise.mesh, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
+  if (!S) return; shift = hold = false; const s = S; getUp(); wear(false, true); hush(); grip(false); s.tackle?.free(); s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; covers(false); const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const g of [s.box, s.goal.group, s.noise.mesh, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
   V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
-function finish(kind) { S.over = kind; sfx(kind === 'win' ? 'win' : 'caught'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { if (S?.over === kind) win(kind); }, kind === 'win' ? 250 : 750); }
+/* 짐더미: 놀이 동안만 세우고 걷기·시야를 막음 (자리를 고르면 광장에 늘) */
+function covers(on) {
+  if (on === !!piles) return; if (on) { piles = makePiles(); piles.userData.noBake = true; V().root.add(piles); } else { dispose(piles); piles = null; }
+  setCovers(on ? coverSolids : []); PLAZA.nav.add([...(PLAZA.isle?.solids || []), ...(on ? coverSolids : [])]);
+}
+/* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
+function grip(on) {
+  const { c, cargo } = S || {}; if (!c || on === (cargo.parent != null)) return; if (on) { cargo.position.set(0, 0.7, -0.34); c.body.add(cargo); c.hands.holdIn(cargo, -0.19, -0.03, 0); c.hands.gripPaddleIn(cargo, 0.19, -0.03, 0); return; }
+  cargo.removeFromParent(); if (c.hands.holding === cargo) c.hands.release(); if (c.hands.paddleHeld === cargo) c.hands.releasePaddle();
+}
+/* 물가에서 낚기·내려놓기 */
+function act() { if (!S || S.paused || S.over || S.down || S.on || !S.here) return; if (E().job === 'steal' && S.step === 0) return; finish('win'); }
+function reelFrame(nowS, dt, me) {
+  const t = S.tackle, at = S.here && !S.step && !S.on && !S.down && E().job === 'steal' && !S.paused && !S.over; if (!t) return; if (!at) { t.show(false); if (!S.here && S.reel) S.reel = Math.max(0, S.reel - dt * REEL.slip); return; }
+  grip(false); t.show(true, me); const pull = hold; S.reel = Math.max(0, Math.min(1, S.reel + (pull ? dt / REEL.sec : -dt * REEL.slip))); S.c.group.rotation.y = t.yaw; t.tick(nowS, S.reel, pull ? 1 : 0, me); // 몸은 물을 보고, 고개(화면)만 돎
+  if (pull && (S.tickT = (S.tickT || 0) - dt) <= 0) { S.tickT = 0.16; sfx('reel'); } if (S.reel >= 1) { hold = false; t.show(false); S.step = 1; S.target = HOME; S.here = false; S.goal.at(HOME); sfx('goal'); help(6); draw(true); }
+}
+
+/* ───── 자동차 (광장 섬을 도는 차, 내 화면에서만. noBrake라 내 앞에서 안 멈춤) ───── */
+function carFrame(me, dt) {
+  const T = PLAZA.isle?.cars; if (!T) return; T.rush = E().rush; S.safeT = Math.max(0, S.safeT - dt); S.hornT = Math.max(0, S.hornT - dt); if (S.down || T.duo) return; const n = nearRoad(me[0], me[1], 'town'), road = n && n.d < 2.6;
+  for (const c of T.list) {
+    const fx = c.dx ?? -sin(c.yaw), fz = c.dz ?? -cos(c.yaw), x = me[0] - c.x, z = me[1] - c.z, a = x * fx + z * fz, b = x * fz - z * fx;
+    if (road && !S.hornT && a > 2 && a < CAR.horn && Math.abs(b) < 1.6 && c.v > 1) { S.hornT = 2.5; playCarHorn(1 - a / CAR.horn / 2); }
+    if (!S.safeT && c.v > 1 && Math.abs(a) < NOSE + 0.3 && Math.abs(b) < HALF + 0.28) { knock(me, [fx, fz], b >= 0 ? 1 : -1); return; }
+  }
+}
+function knock(me, [fx, fz], side) {
+  const was2 = [me[0], me[1]], nav = PLAZA.nav; let to = was2; // 찻길 밖으로 튕겨 나감 (막힌 곳이면 다른 쪽)
+  for (const [s, k] of [[side, 1], [-side, 1], [side, 1.5], [-side, 1.5], [side, 0.5]]) { const p = [me[0] + fz * s * CAR.throw * k + fx * 1.3, me[1] - fx * s * CAR.throw * k + fz * 1.3]; if (!nav.solid(...p)) { to = p; break; } }
+  wear(false, true); hold = false; S.tackle?.show(false); grip(false); const cam = V().cam, y = cam.yaw, q = cam.pitch; moving = true; plazaApi.jump(to); moving = false; if (!S) return; cam.yaw = y; cam.pitch = cam.shownPitch = q;
+  S.down = { t: 0, from: was2, to }; S.at = null; S.hits++; if (carrying()) S.fresh = Math.max(0, S.fresh - FRESH.car); sfx('car'); ui.classList.remove('hit'); void ui.offsetWidth; ui.classList.add('hit'); draw(true);
+  const near2 = S.men.map((m) => [hypot(m.guard.g.x - to[0], m.guard.g.z - to[1]), m]).sort((p, r) => p[0] - r[0])[0]; if (near2?.[0] < CAR.loud) near2[1].guard.hear(to, SAY.crash);
+}
+function downFrame(f, dt) { // 날아가서 눕고 → 일어남
+  const d = S.down; if (!d) return; d.t += dt; const g = f.c.group, k = Math.min(1, d.t / 0.55), up = Math.max(0, Math.min(1, (d.t - CAR.down + 0.4) / 0.4)), lie = Math.min(1, d.t / 0.4) * (1 - up);
+  g.position.x = d.from[0] + (d.to[0] - d.from[0]) * k; g.position.z = d.from[1] + (d.to[1] - d.from[1]) * k; g.position.y += sin(k * Math.PI) * 1.1 + lie * 0.16; g.rotation.x = -lie * 1.45 - (k < 1 ? sin(k * Math.PI) * 0.8 : 0); if (d.t >= CAR.down) { getUp(); S.safeT = CAR.safe; draw(true); }
+}
+function getUp() { if (!S) return; S.down = null; if (S.c) S.c.group.rotation.x = 0; }
+
+function finish(kind) {
+  S.over = kind; hold = false; S.stars = kind === 'win' ? rate(S.fresh) : 0; if (kind === 'win') { grip(false); if (S.stars > (stars[ep + 1] || 0)) { stars[ep + 1] = S.stars; try { localStorage.setItem(KEY, JSON.stringify(stars)); } catch { /* 저장 못 해도 계속 */ } } }
+  sfx(kind === 'win' ? 'win' : 'caught'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { if (S?.over !== kind) return; if (kind === 'win') talk(ui, head(), STORY[ep][1], () => win('win')); else win(kind); }, 750);
+}
 
 /* 마우스: 잡아 두고 움직임만 읽음. 풀리면(Esc·다른 창) 멈춤 */
 function grabMouse() { S.lockAt = performance.now(); try { canvas().requestPointerLock()?.catch?.(() => {}); } catch { /* 못 잡아도 창 안 움직임으로 돎 */ } }
-function pause(on) { if (!S || S.over || S.paused === on) return; S.paused = on; win(on ? 'pause' : ''); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
+function pause(on) { if (!S || S.over || S.paused === on) return; S.paused = on; hold = false; win(on ? 'pause' : ''); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
 
 /* ───── 상자 ───── */
 function wear(on, now = false) {
@@ -75,12 +129,13 @@ function frame(nowS, p) {
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
-  boxFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
+  hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
+  S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !S.on && !S.down && !S.over); reelFrame(nowS, dt, me);
   if (!S.paused && !S.over) {
-    S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step');
+    carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step');
     if (S.men.some((m) => m.guard.g.st === 'chase')) S.alert = ALERT.sec; else S.alert = Math.max(0, S.alert - dt);
-    S.time += dt; const who = { x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0 }, by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); }
-    else if (hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH) { S.here = true; if (S.step === 0) { if (!S.on && (S.look += dt) >= WATCH) { S.step = 1; S.target = HOME; S.goal.at(HOME); sfx('goal'); draw(true); } } else finish('win'); } else S.here = false;
+    if (carrying()) { const hot = S.men.some((m) => m.guard.g.st === 'chase'); S.fresh = Math.max(0, S.fresh - dt * ((hot && S.moving ? FRESH.chase : 0) + (E().grace && S.time > E().grace ? FRESH.decay : 0))); }
+    S.time += dt; const who = { x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0 }, by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
   } else for (const m of S.men) m.guard.g.speed = 0;
   for (const { man, fan, bub, guard: { g } } of S.men) { man.pose(g, nowS, dt); man.mark.set(Math.max(g.sus, g.odd), g.st === 'chase'); fan.update(g); if (bub.visible && nowS > bub.userData.end) bub.visible = false; } draw();
 }
@@ -97,18 +152,20 @@ function speak({ bub }, text) { bub.userData.draw(text); bub.userData.end = perf
 function makeUi() {
   if (ui) return; ui = document.createElement('div'); ui.id = 'stealth'; ui.hidden = true;
   ui.innerHTML = `<div class="st-slit"></div><div class="st-edge"></div><div class="st-dir"><i></i></div>
-    <div class="st-top"><i class="st-arrow"></i><span></span><b></b></div><div class="st-bar"><i></i></div><div class="st-alert"><span>경계 중</span><b></b></div><p class="st-note"></p>
-    <div class="st-keys"><span class="st-run"><kbd>Shift</kbd>뛰기</span><span><kbd>Space</kbd><em class="st-wear"></em></span><span><kbd>휠</kbd><em class="st-pov"></em></span><span><kbd>Esc</kbd>멈춤</span></div>
-    <div class="st-win" hidden><div class="st-box"><h2></h2><p></p><div class="st-lv">${LEVELS.map((L, i) => `<button type="button" data-lv="${i}"><i>${i + 1}</i><b>${L.name}</b><small>${L.note}</small></button>`).join('')}</div><div class="st-acts"><button type="button" class="st-main"></button><button type="button" class="st-rim">그만하기</button></div></div></div>`;
+    <div class="st-top"><i class="st-arrow"></i><span></span><b></b></div><div class="st-fresh"><span>신선도</span><b></b></div><div class="st-bar"><i></i></div><div class="st-alert"><span>경계 중</span><b></b></div><p class="st-note"></p>
+    <div class="st-keys"><span class="st-do"><kbd>E</kbd><em class="st-act"></em></span><span class="st-run"><kbd>Shift</kbd>뛰기</span><span><kbd>Space</kbd><em class="st-wear"></em></span><span><kbd>휠</kbd><em class="st-pov"></em></span><span><kbd>Esc</kbd>멈춤</span></div>
+    <div class="st-win" hidden><div class="st-box"><h2></h2><div class="st-stars" hidden></div><p></p><div class="st-lv">${EPISODES.map((L, i) => `<button type="button" data-lv="${i}"><i>${i + 1}</i><b>${L.name}</b><small>${L.note}</small><u></u></button>`).join('')}</div><div class="st-acts"><button type="button" class="st-main"></button><button type="button" class="st-rim">그만하기</button></div></div></div>`;
   document.body.append(ui);
-  $('.st-main').onclick = () => { if (!S) return; if (S.over) again(); else pause(false); }; $('.st-rim').onclick = () => { if (picking) unpick(); else if (S?.over) { stop(); choose(); } else stop(); };
-  for (const b of ui.querySelectorAll('[data-lv]')) b.onclick = () => start(+b.dataset.lv);
+  $('.st-main').onclick = () => { if (!S) return; if (S.over === 'win' && EPISODES[ep + 1]) { const n = ep + 1; stop(); choose(); if (picking) brief(n); } else if (S.over) again(); else pause(false); }; $('.st-rim').onclick = () => { if (picking) unpick(); else if (S?.over) { stop(); choose(); } else stop(); };
+  for (const b of ui.querySelectorAll('[data-lv]')) b.onclick = () => brief(+b.dataset.lv);
 }
 const mmss = (s) => `${(s / 60) | 0}분 ${String((s % 60) | 0).padStart(2, '0')}초`;
 function win(kind) {
   if (!ui) return; const w = $('.st-win'); w.hidden = !kind; if (!kind) return;
-  const [h, p, b, r = '그만하기'] = { level: ['얼마나 어렵게 할까요?', '이야기 편마다 쓸 난이도를 미리 해 보는 중이에요.', '', '닫기'], pause: ['멈췄어요', '경비 아저씨도 기다리고 있어요.', '이어서 하기'], caught: ['잡혔어요', S?.how === 'lift' ? '트인 곳에 놓인 상자는 들춰 봐요. 벽이나 나무 옆에 숨어 보세요.' : S?.step ? '물가까지는 갔는데, 돌아오는 길에 들켰어요.' : '물가에서 일을 마치기 전에 들켰어요.', '다시 하기', '난이도 바꾸기'], win: ['무사히 돌아왔어요', !S ? '' : S.seen ? `${mmss(S.time)} 걸렸고, ${S.seen}번 쫓겼어요.` : `${mmss(S.time)} 걸렸고, 한 번도 안 들켰어요.`, '다시 하기', '난이도 바꾸기'] }[kind];
-  $('.st-win h2').textContent = h; $('.st-win p').textContent = p; $('.st-main').textContent = b; $('.st-main').hidden = !b; $('.st-lv').hidden = !!b; $('.st-rim').textContent = r; (b ? $('.st-main') : $(`[data-lv="${level}"]`)).focus({ preventScroll: true });
+  const [h, p, b, r = '그만하기'] = { list: ['쉿, 낚시 금지', '어떤 작전을 맡을까요? 4편부터는 준비하고 있어요.', '', '닫기'], pause: ['멈췄어요', '경비 아저씨도 기다리고 있어요.', '이어서 하기'], caught: ['잡혔어요', S?.how === 'lift' ? '트인 곳에 놓인 상자는 들춰 봐요. 벽이나 나무 옆에 숨어 보세요.' : E().job === 'give' ? '회는 경비 아저씨의 저녁이 됐어요.' : S?.step ? '물고기는 물로 돌아갔어요.' : '물고기를 만나기도 전에 들켰어요.', '다시 하기', '작전 고르기'],
+    rot: ['회가 미지근해졌어요', S?.hits ? '차에 치이면 신선도가 크게 떨어져요. 찻길은 양쪽을 보고 건너세요.' : '조금 더 서둘러 보세요.', '다시 하기', '작전 고르기'], win: ['작전 성공', !S ? '' : S.seen ? `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 ${S.seen}번 쫓겼어요.` : `신선도 ${Math.round(S.fresh)}%, ${mmss(S.time)} 걸렸고 한 번도 안 들켰어요.`, EPISODES[ep + 1] ? '다음 작전' : '다시 하기', '작전 고르기'] }[kind];
+  const st = $('.st-stars'); st.hidden = kind !== 'win'; st.innerHTML = [1, 2, 3].map((n) => `<i class="${n <= (S?.stars || 0) ? 'on' : ''}"></i>`).join(''); for (const q of ui.querySelectorAll('[data-lv]')) q.querySelector('u').innerHTML = '<i></i>'.repeat(stars[+q.dataset.lv + 1] || 0);
+  $('.st-win h2').textContent = h; $('.st-win p').textContent = p; $('.st-main').textContent = b; $('.st-main').hidden = !b; $('.st-lv').hidden = !!b; $('.st-rim').textContent = r; (b ? $('.st-main') : $(`[data-lv="${ep}"]`)).focus({ preventScroll: true });
 }
 let helpEnd = 0; function help(sec) { helpEnd = performance.now() + sec * 1000; }
 let keyTxt = '';
@@ -117,19 +174,21 @@ function draw(force) {
   const rel = (x, z) => { const a = cam.yaw - atan2(-(x - me[0]), -(z - me[1])); return atan2(sin(a), cos(a)); }; // + = 화면 오른쪽
   $('.st-arrow').style.transform = `rotate(${rel(...S.target).toFixed(3)}rad)`; $('.st-top b').textContent = `${Math.round(dist)}m`;
   const hot = g.st === 'chase', alarm = !S.over && (hot || sus > 0.03), dir = $('.st-dir'); dir.style.opacity = alarm ? (hot ? 1 : 0.35 + sus * 0.65).toFixed(2) : 0; dir.classList.toggle('hot', hot); if (alarm) dir.style.transform = `translate(-50%, -50%) rotate(${rel(g.x, g.z).toFixed(3)}rad)`;
-  ui.classList.toggle('chase', hot && !S.over); ui.classList.toggle('fp', cam.fpK > 0.6); ui.classList.toggle('help', S.on || S.run || performance.now() < helpEnd); ui.classList.toggle('odd', !!S.odd || !!S.run);
+  ui.classList.toggle('chase', hot && !S.over); ui.classList.toggle('fp', cam.fpK > 0.6); ui.classList.toggle('help', S.on || S.run || S.down || performance.now() < helpEnd); ui.classList.toggle('odd', !!S.odd || !!S.run);
   const al = $('.st-alert'); al.classList.toggle('on', S.alert > 0 && !S.over); if (S.alert > 0) al.lastChild.textContent = `${Math.ceil(S.alert)}초`;
-  const bar = $('.st-bar'), wait = !S.step && !S.over && (S.here || S.look > 0); bar.classList.toggle('on', wait); if (wait) bar.firstChild.style.transform = `scaleX(${(S.look / WATCH).toFixed(3)})`;
-  const k = `${S.on}|${S.step}|${cam.fp}|${S.here}|${S.odd}|${S.moving}|${S.run}`; if (k === keyTxt && !force) return; keyTxt = k;
-  $('.st-top span').textContent = S.step ? '횟집으로 돌아가세요' : S.here ? (S.on ? '상자를 벗고 물속을 살펴보세요' : '물속을 살펴보는 중') : '빛나는 물가까지 숨어 가세요'; $('.st-wear').textContent = S.on ? '상자 벗기' : '상자 쓰기'; $('.st-pov').textContent = cam.fp ? '등 뒤에서 보기' : '눈으로 보기';
-  $('.st-note').textContent = S.run ? '뛰는 소리가 멀리까지 들려요' : !S.on ? '상자를 쓰고 벽이나 나무 옆에 가만히 있으면 짐인 줄 알아요.' : S.moving ? '움직이는 상자는 의심받아요' : S.odd ? '트인 곳이라 눈에 띄어요' : '벽 옆이라 자연스러워요';
+  const bar = $('.st-bar'), wait = !S.step && !S.over && E().job === 'steal' && ((S.here && !S.on) || S.reel > 0); bar.classList.toggle('on', wait); if (wait) bar.firstChild.style.transform = `scaleX(${S.reel.toFixed(3)})`;
+  const fr = $('.st-fresh'), carry = carrying() && !S.over; fr.classList.toggle('on', carry); if (carry) { fr.lastChild.textContent = `${Math.ceil(S.fresh)}%`; fr.classList.toggle('low', S.fresh < FRESH.star2); }
+  const k = `${hold}|${!!S.down}|${S.on}|${S.step}|${cam.fp}|${S.here}|${S.odd}|${S.moving}|${S.run}`; if (k === keyTxt && !force) return; keyTxt = k;
+  const give = E().job === 'give', fish = !give && !S.step, can = S.here && !S.on && !S.down; ui.classList.toggle('can', can); $('.st-act').textContent = fish ? '꾹 눌러 감기' : '내려놓기';
+  $('.st-top span').textContent = S.here ? (S.on ? '상자를 벗으세요' : fish ? (hold ? '감는 중, 놓으면 풀려요' : 'E나 마우스 왼쪽을 꾹 누르세요') : 'E를 눌러 내려놓으세요') : give ? `${E().place} 문 앞까지 배달하세요` : fish ? '빛나는 물가까지 숨어 가세요' : '횟집으로 돌아가세요'; $('.st-wear').textContent = S.on ? '상자 벗기' : '상자 쓰기'; $('.st-pov').textContent = cam.fp ? '등 뒤에서 보기' : '눈으로 보기';
+  $('.st-note').textContent = S.down ? '차에 치였어요' : S.run ? '뛰는 소리가 멀리까지 들려요' : !S.on ? '상자를 쓰고 벽이나 나무 옆에 가만히 있으면 짐인 줄 알아요.' : S.moving ? '움직이는 상자는 의심받아요' : S.odd ? '트인 곳이라 눈에 띄어요' : '벽 옆이라 자연스러워요';
 }
 
 /* 횟집 옆 빈 상자 + E 안내 */
 function propFrame(p) {
   if (!prop) { prop = makeBox(); prop.rotation.y = 2.75; prop.position.set(START[0], PLAZA.heightAt(...START), START[1]); prop.userData.noBake = true; } if (prop.parent !== V().root) V().root.add(prop); prop.visible = !S;
   near = !S && !picking && hypot(p[0] - START[0], p[1] - START[1]) < 1.7 && free(); if (!near) { pin?.classList.remove('on'); return; }
-  if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: '<kbd>E</kbd><span>상자 쓰고 숨어들기</span>' }); pin.onclick = () => { pin.blur(); choose(); }; document.body.append(pin); }
+  if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: '<kbd>E</kbd><span>사장님 의뢰 받기</span>' }); pin.onclick = () => { pin.blur(); choose(); }; document.body.append(pin); }
   pin.classList.add('on'); const s = Math.max(0.62, Math.min(1.4, innerWidth / 1600, innerHeight / 900)); pin.style.setProperty('--s', s.toFixed(3)); v.set(START[0], PLAZA.heightAt(...START) + BOX.h + 0.35, START[1]); V().root.localToWorld(v).project(world.camera);
   const ok = v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95, x = ok ? (v.x * 0.5 + 0.5) * innerWidth - pin.offsetWidth / 2 : (innerWidth - pin.offsetWidth) / 2, y = ok ? (0.5 - v.y * 0.5) * innerHeight - 44 * s : innerHeight * 0.62;
   pin.style.transform = `translate(${Math.max(16, Math.min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${Math.max(120 * s, Math.min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
@@ -138,23 +197,26 @@ function propFrame(p) {
 if (OPEN) {
   const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   addEventListener('keydown', (e) => { // 하는 동안은 걷기 말고 다른 광장 글쇠(채팅·지도·눈싸움…)를 막음
-    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const n = +(/^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1] || 0); if (n) start(n - 1); else if (e.code === 'Escape') unpick(); return; }
+    if (talking()) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') next(); else if (e.code === 'Escape') skip(); return; }
+    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const n = +(/^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1] || 0); if (n && EPISODES[n - 1]) brief(n - 1); else if (e.code === 'Escape') unpick(); return; }
     if (S && e.key === 'Shift') shift = true;
     if (!S) { if (e.code === 'KeyE' && near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && free()) { e.preventDefault(); e.stopImmediatePropagation(); choose(); } return; }
     if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; const stopped = S.paused || S.over; if (WALK.has(e.code) && !stopped) return; e.stopImmediatePropagation();
     if (stopped) { if (e.code === 'Space') e.preventDefault(); return; } // 창의 단추는 Enter·누르기로 (Space를 누르고 있다가 바로 눌리지 않게)
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) wear(!S.on); } else if (e.code === 'Escape') pause(true); else if (e.code === 'Tab') e.preventDefault();
+    if (e.code === 'KeyE') { if (!e.repeat) { hold = true; act(); } return; }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !S.down) wear(!S.on); } else if (e.code === 'Escape') pause(true); else if (e.code === 'Tab') e.preventDefault();
   }, true);
-  addEventListener('keyup', (e) => { if (e.key === 'Shift') shift = false; }, true);
+  addEventListener('keyup', (e) => { if (e.key === 'Shift') shift = false; if (e.code === 'KeyE') hold = false; }, true);
+  addEventListener('mouseup', (e) => { if (e.button === 0) hold = false; });
   addEventListener('mousemove', (e) => { if (S && !S.paused && !S.over) V().lookBy(Math.max(-160, Math.min(160, e.movementX)), Math.max(-160, Math.min(160, e.movementY))); });
-  addEventListener('mousedown', () => { if (S && !S.paused && !S.over && document.pointerLockElement !== canvas() && performance.now() - S.lockAt > 300) grabMouse(); });
+  addEventListener('mousedown', (e) => { if (!S || S.paused || S.over) return; if (document.pointerLockElement !== canvas() && performance.now() - S.lockAt > 300) grabMouse(); else if (e.button === 0) { hold = true; act(); } });
   document.addEventListener('pointerlockchange', () => { if (!S) return; const on = document.pointerLockElement === canvas(); if (S.locked && !on) pause(true); S.locked = on; if (on && (S.paused || S.over)) document.exitPointerLock(); });
-  addEventListener('blur', () => { shift = false; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  addEventListener('blur', () => { shift = hold = false; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   registerAddon({
     id: 'stealth', order: 80, frame, hidden: () => { unpick(); stop(); pin?.classList.remove('on'); near = false; },
-    nearE: () => !!S || picking || near, noBubble: () => !!S, noWalk: () => picking || (!!S && (S.paused || !!S.over)), walkFine: true, walkMul: () => (!S ? null : S.on ? ME.box : shift ? ME.run : ME.walk),
+    nearE: () => !!S || picking || near, noBubble: () => !!S, noWalk: () => picking || (!!S && (S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : S.on ? ME.box : shift ? ME.run : ME.walk),
     noEmote: (p) => (!p && S ? '숨어드는 중에는 할 수 없어요' : null), yieldTo: () => { if (!moving) { unpick(); stop(); } },
   });
 }
 const put = (x, z) => { moving = true; plazaApi.jump([x, z]); moving = false; }; // 시험용 자리 옮기기
-export const stealthDebug = { put, choose, start, stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus() };
+export const stealthDebug = { put, choose, brief, start, act, hold: (v) => { hold = v; }, knock: () => knock(S.at, [1, 0], 1), stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus() };

@@ -15,7 +15,7 @@ import { dropGeo, hidePaddle, makeBobber, makeBubbleFx, makeLine, makeRod, seaHe
 import { makeWaterSplash } from '../games/fishing/splash.js';
 import { BF_DOCK, BOARD, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
-import { addon, plazaApi, registerAddon } from './plazaAddons.js';
+import { addon, addons, plazaApi, registerAddon } from './plazaAddons.js';
 import { pinFind } from './chatPin.js';
 import { myPhrase, noteCatch, setDexCounter } from './plazaChat.js';
 import { doEmote } from './plazaEmote.js';
@@ -568,7 +568,8 @@ function dropOther(id) {
 function othersFrame(now, dt) {
   const people = plazaApi.people(), figs = plazaApi.view.figs;
   const photo = addon('photo'); // 📱 사진 찍는 중(폰을 든 사람)은 낚싯대 안 듦 (ui/photoPhone.js)
-  const wants = (f, id) => f && f.c.group.visible && f.disp && (rodZone(f.disp[0], f.disp[1]) || (f.me && gearView())) && !photo?.holds?.(id);
+  const bare = addons().some((a) => a.noHold?.()); // 📦 잠입 놀이 중인 나는 빈손
+  const wants = (f, id) => f && !(f.me && bare) && f.c.group.visible && f.disp && (rodZone(f.disp[0], f.disp[1]) || (f.me && gearView())) && !photo?.holds?.(id);
   for (const id of [...others.keys()]) if (!wants(figs.get(id), id)) dropOther(id);
   for (const [id, f] of figs) {
     if (!wants(f, id)) continue;

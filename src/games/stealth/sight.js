@@ -6,7 +6,8 @@ import { FOUNTAIN, PLANTERS } from '../../campusLayout.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
 
 const EYE = 1.35, STEP = 0.5;
-let full = null, low = null;
+let full = null, low = null, props = null, covers = []; // covers = 📦 짐더미
+export function setCovers(L) { covers = L.map((o) => ({ ...o, _x: o.x, _z: o.z, _r: o.r })); props = null; }
 function build() {
   full = [...PLAZA.shops.map((s) => s.rect), ...PLAZA.camBlocks.filter((o) => (o.y0 ?? 0) < 1)]; low = []; // 공중에 뜬 본관은 뺌
   for (const o of PLAZA.isle?.solids || []) { // build.js: 침엽수·눈사람 0.6 · 큰 나무 줄기 0.36 · 덤불은 그 밖 · 가로등·랜턴은 가늘어서 안 가림
@@ -20,7 +21,7 @@ function build() {
 /* 점 p 둘레 R 안의 가리는 것만 */
 export function around(p, R) {
   if (!full) build(); const f = (o) => Math.hypot(o._x - p[0], o._z - p[1]) < R + o._r;
-  return { full: full.filter(f), low: low.filter(f) };
+  return { full: [...full, ...covers].filter(f), low: low.filter(f) };
 }
 // 선분 a→b(길이 1로 봄)가 처음 닿는 자리 0~1 (안 닿으면 1)
 function hit(o, ax, az, dx, dz) {
@@ -37,15 +38,14 @@ export function reach(near, a, yaw, R, isLow = false) {
   const dx = -Math.sin(yaw) * R, dz = -Math.cos(yaw) * R; let t = 1;
   for (const o of near.full) t = Math.min(t, hit(o, a[0], a[1], dx, dz)); if (isLow) for (const o of near.low) t = Math.min(t, hit(o, a[0], a[1], dx, dz));
   const y0 = PLAZA.heightAt(a[0], a[1]), n = Math.ceil((R * t) / STEP);
-  for (let i = 1; i <= n; i++) { const f = Math.min(t, (i * STEP) / R), x = a[0] + dx * f, z = a[1] + dz * f, y = PLAZA.heightAt(x, z); if (y > y0 + EYE || y < y0 - 1.7 && !arch(x, z) || (z > 39) !== (a[1] > 39) && !stairs(x, z) || z < 38.5 && shoreAt(x, z).d < 0.2 && !arch(x, z)) return Math.max(0, f * R - STEP / 2); }
+  for (let i = 1; i <= n; i++) { const f = Math.min(t, (i * STEP) / R), x = a[0] + dx * f, z = a[1] + dz * f, y = PLAZA.heightAt(x, z); if (near.calm && z > near.calm || y > y0 + EYE || y < y0 - 1.7 && !arch(x, z) || (z > 39) !== (a[1] > 39) && !stairs(x, z) || z < 38.5 && shoreAt(x, z).d < 0.2 && !arch(x, z)) return Math.max(0, f * R - STEP / 2); }
   return R * t;
 }
 /* 벽·나무·의자·탁구대 옆인가 (m 안) = 상자가 있어도 이상하지 않은 자리. 가로등처럼 가는 것은 안 침 */
-let props = null;
 export function beside(x, z, m) {
-  if (!full) build(); props ||= [...full, ...low, ...PLAZA.blocks.filter((o) => o.r == null), ...(PLAZA.isle?.solids || []).filter((o) => o.r == null)].map((o) => ({ ...o, yaw: o.yaw || 0 }));
+  if (!full) build(); props ||= [...full, ...low, ...covers, ...PLAZA.blocks.filter((o) => o.r == null), ...(PLAZA.isle?.solids || []).filter((o) => o.r == null)].map((o) => ({ ...o, yaw: o.yaw || 0 }));
   return props.some((o) => { if (o.r != null) return Math.hypot(x - o.x, z - o.z) < o.r + m; const c = Math.cos(o.yaw), s = Math.sin(o.yaw), px = x - (o.x || 0), pz = z - (o.z || 0), lx = px * c - pz * s, lz = px * s + pz * c, ex = Math.max(o.x0 - lx, lx - o.x1), ez = Math.max(o.z0 - lz, lz - o.z1), d = Math.hypot(Math.max(0, ex), Math.max(0, ez)); return d > 0 && d < m; });
 }
 /* 카메라와 나 사이에서 화면을 가리는 나무·눈사람 (plazaView setLock의 obs) */
-export const camBlocks = () => { if (!full) build(); return full.filter((o) => o.r != null).map((o) => ({ x: o.x, z: o.z, r: o.r, y1: PLAZA.heightAt(o.x, o.z) + 3 })); };
+export const camBlocks = () => { if (!full) build(); return [...full, ...covers].filter((o) => o.r != null).map((o) => ({ x: o.x, z: o.z, r: o.r, y1: PLAZA.heightAt(o.x, o.z) + (o.h || 3) })); };
 const stairs = (x, z) => PLAZA.stairs.some((s) => x > s.x0 && x < s.x1 && z > s.z0 - 0.5 && z < s.z1 + 1), arch = (x, z) => Math.abs(x - 46) < 2.8 && z > -15.5 && z < 4;

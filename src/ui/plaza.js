@@ -803,7 +803,7 @@ function acceptInvite(id) {
 const qc = initQuickChat({
   say,
   ctx: chatCtx,
-  canKey: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game,
+  canKey: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game && !addons().some((a) => a.noKeys?.()),
   emote: (k) => { initAudio(); playUI('click'); return doEmote(k); },
   openCloset: () => openDress('closet', 'emote'),
   click: () => playUI('click'),
