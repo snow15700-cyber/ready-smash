@@ -439,6 +439,7 @@ export function createHomeView(canvas, o) {
   const rollQ = new THREE.Quaternion(); let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, deepIn = () => cam.fpK > 0.85, // 🚗 1인칭 카메라가 눈 자리까지 옴 = 차 안을 그림
     carUI = () => o.onCar?.ui(palU || carU); // 👥 친구 차에 타기 (carRiders.js)
   let clues = null; // 🕵️ 횟집 예고 물건 (stealth/clues.js, 놀이가 켜진 곳에서만)
+  const npcOnly = (L) => (L || []).filter((h) => h.npc); let npcLots = npcOnly(o.land?.homes); // 🏠 이사 온 단골의 땅 (산책 stroll.js)
   let npc = null; // 🧭 숨은 단골들 (npc/villageNpc.js)
   const resi = o.resident ? createResident({ id: o.resident, scene, camera, st, me: me.group, blob, walkTo: (x, z) => walkTo(x, z), onTalk: (v) => { st.path = []; st.moving = false; keys.clear(); mark.visible = false; o.onTalk?.(v); } }) : null; // 🏠 이사 온 단골의 집 (npc.md 11장)
   let puck = null, train = null, party = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이 · 🕺 같이 춤추기
@@ -458,7 +459,7 @@ export function createHomeView(canvas, o) {
   // 🚙 보기용 차가 피할 것: 걷는 사람 · 세워 둔 차 · 내가 직접 모는 차 / move = 저절로 가는 내 차와 남이 모는 차 (다가오면 보기용 차가 잠깐 사라짐)
   function autoNear() {
     const L = [], man = (x, z) => L.push({ x, z, half: 0.28, nose: 0.28, man: true, v: 0 }), put = (x, z, yaw, v, move) => { const s = v < 0 ? -1 : 1; L.push({ x, z, half: 0.7, nose: 1.6, v: Math.abs(v), dx: -Math.sin(yaw) * s, dz: -Math.cos(yaw) * s, move }); };
-    if (!inCar()) man(st.x, st.z); for (const [id, f] of others) if (onFoot(id, f)) man(f.x, f.z);
+    if (!inCar()) man(st.x, st.z); for (const [id, f] of others) if (onFoot(id, f)) man(f.x, f.z); for (const q of npc?.walkers() || []) man(q.x, q.z);
     const h = car?.host(false), w = car?.standing(); if (h) put(h.x, h.z, h.yaw, h.v, !!car.wire()?.run); else if (w) put(w.x - Math.sin(w.yaw) * 0.85, w.z - Math.cos(w.yaw) * 0.85, w.yaw, 0);
     if (fleet) { for (const id of fleet.ids()) { const q = fleet.of(id).host(); if (q.alpha > 0.3) put(q.x, q.z, q.yaw, q.v, true); } for (const [, R] of fleet.still()) { const q = R.host(); if (q.alpha > 0.3) put(q.x, q.z, q.yaw, 0); } }
     return L;
@@ -629,7 +630,7 @@ export function createHomeView(canvas, o) {
     });
     snow ||= createSnowPlay({ scene: village.scene, st, others, myId: () => o.myId?.() || 'me', nick: () => o.nick || '', send: (m) => o.onSnow?.send(m), lead: () => o.onSnow?.lead() ?? true, store: `smash-snow-${o.onSnow?.village?.() || 1}`, plate: (t) => village.plate(t), onUI: (u) => o.onSnow?.ui(u), onSay: (t) => o.onSnow?.say(t), onMade: () => npc?.made() });
     if (STEALTH && !IS_MOBILE) clues ||= createClues(village.scene, walkY, 'village');
-    npc ||= createVillageNpc({ scene: village.scene, camera, st, rules: R2, party: () => party, crew: () => train?.size() || 1, onTalk: (v) => { st.path = []; st.moving = false; sk.v = [0, 0]; keys.clear(); mark.visible = false; o.onTalk?.(v); }, free: () => !!out && on && !shot && !drive && !sled?.on && !inCar() && !train?.on && !snow?.rolling && !doorCut.on && !fight?.on }); // 🧭 숨은 단골 (npc.md)
+    npc ||= createVillageNpc({ scene: village.scene, camera, st, rules: R2, homes: () => npcLots.filter((h) => village.world.fronts[h.lot]).map((h) => ({ id: h.npc, at: R2.nearest(...village.world.fronts[h.lot]) })).filter((h) => h.at), party: () => party, crew: () => train?.size() || 1, onTalk: (v) => { st.path = []; st.moving = false; sk.v = [0, 0]; keys.clear(); mark.visible = false; o.onTalk?.(v); }, free: () => !!out && on && !shot && !drive && !sled?.on && !inCar() && !train?.on && !snow?.rolling && !doorCut.on && !fight?.on }); // 🧭 숨은 단골 (npc.md)
     fight = o.fight?.({ scene: village.scene, camera, canvas, st, sk, me, others, rules: () => rules, train: () => train, fp: () => cam.fpK > 0.5, can: canThrow, shown: onFoot, zoom: (k) => { zoomK = Math.max(1, k || 1); }, before: () => { if (snow?.rolling) snow.letGo(); } }) || null;
     if (!back) stroll();
     return true;
@@ -1424,7 +1425,7 @@ export function createHomeView(canvas, o) {
       f.bub.draw(text); f.bub.visible = true; f.bubT = performance.now() / 1000;
     },
     // 🚶 문 열고 나가기 (village.md 15장)
-    setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
+    setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); npcLots = npcOnly(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
     palPlace: (id) => { const f = others.get('v:' + id); if (f?.shop && store && !f.fresh) return store.floors[floorOf(f)]?.name || ''; return out && f?.out && !f.fresh ? `${fleet?.of('v:' + id) ? '🚗 운전 중 · ' : ''}${placeName(f.x, f.z)}` : ''; }, // 지금 있는 곳 이름
     // 👥 마을 사람 앞(1.2m)까지 걸어가기 → 못 가면 까닭
     toPal(id) {
