@@ -45,11 +45,15 @@ export function guardPose(g, now, ph, end) {
   const nod = max(0, sin(now * 0.9)) ** 4; return { fwd: 0.05 + nod * 0.42, squash: 1 - nod * 0.05, gaze: 1 - nod, twist: sin(now * 2.1) * 0.3 * (1 - nod), l: [-0.28, 0.62, -0.06], r: [...TORCH], tp: -nod * 0.5 }; // 서 있으면 꾸벅꾸벅
 }
 
-/* 🕵️ 나. o = { go 걷는 중, run, ph 걸음 박자, carry 짐을 듦, reel 감는 중 0~1, big, mark 경비 등 뒤, since: { throw·catch·end 몇 초 지났나 }, end 'win'·'caught', fly 차에 날아감, tired 마릿수 } */
+/* 🕵️ 나. o = { go 걷는 중, run, ph 걸음 박자, carry 짐을 듦, reel 감는 중 0~1, big, mark 경비 등 뒤, since: { throw·catch·end 몇 초 지났나 }, end 'win'·'caught'·'rot' + 끝 연출(leave.js) 'sun'·'put'·'phew', fly 차에 날아감, tired 마릿수 } */
 export function myPose(o, now) {
   const s = sin(o.ph), T = o.since;
   if (o.fly) return { fwd: -0.7, squash: 1.04, gaze: 0, l: [-0.46, 1.0, 0.1], r: [0.46, 1.0, 0.1] };
   if (o.end === 'win') return T.end < 0.5 ? { fwd: 1.0, squash: 0.74, gaze: 0.5, l: [-0.19, 0.66, -0.36], r: [0.19, 0.66, -0.36] } : { fwd: 0.16, squash: 0.97, twist: sin(now * 1.4) * 0.1, l: [-0.28, 0.66, -0.08], r: [0.13, 1.17, -0.22] }; // 조심히 내려놓고 경례
+  if (o.end === 'rot') return { fwd: 0.5 + sin(now * 1.6) * 0.03, squash: 0.88, gaze: 0, l: [-0.25, 0.44, -0.16], r: [0.25, 0.44, -0.16] }; // 어깨가 축
+  if (o.end === 'sun') return { fwd: -0.24, squash: 1.06 + sin(now * 1.3) * 0.015, side: sin(now * 0.9) * 0.06, gaze: 0.4, l: [-0.34, 1.4, -0.06], r: [0.34, 1.4, -0.06] }; // 해를 보며 기지개
+  if (o.end === 'put') return { fwd: 0.6, squash: 0.9, l: [-0.3, 0.82, -0.5], r: [0.3, 0.82, -0.5] }; // 벗은 상자를 제자리에
+  if (o.end === 'phew') return { fwd: 0.06, squash: 0.98, twist: sin(now * 1.5) * 0.08, l: [-0.28, 0.62, -0.06], r: [0.1, 1.2, -0.22] }; // 이마의 땀을 닦음
   if (o.end) return { fwd: -0.45, squash: 1.04 + sin(now * 34) * 0.012, gaze: 0.6, up: max(0, sin(min(1, T.end / 0.28) * PI)) * 0.14, l: [-0.38, 1.12, -0.16], r: [0.38, 1.12, -0.16] }; // 들켜서 두 손 번쩍
   if (T.throw < 0.42) { const u = T.throw / 0.42; return u < 0.35 ? { fwd: -0.3, squash: 1.1, up: 0.2, l: [-0.34, 1.45, -0.2], r: [0.34, 1.45, -0.2] } : { fwd: 0.72, squash: 0.9, up: 0.04, l: [-0.34, 0.92, -0.58], r: [0.34, 0.92, -0.58] }; } // 펄쩍 뛰어 푹
   if (T.catch < 0.55) return { fwd: -0.5, squash: 1.08, up: 0.1, gaze: 0.5 }; // 낚아 올림
