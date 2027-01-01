@@ -3286,7 +3286,7 @@ async function browserChecks() {
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
       await b.evaluate(() => window.__smash.plaza.kim());
-      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win .kc-acts button')].find((e) => e.textContent === '랠리 연습'); x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
+      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win [data-d="rally"]')][0]; x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
       await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, JOIN, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
       await waitFor(a, (id) => window.__smash.plaza.kimN === 1 && !window.__smash.plaza.view.figs.has(id) && window.__smash.plaza.view.kimN === 1, bId, 15000, "상대 화면: 도전자는 안 보이고 '🔥 1명 도전 중'");
       await b.evaluate(() => document.querySelector('#exit').click());
