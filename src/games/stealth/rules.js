@@ -112,7 +112,6 @@ export const ORDERS = {
   double: order(7, 3, 140, '비상 경계 두 집', '옷장과 빵집에 연달아'),
   post: order(9, 3, 130, '초소 아저씨 야식', '경비 초소로 한 접시'),
 };
-export const DAY_MAX = 500; // 자유 배송으로 하루에 버는 코인 상한
 export const TIERS = ['', '쉬움', '보통', '어려움'];
 export const dealOrders = (old = [], used = '') => [1, 2, 3].map((t, i) => (old[i] && old[i] !== used ? old[i] : one(Object.keys(ORDERS).filter((k) => ORDERS[k].tier === t && k !== used))));
 export const payOf = (o, fish, star) => Math.round((o.pay + worthOf(fish)) * PAY[star - 1]);

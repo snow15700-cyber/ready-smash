@@ -3,7 +3,7 @@
 --  · 이야기 10편: 앞 편을 깨야 다음 편. 처음 깰 때만 100·150·200·250·300·300·350·400·450·500코인(모두 3000) · 5편·10편 = 칭호 · 10편 = 활어 상자 모자
 --  · 자유 배송: 10편을 깬 뒤. 주문 3장(쉬움·보통·어려움)은 서버가 정하고, 끝낸 주문 자리만 새로 바뀜. 코인 = (주문 값 + 물고기 값) × 신선도 별 몫
 --  · 무엇이 몇 번째로 걸리는지는 시작할 때 서버가 정함(run). 브라우저는 '몇 마리 · 별 몇 개'만 말하고, 걸린 시간보다 빠르면 거절
---  · 자유 배송 코인은 하루(한국 날짜) 500까지 (경기 코인과 같은 기준)
+--  · 자유 배송 코인은 하루 상한 없음 (사용자 확정)
 --  · 숫자는 src/games/stealth/rules.js(STORY_COINS·ORDERS·FISH·GREED·PAY)와 같게
 --  · 확인: 마지막 줄 done = 'ok 191' · supabase/check_l01.sql 결과 0줄.
 
@@ -17,9 +17,7 @@ create table if not exists public.pingpong_stealth (
   fish        jsonb not null default '{}',          -- 가져온 물고기 { 이름: 마리 }
   jobs        int not null default 0,               -- 끝낸 자유 배송
   earned      int not null default 0,               -- 자유 배송으로 번 코인
-  best        int not null default 0,               -- 한 번에 가장 많이 번 코인
-  day         date,                                 -- 오늘 번 코인을 세는 날 (한국)
-  day_coins   int not null default 0
+  best        int not null default 0                -- 한 번에 가장 많이 번 코인
 );
 alter table public.pingpong_stealth enable row level security;
 revoke all on public.pingpong_stealth from public, anon, authenticated;
@@ -58,8 +56,6 @@ declare
   ttl text;
   itm text;
   i int;
-  today date := (now() at time zone 'Asia/Seoul')::date;
-  cap boolean := false;
 begin
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
   if p_act is null or p_act not in ('me', 'start', 'win') then return json_build_object('status', 'bad'); end if;
@@ -103,16 +99,15 @@ begin
     else
       c := round((o.pay + pingpong__stealth_worth(r.run, p_n)) * (array[0.6, 0.8, 1])[p_star])::int;
       r.orders[o.tier] := (select q.id from pingpong__stealth_orders() q where q.tier = o.tier and q.id <> p_key order by random() limit 1);
-      r.best := greatest(r.best, c); if r.day is distinct from today then r.day := today; r.day_coins := 0; end if;
-      cap := c > 500 - r.day_coins; c := least(c, 500 - r.day_coins); r.day_coins := r.day_coins + c; r.jobs := r.jobs + 1; r.earned := r.earned + c;
+      r.jobs := r.jobs + 1; r.earned := r.earned + c; r.best := greatest(r.best, c);
     end if;
-    update pingpong_stealth set stars = r.stars, orders = r.orders, fish = r.fish, jobs = r.jobs, earned = r.earned, best = r.best, day = r.day, day_coins = r.day_coins, cur = null, run = '[]', started_at = null where player_id = pl.id;
+    update pingpong_stealth set stars = r.stars, orders = r.orders, fish = r.fish, jobs = r.jobs, earned = r.earned, best = r.best, cur = null, run = '[]', started_at = null where player_id = pl.id;
     if c > 0 then update pingpong_players set coins = coins + c where id = pl.id; end if;
   end if;
 
   return json_build_object('status', 'ok', 'stars', r.stars, 'orders', r.orders, 'fish', r.fish, 'jobs', r.jobs, 'best', r.best,
     'gold', (select coalesce(sum(s), 0) = 30 from unnest(r.stars) s), 'run', case when p_act = 'start' then r.run end,
-    'got', json_build_object('coins', c, 'title', ttl, 'item', itm, 'cap', cap), 'player', (select pingpong__player_json(p) from pingpong_players p where p.id = pl.id));
+    'got', json_build_object('coins', c, 'title', ttl, 'item', itm), 'player', (select pingpong__player_json(p) from pingpong_players p where p.id = pl.id));
 end $$;
 revoke all on function public.pingpong_stealth(text, text, text, int, int) from public;
 grant execute on function public.pingpong_stealth(text, text, text, int, int) to anon, authenticated;

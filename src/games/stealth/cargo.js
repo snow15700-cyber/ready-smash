@@ -2,20 +2,23 @@
 import * as THREE from 'three';
 import { shoreAt } from '../island/ground.js';
 import { dropGeo, makeBobber, makeLine, makeRod, seaHeight } from '../fishing/world.js';
+import { makeModel } from '../fishing/models.js';
 import { REEL } from './rules.js';
 
 const { PI, sin, cos, hypot, atan2 } = Math, mat = (color) => new THREE.MeshLambertMaterial({ color });
 const put = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
 
-/* 두 손으로 드는 짐. fish·sunja(금빛) = 꼬리가 나온 양동이 · dish = 보자기에 싼 회 */
+/* 두 손으로 드는 짐. fish = 낚은 물고기가 담긴 양동이(fill) · dish = 보자기에 싼 회 */
 export function makeCargo(kind) {
   const g = new THREE.Group();
   if (kind !== 'dish') {
-    const tin = mat('#8fa3b5'), dark = mat('#5f7385'), gold = kind === 'sunja', fish = mat(gold ? '#ffc42e' : '#ff9a4a'), fin = mat(gold ? '#fff0b0' : '#ffc46b'); if (gold) fish.emissive.set('#7a4a00');
+    const tin = mat('#8fa3b5'), dark = mat('#5f7385');
     put(g, new THREE.CylinderGeometry(0.15, 0.115, 0.22, 20, 1, true), tin, 0, 0, 0).material.side = THREE.DoubleSide; put(g, new THREE.CylinderGeometry(0.115, 0.115, 0.01, 20), dark, 0, -0.105, 0); put(g, new THREE.TorusGeometry(0.15, 0.011, 6, 24), dark, 0, 0.11, 0, PI / 2);
     put(g, new THREE.CircleGeometry(0.143, 20), new THREE.MeshLambertMaterial({ color: '#4db4d8' }), 0, 0.07, 0, -PI / 2);
-    g.userData.tails = [[0.02, 0], [-0.07, 0.04], [0.085, 0.03], [-0.03, -0.075], [0.05, 0.08]].map(([x, z], i) => { const tail = new THREE.Group(); tail.position.set(x, 0.07, z); tail.rotation.set(0, i * 1.3, (x > 0 ? -1 : 1) * 0.16); tail.visible = i === 0; g.add(tail);
-    put(tail, new THREE.SphereGeometry(0.06, 14, 10), fish, 0, 0.06, 0).scale.set(0.75, 1.8, 0.6); for (const s of [-1, 1]) put(tail, new THREE.SphereGeometry(0.055, 12, 8), fin, s * 0.045, 0.2, 0, 0, 0, -s * 0.6).scale.set(0.55, 1.25, 0.28); return tail; });
+const slots = [[0.01, 0], [-0.075, 0.035], [0.085, 0.03], [-0.03, -0.075], [0.045, 0.08]]; let held = [];
+    g.userData.fill = (kinds) => { // 낚은 물고기가 머리부터 들어가 꼬리가 나옴
+      for (const m of held) { m.removeFromParent(); dropGeo(m); } held = kinds.map((k, i) => { const [x, z] = slots[i], m = makeModel(k); m.userData.anim?.(0.7); m.scale.setScalar(kinds.length > 2 ? 0.27 : kinds.length > 1 ? 0.3 : 0.37); m.position.set(x, kinds.length > 2 ? 0.115 : 0.13, z); m.rotation.set(0, i * 1.3, -PI / 2 + (x > 0 ? -1 : 1) * 0.16); g.add(m); return m; });
+    };
   } else {
     const cloth = mat('#b8323a'), fold = mat('#d6525a'), rim = mat('#f3dfb4');
     put(g, new THREE.BoxGeometry(0.34, 0.13, 0.26), cloth, 0, -0.02, 0); put(g, new THREE.BoxGeometry(0.35, 0.018, 0.27), rim, 0, -0.045, 0);

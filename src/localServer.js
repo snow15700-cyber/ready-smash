@@ -1847,7 +1847,7 @@ function localServerCore(fn, a) {
     else if (!['me', 'start', 'win'].includes(act)) out = { status: 'bad' };
     else {
       const K = (p.stealth ||= { stars: [], orders: [], fish: {}, jobs: 0, best: 0, cur: null, run: [], at: 0 }), o = !ep && Object.hasOwn(SR.ORDERS, key) ? SR.ORDERS[key] : null, need = (ep ? SR.EPISODES[ep - 1] : o)?.job === 'give' ? 0 : (ep ? SR.EPISODES[ep - 1] : o)?.need || 1;
-      let c = 0, title = null, item = null, cap = false, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
+      let c = 0, title = null, item = null, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
       if (act !== 'me') {
         if (!ep && !o) bad = 'bad'; else if (ep ? ep > K.stars.length + 1 : K.stars.length < 10 || !K.orders.includes(key)) bad = 'locked';
         else if (act === 'start') Object.assign(K, { cur: key, at: now, run: need ? SR.rollRun(ep === 9) : [] });
@@ -1855,12 +1855,12 @@ function localServerCore(fn, a) {
         else {
           const got = K.run.slice(0, n); for (const k of got) K.fish[k] = (K.fish[k] || 0) + 1;
           if (ep && ep === K.stars.length + 1) { c = SR.STORY_COINS[ep - 1]; K.stars.push(star); if (ep === 5 || ep === 10) (p.ach ||= {})[title = 'stealth' + ep] ||= new Date(now).toISOString(); if (ep === 10) { item = 'head_stealth_box'; p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); K.orders = SR.dealOrders(); } }
-          else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10); if (K.day !== day) { K.day = day; K.dayCoins = 0; } cap = c > SR.DAY_MAX - K.dayCoins; c = Math.min(c, SR.DAY_MAX - K.dayCoins); K.dayCoins += c; }
+          else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); }
           K.cur = null; K.run = []; K.at = 0;
         }
       }
       if (c) p.coins = (p.coins || 0) + c;
-      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, got: { coins: c, title, item, cap }, player: pj(p) };
+      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, got: { coins: c, title, item }, player: pj(p) };
     }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
