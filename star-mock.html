@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05) — 다른 시안 페이지와 같음 -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소원 별자리 시안</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: #efe0c2; font: 500 15px/1.5 'Pretendard Variable', Pretendard, sans-serif; } [hidden] { display: none !important; }
+    #cv, #over, #sky { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+    button { font: inherit; color: #eadfca; background: none; border: 0; cursor: pointer; } button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 2px; }
+    nav { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 10px 24px 12px; background: #1e182df5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; } nav div { display: flex; flex-wrap: wrap; } nav button { padding: 8px 9px; border-bottom: 2px solid transparent; } nav button.on { color: #ffd48a; border-color: #ffd48a; }
+    #cap { flex: 1 1 260px; display: block; } #cap b { font: 700 20px/1.3 'Gowun Batang', serif; display: block; } #cap span { color: #c9bda9; font-size: 14px; }
+    #top { position: absolute; z-index: 2; left: 32px; right: 32px; top: 24px; display: flex; align-items: center; gap: 18px; text-shadow: 0 1px 3px #000c; pointer-events: none; } #top > * { pointer-events: auto; } #top h1 { margin: 0; flex: 1; font: 700 30px/1.3 'Gowun Batang', serif; } #top small { display: block; font: 500 15px 'Pretendard Variable', sans-serif; color: #c9bda9; }
+    .main { background: #efe0c2; color: #3a2c3f; font-weight: 700; padding: 10px 20px; border-radius: 5px; } .sub { border: 1px solid #eadfca66; border-radius: 5px; padding: 9px 16px; background: #1e182d99; }
+    #card { position: absolute; z-index: 2; right: 32px; bottom: 96px; width: 300px; padding: 18px 20px; background: #1e182df5; border-radius: 5px; } #who { color: #c9bda9; font-size: 14px; } #say { font: 700 19px/1.5 'Gowun Batang', serif; margin: 6px 0 14px; } #like.on { color: #ffd48a; border-color: #ffd48a88; } .shot #card { bottom: 32px; }
+    #ring { display: none; } .lens #ring { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0 46vmin, #2b2018 46.3vmin 47vmin, #0b0910 47.6vmin); }
+    #load { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #1e182d; font: 700 22px 'Gowun Batang', serif; } .shot nav { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div id="over" hidden><canvas id="sky"></canvas><div id="ring"></div>
+    <div id="top"><h1>소원 별자리<small>소원 120개가 떠 있어요</small></h1><button class="sub" id="mine">내 별 찾기</button><button class="sub">목록으로</button><button class="main">소원 쓰기</button></div>
+    <div id="card" hidden><div id="who"></div><div id="say"></div><button class="sub" id="like"></button></div></div>
+  <div id="load">광장을 짓는 중</div>
+  <nav><div id="cap"><b id="name"></b><span id="note"></span></div>
+    <div><button data-k="a">별 고리</button><button data-k="b">작은 천문대</button><button data-k="c">별 지도와 망원경</button></div>
+    <div><button data-k="near">가까이</button><button data-k="plaza">광장에서</button><button data-k="sky">누르면 열리는 하늘</button><button data-k="lens">마을 망원경으로</button></div>
+    <div><button data-k="day">낮</button><button data-k="dusk">해 질 무렵</button><button data-k="night">밤</button></div></nav>
+  <script type="module" src="/src/games/stars/mockPage.js"></script>
+</body>
+</html>
