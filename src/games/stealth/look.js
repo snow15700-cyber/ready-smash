@@ -84,8 +84,8 @@ export function makeFan() {
 
 /* 👟 뛰는 소리: 발밑에서 퍼져 나가는 고리 (소리가 닿는 만큼) */
 export function makeNoise() {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d8', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 5; let k = 9;
-  return { mesh: m, tick(dt, run, [x, z]) { let hit = false; k += dt / 0.55; if (k >= 1) { k = run ? 0 : 9; hit = run; if (run) m.position.set(x, H(x, z) + 0.12, z); } m.visible = k < 1; if (m.visible) { m.scale.setScalar(max(0.3, k * GUARD.noise)); m.material.opacity = 0.75 * (1 - k); } return hit; } };
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d8', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 5; let k = 9, R = GUARD.noise;
+  return { mesh: m, ping([x, z], r) { k = 0; R = r; m.position.set(x, H(x, z) + 0.12, z); }, tick(dt, run, [x, z]) { let hit = false; k += dt / 0.55; if (k >= 1) { R = GUARD.noise; k = run ? 0 : 9; hit = run; if (run) m.position.set(x, H(x, z) + 0.12, z); } m.visible = k < 1; if (m.visible) { m.scale.setScalar(max(0.3, k * R)); m.material.opacity = 0.75 * (1 - k); } return hit; } };
 }
 
 /* 갈 곳: 바닥 고리 + 옅은 빛기둥 */

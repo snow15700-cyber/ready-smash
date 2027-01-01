@@ -11,6 +11,7 @@ export function sfx(kind) {
   if (kind === 'box') { thud(B, t + 0.1, 700, 0.5); note(B, 120, t + 0.1, 0.12, { type: 'sine', vol: 0.22, to: 70 }); }
   else if (kind === 'step') thud(B, t, 520, 0.34);
   else if (kind === 'reel') thud(B, t, 3200, 0.07);
+  else if (kind === 'splash') { thud(B, t, 1800, 0.5); thud(B, t + 0.07, 900, 0.4); thud(B, t + 0.17, 2600, 0.16); }
   else if (kind === 'car') { thud(B, t, 380, 0.95); note(B, 150, t, 0.3, { type: 'sine', vol: 0.3, to: 46 }); note(B, 880, t + 0.05, 0.5, { vol: 0.07, to: 240 }); thud(B, t + 0.5, 600, 0.4); }
   else if (kind === 'off') { thud(B, t, 1500, 0.28); note(B, 190, t, 0.09, { type: 'sine', vol: 0.1, to: 280 }); }
   else if (kind === 'ask') { note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }

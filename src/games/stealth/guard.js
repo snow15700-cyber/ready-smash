@@ -42,10 +42,10 @@ export function createGuard({ nav, say, onState, post = 'water', lv = EPISODES[0
   function hear(p, words = SAY.hear) { if (g.st === 'chase' || g.st === 'search') return; last = [...p]; g.sus = max(g.sus, 0.4); set('ask'); say(pick(words)); }
   /* 뛰는 소리가 들리나 (벽 너머는 가까이서만) */
   const hears = (me, d) => me.run && !(g.near.calm && me.z > g.near.calm) && d < G.noise && (d < G.noise * G.wall || reach(g.near, [g.x, g.z], atan2(-(me.x - g.x), -(me.z - g.z)), d) > d - 0.35);
-  /* 한 걸음. me = { x, z, box, moving, run, alert(경계 태세) } → 'caught' 또는 undefined */
+  /* 한 걸음. me = { x, z, box, moving, run, alert(경계 태세), smell(비린내 배수) } → 'caught' 또는 undefined */
   function update(dt, me) {
     t += dt; g.speed = 0; const hot = g.st === 'chase' || g.st === 'search', k = 1 - Math.exp(-dt * 5); g.range += ((hot ? G.chaseRange : lv.range + (me.alert ? ALERT.range : 0)) - g.range) * k; g.half += ((hot ? G.chaseHalf : G.half) - g.half) * k;
-    look(); const see = sees(me), d = hypot(me.x - g.x, me.z - g.z), zone = zoneOf(atan2(-(me.x - g.x), -(me.z - g.z)), d), eye = lv.eye * (me.alert ? ALERT.eye : 1);
+    look(); const see = sees(me), d = hypot(me.x - g.x, me.z - g.z), zone = zoneOf(atan2(-(me.x - g.x), -(me.z - g.z)), d), eye = lv.eye * (me.alert ? ALERT.eye : 1) * (me.smell || 1);
     if (me.box && !wasBox && g.st === 'chase') known = see || blind < 0.25; if (!me.box || g.st === 'patrol') known = false; wasBox = me.box; // 쫓기는 중에 눈앞에서 상자를 쓰면 안 속음
     g.exposed = see && (!me.box || me.moving || known);
     if (g.exposed) { blind = 0; last = [me.x, me.z]; g.sus = min(1, g.sus + dt / (zone === 'back' ? G.backT : (G.near + (G.far - G.near) * min(1, d / G.range)) * (zone === 'side' ? G.sideT : 1)) * (me.box ? G.boxed : 1) * (g.st === 'search' ? 2 : 1) * eye * (me.run ? G.runSeen : 1)); }
