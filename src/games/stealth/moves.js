@@ -45,7 +45,7 @@ export function guardPose(g, now, ph, end) {
   const nod = max(0, sin(now * 0.9)) ** 4; return { fwd: 0.05 + nod * 0.42, squash: 1 - nod * 0.05, gaze: 1 - nod, twist: sin(now * 2.1) * 0.3 * (1 - nod), l: [-0.28, 0.62, -0.06], r: [...TORCH], tp: -nod * 0.5 }; // 서 있으면 꾸벅꾸벅
 }
 
-/* 🕵️ 나. o = { go 걷는 중, run, ph 걸음 박자, carry 짐을 듦, reel 감는 중 0~1, big, mark 경비 등 뒤, since: { throw·catch·end 몇 초 지났나 }, end 'win'·'caught'·'rot' + 끝 연출(leave.js) 'sun'·'put'·'phew', fly 차에 날아감, tired 마릿수 } */
+/* 🕵️ 나. o = { go 걷는 중, run, ph 걸음 박자, carry 짐을 듦, reel 감는 중 0~1, big, crate 큰 생선 상자를 안음, mark 경비 등 뒤, since: { throw·catch·end 몇 초 지났나 }, end 'win'·'caught'·'rot' + 끝 연출(leave.js) 'sun'·'put'·'phew', fly 차에 날아감, tired 마릿수 } */
 export function myPose(o, now) {
   const s = sin(o.ph), T = o.since;
   if (o.fly) return { fwd: -0.7, squash: 1.04, gaze: 0, l: [-0.46, 1.0, 0.1], r: [0.46, 1.0, 0.1] };
@@ -59,7 +59,8 @@ export function myPose(o, now) {
   if (T.catch < 0.55) return { fwd: -0.5, squash: 1.08, up: 0.1, gaze: 0.5 }; // 낚아 올림
   if (o.reel > 0) return { fwd: -0.2 - (o.big ? 0.16 : 0) - sin(now * 7) * 0.07, squash: 0.88, side: sin(now * 2.3) * 0.1, twist: 0.14 }; // 뒤로 버티며 감기
   if (o.mark) return { fwd: 0.34, squash: 0.8, side: s * 0.05, l: [-0.34, 0.86, -0.42], r: [0.34, 0.86, -0.42] }; // 상자를 들고 살금살금
-  const heavy = o.tired * 0.05; if (o.go && o.run) return { fwd: 0.48 + heavy, twist: s * 0.24, squash: 0.95 + abs(s) * 0.07, l: [-0.28, 0.72, -0.1 + s * 0.22], r: [0.28, 0.72, -0.1 - s * 0.22] };
+  const heavy = o.tired * 0.05, D = o.crate; if (D) return { fwd: 0.02, squash: 0.95 + (o.go ? abs(s) * 0.05 : sin(now * 2.2) * 0.01), side: o.go ? s * 0.17 : 0, twist: o.go ? s * 0.1 : 0, gaze: 1 }; // 생선 상자를 안고 뒤뚱뒤뚱
+  if (o.go && o.run) return { fwd: 0.48 + heavy, twist: s * 0.24, squash: 0.95 + abs(s) * 0.07, l: [-0.28, 0.72, -0.1 + s * 0.22], r: [0.28, 0.72, -0.1 - s * 0.22] };
   if (o.go) return { fwd: 0.4 + heavy, squash: 0.86 - heavy * 0.4, side: s * 0.1, twist: -s * 0.14, l: [-0.24, 0.74, -0.24 + s * 0.06], r: [0.24, 0.74, -0.24 - s * 0.06] }; // 허리 숙이고 살금살금
   return { fwd: 0.22 + heavy, squash: 0.91 + sin(now * 2.2) * 0.008, twist: sin(now * 0.8) * 0.1, l: [-0.25, 0.7, -0.2], r: [0.25, 0.7, -0.2] };
 }

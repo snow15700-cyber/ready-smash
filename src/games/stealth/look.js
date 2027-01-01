@@ -80,7 +80,7 @@ export function makeFan() {
     c.copy(calm).lerp(hot, g.st === 'chase' ? 1 : g.sus * 0.8); let p = 0, q = 0;
     const S = max(GUARD.side, g.half), zones = [[FRONT, g.half, -g.half, g.range, 0.66, 1], [SIDE, -g.half, -S, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0], [REAR, -S, S - 2 * PI, GUARD.back, 0.6, 0], [SIDE, S - 2 * PI, g.half - 2 * PI, max(GUARD.back, g.range * GUARD.sideR), 0.34, 0]];
     for (const [N, a0, a1, R, A, E] of zones) for (let i = 0; i <= N; i++) {
-      const a = g.yaw + a0 + ((a1 - a0) * i) / N, L = reach(g.near, [g.x, g.z], a, R), edge = E && (i === 0 || i === N) ? 1 : 0;
+      const a = g.yaw + a0 + ((a1 - a0) * i) / N, L = reach(g.near, [g.x, g.z], a, R, false, true), edge = E && (i === 0 || i === N) ? 1 : 0;
       for (let j = 0; j <= ROWS; j++) { const d = max(0.3, (L * j) / ROWS), x = g.x - sin(a) * d, z = g.z - cos(a) * d; pos[p++] = x; pos[p++] = H(x, z) + 0.05; pos[p++] = z; col[q++] = c.r; col[q++] = c.g; col[q++] = c.b; col[q++] = A * (1 - 0.48 * (d / g.range)) + edge * 0.25; }
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
@@ -97,7 +97,7 @@ export function makeNoise() {
 export function makeGoal() {
   const g = new THREE.Group(), m = (o) => new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.12, 48).rotateX(-PI / 2), m(0.9)); ring.position.y = 0.06; const tex = canvasTex(4, 128, (k, w, h) => { const q = k.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#ffffff00'); q.addColorStop(1, '#ffffff'); k.fillStyle = q; k.fillRect(0, 0, w, h); });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.03, 1.03, 5, 40, 1, true).translate(0, 2.5, 0), m(0.3)); beam.material.map = tex; g.add(ring, beam);
-  return { group: g, at([x, z]) { g.position.set(x, H(x, z), z); }, tick(now) { ring.scale.setScalar(1 + sin(now * 3) * 0.05); } };
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.03, 1.03, 5, 40, 1, true).translate(0, 2.5, 0), m(0.3)); beam.material.map = tex; g.add(ring, beam); let near = 0;
+  return { group: g, at([x, z]) { g.position.set(x, H(x, z), z); }, tick(now, close) { ring.scale.setScalar(1 + sin(now * 3) * 0.05); near += ((close ? 1 : 0) - near) * 0.12; beam.material.opacity = 0.3 - near * 0.22; } }; // 안에 서면 빛기둥만 옅어짐 (앞이 가리지 않게)
 }
 export const dispose = (g) => { g.removeFromParent(); g.traverse((o) => { if (o.material === boxMats || Array.isArray(o.material)) { o.geometry.dispose(); return; } o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); };

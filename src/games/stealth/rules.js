@@ -15,6 +15,8 @@ export const GREED = {
   walk: [0.5, 0.5, 0.5, 0.4, 0.4, 0.3], run: [1, 1, 0.9, 0.8, 0.8, 0.7], box: [0.3, 0.3, 0.3, 0.3, 0.2, 0.2], eye: [1, 1, 1.1, 1.2, 1.35, 1.5], // 무거워 느려지고, 비린내에 경비가 예민해짐
   bigSec: 1.4, // 큰 놈은 감는 시간이 이만큼 배로
 };
+// 🎡 등급 룰렛: 이만큼 감으면 멈추며 등급이 드러남(0~1) · 도는 바퀴 수 · 칸 무늬를 몇 번 되풀이하나
+export const WHEEL = { stop: 0.5, spins: 4, turns: 3 };
 export const worthOf = (fish) => fish.length && Math.round(fish.reduce((a, b) => a + GREED.worth[b], 0) * GREED.combo[fish.length]);
 // 🐟 신선도 0~100: 차에 치이면 · 쫓기며 움직이면 1초에 · 정한 시간이 지나면 1초에 · 별 3개·2개 기준
 export const FRESH = { car: 40, chase: 2, decay: 0.8, star3: 80, star2: 50 };
