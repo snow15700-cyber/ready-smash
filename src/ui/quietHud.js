@@ -16,6 +16,7 @@ import { stepsNow, stepsAct } from './firstSteps.js';
 import { cmLinkDue, openCmLink } from './cmLink.js';
 import { clubSong } from '../games/village/clubSwitch.js';
 import { openPlazaMap } from '../games/map/plazaMap.js';
+import { fieldOn, setFieldOn } from '../field/plazaField.js';
 import { noIcon } from './nearPin.js';
 import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
 
@@ -141,6 +142,7 @@ const MENU = {
   feedback: () => { playUI('click'); openPage(''); import('./feedback.js').then((m) => m.openFeedback(inside ? '집 안' : village ? '겨울 마을' : '광장')); },
   sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
   carol: keep(() => press($('pz-xmas-carol'))),
+  field: keep(() => setFieldOn(!fieldOn())),
   pov: keep(() => press(village ? cover().querySelector('.hm-pov') : $('pz-pov'))),
   wins: () => rank('wins'), fish: () => rank('fish'), cm: () => rank('cm'),
 };
@@ -204,6 +206,7 @@ const PAGES = {
     // 광장·마을 똑같은 구성 (12/28 사용자). 배경음악 = 광장은 광장 음악, 마을은 얼음 클럽 노래
     if (village) list.push(item('song', '배경음악', clubSong() ? '켜짐' : '꺼짐'));
     else if ($('pz-xmas-carol')) list.push(item('carol', '배경음악', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
+    if (!village) list.push(item('field', '발소리, 배경 소리', fieldOn() ? '켜짐' : '꺼짐')); // 👟 마을에는 아직 없음
     list.push(item('pov', '시점', pov));
     if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
     if (shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
