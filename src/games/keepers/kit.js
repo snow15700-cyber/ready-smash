@@ -44,6 +44,21 @@ export function makePuff(n = 22, { color = '#ffffff', size = 0.07, fall = 0.5 } 
   } };
 }
 
+// 그늘진 가게 안 사람을 안쪽 등불 받은 것처럼 밝히기 (빛을 새로 켜지 않음). 그림자도 끔
+export function lampLit(char, level) {
+  const lit = new Map(), up = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const n = m.clone(); n.emissive.copy(n.color).lerp(new THREE.Color(0xffe2b8), 0.3); n.emissiveMap = n.map; n.emissiveIntensity = level; lit.set(m, n); } return lit.get(m); };
+  char.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.material = Array.isArray(o.material) ? o.material.map(up) : up(o.material); } });
+}
+export const LAMP_PROPS = { emissive: new THREE.Color(0x4a3f33) };
+
+// 소품 여러 개를 한 메시로 (따로따로 움직여도 그리기 1번): 조각마다 뼈 하나, 안 보이는 것은 크기 0
+export function makeParts(defs, mat) {
+  const names = Object.keys(defs), geos = names.map((n, i) => { const g = weld(defs[n]), c = g.attributes.position.count, ix = new Uint16Array(c * 4), w = new Float32Array(c * 4); for (let k = 0; k < c; k++) { ix[k * 4] = i; w[k * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); return g; });
+  const geo = mergeGeometries(geos); geos.forEach((g) => g.dispose()); const mesh = new THREE.SkinnedMesh(geo, mat), bones = names.map(() => new THREE.Bone()); mesh.add(...bones); mesh.bind(new THREE.Skeleton(bones, names.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+  mesh.frustumCulled = false; mesh.userData.noBake = true; const at = Object.fromEntries(names.map((n, i) => [n, bones[i]]));
+  return { mesh, set(n, p, r, s) { const b = at[n]; b.position.set(...p); b.rotation.set(...r); if (Array.isArray(s)) b.scale.set(...s); else b.scale.setScalar(s); } };
+}
+
 // 일터 하나: root(앞 = -z) 아래 사람 + 소품. rest = 손이 쉬는 자리 [왼손, 오른손]
 export function makeBench(char, { rest, glow = null, scale = 1 }) {
   const root = new THREE.Group(), rig = makeBend(char), mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...glow }); rig.refresh(); char.rig = rig;
