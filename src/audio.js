@@ -1604,6 +1604,12 @@ function synthNote(dest, when, f, { type = 'sine', amp = 0.1, hold = 0.2, rel = 
   g.gain.setTargetAtTime(0, when + hold, rel / 3);
   last.connect(g).connect(dest); o.start(when); o.stop(when + hold + rel * 2 + 0.05);
 }
+// ⏰ 지각 대리 집의 자명종: '따르르릉' 2.4초 (종 두 개를 1초에 22번 번갈아 침) — npc/resident.js
+export function playAlarmClock(vol = 1) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 2.8); out.gain.value = 0.34 * vol;
+  for (let i = 0; i < 53; i++) { const q = t + i / 22, f = i % 2 ? 2350 : 2080; mode(out, q, f, 0.09, 0.05); mode(out, q, f * 1.51, 0.035, 0.03); }
+}
 export function playCountdown(kind = 'beep', when = null) {
   if (!ctx) return null;
   const t = at(when == null ? null : when);

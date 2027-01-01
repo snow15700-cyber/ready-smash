@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
-import { ROADS, ROAD, LOTS, SPOTS, PARKING, SHOPS, inShop, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
+import { ROADS, ROAD, LOTS, DECO_PLAN, SPOTS, PARKING, SHOPS, inShop, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
 import { buildShops, shopSigns, shopKey } from './shops.js';
@@ -135,9 +135,9 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '얼음';
 
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
-  const cuts = [], smokes = [], posts = {}, lit = {}, fronts = {}, doors = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
+  const cuts = [], smokes = [], posts = {}, lit = {}, fronts = {}, doors = {};
   for (let i = 0; i < LOTS.length; i++) {
-    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : owners.get(l.id)?.house || list[i % list.length];
+    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, own = mine?.lot === l.id, id = own ? mine.id : owners.get(l.id)?.house || DECO_PLAN[l.id];
     const { box, rects, door, yaw } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
     P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), at = lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)); if (own) { home = at; homeYaw = yaw; }
     const gl = () => (P.k.get('glow') || []).length, g0 = gl();

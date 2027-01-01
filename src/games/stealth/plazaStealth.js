@@ -21,12 +21,13 @@ import { blindNow, createGuard, hunting } from './guard.js';
 import { BOX, dispose, makeBox, makeFan, makeGoal, makeGuardFig, makeNoise } from './look.js';
 import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME, ORDERS, PAY, POST, REACH, REEL, SAY, SPOTS, START, START_YAW, STORY_COINS, TIERS, TOSS, payOf, rollRun, worthOf } from './rules.js';
 import { beside, camBlocks } from './sight.js';
-import { loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
+import { air, loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
 import { shareBox } from './boxes.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
 import { ACH } from '../../achievements.js';
+import { floorAt, waterAt } from './ground.js';
 import { FREE, MANY, RADIO, STORY, guardPic, hush, next, skip, talk, talking } from './talk.js';
 import './stealth.css';
 
@@ -204,7 +205,7 @@ function frame(nowS, p) {
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
   if (stopNow().mid && !S.over && !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < 2.4) nextStop(); S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !(S.step && S.tackle?.on) && !S.on && !S.down && !S.over && !S.mark); reelFrame(nowS, dt, me);
   if (!S.paused && !S.over) {
-    carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step');
+    carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step', floorAt(me[0], me[1]));
     if (S.men.some((m) => m.guard.g.st === 'chase')) S.alert = E().alert; else S.alert = E().siren ? ALERT.sec : Math.max(0, S.alert - dt);
     if (carrying()) { const hot = S.men.some((m) => m.guard.g.st === 'chase'); S.fresh = Math.max(0, S.fresh - dt * ((hot && S.moving ? FRESH.chase : 0) + (E().grace && S.time > E().grace ? FRESH.decay : 0))); }
     leapFrame(dt); tossFrame(nowS, dt); S.time += dt; callFrame(); if (S.noBox > 0 && (S.noBox -= dt) <= 0) { S.noBox = 0; draw(true); } const who = { food: carrying(), x: me[0], z: me[1], box: !!S.on, moving: S.moving, run: S.run, alert: S.alert > 0, smell: GREED.eye[S.fish.length] }; S.mark = S.left > 0 && !S.noBox && !S.down && !(hold && S.atSpot) && !(S.here && !S.on && (E().job === 'give' || S.step)) ? S.men.find((m) => m.guard.open(who)) || null : null; S.prey = S.down || S.on || S.air || !ammo() ? null : S.men.filter(({ guard: { g } }) => ['chase', 'search', 'ask'].includes(g.st)).map((m) => [hypot(m.guard.g.x - me[0], m.guard.g.z - me[1]), m]).filter(([a]) => a < TOSS.reach).sort((a, b) => a[0] - b[0])[0]?.[1] || null; catFrame(nowS, dt, who); const by = S.men.find((m) => m.guard.update(dt, who) === 'caught'); if (by) { S.by = by; S.how = by.guard.g.st === 'check' ? 'lift' : 'grab'; if (S.how === 'lift') wear(false); finish('caught'); } else if (S.fresh <= 0) finish('rot');
@@ -234,6 +235,7 @@ function callEnd() { sayLine(''); ui?.querySelector('.st-radio').classList.remov
 function tune() {
   const go = S && !S.paused && !S.over && !S.down, hot = S?.men.some((m) => hunting(m.guard.g));
   music(talking() || picking || S?.over === 'win' ? 'brief' : !S || S.over ? '' : hot ? 'chase' : 'sneak', { alert: S?.alert > 0, low: !!S?.paused });
+  const live = S && !S.over && S.at && !talking() && !picking, k = !live ? 0 : S.paused ? 0.3 : hot ? 0.5 : S.on ? 0.6 : 1, wet = live ? waterAt(S.at[0], S.at[1]) : 0; air({ wave: k * wet ** 1.5, wind: k * (0.35 + 0.65 * (1 - wet)) }); // 상자 안·추격 중에는 작게
   loop('slide', !!(go && S.on && S.moving)); loop('reel', !!(go && hold && S.atSpot && !S.on && S.tackle?.on), S?.big ? 0.85 : 1);
 }
 function onState(m, st) { if (!S) return; if (st === 'ask' || st === 'check') sfx('ask'); else if (st === 'chase') { S.seen++; if (S.seen === 1 && !E().sunja) { S.tip = ['벽 뒤로 돌아가 안 보일 때 상자를 쓰세요. 오래 뛰면 경비가 지쳐요', S.time + 5]; } const a = m.guard.g; for (const o of S.men) if (o !== m && hypot(o.guard.g.x - a.x, o.guard.g.z - a.z) < GUARD.shout) o.guard.hear(S.at); sfx('chase'); if (!E().sunja || !S.step) call('seen', 1.7); ui.classList.remove('hit'); void ui.offsetWidth; ui.classList.add('hit'); } else if (st === 'search') { sfx('lost'); if (S.men.every((o) => o.guard.g.st !== 'chase')) call('lost', 2.5); } }
