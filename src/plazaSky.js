@@ -124,7 +124,7 @@ export function phaseAt(m) {
 }
 // 📦 쉿, 낚시 금지의 밤 (하는 사람 화면만, games/stealth/night.js): 어두운 달빛 + 창문·간판·줄전구도 어둡게. 가로등 절반 끄기는 island/ops.js
 //   달빛을 줄여야 어두워짐(노출 exk만 낮추면 '눈 편하게'가 어두운 곳을 되살림)
-P.ops = { ...P.night, top: '#050a22', hor: '#101b3c', hi: 0.33, si: 0.28, exk: 0.66, glow: 0.9, vg: 0.34, ops: 1 };
+P.ops = { ...P.night, top: '#03071a', hor: '#0b142e', hi: 0.21, si: 0.18, exk: 0.6, glow: 0.9, vg: 0.34, ops: 1 };
 // 🎉 잠깐 다른 시간대로 (겨울 잔치 npc/party.js: 해 질 녘 + 맑음, null = 원래대로). 섞지 않고 바로 바뀜 → 까만 화면일 때 부르기
 let held = null, jump = false, recheck = false;
 // soft = 바로 안 바뀌고 몇 초에 걸쳐 스르르
@@ -422,7 +422,7 @@ export function createPlazaSky(world) {
       // 불빛: 가로등·창문·전구 (밤·흐린 날 켜짐)
       const glowK = Math.min(1, L.glow + (state.wx === 'rain' ? 0.35 : state.wx === 'cloudy' || state.wx === 'snow' ? 0.15 : 0));
       // 불빛 재질: 광장 20장 건물은 userData.glow = [낮, 밤] (창문·간판·가로등 모델), 예전 것은 glowBase
-      const dim = 1 - 0.65 * (L.ops || 0); // 📦 잠입 놀이의 밤엔 창문·간판·줄전구가 어두움
+      const dim = 1 - 0.75 * (L.ops || 0); // 📦 잠입 놀이의 밤엔 창문·간판·줄전구가 어두움
       for (const m of plaza.glow) m.emissiveIntensity = m.userData.glow ? m.userData.glow[0] * dim + (m.userData.glow[1] - m.userData.glow[0]) * glowK * dim : m.userData.glowBase + glowK * 1.1 * dim;
       for (const f of plaza.nightFx || []) f(glowK); // 가로등 바닥 빛 웅덩이·빛 번짐
       for (const h of plaza.halos) { h.visible = glowK > 0.3; h.material.opacity = Math.min(0.9, (glowK - 0.3) * 1.6); }
