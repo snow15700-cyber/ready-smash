@@ -593,6 +593,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   if (!r || r.code !== bub.code) bub.gone ||= performance.now(); else bub.gone = 0;
   const ended = bub.gone && performance.now() - bub.gone > 1500;
   if (!ok || !inside || ended) beginOut();
+  if (bub.phase === 'off') return; // 붙는 중(join)에 취소돼 이미 다 정리됨 — 아래로 가면 숨긴 경기장이 다시 켜져 광장에 겹쳐 남음
   if (bub.phase === 'join') {
     if (performance.now() - bub.joinAt > JOIN_WAIT) { failed.set(bub.code, performance.now()); stop(); return; } // 방장 소식이 없음 → 이 경기는 10초 동안 다시 안 붙음
     // 방장 꾸미기를 알고(배경), 그 배경이 다 지어지면 물결 시작
