@@ -7,7 +7,7 @@ import { VOICE } from './rules.js';
 const URLS = Object.fromEntries(Object.entries(import.meta.glob('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(9, -4), v]));
 const SAYS = Object.fromEntries(Object.entries(import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(8, -4), v]));
 /* ⚙️ 크기. 음악 파일은 셋 다 같은 크기(-18 LUFS)로 맞춰 둠 */
-const MUSIC = { brief: 0.26, sneak: 0.24, chase: 0.42 }, VOL = { box: 0.45, off: 0.35, slide: 0.3, reel: 0.34, splash1: 0.4, splash2: 0.55, alert: 0.6, win: 0.5 };
+const MUSIC = { brief: 0.26, sneak: 0.24, chase: 0.42 }, VOL = { box: 0.45, off: 0.35, slide: 0.3, reel: 0.34, splash1: 0.4, splash2: 0.55, alert: 0.6, win: 0.5, caught: 0.5, car: 0.5, lost: 0.4, ask: 0.4, ...Object.fromEntries(Object.entries({ road: 0.3, stone: 0.3, snow: 0.34, wood: 0.22 }).flatMap(([k, v]) => [1, 2, 3, 4, 5, 6].map((i) => [`${k}${i}`, v]))) }; // road~wood = 바닥마다 발소리 6개 (ground.js)
 const CALM = 2.5, RUSH = 1.06, PAD = 0.1; // CALM = 추격이 끝나고 이만큼 더 추격 곡 · RUSH = 경계 중 잠입 곡 빠르기 · PAD = 도는 소리 앞뒤에 덧댄 길이(초)
 
 /* ───── 효과음 파일 ───── */
@@ -17,8 +17,8 @@ export function loadSounds() { // 작전 고르기를 열 때
   for (const [k, u] of [...Object.keys(VOL).map((q) => [q, URLS[q]]), ...Object.entries(SAYS).map(([q, w]) => [`v-${q}`, w])]) fetch(u).then((r) => r.arrayBuffer()).then((a) => B.ctx.decodeAudioData(a)).then((b) => { bufs[k] = b; }).catch((e) => console.warn('[쉿, 낚시 금지] 소리', k, e));
   track('brief'); track('sneak'); track('chase');
 }
-function play(B, k, { vol = 1, rate = 1 } = {}) {
-  const b = bufs[k]; if (!b) return null; const s = B.ctx.createBufferSource(), g = B.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = VOL[k] * vol; s.connect(g).connect(B.out); s.start(); return { s, g };
+function play(B, k, { vol = 1, rate = 1, wait = 0 } = {}) {
+  const b = bufs[k]; if (!b) return null; const s = B.ctx.createBufferSource(), g = B.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = VOL[k] * vol; s.connect(g).connect(B.out); s.start(B.ctx.currentTime + wait); return { s, g };
 }
 /* 누르고 있는 동안 도는 소리 (slide 상자 끌기 · reel 줄 감기). 매 프레임 불러도 됨 */
 const loops = {};
@@ -32,14 +32,14 @@ export function loop(k, on, rate = 1) {
 /* ───── 🎙️ 경비 목소리 ───── d = 나와의 거리(m) · pan = -1 왼쪽 ~ 1 오른쪽 · rate = 사람마다 다른 높낮이 */
 const TALK = { vol: 0.85, far: 26 }; let talkEnd = 0, talkAt = -9; // ⚙️ far m 밖은 안 들림
 export function voice(text, { d = 0, pan = 0, rate = 1 } = {}) {
-  const B = audioBus(), k = VOICE[text], b = bufs[`v-${k}`]; if (!B || !b || d > TALK.far) return; const t = B.ctx.currentTime, got = k === 'grab' || k === 'lift', loud = got || /^(chase|sunja)/.test(k);
+  const B = audioBus(), k = VOICE[text], b = bufs[`v-${k}`]; if (!B || !b || d > TALK.far) return; const t = B.ctx.currentTime, got = /^(grab|lift)/.test(k), loud = got || /^(chase|sunja|friend)/.test(k);
   if (!got && t < (loud ? talkAt + 0.5 : talkEnd)) return; // 여러 명이 한꺼번에 떠들지 않게 (잡았을 때는 꼭 들림)
   const s = B.ctx.createBufferSource(), g = B.ctx.createGain(), p = B.ctx.createStereoPanner(), at = t + (loud && !got ? 0.3 : 0.02); // 들킴 소리 바로 뒤에 외침
   s.buffer = b; s.playbackRate.value = rate; g.gain.value = TALK.vol * (loud ? Math.max(0.35, 1 - d / TALK.far) : (1 - d / TALK.far) ** 1.4); p.pan.value = pan * 0.7 * Math.min(1, d / 3); s.connect(g).connect(p).connect(B.out); s.start(at); talkAt = t; talkEnd = at + b.duration / rate; said.push(k); if (said.length > 9) said.shift();
 }
 const said = [];
 
-/* ───── 📻 이야기 속 목소리 (사장님 = 로봇 무전기, 경비 = 웅얼) ───── 대사마다 파일 하나(scripts/stealth-voice.py). 파일이 없는 대사는 글만 */
+/* ───── 📻 사장님 목소리 (만나서 = 쉰 목소리로 웅얼, 이동 중 = 로봇 무전기) · 이야기 속 경비 = 웅얼 ───── 대사마다 파일 하나(scripts/stealth-voice.py). 파일이 없는 대사는 글만 */
 const LINES = Object.fromEntries(Object.entries(import.meta.glob('./voice/say/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(12, -4), v]));
 const sayId = (t) => { let h = 5381; for (const c of t) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
 const SAY_VOL = 0.75; let says = {}, nowSay = null, sayText = '';
@@ -80,7 +80,8 @@ export function silence() {
   setTimeout(() => { if (!cur) for (const q of Object.values(tracks)) { q.off = 0; q.el.pause(); } }, 2500);
 }
 document.addEventListener('visibilitychange', () => { const q = tracks[cur]; if (!q) return; if (document.hidden) q.el.pause(); else q.el.play()?.catch(() => {}); }); // 다른 탭을 보는 동안
-export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
+export const sayBusy = () => !!nowSay;
+export const soundDebug = () => ({ cur, level, bufs: Object.keys(bufs), loops: Object.keys(loops), jingle: !!jingle, said: [...said], foot: lastStep, talk: nowSay?.text || '', on: Object.fromEntries(Object.entries(tracks).map(([k, q]) => [k, { at: +q.el.currentTime.toFixed(2), paused: q.el.paused, gain: +q.g.gain.value.toFixed(3), rate: q.el.playbackRate }])) });
 
 /* ───── 합성음 ───── */
 function note(B, f, t, len, { type = 'triangle', vol = 0.1, to = f } = {}) {
@@ -88,20 +89,23 @@ function note(B, f, t, len, { type = 'triangle', vol = 0.1, to = f } = {}) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(B.out); o.start(t); o.stop(t + len + 0.02);
 }
 function thud(B, t, f, vol) { const s = B.ctx.createBufferSource(), q = B.ctx.createBiquadFilter(), g = B.ctx.createGain(); s.buffer = B.noise; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); s.connect(q).connect(g).connect(B.out); s.start(t, Math.random() * 0.2, 0.14); }
-/* big = 큰 물고기 */
+/* big = 큰 물고기 · step은 바닥 이름(ground.js) */
 export function sfx(kind, big = false) {
   const B = audioBus(); if (!B?.noise) return; const t = B.ctx.currentTime + 0.005, vary = 0.95 + Math.random() * 0.1;
   if (kind === 'box') { if (play(B, 'box', { rate: vary })) return; thud(B, t + 0.1, 700, 0.5); note(B, 120, t + 0.1, 0.12, { type: 'sine', vol: 0.22, to: 70 }); }
-  else if (kind === 'step') thud(B, t, 520, 0.34);
+  else if (kind === 'step') { if (foot(B, big, 0)) foot(B, big, 0.275); else thud(B, t, 520, 0.34); } // 0.55초마다 불림 = 두 걸음
   else if (kind === 'splash') { if (play(B, big ? 'splash2' : 'splash1', { rate: vary })) return; thud(B, t, 1800, 0.5); thud(B, t + 0.07, 900, 0.4); thud(B, t + 0.17, 2600, 0.16); }
   else if (kind === 'catch') { play(B, big ? 'splash2' : 'splash1', { vol: 0.5, rate: vary }); sfx('goal'); } // 첫 마리: 경비에게 안 들리는 작은 첨벙 + 띠링
-  else if (kind === 'car') { thud(B, t, 380, 0.95); note(B, 150, t, 0.3, { type: 'sine', vol: 0.3, to: 46 }); note(B, 880, t + 0.05, 0.5, { vol: 0.07, to: 240 }); thud(B, t + 0.5, 600, 0.4); }
+  else if (kind === 'car') { if (play(B, 'car', { rate: vary })) return; thud(B, t, 380, 0.95); note(B, 150, t, 0.3, { type: 'sine', vol: 0.3, to: 46 }); note(B, 880, t + 0.05, 0.5, { vol: 0.07, to: 240 }); thud(B, t + 0.5, 600, 0.4); }
   else if (kind === 'off') { if (play(B, 'off', { rate: vary })) return; thud(B, t, 1500, 0.28); note(B, 190, t, 0.09, { type: 'sine', vol: 0.1, to: 280 }); }
-  else if (kind === 'ask') { note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }
+  else if (kind === 'ask') { if (t - lastAsk < 0.6 || ((lastAsk = t), play(B, 'ask', { rate: vary }))) return; note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }
   else if (kind === 'chase') { if (t - lastCry < 0.8 || ((lastCry = t), play(B, 'alert'))) return; for (const [f, v] of [[784, 0.1], [831, 0.08], [1175, 0.06]]) note(B, f, t, 0.62, { type: 'sawtooth', vol: v * 0.7 }); thud(B, t, 2600, 0.3); } // 여러 명이 한꺼번에 알아채도 한 번만
-  else if (kind === 'lost') { note(B, 494, t, 0.16, { vol: 0.09 }); note(B, 392, t + 0.15, 0.3, { vol: 0.09 }); }
+  else if (kind === 'toss') { note(B, 300, t, 0.3, { type: 'sine', vol: 0.12, to: 760 }); thud(B, t, 1400, 0.16); }
+  else if (kind === 'sting') { thud(B, t, 900, 0.5); note(B, 980, t, 0.3, { type: 'sawtooth', vol: 0.05, to: 420 }); }
+  else if (kind === 'lost') { if (play(B, 'lost')) return; note(B, 494, t, 0.16, { vol: 0.09 }); note(B, 392, t + 0.15, 0.3, { vol: 0.09 }); }
   else if (kind === 'goal') { [659, 880].forEach((f, i) => note(B, f, t + i * 0.09, 0.26, { vol: 0.11 })); }
   else if (kind === 'win') { const q = play(B, 'win'); if (q) { jingle = { g: q.g, end: t + 5.2 }; return; } [523, 659, 784, 1047].forEach((f, i) => note(B, f, t + i * 0.1, 0.34, { vol: 0.12 })); } // 0.75초에 '짠' = 사장님 이야기가 뜨는 순간
-  else if (kind === 'caught') { [392, 330, 262, 196].forEach((f, i) => note(B, f, t + i * 0.15, 0.3, { vol: 0.13 })); }
+  else if (kind === 'caught') { const q = play(B, 'caught', { wait: 0.8 }); if (q) { jingle = { g: q.g, end: t + 3.4 }; return; } [392, 330, 262, 196].forEach((f, i) => note(B, f, t + i * 0.15, 0.3, { vol: 0.13 })); }
 }
-let lastCry = -9;
+let lastCry = -9, lastAsk = -9, lastFoot = 0, lastStep = '';
+function foot(B, on, wait) { const soft = on === 'soft'; lastStep = on; lastFoot = 1 + ((lastFoot + ((Math.random() * 5) | 0)) % 6); return play(B, `${soft ? 'road' : on || 'road'}${lastFoot}`, { wait, vol: (soft ? 0.5 : 1) * (0.85 + Math.random() * 0.3), rate: 0.94 + Math.random() * 0.12 }); } // 같은 걸음이 잇달아 안 나오게
