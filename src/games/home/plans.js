@@ -41,14 +41,13 @@ export const HOUSE_PLANS = [
     },
   },
   {
-    id: '1-C', road: 'back', size: 1, ref: '0-1', name: 'ㄱ자 원룸 + 창가 자리', note: '안쪽에 쏙 들어간 창가 칸(앉는 자리) · 분홍 벽',
+    id: '1-C', road: 'back', size: 1, ref: '0-1', name: 'ㄱ자 원룸 + 창가 자리', note: '안쪽에 쏙 들어간 창가 칸 · 분홍 벽',
     build(k) {
       k.room('원룸', -2.5, -2.25, 1.5, 2.25, { color: COL.oak, seed: 6 }).room('창가', 1.5, -2.25, 3.5, 0, { color: COL.oak, seed: 7 });
       k.wall([-2.5, -2.25], [1.5, -2.25], { paint: COL.blush, holes: [{ k: 'door', u: 1.6, w: 1.0, h: 2.1, panel: 0xd98c7a }] });
       k.wall([1.5, -2.25], [3.5, -2.25], { paint: COL.cream, holes: [{ k: 'win', u: 1.0, w: 1.5, y0: 0.75, y1: 2.2, cols: 2, rows: 2 }] });
       k.wall([-2.5, 2.25], [-2.5, -2.25], { paint: COL.blush, holes: [{ k: 'win', u: 2.2, w: 0.8, y0: 1.0, y1: 2.0, cols: 1, rows: 2 }] });
       k.low([-2.5, 2.25], [1.5, 2.25], { paint: COL.blush }).low([1.5, 0], [1.5, 2.25], { paint: COL.blush }).low([1.5, 0], [3.5, 0]).low([3.5, -2.25], [3.5, 0]);
-      k.windowSeat(2.5, -1.93, 1.9); // 밀어낸 뒷벽(안쪽 면 = −2.25)에 붙게
       k.outside(-0.5, -6.5, 5, -2.65, 'grass', 6);
       k.outside(-7, -2.25, -2.9, 2.25, 'grass', 7);
       return { spawn: [-0.6, 0.6] };
