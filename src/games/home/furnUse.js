@@ -10,6 +10,7 @@ export const SEATS_OF = {
   chair: [{ x: 0, z: 0.03, y: 0.5, yaw: 0, kind: 'sit' }],
   paddleChair: [{ x: 0, z: 0.04, y: 0.51, yaw: 0, kind: 'sit' }],
   rockingChair: [{ x: 0, z: 0.03, y: 0.5, yaw: 0, kind: 'sit' }],
+  breadCushion: [{ x: 0, z: 0, y: 0.4, yaw: 0, kind: 'sit' }],
   fishChair: [{ x: 0, z: -0.12, y: 0.46, yaw: 0, kind: 'sit' }],
   sofa: [{ x: -0.31, z: 0.1, y: 0.45, yaw: 0, kind: 'sit' }, { x: 0.31, z: 0.1, y: 0.45, yaw: 0, kind: 'sit' }],
   dining: DINING.map((a) => ({ x: Math.sin(a) * 0.55, z: Math.cos(a) * 0.55, y: 0.465, yaw: a + Math.PI, kind: 'sit' })),
