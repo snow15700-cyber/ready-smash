@@ -313,8 +313,10 @@ function loop() {
   world.crowd.update(world.slowClock(now)); // 관중석 (관중이 없으면 바로 끝남). 💥 스매시 멈춤 동안 느려지는 시계
   plap('관중석', pt);
   if (bc.contains('tt-join')) { /* 👀 마을 쉼터 관전에 붙는 중: 경기장만 짓고 그리진 않음 (마을 화면이 덮고 있음, village.md 31장) */ }
-  else if (!perf) world.render();
-  else { if (perf.beforeRender(now)) world.render(); perf.afterRender(); }
+  else { // 📦 쉿, 낚시 금지 컷신 그림(body.st-cut)이 화면을 다 덮는 동안은 그리기만 쉼 (소리·움직임은 그대로)
+    const draw = game || match || !bc.contains('st-cut');
+    if (!perf) { if (draw) world.render(); } else { if (perf.beforeRender(now) && draw) world.render(); perf.afterRender(); }
+  }
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
