@@ -2,11 +2,12 @@
 #   voice/*.mp3      경비 '조금 웅얼' 17 + 30마디 (이야기 대사의 글자 소리는 첫 녹음에서만 뽑음)
 #   voice/say/*.mp3  사장님(만나서 = 쉰 목소리 웅얼, 이동 중 무전 = 로봇 무전기)·이야기 속 경비 : 녹음에서 글자 소리를 뽑아 대사에 맞춰 이어 붙임. 파일 이름 = 대사 글의 번호(talk.js의 sayId)
 # 쓰기: python3 scripts/stealth-voice.py <첫 녹음.m4a> [둘째 녹음.m4a] [say]   (say = 이야기 대사만) · 필요: ffmpeg, pip install numpy scipy pyworld "setuptools<80"
-# ⚠️ talk.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
+#       python3 scripts/stealth-voice.py <둘째 녹음.m4a> new   = 아직 목소리가 없는 이야기 대사만 더함 (글자 소리를 둘째 녹음에서 뽑음, 있던 파일은 그대로)
+# ⚠️ talk.js·lure.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
 import sys,os,re,json,zlib,subprocess as sp,numpy as np,pyworld as pw
 from concurrent.futures import ThreadPoolExecutor as P
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/src/games/stealth/';sr=48000
-REC=[a for a in sys.argv[1:] if a!='say'];ONLY='say' in sys.argv
+REC=[a for a in sys.argv[1:] if a not in('say','new')];ONLY='say' in sys.argv;NEW='new' in sys.argv
 load=lambda f:np.frombuffer(sp.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar',str(sr),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float)
 X=load(REC[0])
 # 녹음 속 자리: (파일 이름, 말, 시작 초, 끝 초)
@@ -26,6 +27,7 @@ def sm(M,s): # 시간 방향으로 번지게
     return np.apply_along_axis(lambda c:np.convolve(c,k,'valid'),0,Q)
 def warp(M,f): B=M.shape[1];q=np.minimum(np.arange(B)/f,B-1);return np.array([np.interp(q,np.arange(B),r) for r in M])
 def fill(f0): v=np.where(f0>0)[0];return np.exp(np.interp(np.arange(len(f0)),v,np.log(f0[v]))) if len(v) else np.full(len(f0),110.)
+if NEW: T=[q for q in T2 if not q[0].startswith(RAW)]
 with P(4) as p: D=list(p.map(ana,T))
 # 글자 창고: (첫소리, 가운뎃소리, 받침, 조각)
 bank=[];J=lambda c:((ord(c)-44032)//588,(ord(c)-44032)%588//28,(ord(c)-44032)%28)
@@ -82,14 +84,15 @@ def say(z):
     elif who=='radio': wr(o,radio(robot(L,A,V,96*2**(H*1.3/12),.86,q),q),-18,br='40k',rate='22050')
     else: wr(o,mumble(L,A,V,100*2**(H*1.5/12),.84,q),-18,br='40k',rate='22050')
 def lines(): # talk.js에서 대사 읽기
-    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE,RADIO}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE,RADIO}')(),o={};for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';for(const t of Object.values(RADIO).flat())o[t]='radio';console.log(JSON.stringify(o))"
+    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE,RADIO}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE,RADIO}')(),o={};for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';for(const t of Object.values(RADIO).flat())o[t]='radio';const u=require('fs').readFileSync(process.argv[1].replace('talk.js','lure.js'),'utf8'),LINES=new Function(u.slice(u.indexOf('const g ='),u.indexOf('let clues'))+';return LINES')();for(const q of Object.values(LINES).flat(2))o[q.say]='guard';console.log(JSON.stringify(o))"
     return json.loads(sp.run(['node','-e',js,ROOT+'talk.js'],capture_output=True,text=True,check=True).stdout)
 if __name__=='__main__':
     os.makedirs(ROOT+'voice/say',exist_ok=True);G=lines();keep={sid(t)+'.mp3' for t in G};assert len(keep)==len(G)
     for f in os.listdir(ROOT+'voice/say'):
         if f not in keep: os.remove(ROOT+'voice/say/'+f) # 없어진 대사
+    if NEW: G={t:w for t,w in G.items() if not os.path.exists(ROOT+f'voice/say/{sid(t)}.mp3')}
     with P(4) as p:
-        if not ONLY:
+        if not ONLY and not NEW:
             list(p.map(guard,D))
             if len(REC)>1: X=load(REC[1]);list(p.map(guard,p.map(ana,T2)))
         list(p.map(say,G.items()))
