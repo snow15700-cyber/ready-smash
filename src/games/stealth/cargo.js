@@ -1,7 +1,7 @@
 // 📦 쉿, 낚시 금지 — 들고 다니는 것과 놓인 것의 모양 (docs/dev/stealth-fishing.md): 물고기 양동이 · 회 보자기 · 물가에서 쓰는 낚싯대
 import * as THREE from 'three';
 import { dropGeo, makeBobber, makeLine, makeRod, seaHeight } from '../fishing/world.js';
-import { makeModel } from '../fishing/models.js';
+import { give, take } from './fishPool.js';
 import { REEL } from './rules.js';
 import { waterYaw } from './sight.js';
 
@@ -21,8 +21,8 @@ export function makeCargo(kind) {
     put(crate, new THREE.BoxGeometry(W - 0.03, 0.02, D - 0.03), ice, 0, 0.05, 0); crate.visible = false;
     const slots = [[-0.03, 0], [0.06, 0.03]]; let held = [];
     g.userData.fill = (kinds) => {
-      for (const m of held) { m.removeFromParent(); dropGeo(m); } const big = g.userData.crate = kinds.length >= CRATE; pail.visible = !big; crate.visible = big;
-      held = kinds.map((k, i) => { const m = makeModel(k); m.userData.anim?.(0.7);
+      held.forEach(give); const big = g.userData.crate = kinds.length >= CRATE; pail.visible = !big; crate.visible = big;
+      held = kinds.map((k, i) => { const m = take(k); m.userData.anim?.(0.7);
         if (big) { const q = i % 2 ? 1 : -1, row = (i >> 1) - 0.8; m.scale.setScalar(0.42); m.position.set(q * 0.3, 0.13 + (i >> 1) * 0.02, row * 0.1); m.rotation.set(0, q > 0 ? PI : 0, 0); m.userData.out = q; crate.add(m); } // 꼬리가 양옆으로
         else { const [x, z] = slots[i]; m.scale.setScalar(kinds.length > 1 ? 0.3 : 0.37); m.position.set(x, 0.13, z); m.rotation.set(0, i * 1.3, -PI / 2 + (x > 0 ? -1 : 1) * 0.16); pail.add(m); } // 머리부터 들어가 꼬리가 나옴
         m.userData.r0 = m.rotation.clone(); return m; });
@@ -43,7 +43,7 @@ export function makeCargo(kind) {
 /* 📦 종이 상자를 쓰면 물고기 꼬리가 상자 뒤와 옆으로 삐져나옴 */
 export function makeTails(w, d) {
   const g = new THREE.Group(), at = [[-0.1, 0], [0.16, 0], [0, 1], [0, -1], [0.03, 0]]; let held = [];
-  return { group: g, fill(kinds) { for (const m of held) { m.removeFromParent(); dropGeo(m); } held = kinds.map((k, i) => { const [x, s] = at[i], m = makeModel(k), y = s ? (s > 0 ? PI : 0) : PI / 2; m.scale.setScalar(0.42); m.position.set(s ? s * (w / 2 - 0.05) : x, i === 4 ? 0.36 : 0.17, s ? 0.06 : d / 2 - 0.05); m.rotation.y = y; m.userData.y0 = y; g.add(m); return m; }); },
+  return { group: g, fill(kinds) { held.forEach(give); held = kinds.map((k, i) => { const [x, s] = at[i], m = take(k), y = s ? (s > 0 ? PI : 0) : PI / 2; m.scale.setScalar(0.42); m.position.set(s ? s * (w / 2 - 0.05) : x, i === 4 ? 0.36 : 0.17, s ? 0.06 : d / 2 - 0.05); m.rotation.y = y; m.userData.y0 = y; g.add(m); return m; }); },
     tick(now, go) { held.forEach((m, i) => { const f = go ? 0.5 : Math.max(0, sin(now * 1.1 + i * 2.3)) ** 8; m.rotation.y = m.userData.y0 + sin(now * 22 + i) * 0.3 * f; m.userData.anim?.(now + i); }); } };
 }
 

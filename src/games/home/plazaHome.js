@@ -57,6 +57,7 @@ import { createSnowFight } from '../village/snowFight.js';
 import { createRideAsk } from '../village/rideAsk.js';
 import { posAt } from '../../plazaView.js';
 import { HOMES, settle } from '../npc/homes.js';
+import { strollHome } from '../npc/stroll.js';
 import { homeName, neighbors, note, noted } from '../npc/neighbor.js';
 import { NPC } from '../npc/data.js';
 import { ask as askNpc } from '../npc/talk.js';
@@ -702,7 +703,7 @@ async function visitNeighbor(id, lot) {
   const plan = HOUSE_PLANS.find((q) => q.id === HOMES[id]?.plan), at = view?.frontAt(lot); if (!plan || !at || !outNow() || knocking || guestStay()) return;
   const n = spot?.n || 1;
   await leaveHere(`${NPC[id].name}의 집으로 가는 중…`);
-  villBack = { n, npc: id, lot, at: [...at] };
+  strollHome(id); villBack = { n, npc: id, lot, at: [...at] }; // 산책 중이었으면 먼저 돌아와 있음
   await go(plan, 'model');
 }
 // 🥖 광장 빵집 안으로 (김제빵의 부탁을 다 끝낸 사람, props/clockBakery.js) → 나오면 front([x, z]) 자리
