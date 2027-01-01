@@ -1,0 +1,31 @@
+// 🏠 이웃의 가구 시안 (home-mock.html ?v=K-…, docs/dev/npc.md 12장)
+import * as THREE from 'three';
+import { HOUSE_PLANS } from '../home/plans.js';
+import { makeFurniture } from '../home/furniture.js';
+import { COL, rbox, toon } from '../home/homeBuild.js';
+import { LATE_CLOCKS } from './neighborFurn.js';
+
+const Y = 0.05, TOP = 0.67; // 마루 · 책상 윗면
+const clock = (root, id, x, y, z, ry = 0, at, only) => { const g = new THREE.Group(); LATE_CLOCKS[id](g, at, only); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
+function label(text) {
+  const c = document.createElement('canvas'); c.width = 360; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#2b2a33'; g.font = '700 34px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 180, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.08), new THREE.MeshBasicMaterial({ map: t, transparent: true })); return m;
+}
+// 나무 선반 위에 나란히
+function shelf(k, rows, dist, ty) {
+  const r = k.root; k.rooms.push({ name: '', x0: -1, z0: -0.5, x1: 1, z1: 0.5, area: 0 });
+  rows.forEach((row, j) => { const y = -j * 0.56; rbox(r, 1.95, 0.05, 0.42, toon(COL.slab), 0, y - 0.025, 0, 0.015); rbox(r, 1.95, 0.56, 0.03, toon(0xf3e7d2), 0, y + 0.255, -0.21, 0.01); row.forEach(([id, text, at, only], i) => { clock(r, id, (i - 1) * 0.62, y, -0.02, 0, at, only); const s = label(text); s.position.set((i - 1) * 0.62, y - 0.06, 0.216); s.scale.setScalar(0.9); r.add(s); }); });
+  return { noChar: true, cam: { target: [0, ty, 0], dir: [0.1, 0.24, 1], dist } };
+}
+const T = (h, m) => new Date(2027, 0, 1, h, m);
+const room = (id) => (k) => {
+  const p = HOUSE_PLANS.find((q) => q.id === '1-B'); p.build(k); const r = k.root, put = (f, x, z, ry = 0) => { const g = makeFurniture(f); g.position.set(x, Y, z); g.rotation.y = ry; r.add(g); };
+  put('deskB', -0.5, -2.2); put('chair', -0.5, -1.6, Math.PI); put('bed', 2, -1.4); put('drawers', 1.15, -2.2); put('rug', 0.2, 0.5); put('lamp', -1.5, -2.15);
+  clock(r, id, -0.42, Y + TOP, -2.17);
+  return { spawn: [0.55, -1.1], cam: { target: [-0.3, 0.75, -1.9], dir: [0.35, 0.55, 1], dist: 5 } };
+};
+export const NEIGHBOR_VIEWS = [
+  { id: 'K-1', size: 'K', name: '지각 대리 전자시계 세 가지', note: '지금 시각을 보여 줌 · 시계를 클릭하면 "5분만 더"', build: (k) => shelf(k, [[['A', 'A 안대 쓴 시계'], ['B', 'B 서류가방 시계'], ['C', 'C 나무 시계']]], 2.9, 0.13) },
+  { id: 'K-2', size: 'K', name: '눌렀을 때 · 아침 9시', note: '위 = 눌렀을 때 · 아래 = 아침 9시부터 10분 동안 시각과 번갈아', build: (k) => shelf(k, [[['A', '눌렀을 때', T(7, 30), 'nap'], ['B', '눌렀을 때', T(7, 30), 'nap'], ['C', '눌렀을 때', T(7, 30), 'nap']], [['A', '아침 9시', T(9, 3), 'late'], ['B', '아침 9시', T(9, 3), 'late'], ['C', '아침 9시', T(9, 3), 'late']]], 3.6, -0.16) },
+  ...['A', 'B', 'C'].map((id, i) => ({ id: `K-${i + 3}`, size: 'K', name: `책상 위 ${id}`, note: '내 집 원룸 책상에 올린 모습 (실제 크기)', build: room(id) })),
+];
