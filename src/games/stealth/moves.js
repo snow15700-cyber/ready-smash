@@ -33,6 +33,9 @@ export function guardPose(g, now, ph, end) {
   if (g.st === 'fetch') return g.carry ? { fwd: -0.06, squash: 0.98, side: s * 0.06, l: [-0.15, 0.78, -0.38], r: [0.17, 0.78, -0.38], tp: -0.7 } : go ? { fwd: 0.5, twist: s * 0.16, l: [-0.2, 0.7, -0.42], r: [0.24, 0.7, -0.34] } : { fwd: 1.02, squash: 0.8, gaze: 0, l: [-0.14, 0.44, -0.46], r: [0.18, 0.46, -0.42], tp: -0.6 }; // 두 손으로 안고 · 주우러 · 줍기·놓아주기
   if (g.idle === 'yawn') { const k = min(1, max(0, sin(now * 1.25)) * 1.6); return { fwd: -0.3 * k, squash: 1 + 0.07 * k, gaze: 1 - k, l: [-0.14 - 0.1 * k, 0.9 + 0.5 * k, -0.24], r: [0.28, 0.62 + 0.6 * k, -0.16], tp: 0.9 * k }; } // 하품하며 기지개
   if (g.idle === 'view') return { fwd: -0.08, squash: 1, side: sin(now * 0.9) * 0.07, twist: sin(now * 0.6) * 0.16, l: [-0.13, 0.5, 0.2], r: [0.15, 0.5, 0.2], tp: -1.2 }; // 뒷짐 지고 물 구경
+  if (g.idle === 'dust') return { fwd: 0.34 + sin(now * 13) * 0.03, squash: 0.95, gaze: 0.8, twist: -0.1, l: [-0.1, 0.84 + sin(now * 13) * 0.13, -0.5], r: [0.28, 0.5, -0.04], tp: -1 }; // 🦺 눈 털어 주기
+  if (g.idle === 'soothe') return { fwd: 0.08, squash: 1, side: sin(now * 1.6) * 0.05, l: [-0.22, 0.92 + sin(now * 3.2) * 0.05, -0.34], r: [0.27, 0.5, -0.06], tp: -1 }; // 손바닥을 들어 다독임
+  if (g.rush && go) return { fwd: 0.32, twist: s * 0.24, side: s * 0.07, squash: 0.97 + abs(s) * 0.05, l: [-0.28, 0.74, -0.16 - s * 0.16], r: [0.28, 0.74, -0.16 + s * 0.16], tp: 0.5 }; // 종종걸음
   if (g.st === 'chase') {
     if (!go && g.t < 0.5) return { fwd: -0.42, squash: 1.1, up: max(0, sin(min(1, g.t / 0.3) * PI)) * 0.16, l: [-0.42, 1.06, -0.1], r: [0.42, 0.98, -0.16], tp: 0.5 }; // 화들짝 뛰어오름
     return { fwd: 0.66, twist: s * 0.26, side: s * 0.07, squash: 0.96 + abs(s) * 0.07, l: [-0.18, 0.92 + s * 0.05, -0.5], r: [0.28, 0.7 - s * 0.07, -0.2 - s * 0.16], tp: 0.25 }; // 한 손을 뻗고 달려듦
