@@ -3,7 +3,7 @@
 #   voice/say/*.mp3  사장님(만나서 = 쉰 목소리 웅얼, 이동 중 무전 = 로봇 무전기)·이야기 속 경비 : 녹음에서 글자 소리를 뽑아 대사에 맞춰 이어 붙임. 파일 이름 = 대사 글의 번호(talk.js의 sayId)
 # 쓰기: python3 scripts/stealth-voice.py <첫 녹음.m4a> [둘째 녹음.m4a] [say]   (say = 이야기 대사만) · 필요: ffmpeg, pip install numpy scipy pyworld "setuptools<80"
 #       python3 scripts/stealth-voice.py <둘째 녹음.m4a> new   = 아직 목소리가 없는 이야기 대사만 더함 (글자 소리를 둘째 녹음에서 뽑음, 있던 파일은 그대로)
-# ⚠️ talk.js·lure.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
+# ⚠️ talk.js·guards/people.js의 대사를 고치면 그 대사는 목소리가 없어짐(글만 나옴) → 다시 돌리기
 import sys,os,re,json,zlib,subprocess as sp,numpy as np,pyworld as pw
 from concurrent.futures import ThreadPoolExecutor as P
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/src/games/stealth/';sr=48000
@@ -84,7 +84,7 @@ def say(z):
     elif who=='radio': wr(o,radio(robot(L,A,V,96*2**(H*1.3/12),.86,q),q),-18,br='40k',rate='22050')
     else: wr(o,mumble(L,A,V,100*2**(H*1.5/12),.84,q),-18,br='40k',rate='22050')
 def lines(): # talk.js에서 대사 읽기
-    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE,RADIO,PEEK}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE,RADIO,PEEK}')(),o={};for(const t of PEEK)o[t]='boss';for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';for(const t of Object.values(RADIO).flat())o[t]='radio';const u=require('fs').readFileSync(process.argv[1].replace('talk.js','lure.js'),'utf8'),LINES=new Function(u.slice(u.indexOf('const g ='),u.indexOf('let clues'))+';return LINES')();for(const q of Object.values(LINES).flat(2))o[q.say]='guard';console.log(JSON.stringify(o))"
+    js="const s=require('fs').readFileSync(process.argv[1],'utf8'),a=s.indexOf('export const STORY'),e=s.indexOf('let shot');const {STORY,MANY,FREE,RADIO,PEEK}=new Function(s.slice(a,e).replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,'')+';return {STORY,MANY,FREE,RADIO,PEEK}')(),o={};for(const t of PEEK)o[t]='boss';for(const q of [...STORY.flat(2),...MANY])if(Array.isArray(q))o[q[1]]='boss';else if(q.guard)o[q.say]='guard';for(const q of Object.values(FREE).flat(1))if(Array.isArray(q))o[q[1]]='boss';for(const t of Object.values(RADIO).flat())o[t]='radio';const u=require('fs').readFileSync(process.argv[1].replace('stealth/talk.js','guards/people.js'),'utf8').replace(/export const/g,'const').replace(/\\/\\/[^\\n]*$/gm,''),GUARDS=new Function(u+';return GUARDS')();for(const w of GUARDS)for(const q of Object.values(w.lines).flat(2))o[q.say]='guard';console.log(JSON.stringify(o))"
     return json.loads(sp.run(['node','-e',js,ROOT+'talk.js'],capture_output=True,text=True,check=True).stdout)
 if __name__=='__main__':
     os.makedirs(ROOT+'voice/say',exist_ok=True);G=lines();keep={sid(t)+'.mp3' for t in G};assert len(keep)==len(G)

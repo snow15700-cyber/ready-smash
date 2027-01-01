@@ -8,7 +8,7 @@ import { loadSays, sayLine } from './sound.js';
 // 그림 파일: pics/boss-<표정>.webp · guard-<표정>.webp · cut-<편><a·b·c>.webp (프롬프트 = docs/dev/stealth-prompts.md). 없으면 3D로 찍은 사장님 / 검은 화면에 글만
 const PICS = Object.fromEntries(Object.entries(import.meta.glob('./pics/*.webp', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(7, -5), v]));
 export const guardPic = (how) => PICS[how === 'lift' ? 'guard-proud' : 'guard-angry'] || ''; // lift = 상자를 들춰서 잡음 · 나머지 = 쫓아와서 잡음
-// 한 줄 = [표정, 말] · { guard: 표정(proud·angry·soft), say: 경비 아저씨의 말 } · { cut: 그림 이름, say: 내레이션 }. 표정: calm 진지 · glint 눈 번뜩 · proud 만족 · sweat 식은땀 · miss 그리움 · laugh 큰 웃음
+// 한 줄 = [표정, 말] · { guard: 표정(proud·angry·soft), say: 경비 아저씨의 말, who: 다른 이름, pic: 그림 파일이 없을 때 쓸 주소 } · { cut: 그림 이름, say: 내레이션 }. 표정: calm 진지 · glint 눈 번뜩 · proud 만족 · sweat 식은땀 · miss 그리움 · laugh 큰 웃음
 // 편마다 [맡길 때, 끝났을 때]. 말투 = 진지한 첩보물, 하는 일 = 회 배달
 export const STORY = [
   [[{ cut: '1a', say: '새벽 다섯 시. 항구에는 칼 가는 소리만 남아 있었다.' }, ['calm', '왔나. 문 닫게.'], ['glint', '안쪽 바다에 물고기가 산다. 문제는, 거기가 낚시 금지라는 거지.'], { cut: '1b', say: '그리고 그곳에, 상자 하나가 있었다.' }, ['calm', '저 상자를 쓰게. 경비는 움직이는 상자만 의심한다.'], ['glint', '한 마리면 된다. 더 욕심내는 건 자네 자유지만, 욕심낸 요원치고 돌아온 사람이 없다.']],
@@ -61,9 +61,9 @@ export function talk(ui, head, lines, done) {
 }
 const replay = (q) => { q.style.animation = 'none'; void q.offsetWidth; q.style.animation = ''; };
 export function next() {
-  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.guard ? '경비 아저씨' : '사장님'; replay(p); sayLine(q.cut ? '' : p.textContent);
+  if (!now) return; if (++now.i >= now.L.length) { skip(); return; } const { box } = now, q = now.L[now.i], p = box.querySelector('p'); box.classList.toggle('cut', !!q.cut); p.textContent = q.say || q[1]; box.querySelector('b').textContent = q.who || (q.guard ? '경비 아저씨' : '사장님'); replay(p); sayLine(q.cut ? '' : p.textContent);
   if (q.cut) { const im = box.querySelector('.st-cut'), u = PICS[`cut-${q.cut}`]; if (u) { im.src = u; replay(im); } else im.removeAttribute('src'); }
-  else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
+  else { const im = box.querySelector('.st-face'), u = q.guard ? PICS[`guard-${q.guard}`] || q.pic || PICS['guard-proud'] : PICS[`boss-${q[0]}`] || PICS['boss-calm'] || portrait(); im.hidden = !u; if (u) im.src = u; }
 }
 export function skip() { if (!now) return; const { done } = now; hush(); done(); }
 export function hush() { if (now) sayLine(''); now?.box.remove(); now = null; } // 이야기 없이 치움 (불려 감)
