@@ -409,12 +409,14 @@ export function createHomeView(canvas, o) {
   // 진짜 자리를 (x, z)로: 보이는 자리는 그대로 두고 차이를 어긋남으로 (3m 넘거나 처음이면 바로)
   const shift = (f, x, z, far = 3) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > far) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
   let fleet = null, autos = null; // 🚗 남의 차 (otherCars.js) · 🚙 스스로 다니는 보기용 차 (autoCars.js, 내 화면에만)
+  const left = new Map(), LEFT = 4000; // 🛋️ 가구점에 들어간 사람이 세워 둔 차: 'v:' + id → 마지막으로 가게 안이라고 본 때 · 가게 드나드는 소식을 기다려 주는 ms
+  function leftCars() { const t = performance.now(); for (const [id, was] of left) { const k = o.inShop?.(id.slice(2)) || 0; if (k === 2) left.set(id, t); else if (!k || t - was > LEFT) { left.delete(id); fleet?.drop(id); } } }
   const floorOf = (f) => Math.round(f.tx / (shopM?.floorDx || 1)); // 🛋️ 가구점 안 사람이 있는 층 (0부터)
   const offCar = (id, f) => { const h = fleet?.off(id); if (h) f.hop = h; }; // 🚗 차에서 내림
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    furn.forget(id); play.forget(id); stopEmote(f); dropFigSay(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
+    furn.forget(id); play.forget(id); stopEmote(f); dropFigSay(f); if (f.out) { pals?.gone(id.slice(2)); const keep = !!(fleet?.standing(id) && o.inShop?.(id.slice(2))); fleet?.drop(id, keep); if (keep) left.set(id, performance.now()); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -613,7 +615,7 @@ export function createHomeView(canvas, o) {
       scene: village.scene, me: { st, y: 0, lean: 0 }, others, nearest: (x, z) => R2.nearest(x, z), myId: () => o.myId?.() || '', send: (m) => o.onSled?.send(m), count: () => o.onSled?.count() || 0,
       nick: (k) => others.get(k)?.nick || '친구', onUI: (u) => o.onSled?.ui(u), onSeats: () => { if (near?.startsWith('sl:')) o.onNear?.(near); }, onEnd: () => { st.path = []; keys.clear(); o.onSled?.end(); }, onPush: (q) => npc?.push(q), onRide: () => npc?.ride(),
     });
-    (autos ||= createAutoCars(village.scene)).show(true);
+    car?.wake(); (autos ||= createAutoCars(village.scene)).show(true);
     shelter ||= createShelterTable(village.scene); seatTo = null;
     trails ||= createTrails(village.scene);
     puck ||= createPuckPlay({ scene: village.scene, trails: () => trails, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onPuck?.send(m), lead: () => o.onPuck?.lead() ?? true, guard: (x, z) => [...others.values()].some((f) => f.out && !f.fresh && Math.hypot(f.x - x, f.z - z) < 4), me: () => ({ on: sk.on && !sled?.on, x: st.x, z: st.z, v: sk.v }), height: () => canvas.height, onGoal: (n, s) => { village.club.goal(); o.onPuck?.goal(n, s); }, onMine: () => npc?.goal() });
@@ -635,12 +637,12 @@ export function createHomeView(canvas, o) {
     return true;
   }
   function stroll() { const p = [st.x, st.z], fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); for (const L of [4.5, 3.5, 2.5]) { const q = [p[0] + fx * L, p[1] + fz * L]; if (rules.clear(p, q)) { st.path = [q]; st.pathId++; break; } } } // 마당 앞까지 몇 걸음 저절로 (카메라가 벽에 안 막히게)
-  function goIn() {
+  function goIn(shop = false) { // shop = 🛋️ 가구점으로 (길가에 세운 내 차는 그대로)
     if (!out) return; byeEnd();
     fight?.leave(); fight = null; zoomK = 1;
-    pals?.leave(); car?.leave(); sled?.leave(); snow?.leave(); train?.free(); party?.leave(); npc?.leave(); sk.on = false; trails?.lift('me');
+    pals?.leave(); if (shop) car?.rest(); else car?.leave(); sled?.leave(); snow?.leave(); train?.free(); party?.leave(); npc?.leave(); sk.on = false; trails?.lift('me');
     for (const [id, f] of [...others]) if (f.out) dropOther(id);
-    fleet?.dispose(); fleet = null; autos?.show(false);
+    fleet?.dispose(); fleet = null; left.clear(); autos?.show(false);
     photo.end(); o.photo?.end();
     turnTo(-out.turn); const d = out.dist; out = null;
     moveMe(scene); village.shell.visible = false; rules = homeRules;
@@ -689,7 +691,7 @@ export function createHomeView(canvas, o) {
   async function goStore() {
     const S = await prepStore(); if (!S || !out || disposed) return false;
     byeEnd(); S.show(0); S.visit(); await warmScenes(ren, [{ scene: S.scene, cam: camera }], () => !disposed); if (!out || disposed) return false;
-    goIn(); store = S; for (const m of [me.group, blob, mark]) S.scene.add(m);
+    goIn(true); store = S; for (const m of [me.group, blob, mark]) S.scene.add(m);
     if (cam.fp) cam.pitch = 0; else { cam.dist = 6; cam.pitch = 0.42; } putStore('door'); return true;
   }
   async function storeFloor(d) { // 층 옮기기 (막 뒤에서)
@@ -1182,7 +1184,7 @@ export function createHomeView(canvas, o) {
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now, playEmoteSfx); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
-    if (out) { fleet?.tick(dt, now, st, village.sky.kind); pals?.tick(dt); if (pals?.mine) by = out.y = pals.mine.y; fight?.tick(); autos.tick(dt, now, { me: [st.x, st.z], near: autoNear(), hush: !!car?.mist, sky: village.sky.kind }); }
+    if (out) { if (left.size) leftCars(); fleet?.tick(dt, now, st, village.sky.kind); pals?.tick(dt); if (pals?.mine) by = out.y = pals.mine.y; fight?.tick(); autos.tick(dt, now, { me: [st.x, st.z], near: autoNear(), hush: !!car?.mist, sky: village.sky.kind }); }
     o.photo?.frame(meF, others); // 📱 손에 든 폰
     if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
     cats.tick(now, dt, out || store ? FAR : st);
@@ -1354,9 +1356,9 @@ export function createHomeView(canvas, o) {
     carOther(id, b, age) {
       const f = others.get(id); if (!f || !out || sled?.riding(id)) return;
       const seen = !f.fresh && !f.away && f.c.group.visible; if (f.hop) { f.c.group.scale.setScalar(1); f.hop = null; }
-      f.away = f.fresh = false; f.walk = f.sk = null; stopEmote(f); (fleet ||= createFleet(village.scene, ren)).drive(id, f.c, b, age, seen);
+      f.away = f.fresh = false; f.walk = f.sk = null; stopEmote(f); left.delete(id); (fleet ||= createFleet(village.scene, ren)).drive(id, f.c, b, age, seen);
     },
-    standOther(id, p) { const f = others.get(id); if (!f || !out || (!p && !fleet)) return; const h = (fleet ||= createFleet(village.scene, ren)).stand(id, p); if (h) f.hop = h; }, // 길가에 세우고 내림 (p 없음 = 치움)
+    standOther(id, p) { const f = others.get(id); if (!f || !out || (!p && !fleet)) return; left.delete(id); const h = (fleet ||= createFleet(village.scene, ren)).stand(id, p); if (h) f.hop = h; }, // 길가에 세우고 내림 (p 없음 = 치움)
     carHit(id, m) { // 💥 id가 모는 차에 누가 치임 (운전자 화면이 정함)
       const h = cleanHit(m), R = out && fleet?.of('v:' + id), me1 = h?.id === (o.myId?.() || 'me'), f = me1 ? st : h && others.get('v:' + h.id); if (!R || !f || h.id === id) return;
       if (me1 ? sled?.on || inCar() : !onFoot('v:' + h.id, f)) return;

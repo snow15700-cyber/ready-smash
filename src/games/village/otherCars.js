@@ -102,7 +102,7 @@ export function createFleet(scene, ren, way) { // ren = 그림판 (강화한 차
     },
     still: () => still.entries(),
     standing: (id) => { const R = still.get(id); return R ? { ...R.b, id: R.id, lk: R.lk } : null; },
-    drop(id) { const R = on.get(id); if (R) { const c = R.driver; R.unboard(); c.setOpacity(1, 1); /* 여럿이 같이 쓰는 재질이 흐린 채로 안 남게 */ on.delete(id); away(R); } away(still.get(id)); still.delete(id); }, // 마을에서 나감
+    drop(id, keep = false) { const R = on.get(id); if (R) { const c = R.driver; R.unboard(); c.setOpacity(1, 1); /* 여럿이 같이 쓰는 재질이 흐린 채로 안 남게 */ on.delete(id); away(R); } if (!keep) { away(still.get(id)); still.delete(id); } }, // 마을에서 나감 (keep = 🛋️ 가구점에 들어감: 세워 둔 차는 남김)
     // others를 다 돈 뒤 한 번: 세운 차·사라지는 차 + 가까운 차부터 자세히
     tick(dt, now, st, sky) {
       fx.tick(dt); if (!on.size && !still.size && !ghosts.size) return;
