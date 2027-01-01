@@ -1,6 +1,7 @@
 // 공 물리와 궤적 계산 (모든 PC가 같은 공식으로 궤적을 재생)
 // 좌표: x = 좌우, y = 위, z = 테이블 길이 방향. side 0은 +z 쪽, side 1은 -z 쪽.
 import { rng } from './util.js';
+import { CHARGE, serveSpeed, tossSpeed } from './serveCharge.js';
 
 export const G = 8.0;               // 중력 (게임용으로 실제보다 약간 느리게)
 export const TABLE_L = 2.74;
@@ -32,7 +33,13 @@ export const tierOf = (shown) => TIER_RALLY.filter((r) => shown >= r).length;
 // 지금까지 친 횟수(rally, 양쪽 합계) → 다음 타격의 단계. 혼자 하기(AI)는 화면에 보이는 수(내가 친 횟수)로 센다 (12/29 사용자: 혼자 하기에도 적용)
 export const rallyTier = (mode, rally) => tierOf(mode === 'ai' ? Math.ceil(rally / 2) : rally);
 // dt(클릭 - 이상적인 시각)가 늦었으면 늦은 쪽 범위
-export const winFor = (dt, tier = 0) => WINS[tier][dt > 0 ? 1 : 0];
+// charge: 충전 서브를 칠 때만 (높이 띄울수록 PERFECT·GOOD이 좁아짐, serveCharge.js)
+export const winFor = (dt, tier = 0, charge = null) => {
+  const w = WINS[tier][dt > 0 ? 1 : 0];
+  if (!charge) return w;
+  const k = 1 - CHARGE.narrow * charge;
+  return { ...w, perfect: w.perfect * k, good: w.good * k };
+};
 
 const E_TABLE = 0.8;
 // 스매시는 상대 탁구대에 처음 맞을 때 덜 튀어서 낮고 빠르게 깔려 온다 (높이 뜨지 않게)
@@ -143,12 +150,12 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
       // 서브의 첫 바운드(친 사람 쪽): 미리 정한 속도로 튀어 나간다 (planServe)
       const sv = segs[0].serve;
       if (sv && !segs.some((g) => g.ev === 'table') && Math.sign(np[2]) === sideSign(segs[0].side)) {
-        segs.push({ t0: t, p: np, v: [...sv], ev: 'table', speed, ...(segs[0].serveAx ? { ax: segs[0].serveAx } : null) });
+        segs.push({ t0: t, p: np, v: [...sv], ev: 'table', speed, ...(segs[0].serveAx ? { ax: segs[0].serveAx } : null), ...(segs[0].g ? { g: segs[0].g } : null) });
         continue;
       }
       const e = segs[0].smash && !segs.some((g) => g.ev === 'table') ? E_SMASH : E_TABLE;
       const nax = ax ? ax * 0.45 : 0;
-      segs.push({ t0: t, p: np, v: [nv[0] * 0.98, -nv[1] * e, nv[2] * 0.98], ev: 'table', speed, ...(nax ? { ax: nax } : null) });
+      segs.push({ t0: t, p: np, v: [nv[0] * 0.98, -nv[1] * e, nv[2] * 0.98], ev: 'table', speed, ...(nax ? { ax: nax } : null), ...(sv && segs[0].g ? { g: segs[0].g } : null) });
     } else if (best.type === 'net') {
       np[2] = -Math.sign(vz) * 0.02;
       segs.push({ t0: t, p: np, v: [nv[0] * 0.3, Math.min(nv[1], 0) * 0.3, -nv[2] * 0.12], ev: 'net', speed });
@@ -191,7 +198,7 @@ export function findIdealHit(segs, side, maxX = Infinity) {
       if (dd && (d === null || dd < d)) d = dd;
       if (d === null) return null;
       // 바운드 뒤 최소 0.14초 (느린 공이 너무 바로 오지 않게). 빠른 스매시는 그만큼 기다리면 공이 받는 사람을 1m쯤 지나가 버려서 0.05초
-      d = Math.max(d, segs[0].smash ? 0.05 : 0.14);
+      d = Math.max(d, segs[0].smash ? 0.05 : segs[0].serve && segs[0].g ? 0.1 : 0.14); // 충전 서브(g 있음)는 그만큼 빨리
       if (maxX < Infinity) while (d > 0.145 && Math.abs(posAt(s, s.t0 + d)[0]) > maxX) d -= 0.005;
       const t = s.t0 + d;
       return { t, pos: posAt(s, t), side, bounceT: s.t0, t0: segs[0].t0, ax: (segs[0].serve ? segs[0].serveAx : segs[0].ax) || 0 };
@@ -201,13 +208,13 @@ export function findIdealHit(segs, side, maxX = Infinity) {
 }
 
 // 서브 토스 궤적과 타격 예정
-export function tossSegs(side, t0, x) {
+export function tossSegs(side, t0, x, charge = null) {
   const p = [x, TY + 0.1, sideSign(side) * HIT_Z];
-  const segs = simulate(p, [0, 3.6, 0], t0, 'toss', { side }); // 높게 토스 (약 0.8m 위까지)
+  const segs = simulate(p, [0, tossSpeed(charge), 0], t0, 'toss', { side }); // 높게 토스 (약 0.8m 위까지, 충전 서브는 0.4~1.7m)
   const s = segs[0];
   const d = timeToHeight(s.p[1], s.v[1], TY + 0.28);
   const t = t0 + d;
-  return { segs, ideal: { t, pos: posAt(s, t), side } };
+  return { segs, ideal: { t, pos: posAt(s, t), side, charge } };
 }
 
 // 결정론적 난수 (같은 seed면 모든 PC에서 같은 결과) — 계산은 util.js
@@ -335,7 +342,8 @@ export function planSmash(from, hitter, dir, seed, fly) {
 // SERVE_T2: 첫 바운드 → 상대 탁구대까지 걸리는 시간 (등급별, 짧을수록 낮고 빠름)
 const SERVE_Z1 = 1.0; // 첫 바운드 자리 (친 사람 쪽 네트에서 거리)
 const SERVE_T2 = { perfect: 0.43, good: 0.52, bad: 0.78, block: 0.68 };
-export function planServe(from, hitter, grade, dir, seed, ax = 0, spin = 0) {
+// charge(충전 서브): 지나가는 길은 그대로 두고 빠르기만 k배 (속도 k배 + 중력·휘는 힘 k²배 → 길은 같고 시간만 1/k, 그래서 빨라도 네트에 안 걸림). g = 그 중력
+export function planServe(from, hitter, grade, dir, seed, ax = 0, spin = 0, charge = null) {
   const r = rng(seed);
   const cfg = SHOT[grade] || SHOT.good;
   const rs = sideSign(1 - hitter);
@@ -368,12 +376,14 @@ export function planServe(from, hitter, grade, dir, seed, ax = 0, spin = 0) {
     if (de <= 0 || from[1] + v[1] * de - 0.5 * G * de * de > y1 + 0.02) break;
     T1 += 0.02;
   }
-  return { v, sv, serveAx: ax };
+  const f = serveSpeed(charge, grade, !!sp);
+  if (f === 1) return { v, sv, serveAx: ax, g: null };
+  return { v: v.map((q) => q * f), sv: sv.map((q) => q * f), serveAx: ax * f * f, g: G * f * f };
 }
 
-export function judge(dt, isSwing, tier = 0) {
+export function judge(dt, isSwing, tier = 0, charge = null) {
   const a = Math.abs(dt);
-  const w = winFor(dt, tier);
+  const w = winFor(dt, tier, charge);
   if (dt < -WIN.whiff) return 'early'; // 너무 이름: 무시
   if (a > w.bad) return 'miss';
   if (!isSwing) return 'block';
