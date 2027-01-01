@@ -23,6 +23,8 @@ import { ALERT, BOXED, CAR, CAT, COVER, EPISODES, FISH, FRESH, GREED, GUARD, ME,
 import { beside, camBlocks } from './sight.js';
 import { loadSays, loadSounds, loop, music, sayBusy, sayLine, sfx, silence, soundDebug, voice } from './sound.js';
 import { shareBox } from './boxes.js';
+import { PROP_YAW, makeEnter, makePeek } from './enter.js';
+import { litBox, litFig, night } from './night.js';
 import { STEALTH } from './flag.js';
 import { makeModel } from '../fishing/models.js';
 import { begin, fishKinds, freeOpen, open, prog, sync, won } from './progress.js';
@@ -41,6 +43,7 @@ const V = () => plazaApi.view, fig = () => V()?.figs.get(plazaApi.myId?.()), v =
 const quiet = () => !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro, .isle-ride') && !document.querySelector('.howto-pop:not(.hidden)');
 const free = () => !S && !picking && plazaApi.canWalk?.() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && quiet() && !addons().some((a) => a.id !== 'stealth' && (a.takesOver?.() || a.seated?.()));
 
+let peek = null, lampAt = 0; // peek = 🎬 상자에 말 거는 장면 (작전 창이 떠 있는 동안도 카메라를 맡음)
 let chatting = false, free1 = null, page = ''; // free1 = 지금 하는 자유 배송 주문 이름(이야기면 null) · page = 열린 창
 const BEST = 'smash-stealth-best'; let best = {}; try { best = JSON.parse(localStorage.getItem(BEST) || '{}') || {}; } catch { best = {}; } // 편마다 가장 비싸게 가져간 값어치
 const save = (k, v2) => { try { localStorage.setItem(k, JSON.stringify(v2)); } catch { /* 저장 못 해도 계속 */ } };
@@ -49,28 +52,41 @@ const E = () => ORDERS[free1] || EPISODES[ep], job = () => free1 || `s${ep + 1}`
 /* ───── 시작 · 끝 ───── */
 function choose(kind) { if (!free()) return; initAudio(); loadSounds(); makeUi(); picking = true; ui.hidden = false; ui.classList.add('pick'); prog(); const k = kind === 'orders' && freeOpen() ? 'orders' : 'list'; win(k); sync().then(() => { if (picking && page === k && !talking()) win(k); }); } // 편·주문 고르기
 function brief(i) { if (!ORDERS[i] && !open(i)) return; pick1(i); win(''); document.body.classList.add('stealth-on'); const F = FREE[E().job === 'give' ? 'give' : 'steal']; talk(ui, head(), free1 ? [F[(Math.random() * F.length) | 0]] : STORY[i][0], () => start(i)); } // 사장님이 맡기는 말 → 시작
+function knockBox() { if (!free() || !prop) return; choose(); if (!picking) return; win(''); document.body.classList.add('stealth-on'); peek = makePeek(prop, fig()?.disp || START, hushText, () => { document.body.classList.remove('stealth-on'); if (picking) win('list'); }); } // 상자에 E: 인트로 → 작전 창
+function hushText(t) { const q = $('.st-hush'); q.classList.toggle('on', !!t || (!!peek && !peek.over)); q.querySelector('p').textContent = t; q.querySelector('b').hidden = !t; }
+function unpeek() { const q = peek; peek = null; q?.free(); ui?.querySelector('.st-hush').classList.remove('on'); }
 /* 🕵️ 작전 밖에서 나누는 말 (lure.js 경비원) */
 export const inGame = () => !!S;
 export function chat(title, lines) { if (!free()) return; initAudio(); makeUi(); picking = chatting = true; ui.hidden = false; ui.classList.add('pick'); win(''); document.body.classList.add('stealth-on'); talk(ui, title, lines, unpick); }
-function unpick() { if (!picking) return; picking = chatting = false; hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
+function unpick() { if (!picking) return; picking = chatting = false; unpeek(); hush(); if (!S) document.body.classList.remove('stealth-on'); ui.hidden = true; ui.classList.remove('pick'); win(''); tune(); }
 /* 경비 한 명 = 머릿속 + 모습 + 바닥 빛 + 말풍선 */
 function recruit(post) {
   const root = V().root, L = E();
-  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
+  const m = { man: makeGuardFig(), fan: makeFan(), bub: makeBubble() }; litFig(m.man.group); m.man.group.add(m.bub); root.add(m.man.group, m.fan.mesh);
   m.guard = createGuard({ nav: PLAZA.nav, post, lv: L, say: (t) => { speak(m, t); cry(m, t); }, onState: (st) => onState(m, st) }); return m;
 }
 /* 🪜 물고기를 다 낚으면 횟집 앞 계단 위에 한 명 더 (E().stair). 다시 하면 없앰 */
 function guardStairs() { const p = E().stair; if (!p || S.men.some((m) => m.late)) return false; const m = recruit(p); m.late = true; m.guard.reset(HOME); S.men.push(m); return true; }
 function sendHome() { S.men = S.men.filter((m) => { if (!m.late) return true; dropPet(m); m.man.free(); dispose(m.man.group); dispose(m.fan.mesh); return false; }); }
-function start(i = free1 || ep) {
-  unpick(); if (!free()) return; initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
-  const root = V().root, box = makeBox(gold), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map(recruit);
+function start(i = free1 || ep, n = 0) {
+  unpick(); if (!free()) { const B = document.body.classList; if (n < 20 && !S) { B.add('stealth-on'); requestAnimationFrame(() => start(i, n + 1)); } else if (!S) B.remove('stealth-on'); return; } // 상자 인트로 카메라가 풀리는 한두 장면을 기다림
+  initAudio(); loadSounds(); makeUi(); pick1(i); const L = E(), gold = prog().gold;
+  const root = V().root, box = litBox(makeBox(gold)), goal = makeGoal(), shade = makeShade(), noise = makeNoise(), men = L.posts.map(recruit);
   const cats = (L.cats || []).map((at, i) => { const q = { brain: createCat({ nav: PLAZA.nav, at }), fig: makeCatFig(i), bub: makeBubble() }; q.bub.position.y = 0.95; root.add(q.fig.group, q.bub); return q; });
   const f0 = fig(), c = f0?.c; if (!c) return; keepFig(f0);
   const cargo = makeCargo(L.job === 'give' ? 'dish' : 'fish');
-  let host = null; if (L.host) { const man = makeGuardFig(), [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
+  let host = null; if (L.host) { const man = makeGuardFig(); litFig(man.group); const [x, z] = POST.at, s = sin(POST.yaw), k = cos(POST.yaw); root.add(man.group); host = { man, g: { x: x - s * 1.15 + k * 1.05, z: z - k * 1.15 - s * 1.05, yaw: POST.yaw, st: 'patrol', speed: 0, t: 9 } }; } // 🏠 초소(piles.js) 앞에서 기다리는 경비 아저씨
   S = { c, f: f0, mv: makeMover(c), up: makeBox(gold), gold, bag: rollRun(L.sunja), ticket: null, cargo, shade, fish: [], tackle: c && makeTackle(c, root), box, men, cats, host, save: null, goal, noise, hid: [], drop: 0, boxYaw: 0, stillT: 9, at: null, paused: false, over: '', step: 0, time: 0, seen: 0, target: SPOTS[0], lockAt: 0, locked: false };
-  root.add(goal.group, noise.mesh, shade.group); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket();
+  root.add(goal.group, noise.mesh, shade.group); unpeek(); document.body.classList.add('stealth-on'); ui.hidden = false; again(); ticket(); goIn();
+}
+/* 🎬 밤이 되고 상자를 뒤집어쓰며 놀이로 (enter.js). 그동안 경비·시간은 멈춤 */
+function goIn() {
+  const s = S; ui.classList.add('enter'); const sl = $('.st-slit');
+  S.enter = makeEnter({
+    dark: (sec) => night(true, sec, () => { const n = performance.now(); if (n - lampAt > 110) { lampAt = n; sfx('lamp'); } }), wear: (on, now) => { if (S === s && !S.on) wear(on, now); },
+    slit: (k) => { sl.style.display = k < 0 ? '' : 'block'; sl.style.transform = k > 0 ? `scale(${(1 + k * k * 2.2).toFixed(3)})` : ''; sl.style.opacity = k > 0.6 ? ((1 - k) / 0.4).toFixed(2) : ''; },
+    done: () => { ui?.classList.remove('enter'); if (S === s) { S.enter = null; help(12); draw(true); } },
+  });
 }
 /* 서버에 시작을 알리고, 차례로 걸릴 물고기를 받음 (못 받으면 이 브라우저에서 정한 것) */
 function ticket() { const s = S; if (s) s.ticket = begin(job()).then((run) => { if (run?.length && !s.fish.length) s.bag = run; }); }
@@ -83,8 +99,8 @@ function again() { // 처음 자리에서 (다시 하기도). 저장한 곳(S.sa
   untoss(); sendHome(); S.alert = 0; for (const m of S.men) { dropPet(m); m.guard.reset(S.spot || S.target); m.bub.visible = false; if (m.hat) m.hat.visible = false; } for (const q of S.cats) { q.brain.reset(); q.bub.visible = false; } win(''); help(12); grabMouse(); if (back && E().sunja) { S.at = [...back.at]; for (const m of S.men) { m.guard.away(back.at); m.guard.alarm(back.at, SAY.sunja); } } if (back?.step) guardStairs(); draw(true);
 }
 function stop() { // 광장으로 (벌 없음)
-  if (!S) return; shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
-  V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
+  if (!S) return; S.enter?.skip(); shift = hold = false; unleap(); untoss(); for (const m of S.men) dropPet(m); const s = S; getUp(); wear(false, true); hush(); callEnd(); silence(); grip(false); s.tackle?.free(); s.mv.free(); freeFig(s.f); for (const q of s.cats) { q.fig.group.removeFromParent(); dispose(q.bub); } s.cargo.removeFromParent(); dispose(s.cargo); const f = fig(); if (f) showPaddle(f.c); S = null; const T = PLAZA.isle?.cars; if (T) T.rush = 1; for (const m of s.men) m.man.free(); if (s.host) { s.host.man.free(); dispose(s.host.man.group); } for (const g of [s.box, s.up, s.goal.group, s.noise.mesh, s.shade.group, ...s.men.flatMap((m) => [m.man.group, m.fan.mesh])]) dispose(g);
+  night(false); V()?.setLock(null); document.body.classList.remove('stealth-on'); ui.hidden = true; win(''); if (document.pointerLockElement === canvas()) document.exitPointerLock();
 }
 /* 두 손에 짐 들기 (낚싯대를 들거나 상자를 쓰거나 넘어지면 안 듦) */
 function grip(on) {
@@ -185,7 +201,7 @@ function finish(kind) {
 
 /* 마우스: 잡아 두고 움직임만 읽음. 풀리면(Esc·다른 창) 멈춤 */
 function grabMouse() { S.lockAt = performance.now(); try { canvas().requestPointerLock()?.catch?.(() => {}); } catch { /* 못 잡아도 창 안 움직임으로 돎 */ } }
-function pause(on) { if (!S || S.over || S.paused === on) return; S.paused = on; hold = false; if (on) callEnd(); win(on ? 'pause' : ''); tune(); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
+function pause(on) { if (!S || S.over || S.paused === on) return; S.enter?.skip(); S.paused = on; hold = false; if (on) callEnd(); win(on ? 'pause' : ''); tune(); if (!on) grabMouse(); else if (document.pointerLockElement) document.exitPointerLock(); }
 
 /* ───── 상자 ───── */
 function wear(on, now = false) {
@@ -202,13 +218,13 @@ function boxFrame(f, dt) {
 
 /* ───── 한 장면 ───── */
 function frame(nowS, p) {
-  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
+  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); peek?.tick(); S?.enter?.tick(); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);
   const me = f.disp, d = S.at ? hypot(me[0] - S.at[0], me[1] - S.at[1]) / Math.max(dt, 0.001) : 0; S.at = [me[0], me[1]]; S.stillT = d > ME.still ? 0 : S.stillT + dt; S.moving = S.stillT < ME.settle;
   hidePaddle(f.c); if (S.c !== f.c) { stop(); return; } boxFrame(f, dt); downFrame(f, dt); S.goal.tick(nowS); S.odd = S.on && !S.moving && !beside(me[0], me[1], BOXED.beside);
   if (stopNow().mid && !S.over && !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < 2.4) nextStop(); S.here = !S.down && hypot(me[0] - S.target[0], me[1] - S.target[1]) < REACH; grip(carrying() && !(S.step && S.tackle?.on) && !S.on && !S.down && !S.over && !S.mark); reelFrame(nowS, dt, me);
-  if (!S.paused && !S.over) {
+  if (!S.paused && !S.over && !S.enter) {
     carFrame(me, dt); S.run = shift && S.moving && !S.on; if (S.noise.tick(dt, S.run, me)) sfx('step', floorAt(me[0], me[1]));
     if (S.men.some((m) => m.guard.g.st === 'chase')) S.alert = E().alert; else S.alert = E().siren ? ALERT.sec : Math.max(0, S.alert - dt);
     if (carrying()) { const hot = S.men.some((m) => m.guard.g.st === 'chase'); S.fresh = Math.max(0, S.fresh - dt * ((hot && S.moving ? FRESH.chase : 0) + (E().grace && S.time > E().grace ? FRESH.decay : 0))); }
@@ -254,7 +270,7 @@ function speak({ bub }, text) { bub.userData.draw(text); bub.userData.end = perf
 /* ───── 화면 글자 (design.md 0장: 상자 없이 글자만) ───── */
 function makeUi() {
   if (ui) return; ui = document.createElement('div'); ui.id = 'stealth'; ui.hidden = true;
-  ui.innerHTML = `<div class="st-slit"></div><div class="st-edge"></div><div class="st-dir"><i></i></div>
+  ui.innerHTML = `<div class="st-slit"></div><div class="st-hush"><b>사장님</b><p></p></div><div class="st-edge"></div><div class="st-dir"><i></i></div>
     <div class="st-top"><i class="st-arrow"></i><span></span><b></b></div><div class="st-fresh"><em class="st-haul"></em><span>신선도</span><b></b></div><div class="st-greed"><span></span><b></b></div><div class="st-bar"><i></i></div><div class="st-alert"><span>경계 중</span><b></b></div><p class="st-radio"><b>사장님</b><span></span></p><p class="st-note"></p>
     <div class="st-keys"><span class="st-do"><kbd>E</kbd><em class="st-act"></em></span><span class="st-q"><kbd>Q</kbd><em class="st-toss"></em></span><span class="st-run"><kbd>Shift</kbd>뛰기</span><span><kbd>Space</kbd><em class="st-wear"></em></span><span><kbd>휠</kbd><em class="st-pov"></em></span><span><kbd>Esc</kbd>멈춤</span></div>
     <div class="st-win" hidden><img class="st-guard" alt="" hidden><div class="st-box"><h2></h2><div class="st-stars" hidden></div><p></p><p class="st-more" hidden></p><div class="st-lv">${EPISODES.map((L, i) => `<button type="button" data-lv="${i}"><i>${i + 1}</i><b>${L.name}</b><small>${L.note}</small><u></u></button>`).join('')}</div><div class="st-lv st-od" hidden></div><div class="st-acts"><button type="button" class="st-main"></button><button type="button" class="st-rim">그만하기</button></div></div></div>`;
@@ -264,6 +280,7 @@ function makeUi() {
     const s = S, n = ep + 1, kind = free1 || n >= EPISODES.length ? 'orders' : ''; for (let i = 0; i < 40 && !s.got; i++) await new Promise((f) => setTimeout(f, 100)); if (S !== s || s.over !== 'win') return; stop(); choose(kind); if (picking && !kind) brief(n); // 저장이 끝난 뒤 다음으로 (4초까지만 기다림)
   };
   $('.st-od').onclick = (e) => { const b = e.target.closest('[data-od]'); if (b) brief(b.dataset.od); }; $('.st-rim').onclick = () => { if (picking) unpick(); else if (S?.over) { stop(); choose(free1 ? 'orders' : ''); } else stop(); };
+  $('.st-hush').onclick = () => peek?.skip();
   for (const b of ui.querySelectorAll('[data-lv]')) b.onclick = () => brief(+b.dataset.lv);
 }
 const mmss = (s) => `${(s / 60) | 0}분 ${String((s % 60) | 0).padStart(2, '0')}초`;
@@ -307,9 +324,9 @@ function draw(force) {
 
 /* 횟집 옆 빈 상자 + E 안내 */
 function propFrame(p) {
-  if (!prop) { prop = makeBox(); prop.rotation.y = 2.75; prop.position.set(START[0], PLAZA.heightAt(...START), START[1]); prop.userData.noBake = true; } if (prop.parent !== V().root) V().root.add(prop); prop.visible = !S;
+  if (!prop) { prop = makeBox(); prop.rotation.y = PROP_YAW; prop.position.set(START[0], PLAZA.heightAt(...START), START[1]); prop.userData.noBake = true; } if (prop.parent !== V().root) V().root.add(prop); prop.visible = !S;
   near = !S && !picking && hypot(p[0] - START[0], p[1] - START[1]) < 1.7 && free(); if (!near) { pin?.classList.remove('on'); return; }
-  if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: '<kbd>E</kbd><span>사장님 의뢰 받기</span>' }); pin.onclick = () => { pin.blur(); choose(); }; document.body.append(pin); }
+  if (!pin) { pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: '<kbd>E</kbd><span>사장님 의뢰 받기</span>' }); pin.onclick = () => { pin.blur(); knockBox(); }; document.body.append(pin); }
   pin.classList.add('on'); const s = Math.max(0.62, Math.min(1.4, innerWidth / 1600, innerHeight / 900)); pin.style.setProperty('--s', s.toFixed(3)); v.set(START[0], PLAZA.heightAt(...START) + BOX.h + 0.35, START[1]); V().root.localToWorld(v).project(world.camera);
   const ok = v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95, x = ok ? (v.x * 0.5 + 0.5) * innerWidth - pin.offsetWidth / 2 : (innerWidth - pin.offsetWidth) / 2, y = ok ? (0.5 - v.y * 0.5) * innerHeight - 44 * s : innerHeight * 0.62;
   pin.style.transform = `translate(${Math.max(16, Math.min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${Math.max(120 * s, Math.min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
@@ -319,10 +336,10 @@ if (OPEN) {
   const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   addEventListener('keydown', (e) => { // 하는 동안은 걷기 말고 다른 광장 글쇠(채팅·지도·눈싸움…)를 막음
     if (talking()) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') next(); else if (e.code === 'Escape') skip(); return; }
-    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const n = +(/^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1] ?? -1) || 10, k = page === 'orders' ? prog().orders[n - 1] : EPISODES[n - 1] && n - 1; if (k != null) brief(k); else if (e.code === 'Escape') unpick(); return; }
+    if (picking) { if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); if (peek && !peek.over) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') unpick(); else peek.skip(); } return; } const n = +(/^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1] ?? -1) || 10, k = page === 'orders' ? prog().orders[n - 1] : EPISODES[n - 1] && n - 1; if (k != null) brief(k); else if (e.code === 'Escape') unpick(); return; }
     if (S && e.key === 'Shift') shift = true;
-    if (!S) { if (e.code === 'KeyE' && near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && free()) { e.preventDefault(); e.stopImmediatePropagation(); choose(); } return; }
-    if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; const stopped = S.paused || S.over; if (WALK.has(e.code) && !stopped) return; e.stopImmediatePropagation();
+    if (!S) { if (e.code === 'KeyE' && near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && free()) { e.preventDefault(); e.stopImmediatePropagation(); knockBox(); } return; }
+    if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; if (S.enter && e.key !== 'Shift' && !WALK.has(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) S.enter.skip(); return; } const stopped = S.paused || S.over; if (WALK.has(e.code) && !stopped) return; e.stopImmediatePropagation();
     if (stopped) { if (e.code === 'Space') e.preventDefault(); return; } // 창의 단추는 Enter·누르기로 (Space를 누르고 있다가 바로 눌리지 않게)
     if (e.code === 'KeyE') { if (!e.repeat) { hold = true; act(); } return; }
     if (e.code === 'KeyQ') { if (!e.repeat) toss(); return; }
@@ -330,15 +347,16 @@ if (OPEN) {
   }, true);
   addEventListener('keyup', (e) => { if (e.key === 'Shift') shift = false; if (e.code === 'KeyE') hold = false; }, true);
   addEventListener('mouseup', (e) => { if (e.button === 0) hold = false; });
-  addEventListener('mousemove', (e) => { if (S && !S.paused && !S.over && !S.zoom) V().lookBy(Math.max(-160, Math.min(160, e.movementX)), Math.max(-160, Math.min(160, e.movementY))); });
-  addEventListener('mousedown', (e) => { if (!S || S.paused || S.over) return; if (document.pointerLockElement !== canvas() && performance.now() - S.lockAt > 300) grabMouse(); else if (e.button === 0) { hold = true; act(); } });
+  addEventListener('mousemove', (e) => { if (S && !S.paused && !S.over && !S.zoom && !S.enter) V().lookBy(Math.max(-160, Math.min(160, e.movementX)), Math.max(-160, Math.min(160, e.movementY))); });
+  addEventListener('mousedown', (e) => { if (!S || S.paused || S.over) return; if (S.enter) { S.enter.skip(); return; } if (document.pointerLockElement !== canvas() && performance.now() - S.lockAt > 300) grabMouse(); else if (e.button === 0) { hold = true; act(); } });
   document.addEventListener('pointerlockchange', () => { if (!S) return; const on = document.pointerLockElement === canvas(); if (S.locked && !on) pause(true); S.locked = on; if (on && (S.paused || S.over)) document.exitPointerLock(); });
   addEventListener('blur', () => { shift = hold = false; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   registerAddon({
     id: 'stealth', order: 80, frame, hidden: () => { unpick(); stop(); silence(); pin?.classList.remove('on'); near = false; },
-    nearE: () => !!S || picking || near, noBubble: () => !!S, noRun: () => !!S, /* 자기 달리기(Shift)가 따로 */ noWalk: () => picking || (!!S && (S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : GREED[S.on ? 'box' : shift ? 'run' : 'walk'][S.fish.length]),
+    nearE: () => !!S || picking || near, noBubble: () => !!S, noRun: () => !!S, /* 자기 달리기(Shift)가 따로 */ camera: () => S?.enter?.cam() || peek?.cam() || null,
+    noWalk: () => picking || (!!S && (!!S.enter || S.paused || !!S.over || !!S.down || !!S.tackle?.on && hold)), noKeys: () => picking || !!S, noBrake: () => !!S, noHold: () => !!S, walkFine: true, walkMul: () => (!S ? null : GREED[S.on ? 'box' : shift ? 'run' : 'walk'][S.fish.length]),
     noEmote: (p) => (!p && S ? '숨어드는 중에는 할 수 없어요' : null), yieldTo: () => { if (!moving) { unpick(); stop(); } },
   });
 }
 const put = (x, z) => { moving = true; plazaApi.jump([x, z]); moving = false; }; // 시험용 자리 옮기기
-export const stealthDebug = { put, choose, brief, start, act, toss, hold: (v) => { hold = v; }, knock: () => knock(S.at, [1, 0], 1), stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus(), sound: soundDebug };
+export const stealthDebug = { put, choose, brief, start, knockBox, act, toss, hold: (v) => { hold = v; }, knock: () => knock(S.at, [1, 0], 1), stop, again, wear, pause, get S() { return S; }, GUARD, audio: () => !!audioBus(), sound: soundDebug };

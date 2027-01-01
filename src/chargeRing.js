@@ -15,6 +15,7 @@ export function createChargeRing(scene) {
       if (!g.visible) return;
       g.position.set(pos[0], pos[1], pos[2]);
       g.quaternion.copy(camera.quaternion);
+      g.scale.setScalar(Math.max(1, camera.position.distanceTo(g.position) / 2.4)); // 멀리 있는 상대 것도 보이게
       fill.geometry.setDrawRange(0, Math.round(SEG * k) * 6);
       fill.material.color.set(k >= 1 ? '#ffd48a' : '#efe0c2');
     },
