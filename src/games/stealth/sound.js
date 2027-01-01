@@ -102,6 +102,7 @@ export function sfx(kind, big = false) {
   else if (kind === 'ask') { if (t - lastAsk < 0.6 || ((lastAsk = t), play(B, 'ask', { rate: vary }))) return; note(B, 392, t, 0.13, { vol: 0.12 }); note(B, 554, t + 0.12, 0.28, { vol: 0.12, to: 622 }); }
   else if (kind === 'chase') { if (t - lastCry < 0.8 || ((lastCry = t), play(B, 'alert'))) return; for (const [f, v] of [[784, 0.1], [831, 0.08], [1175, 0.06]]) note(B, f, t, 0.62, { type: 'sawtooth', vol: v * 0.7 }); thud(B, t, 2600, 0.3); } // 여러 명이 한꺼번에 알아채도 한 번만
   else if (kind === 'toss') { note(B, 300, t, 0.3, { type: 'sine', vol: 0.12, to: 760 }); thud(B, t, 1400, 0.16); }
+  else if (kind === 'paper') { for (const [w, f, q] of [[0, 3400, 0.16], [0.09, 2400, 0.12], [0.15, 4200, 0.1]]) thud(B, t + w, f, q); }
   else if (kind === 'sting') { thud(B, t, 900, 0.5); note(B, 980, t, 0.3, { type: 'sawtooth', vol: 0.05, to: 420 }); }
   else if (kind === 'lost') { if (play(B, 'lost')) return; note(B, 494, t, 0.16, { vol: 0.09 }); note(B, 392, t + 0.15, 0.3, { vol: 0.09 }); }
   else if (kind === 'goal') { [659, 880].forEach((f, i) => note(B, f, t + i * 0.09, 0.26, { vol: 0.11 })); }
