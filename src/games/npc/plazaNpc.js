@@ -7,7 +7,7 @@ import { ISLE } from '../island/flag.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { npcDoneToast } from './done.js';
-import { isNeighbor } from './neighbor.js';
+import { isMoved } from './neighbor.js';
 import { createNpc } from './people.js';
 import { endParty, partyCam, partyDebug, partyKey, partyOn, playParty, tickParty } from './party.js';
 import { createStars } from './stars.js';
@@ -66,7 +66,7 @@ function frame(_, p) {
   T.ask(); const off = T.off(), talk = here(), ids = T.opened(); view.setKimTalk(talk?.id === 'baker');
   for (const id of ids) {
     const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[2]); let o = people[id];
-    if (isNeighbor(id) && talk?.id !== id && !(o?.n.root.visible && d < 14)) { if (o) { o.n.root.visible = false; if (o.n.rock) o.n.rock.visible = false; } continue; } // 🏠 겨울 마을로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
+    if (isMoved(id) && talk?.id !== id && !(o?.n.root.visible && d < 14)) { if (o) { o.n.root.visible = false; if (o.n.rock) o.n.rock.visible = false; } continue; } // 🏠 겨울 마을로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
     if (!o && !off && d < 26) { const n = createNpc(id); n.root.rotation.order = 'YXZ'; n.root.rotation.y = S.yaw; view.root.add(n.root); if (S.rock) view.root.add((n.rock = seaRock(S))); o = people[id] = { n, up: 0 }; }
     if (!o) continue;
     const on = talk?.id === id; o.up += ((on ? 1 : 0) - o.up) * (1 - exp(-dt * (on ? 9 : 4))); o.n.root.visible = !off && d < 30; if (o.n.rock) o.n.rock.visible = o.n.root.visible; if (!o.n.root.visible) continue;
@@ -77,7 +77,7 @@ function frame(_, p) {
     o.n.tick(rt, dt, on && !['doing', 'end'].includes(talk.stage)); // 다 듣고 나면 다시 졸면서 말함
     if (S.lie) { const b = o.n.char.body.rotation; b.x *= u; b.z *= u; } // 누워 있을 땐 일자로 (서서 조는 기우뚱함 빼기)
   }
-  nearId = ''; if (!off && free()) for (const id of ids) { const S = SPOT[id]; if (S && !(isNeighbor(id) && !people[id]?.n.root.visible) && hypot(p[0] - S.near[0], p[1] - S.near[1]) < S.r) nearId = id; }
+  nearId = ''; if (!off && free()) for (const id of ids) { const S = SPOT[id]; if (S && !(isMoved(id) && !people[id]?.n.root.visible) && hypot(p[0] - S.near[0], p[1] - S.near[1]) < S.r) nearId = id; }
   pin.classList.toggle('on', !!nearId);
   if (nearId) {
     const S = SPOT[nearId], s = parseFloat(pin.style.getPropertyValue('--s')) || 1; v.fromArray(S.pin || [S.at[0], 1.2, S.at[2]]); view.root.localToWorld(v).project(world.camera);

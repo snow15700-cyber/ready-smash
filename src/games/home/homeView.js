@@ -248,11 +248,12 @@ export function createHomeView(canvas, o) {
   }
   let village = null, timeKind = null; // 🌙 밤·노을 창밖이면 마을도 밤 (이웃 창 불·가로등 빛)
   // 🏘️ 집 바깥 = ❄️ 겨울 마을(homeWinter.js, village.md 12장, 12/22)
+  //  o.land.bare = 마을을 안 지음 (🥖 광장 빵집 안)
   //  비교용: ?village=hill = 예전 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
   const vq = new URLSearchParams(location.search).get('village') ?? '1', winter = !['0', 'flat', 'hill'].includes(vq);
   const VILL_TIME = 'night'; // 🌙 겨울 마을 기본 시간 (12/22 사용자: 해 질 무렵 → 밤)
   const setVillTime = () => village?.setTime(winter && !win.id ? VILL_TIME : timeKind); // 겨울 마을은 창밖을 안 골랐으면 밤
-  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, VILL_TIME, () => !disposed, { ...o.land, ren })).then((v) => {
+  if (winter && !homeBg && !o.land?.bare) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, VILL_TIME, () => !disposed, { ...o.land, ren })).then((v) => {
     if (!v) return;
     if (disposed) { v.dispose(); return; }
     village = v; ground.visible = false; scene.background = null; scene.fog.near = 800; scene.fog.far = 900; // 하늘·안개는 마을 쪽이 그림

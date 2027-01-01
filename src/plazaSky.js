@@ -124,11 +124,11 @@ export function phaseAt(m) {
 }
 // 📦 쉿, 낚시 금지의 밤 (하는 사람 화면만, games/stealth/night.js): 어두운 달빛 + 창문·간판·줄전구도 어둡게. 가로등 절반 끄기는 island/ops.js
 //   달빛을 줄여야 어두워짐(노출 exk만 낮추면 '눈 편하게'가 어두운 곳을 되살림)
-P.ops = { ...P.night, top: '#03071a', hor: '#0b142e', hi: 0.21, si: 0.18, exk: 0.6, glow: 0.9, vg: 0.34, ops: 1 };
+P.ops = { ...P.night, top: '#01030c', hor: '#050a1a', hs: '#4a62a4', hi: 0.12, si: 0.11, exk: 0.5, glow: 0.9, vg: 0.4, ops: 1 };
 // 🎉 잠깐 다른 시간대로 (겨울 잔치 npc/party.js: 해 질 녘 + 맑음, null = 원래대로). 섞지 않고 바로 바뀜 → 까만 화면일 때 부르기
-let held = null, jump = false, recheck = false;
-// soft = 바로 안 바뀌고 몇 초에 걸쳐 스르르
-export function skyHold(phase, soft = false) { if (held === phase) return; held = phase; if (soft) recheck = true; else jump = true; }
+let held = null, jump = false, recheck = false, rush = null;
+// soft = 바로 안 바뀌고 스르르 (true 약 4초 · 숫자 = 그 초 동안)
+export function skyHold(phase, soft = false) { if (held === phase) return; held = phase; if (soft) { recheck = true; rush = { sec: soft === true ? 4 : soft, from: null, t0: 0 }; } else jump = true; }
 // 시간대 모습 (섞인 값). ?sky= 이면 그 시간대 그대로
 function lookAt(m) {
   const forced = held || Q.get('sky');
@@ -351,7 +351,7 @@ export function createPlazaSky(world) {
       if (!Q.get('wx') && Date.now() - weather.at > 15 * 60e3) fetchWeather();
       // 시간대 목표: 1초마다 다시 계산
       if (now - lookT > 1 || !target || jump || recheck) {
-        lookT = now; recheck = false; if (jump) { jump = false; cur.look = null; }
+        lookT = now; recheck = false; if (jump) { jump = false; cur.look = null; rush = null; }
         const m = kstMinutes();
         target = lookAt(m);
         state.phase = Q.get('sky') && P[Q.get('sky')] && Q.get('sky') !== 'dawn' ? Q.get('sky') : phaseAt(m);
@@ -361,7 +361,10 @@ export function createPlazaSky(world) {
       const first = !cur.look;
       const k = first ? 1 : 1 - Math.exp(-dt * 0.8);
       if (first) cur.look = { ...target };
-      else cur.look = mix(cur.look, target, k);
+      else if (rush) { // 정해진 시간에 걸쳐 처음 모습 → 목표 (조금씩 쌓아 섞으면 색이 반올림돼 중간에서 멈춤)
+        if (!rush.from) { rush.from = cur.look; rush.t0 = now; }
+        const q = Math.min(1, (now - rush.t0) / rush.sec); cur.look = q < 1 ? mix(rush.from, target, q) : { ...target }; if (q >= 1) rush = null;
+      } else cur.look = mix(cur.look, target, k);
       for (const key of ['cover', 'si', 'hi', 'clouds', 'cloudGray']) cur.wx[key] = lerpN(cur.wx[key], tw[key], k);
       cur.wx.fog = [lerpN(cur.wx.fog[0], tw.fog[0], k), lerpN(cur.wx.fog[1], tw.fog[1], k)];
       cur.rain = lerpN(cur.rain, state.wx === 'rain' ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * 0.6));
@@ -380,6 +383,7 @@ export function createPlazaSky(world) {
       world.scene.background.copy(hor);
       world.scene.fog.color.copy(hor);
       world.scene.fog.near = W.fog[0] * L.fn; world.scene.fog.far = W.fog[1] * (0.5 + 0.5 * L.fn);
+      if (L.ops > 0) { world.scene.fog.near = lerpN(world.scene.fog.near, 7, L.ops); world.scene.fog.far = lerpN(world.scene.fog.far, 62, L.ops); } // 📦 멀리는 짙은 밤안개로
       if (L.fw > 0) world.scene.fog.color.lerp(c3.set(L.sc), L.fw * (1 - cov)); // 해 쪽 하늘처럼 따뜻한 안개 (맑을수록)
       if (LOOK >= 1) sun.shadow.radius = L.sr * (1 - cov * 0.5) + cov * 2; // 그림자 테두리 흐리게 (흐리면 더 흐리게)
       // 빛

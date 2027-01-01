@@ -6,6 +6,7 @@ import { COL, rbox, toon } from '../home/homeBuild.js';
 import { LATE_CLOCKS } from './neighborFurn.js';
 import { KID_FURN, PENGUIN_FURN } from './neighborFurnVillage.js';
 import { ANGLER_FURN, BUTLER_FURN } from './neighborFurnPlaza.js';
+import { BAKER_FURN, STAR_FURN } from './neighborFurnLast.js';
 
 const Y = 0.05, TOP = 0.67; // 마루 · 책상 윗면
 const clock = (root, id, x, y, z, ry = 0, at, only) => { const g = new THREE.Group(); LATE_CLOCKS[id](g, at, only); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
@@ -40,4 +41,6 @@ export const NEIGHBOR_VIEWS = [
   { id: 'K-7', size: 'K', name: '눈사람 아이의 가구', note: '하나씩 클릭해 보세요 · 눈사람 = 표정 다섯 · 양동이 = 빼꼼', build: (k) => pair(k, KID_FURN, ['안 녹는 눈사람', '숨바꼭질 양동이'], 0.9, 2.9, 0.25) },
   { id: 'K-8', size: 'K', name: '낚시 영감의 가구', note: '하나씩 클릭해 보세요 · 낚시 의자 = 입질(집에서는 앉을 수 있어요) · 양동이 = 물고기가 퐁', build: (k) => pair(k, ANGLER_FURN, ['캠핑 낚시 의자', '물고기 양동이'], 1.25, 3.6, 0.4) },
   { id: 'K-9', size: 'K', name: '고양이 집사의 가구', note: '하나씩 클릭해 보세요 · 캣타워 = 방울이 흔들(집에서는 내 고양이가 올라가요) · 은쟁반 = 고양이 만찬', build: (k) => pair(k, BUTLER_FURN, ['나비넥타이 캣타워', '은쟁반 밥상'], 1.1, 3.6, 0.45) },
+  { id: 'K-10', size: 'K', name: '김제빵의 가구', note: '하나씩 클릭해 보세요 · 오븐 = 빵이 부풀고 문이 열림 · 빵 방석 = 푹신(집에서는 앉을 수 있어요)', build: (k) => pair(k, BAKER_FURN, ['작은 빵 오븐', '소보로빵 방석'], 1.1, 3.0, 0.25) },
+  { id: 'K-11', size: 'K', name: '별 보는 사람의 가구', note: '하나씩 클릭해 보세요 · 무드등 = 밤하늘이 떠오름 · 망원경 = 별똥별', build: (k) => pair(k, STAR_FURN, ['별자리 무드등', '별똥별 망원경'], 1.7, 5.2, 0.75, { wide: 4.4 }) },
 ];

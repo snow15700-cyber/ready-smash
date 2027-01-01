@@ -45,6 +45,7 @@ export const RADIO = {
   box: ['자네, 상자 안에서 자는 건 아니지?', '조용하군. 상자가 편한가?'], car: ['방금 쿵 소리는 뭔가. 회는 무사한가?', '차는 피하라고 했을 텐데.'], cover: ['상자를 씌웠군. 내가 다 뿌듯하다.'], cat: ['고양이 소리가 들린다. 한 점도 주지 말게.'],
 };
 
+export const PEEK = ['주위에 아무도 없지?']; // 상자에 처음 말 걸 때 (enter.js)
 let shot = ''; // 사장님 상반신 (한 번만 찍음)
 function portrait() {
   if (shot) return shot; try { const c = makeCharacter('#e0333c'); dressBoss(c, 'c'); hidePaddle(c); c.setTag?.(null); c.hands.setShown(false); c.group.rotation.y = Math.PI - 0.3; shot = snap(c.group, 640, 1.02, 0.86); c.group.removeFromParent(); } catch (e) { console.warn('[쉿, 낚시 금지] 사장님 그림', e); }
