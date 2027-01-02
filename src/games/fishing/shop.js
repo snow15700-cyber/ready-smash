@@ -10,6 +10,7 @@ import { account, fishBagLoad, fishNews, fishSell, fishSellOne, marketNow } from
 import { liveWx } from '../../plazaSky.js';
 import { CATCH, SPECIES, scoreOfCm, sizeTier } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
+import { SELLING, SLOW_LINE, trySell } from './selling.js';
 import { modelImage } from './dex.js';
 import { playUI } from '../../audio.js';
 import { countUp, enableWheelX } from '../../util.js';
@@ -21,6 +22,7 @@ const css = `
 #fshop button { font: 700 14px 'Pretendard Variable', sans-serif; border: 0; border-radius: 99px; cursor: pointer; color: #fff; transition: transform .14s var(--ease-out), opacity .14s var(--ease-out); }
 #fshop button:active:not(:disabled) { transform: scale(var(--press-scale)); }
 #fshop button:disabled { opacity: .45; cursor: default; }
+#fshop button.wait:disabled { opacity: 1; }
 #fshop .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; }
 #fshop h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
 #fshop h3 small { font: 600 14px 'Pretendard Variable', sans-serif; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); margin-left: 8px; }
@@ -32,7 +34,7 @@ const css = `
 #fshop .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 10px; contain: content; }
 #fshop .foot { padding: 8px 16px 12px; border-top: 1px solid rgba(255,255,255,.1); display: flex; gap: 8px; align-items: center; }
 #fshop .boss { flex: 1; display: flex; gap: 6px; align-items: center; font-size: 13px; min-width: 0; }
-#fshop .boss span:first-child { font-size: 24px; }
+#fshop .boss > span:first-child { font-size: 24px; }
 #fshop .boss .say { background: rgba(255,255,255,.12); border-radius: 12px; padding: 6px 10px; }
 #fshop .all { height: 44px; padding: 0 18px; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #ff8a1f, #e8590c); box-shadow: 0 6px 16px rgba(232,89,12,.35); white-space: nowrap; }
 #fshop .up { color: #ff6b6b; } #fshop .dn { color: #6bb7ff; } #fshop .eq { color: rgba(255,255,255,.55); }
@@ -45,18 +47,19 @@ const css = `
 #fshop .st.no { color: rgba(255,255,255,.5); }
 #fshop .tier { font-size: 11.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: rgba(255,194,26,.16); white-space: nowrap; }
 #fshop img.f { display: block; }
-/* 📈 맨 위 큰 그래프 */
+/* 고른 물고기 이름 + 지금 팔면 좋은지 */
+#fshop .ones .ttl { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+#fshop .ones .ttl .n { display: block; font: 400 21px/1.3 Jua, sans-serif; }
+#fshop .ones .ttl .msg { font-size: 14px; }
+/* 📈 아래 그래프 */
 #fshop .chart { border-radius: 14px; background: rgba(255,255,255,.05); padding: 6px 12px 2px; }
-#fshop .chart .ttl { display: flex; align-items: center; gap: 8px; }
-#fshop .chart .ttl .n { font: 400 19px Jua, sans-serif; white-space: nowrap; }
-#fshop .chart .ttl .msg { flex: 1; font-size: 13px; font-weight: 700; min-width: 0; }
-#fshop .chart .ttl .coin { font-size: 24px; }
 #fshop .chart svg.g { width: 100%; height: 120px; display: block; }
-/* 아래: 왼쪽 종류 · 오른쪽 한 마리씩 */
-#fshop .bwrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 10px; margin-top: 10px; align-items: start; }
+/* 왼쪽 종류 · 오른쪽 한 마리씩 팔기 → 그래프 (1/1 사용자: 내 물고기·팔기 먼저, 그래프는 아래) */
+#fshop .bwrap { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 10px 22px; margin-top: 4px; align-items: start; }
+@media (min-width: 641px) { html:not(.quiet-m) #fshop .bwrap { grid-template: "t o" auto "t c" 1fr / 320px minmax(0, 1fr); } html:not(.quiet-m) #fshop .ticks { grid-area: t; } html:not(.quiet-m) #fshop .ones { grid-area: o; } html:not(.quiet-m) #fshop .chart { grid-area: c; } }
 #fshop .hd { font: 400 14px Jua, sans-serif; color: rgba(255,255,255,.7); margin: 2px 2px 6px; display: flex; justify-content: space-between; gap: 8px; }
 #fshop .hd.oth { margin-top: 10px; }
-#fshop .tk { display: grid; grid-template-columns: 30px 1fr auto 58px; gap: 8px; align-items: center; padding: 2px 10px; border-radius: 10px; margin-bottom: 4px; background: rgba(255,255,255,.05); cursor: pointer; transition: transform .15s var(--ease-out), background .15s var(--ease-out); }
+#fshop .tk { display: grid; grid-template-columns: 30px 1fr auto 86px; gap: 8px; align-items: center; padding: 2px 10px; border-radius: 10px; margin-bottom: 4px; background: rgba(255,255,255,.05); cursor: pointer; transition: transform .15s var(--ease-out), background .15s var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
   #fshop .tk:hover { transform: translate3d(0, -2px, 0); background: rgba(255,255,255,.1); }
   #fshop .one:hover { transform: translate3d(0, -2px, 0); background: rgba(255,255,255,.09); }
@@ -81,11 +84,11 @@ const css = `
   #fshop .ticks { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 2px; }
   #fshop .ticks .hd { display: none; }
   #fshop .tk { flex: none; grid-template-columns: 26px auto auto; margin: 0; scroll-snap-align: start; }
-  #fshop .tk .sig, #fshop .chart .ttl .msg, #fshop .ones .hd span:last-child { display: none; }
+  #fshop .tk .sig, #fshop .ones .hd span:last-child { display: none; }
   #fshop .foot { flex-wrap: wrap; } #fshop .all { flex: 1; }
 }
 `;
-let el = null, busy = false, selId = null, selMine = false, bossLine = '어서 와요! 오늘 시세 한번 보고 가요.';
+let el = null, busy = '', /* 지금 파는 단추 = 'one:번호' · 'unk:종류:별' · 'kind:종류' · 'all' */ selId = null, selMine = false, picked = false, bossLine = '어서 와요! 팔 물고기를 골라 주세요.';
 const name = (id) => CATCH[id]?.name || id;
 const coin = (p10) => (p10 / 10).toFixed(1).replace(/\.0$/, '');
 const cmTxt = (cm) => `${(+cm).toFixed(1).replace(/\.0$/, '')}cm`;
@@ -103,14 +106,15 @@ function marketView(ms) {
   const sig = (id) => { const p = pct(id); return p >= SIG_PCT ? 'hi' : p <= -SIG_PCT ? 'lo' : 'mid'; };
   return { hist, cur, last8: hist.slice(-8), avg, pct, sig };
 }
-const sigHtml = (mv, id) => { const s = mv.sig(id), p = mv.pct(id); return `<span class="sig ${s}">${s === 'hi' ? '🔺' : s === 'lo' ? '🔻' : ''}${p > 0 ? '+' : ''}${p}%</span>`; };
+const sigHtml = (mv, id) => { const s = mv.sig(id), p = mv.pct(id); return `<span class="sig ${s}">${pctTxt(p)}</span>`; };
+const pctTxt = (p) => (p > 0 ? `${p}% 비싸요` : p < 0 ? `${-p}% 싸요` : '평소 값'); // 늘 '평소보다' 기준
 
 function build() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   el = document.createElement('div'); el.id = 'fshop';
   el.innerHTML = `<div class="box"><div class="top"><h3>🍣 횟집<small></small></h3><button class="x" type="button">✕</button></div>
     <div class="sub"><span class="when"></span><span class="news"></span><span class="day"></span></div>
-    <div class="body"><div class="chart"></div><div class="bwrap"><div class="ticks"></div><div class="ones"></div></div></div>
+    <div class="body"><div class="bwrap"><div class="ticks"></div><div class="ones"></div><div class="chart"></div></div></div>
     <div class="foot"><div class="boss"><span>🧑‍🍳</span><span class="say"></span></div><button class="all" type="button"></button></div></div>`;
   document.body.appendChild(el); watchIcons(el);
   enableWheelX(el.querySelector('.ticks'));
@@ -124,7 +128,7 @@ function build() {
     const b = e.target.closest('[data-sell]');
     if (b) { if (!b.disabled) sell(b.dataset.sell || null); return; }
     const tk = e.target.closest('.tk[data-id]');
-    if (tk && tk.dataset.id !== selId) { selId = tk.dataset.id; selMine = false; playUI('click'); render(); }
+    if (tk && tk.dataset.id !== selId) { selId = tk.dataset.id; selMine = false; picked = true; playUI('click'); render(); }
   });
 }
 // 큰 꺾은선: 지난 8번 쉬는 시간, 점선 = 평소 값, 마지막 금빛 점 = 지금
@@ -152,6 +156,7 @@ function bagFish(bag) {
   }
   return { fish, unk };
 }
+const wait = (k) => (busy === k ? ' wait' : ''), label = (k, t) => (busy === k ? SELLING : t);
 let lastSelId = null, lastShopCoins = null, lastShopNick = '';
 function render() {
   const ms = marketNow(), mv = marketView(ms), cur = mv.cur, bag = account.loggedIn ? account.fishBag || [] : [], n = bagCount(bag);
@@ -171,9 +176,9 @@ function render() {
     } else numEl.textContent = curCoins.toLocaleString();
     lastShopCoins = curCoins; lastShopNick = curNick;
   } else { headSmall.textContent = ''; headSmall.dataset.bag = ''; lastShopCoins = null; lastShopNick = ''; }
-  el.querySelector('.when').innerHTML = `📈 ${periodLabel(cur.p)} 쉬는 시간 시세 · 다음 <b>${nextLabel(ms)}</b>`;
+  el.querySelector('.when').innerHTML = `값은 쉬는 시간마다 바뀌어요 · 다음은 <b>${nextLabel(ms)}</b>`;
   el.querySelector('.news').innerHTML = cur.news ? `📰 ${cur.news.text}` : ''; // 13-1 ④ 소식
-  el.querySelector('.day').innerHTML = fd ? `오늘 판 코인 <b>${fd.coins}</b>` : '';
+  el.querySelector('.day').innerHTML = fd ? `오늘 번 코인 <b>${fd.coins}</b>` : '';
 
   // 종류: 내 가방 물고기(평소보다 비싼 순) → 다른 물고기 시세(🔥 대박 → 일반 → 희귀 → 전설)
   const mineIds = [...new Set(bag.filter((b) => b.n > 0).map((b) => b.id))].filter((id) => cur.list[id] != null).sort((a, b) => mv.pct(b) - mv.pct(a) || order(a) - order(b));
@@ -182,21 +187,22 @@ function render() {
   if (!selId || cur.list[selId] == null || (selMine && !mine.has(selId))) selId = mineIds[0] || cur.jackpot;
   const cnt = (id) => bag.filter((b) => b.id === id).reduce((a, b) => a + b.n, 0);
   const tk = (id) => `<div class="tk${mine.has(id) ? ' mine' : ''}${id === cur.jackpot ? ' hot' : ''}${id === selId ? ' on' : ''}" data-id="${id}">${img(id, 30)}<span class="n">${id === cur.jackpot ? '🔥' : ''}${name(id)}${mine.has(id) ? `<small>×${cnt(id)}</small>` : ''}</span><span class="coin">${coin(cur.list[id])}</span>${sigHtml(mv, id)}</div>`;
-  el.querySelector('.ticks').innerHTML = (mineIds.length ? `<div class="hd"><span>🎒 내 물고기 · 비싼 때 순</span></div>${mineIds.map(tk).join('')}` : '')
-    + `<div class="hd${mineIds.length ? ' oth' : ''}"><span>📈 ${mineIds.length ? '다른 물고기 시세' : '오늘 시세'}</span></div>${others.map(tk).join('')}`;
+  el.querySelector('.ticks').innerHTML = (mineIds.length ? `<div class="hd"><span>🎒 내 물고기</span><span>한 마리 코인 · 평소보다</span></div>${mineIds.map(tk).join('')}` : '')
+    + `<div class="hd${mineIds.length ? ' oth' : ''}"><span>📈 ${mineIds.length ? '다른 물고기' : '오늘 물고기 값'}</span>${mineIds.length ? '' : '<span>한 마리 코인 · 평소보다</span>'}</div>${others.map(tk).join('')}`;
 
   // 📈 맨 위 그래프: 고른 물고기
   const id = selId, s = mv.sig(id);
-  const msg = s === 'hi' ? '<span class="up">🔺 지금 평소보다 비싸요 — 팔기 좋은 때!</span>' : s === 'lo' ? '<span class="dn">🔻 지금은 싸요 — 다음 쉬는 시간을 기다려 봐도 좋아요</span>' : '<span class="eq">평소 값이에요</span>';
-  el.querySelector('.chart').innerHTML = `<div class="ttl">${img(id, 40)}<span class="n">${id === cur.jackpot ? '🔥 ' : ''}${name(id)}</span><span class="msg">${msg}</span><span class="coin">🪙 ${coin(cur.list[id])}</span></div>${graph(mv, id)}`;
+  const msg = s === 'hi' ? `<span class="up">평소보다 ${mv.pct(id)}% 비싸요. 팔기 좋은 때예요!</span>` : s === 'lo' ? `<span class="dn">평소보다 ${-mv.pct(id)}% 싸요. 다음 쉬는 시간을 기다려 봐도 좋아요</span>` : '<span class="eq">평소와 비슷한 값이에요</span>';
+  el.querySelector('.chart').innerHTML = `<div class="hd"><span>${name(id)} 값이 움직인 모습</span><span>지금 한 마리 ${coin(cur.list[id])}코인</span></div>${graph(mv, id)}`;
 
   // 오른쪽: 그 물고기 한 마리씩 (값 비싼 것 → 긴 것) + 크기 모름 + 모두 팔기
   const ones = el.querySelector('.ones');
+  const ttl = `<div class="ttl">${img(id, 44)}<div><b class="n">${name(id)}</b><span class="msg">${msg}</span></div></div>`;
   const animOne = id !== lastSelId;
   lastSelId = id;
   let oIdx = 0;
-  if (!account.loggedIn) ones.innerHTML = '<div class="empty">로그인하면 잡은 물고기가 가방에 들어가요</div>';
-  else if (!mine.has(id)) ones.innerHTML = `<div class="empty">${n ? `가방에 ${name(id)}는 없어요 · 왼쪽 🎒 물고기를 눌러 보세요` : '가방이 비었어요 · 물고기를 낚아 오세요 🎣'}</div>`;
+  if (!account.loggedIn) ones.innerHTML = ttl + '<div class="empty">로그인하면 잡은 물고기가 가방에 들어가요</div>';
+  else if (!mine.has(id)) ones.innerHTML = `${ttl}<div class="empty">${n ? '내 가방에는 없는 물고기예요' : '가방이 비었어요 · 물고기를 낚아 오세요 🎣'}</div>`;
   else {
     const { fish, unk } = bagFish(bag.filter((b) => b.id === id));
     fish.sort((a, b) => priceOf(b.id, ms, b.q) - priceOf(a.id, ms, a.q) || b.cm - a.cm);
@@ -204,32 +210,41 @@ function render() {
     const plan = sellPlan(bag.filter((b) => b.id === id).map((b) => [b.id, b.n, b.q]), ms);
     const stAttr = () => (animOne ? ` style="--i:${Math.min(oIdx++, 11)}"` : '');
     const stCls = animOne ? ' stagger-in' : '';
-    ones.innerHTML = `<div class="hd"><span>🎒 내 ${name(id)} ${total}마리 · 길이마다 따로</span><span>⭐ 별이 많을수록 비싸요</span></div>`
+    ones.innerHTML = `${ttl}<div class="hd"><span>내 ${name(id)} ${total}마리</span><span>별이 많을수록 비싸요</span></div>`
       + fish.map((f) => { const t = tierOf(f.id, f.cm);
-        return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}" type="button" data-one="${f.i}" ${dis}>팔기</button></div>`; }).join('')
-      + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>1마리 팔기</button></div>`).join('')
-      + (total > 1 ? `<button class="kind" type="button" data-sell="${id}" ${dis}>${name(id)} ${total}마리 모두 팔기 · 🪙 약 ${plan.coins}</button>` : '');
+        return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}${wait(`one:${f.i}`)}" type="button" data-one="${f.i}" ${dis}>${label(`one:${f.i}`, '팔기')}</button></div>`; }).join('')
+      + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}${wait(`unk:${u.id}:${u.q ?? 1}`)}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>${label(`unk:${u.id}:${u.q ?? 1}`, '1마리 팔기')}</button></div>`).join('')
+      + (total > 1 ? `<button class="kind${wait(`kind:${id}`)}" type="button" data-sell="${id}" ${dis}>${label(`kind:${id}`, `${name(id)} ${total}마리 모두 팔기 · 약 ${plan.coins}코인`)}</button>` : '');
   }
 
   // 🍣 모두 팔기 (비싼 것부터, market.js sellPlan = 서버)
   const all = el.querySelector('.all'), plan = sellPlan(bag.map((b) => [b.id, b.n, b.q]), ms);
-  all.dataset.sell = ''; all.disabled = busy || !n;
-  all.textContent = !n ? '🍣 모두 팔기' : `🍣 모두 팔기 · 🪙 약 ${plan.coins}`;
+  all.dataset.sell = ''; all.disabled = !!busy || !n; all.classList.toggle('wait', busy === 'all');
+  all.textContent = busy === 'all' ? SELLING : !n ? '모두 팔기' : `가방에 있는 것 모두 팔기 · 약 ${plan.coins}코인`;
   el.querySelector('.say').textContent = bossLine;
   selMine = mine.has(selId);
 }
-const failLine = (st) => (st === 'capped' ? '그 물고기는 지금 못 사요 😅' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
+const failLine = (st) => (st === 'unsold' ? '연결이 끊겨서 안 팔렸어요. 다시 눌러 주세요' : st === 'unknown' ? '인터넷 연결이 불안해요. 잠시 뒤 창을 다시 열어 확인해 주세요' : st === 'capped' ? '그 물고기는 지금 못 사요 😅' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
 const foodTxt = (r) => (r.food_coins ? `(${FOOD_LABEL[r.food] || '간식'} +${r.food_coins}) ` : ''); // 49 🐟 붕어빵·🥫 캔 효과
 function afterSold(r) {
   playUI('coin'); // 🪙 띠링
   onSold?.(r);
   import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
 }
+// 누른 단추를 '파는 중…'으로 바꾸고 보내기. 답을 놓쳤는데 팔려 있었으면 여기서 마무리하고 null
+async function send(key, fn) {
+  busy = key; render();
+  const r = await trySell(fn, () => { bossLine = SLOW_LINE; render(); });
+  busy = '';
+  if (r.status !== 'late') return r;
+  bossLine = '늦었지만 잘 팔렸어요. 코인도 들어왔어요';
+  afterSold(r); render();
+  return null;
+}
 // 🍣 한 마리만 (138): one = 그 물고기 번호 · 없으면 그 칸의 크기 모름 1마리
 async function sellOne(one, id = null, q = null) {
-  busy = true; render();
-  const r = await fishSellOne(one, id, q);
-  busy = false;
+  const r = await send(one != null ? `one:${one}` : `unk:${id}:${q}`, () => fishSellOne(one, id, q));
+  if (!r) return;
   if (r.status === 'ok') {
     const s = r.sold?.[0], t = s?.cm != null ? tierOf(s.id, s.cm) : null;
     bossLine = `🪙 +${r.coins}코인! ${foodTxt(r)}` + (t ? `${cmTxt(s.cm)}짜리 ${name(s.id)}라니… ${t.label}이네요! 😮` : s?.cm != null ? `${cmTxt(s.cm)} ${name(s.id)}, 잘 손질해 둘게요!` : '고마워요, 또 와요~');
@@ -238,9 +253,8 @@ async function sellOne(one, id = null, q = null) {
   render();
 }
 async function sell(id) {
-  busy = true; render();
-  const r = await fishSell(id);
-  busy = false;
+  const r = await send(id ? `kind:${id}` : 'all', () => fishSell(id));
+  if (!r) return;
   if (r.status === 'ok') {
     const big = (r.sold || []).find((s) => CATCH[s.id]?.grade !== 'common');
     const hot = (r.sold || []).find((s) => s.id === history(marketNow(), 1)[0].jackpot);
@@ -254,10 +268,10 @@ let onSold = null;
 export function openShop(opt = {}) {
   onSold = opt.onSold || null;
   if (!el) build();
-  selId = null; // 열 때마다 내 물고기 중 가장 비싼 때인 것부터
+  selId = null; picked = false; // 열 때마다 내 물고기 중 가장 비싼 때인 것부터
   el.classList.add('open'); render();
   fishNews(liveWx()).then((ok) => ok && el.classList.contains('open') && render());
-  if (account.loggedIn) fishBagLoad().then(() => el.classList.contains('open') && render());
+  if (account.loggedIn) fishBagLoad().then(() => { if (!picked) selId = null; if (el.classList.contains('open')) render(); }); // 가방이 늦게 와도 내 물고기부터;
 }
 export function closeShop() { el?.classList.remove('open'); }
 export const shopOpen = () => !!el?.classList.contains('open');

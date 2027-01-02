@@ -36,7 +36,7 @@ export function show(screen) {
     renderMe();
     let seen = true;
     try { seen = !!localStorage.getItem(HOWTO_KEY); } catch { /* 저장 안 되는 브라우저: 띄우지 않음 */ }
-    if (!seen) openTutorial(0);
+    if (!seen) openTutorial(1); // 이미 들어온 뒤 = 걷는 법부터
     else $('howto').classList.add('hidden');
     refreshUpdDot();
   }

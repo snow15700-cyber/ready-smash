@@ -783,6 +783,13 @@ export async function fishBagLoad() {
   setFishDay(r);
   return account.fishBag;
 }
+// 팔기 답을 못 받았을 때 가방만 다시 확인 — 실패하면 null, 보이던 가방은 그대로 둔다 (games/fishing/selling.js)
+export async function fishBagPeek() {
+  const r = await call('pingpong_fish_bag', { p_token: token() });
+  if (r.status !== 'ok' || !Array.isArray(r.bag)) return null;
+  account.fishBag = r.bag; setFishDay(r);
+  return r.bag;
+}
 // 오늘 물고기를 팔아 받은 코인 { coins } (172부터 하루 한도 없음)
 function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins }; }
 // id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(못 판 수), bag }

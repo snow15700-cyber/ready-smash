@@ -130,14 +130,14 @@ function standUp() {
 
 // ── 손에 들기 (날아가는 음식 → 손) ──
 const flying = []; // { g, from, to(함수), t0, dur, then }
-export function giveFood(id, fromWorld, { delay = 0, drop = false } = {}) {
+export function giveFood(id, fromWorld, { delay = 0, drop = false, yaw = 0, onGo = null } = {}) { // onGo = 떠날 때 부름. 그때까지 안 보임 (이모님이 들고 있는 동안)
   const seed = id === 'can' ? (Math.random() * 3) | 0 : 0;
   const g = makeFood(id, seed);
-  g.position.copy(fromWorld);
+  g.position.copy(fromWorld); g.rotation.y = yaw; g.visible = !onGo;
   if (id === 'can') g.rotation.z = Math.PI / 2; // 누워서 떨어짐
   plazaApi.view.root.add(g);
   const f0 = performance.now() / 1000 + delay;
-  flying.push({ g, id, seed, t0: f0, drop, from: fromWorld.clone(), dur: 0.55 });
+  flying.push({ g, id, seed, t0: f0, drop, from: fromWorld.clone(), dur: 0.55, onGo });
 }
 const handW = new THREE.Vector3();
 function myHand() {
@@ -161,6 +161,7 @@ function tickFlying(now) {
     } else if (a < 0) continue;
     const to = myHand();
     if (!to) continue;
+    if (!g.visible) { g.visible = true; F.onGo(); }
     const k = Math.min(1, a / F.dur), e = k * k * (3 - 2 * k);
     g.position.lerpVectors(F.from, to, e); g.position.y += Math.sin(k * Math.PI) * 0.35;
     if (F.id === 'can') g.rotation.z = (Math.PI / 2) * (1 - e);
@@ -233,14 +234,15 @@ async function buyTruck(id) {
   const r = await plazaBuy(id);
   setTimeout(() => (me.busy = false), 600);
   if (!bought(r)) return;
-  giveFood(id, COUNTER, { delay: 0.1 });
+  const s = plazaApi.view.serveSnack?.(makeFood(id)); // 🚚 이모님이 내밀어 줌 (안 보이면 예전처럼 계산대에서 날아옴)
+  if (s) giveFood(id, s.at, { delay: s.wait, yaw: s.yaw, onGo: s.release }); else giveFood(id, COUNTER, { delay: 0.1 });
   hud.toast(`${FOOD[id].emo} ${FOOD[id].name} · 10분 동안 ${foodSummary(id)}!`, 2400);
   // 받은 뒤 옆 탁자 빈 의자로 (사용자 확정 흐름: 판매창에서 받아 손에 듦 → 옆 탁자 의자에 앉기)
   setTimeout(() => {
     if (me.s != null || plazaApi.seat?.()) return;
     const i = SEATS.findIndex((s) => s.group === 'truck');
     if (freeSeat(i) != null) sitAt(i);
-  }, 1000);
+  }, s ? 1700 : 1000);
 }
 // 서버 결과 → 알림. 산 것이면 true
 function bought(r) {

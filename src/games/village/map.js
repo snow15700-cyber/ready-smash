@@ -62,6 +62,10 @@ export const LOTS = TIERS.flatMap((t, k) => [...t.a.map((a) => -a).reverse(), ..
   return { id: `${k + 1}-${i + 1}`, tier: k, a, x, z, rot: -a * D, w: t.w, depth: t.depth, y: STEP_H * k }; // x, z = 땅 앞줄 가운데 · 집 앞 = 호수 쪽
 }));
 
+// 주인 없는 땅에 서는 장식 집 (모두에게 같음)
+const DECO = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
+export const DECO_PLAN = Object.fromEntries(LOTS.map((l, i) => [l.id, DECO[l.tier][i % DECO[l.tier].length]])); // 땅 → 집 모양
+
 /* ── 모이는 곳 */
 export const SPOTS = {
   lake: { x: 0, z: 0, name: '스케이트장' },

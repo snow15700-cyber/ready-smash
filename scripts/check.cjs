@@ -397,6 +397,36 @@ async function sqlCheck() {
     must(json(`public.pingpong_furn_get('')`).status === 'no_session', '123: 로그인 없이 가구가 보여요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 192 🏠 이웃의 가구: 그 단골의 다섯 번째 부탁까지 끝낸 사람만 · 500코인 · 여러 개 살 수 있음
+  {
+    const who = `(select id from public.pingpong_players where nick = '점검봇')`, c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    const buy = (id) => json(`public.pingpong_furn_buy(${tk}, '${id}')`), coins = (n) => psql(DB, `update public.pingpong_players set coins = ${n} where nick = '점검봇';`);
+    coins(1200);
+    must(buy('clockBag').status === 'locked', '192: 부탁을 안 끝냈는데 이웃의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'late', 4), (${who}, 'baker', 5);`);
+    must(buy('clockBag').status === 'locked', '192: 네 번째까지만 끝냈거나 다른 단골을 끝냈는데 사져요');
+    psql(DB, `update public.pingpong_npc set step = 5 where player_id = ${who} and npc_id = 'late';`);
+    const a = buy('clockBag'), b = buy('clockBag'), c = buy('clockMask');
+    must(a.status === 'ok' && a.price === 500 && a.coins === 700 && a.furn.clockBag === 1 && b.coins === 200 && b.furn.clockBag === 2, '192: 시계 사기가 이상해요: ' + JSON.stringify([a, b]));
+    must(c.status === 'coins' && c.price === 500, '192: 코인이 모자란데 시계가 사져요: ' + JSON.stringify(c));
+    must(buy('clockWood').status === 'coins', '192: 나무 시계가 없어요');
+    // 193 펭귄·눈사람 아이 가구: 저마다 그 단골을 끝내야 · 산 것은 집에 놓을 수 있음(가진 개수까지)
+    coins(1100); must(buy('mirrorBall').status === 'locked' && buy('hideBucket').status === 'locked', '193: 다른 단골의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'penguin', 5), (${who}, 'snowkid', 4);`);
+    const m = buy('mirrorBall'); must(m.status === 'ok' && m.price === 500 && m.coins === 600 && buy('penguinRack').status === 'ok' && buy('miniSnowman').status === 'locked', '193: 펭귄 가구 사기가 이상해요: ' + JSON.stringify(m));
+    // 194 낚시 영감·고양이 집사 가구
+    coins(1100); must(buy('fishChair').status === 'locked' && buy('catTower').status === 'locked', '194: 다른 단골의 가구가 사져요');
+    psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'angler', 5), (${who}, 'butler', 5);`);
+    for (const id of ['fishChair', 'fishBucket', 'catTower', 'silverDish']) { coins(600); const r = buy(id); must(r.status === 'ok' && r.price === 500 && r.coins === 100, `194: ${id} 사기가 이상해요: ` + JSON.stringify(r)); }
+    // 195 김제빵·별 보는 사람 가구 (김제빵은 위에서 이미 5단계)
+    coins(1100); must(buy('starLamp').status === 'locked' && buy('starScope').status === 'locked', '195: 다른 단골의 가구가 사져요');
+    psql(DB, `update public.pingpong_npc set step = 4 where player_id = ${who} and npc_id = 'baker';`); must(buy('breadOven').status === 'locked', '195: 네 번째까지만 끝냈는데 빵 오븐이 사져요');
+    psql(DB, `update public.pingpong_npc set step = 5 where player_id = ${who} and npc_id = 'baker'; insert into public.pingpong_npc(player_id, npc_id, step) values (${who}, 'star', 5);`);
+    for (const id of ['breadOven', 'breadCushion', 'starLamp', 'starScope']) { coins(600); const r = buy(id); must(r.status === 'ok' && r.price === 500 && r.coins === 100, `195: ${id} 사기가 이상해요: ` + JSON.stringify(r)); }
+    const h0 = psql(DB, `select lver from public.pingpong_home where player_id = ${who};`).trim();
+    if (h0) { const sv = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`), one = { f: 'mirrorBall', x: 0, z: 0, r: 0, t: 0 }; must(sv([one]).status === 'ok' && sv([one, { ...one, x: 2 }]).status === 'not_owned' && sv([{ ...one, f: 'hideBucket' }]).status === 'not_owned', '193: 이웃의 가구 놓기가 이상해요'); psql(DB, `update public.pingpong_home set layout = '[]', lver = ${+h0} where player_id = ${who};`); }
+    psql(DB, `delete from public.pingpong_npc where player_id = ${who}; delete from public.pingpong_home_furn where player_id = ${who} and (furn_id like 'clock%' or furn_id in ('mirrorBall', 'penguinRack', 'fishChair', 'fishBucket', 'catTower', 'silverDish', 'breadOven', 'breadCushion', 'starLamp', 'starScope')); update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 124 ✏️ 꾸미기 저장: 가진 개수 안 · 집 바닥 안 · 정수만 · 40개까지 · 이사하면 비움 (점검봇은 위 122에서 2-A 집, 123에서 스타터팩 + 의자 40)
   {
     const save = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`);
@@ -1143,8 +1173,13 @@ async function sqlCheck() {
       psql(DB, `update public.pingpong_xmas_config set value = to_char((now() at time zone 'Asia/Seoul')::date - 1, 'YYYY-MM-DD') where key = 'xmas_end';`);
       const gs = json(`public.pingpong_xmas_gift_status(${tw})`);
       must(gs.ended === true && gs.on === false && gs.count === 1, '90: 끝난 뒤 선물 상자 상태가 이상해요: ' + JSON.stringify(gs).slice(0, 200));
-      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended' && save('메리 크리스마스').status === 'ended'
-        && json(`public.pingpong_xmas_wish_like(${tw}, '${okW.wish.id}')`).status === 'ended' && json(`public.pingpong_xmas_wishes_list(${tw})`).ended === true, '90: 끝난 뒤에도 소원·공감·선물 상자가 돼요');
+      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended', '90: 끝난 뒤에도 선물 상자가 돼요');
+      // 197 🌟 소원 별자리: 크리스마스가 끝나도 소원·공감은 됨 · 번호 no · 숨긴 소원은 공감 못 함
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${W.player.id}';`);
+      const sw = save('별이 된 소원'), sl = json(`public.pingpong_xmas_wishes_list(${tw})`), me = sl.wishes.find((x) => x.id === sw.wish?.id), lk = () => json(`public.pingpong_xmas_wish_like(${tw}, '${sw.wish.id}')`);
+      must(sw.status === 'ok' && sl.ended === false && me?.no === sw.wish.no && me.no === +psql(DB, 'select count(*) from public.pingpong_xmas_wishes;'), '197: 끝난 뒤 소원 쓰기·번호가 이상해요: ' + JSON.stringify(sw).slice(0, 200));
+      const k1 = lk(), k2 = lk(); must(k1.liked === true && k1.likes === 1 && k2.liked === false && k2.likes === 0, '197: 끝난 뒤 공감이 안 돼요');
+      psql(DB, `update public.pingpong_xmas_wishes set hidden = true where id = '${sw.wish.id}';`); must(lk().status === 'not_found', '197: 숨긴 소원에 공감이 돼요');
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; update public.pingpong_xmas_config set value = null where key = 'xmas_end'; delete from public.pingpong_xmas_checkin where player_id = '${W.player.id}';`);
       psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${W.player.id}';`); // 103: 30초 간격 건너뛰기
       must(save('메리 크리스마스').status === 'ok', '90: 끝나는 날을 지웠는데 소원이 안 돼요');
@@ -1201,19 +1236,19 @@ async function sqlCheck() {
       const a0 = coins(A.player.id), b0 = coins(B.player.id);
       const wa = json(`public.pingpong_xmas_wish_save('${A.token}', '눈 오는 밤', 'ball', false)`);
       const wb = json(`public.pingpong_xmas_wish_save('${B.token}', '눈 오는 밤', 'ball', false)`);
-      must(wa.reward === 'bg_snow' && wa.reward_owned === false && wa.reward_coins === 0 && coins(A.player.id) === a0
-        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 1, '100: 첫 소원 선물이 이상해요: ' + JSON.stringify(wa).slice(0, 200));
-      must(wb.reward === 'bg_snow' && wb.reward_owned === true && wb.reward_coins === 1000 && coins(B.player.id) === b0 + 1000 && wb.player?.coins === b0 + 1000, '100: 이미 가진 소원 선물에 1,000코인이 안 나와요: ' + JSON.stringify(wb).slice(0, 200));
+      must(wa.status === 'ok' && wa.reward == null && coins(A.player.id) === a0
+        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 0, '197: 끝난 첫 소원 선물이 나와요: ' + JSON.stringify(wa).slice(0, 200));
+      must(wb.status === 'ok' && wb.reward == null && coins(B.player.id) === b0, '197: 끝난 첫 소원 선물 코인이 나와요: ' + JSON.stringify(wb).slice(0, 200));
       psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${B.player.id}';`);
       const wb2 = json(`public.pingpong_xmas_wish_save('${B.token}', '두 번째 소원', 'ball', false)`);
-      must(wb2.status === 'ok' && wb2.reward == null && wb2.reward_coins === 0 && coins(B.player.id) === b0 + 1000, '103: 두 번째 소원에 선물·코인이 또 나와요: ' + JSON.stringify(wb2).slice(0, 200));
+      must(wb2.status === 'ok' && wb2.reward == null && wb2.reward_coins === 0 && coins(B.player.id) === b0, '103: 두 번째 소원에 선물·코인이 또 나와요: ' + JSON.stringify(wb2).slice(0, 200));
       // 5번째 상자: 4일치 기록을 미리 넣고 열기
       psql(DB, `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';
         insert into public.pingpong_xmas_checkin(player_id, day_kst, n, coins) select p, (now() at time zone 'Asia/Seoul')::date - (5 - n), n, n * 100
           from unnest(array['${A.player.id}'::uuid, '${B.player.id}'::uuid]) p, generate_series(1, 4) n;`);
       const ga = json(`public.pingpong_xmas_gift_open('${A.token}')`), gb = json(`public.pingpong_xmas_gift_open('${B.token}')`);
       must(ga.n === 5 && ga.special === 'acc_xmas_beard' && ga.already_owned === false && ga.bonus === 0 && ga.player.coins === a0 + 500, '100: 5번째 선물이 이상해요: ' + JSON.stringify(ga).slice(0, 200));
-      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 1000 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
+      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; delete from public.pingpong_xmas_checkin where player_id in ('${A.player.id}', '${B.player.id}');`);
     }
     // 103 🎄 소원 여러 개: 늘 새 소원 · 30초 간격(wait) · 한국 날짜 하루 5개(limit) · 어제 것은 안 셈
@@ -2462,6 +2497,11 @@ async function sqlCheck() {
     k('start', 's1'); back(); const again = k('win', 's1', 1); must(again.got.coins === 0 && again.gold === true, '191: 다시 깨도 코인을 주거나 별이 안 올라요');
     const L = psql(DB, `select id || ' ' || tier || ' ' || pay || ' ' || need from public.pingpong__stealth_orders();`).trim().split('\n').sort().join(), W = Object.entries(R.ORDERS).map(([i, o]) => [i, o.tier, o.pay, needOf(o)].join(' ')).sort().join(); must(L === W, '191: 주문표가 rules.js와 달라요 ' + L);
     for (let i = 0; i < 12; i++) { const o = k('me').orders; must(o.length === 3 && o.every((x, j) => R.ORDERS[x].tier === j + 1), '191: 주문판이 이상해요 ' + o); const key = o[i % 3], O = R.ORDERS[key], run = k('start', key).run, n = needOf(O) ? Math.min(5, needOf(O) + (i % 4)) : 0, star = 1 + (i % 3); back(); const r = k('win', key, n, star), want = R.payOf(O, run.slice(0, n).map((x) => R.FISH[x].big || 0), star); must(r.got.coins === want && !r.orders.includes(key) && r.jobs === i + 1, `191: 자유 배송 코인이 이상해요 ${key} ${r.got.coins} ${want}`); }
+    { // 196 다음 물고기는 낚아야만 바뀜: 다시 시작·작전 바꾸기로는 그대로, 낚은 자리만 새로, 너무 빨리 낚았다는 말은 안 믿음
+      const go = (key, n = 0) => k('start', key, n).run.join(), tail = (r, n) => r.split(',').slice(n).join(), pend = () => psql(DB, `select pend from public.pingpong_stealth where player_id = '${id}';`).trim(), a = go('s1'); for (const x of ['s1', 's4', 's6', 's2', 's9', 's1']) { const r = go(x); must(x === 's2' ? r === '' : x === 's9' ? r === 'st_sunja' : r === a, '196: 다시 시작하면 물고기가 바뀌어요 ' + x); }
+      must(go('s1', 5) === a, '196: 낚을 틈이 없었는데 새로 뽑아요'); let now = a, moved = 0; for (let i = 0; i < 12; i++) { back(); const r = go('s1', 2); must(tail(r, 2) === tail(now, 2), '196: 안 낚은 자리가 바뀌어요'); if (r !== now) moved++; now = r; } must(moved > 0, '196: 낚아도 안 바뀌어요');
+      back(); must(k('win', 's1', 3).status === 'ok' && tail(go('s4'), 3) === tail(now, 3), '196: 가져간 뒤 안 낚은 자리가 바뀌어요'); const b4 = pend(); go('s9'); back(); must(k('win', 's9', 1).status === 'ok' && pend() === b4, '196: 순자를 데려오면 다른 물고기가 바뀌어요');
+    }
     must(k('win', 's1', 0).status !== 'ok' && json(`public.pingpong_set_title(${t}, 'stealth10')`).status === 'ok', '191: 시작 안 하고 끝내거나 칭호를 못 달아요');
     psql(DB, `delete from public.pingpong_players where id = '${id}';`);
   }
@@ -3251,7 +3291,7 @@ async function browserChecks() {
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
       await b.evaluate(() => window.__smash.plaza.kim());
-      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win .kc-acts button')].find((e) => e.textContent === '랠리 연습'); x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
+      await waitFor(b, () => { const x = [...document.querySelectorAll('#kc-win [data-d="rally"]')][0]; x?.click(); return !!x; }, null, JOIN, '김제빵 탁구대 → 고르는 창 [랠리 연습]');
       await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, JOIN, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
       await waitFor(a, (id) => window.__smash.plaza.kimN === 1 && !window.__smash.plaza.view.figs.has(id) && window.__smash.plaza.view.kimN === 1, bId, 15000, "상대 화면: 도전자는 안 보이고 '🔥 1명 도전 중'");
       await b.evaluate(() => document.querySelector('#exit').click());
@@ -3534,14 +3574,14 @@ async function browserChecks() {
           must(got.join() === 'junk,paddle,fish', '낚시 잡기 결과가 이상해요: ' + got.join());
           await p.evaluate(() => window.__fish.openDex());
           const cards = await p.evaluate(() => document.querySelectorAll('#dex .card').length);
-          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
+          // 기대 칸 수 = 기본(👨‍💻 개발자 물고기 포함) + 🎄 크리스마스 한정(연말 스위치가 켜졌을 때만) + 🐋 대어잡이 + 📦 쉿, 낚시 금지(놀이가 켜진 곳에서만) — 물고기가 늘어도 점검을 안 고치게 목록에서 셈
           const want = await p.evaluate(async () => {
-            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js')]);
+            const [{ SPECIES }, { SEASON_XMAS }, { BIG_FISH }, { STEALTH }, { FISH }] = await Promise.all([import('/src/games/fishing/rules.js'), import('/src/xmas/flag.js'), import('/src/games/bigfish/fish.js'), import('/src/games/stealth/flag.js'), import('/src/games/stealth/rules.js')]);
             const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev'; // dex.js와 같은 규칙
-            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0;
-            return { n: base + xmas + BIG_FISH.length, base, xmas, big: BIG_FISH.length };
+            const base = SPECIES.filter((s) => !xmasOnly(s)).length, xmas = SEASON_XMAS ? SPECIES.filter(xmasOnly).length : 0, sneak = STEALTH ? Object.keys(FISH).length : 0;
+            return { n: base + xmas + BIG_FISH.length + sneak, base, xmas, big: BIG_FISH.length, sneak };
           });
-          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big})가 아니에요: ${cards}`);
+          must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big} + 📦 쉿, 낚시 금지 ${want.sneak})가 아니에요: ${cards}`);
           // 로그인(가짜 서버) → 던지면 서버가 정하고, 잡으면 코인·도감·월척 랭킹 (28과 같은 규칙)
           await p.evaluate(async () => { const A = await import('/src/account.js'); await A.signup('낚시점검', '1234'); });
           await p.reload({ timeout: LOAD }); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: LOAD });
@@ -3571,7 +3611,7 @@ async function browserChecks() {
             return { cards, rows, got: A.account.player.coins - c0, want, bag: A.account.fishBag.length, say: document.querySelector('#fshop .say').textContent };
           });
           must(shop.cards === 2 && shop.rows === 17 && shop.got === shop.want && shop.bag === 0, '횟집 창·팔기가 이상해요: ' + JSON.stringify(shop));
-          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 17칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
+          note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 ${cards}칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
         }
         await p.close();
         flush();

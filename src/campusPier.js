@@ -13,11 +13,10 @@ import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
 import { CATCH } from './games/fishing/rules.js';
 import { nowMs } from './breaks.js';
-import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
-import { hidePaddle, makeRod } from './games/fishing/world.js';
-import { dressBoss } from './games/bigfish/boss.js';
+import { makeRod } from './games/fishing/world.js';
+import { SHOP } from './games/keepers/shop.js';
 import { makeHarborBoat } from './harborBoat.js';
 import { addLampGlow } from './campusFx.js';
 
@@ -537,9 +536,8 @@ export function buildPierArea(anim = null) {
     addBox(g, DW, H - DH, T, wall, M.x, top + DH + (H - DH) / 2, z1 - T / 2);
     addBox(g, M.w - 0.4, H - 0.2, 0.05, inside, M.x, top + H / 2, z0 + T + 0.03); // 안쪽 벽
     addBox(g, DW + 0.2, 0.03, M.d - 0.4, inside, M.x, top + 0.18, M.z); // 안쪽 바닥
-    // 안쪽 작은 진열대 (사장님 앞)
-    addBox(g, 1.3, 0.55, 0.4, beam, M.x - 0.2, top + 0.45, z1 - 0.95);
-    addBox(g, 1.36, 0.05, 0.46, std(0xf3efe6), M.x - 0.2, top + 0.75, z1 - 0.95);
+    // 안쪽 진열대 (사장님 앞): 오른쪽으로 붙여 왼쪽에 사장님이 나오는 길을 냄 (자리·높이 = games/keepers/shop.js)
+    { const C = SHOP.counter, cx = M.x + C.x, cz = z1 - C.back, y = top + SHOP.floor; addBox(g, C.w, C.h - 0.05, C.d, beam, cx, y + (C.h - 0.05) / 2, cz); addBox(g, C.w + 0.06, 0.05, C.d + 0.06, std(0xf3efe6), cx, y + C.h - 0.025, cz); }
     // 나무 기둥·보 (앞 네 기둥 + 옆 가운데, 문 높이 띠, 그 위 작은 칸 창살)
     const pz = z1 + 0.02;
     for (const px of [x0 + 0.055, dl - 0.06, dr + 0.06, x1 - 0.055]) addBox(g, 0.14, H, 0.14, beam, px, top + H / 2, pz);
@@ -615,16 +613,12 @@ export function buildPierArea(anim = null) {
       const tz = z1 + 0.42;
       addBox(g, tw, 0.5, 0.56, base, tx, top + 0.25, tz);
       const tank = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.55, 0.52), tankM); tank.position.set(tx, top + 0.78, tz); tank.userData.noBake = true; g.add(tank);
-      addBox(g, tw + 0.04, 0.04, 0.56, base, tx, top + 1.06, tz);
+      if (tx > M.x) addBox(g, tw + 0.04, 0.04, 0.56, base, tx, top + 1.06, tz); // 오른쪽은 뚜껑
+      else for (const s of [-1, 1]) { addBox(g, tw + 0.04, 0.04, 0.05, base, tx, top + 1.06, tz + s * 0.255); addBox(g, 0.05, 0.04, 0.46, base, tx + s * (tw / 2 - 0.005), top + 1.06, tz); } // 왼쪽은 위가 열린 테두리 (사장님이 뜰채로 물고기를 건짐)
       for (let i = 0; i < 2; i++) { const f = new THREE.Mesh(fishGeo, fishM); f.position.set(tx, top + 0.7 + i * 0.16, tz + 0.27); f.userData = { noBake: true, cx: tx, w: tw / 2 - 0.25, ph: i * 2.1 + tx }; g.add(f); swimmers.push(f); }
     }
     anim?.push((t) => { for (const f of swimmers) { const u = t * 0.5 + f.userData.ph; f.position.x = f.userData.cx + Math.sin(u) * f.userData.w; f.scale.x = Math.cos(u) >= 0 ? 1 : -1; } });
-    // 사장님 = 대어잡이 C '동네 횟집 아저씨' (사용자 12/31, stealth-fishing.md). 탁구채 없이 두 손만, 문 안쪽 진열대 뒤에서 손님(남쪽)을 봄
-    const boss = makeCharacter('#e0333c'); dressBoss(boss, 'c'); hidePaddle(boss); boss.setTag?.(null);
-    const lit = new Map(), glowUp = (m) => { if (!m?.emissive) return m; if (!lit.has(m)) { const q = m.clone(); q.emissive.copy(q.color).lerp(new THREE.Color(0xffe2b8), 0.3); q.emissiveMap = q.map; q.emissiveIntensity = 0.42; lit.set(m, q); } return lit.get(m); }; // 가게 안 그늘이라 안쪽 등불을 받은 것처럼 밝힘
-    boss.group.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(glowUp) : glowUp(o.material); });
-    boss.group.position.set(M.x - 0.15, top + 0.18, z1 - 1.4); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.1);
-    g.add(boss.group);
+    // 사장님은 움직여서 여기 없음 → plazaView.js가 세움 (games/keepers/fishman.js)
   }
 
   // ── 🎣 낚싯대 진열대 (서쪽 계단 옆, 절벽 밑): 나무 틀에 세워 둔 낚싯대 네 개 + 간판. 누르면 옷장 [낚시] (items.md 5장)

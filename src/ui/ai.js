@@ -54,7 +54,7 @@ export function startAI() {
       if (game === g) { playUI('coin'); hud.stats(game.stats); }
     },
     send: {
-      toss: (side, t, x, slot) => match.toss(side, t, x, slot),
+      toss: (side, t, x, slot, charge) => match.toss(side, t, x, slot, false, charge),
       swing: (side, t, dir, isSwing, slot, spin, power) => match.swing(side, t, dir, isSwing, slot, null, spin, power),
     },
   }));

@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 109: 🎄📷 소원에 사진 붙이기 (12/13 사용자 확정 '추천대로', docs/dev/xmas.md)
+-- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list·pingpong_xmas_wish_photo_add → 197번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 103 다음에.
 --
 --  · 게임 안 📸 앨범 사진 1장을 소원에 붙임 (선택). 화면이 가로·세로 480px 안으로 줄인 JPEG(data URL)를 보냄 → 따로 표에 (목록은 가볍게, 사진은 누를 때만)

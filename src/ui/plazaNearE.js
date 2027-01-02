@@ -26,6 +26,7 @@ const SPOT = {
   parking: [() => PARKING.gate, 2.4, '09시까지 출근하기'],
   market: [(sp) => sp.door, 1.9, '횟집 들어가기'],
   ...Object.fromEntries(Object.entries({ fishBoard: '낚시', tipTable: '탁구', tipBoat: '대어잡이', tipCommute: '09시', tipCarup: '자동차 강화', tipSnow: '눈싸움' }).map(([k, t]) => [k, [(sp) => sp.door, 1.5, `${t} 길잡이 보기`]])), // 📖
+  starRing: [(sp) => sp.door, 1.6, '소원 별 보기'],
   gearStand: [(sp) => sp.door, 1.3, '낚싯대 보기'],
   bfboat: [() => DOCK_AT, 1.8, '대어잡이 배 타기'],
   furniture: [() => FURN_FRONT, 1.9, '가구점 들어가기'],
@@ -62,6 +63,7 @@ function find(p, cur) {
   let best = null, bs = 9;
   const see = (o, s) => { if (o.id === cur) s -= 0.15; if (s < bs) { bs = s; best = o; } };
   for (const o of list) { const d = o.d(p); if (d < o.r * (o.id === cur ? 1.1 : 1) && (!o.ok || o.ok())) see(o, d / o.r); }
+  for (const a of addons()) for (const o of a.things?.() || []) { const d = o.d(p); if (d < o.r * (o.id === cur ? 1.1 : 1)) see(o, d / o.r); }
   if (best) return best;
   const c = petAt(p, 1.3), s = seatAt(p, 0.9);
   if (c) see({ id: 'cat', txt: '고양이 보기', go: c.go }, c.d / 1.3);

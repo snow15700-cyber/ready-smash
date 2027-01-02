@@ -1046,7 +1046,7 @@ function setStage(next) {
 export const snowFight = {
   enter: (stage) => setStage(stage),
   leave(stage) { if (S === stage) setStage(PLAZA_S); }, // 다른 무대로 이미 바뀌었으면 그대로
-  frame, onMsg, onHits, knock, setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
+  frame, onMsg, onHits, knock, puff: (x, y, z, n) => spawnPuff(x, y, z, n), setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
   get mode() { return mode; }, get charging() { return !!charge; }, throwAt, balls, holds,
 };
 
@@ -1059,6 +1059,7 @@ if (SEASON_WINTER) {
     key: SC_KEY, // 👀 '모으는 중' (번호 × 1000 + 모은 시간) — 시작·취소 때만 보냄
     state: () => (S === PLAZA_S ? myChargeState() : null),
     clean: cleanCharge,
+    noRun: () => mode, // 🏃 눈싸움을 켠 동안은 못 달림 (1/1 사용자)
     walkMul: () => (charge && S === PLAZA_S ? 1 - (1 - FULL.walk) * pOf(performance.now() / 1000) : null), // 🐢 모을수록 느리게 걷기 (광장이 0.2 단위로 끊어 보냄)
     frame: () => { if (S === PLAZA_S) frame(); },
     hidden: () => { if (S === PLAZA_S) hidden(); },

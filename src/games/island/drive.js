@@ -28,7 +28,7 @@ import { HALF, NOSE } from './traffic.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const OFF = { gas: false, brk: false, side: 0, off: false };
 
-/* o = { traffic(cars.js), keys(누른 키 'f'·'b'·'l'·'r'), look(), carId, lk, people() → [{ id, x, z }], onUI(u), onOut([x, z], yaw)(내림), others()·otherCars()(남의 차: 앞차 간격용·부딪힘용), onHit(id, h)(사람을 침), tell(m)(빵빵·점프 알리기), fp()(1인칭 정도 0~1), hideMe()(내 몸을 숨기나), canCross()·onCross()(🌉 다리로 몰고 감) } */
+/* o = { traffic(cars.js), keys(누른 키 'f'·'b'·'l'·'r'), look(), carId, lk, people() → [{ id, x, z }], onUI(u), onOut([x, z], yaw)(내림), others()·otherCars()(남의 차: 앞차 간격용·부딪힘용), onHit(id, h, 직접 몰았나)(사람을 침), tell(m)(빵빵·점프 알리기), fp()(1인칭 정도 0~1), hideMe()(내 몸을 숨기나), canCross()·onCross()(🌉 다리로 몰고 감) } */
 export function createIsleDrive(o) {
   const me = myBody(), view = plazaApi.view, S = createSeat(me), P = createPose(floor), fx = createCarFx(view.root);
   me.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
@@ -106,7 +106,7 @@ export function createIsleDrive(o) {
   // 💥 보기용 차와 '콩' · 사람은 넘어졌다 일어남 (내 화면에서만)
   const bump = createBumper({
     cars: () => [...(mode === 'drive' ? o.otherCars() : []), ...o.traffic.solid()].map((c) => (c.q ? c : { id: c.g.id, q: { x: c.x, z: c.z, yaw: c.yaw, v: c.v, half: HALF, front: NOSE, back: NOSE }, push: (dx, dz, v) => o.traffic.push(c, dx, dz, v) })),
-    people: o.people, onHit: (id, h) => { if (snowFight.knock?.(id, -Math.sin(h.yaw), -Math.cos(h.yaw), h.p, 2.1, 1)) { P.bump(); playCarBump(0.5); o.onHit(id, h); } },
+    people: o.people, onHit: (id, h) => { if (snowFight.knock?.(id, -Math.sin(h.yaw), -Math.cos(h.yaw), h.p, 2.1, 1)) { P.bump(); playCarBump(0.5); o.onHit(id, h, mode === 'drive'); } },
   });
   function knock(dt, n) {
     if (fixed()) return; const c = center(), q = { x: c[0], z: c[1], yaw: D.yaw, v: D.v, half, front: car.front * K, back: car.back * K }, h = bump.cars(q, dt);

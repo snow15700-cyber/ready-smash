@@ -14,6 +14,8 @@ import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
+import { chargeOf, cleanCharge } from './serveCharge.js';
+import { SERVE_SHOW, ServeShow } from './serveShow.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
 import { match } from './ui/state.js';
 import { FORE_OFF, glide, rallyPose, restPose, startHit } from './motion/rally.js';
@@ -142,6 +144,11 @@ export class Game {
     this.onRally = onRally; // 혼자 하기: 랠리가 끝날 때 내가 친 횟수 (코인)
     this.lastNow = performance.now() / 1000;
     this.tossX = 0;
+    this.charging = null; // 🏓 충전 서브 (serve.md): 내가 모으는 중 { t, id }
+    this.otherCharge = null; // 남이 모으는 중 (시작 시각)
+    this.heartAt = 0;
+    this.serveShow = new ServeShow(); // 줌·소리 연출
+    this.serveC = 0; // 이번 서브에 모은 만큼 (연출용)
     this.pendingHit = null; // 클릭 후 방향 판단을 기다리는 타격
     this.holdPos = null;
     this.smash = null; // 💥 스매시 멈춤 연출 중 { t, t0, side, slot, from, segs, launched }
@@ -186,7 +193,7 @@ export class Game {
       const isTouch = e.pointerType === 'touch' || IS_MOBILE;
       if (isTouch) {
         if (this.phase === 'serve') {
-          this.click(t, e.clientX, e.clientY);
+          this.click(t, e.clientX, e.clientY, e.pointerId);
           return;
         }
         if (this.expect && this.isMe(this.expect.side, this.expect.slot) && !this.expect.whiffed && (this.phase === 'toss' || this.phase === 'rally')) {
@@ -198,9 +205,10 @@ export class Game {
         this.click(t, e.clientX, e.clientY);
         return;
       }
-      this.click(t, e.clientX, e.clientY);
+      this.click(t, e.clientX, e.clientY, e.pointerId);
     };
     this.onUp = (e) => {
+      if (this.charging && e.pointerId === this.charging.id) { this.chargeEnd(e.timeStamp / 1000 + this.offset, e.type === 'pointercancel'); return; }
       if (!this.touchStroke || e.pointerId !== this.touchStroke.id) return;
       const st = this.touchStroke;
       this.touchStroke = null;
@@ -217,7 +225,7 @@ export class Game {
         this.startSwing(char, t);
         return;
       }
-      const grade = judge(t - ex.t, up, this.tier());
+      const grade = judge(t - ex.t, up, this.tier(), ex.charge);
       if (grade === 'early') {
         this.startSwing(char, t);
         return;
@@ -240,6 +248,8 @@ export class Game {
     window.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.onUp);
+    this.onBlur = () => this.chargeEnd(0, true); // 다른 창으로 감: 서브 안 하고 처음부터
+    window.addEventListener('blur', this.onBlur);
     if (!spectator) matchCatStart(world, mySide);
   }
 
@@ -253,6 +263,12 @@ export class Game {
     window.removeEventListener('pointerdown', this.onDown);
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.charging = null;
+    this.w.chargeRing.set(null);
+    this.w.tossLook = false;
+    this.w.serveCam = null;
+    this.serveShow.hush();
     for (const side of [0, 1]) for (const slot of [0, 1]) { this.w.team[side][slot].setTag(null); restPose(this.w.team[side][slot]); }
     this.endSmash();
     this.smashFly = null;
@@ -289,16 +305,38 @@ export class Game {
     return (this.lastRead = readFive(pts, t, innerHeight));
   }
 
-  click(t, x, y) {
+  // 충전을 끝냄: 놓으면 그만큼 높이 토스, cancel이면 없던 일로
+  chargeEnd(t, cancel = false) {
+    const c = this.charging;
+    this.charging = null;
+    if (c && cancel) this.send.charge?.(this.mySide, c.t, false, this.mySlot);
+    if (!c || cancel || this.paused || this.phase !== 'serve') return;
+    this.tossNow(t, chargeOf(t - c.t));
+  }
+
+  // 한 점이면 경기가 끝나는 점수 (혼자 하기는 점수가 없음)
+  matchPoint() { const [a, b] = this.score; return this.mode !== 'ai' && Math.max(a, b) >= WIN_SCORE - 1 && a !== b; }
+
+  // 많이 모은 직선 서브 = 팡!처럼 빠른 공 꼬리 (보기만)
+  fastServe(s, grade) { return !!s.sv && !s.serveAx && this.serveC >= SERVE_SHOW.trail && (grade === 'perfect' || grade === 'good'); }
+
+  tossNow(t, charge) {
+    const me = this.mySide;
+    A.playToss(this.tossPos(me));
+    this.serveShow.toss(charge);
+    this.hud.hint('');
+    if (!this.authority) this.onEvent({ type: 'toss', side: me, slot: this.mySlot, t, x: this.tossX, local: true, charge });
+    this.send.toss(me, t, this.tossX, this.mySlot, charge);
+  }
+
+  click(t, x, y, id = 0) {
     A.initAudio();
     const me = this.mySide;
     if (this.pendingHit) return;
     const who = this.order[this.turn];
     if (this.phase === 'serve' && this.isMe(who.side, who.slot)) {
-      A.playToss(this.tossPos(me));
-      this.hud.hint('');
-      if (!this.authority) this.onEvent({ type: 'toss', side: me, slot: this.mySlot, t, x: this.tossX, local: true });
-      this.send.toss(me, t, this.tossX, this.mySlot);
+      this.charging = { t, id };
+      this.send.charge?.(me, t, true, this.mySlot);
       return;
     }
     const ex = this.expect;
@@ -307,7 +345,7 @@ export class Game {
       this.startSwing(char, t);
       return;
     }
-    const grade = judge(t - ex.t, true, this.tier());
+    const grade = judge(t - ex.t, true, this.tier(), ex.charge);
     // 찬스볼을 퍼펙트 타이밍에 누름 = 거의 스매시: 평소 스윙 대신 뒤로 뺀 채 기다림 (스매시면 슬로모션 스윙, 아니면 decideHit에서 평소대로)
     const cand = this.phase === 'rally' && this.net.incoming === 'chance' && grade === 'perfect';
     if (!cand) this.startSwing(char, t);
@@ -336,6 +374,7 @@ export class Game {
       A.playHit(preHard ? 'hard' : grade, bp, undefined, char.sound, preCurve);
       this.w.hitFx(char, bp, grade);
       this.w.kick(preHard ? 1.15 : grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+      if (this.phase === 'toss' && pre.up) this.serveShow.hit(this.w, ex.charge, grade);
     }
     this.localHitT = t;
     this.holdPos = ballPos(this.segs, t);
@@ -357,7 +396,7 @@ export class Game {
     const me = this.mySide;
     const ex = this.expect;
     if (!ex) return;
-    const grade = judge(t - ex.t, up, this.tier());
+    const grade = judge(t - ex.t, up, this.tier(), ex.charge);
     const char = this.charOf(me, this.mySlot);
     if (!up) { char.swingBlock = true; if (char.hit) char.hit.k = 'block'; }
     const sp = up ? cleanSpin(spin) : 0;
@@ -375,6 +414,7 @@ export class Game {
         A.playHit(hard ? 'hard' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
         this.w.hitFx(char, bp, grade);
         this.w.kick(grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+        if (this.phase === 'toss') this.serveShow.hit(this.w, ex.charge, grade);
       }
     } else if (deferHit && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
       const p = ballPos(this.segs, t);
@@ -406,10 +446,10 @@ export class Game {
   predictHit(t, grade, dir, dt = 0, spin = 0, power = 0.5) {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
-      segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
+      segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD, charge: this.expect?.charge ?? null,
       incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), score: this.score, spin, power, // 🎬 컷신 조건(점수)도 방장과 같게
     });
-    if (shot.hard && shot.segs[0]) shot.segs[0].fast = true;
+    if ((shot.hard || this.fastServe(shot, grade)) && shot.segs[0]) shot.segs[0].fast = true;
     if (shot.kind !== 'smash') this.launchHit(this.charOf(this.mySide, this.mySlot), t, shot.t0, shot.from, shot.v, hitKind({ ...shot, grade, serve: this.phase === 'toss' }), spinSide(shot, this.mySide));
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn, prevKind: this.ballKind };
     this.ballKind = shot.kind; // 🟥 테두리용: 지금 날아가는 공의 종류
@@ -452,7 +492,7 @@ export class Game {
     const target = Math.max(0, Math.min(1, (r - FOCUS.from) / (FOCUS.to - FOCUS.from)));
     const rate = target > this.focus ? FOCUS.up : FOCUS.down;
     this.focus += Math.sign(target - this.focus) * Math.min(Math.abs(target - this.focus), rate * dt);
-    this.w.setFocus(Math.max(this.focus, this.smashDark || 0), this.focus);
+    this.w.setFocus(Math.max(this.focus, this.smashDark || 0, this.serveShow.dark * SERVE_SHOW.dark), this.focus);
     A.setEcho(this.focus);
   }
 
@@ -644,15 +684,21 @@ export class Game {
         {
           const who = this.order[this.turn];
           const mine = this.isMe(who.side, who.slot);
-          if (!this.spectator) this.hud.hint(mine ? '클릭해서 서브 토스!' : who.side === me ? '팀원 서브를 기다리는 중…' : '상대 서브를 기다리는 중…');
+          if (!this.spectator) this.hud.hint(mine ? '꾹 눌러 모았다가 놓으면 공이 떠요 · 오래 누를수록 높고 빠른 서브' : who.side === me ? '팀원 서브를 기다리는 중…' : '상대 서브를 기다리는 중…');
           if (mine) this.announceTurn(true);
         }
+        break;
+      case 'charge': // 🏓 누가 서브를 모으기 시작·그만둠 (내 것은 이미 보여 주는 중)
+        if (this.phase === 'serve' && !this.isMe(ev.side, ev.slot ?? 0)) this.otherCharge = ev.on ? ev.t : null;
         break;
       case 'toss': {
         this.chatGap = false;
         const slot = ev.slot ?? 0;
         if (this.isMe(ev.side, slot) && !ev.local && this.phase === 'toss') break; // 이미 예측해서 보여주는 중
-        const { segs, ideal } = tossSegs(ev.side, ev.t, ev.x);
+        this.serveC = cleanCharge(ev.charge) || 0;
+        this.otherCharge = null;
+        if (!this.isMe(ev.side, slot)) this.serveShow.toss(this.serveC, true);
+        const { segs, ideal } = tossSegs(ev.side, ev.t, ev.x, cleanCharge(ev.charge));
         this.phase = 'toss';
         this.segs = segs;
         this.played = new Set([0]);
@@ -678,7 +724,7 @@ export class Game {
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.hard ? { fast: true } : null), ...(ev.hard ? { hard: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), ...(ev.ax ? { ax: ev.ax } : null), ...(ev.serveAx ? { serveAx: ev.serveAx } : null), ...(ev.hard || this.fastServe(ev, ev.grade) ? { fast: true } : null), ...(ev.hard ? { hard: true } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
@@ -825,6 +871,12 @@ export class Game {
     const me = this.mySide;
 
     this.decideHit(now);
+    if (this.charging && (this.phase !== 'serve' || this.paused)) this.charging = null;
+    if (this.phase !== 'serve') this.otherCharge = null;
+    const since = this.charging ? this.charging.t : this.otherCharge;
+    w.serveCam = this.serveShow.frame(now, since, !this.charging);
+    // 매치포인트 서브: 모으기 시작해서 칠 때까지 심장 소리
+    if ((since != null || (this.phase === 'toss' && this.serveC > 0)) && now >= this.heartAt && this.matchPoint()) { this.heartAt = now + 0.6; A.playUI('heart'); }
     this.waitFrame(now);
     this.serveCdFrame();
     this.turnBorderFrame();
@@ -852,8 +904,12 @@ export class Game {
       this.scheduleSounds(tv);
     } else if (this.phase === 'serve') {
       const p = this.tossPos(this.server);
-      w.setBall([p[0], p[1] + Math.sin(now * 3) * 0.01, p[2]]);
+      const q = this.serveShow.tremble; // 🏓 가득 모음: 공이 살짝 떨림
+      w.setBall([p[0] + Math.sin(now * 97) * q, p[1] + (since != null ? 0 : Math.sin(now * 3) * 0.01) + Math.sin(now * 83 + 1) * q, p[2]]);
     } else w.setBall([0, -1, 0], false);
+    // 🏓 충전 서브: 공 둘레에 차오르는 원 + 높이 뜬 공이 화면 밖으로 나가지 않게 올려다보기
+    w.chargeRing.set(since != null ? chargeOf(now - since) : null, since != null && w.ball.position.toArray(), w.camera);
+    w.tossLook = this.phase === 'toss' && this.expect?.charge != null && this.isMe(this.expect.side, this.expect.slot);
 
     // 캐릭터 자동 이동 + 팔
     // 2v2: 각 쪽에서 다음에 칠 사람만 앞에 나와 공을 따라가고, 팀원은 자기 자리(좌우)에서 한 걸음 뒤로 물러난다
@@ -1016,7 +1072,7 @@ export class Game {
       w.ring.quaternion.copy(cam.quaternion); // 화면을 정면으로 보게 (가장자리에서도 동그랗게)
       const k = 1 + Math.max(0, remain) * (0.95 / ringSpan) * 3.4;
       w.ringMove.scale.setScalar(k);
-      const rw = winFor(-remain, this.tier());
+      const rw = winFor(-remain, this.tier(), ex.charge);
       const col = Math.abs(remain) <= rw.perfect ? '#5dff8a' : Math.abs(remain) <= rw.good ? '#ffe24d' : '#ffb347';
       w.ringMove.material.color.set(col);
     } else w.ring.visible = false;
@@ -1039,6 +1095,7 @@ export class Game {
         const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 4.2) : 0;
         A.playHit(s.hard ? 'hard' : s.grade, s.p, when, s.sound, sCurve);
         if (s.by) this.w.hitFx(s.by, s.p, s.grade);
+        if (s.serve) this.serveShow.otherHit(this.serveC, when, s.grade);
       }
       else if (s.ev === 'table' || s.ev === 'floor') {
         const skin = this.w.ballSound; // 방장(또는 내)이 장착한 탁구공의 바운드음

@@ -10,7 +10,9 @@ import { slopeAt } from '../village/sledRide.js';
 import { npcDid, waiting, wants } from './did.js';
 import { npcDoneToast } from './done.js';
 import { createNpc } from './people.js';
+import { isNeighbor, nextSay } from './neighbor.js';
 import { createStars } from './stars.js';
+import { createStroll } from './stroll.js';
 import * as T from './talk.js';
 
 const { hypot, atan2, exp, min, max, sin, cos, PI } = Math;
@@ -22,14 +24,17 @@ export const VSPOT = {
 };
 const wrap = (a) => atan2(sin(a), cos(a));
 
-// o = { scene, st(내 자리), rules(걷기), party(), crew() → 🚂 내 기차가 몇 명인가, free() → 말을 걸 수 있는 때인가, onTalk(on), camera }
+// o = { scene, st(내 자리), rules(걷기), party(), crew() → 🚂 내 기차가 몇 명인가, free() → 말을 걸 수 있는 때인가, onTalk(on), camera, homes() → 이사 온 단골의 문 앞 [{ id, at }] }
 export function createVillageNpc(o) {
   const people = {}, stars = createStars(o.scene, 'village', walkY, (k, a, b) => (k === 'sled' ? slopeAt(a, b) : SHOPS[k]?.front)), P = VSPOT;
   const shadeG = new THREE.CircleGeometry(0.34, 16).rotateX(-PI / 2), shadeM = new THREE.MeshBasicMaterial({ color: 0x24406e, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   let shot = null, k = 0, near = '', bird = null; // shot = 말할 때 카메라 { pos, q } · bird = 가짜 펭귄 자리 { x, z, yaw, v }
-  const here = () => { const t = T.talkNow(); return t && P[t.id] && T.talkNow() === mineTalk ? t : null; }; let mineTalk = null;
-  const pos = (id) => (id === 'penguin' ? bird && [bird.x, bird.z] : P[id].at);
-  const H = { root: o.scene, camera: () => o.camera, at: (id) => { const [x, z] = pos(id); return [x, walkY(x, z) + people[id].n.h + 0.16, z]; }, onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
+  const here = () => { const t = T.talkNow(); return t && t === mineTalk ? t : null; }; let mineTalk = null;
+  const shadeOf = () => { const m = new THREE.Mesh(shadeG, shadeM); m.renderOrder = 2; return m; };
+  const walk = createStroll({ scene: o.scene, rules: o.rules, st: o.st, homes: o.homes || (() => []), shade: shadeOf, face: () => shot?.a, skip: (id) => !!people[id]?.n.root.visible }); // 🚶 이사 온 단골의 산책
+  const who = (id) => (walk.on(id) && walk.people[id]) || people[id];
+  const pos = (id) => (walk.on(id) ? walk.pos(id) : id === 'penguin' ? bird && [bird.x, bird.z] : P[id].at);
+  const H = { root: o.scene, camera: () => o.camera, at: (id) => { const [x, z] = pos(id); return [x, walkY(x, z) + who(id).n.h + 0.16, z]; }, onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
 
   // 🐧 어른 펭귄 무리 옆을 같이 다님: 무리 가운데에서 1.7m 고리로 끌리고, 펭귄·나와는 안 겹치게 밀림
   function follow(dt) {
@@ -43,7 +48,7 @@ export function createVillageNpc(o) {
   }
   // 📷 온몸이 다 보이는 쪽을 고름: 나를 비켜서(55도 넘게), 사이에 건물이 없고, see 쪽에 가까운 곳
   function aim(id) {
-    const [x, z] = pos(id), y = walkY(x, z), h = people[id].n.h, mine = atan2(o.st.x - x, o.st.z - z), want = P[id].see ?? mine + 1.2, D = 3.3; let best = want, bs = 1e9;
+    const [x, z] = pos(id), y = walkY(x, z), h = who(id).n.h, mine = atan2(o.st.x - x, o.st.z - z), want = (walk.on(id) ? null : P[id].see) ?? mine + 1.2, D = 3.3; let best = want, bs = 1e9;
     for (let i = 0; i < 24; i++) { const a = (i / 24) * PI * 2; let s = Math.abs(wrap(a - want)); const c = Math.abs(wrap(a - mine)); if (c < 0.95) s += 6 - c * 3; for (let q = 0.4; q <= D + 0.3; q += 0.3) { const px = x + sin(a) * q, pz = z + cos(a) * q; if (o.rules.boxAt(px, pz, 0.12)) s += 4; if (walkY(px, pz) > y + 0.7) s += 4; } if (s < bs) { bs = s; best = a; } }
     const e = new THREE.Vector3(x + sin(best) * D, max(y + 1.35, walkY(x + sin(best) * D, z + cos(best) * D) + 0.6), z + cos(best) * D), m = new THREE.Matrix4().lookAt(e, new THREE.Vector3(x, y + h * 0.52, z), new THREE.Vector3(0, 1, 0));
     shot = { pos: e, q: new THREE.Quaternion().setFromRotationMatrix(m), a: best };
@@ -66,9 +71,9 @@ export function createVillageNpc(o) {
   let goals = []; // 🏒 최근 1분 안에 내가 넣은 때
 
   return {
-    get talking() { return !!here(); }, get noWalk() { return !!here() || !!T.bookNow(); }, people, stars, get bird() { return bird; }, get near() { return near; },
+    get talking() { return !!here(); }, get noWalk() { return !!here() || !!T.bookNow(); }, people, stars, get bird() { return bird; }, walk, walkers: () => walk.walkers(), get near() { return near; },
     pin(id) { const q = pos(id); return q && [q[0], walkY(...q) + 0.95, q[1]]; },
-    talk(id) { if (!people[id]) return; o.st.path = []; T.open(id, H); mineTalk = T.talkNow(); if (mineTalk) aim(id); },
+    talk(id) { if (!who(id)) return; o.st.path = []; T.open(id, walk.on(id) ? { ...H, say: () => nextSay(id, 'walk') } : H); mineTalk = T.talkNow(); if (mineTalk) aim(id); },
     goal() { npcDid('goal'); if (!wants('rush')) { goals = []; return; } const t = performance.now(); goals = [...goals.filter((q) => t - q < 60000), t]; npcDid('rush', min(4, goals.length)); },
     push(q) { npcDid('push', q > 75 ? 1 : 0); }, ride() { npcDid('sled'); }, made() { npcDid('snowman'); }, // 🛷 '완벽한 출발!'과 같은 기준 · ⛄
     // 🐧 얼음 클럽 펭귄이 비켜 줄 것 (가짜 펭귄 자리 + 말하는 동안 카메라 앞)
@@ -77,14 +82,17 @@ export function createVillageNpc(o) {
       T.ask(); const off = T.off(), ids = T.opened(), now = here(); near = '';
       for (const id of Object.keys(P)) {
         if (off || !ids.includes(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; }
+        if (walk.on(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; } // 🚶 산책 중이면 stroll.js가 그림
         const talking = now?.id === id; if (id === 'penguin' && hypot(o.st.x, o.st.z) < 60 && !talking) follow(dt);
         const q = pos(id); if (!q) continue; const d = hypot(o.st.x - q[0], o.st.z - q[1]); let u = people[id];
-        if (!u) { if (d > 34) continue; const n = createNpc(id), shade = new THREE.Mesh(shadeG, shadeM); shade.renderOrder = 2; o.scene.add(n.root, shade); u = people[id] = { n, shade, yaw: P[id].yaw || 0 }; }
+        if (isNeighbor(id) && !talking && !(u?.n.root.visible && d < 14)) { if (u) u.n.root.visible = u.shade.visible = false; continue; } // 🏠 마을 집으로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
+        if (!u) { if (d > 34) continue; const n = createNpc(id), shade = shadeOf(); o.scene.add(n.root, shade); u = people[id] = { n, shade, yaw: P[id].yaw || 0 }; }
         const v = d < 45; u.n.root.visible = u.shade.visible = v; if (!v) continue;
         const base = id === 'penguin' ? bird.yaw : P[id].yaw, y = walkY(...q); u.yaw += wrap((talking && shot ? shot.a : base) - u.yaw) * (1 - exp(-dt * (talking ? 8 : 5)));
         u.n.root.position.set(q[0], y + 0.02, q[1]); u.n.root.rotation.y = u.yaw; u.shade.position.set(q[0], y + 0.035, q[1]); u.n.tick(t, dt, talking && !['doing', 'end'].includes(now.stage));
         if (!T.busy() && o.free() && d < P[id].r) near = id;
       }
+      const w = walk.tick(t, dt, now?.id); if (w && !near && !T.busy() && o.free()) near = w;
       dance(); crew(); stars.tick(t, dt, [o.st.x, o.st.z], !off && o.free() && !T.busy());
       if (now) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
     },
@@ -93,6 +101,6 @@ export function createVillageNpc(o) {
       k = max(0, min(1, k + (here() ? dt / 0.55 : -dt / 0.4))); if (!k || !shot) return; const e = k * k * (3 - 2 * k);
       camera.position.lerp(shot.pos, e); camera.quaternion.slerp(shot.q, e);
     },
-    leave() { if (here()) { T.closeBook(true); T.close(); } k = 0; shot = null; near = ''; stars.clear(); full = ''; for (const u of Object.values(people)) u.n.root.visible = u.shade.visible = false; },
+    leave() { if (here()) { T.closeBook(true); T.close(); } walk.leave(); k = 0; shot = null; near = ''; stars.clear(); full = ''; for (const u of Object.values(people)) u.n.root.visible = u.shade.visible = false; },
   };
 }
