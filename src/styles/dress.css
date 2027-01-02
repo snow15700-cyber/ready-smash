@@ -56,7 +56,7 @@
 .sw.veil { fill: #8b90a0; }
 .sw.silh.silh.silh.silh { filter: brightness(0) drop-shadow(0 0 1px #b8a9b4) drop-shadow(0 0 1px #b8a9b4) !important; opacity: 1; }
 #spot-grade:empty { display: none; } /* 🌑 아직 모르는 아이템 = 까만 윤곽 */
-.card.locked .sw { filter: grayscale(.9) opacity(.45); }
+.card.locked .sw { opacity: .62; } /* 안 가진 것: 색은 살리고 조금만 흐리게 (1/2 사용자) */
 .card.locked .nm { color: #a89a86; }
 .card .corner { position: absolute; top: 5px; right: 6px; font-size: 12px; }
 .card .corner.on { top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--orange); color: #fff; }
