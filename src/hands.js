@@ -48,6 +48,7 @@ export function outfitColor(char, skip = []) {
 
 // ── 진짜 캐릭터의 손 (makeCharacter가 부름). 사용자 확정(12/1): 1번 = 작게(4.5cm) · 흰색(몸과 같은 색) · 팔 있는 옷은 숨기기
 export const HAND_R = HAND_SIZE.S;
+const MATCH_Z = -0.4; // 경기 자세에서 탁구채의 앞뒤 자리 (scene.js custom)
 export const OFF_MATCH = new THREE.Vector3(-0.3, 0.86, -0.18); // 경기 자세의 반대 손 (몸 앞 조금 왼쪽)
 // 돌려줌: { paddle, off, rest, holding, paddleHeld, syncPaddle(), gripPaddleIn(group, x, y, z), releasePaddle(), setShown(v), setOwnArms(v), holdIn(group, x, y, z), release(), sway(t, walk, phase) }
 export function makeHands(char) {
@@ -59,7 +60,7 @@ export function makeHands(char) {
   const upd = () => { paddle.visible = off.visible = shown && !own; };
   const api = {
     paddle, off, rest: OFF_REST.clone(), holding: null, busy: false, // busy = 다른 곳(쓰다듬기 등)이 반대 손을 움직이는 중
-    syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, char.paddleModel?.userData.gripY ?? 0.035, char.paddleModel?.userData.gripZ ?? char.handle.position.z); }, // gripY = 자루가 긴 신화 탁구채 (mythPaddles.js)
+    syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, char.paddleModel?.userData.gripY ?? 0.035, (char.paddleModel?.userData.gripZ ?? MATCH_Z) + char.handle.position.z - MATCH_Z); }, // gripZ는 경기 자리 기준 (광장처럼 몸에 붙여 들면 그만큼 따라감) · gripY = 자루가 긴 신화 탁구채 (mythPaddles.js)
     // 탁구채 손을 다른 물건에 붙이기 (낚싯대 릴 손잡이 등) — 탁구채는 부르는 쪽이 숨김
     paddleHeld: null,
     gripPaddleIn(group, x, y, z) { group.add(paddle); paddle.position.set(x, y, z); api.paddleHeld = group; },

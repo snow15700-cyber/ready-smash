@@ -153,3 +153,18 @@ export function keytarVictory(c, t) {
   steps(c, 'ktV4', [[4]], t, () => { U.flare(1.8); U.hit('blast'); });
   return { armPos: a.pos, armRot: a.rot, left: mix3(mix3(R, handOn(U, a, x, lift), ss(t / 0.12)), [-0.36, 1.12, -0.2], up), burst: [2.8, 4] };
 }
+// 😀 광장 감정표현(mythicEmotes/neon.js playPlaza, 4초): 박자에 맞춰 연주 → PLAZA_DROP에 '쟈앙' → 솔로 → 키타를 번쩍(2.73초) → 다시 연주. 곡은 점수·컷신·승리 포즈에만 나오므로(사용자) 여기는 건반 음만. snd = 내 소리일 때만
+const B = 1 / 2.2; // 그 감정표현의 한 박
+export const PLAZA_DROP = B * 3, PLAZA_UP = B * 6;
+const PZ_A = [[0.3, 0.2, 52], [B, 0.45, 59], [B * 1.5, 0.3, 55], [B * 2, 0.6, 64], [B * 2.5, 0.8, 67]], PZ_B = [[PLAZA_DROP, 0.5, 0], ...[64, 67, 71, 74, 71].map((n, i) => [B * (3.5 + i * 0.5), 0.35 + 0.1 * i, n])], PZ_C = [[B * 7.2, 0.7, 67], [B * 7.7, 0.4, 59]];
+export function keytarPlaza(c, t, snd) {
+  const U = c.paddleModel.userData, rest = c.hands.rest, R = [rest.x, rest.y, rest.z], bob = Math.abs(Math.sin(t * Math.PI / B)) * 0.018, D = PLAZA_DROP, H = PLAZA_UP;
+  const play = { ...JAM, H: [JAM.H[0], JAM.H[1] - bob, JAM.H[2]] }, lean = { ...play, phi: 1.12, H: [0.33, 0.77 - bob, -0.32] };
+  const k = keys([[0, play], [D - 0.12, play], [D, { ...PLAY }, slam], [D + 0.25, lean, quick], [H - 0.28, lean], [H - 0.12, PLAY], [H, HIGH, quick], [H + 0.42, HIGH], [H + 0.65, play]], t);
+  U.setEdge(k.ed); const a = armOf(k, GRIP), list = t < D - 0.05 ? PZ_A : t < H + 0.3 ? PZ_B : PZ_C, [x, lift] = tap(list, t), up = quick(cl((t - H + 0.2) / 0.2)) * (1 - ss((t - H - 0.38) / 0.25));
+  const hit = (n) => { U.press(n[2] - 52); U.flare(0.3); if (snd) playKeytar('note', n[2], 0.6); };
+  steps(c, 'ktP1', PZ_A, t, hit); steps(c, 'ktP3', PZ_C, t, hit);
+  steps(c, 'ktP2', PZ_B, t, (n) => { if (n[2]) hit(n); else { for (const i of [0, 7, 12, 15, 19]) U.press(i); U.flare(1.6); U.hit('blast'); if (snd) playKeytar('chord', 64, 0.9); } });
+  steps(c, 'ktP4', [[H]], t, () => { U.flare(1.8); U.hit('blast'); if (snd) playKeytar('chord', 71, 0.7); });
+  return { armPos: a.pos, armRot: a.rot, left: mix3(mix3(R, handOn(U, a, x, lift), ss(t / 0.25)), [-0.36, 1.12, -0.2], up) };
+}

@@ -6,7 +6,8 @@ import {
   spring, evalKeys, fovKick,
 } from './stage.js';
 import { canvasTex } from '../util.js';
-import { katanaVictory } from '../mythPaddles.js';
+import { katanaPlaza, katanaVictory, PLAZA_CUT } from '../mythPaddles.js';
+import { plazaPair } from './plazaPair.js';
 
 const LEAF_COUNT = 56;
 const PLAZA_LEAVES = 32;
@@ -660,7 +661,7 @@ export const samurai = {
     const leafTex = makeLeafTex();
     const slashTex = makeSlashArcTex();
     const ringTex = makeRingTex();
-    const plazaClick = 1.85;
+    const plazaClick = 1.85, hold = plazaPair(ctx, 'samurai'); // ⚔️ 적뢰도를 들었으면 진짜 칼로
 
     const ringMat = new THREE.MeshBasicMaterial({
       map: ringTex,
@@ -725,8 +726,8 @@ export const samurai = {
         ringMat.opacity = env * (0.85 - burst * 0.3);
 
         const arcFade = (1 - easeOut(lin(t, plazaClick, plazaClick + 0.35))) * env;
-        arc1.visible = arcFade > 0.01;
-        arc2.visible = arcFade > 0.01;
+        arc1.visible = arcFade > 0.01 && (!hold || t > PLAZA_CUT); // 칼을 들었으면 벤 뒤에 검기가 남음
+        arc2.visible = arc1.visible;
         arcMat.opacity = arcFade * 0.9;
         arc1.rotation.y = t * 1.2;
         arc2.rotation.y = Math.PI + t * 1.2;
@@ -747,6 +748,7 @@ export const samurai = {
           headRot: [lerp(0.08, -0.05, sh) * env, lerp(0.16, -0.08, sh) * env, 0],
           armRot: [lerp(-0.2, 0.72, sh) * env, lerp(-0.35, 0.8, sh) * env, lerp(-0.45, 0.38, sh) * env],
         });
+        hold?.at(t, katanaPlaza(ctx.char.paddleModel, t, plazaClick), 0.22);
 
         const pArr = leafGeo.attributes.position.array;
         const speed = t > plazaClick ? 2.6 : 1.3;
@@ -765,6 +767,7 @@ export const samurai = {
             ctx.audio.burst({ f0: 520, f1: 1200, q: 2.4, type: 'bandpass', dur: 0.85, gain: 0.14, wet: 0.62 });
           });
         }
+        if (hold && t >= PLAZA_CUT - 0.02) ctx.audio.once('ps_cut', () => ctx.audio.burst({ f0: 1500, f1: 5600, q: 1.6, type: 'bandpass', dur: 0.2, gain: 0.3, wet: 0.4 }));
         if (t >= 0.9) {
           ctx.audio.once('ps_slide', () => {
             ctx.audio.burst({ f0: 2200, f1: 5200, q: 5.5, type: 'bandpass', dur: 0.65, gain: 0.12, wet: 0.52 });
@@ -778,7 +781,7 @@ export const samurai = {
           });
         }
       },
-      clear() {},
+      clear() { hold?.off(); },
     };
   },
 };

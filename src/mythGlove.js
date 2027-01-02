@@ -89,6 +89,7 @@ export function makeGauntlet() {
     }
     trail.visible = show > 0.02; if (trail.visible) tg.attributes.position.needsUpdate = tg.attributes.color.needsUpdate = true;
   };
+  U.tick(0); // 아직 시간이 안 흐르는 곳(목록 그림 등)에서도 주먹을 쥔 모습
   return root;
 }
 
@@ -129,10 +130,24 @@ export function glovePoint(c, p, e) {
   toPose(p, armOf(k, GRIP), open, R);
   return p;
 }
+// 😀 광장 감정표현(mythicEmotes/meteor.js playPlaza, 4초): 떠오르며 주먹을 들어 운석을 불러들임 → 당겼다가 올려쳐 부숨(PLAZA_CRUSH) → 주먹을 높이 든 채 착지
+//   돌려줌 = { armPos, armRot, rock 운석이 올 자리(가슴 기준), call 불러들인 정도, crush 부서짐 }. snd = 내 소리일 때만
+const ROCK = [0.4, 1.52, -0.3]; // 부술 운석이 오는 자리 (승리 포즈와 같음)
+export const PLAZA_CRUSH = 2.3;
+const PZ_PULL = key([0.4, 1.12, -0.24], 2.9, -0.05, 1), PZ_LOW = key([0.4, 0.68, -0.24], 0.2, -0.7, 1), PZ_BLOW = key([0.4, 1.34, -0.3], 2.9, 0, 1), PZ_END = key([0.38, 1.22, -0.28], 2.9, -0.05, 1);
+export function glovePlaza(c, t, snd) {
+  const u = c.paddleModel.userData, T = PLAZA_CRUSH, k = keys([[0, GUARD], [0.3, PZ_LOW], [0.75, PZ_PULL], [T - 0.55, PZ_PULL], [T - 0.26, PZ_LOW], [T - 0.13, PZ_LOW], [T, PZ_BLOW, slam], [T + 0.35, PZ_BLOW], [T + 0.7, PZ_END]], t), a = armOf(k, GRIP);
+  u.setEdge(k.ed);
+  if (t < 0.5) c.gvStep = 0;
+  if (t >= 0.75 && c.gvStep === 0) { c.gvStep = 1; u.flare(1); } // 별이 빛나며 운석이 끌려옴
+  if (t >= T - 0.6 && c.gvStep === 1) { c.gvStep = 2; if (snd) playGloveLaser(T - t); }
+  if (t >= T && c.gvStep === 2) { c.gvStep = 3; u.flare(1.8); u.hit('blast'); if (snd) playGlove('crush'); }
+  return { armPos: a.pos, armRot: a.rot, rock: ROCK, call: ss((t - 0.75) / 0.9), crush: cl((t - T + 0.02) / 0.07) };
+}
 // 🏆 승리 포즈 '별의 심판 : 낙하 후'(mythicEmotes/meteor.js): 주먹으로 내리찍으며 착지(1.60) → 어깨를 터는 동안 허리춤 → 떠돌던 운석이 머리 옆으로 오면 → 주먹으로 올려쳐 부숨(CRUSH_T) → 주먹을 높이 든 채 마무리
 //   몸 자세를 정한 다음에 부름(바닥 자리를 몸에서 거꾸로 계산). 돌려줌 = { rock 운석이 떠 있을 자리, call 불러들인 정도 0~1, crush 부서짐 }
 export const CRUSH_T = 4.95;
-const rock = new THREE.Vector3(), ROCK = [0.4, 1.52, -0.3];
+const rock = new THREE.Vector3();
 export function gloveVictory(c, t) {
   const u = c.paddleModel.userData; c.group.updateMatrixWorld(true);
   const ground = v.set(-0.32, 0.17, 0.3); c.chest.worldToLocal(ground); const G = key(ground.toArray(), 0, 0, 1); // 카메라 쪽 바닥
