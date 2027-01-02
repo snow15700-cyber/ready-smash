@@ -152,7 +152,7 @@ const LINES = {
     '김제빵의 웃는 얼굴은 언제나 같은 각도입니다.',
     '김제빵네 가게 뒷문은 열어 보지 마세요.',
   ],
-  tmi: [ // 개발자 TMI (개인 이야기라 빠른 매치에서만)
+  tmi: [ // 개발자 TMI (개인 이야기라 빠른 매치·업데이트 내역에서만, 1/2 사용자)
     '이 게임을 만든 사람은 사실 코딩을 잘 모릅니다.',
     '개발자의 신장은 188입니다. (아마도)',
     '개발자의 벤치프레스 1RM은 85kg입니다.',
@@ -171,7 +171,7 @@ const PLACES = {
   bakery: ['kim'], // 🥖 빵집 말풍선, 아주 가끔 (games/props/clockBakery.js)
   bag: ['fish'], // 빈 낚시 가방 (games/fishing/bag.js)
   album: ['world', 'dev'], // 빈 사진 앨범 (ui/photoAlbum.js)
-  updates: ['dev'], // 업데이트 내역 맨 아래 (ui/updWin.js)
+  updates: ['dev', 'tmi'], // 업데이트 내역 맨 아래 (ui/updWin.js)
   // 📖 길잡이 책 마지막 장 (games/tips/tipsWin.js) — 'book:' + 책 이름
   'book:table': ['tip'], 'book:shelter': ['tip'], 'book:fishing': ['fish'], 'book:bigfish': ['fish'], 'book:cats': ['cat'], 'book:commute': ['late'], 'book:carup': ['coin'],
   'book:snow': ['snow'], 'book:ice': ['ice'], 'book:sled': ['sled'], 'book:snowman': ['snowman'],
