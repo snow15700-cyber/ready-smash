@@ -45,7 +45,7 @@ function open(cast, id, p, E) {
   const talk = cast.chat(id); if (!talk) return void cast.talk(id);
   const box = el(`<section id="res-chat" role="dialog" aria-label="${RES[id].name} 대화">
     <header><b>${RES[id].name}</b><span>${RES[id].tag || '주민'}</span><i></i><button type="button" data-c="close">닫기 <kbd>Esc</kbd></button></header><div class="rc-main"></div><p class="rc-live" aria-live="polite"></p></section>`);
-  S = { id, cast, talk, box, hist: [], last: null, busy: false, at: E, cam: E.cam || shot(p, talk.r, E), tips: TIPS[id] };
+  S = { id, cast, talk, box, hist: [], last: null, busy: false, at: E, cam: 'cam' in E ? E.cam : shot(p, talk.r, E), tips: TIPS[id] };
   document.body.append(box); setKeyGuard(onKey); E.on(true); playUI('click');
   for (const t of ['pointerdown', 'wheel']) box.addEventListener(t, (e) => e.stopPropagation());
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });

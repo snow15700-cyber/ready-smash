@@ -5,6 +5,7 @@ import { initAudio, playUI } from '../../audio.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
 import { talkBubble } from '../village/kid.js';
+import { canChat, chatOpen, startChat, stopChat, tickNpcChat } from '../residents/npcChat.js';
 import { NPC, OPEN, PARTIES, fmt, partyReady } from './data.js';
 import { npcDoneToast } from './done.js';
 import { HOMES } from './homes.js';
@@ -25,7 +26,7 @@ function build() {
   ui.addEventListener('click', (e) => {
     const one = e.target.closest('.nb-one'); if (one && book) { playUI('click'); book.sel = one.dataset.npc; book.log = false; drawBook(); return; }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
-    if (a === 'next') next(); else if (a === 'later') { playUI('click'); if (talk) { talk.skip = true; now(); } } else if (a === 'again') { playUI('click'); const h = host, k = seen(); close(); h?.party(k, null); } else if (a === 'log') { playUI('click'); if (book) { book.log = !book.log; drawBook(); ui.querySelector('.nb-side').scrollTop = 0; } } else if (a === 'book') { playUI('click'); openBook(talk?.id); } else if (book) closeBook(); else close();
+    if (a === 'next') next(); else if (a === 'later') { playUI('click'); if (talk) { talk.skip = true; now(); } } else if (a === 'again') { playUI('click'); const h = host, k = seen(); close(); h?.party(k, null); } else if (a === 'log') { playUI('click'); if (book) { book.log = !book.log; drawBook(); ui.querySelector('.nb-side').scrollTop = 0; } } else if (a === 'chat') chatOn(); else if (a === 'book') { playUI('click'); openBook(talk?.id); } else if (book) closeBook(); else close();
   });
   const size = () => ui.style.setProperty('--s', uiSize()); addEventListener('resize', size); size();
 }
@@ -44,6 +45,12 @@ export function ask() { // 아직 안 읽었으면 한 번 (1분에 한 번까�
 }
 
 /* ── 말하기 ── */
+// 💬 수다 떨기: 같은 자리·같은 말풍선에서 대화 창으로 (residents/npcChat.js)
+const chatSub = (id) => (canChat(id) ? [['chat', '수다 떨기']] : []);
+function chatOn() {
+  const t = talk; if (!t || t.busy) return; playUI('click');
+  startChat(t.id, { live: () => talk === t && !book, say(line) { Object.assign(t, { stage: 'chat', line, tale: null, got: null }); bub.set(line); draw(); }, menu(line) { set({ stage: 'end', line, tale: null, btn: '또 올게요' }); }, close });
+}
 export async function open(id, H) {
   if (talk || book) return; build();
   initAudio(); playUI('click'); host = H; H.root.add(bub.s); H.onTalk?.(true);
@@ -64,11 +71,11 @@ const party = () => (account.loggedIn ? partyReady(account.npc, account.npcParty
 const seen = () => (account.npcParty?.master ? 'master' : account.npcParty?.party ? 'party' : null); // 이미 본 잔치 (다시 보기)
 // 지금 진행에 맞는 말
 function now() {
-  if (host.say) { talk.tale = host.say(); talk.ti = 0; return set({ stage: 'end', line: talk.tale[0], btn: talk.tale.length > 1 ? '더 듣기' : '또 올게요', got: null, subs: hasBook() ? [['book', '수첩 보기']] : [] }); } // 🏠
+  if (host.say) { talk.tale = host.say(); talk.ti = 0; return set({ stage: 'end', line: talk.tale[0], btn: talk.tale.length > 1 ? '더 듣기' : '또 올게요', got: null, subs: [...chatSub(talk.id), ...(hasBook() ? [['book', '수첩 보기']] : [])] }); } // 🏠
   const n = NPC[talk.id], m = mine(talk.id), q = n.quests[m.step], subs = [['book', '수첩 보기']], ev = talk.id === 'baker' && host.party ? party() : null;
   if (talk.id === 'baker' && host.party && seen()) subs.push(['again', '잔치 다시 보기']);
   if (ev && !talk.skip && !(m.on && m.n >= m.goal)) return set({ stage: 'party', ev, line: PARTIES[ev].ask, btn: '좋아요, 가요', got: ['단골 모두가 모여요', PARTIES[ev].name, ''], subs: [['later', '나중에']] });
-  if (m.step >= 5) set({ stage: 'end', line: n.idle, btn: '또 올게요', got: null, subs });
+  if (m.step >= 5) set({ stage: 'end', line: n.idle, btn: '또 올게요', got: null, subs: [...chatSub(talk.id), ...subs] });
   else if (!m.on) set({ stage: 'offer', line: q[3], btn: '들어줄게요', got: null, subs: [['close', '나중에'], ...subs.slice(1)] });
   else if (m.n >= m.goal) set({ stage: 'done', line: q[4], btn: '보상 받기', got: null, subs: [] });
   else set({ stage: 'doing', line: n.idle, btn: '더 하고 올게요', got: null, subs });
@@ -76,7 +83,7 @@ function now() {
 function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) bub.set(talk.line); draw(); }
 function draw() {
   if (book) return; const m = talk && mine(talk.id);
-  ui.innerHTML = talk ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, big: m?.big, ...talk }) : '';
+  ui.innerHTML = talk && talk.stage !== 'chat' ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, big: m?.big, ...talk }) : '';
 }
 const fail = () => hud.toast('지금은 이야기할 수 없어요. 잠시 뒤 다시 와 주세요', 2600);
 export async function next() {
@@ -113,11 +120,11 @@ export async function next() {
   close();
 }
 export function close() {
-  if (!talk) return; const H = host; talk = null; host = null; bub.s.visible = false; bub.s.removeFromParent(); if (!book) ui.innerHTML = '';
-  H?.onTalk?.(false);
+  if (!talk) return; const H = host, chatted = talk.stage === 'chat'; talk = null; host = null; bub.s.visible = false; bub.s.removeFromParent(); if (!book) ui.innerHTML = '';
+  H?.onTalk?.(false); if (chatted) stopChat();
 }
 // 매 프레임: 말풍선 자리 (말하는 사람이 있는 화면이 부름)
-export function tickBubble(dt) { if (talk && host && bub.s.visible) { bub.s.position.set(...host.at(talk.id)); bub.fit(host.camera(), dt); } }
+export function tickBubble(dt) { tickNpcChat(); if (talk && host && bub.s.visible) { bub.s.position.set(...host.at(talk.id)); bub.fit(host.camera(), dt); } }
 
 /* ── 단골 수첩 (메뉴 '단골 수첩' · 이야기 중 '수첩 보기') ── */
 export const hasBook = () => !!account.npc && Object.keys(account.npc).length > 0;
@@ -130,7 +137,7 @@ export function closeBook(quiet = false) { if (!book) return; book = null; if (!
 
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
 addEventListener('keydown', (e) => {
-  if (!(book || talk) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+  if (!(book || talk) || chatOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
   if (!['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) return;
   if ((e.code === 'Enter' || e.code === 'Space') && ui.contains(document.activeElement)) return; // 초점이 있는 단추가 스스로 눌림
   e.preventDefault(); e.stopImmediatePropagation();
