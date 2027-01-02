@@ -37,8 +37,8 @@ export function check(text) {
   return isHard(t) ? 'hard' : isBad(t) ? 'ban' : hasInfo(t) ? 'info' : '';
 }
 export const cut = (s, n) => { const a = [...String(s ?? '').replace(/\s+/g, ' ').trim()]; return a.length > n ? a.slice(0, n - 1).join('').trimEnd() + '…' : a.join(''); };
-// 적어 두면 안 되는 것 (AI에게도 적지 말라고 하지만 한 번 더 거름): 건강·돈·종교·정치·연애·사는 곳·회사
-const PRIVATE = /병원|수술|진단|우울|불면|임신|생리|장애|정신과|약을|약 먹|아프|아파|다쳤|월급|연봉|대출|빚|계좌|비밀번호|교회|성당|불교|종교|정치|대통령|선거|이혼|애인|남친|여친|남자친구|여자친구|썸|헤어졌|주소|사는 곳|회사 이름/;
+// 적어 두면 안 되는 것 (AI에게도 적지 말라고 하지만 한 번 더 거름): 계좌·비밀번호·사는 곳·종교·정치. 건강·돈·연애·회사 이야기는 적어도 됨(사용자 1/2)
+const PRIVATE = /계좌|비밀번호|주소|사는 곳|교회|성당|불교|종교|정치|대통령|선거/;
 // AI가 적은 메모 → { memo, line } | null. line = 다른 날 먼저 꺼낼 말
 export function cleanMemo(memo, line) {
   const m = String(memo ?? '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim(), l = String(line ?? '').replace(/\s+/g, ' ').trim();

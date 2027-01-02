@@ -88,7 +88,7 @@ function onClick(e) {
 
 function paintAgree(msg = '') {
   $('.rc-main').innerHTML = `<p class="rc-ask">처음이라 한 번만 확인할게요.</p>
-    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 다음에 꺼낼 짧은 메모만 다섯 줄까지 적어 두고, 언제든 보고 지울 수 있어요.</li><li>신고한 대화는 운영자가 봐요.</li></ul>
+    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 다음에 꺼낼 짧은 메모만 다섯 줄까지 적어 두고, 언제든 보고 지울 수 있어요. 건강, 돈, 연애, 회사 이야기를 하면 그것도 적힐 수 있어요.</li><li>신고한 대화는 운영자가 봐요.</li></ul>
     <p class="rc-msg" role="alert">${msg}</p><div class="rc-acts"><button type="button" data-c="close">그만두기</button><button type="button" class="big" data-c="agree">동의하고 이야기하기</button></div>`;
   $('.big').focus();
 }
