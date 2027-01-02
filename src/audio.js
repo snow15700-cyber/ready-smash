@@ -11,7 +11,6 @@ import boCutUrl from './sounds/blackout-cut.mp3?url';
 import gunUrl from './sounds/gun.mp3?url';
 import rockUrl from './sounds/glove-rock.mp3?url';
 import crackUrl from './sounds/glove-crack.mp3?url';
-import beamUrl from './sounds/glove-beam.mp3?url';
 import keytarUrl from './sounds/keytar-song.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
@@ -848,12 +847,14 @@ const GUN_MODE = { // 길이 · 크기 · 빠르기(낮을수록 낮은 소리) 
   small: { len: 0.34, gain: 0.4, rate: 1.12, cut: 7000, hold: 0.05, fade: 0.075 },
   block: { len: 0.3, gain: 0.46, rate: 0.92, cut: 1900, hold: 0.035, fade: 0.05 },
 };
-// ☄️ 건틀렛: 바위 = 주먹의 무게, 레이저 = 보석의 힘. 평소엔 하나만 짧게, 스매시·컷신·승리 포즈에서만 둘을 겹침 (1/2 사용자 확정). at = 파일의 몇 초부터, wob = 칠 때마다 달라지는 높이
+// ☄️ 건틀렛: 치는 소리는 모두 바위(팡!만 깨짐). 스매시는 멈춘 동안 레이저 → 출발 순간 바위가 깨짐 (1/2 사용자 확정). at = 파일의 몇 초부터, wob = 칠 때마다 달라지는 높이
 const ROCK_MODE = { // 바위 '쿵' + 데구루루
   tok: { len: 0.45, gain: 0.42, rate: 1.1, cut: 2600, hold: 0.06, fade: 0.06, wob: 0.07 },
   spin: { len: 0.4, gain: 0.4, rate: 1.28, cut: 3000, hold: 0.05, fade: 0.05, wob: 0.07 },
   perfect: { len: 0.6, gain: 0.52, rate: 1, cut: 5000, hold: 0.1, fade: 0.09, wob: 0.06 },
   bad: { len: 0.4, gain: 0.42, rate: 0.95, cut: 800, hold: 0.05, fade: 0.05 },
+  block: { len: 0.45, gain: 0.38, rate: 0.86, cut: 520, hold: 0.07, fade: 0.06, wob: 0.05 },
+  wake: { gain: 0.42, rate: 0.6, cut: 1400, hold: 0.5, fade: 0.2 },
   big: { gain: 0.85, rate: 0.92, cut: 8000, hold: 0.4, fade: 0.2 },
   roll: { at: 0.3, gain: 0.95, rate: 0.95, cut: 9000, hold: 0.5, fade: 0.15 },
 };
@@ -862,24 +863,32 @@ const CRACK_MODE = { // 바위 깨짐 '콰지직'
   smash: { gain: 0.62, rate: 1, cut: 12000, hold: 0.5, fade: 0.2 },
   big: { gain: 0.66, rate: 0.92, cut: 14000, hold: 0.7, fade: 0.25 },
 };
-const BEAM_MODE = { // 레이저
-  block: { len: 0.6, gain: 0.62, rate: 0.85, cut: 800, hold: 0.14, fade: 0.07, wob: 0.05 },
-  smash: { gain: 0.5, rate: 1, cut: 9000, hold: 0.3, fade: 0.14 },
-  hold: { gain: 0.5, rate: 0.68, cut: 7000, hold: 0.7, fade: 0.04 },
-  wake1: { gain: 0.5, rate: 0.62, cut: 700, hold: 0.35, fade: 0.16 },
-  wake2: { gain: 0.6, rate: 0.8, cut: 4000, hold: 0.45, fade: 0.2 },
-  show: { gain: 0.26, rate: 1.15, cut: 4000, hold: 0.22, fade: 0.12 },
-};
-// 장면마다 [파일, 세기, 몇 초 뒤]
+// 장면마다 [파일, 세기, 몇 초 뒤]. 레이저는 gloveLaser(합성음)로 스매시·컷신·승리 포즈에서만
 const GLOVE = {
-  tok: [['rock', 'tok']], spin: [['rock', 'spin']], perfect: [['rock', 'perfect']], bad: [['rock', 'bad']], pang: [['crack', 'pang']], block: [['beam', 'block']],
-  smash: [['crack', 'smash'], ['beam', 'smash']], wake1: [['beam', 'wake1']], wake2: [['beam', 'wake2'], ['rock', 'roll', 0.1]], point: [['rock', 'big'], ['beam', 'show', 0.5]],
-  beam: [['beam', 'hold']], shatter: [['crack', 'big']], debris: [['rock', 'roll']], judge: [['crack', 'big'], ['beam', 'smash'], ['rock', 'perfect']], land: [['rock', 'big']], crush: [['crack', 'big'], ['beam', 'smash']],
+  tok: [['rock', 'tok']], spin: [['rock', 'spin']], perfect: [['rock', 'perfect']], bad: [['rock', 'bad']], block: [['rock', 'block']], pang: [['crack', 'pang']],
+  smash: [['crack', 'smash'], ['rock', 'perfect']], wake1: [['rock', 'wake']], wake2: [['rock', 'wake'], ['rock', 'roll', 0.15]], point: [['rock', 'big']],
+  shatter: [['crack', 'big']], debris: [['rock', 'roll']], judge: [['crack', 'big'], ['rock', 'big']], land: [['rock', 'big']], crush: [['crack', 'big'], ['rock', 'perfect']],
 };
+// 🔫 묵직한 광선 '우우웅— 쮸아아앙!' (코드로 만든 소리). dur초 동안: 앞 40%는 힘을 모으고 → 굵은 광선이 나가다가 → dur에 뚝 끊김(거기서 바위가 깨짐)
+export function playGloveLaser(dur, pos = null, gain = 1) {
+  if (!ctx || !(dur > 0.08)) return;
+  const t = ctx.currentTime, out = chain(t, pos, 0.7, true), c = Math.min(0.42, dur * 0.4), f = t + c, end = t + dur;
+  const osc = (type, f0, f1, t0, t1, to, a) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t1); g.gain.value = a; o.connect(g).connect(to); o.start(t0); o.stop(end + 0.35); return o; };
+  const bus = (q, pts) => { const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.Q.value = q; pts.forEach(([at, hz], i) => lp.frequency[i ? 'exponentialRampToValueAtTime' : 'setValueAtTime'](hz, at)); g.gain.value = 0; lp.connect(g).connect(out); return [lp, g.gain]; };
+  // 모으기: 낮은 톱니파가 밝아지며 올라감
+  const [lo, lg] = bus(5, [[t, 160], [f, 1500]]); lg.setValueAtTime(0.05 * gain, t); lg.exponentialRampToValueAtTime(0.34 * gain, f); lg.setTargetAtTime(0, f, 0.02);
+  for (const k of [1, 1.011, 2.01]) osc('sawtooth', 42 * k, 98 * k, t, f, lo, 0.4);
+  // 광선: 높은 데서 뚝 떨어지는 '쮸' + 굵게 우는 몸통(아주 빠른 떨림) + 바람
+  const [bo, bg] = bus(1.6, [[f, 5200], [f + 0.14, 2600], [end + 0.3, 1200]]); bg.setValueAtTime(0, f); bg.linearRampToValueAtTime(0.3 * gain, f + 0.012); bg.setTargetAtTime(0.22 * gain, f + 0.06, 0.1); bg.setTargetAtTime(0, end, 0.035);
+  osc('sawtooth', 1500, 110, f, f + 0.13, bo, 0.55); for (const k of [1, 1.007, 1.5, 2.012]) osc('sawtooth', 62 * k, 52 * k, f, end + 0.1, bo, 0.42);
+  const am = ctx.createGain(), depth = ctx.createGain(); am.gain.value = 0.7; depth.gain.value = 0.3; osc('sine', 46, 30, f, end, depth, 1); depth.connect(am.gain); osc('square', 124, 104, f, end + 0.1, am, 0.3); am.connect(bo);
+  osc('sine', 120, 44, f, f + 0.12, bo, 0.9);
+  const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.8; bp.frequency.setValueAtTime(3200, f); bp.frequency.exponentialRampToValueAtTime(900, end + 0.1); ng.gain.value = 0.5; n.connect(bp).connect(ng).connect(bo); n.start(f); n.stop(end + 0.35);
+}
 let gloveLevel = 1;
 export const gloveRally = (level) => { gloveLevel = level; };
 const gloveSet = (kind, out, t, gain = 1) => GLOVE[kind].map(([k, m, d = 0]) => playShot(k, out, t + d, m, gain)).every(Boolean);
-const shots = { gun: { url: gunUrl, modes: GUN_MODE }, rock: { url: rockUrl, modes: ROCK_MODE }, crack: { url: crackUrl, modes: CRACK_MODE }, beam: { url: beamUrl, modes: BEAM_MODE } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
+const shots = { gun: { url: gunUrl, modes: GUN_MODE }, rock: { url: rockUrl, modes: ROCK_MODE }, crack: { url: crackUrl, modes: CRACK_MODE } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
 function loadShot(k) {
   const S = shots[k]; S.want = true; if (!ctx || S.got) return;
   S.got = fetch(S.url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {
@@ -899,7 +908,7 @@ function playShot(k, out, t, mode, gain = 1) { // 파일이 아직 없으면 fal
 }
 const gunshot = (out, t, mode, gain) => playShot('gun', out, t, mode, gain);
 export const loadGunshots = () => loadShot('gun');
-export const loadGlove = () => { loadShot('rock'); loadShot('crack'); loadShot('beam'); };
+export const loadGlove = () => { loadShot('rock'); loadShot('crack'); };
 export function playGlove(kind, pos = null, gain = 1) { if (!ctx) return; const t = ctx.currentTime; gloveSet(kind, chain(t, pos, 0.9, true), t, gain); } // 컷신·승리 포즈 (kind = GLOVE의 이름)
 export function playGunshot(pos = null) { if (!ctx) return false; const t = ctx.currentTime; return gunshot(chain(t, pos, 0.9, true), t, 'big'); }
 function playSample(key, out, when, gain = 1, offset = 0) {
@@ -937,10 +946,10 @@ export function playToss(pos) {
 
 // 💥 스매시 멈춤(모으기): dur초 동안 낮은 '우우웅'이 올라가며 커지고, 출발 순간 뚝 끊김 (docs/dev/smash.md 1단계 기본 효과)
 // look: 스매시 연출 시안 (fire 🔥 · bolt ⚡ · comic 💢, smashLook.js) — 기본 소리 위에 시안마다 조금씩 덧붙임
-export function playSmashCharge(pos, dur, look = 'fire') {
+export function playSmashCharge(pos, dur, look = 'fire', vol = 1) { // vol = 다른 소리(건틀렛 레이저)가 같이 나면 줄임
   if (!ctx || dur < 0.05) return;
   const t = at(), end = t + dur;
-  const out = chain(t, pos, 0.5);
+  const out = chain(t, pos, 0.5); out.gain.value *= vol;
   if (look === 'fire') crackle(out, t + dur * 0.2, Math.round(dur * 40), dur * 0.8, 1500, 5000, 0.18); // 불 타는 타닥타닥
   if (look === 'bolt') { // 전기 웅웅 + 지직
     const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(110, t); o.frequency.linearRampToValueAtTime(150, end);

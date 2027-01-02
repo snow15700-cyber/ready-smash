@@ -1083,7 +1083,10 @@ export class Game {
       const mate = this.mode === '2v2' ? this.charOf(side, 1 - slot) : null;
       if (this.isMe(side, slot)) { hc.setOpacity(1, 1); this.cutOpaque = { c: hc, until: t0 - 0.55 }; } // 컷신 동안 내 캐릭터도 진하게
       this.w.smashCut.start(look, { t, t0, from, side, char: hc, mate, label: [nm, tl].filter(Boolean).join(' · '), now });
-    } else A.playSmashCharge(from, t0 - now, look);
+    } else {
+      const glove = this.charOf(side, slot).sound === 'gauntlet'; // ☄️ 황금 건틀렛: 멈춘 동안 레이저 → 출발 순간 바위가 깨짐 (paddle-myth.md 10장)
+      A.playSmashCharge(from, t0 - now, look, glove ? 0.45 : 1); if (glove) A.playGloveLaser(t0 - now, from);
+    }
     A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
   }
 
