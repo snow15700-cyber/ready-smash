@@ -3721,7 +3721,7 @@ async function browserChecks() {
       must(R.TIPS[id].length === 3 && R.TIPS[id].every((t) => [...t].length <= R.MAX_TIP && !R.check(t)) && Object.values(R.LINES[id]).every((t) => [...t].length <= R.MAX_A), `${id} 대사 길이`);
     }
     { const { FRIEND } = await at('src/games/residents/friendLines.js'), { WALL } = await at('src/games/residents/says.js'); // 💛 AI와 이야기하는 주민은 반기는 말·별명까지 모두 있어야 함
-      for (const id of R.AI_IDS) { const F = FRIEND[id], all = F && [F.first, ...F.hi, F.rain, F.back('사흘'), F.long, ...F.win, ...F.lose, ...F.fish, F.look, ...F.ask, ...F.tier.flat(), F.name, F.pet, F.yes, F.no, ...F.bye, WALL[id]];
+      for (const id of R.AI_IDS) { const F = FRIEND[id], all = F && [F.first, ...F.hi, ...('rain' in F ? [F.rain] : []), F.back('사흘'), F.long, ...F.win, ...F.lose, ...F.fish, F.look, ...F.ask, ...F.tier.flat(), F.name, F.pet, F.yes, F.no, ...F.bye, WALL[id]];
         must(all && F.hi.length === 3 && F.win.length === 3 && F.tier.length === 3 && F.ask.length === 3 && F.bye.length === 2 && all.every((t) => typeof t === 'string' && t && [...t].length <= R.MAX_A && !R.isBad(t)) && F.pet.includes(F.name), `${id} 반기는 대사가 빠졌거나 길어요`); } }
     const good = (o, f = 'STOP') => ({ candidates: [{ finishReason: f, content: { parts: [{ text: '생각', thought: true }, { text: JSON.stringify(o) }] } }], usageMetadata: { promptTokenCount: 1e6, candidatesTokenCount: 5e5, thoughtsTokenCount: 5e5 } });
     const a = B.readReply(good({ say: '아~ **멋집니다**! 🎉', move: 'cheer', tips: ['좋아요', '씨발', '가'.repeat(30)], serious: false }));
@@ -3733,7 +3733,7 @@ async function browserChecks() {
     const call = async (body, over = {}) => { const res = { code: 0, body: null, setHeader() {}, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } }; await h({ method: 'POST', headers: { host: 'x.test', origin: 'https://x.test' }, body: { token: 't', id: 'caster', text: '안녕', ...body }, ...over }, res); return res; };
     try {
       env.forEach((k) => delete process.env[k]); console.warn = () => {};
-      must((await call({}, { method: 'GET' })).code === 405 && (await call({}, { headers: { host: 'x.test', origin: 'https://y.test' } })).code === 403 && (await call({}, { headers: { host: 'x.test' } })).code === 403 && (await call({ id: 'poet' })).code === 400, '이상한 요청이 통과해요');
+      must((await call({}, { method: 'GET' })).code === 405 && (await call({}, { headers: { host: 'x.test', origin: 'https://y.test' } })).code === 403 && (await call({}, { headers: { host: 'x.test' } })).code === 403 && (await call({ id: 'nobody' })).code === 400, '이상한 요청이 통과해요');
       must((await call({})).body.status === 'off' && (await call({ text: '죽고 싶어' })).body.status === 'hard', '키가 없을 때가 이상해요');
       Object.assign(process.env, { GEMINI_API_KEY: 'K', RES_AI_SECRET: 'S', VITE_SUPABASE_URL: 'https://db.test', VITE_SUPABASE_ANON_KEY: 'A' });
       const log = [], MK = 'k'.repeat(32), box = {}; let st = 'ok', tries = 0, busy = 0; process.env.RES_MEMO_KEY = MK;

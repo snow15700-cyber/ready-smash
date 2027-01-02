@@ -5,7 +5,7 @@ import { world } from '../../ui/state.js';
 import { snowNpcs } from '../../xmas/snowball.js';
 import { BAKERY_FRONT } from '../props/clockBakery.js';
 import { inGame } from '../stealth/plazaStealth.js';
-import { chatCam, chatDebug, chatting, closeChat, otherDots, talkTo, tickChat } from './ai/chat.js';
+import { PLAZA_AT, chatCam, chatDebug, chatting, closeChat, otherDots, talkTo, tickChat } from './ai/chat.js';
 import { ON, createCast } from './cast.js';
 import { PLAZA_IDS } from './routine.js';
 
@@ -22,9 +22,9 @@ function frame(_, me) {
   // 들어온 지 3초 뒤부터, 걸을 수 있을 때만 (창·경기·탈것 중에는 안 부름)
   const t = performance.now(); if (t - last > 1000) since = t; last = t; if (t - since > 3000 && !chatting() && plazaApi.canWalk() && !addon('iride')?.at?.()) cast.welcome(me);
 }
-function off() { cast.off(); closeChat(); }
+function off() { cast.off(); closeChat(PLAZA_AT); } // 마을에서 하던 이야기는 그대로
 if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: off, walkers: cast.walkers, /* 찻길을 건널 때 차가 서 줌 (island/plazaRide.js) */ // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐
   things: () => (inGame() ? [] : cast.people().map((r) => ({ id: `res-${r.id}`, r: 2.1, txt: `${r.name}에게 말 걸기`, d: (p) => Math.hypot(p[0] - r.x, p[1] - r.z) + 0.3, go: () => talkTo(cast, r.id) }))),
   // 💬 AI 대화 중 (ai/chat.js): 카메라·걷기·글쇠를 잠깐 맡음. 옆 사람에게는 '대화 중'만 알림
-  key: 'rt', state: () => (chatting() ? 1 : null), clean: (v) => (v === 1 ? 1 : null), camera: chatCam, noWalk: chatting, noKeys: chatting, noBubble: chatting, nearE: chatting, yieldTo: closeChat });
+  key: 'rt', state: () => (chatting(PLAZA_AT) ? 1 : null), clean: (v) => (v === 1 ? 1 : null), camera: () => chatCam(), noWalk: chatting, noKeys: chatting, noBubble: chatting, nearE: chatting, yieldTo: () => closeChat() });
 export const residentsDebug = { all: cast.all, made: cast.made, snow: snowNpcs, frame, rt: cast.rt, dbg: cast.dbg, talk: cast.talk, cast, chat: chatDebug, go: (id) => talkTo(cast, id), get out() { return cast.out; }, get at() { return cast.at; } };

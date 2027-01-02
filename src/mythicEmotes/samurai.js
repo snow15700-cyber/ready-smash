@@ -503,7 +503,7 @@ export const samurai = {
         const sheatheK = easeInOut(lin(t, 1.35, CLICK_T - 0.04));
         const snapK = easeOut(lin(t, CLICK_T - 0.04, CLICK_T + 0.08));
 
-        // ⚔️ 짝 탁구채(칼)면 칼날을 손으로 훑어 끄는 납도 (docs/dev/paddle-myth.md)
+        // ⚔️ 짝 탁구채(칼)면 칼날의 번개를 손으로 훑어 끄는 납도 (docs/dev/paddle-myth.md)
         const kat = withKatana ? katanaVictory(ctx.winner.paddleModel, t, CLICK_T) : null;
         if (kat) ctx.winner.arm.rotation.order = 'YXZ';
         ctx.poseChar(ctx.winner, {
