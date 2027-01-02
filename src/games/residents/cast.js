@@ -10,7 +10,7 @@ import { RES } from './data.js';
 import { createResident } from './people.js';
 import { createRoutine, crowd, stay } from './routine.js';
 import { HI, OK, RAIN, WALL, WALL_P } from './says.js';
-import { SONGS, createSinger } from './song.js';
+import { SONGS, createSinger, lyricAt } from './song.js';
 
 const { hypot, atan2, sin, cos, min, max, exp } = Math, Q = new URLSearchParams(location.search);
 const FAR = 48, NEAR_TAG = 13, HEAR = 13, MEET = 1.8, WAIT = 6, SAY = 4.5, SLOW = 24; // 안 그리는 거리 · 이름표 · 혼잣말이 보이는 거리 · 멈춰서 나를 보는 거리 · 기다려 주는 초 · 말풍선 초 · 동작을 띄엄띄엄 하는 거리 (m)
@@ -58,8 +58,8 @@ export function createCast(o) {
   const hide = (r) => { if (r.m) r.m.root.visible = false; r.out = false; o.figs.delete(r.id); };
   // 🎸 공연하는 동안 노래 (song.js): 4m 안이 가장 크고 24m에서 안 들림. 머무는 곳마다 다른 곡, 시각으로 정해서 모두 같은 곳을 들음
   function sing(r, now, d, ms, camera) {
-    const on = d < 24 && !o.mute?.(), i = rt.slot(r.id, ms).k % SONGS.length; if (d < 34) song.prep(i);
-    if (!on || r.st !== 'sched' || now.move !== 'a') { song.rest(); return; } const k = 1 - max(0, d - 4) / 20; side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse);
+    r.lyric = ''; const on = d < 24 && !o.mute?.(), i = rt.slot(r.id, ms).k % SONGS.length; if (d < 34) song.prep(i);
+    if (!on || r.st !== 'sched' || now.move !== 'a') { song.rest(); return; } r.lyric = lyricAt(i, now.u); const k = 1 - max(0, d - 4) / 20; side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse);
     song.play(i, now.u, 0.34 * k * k, max(-0.7, min(0.7, side.x / max(4, d))));
   }
   function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.back = true; } if (bub) bub.s.visible = false; }
@@ -84,7 +84,7 @@ export function createCast(o) {
       g.position.set(r.x, r.y, r.z); g.rotation.set(0, r.yaw, 0); r.base ??= g.scale.x; g.scale.setScalar(max(0.01, r.base * r.size)); if (r.st !== 'leave' && r.size === 1) o.figs.set(r.id, r.fig); else o.figs.delete(r.id);
       r.acc += dt; if (d < SLOW || r.acc > 0.066) { r.m.tick(now.u, r.acc, now.move); r.acc = 0; } // 멀면 1초에 15번만
       const tag = d < NEAR_TAG; if (tag !== r.tag) { r.tag = tag; r.m.char.setTag(tag ? r.name : null, false, '주민'); }
-      if (r.say > 0) talker = r; else if (SAYS && !quiet && d < HEAR && r.st === 'sched' && (!voice || d < voice.d)) { const s = rt.says(r.id, ms, keep, o.rain?.()); if (s) voice = { r, s, d }; }
+      if (r.say > 0) talker = r; else if (SAYS && !quiet && d < HEAR && r.st === 'sched' && (!voice || d < voice.d)) { const s = r.lyric || rt.says(r.id, ms, keep, o.rain?.()); /* 노래 중이면 가사 */ if (s) voice = { r, s, d }; }
     }
     // 말풍선은 하나: 나에게 하는 말이 먼저, 아니면 가장 가까운 사람의 혼잣말·수다
     const w = talker || voice?.r; if (!w) { if (bub) bub.s.visible = false; return; } const B = bubble(); if (!talker) { const key = w.id + voice.s; if (B.key !== key || !B.s.visible) { B.key = key; B.s.visible = true; B.set(voice.s); } }

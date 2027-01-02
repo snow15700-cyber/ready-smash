@@ -6,7 +6,7 @@ import { TOON } from '../../outfits.js';
 import { talkBubble } from '../village/kid.js';
 import { RES, RESIDENTS } from './data.js';
 import { createResident, moveNames } from './people.js';
-import { SONGS, createSinger } from './song.js';
+import { SONGS, createSinger, lyricAt } from './song.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math;
 const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'new') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
@@ -58,7 +58,7 @@ function draw() {
   $('tags').innerHTML = st.view === 'one' ? (two && st.cmp === 'both' ? '<div class="nm" data-side="-1">전 모습</div><div class="nm" data-side="1">새 모습</div>' : '') : L.map((x) => `<div class="nm" data-id="${x.id}">${x.name}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
 }
 // 🎸 기타등등 노래 듣기 (song.js): 누르면 공연 동작을 처음부터 + 그 노래
-let AC = null, tune = -1, sung = 0; const singer = createSinger(() => AC && { ctx: AC, out: AC.destination });
+let AC = null, lyr = '', tune = -1, sung = 0; const singer = createSinger(() => AC && { ctx: AC, out: AC.destination });
 $('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.song) { AC ||= new AudioContext(); AC.resume(); tune = tune === +d.song ? -1 : +d.song; sung = -1; d.act = 'a'; } else if (d.who || d.act || d.view) tune = -1; if (tune < 0) singer.rest();
   for (const k of ['view', 'who', 'act', 'place', 'cmp']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
@@ -78,8 +78,9 @@ function step(dt, snap) {
     const old = st.view === 'one' && OLD[r.id]; if (old && old.root.visible) { const both = st.cmp === 'both', w = st.act === 'walk' ? 1.75 : 0.72; old.tick(T, dt, st.act, snap); if (both) o.position.x += w; old.root.position.copy(o.position); old.root.rotation.copy(o.rotation); if (both) old.root.position.x -= w * 2; for (const t of $('tags').children) { v.set(+t.dataset.side * w, -0.06, st.act === 'walk' ? 1.1 : 0.2).project(cam); t.style.left = `${(v.x * 0.5 + 0.5) * W}px`; t.style.top = `${min(Hh - 34, (0.5 - v.y * 0.5) * Hh)}px`; } }
     const tag = $('tags').querySelector(`[data-id="${r.id}"]`); if (tag) { v.copy(o.position).setY(st.view === 'all' ? -0.1 : p.h + 0.12).project(cam); tag.style.left = `${(v.x * 0.5 + 0.5) * W}px`; tag.style.top = `${(0.5 - v.y * 0.5) * Hh}px`; tag.classList.toggle('up', st.view === 'far'); }
   });
-  if (bub.s.visible) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(st.cmp === 'both' ? 0.72 : 0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
+  if (bub.s.visible && !lyr) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(st.cmp === 'both' ? 0.72 : 0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
   if (tune >= 0) { if (sung < 0 && !singer.ready[tune]) singer.prep(tune); else { if (sung < 0) { sung = 0; T = 0; } else sung += dt; if (sung > 24) { tune = -1; singer.rest(); draw(); } else singer.play(tune, sung, 0.8); } }
+  const ly = tune >= 0 && sung >= 0 ? lyricAt(tune, sung) : ''; if (ly !== lyr) { lyr = ly; bub.s.visible = !!ly; if (ly) bub.set(ly); } if (ly) { bub.s.position.set(st.cmp === 'both' ? 0.72 : 0, P.singer.h + 0.2, 0); bub.fit(cam, dt); }
   renderer.render(scene, cam);
 }
 function frame(n) { meter(n - last); const dt = min(0.05, (n - last) / 1000); last = n; if (STOP == null) { T += dt; step(dt, false); } if (!window.__stop) requestAnimationFrame(frame); }
