@@ -3,7 +3,7 @@ import { SOLO } from '../solo/flag.js'; // 🏓 탁구만 여는 입구: 낚시�
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, npcMe, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { gachaMyth, CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
+import { gachaMyth, MYTH_PADDLES, PADDLE_PAIR, CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { xmasLeftText } from '../xmas/ending.js';
 import { IS_TEST, ONLINE } from '../net.js';
@@ -43,7 +43,7 @@ function loadGacha() {
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro() = 카메라가 뽑기방 문으로 들어가는 연출 (Promise, 못 하면 바로 끝남)
-export const dressHooks = { needLogin: null, gachaIntro: null, smashDemo: null, smashBusy: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
+export const dressHooks = { needLogin: null, gachaIntro: null, smashDemo: null, smashBusy: null, paddleDrop: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
 let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
@@ -100,6 +100,7 @@ const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.sma
 // 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
 //   (gachaShop.js cutScene이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
 async function mythCut(it, hide) {
+  if (it?.cat === 'paddle') return paddleCut(it, hide);
   if (it?.cat === 'emote' && isMythicEmote(it?.emote)) {
     const t0 = performance.now();
     await new Promise((ok) => {
@@ -132,6 +133,41 @@ async function mythCut(it, hide) {
   await new Promise((ok) => { const w = () => (!dressHooks.smashBusy?.() || performance.now() - t1 > 7000 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
   await new Promise((ok) => setTimeout(ok, 350)); // 스매시가 날아가는 끝자락까지 조금
   setPreview(old);
+}
+// 🎰 신화 탁구채 등장 장면 (paddleDrop.js, paddle-myth.md 13장): 캡슐 빛이 화면을 덮은 동안 그림 준비를 다 끝내고 → 장면 → 다시 빛으로 덮고 뽑기방
+async function paddleCut(it, hide) {
+  const drop = dressHooks.paddleDrop, pair = PADDLE_PAIR[it.model];
+  if (!drop || !pair) return;
+  const raf = () => new Promise(requestAnimationFrame), el = document.createElement('div'), old = preview;
+  const fade = (to, ms) => el.firstChild.animate([{ opacity: +getComputedStyle(el.firstChild).opacity }, { opacity: to }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+  el.id = 'smash-drop'; el.innerHTML = `<i></i><p>'${esc(ITEM['smash_' + pair].name.replace(/\(.*/, ''))}' 스매시 연출은 따로 얻어요</p>`;
+  document.body.append(el);
+  try {
+    await fade(1, 260);
+    setPreview({ look: { ...myEquip(), paddle: it.id }, arena: true });
+    drop.prep(it, pair);
+    const t0 = performance.now(), late = (ms) => performance.now() - t0 > ms;
+    await raf(); await raf();
+    while (world.arenaBusy && !late(3000)) await raf(); // 경기 배경부터
+    world.rewarm?.();
+    let ok = false;
+    drop.warm().then(() => { ok = true; });
+    await raf(); await raf();
+    while ((!ok || world.isWarm === false) && !late(4500)) await raf();
+    hide();
+    for (let i = 0; i < 3; i++) await raf(); // 첫 몇 장면은 빛 아래에서 그림
+    if (!drop.on) return;
+    drop.play(); fade(0, 520);
+    const t1 = performance.now(), past = (ms) => performance.now() - t1 > ms;
+    while (!past(2900) && drop.on) await raf();
+    el.classList.add('say');
+    while (!drop.over && !past(9000)) await raf();
+    el.classList.remove('say');
+    await fade(1, 260);
+  } finally {
+    drop.stop(); setPreview(old);
+    fade(0, 420).then(() => el.remove()); // 뽑기방이 빛 아래에서 다시 나타남
+  }
 }
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
@@ -953,7 +989,8 @@ $('btn-test-coins').classList.toggle('hidden', ONLINE);
 $('btn-test-coins').addEventListener('click', async () => { playUI('coin'); await testCoins(1000); renderDress(); });
 // 🧪 신화 연출 보기 (테스트 버전·개발만, 12/15 사용자): 서버·코인 없이 가짜 결과로 연출만. 뽑은 것은 저장되지 않음
 //   1회 = 신화 하나 · 10회('한 번 더 10회') = 신화 하나 + 나머지 일반·고급
-for (const id of ['btn-myth-demo', 'btn-myth-demo10']) $(id).classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV));
+for (const id of ['btn-myth-demo', 'btn-myth-demo10']) $(id).classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV || !ONLINE)); // !ONLINE = 내 PC에서 켠 연습용(게임 켜기.bat)
+let mythTurn = Math.max(0, MYTH_PADDLES.findIndex((it) => it.model === new URLSearchParams(location.search).get('myth'))); // 새 탁구채 넷을 먼저 차례로(주소 ?myth=revolver|gauntlet|keytar면 그것부터), 그다음부터 아무 신화나
 async function mythDemo(n = 1) {
   if (shopBusy && !gachaMod?.gachaState.active) return;
   initAudio();
@@ -961,7 +998,7 @@ async function mythDemo(n = 1) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const myth = ITEMS.filter((it) => it.grade === 'myth'), low = ITEMS.filter((it) => it.grade === 'common' || it.grade === 'rare');
   const at = Math.floor(Math.random() * n);
-  const list = Array.from({ length: n }, (_, i) => { const it = i === at ? pick(myth) : pick(low); return { it, grade: it.grade, dup: false, pieces: 0 }; });
+  const list = Array.from({ length: n }, (_, i) => { const it = i === at ? MYTH_PADDLES[mythTurn++] || pick(myth) : pick(low); return { it, grade: it.grade, dup: false, pieces: 0 }; });
   let gs;
   try { gs = await loadGacha(); } catch { shopBusy = false; return; }
   lastPull = null;

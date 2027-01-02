@@ -4,6 +4,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { fxTex, xmasHit } from './fx.js';
 import { lite } from './plazaLook.js';
 import { meshBatch } from './fxBatch.js';
+import { makeKatana } from './mythPaddles.js';
+import { makeRevolver } from './mythGun.js';
+import { makeGauntlet } from './mythGlove.js';
+import { makeKeytar } from './mythKeytar.js';
 
 /* ───────────── 탁구채 모양 ─────────────
    좌표: 기본 탁구채 판 가운데 = (0,0,0). 판의 면은 ±z (+z = 내 쪽, 카메라가 보는 면), 손잡이는 아래(-y).
@@ -133,6 +137,7 @@ function smashSense() {
 const calm = () => lite.step >= 1;
 
 export const PADDLE_MODELS = {
+  katana: () => makeKatana(), revolver: () => makeRevolver(), gauntlet: () => makeGauntlet(), keytar: () => makeKeytar(), // 🔴 신화 시리즈 (paddle-myth.md)
   // ── 무늬 ──
   stripe: () => rubber((c, w, h) => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);

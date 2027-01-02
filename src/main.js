@@ -44,6 +44,7 @@ import { audioOn, initAudio, prepAudio, playUI, setEcho, setListener, setQuiet }
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { prepBusy, prepLook } from './matchPrep.js';
 import { createLobbyDemo } from './lobbyDemo.js';
+import { createPaddleDrop } from './paddleDrop.js';
 import { IS_TEST, ONLINE } from './net.js';
 import { CHAR_Z } from './scene.js';
 import { aiCoins, clearAiCoins } from './ui/ai.js';
@@ -113,6 +114,7 @@ import { kc } from './games/kimch/hook.js';
 const lobbyDemo = createLobbyDemo();
 dressHooks.smashDemo = (look, cut) => lobbyDemo.smash(look, cut);
 dressHooks.smashBusy = () => lobbyDemo.cutting; // 🔴 뽑기 신화 컷신이 끝났는지 // cut = { label } → 🎬 전설 컷신 // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
+const paddleDrop = dressHooks.paddleDrop = createPaddleDrop(world); // 🎰 신화 탁구채 뽑기 등장 장면
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
 const unlockAudio = () => { initAudio(); if (!audioOn()) return; removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); }; // 켜진 것을 본 뒤에 그만 (휴대폰은 첫 누름에 안 켜질 수 있음)
@@ -197,6 +199,7 @@ function dressCam(now) {
     world.team[s][0].setTag(null);
     world.team[s][1].group.visible = false;
   }
+  if (paddleDrop.on) { lobbyDemo.stopSmash(world); setQuiet(0.9); paddleDrop.frame(now); const p = cam.position, e = cam.matrixWorld.elements; setListener([p.x, p.y, p.z], [e[0], e[1], e[2]]); return; }
   // 배경 랠리 소리: 꾸미기 화면에서, 카메라 자리에서 듣는 것처럼 작게
   const cp = world.camera.position;
   setListener([cp.x, cp.y, cp.z], [1, 0, 0]);
@@ -270,7 +273,7 @@ function loop() {
   if (perf && !bc.contains('tt-join')) perf.use(); // 🏠 내 집·마을에서 돌아옴 → 다시 광장·경기를 잼
   if (perf) perf.begin(now);
   if (game || $('dress').classList.contains('hidden') || (SOLO && standing())) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
-    lobbyDemo.stopSmash(world);
+    lobbyDemo.stopSmash(world); paddleDrop.stop();
     if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
   }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)

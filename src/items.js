@@ -216,6 +216,10 @@ export const ITEMS = [
 // 🎖️ 획득 전용(pool 'earn') = 뽑기에서 안 나오는 것: 업적 옷(ach)·단골 옷(npc)·김제빵 차림(kimch). 옷장에서 따로 모아 보임
 for (const it of ITEMS) if (!it.pool) it.pool = it.ach || it.npc ? 'earn' : CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
+// 🔴 신화 시리즈 탁구채 (docs/dev/paddle-myth.md). 아직 상점·뽑기에 없음 → 목록(ITEMS)에는 3단계에서 넣음. PADDLE_PAIR = 짝 신화 스매시(smash_○○)
+export const MYTH_PADDLES = [gag('paddle_katana', '적뢰도', 'myth', 'katana', 'katana'), gag('paddle_revolver', '선다운 .45', 'myth', 'revolver', 'revolver'), gag('paddle_gauntlet', '황금 건틀렛', 'myth', 'gauntlet', 'gauntlet'), gag('paddle_keytar', '미드나이트 132', 'myth', 'keytar', 'keytar')];
+export const PADDLE_PAIR = { katana: 'samurai', revolver: 'western', gauntlet: 'meteor', keytar: 'neon' };
+for (const it of MYTH_PADDLES) ITEM[it.id] = { ...it, pool: 'arena', sale: false };
 ITEM.kd_smash = { id: 'kd_smash', name: 'kd_smash', grade: 'rare', cat: 'smash', fx: 'blackout' }; // 10단계 김제빵만 쓰는 스매시 (목록·서버에 없음)
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
@@ -265,7 +269,7 @@ export function applyLook(char, equip) {
   if (char.userData?.paddle === p.id) return;
   char.userData = { ...char.userData, paddle: p.id };
   char.sound = p.sound || null; // 칠 때 소리 (game.js → audio.playHit)
-  char.fx = p.grade === 'legend' ? p.model : null; // 칠 때 효과 (scene.js의 hitFx → fx.js)
+  char.fx = isHigh(p.grade) ? p.model : null; // 칠 때 효과 (scene.js의 hitFx → fx.js)
   if (p.model) char.setPaddleModel(makePaddle(p));
   else {
     char.setPaddleModel(null);

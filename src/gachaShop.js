@@ -199,10 +199,10 @@ function create() {
   const SZ = 0.36, UP = 0.14; // 눈앞에 나온 아이템 크기 · 캡슐보다 위로 (아래 이름과 겹치지 않게)
   const PIC = new Map(); // 전설 탁구채 3D는 미리 만들고 그림 준비(셰이더)를 뒤에서 끝내 둠
   function prePic(r) {
-    if (r.grade !== 'legend' || r.it.cat !== 'paddle' || PIC.has(r.it.id)) return;
+    if (!isHigh(r.grade) || r.it.cat !== 'paddle' || PIC.has(r.it.id)) return;
     try { const p = itemPaddle(r.it); PIC.set(r.it.id, p); scene.add(p); X.renderer.compileAsync?.(scene, cam).catch(() => {}); scene.remove(p); } catch { /* 그림으로 대신 */ }
   }
-  function newPic(r, at, s) { const m = (r.grade === 'legend' && PIC.get(r.it.id)) || itemPic(r.it); PIC.delete(r.it.id); m.position.copy(at); m.scale.setScalar(s * 0.25); m.userData.bob = null; scene.add(m); props.push(m); return m; }
+  function newPic(r, at, s) { const m = PIC.get(r.it.id) || itemPic(r.it); PIC.delete(r.it.id); m.position.copy(at); m.scale.setScalar(s * 0.25); m.userData.bob = null; scene.add(m); props.push(m); return m; }
   async function openCap(c, r, dead) { // 톡톡톡 → 뚜껑이 열리며 아이템
     const g = r.grade, P = c.P, base = c.rotation.z, pos = c.position.clone(), s0 = c.scale.x, hi = isHigh(g);
     for (let i = 0; i < 3; i++) {
@@ -216,7 +216,7 @@ function create() {
       }, E.lin); if (dead()) return;
     }
     hint('');
-    if (g === 'myth' && (r.it.cat === 'smash' || r.it.cat === 'emote') && cfg.onMyth) { await cutScene(r, dead); if (dead()) return; }
+    if (g === 'myth' && (r.it.cat === 'smash' || r.it.cat === 'emote' || r.it.cat === 'paddle') && cfg.onMyth) { await cutScene(r, dead); if (dead()) return; }
     A.playGacha('capPop'); A.playGacha(hi ? 'shine' : 'pop');
     const m = newPic(r, pos, SZ); P.roll.visible = false;
     let halo = null;

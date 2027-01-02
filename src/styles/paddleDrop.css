@@ -1,0 +1,5 @@
+/* 🎰 신화 탁구채 뽑기 등장 장면 (src/paddleDrop.js, ui/dress.js paddleCut): 캡슐 빛 덮개 + 작은 안내 한 줄. id가 smash-로 시작해야 컷신 동안 안 숨음 */
+#smash-drop { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+#smash-drop i { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 46%, #fff6e6 0, #f4b9a4 38%, #a3283c 100%); }
+#smash-drop p { position: absolute; left: 0; right: 0; bottom: 5vh; margin: 0; text-align: center; font: 500 clamp(14px, 1.1vw, 18px) var(--font-ui); color: #efe0c2; text-shadow: 0 1px 3px #120e20, 0 0 10px #120e20c0; opacity: 0; transition: opacity .25s; }
+#smash-drop.say p { opacity: 1; }
