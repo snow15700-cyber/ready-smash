@@ -6,6 +6,7 @@ import { TOON } from '../../outfits.js';
 import { talkBubble } from '../village/kid.js';
 import { RES, RESIDENTS } from './data.js';
 import { createResident, moveNames } from './people.js';
+import { SONGS, createSinger } from './song.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math;
 const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'new') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
@@ -50,13 +51,17 @@ function draw() {
   $('note').textContent = NOTE[st.view]; $('r-view').innerHTML = `<span>보기</span>${tab('view', 'all', '모두 보기', st.view === 'all')}${tab('view', 'one', '한 명씩', one)}${tab('view', 'far', '게임 거리에서', st.view === 'far')}${st.view === 'far' ? `<span class="in">곳</span>${tab('place', 'plaza', '광장', st.place === 'plaza')}${tab('place', 'village', '마을', st.place === 'village')}` : ''}`;
   $('r-who').hidden = $('r-act').hidden = !one;
   $('r-who').innerHTML = ['plaza', 'village'].map((p, i) => `<span class="${i ? 'in' : ''}">${i ? '마을' : '광장'}</span>${RESIDENTS.filter((x) => x.place === p).map((x) => tab('who', x.id, x.name, st.who === x.id)).join('')}`).join('');
-  $('r-act').innerHTML = `<span>움직임</span>${Object.entries(moveNames(st.who)).map(([k, t]) => tab('act', k, t, st.act === k)).join('')}`;
+  $('r-act').innerHTML = `<span>움직임</span>${Object.entries(moveNames(st.who)).map(([k, t]) => tab('act', k, t, st.act === k)).join('')}${st.who === 'singer' ? `<span class="in">노래 듣기</span>${SONGS.map((s, i) => tab('song', i, s.name, tune === i)).join('')}` : ''}`;
   const two = one; $('r-cmp').hidden = !two; $('r-cmp').innerHTML = `<span>비교</span>${[['new', '새 모습만'], ['both', '나란히'], ['old', '전 모습만']].map(([k, t]) => tab('cmp', k, t, st.cmp === k)).join('')}`; for (const id of Object.keys(OLD)) OLD[id].root.visible = false; if (two && st.cmp !== 'new') old1(st.who).root.visible = true;
   const L = now().here; for (const x of RESIDENTS) P[x.id].root.visible = L.includes(x); if (st.view === 'all') RESIDENTS.forEach((x, i) => P[x.id].root.position.set((i - 3.5) * 1.02, 0, 0));
   if (two && st.cmp === 'old') P[st.who].root.visible = false;
   $('tags').innerHTML = st.view === 'one' ? (two && st.cmp === 'both' ? '<div class="nm" data-side="-1">전 모습</div><div class="nm" data-side="1">새 모습</div>' : '') : L.map((x) => `<div class="nm" data-id="${x.id}">${x.name}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
 }
-$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; for (const k of ['view', 'who', 'act', 'place', 'cmp']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
+// 🎸 기타등등 노래 듣기 (song.js): 누르면 공연 동작을 처음부터 + 그 노래
+let AC = null, tune = -1, sung = 0; const singer = createSinger(() => AC && { ctx: AC, out: AC.destination });
+$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.song) { AC ||= new AudioContext(); AC.resume(); tune = tune === +d.song ? -1 : +d.song; sung = -1; d.act = 'a'; } else if (d.who || d.act || d.view) tune = -1; if (tune < 0) singer.rest();
+  for (const k of ['view', 'who', 'act', 'place', 'cmp']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
 let drag = null; const cv = renderer.domElement, v = new THREE.Vector3(); cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, m: 0 }; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const d = e.clientX - drag.x; drag.x = e.clientX; drag.m += Math.abs(d); spin += d * 0.008; });
 cv.addEventListener('pointerup', (e) => { if (drag?.m < 5 && st.view !== 'one') { let best = null, bd = 70; for (const r of now().here) { v.copy(P[r.id].root.position).setY(0.7).project(cam); const d = Math.abs((v.x * 0.5 + 0.5) * innerWidth - e.clientX); if (d < bd) { bd = d; best = r.id; } } if (best) { st.who = best; st.view = 'one'; spin = yaw0; draw(); } } drag = null; });
 let W = 1, Hh = 1; function resize() { W = innerWidth; Hh = innerHeight - (q.has('shot') ? 0 : $('bar').offsetHeight); renderer.setSize(W, Hh); cam.aspect = W / Hh; cam.updateProjectionMatrix(); } addEventListener('resize', resize);
@@ -74,6 +79,7 @@ function step(dt, snap) {
     const tag = $('tags').querySelector(`[data-id="${r.id}"]`); if (tag) { v.copy(o.position).setY(st.view === 'all' ? -0.1 : p.h + 0.12).project(cam); tag.style.left = `${(v.x * 0.5 + 0.5) * W}px`; tag.style.top = `${(0.5 - v.y * 0.5) * Hh}px`; tag.classList.toggle('up', st.view === 'far'); }
   });
   if (bub.s.visible) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(st.cmp === 'both' ? 0.72 : 0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
+  if (tune >= 0) { if (sung < 0 && !singer.ready[tune]) singer.prep(tune); else { if (sung < 0) { sung = 0; T = 0; } else sung += dt; if (sung > 24) { tune = -1; singer.rest(); draw(); } else singer.play(tune, sung, 0.8); } }
   renderer.render(scene, cam);
 }
 function frame(n) { meter(n - last); const dt = min(0.05, (n - last) / 1000); last = n; if (STOP == null) { T += dt; step(dt, false); } if (!window.__stop) requestAnimationFrame(frame); }

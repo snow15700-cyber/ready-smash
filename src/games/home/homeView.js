@@ -28,7 +28,7 @@ import { HOME_SPEED, RUN, alongPath, restPath } from './homeWalk.js';
 import { openRoom } from '../village/driveStep.js';
 import { villageRoom, villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { roomFloor, villageField, villageFieldOff } from '../../field/villageField.js';
-import { walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
+import { LAKE_R, walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
 import { createDoorCut } from '../village/doorCut.js';
 import { createShopDoor } from '../village/shopDoor.js';
 import { createShelterTable } from '../village/shelterTable.js';
@@ -635,7 +635,7 @@ export function createHomeView(canvas, o) {
     if (STEALTH && !IS_MOBILE) clues ||= createClues(village.scene, walkY, 'village');
     npc ||= createVillageNpc({ scene: village.scene, camera, st, rules: R2, homes: () => npcLots.filter((h) => village.world.fronts[h.lot]).map((h) => ({ id: h.npc, at: R2.nearest(...village.world.fronts[h.lot]) })).filter((h) => h.at), party: () => party, crew: () => train?.size() || 1, onTalk: (v) => { st.path = []; st.moving = false; sk.v = [0, 0]; keys.clear(); mark.visible = false; o.onTalk?.(v); }, free: () => !!out && on && !shot && !drive && !sled?.on && !inCar() && !train?.on && !snow?.rolling && !doorCut.on && !fight?.on }); // 🧭 숨은 단골 (npc.md)
     const handy = () => !!out && on && !shot && !drive && !sled?.on && !inCar() && !train?.on && !snow?.rolling && !doorCut.on && !fight?.on;
-    folk ||= createVillageResidents({ scene: village.scene, ren, camera, rules: R2, st, count: () => 1 + [...others.values()].filter((f) => f.out).length, free: () => handy() && !npc?.talking, quiet: () => !handy() || !!npc?.talking });
+    folk ||= createVillageResidents({ scene: village.scene, ren, camera, rules: R2, st, count: () => 1 + [...others.values()].filter((f) => f.out).length, free: () => handy() && !npc?.talking, quiet: () => !handy() || !!npc?.talking, mute: () => !out || !on || Math.hypot(st.x, st.z) < LAKE_R }); // 얼음 위 = 클럽 노래가 나오는 곳이라 기타등등 노래는 끔
     fight = o.fight?.({ npcs: folk?.figs, scene: village.scene, camera, canvas, st, sk, me, others, rules: () => rules, train: () => train, fp: () => cam.fpK > 0.5, can: canThrow, shown: onFoot, zoom: (k) => { zoomK = Math.max(1, k || 1); }, before: () => { if (snow?.rolling) snow.letGo(); } }) || null;
     if (!back) stroll();
     return true;

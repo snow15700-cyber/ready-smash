@@ -6,10 +6,10 @@ import { VILLAGE_IDS } from './routine.js';
 
 let now = null, cast = null; const figs = new Map(); // now = 지금 마을 화면 { scene, ren, camera, rules, count() }. 몸은 마을에 다시 와도 그대로 씀
 const plan = (a, b) => { const q = now.rules.nearest(...b) || b; return dryRoute(now.rules, a, q) || [q]; }; // 얼음 위로는 안 감
-// v = { scene, ren, camera, rules(걷기), st(내 자리), count() 마을에 나와 있는 사람 수, free() 말을 걸 수 있나, quiet() 혼잣말을 안 보일 때 }
+// v = { scene, ren, camera, rules(걷기), st(내 자리), count() 마을에 나와 있는 사람 수, free() 말을 걸 수 있나, quiet() 혼잣말을 안 보일 때, mute() 노래를 끌 때 }
 export function createVillageResidents(v) {
   if (!ON) return null; now = v;
-  cast ||= createCast({ ids: VILLAGE_IDS, plan, stand: (x, z) => now.rules.ok(x, z) && Math.hypot(x, z) > 24.5, height: (x, z) => walkY(x, z) + 0.02, doors: () => Object.values(SHOPS).map((s) => s.front), figs, root: () => now?.scene, gl: () => now, full: () => now.count() >= 6 });
+  cast ||= createCast({ ids: VILLAGE_IDS, plan, stand: (x, z) => now.rules.ok(x, z) && Math.hypot(x, z) > 24.5, height: (x, z) => walkY(x, z) + 0.02, doors: () => Object.values(SHOPS).map((s) => s.front), figs, root: () => now?.scene, gl: () => now, full: () => now.count() >= 6, mute: () => now.mute() });
   cast.enter(); cast.prep(); let near = '';
   return {
     cast, figs, rules: v.rules, get near() { return near; }, name: (id) => cast.all.find((r) => r.id === id)?.name || '', walkers: () => cast.walkers(), talk: (id) => cast.talk(id),

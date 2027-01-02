@@ -3,13 +3,14 @@
 //  사람이 많으면 가까운 문으로 걸어 들어감 · 안 보이거나 멀면 쉼
 import * as THREE from 'three';
 import { srvClockReady, srvNow, syncServerClock } from '../../account.js';
-import { playUI } from '../../audio.js';
+import { audioBus, playUI } from '../../audio.js';
 import { IS_MOBILE } from '../../ui/state.js';
 import { talkBubble } from '../village/kid.js';
 import { RES } from './data.js';
 import { createResident } from './people.js';
 import { createRoutine, crowd, stay } from './routine.js';
 import { HI, OK, RAIN, WALL, WALL_P } from './says.js';
+import { SONGS, createSinger } from './song.js';
 
 const { hypot, atan2, sin, cos, min, max, exp } = Math, Q = new URLSearchParams(location.search);
 const FAR = 48, NEAR_TAG = 13, HEAR = 13, MEET = 1.8, WAIT = 6, SAY = 4.5, SLOW = 24; // 안 그리는 거리 · 이름표 · 혼잣말이 보이는 거리 · 멈춰서 나를 보는 거리 · 기다려 주는 초 · 말풍선 초 · 동작을 띄엄띄엄 하는 거리 (m)
@@ -18,12 +19,12 @@ export const SAYS = OK; // 혼잣말·수다·첫인사 (끄기 = says.js OK)
 const wrap = (a) => atan2(sin(a), cos(a)), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), dist = (p, r) => hypot(p[0] - r.x, p[1] - r.z);
 function blob() { const m = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.26, depthWrite: false })); m.position.y = 0.03; return m; }
 
-// o = { ids, plan(a, b) → 걸어갈 점들, stand(x, z) 설 수 있나, height(x, z), doors() → [[x, z]] 붐빌 때 들어가는 문, root() 세울 곳, gl() → { ren, camera, scene }, figs 눈싸움이 맞힐 사람 Map, full() 미리 만들지 말 만큼 붐비나, rain() }
+// o = { ids, plan(a, b) → 걸어갈 점들, stand(x, z) 설 수 있나, height(x, z), doors() → [[x, z]] 붐빌 때 들어가는 문, root() 세울 곳, gl() → { ren, camera, scene }, figs 눈싸움이 맞힐 사람 Map, full() 미리 만들지 말 만큼 붐비나, rain(), mute() 노래가 안 들릴 때 }
 export function createCast(o) {
   // st: sched 하루대로 · free 내 화면에서만 딴 곳에 있음(돌아가는 중) · leave 들어가는 중 · gone 안에 있음
   const all = o.ids.map((id) => ({ id, name: RES[id].name, m: null, st: 'gone', x: 0, z: 0, yaw: 0, y: null, path: null, seek: 0, hold: 0, near: 0, say: 0, line: 0, size: 1, acc: 0, u: 0, fig: null }));
   const rt = createRoutine(o.ids, o.plan, o.stand, SAYS), dbg = { ms: 0, people: null }, made = []; // made = 점검용 [누구, 만든 ms]
-  let last = 0, first = 0, out = 4, seen = false, bub = null, madeAt = 0, keep = o.ids, job = 0;
+  let last = 0, first = 0, out = 4, seen = false, bub = null, madeAt = 0, keep = o.ids, job = 0; const song = o.ids.includes('singer') ? createSinger(audioBus) : null, side = new THREE.Vector3();
   const msNow = () => srvNow() + dbg.ms, door = (x, z) => o.doors().reduce((a, b) => (hypot(a[0] - x, a[1] - z) < hypot(b[0] - x, b[1] - z) ? a : b));
   function make(r) { // 셰이더까지 준비된 뒤에 보임
     const t = performance.now(), m = createResident(r.id); m.root.visible = false; m.root.name = 'resident'; m.root.traverse((q) => { q.userData.noBake = true; q.castShadow = false; }); m.root.add(blob()); r.m = m;
@@ -55,7 +56,13 @@ export function createCast(o) {
     if (!want) { r.st = 'gone'; return; } const q = at(r, ms); Object.assign(r, { st: 'sched', x: q.x, z: q.z, yaw: q.yaw, to: q.yaw, y: null, path: null, size: 1, hold: 0, say: 0, near: 0 });
   }
   const hide = (r) => { if (r.m) r.m.root.visible = false; r.out = false; o.figs.delete(r.id); };
-  function off() { for (const r of all) { hide(r); r.say = r.hold = 0; r.back = true; } if (bub) bub.s.visible = false; }
+  // 🎸 공연하는 동안 노래 (song.js): 4m 안이 가장 크고 24m에서 안 들림. 머무는 곳마다 다른 곡, 시각으로 정해서 모두 같은 곳을 들음
+  function sing(r, now, d, ms, camera) {
+    const on = d < 24 && !o.mute?.(), i = rt.slot(r.id, ms).k % SONGS.length; if (d < 34) song.prep(i);
+    if (!on || r.st !== 'sched' || now.move !== 'a') { song.rest(); return; } const k = 1 - max(0, d - 4) / 20; side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse);
+    song.play(i, now.u, 0.34 * k * k, max(-0.7, min(0.7, side.x / max(4, d))));
+  }
+  function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.back = true; } if (bub) bub.s.visible = false; }
   function bubble() { if (!bub) bub = talkBubble(); const root = o.root(); if (bub.s.parent !== root) root.add(bub.s); return bub; }
   // 들어오는 로딩 창 뒤에서 한 명씩 미리 만듦(한 명 50~80ms — 놀다가 만들면 툭 끊김). 그동안은 장면이 쉬므로 따로 돌림. 붐비면 안 만들고 필요할 때만
   function prep() { clearTimeout(job); const r = all.find((q) => !q.m); if (!r || !o.root() || o.full()) return; madeAt = performance.now() / 1000; r.back = true; make(r); job = setTimeout(prep, 120); }
@@ -71,7 +78,7 @@ export function createCast(o) {
       if (r.back || !r.m?.ready || (!shown && !r.out && (r.st !== 'free' || dist(p, r) > FAR))) { snap(r, want, ms); r.back = false; }
       if (r.st === 'gone') { if (!want) { hide(r); continue; } const q = at(r, ms); if (hypot(q.x - p[0], q.z - p[1]) < 14) { const D = door(q.x, q.z); Object.assign(r, { st: 'free', x: D[0], z: D[1], y: null, size: 0, path: null }); } else snap(r, want, ms); }
       const d = dist(p, r); if (!r.m) { if (r.st !== 'gone' && d < FAR + 6 && t - madeAt > 0.5) { madeAt = t; make(r); } continue; } // 0.5초에 한 명씩 만듦
-      const now = move(r, dt, p, want, ms); if (r.st === 'gone' || d > FAR || !r.m.ready) { hide(r); continue; }
+      const now = move(r, dt, p, want, ms); if (song && r.id === 'singer') sing(r, now, d, ms, camera); if (r.st === 'gone' || d > FAR || !r.m.ready) { hide(r); continue; }
       const g = r.m.root; r.yaw += wrap((r.to ?? r.yaw) - r.yaw) * (1 - exp(-dt * 6)); r.fig.yaw = r.yaw; const y = o.height(r.x, r.z); r.y = r.y === null ? y : r.y + (y - r.y) * (1 - exp(-dt * 12));
       root.localToWorld(sp.center.set(r.x, r.y + 0.9, r.z)); sp.radius = 1.5; r.out = !fr.intersectsSphere(sp); g.visible = !r.out; if (r.out) { o.figs.delete(r.id); continue; } // 화면 밖: 자리만 계산
       g.position.set(r.x, r.y, r.z); g.rotation.set(0, r.yaw, 0); r.base ??= g.scale.x; g.scale.setScalar(max(0.01, r.base * r.size)); if (r.st !== 'leave' && r.size === 1) o.figs.set(r.id, r.fig); else o.figs.delete(r.id);
@@ -84,7 +91,7 @@ export function createCast(o) {
     B.s.position.set(w.x, w.y + w.m.h + 0.62, w.z); B.fit(camera, dt);
   }
   return {
-    all, rt, dbg, made, figs: o.figs, prep, tick, off, people: () => all.filter((r) => r.m?.root.visible && r.size === 1), walkers: () => all.filter((r) => r.st !== 'gone' && keep.includes(r.id)),
+    all, rt, dbg, made, song, figs: o.figs, prep, tick, off, people: () => all.filter((r) => r.m?.root.visible && r.size === 1), walkers: () => all.filter((r) => r.st !== 'gone' && keep.includes(r.id)),
     // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). 3단계에서 AI로 바뀜
     talk(id) {
       const r = all.find((q) => q.id === id); if (!r?.m) return; const B = bubble(); for (const q of all) if (q !== r) q.say = 0; const L = RES[id].lines, h = new Date(msNow()).getHours();
