@@ -63,7 +63,7 @@ const mix = (a, b, k) => ({ H: a.H.map((x, i) => x + (b.H[i] - x) * k), psi: a.p
 const P = (H, psi, s, phi = 0) => ({ H, psi, s, phi });
 const arm = (k) => { q.setFromAxisAngle(AX[1], k.psi).multiply(q2.setFromAxisAngle(AX[2], k.phi)).multiply(q2.setFromAxisAngle(AX[0], k.s)); eu.setFromQuaternion(q, 'YXZ'); v.set(...GRIP).applyQuaternion(q); return { pos: [k.H[0] - v.x, k.H[1] - v.y, k.H[2] - v.z], rot: [eu.x, eu.y, eu.z] }; };
 // 세상에서 본 방향(dir)을 겨누는 각도 (허리를 돌리거나 숙여도 총은 똑바로)
-const aim = (c, H, dir) => { v.copy(dir).normalize().applyQuaternion(c.chest.getWorldQuaternion(q).invert()); return P(H, Math.atan2(-v.x, -v.z), Math.asin(Math.max(-1, Math.min(1, v.y)))); };
+const aim = (c, H, dir) => { v.copy(dir).normalize().applyQuaternion((c.chest || c.body).getWorldQuaternion(q).invert()); return P(H, Math.atan2(-v.x, -v.z), Math.asin(Math.max(-1, Math.min(1, v.y)))); };
 const keys = (list, t) => { for (let i = list.length - 1; i >= 0; i--) if (t >= list[i][0]) return list[i + 1] ? mix(list[i][1], list[i + 1][1], ss((t - list[i][0]) / (list[i + 1][0] - list[i][0]))) : list[i][1]; return list[0][1]; };
 const TAU = Math.PI * 2, kick = (a, len = 0.3) => (a < 0 || a > len ? 0 : (1 - a / len) ** 2 * Math.min(1, a / 0.02 + 0.3)); // 반동
 const HIP = P([0.02, 0.8, -0.34], 0.15, -0.85), TWIRL = P([0.36, 0.95, -0.28], 1.35, 0.1), BLOW = P([0.04, 0.83, -0.33], 0.08, 1.28), UP = P([0.34, 1, -0.16], 0.45, 1.05);
@@ -92,12 +92,12 @@ export function gunPoint(c, p, e) { // 🏓 점수를 땄을 때 (1.7초): 손�
   return p;
 }
 // 🏆 승리 포즈 '하이눈 보안관'(mythicEmotes/western.js): 돌리기 → 후~ → 안 보고 등 뒤로 탕(2.40) → 어깨에 척
-export function gunVictory(c, t) {
+export function gunVictory(c, t, plaza = false) { // plaza = 광장 감정표현: 어느 쪽을 보고 서 있든 제 등 뒤로
   const u = c.paddleModel.userData, end = ss((t - 3.1) / 0.5);
   let k = keys([[0, TWIRL], [1.25, TWIRL], [1.55, BLOW], [2.1, BLOW]], t);
   u.setEdge(t < 1.4 ? -TAU * 5 * (1 - (1 - cl((t - 0.05) / 1.25)) ** 1.3) : t > 3.1 ? -TAU * 2 * ss((t - 3.15) / 0.55) : 0);
   if (t > 2.1) {
-    const b = aim(c, [0.4, 0.93, 0.02], dir.set(0.3, 0.14, -1)); if (b.psi > 0) b.psi -= TAU; // 바깥쪽으로 돌려 뒤를 겨눔
+    const b = aim(c, [0.4, 0.93, 0.02], plaza ? dir.set(-0.3, 0.3, 1).applyQuaternion(c.group.getWorldQuaternion(q)) : dir.set(0.3, 0.14, -1)); if (b.psi > 0) b.psi -= TAU; // 바깥쪽으로 돌려 뒤를 겨눔
     const r = kick(t - 2.4, 0.5);
     k = mix(k, b, ss((t - 2.1) / 0.24)); k.s += 0.95 * r; k.H[1] += 0.07 * r;
     k = mix(k, { ...UP, H: [0.36, 0.98, -0.14] }, end);

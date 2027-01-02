@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
-import { CRUSH_T, gloveVictory } from '../mythGlove.js';
+import { CRUSH_T, glovePlaza, gloveVictory, PLAZA_CRUSH } from '../mythGlove.js';
+import { plazaPair } from './plazaPair.js';
 import {
   clamp,
   lerp,
@@ -863,6 +864,10 @@ export const meteor = {
 
   playPlaza(ctx) {
     // 광장 제자리 3D 연출 ONLY (카메라·배경·2D 오버레이 점유 없음)
+    const hold = plazaPair(ctx, 'meteor'), DN = 24; // ☄️ 황금 건틀렛을 끼었으면 승리 포즈처럼 운석을 불러 주먹으로 부숨
+    const dust = hold && ctx.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DN * 3), 3)), new THREE.PointsMaterial({ map: fxTex('glow'), color: '#ffb060', size: 0.11, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    if (dust) { dust.visible = false; dust.frustumCulled = false; }
+    const rockAt = new THREE.Vector3();
     const craterRing = ctx.add(new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.88, 32),
       new THREE.MeshBasicMaterial({
@@ -956,6 +961,13 @@ export const meteor = {
         miniMeteor.position.set(Math.cos(a) * 0.62, 1.25 + hover * 0.36 + Math.sin(a * 1.5) * 0.1, Math.sin(a) * 0.62);
         miniMeteor.scale.setScalar(0.85 * Math.max(0.01, env));
         miniMeteor.userData.rock.rotation.set(t * 2.6, t * 3.2, 0);
+        if (hold) {
+          const g = glovePlaza(ctx.char, t, !!ctx.audioCtx); hold.at(t, g);
+          const s = (t - PLAZA_CRUSH) / 0.7, at = (ctx.char.chest || ctx.char.body); dust.visible = s > 0 && s < 1;
+          if (s < 0) { at.updateWorldMatrix(true, false); ctx.props.worldToLocal(at.localToWorld(rockAt.set(...g.rock))); }
+          miniMeteor.position.lerp(rockAt, g.call); miniMeteor.scale.multiplyScalar((1 - 0.45 * g.call) * Math.max(0.01, 1 - g.crush)); miniMeteor.visible = g.crush < 1;
+          if (dust.visible) { const P = dust.geometry.attributes.position; for (let n = 0; n < DN; n++) { const b = n * 2.4, up = 1 - 2 * ((n + 0.5) / DN), r = Math.sqrt(1 - up * up), d = (0.1 + 0.55 * easeOut(s)) * (0.5 + seeded(n, 51) * 0.6); P.setXYZ(n, rockAt.x + Math.cos(b) * r * d, rockAt.y + up * d - 0.3 * s * s, rockAt.z + Math.sin(b) * r * d); } P.needsUpdate = true; dust.material.opacity = 1 - s * s; }
+        }
 
         for (const r of rocks) {
           const ra = r.a + t * 1.6;
@@ -991,7 +1003,7 @@ export const meteor = {
           });
         }
       },
-      clear() {},
+      clear() { hold?.off(); },
     };
   },
 };

@@ -24,6 +24,7 @@ function shoulderRod(c) {
 }
 // 매 프레임 (hands.sway 다음, 감정표현 앞). seat = 탁구대 자리에 섬 → 탁구채 · emo = 감정표현 중 → 손은 감정표현이 움직임
 export function tickCarry(c, { seat = false, emo = false, now = 0, walk = 0, phase = 0 } = {}) {
+  const U = c.paddleModel?.userData; if (U?.pair && c.paddleModel.visible && !c.carryS?.sig) U.tick(now); // 신화 탁구채(paddle-myth.md): 불꽃·건반·주먹이 광장에서도 움직임
   const spin = emo && now - (c.spinAt ?? -9) < 0.3; // 탁구채 돌리기 감정표현은 탁구채가 있어야 함
   const kind = seat || spin ? null : c.carry || null;
   if (!kind && !c.carryS) return;

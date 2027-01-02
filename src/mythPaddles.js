@@ -223,6 +223,16 @@ export function katanaVictory(model, t, CLICK) {
   else if (t > 0.95) { const q = wipe(h, model, (t - wipe0) / (wipe1 - wipe0), up); model.userData.glint(flash(t - CLICK)); left = mix([-0.28, 0.72, -0.15], q, up); if (t > CLICK) left = mix(q, [-0.24, 0.6, -0.16], ss((t - CLICK - 0.3) / 0.5)); }
   return { armPos: h.pos, armRot: h.rot, leftHand: left, rotY: 3.85 - 0.7 * ss((t - CLICK - 0.22) / 0.1) }; // 카메라에 앞모습이 보이게 (장면이 바뀔 때 방향도 바꿈)
 }
+// 😀 광장 감정표현(mythicEmotes/samurai.js playPlaza, 4초): 허리에서 뽑아 베기(0.45초) → 칼날을 훑어 번개 끄기 → CLICK에 '찰칵' → 번개가 다시 켜지며 비껴 듦
+export const PLAZA_CUT = 0.45;
+export function katanaPlaza(model, t, CLICK) {
+  const wipe0 = 1.05, up = ss((t - 0.72) / 0.32), back = ss((t - CLICK - 0.75) / 0.45), cut = cl((t - PLAZA_CUT + 0.05) / 0.13);
+  const h = back > 0 ? hold('cross', 'shine', back) : t < 0.72 ? hold('waist', 'after', cut * cut * (3 - 2 * cut)) : hold('after', 'cross', up);
+  let left = null;
+  if (back > 0) { model.userData.setGlow(0, ss((t - CLICK - 0.85) / 0.35), 1); left = mix([-0.24, 0.6, -0.16], [-0.27, 0.78, -0.12], back); }
+  else if (t > 0.72) { const q = wipe(h, model, (t - wipe0) / (CLICK - 0.04 - wipe0), up); model.userData.glint(flash(t - CLICK)); left = t > CLICK ? mix(q, [-0.24, 0.6, -0.16], ss((t - CLICK - 0.3) / 0.45)) : mix([-0.28, 0.72, -0.15], q, up); }
+  return { armPos: h.pos, armRot: h.rot, left };
+}
 // 🎬 컷신 '천뢰일섬'(motion/cutPose.js) · 🏓 포인트 마무리용: poses.js 자세 값에 덮어쓰기
 export const toPose = (p, h, left, rest, k = 1) => { const m = (a, b) => a + (b - a) * k; p.ap = m(p.ap, h.rot[0]); p.ay = m(p.ay, h.rot[1]); p.ar = m(p.ar, h.rot[2]); p.ax = m(p.ax, h.pos[0] - 0.19); p.ayy = m(p.ayy, h.pos[1] - 0.98); p.az = m(p.az, h.pos[2]); if (left) { p.ox = m(p.ox, left[0] - rest.x); p.oy = m(p.oy, left[1] - rest.y); p.oz = m(p.oz, left[2] - rest.z); } };
 export function katanaCut(c, p, e, D, ST) {
