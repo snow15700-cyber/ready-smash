@@ -325,7 +325,7 @@ const GUITAR_CHORDS = [
 let chordIdx = 0;
 
 // 소리마다 음량 맞추기 (기본 타구음과 비슷하게 들리게. 수세미는 일부러 작게)
-const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1 };
+const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1 };
 
 const HIT_SKINS = {
   // 식빵·바게트·도넛·와플·피자: 빵 '푸석'
@@ -487,6 +487,22 @@ const HIT_SKINS = {
     lfo.stop(t + len + 0.05);
     burst(o, t, { f: 2200, q: 1, amp: 0.04 * k, a: 0.01, d: len * 0.4 }); // 바람 새는 소리
     mode(o, t, 260, 0.16 * k, 0.014); // 고무 '퐁'
+  },
+  // 신화 리볼버(paddle-myth.md): '탕' 짧고 단단하게(계속 들어도 안 시끄럽게) + 공이치기 쇳소리. 블록은 총열에 '팅'
+  revolver(o, t, { k, p, grade }) {
+    tick(o, t, 3600, 5, 0.3 * k, 0.006);
+    if (grade === 'block' || grade === 'bad') { mode(o, t, 1150 * p, 0.3 * k, 0.07); mode(o, t, 2870 * p, 0.14 * k, 0.05); return; }
+    const big = grade === 'perfect' || grade === 'hard' ? 1 : 0.6;
+    burst(o, t, { type: 'lowpass', f: 5200, f2: 420, q: 0.7, amp: 0.62 * k, a: 0.001, d: 0.022 + 0.03 * big, sweep: 0.07 });
+    mode(o, t, 128 * p, 0.55 * k, 0.03 + 0.03 * big, 0.9);
+    mode(o, t + 0.01, 1900 * p, 0.07 * k * big, 0.09);
+  },
+  revolver_wake(o, t, { k }) { // 깨어남: 탄창 '차르륵' → 화르르
+    for (let i = 0; i < 7; i++) tick(o, t + i * 0.035 + i * i * 0.002, 2600 + i * 160, 5, 0.34 * k, 0.008);
+    burst(o, t + 0.3, { type: 'lowpass', f: 300, f2: 1300, q: 0.8, amp: 0.4 * k, a: 0.08, d: 0.2, sweep: 0.2 });
+  },
+  revolver_click(o, t, { k }) { // 후~
+    burst(o, t, { f: 900, f2: 1700, q: 0.9, amp: 0.3 * k, a: 0.07, d: 0.16, sweep: 0.2 });
   },
   // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
   katana(o, t, { k, p, grade }) {
