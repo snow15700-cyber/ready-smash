@@ -62,4 +62,4 @@
 @media (prefers-reduced-motion: reduce) { #gacha-show.gshop, .gshop .gp-res.on, .gshop .gp-sum { animation: none; } }
 
 /* 🔴 신화 컷신 중: 3D 화면과 컷신 글자(#smash-…)만 남기고 꾸미기 창·광장 버튼 등은 모두 숨김 */
-body.myth-cut > *:not(#c):not([id^="smash-"]):not(#gacha-show) { visibility: hidden !important; }
+body.myth-cut > *:not(#c):not([id^="smash-"]):not(#gacha-show):not(.mythic-emote-overlay) { visibility: hidden !important; }

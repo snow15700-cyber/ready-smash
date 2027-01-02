@@ -167,22 +167,13 @@ export function mythicEmoteImage(it, px = 128) {
   g.lineWidth = Math.max(2, px * 0.04);
   g.strokeRect(g.lineWidth * 0.5, g.lineWidth * 0.5, px - g.lineWidth, px - g.lineWidth);
 
-  // 중앙 심볼 이모지
+  // 중앙 심볼 이모지 (텍스트 라벨 없이 깔끔한 아이콘 배지)
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `${Math.round(px * 0.46)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-  g.shadowColor = 'rgba(0,0,0,0.6)';
+  g.font = `${Math.round(px * 0.54)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  g.shadowColor = 'rgba(0,0,0,0.55)';
   g.shadowBlur = Math.round(px * 0.08);
-  g.fillText(def.emo, px * 0.5, px * 0.47);
-
-  // 하단 MYTH 배지
-  g.shadowBlur = 0;
-  g.fillStyle = 'rgba(10,8,20,0.62)';
-  const bh = Math.round(px * 0.2);
-  g.fillRect(0, px - bh, px, bh);
-  g.fillStyle = '#ffe9b8';
-  g.font = `800 ${Math.round(px * 0.11)}px Pretendard,sans-serif`;
-  g.fillText('MYTHIC', px * 0.5, px - bh * 0.48);
+  g.fillText(def.emo, px * 0.5, px * 0.52);
 
   const url = c.toDataURL();
   badgeCache.set(key, url);

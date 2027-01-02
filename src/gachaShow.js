@@ -130,7 +130,7 @@ const BIG = { body: outfitImage, head: headImage, face: faceImage, acc: accImage
 // 😀 그림 파일이 없는 전설 감정표현은 그 포즈를 크게 새로 찍음(시간이 걸려서 뽑기를 시작할 때 미리, emoteThumb.js)
 const EMO_BIG = {};
 function preEmote(it) {
-  if (it?.cat !== 'emote' || it.grade !== 'legend' || it.id in EMO_BIG || bigFile(it.id)) return;
+  if (it?.cat !== 'emote' || !isHigh(it.grade) || it.id in EMO_BIG || bigFile(it.id)) return;
   EMO_BIG[it.id] = '';
   import('./emoteThumb.js').then((m) => m.emoteImage(it, 512)).then((u) => { EMO_BIG[it.id] = u || ''; }).catch(() => {});
 }
