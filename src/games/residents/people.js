@@ -1,6 +1,7 @@
 // 🏘️ AI 주민 한 사람 세우기: 우리 캐릭터 + 옷·머리 + 든 물건 + 동작 (docs/dev/residents.md). 서버·네트워크 없음
 // 동작은 시각 t만 보고 정해짐(같은 t = 같은 자세) → 나중에 광장에서 모두에게 같게 보이게 할 수 있음. 바뀔 때만 부드럽게 이어 줌
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './looks.js';
 import { pack } from './looks.js';
 import { RES } from './data.js';
@@ -12,8 +13,10 @@ import { hidePaddle } from '../fishing/world.js';
 import { makeBend } from '../../motion/bend.js';
 import { FINE } from './fine/moves.js';
 import { buildSleuth } from './fine/sleuth.js';
+import { buildCaster, buildCourier, buildMaster } from './fine/plaza.js';
+import { buildGranny, buildPoet, buildReporter, buildSinger } from './fine/village.js';
 
-const SEW = { sleuth: buildSleuth }; // 새 옷(0-2단계)이 있는 사람 — 한 명씩 늘림
+const SEW = { caster: buildCaster, master: buildMaster, sleuth: buildSleuth, courier: buildCourier, granny: buildGranny, singer: buildSinger, reporter: buildReporter, poet: buildPoet }; // 새 옷(0-2단계)
 
 const { sin, cos, PI, abs, min, max, exp } = Math;
 const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o }), cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7));
@@ -39,7 +42,7 @@ const PROPS = {
   reporter(h) { const n = h.L; pack().put(box(0.13, 0.17, 0.012)).done(lam('#3d56a6'), n); pack().put(box(0.118, 0.155, 0.01), [0, 0, 0.009]).done(lam('#fffdf2'), n); const r = pack(); for (let i = 0; i < 6; i++) r.put(new THREE.TorusGeometry(0.008, 0.0022, 5, 10), [-0.05 + i * 0.02, 0.086, 0.004], [0, PI / 2, 0]); r.done(lam('#c9ced6'), n);
     pack().put(cyl(0.008, 0.008, 0.13, 7), [0, 0.01, 0]).done(lam('#f2b632'), h.R); pack().put(new THREE.ConeGeometry(0.008, 0.025, 7), [0, -0.067, 0], [PI, 0, 0]).put(cyl(0.0085, 0.0085, 0.018, 7), [0, 0.083, 0]).done(lam('#e77c6a'), h.R);
     const c = h.B; pack().put(box(0.17, 0.11, 0.065)).put(cyl(0.043, 0.047, 0.05, 20), [0, -0.004, -0.05], [PI / 2, 0, 0]).put(box(0.055, 0.03, 0.04), [0.045, 0.066, 0]).done(lam('#2f333d'), c); pack().put(box(0.172, 0.03, 0.067), [0, 0.03, 0]).put(new THREE.TorusGeometry(0.041, 0.006, 6, 20), [0, -0.004, -0.076]).done(lam('#c9ced6'), c); pack().put(cyl(0.034, 0.034, 0.004, 18), [0, -0.004, -0.074], [PI / 2, 0, 0]).done(lam('#6aa7d8'), c);
-    const k = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.085, 0.72, -0.2], [-0.13, 0.87, -0.155], [-0.1, 0.985, -0.03], [0, 1.0, 0.09], [0.1, 0.985, -0.03], [0.13, 0.87, -0.155], [0.085, 0.72, -0.2]].map((p) => new THREE.Vector3(...p))), 30, 0.007, 6), lam('#5b4636')); h.body.add(k); h.strap = k; },
+    const k = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.085, 0.72, -0.2], [-0.13, 0.87, -0.155], [-0.1, 0.985, -0.03], [0, 1.0, 0.09], [0.1, 0.985, -0.03], [0.13, 0.87, -0.155], [0.085, 0.72, -0.2]].map((p) => new THREE.Vector3(...p))), 30, 0.007, 6), lam('#5b4636')); h.body.add(k); h.strap = k; h.onCoat = () => { const Q = (a, y) => { const r = Math.sqrt(0.0404 - (y - 0.8) ** 2) + 0.008; return new THREE.Vector3(sin(a) * r, y, -cos(a) * r); }, A = [[0.42, 0.7], [0.55, 0.79], [0.75, 0.87], [1.2, 0.935], [2.1, 0.965]]; k.geometry.dispose(); k.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...A.map(([a, y]) => Q(-a, y)), Q(PI, 0.97), ...A.map(([a, y]) => Q(a, y)).reverse()]), 30, 0.007, 5); }; }, // 새 옷: 끈을 옷 위에 붙임
   poet(h) { const n = h.L; for (const s of [-1, 1]) { pack().put(box(0.105, 0.15, 0.014), [s * 0.052, 0, 0], [0, s * 0.22, 0]).done(lam('#8e3b46'), n); pack().put(box(0.096, 0.138, 0.014), [s * 0.05, 0, 0.009], [0, s * 0.22, 0]).done(lam('#fdf5e0'), n); } pack().put(new THREE.ConeGeometry(0.022, 0.19, 5), [0, 0.06, 0], [0, 0, 0], [1, 1, 0.25]).put(cyl(0.003, 0.002, 0.08, 5), [0, -0.06, 0]).done(lam('#fffdf6'), h.R); },
 };
 
@@ -104,13 +107,21 @@ const MOVES = {
     b(o, t) { const u = t % 8, r = span(u, 0.3, 3.7, 0.5), z = span(u, 4.2, 7.5, 0.7); o.L = [-0.12, 0.86 - z * 0.2, -0.3]; o.pl = [-0.3 * r + z * 0.7, PI, 0]; o.R = [0.32, 0.7 + r * 0.55 - z * 0.15, -0.14]; o.pr = [0, 0, -r * 0.5]; o.hx = r * 0.14 - z * 0.45; o.rx = r * 0.07 - z * 0.3; o.face = z > 0.45 ? 'doze' : 'woozy'; if (z > 0.5) o.fx = ['z', '#bcd4f5', 3, 0.45]; },
   },
 };
+// 든 물건의 단색 조각들을 점 색으로 칠해 한 덩어리로(그리는 횟수 줄이기)
+function oneProp(g) {
+  const L = g.children.filter((m) => m.isMesh && m.material.isMeshLambertMaterial && !m.material.map && !m.material.transparent && !m.material.flatShading); if (L.length < 2) return; let two = false;
+  const geo = mergeGeometries(L.map((m) => { m.updateMatrix(); const q = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix), n = q.attributes.position.count, c = m.material.color, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(C, i * 3); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); q.setAttribute('color', new THREE.BufferAttribute(C, 3)); two ||= m.material.side === THREE.DoubleSide; g.remove(m); m.geometry.dispose(); m.material.dispose(); return q; }));
+  g.add(new THREE.Mesh(geo, lam('#fff', { vertexColors: true, side: two ? THREE.DoubleSide : THREE.FrontSide })));
+}
 const STEP = { caster: 6.6, master: 1, sleuth: 6, courier: 13, granny: 6.5, singer: 5, reporter: 9.5, poet: 3.4 }, NUM = ['x', 'y', 'z', 'rx', 'rz', 'hx', 'hy', 'hz', 'fwd', 'side', 'tw', 'sq', 'gz'], VEC = ['R', 'L', 'B', 'pr', 'pl', 'pb'];
 
 export function createResident(id, color = RES[id].color, fine = !!SEW[id]) { // fine = 새 옷 + 허리가 휘는 몸
   const c = makeCharacter('#e0333c'), root = new THREE.Group(), body = c.body, rig = fine ? makeBend(c) : null, M = fine ? FINE[id] : MOVES[id], hd = c.hands; root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(id === 'granny' ? 0.9 : id === 'master' ? 0.96 : 1); hidePaddle(c); // root의 앞 = +z
-  const h = { R: new THREE.Group(), L: new THREE.Group(), B: new THREE.Group(), fx: new THREE.Group(), orbit: 0, flash: 0, body: rig ? rig.chest : body }; h.body.add(h.R, h.L, h.B); c.group.add(h.fx); PROPS[id](h);
+  const h = { R: new THREE.Group(), L: new THREE.Group(), B: new THREE.Group(), fx: new THREE.Group(), orbit: 0, flash: 0, body: rig ? rig.chest : body }; h.body.add(h.R, h.L, h.B); c.group.add(h.fx); let down = false; PROPS[id](h);
   for (const k of ['reporter', 'poet', 'courier'].includes(id) ? h.L.children : []) k.position.y += 0.065; // 책·종이는 아래쪽을 쥠
   hd.gripPaddleIn(h.body, 0, 0, 0); hd.busy = true; if (id === 'singer') h.B.scale.x = -1; // 기타: 통은 오른손, 목은 왼손
+  if (fine) h.onCoat?.();
+  if (fine) for (const g of [h.R, h.L, h.B, h.fire]) if (g) oneProp(g);
   for (const k of ['R', 'L', 'B']) h[k].traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const hatId = ['caster', 'master', 'granny'].includes(id) ? () => 'res_' + id : (n) => `res_${id}${n}`, wear = (n) => { c.setOutfit(makeOutfit(`res_${id}${n}`, c)); c.setHat(makeHat(hatId(n), c)); }; if (fine) { const S = SEW[id](), plain = (m) => { const g = new THREE.Group(); g.add(m); return { group: g }; }; c.setOutfit(plain(S.mesh.body)); c.setHat(plain(S.mesh.head)); rig.refresh(); } else wear(color);
   const spr = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); s.visible = false; root.add(s); return s; });
@@ -125,7 +136,7 @@ export function createResident(id, color = RES[id].color, fine = !!SEW[id]) { //
       this.speed = move === 'walk' ? o.v : 1; setFace(o.face || M.face);
       const q = !cur || snap ? 1 : 1 - exp(-dt * (move === last ? 20 : 11)); if (!cur) cur = o; for (const k of NUM) cur[k] += (o[k] - cur[k]) * q; for (const k of VEC) for (let i = 0; i < 3; i++) cur[k][i] += (o[k][i] - cur[k][i]) * q; cur.ry += atan(o.ry - cur.ry) * q; last = move;
       body.position.set(cur.x, cur.y, cur.z); body.rotation.set(cur.rx, cur.ry, cur.rz); if (rig) { rig.set({ fwd: cur.fwd, side: cur.side, twist: cur.tw, squash: cur.sq, gaze: cur.gz }); rig.update(); } for (const g of [c.head, c.hatAt, c.faceAt, c.accAt]) g.rotation.set(cur.hx, cur.hy, cur.hz);
-      hd.paddle.position.set(...cur.R); hd.off.position.set(...cur.L); h.R.position.set(...cur.R); h.R.rotation.set(...cur.pr); h.L.position.set(...cur.L); h.L.rotation.set(...cur.pl); h.B.position.set(...cur.B); h.B.rotation.set(...cur.pb);
+      hd.paddle.position.set(...cur.R); hd.off.position.set(...cur.L); h.R.position.set(...cur.R); h.R.rotation.set(...cur.pr); h.L.position.set(...cur.L); h.L.rotation.set(...cur.pl); if (rig && !!o.down !== down) { down = !!o.down; (down ? c.group : h.body).add(h.B); } /* 내려놓은 상자는 허리를 안 따라감 */ h.B.position.set(...cur.B); h.B.rotation.set(...cur.pb);
       h.R.visible = o.sR > 0; h.L.visible = o.sL > 0; h.B.visible = !M.bush || move === 'b';
       if (h.orb) { h.orb.visible = !!h.orbit; h.orb.position.set(cos(t * 1.9) * 0.36, 1.5 + sin(t * 1.1) * 0.1, sin(t * 1.9) * 0.36); } if (h.fire) { h.fire.visible = !!o.fire; h.fl.forEach((m, i) => { m.scale.set(1, 0.85 + 0.25 * sin(t * (9 + i * 3) + i), 1); m.rotation.y = t * (i + 1); }); } if (h.strap) h.strap.visible = move !== 'b';
       if (flash) { flash.visible = h.flash > 0.02; flash.scale.setScalar(0.9 * h.flash + 0.01); }

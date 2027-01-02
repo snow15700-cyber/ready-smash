@@ -18,6 +18,11 @@ export const CLOTH = {
   felt(g, x, y, w, h, c, r) { g.fillStyle = c; g.fillRect(x, y, w, h); for (let i = 0; i < w * h * 0.035; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.055)'; g.fillRect(x + r() * w, y + r() * h, 1 + r() * 3, 1); } },
   plain(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); },
   hair(g, x, y, w, h, c, r) { g.fillStyle = c; g.fillRect(x, y, w, h); for (let i = 0; i < w / 2; i++) { g.strokeStyle = r() < 0.5 ? 'rgba(0,0,0,.2)' : 'rgba(255,225,190,.14)'; g.lineWidth = 1 + r() * 2; const u = x + r() * w; g.beginPath(); g.moveTo(u, y); g.bezierCurveTo(u + 5, y + h * 0.3, u - 5, y + h * 0.7, u + 3, y + h); g.stroke(); } },
+  linen(g, x, y, w, h, c, r) { g.fillStyle = c; g.fillRect(x, y, w, h); for (let i = 0; i < (w + h) * 0.9; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,70,40,.07)' : 'rgba(255,255,255,.12)'; if (i % 2) g.fillRect(x + r() * w, y, 1, h); else g.fillRect(x, y + r() * h, w, 1); } },
+  denim(g, x, y, w, h, c, r) { CLOTH.twill(g, x, y, w, h, c, r); for (let i = 0; i < w * h * 0.02; i++) { g.fillStyle = 'rgba(235,243,255,.13)'; g.fillRect(x + r() * w, y + r() * h, 1, 2 + r() * 3); } },
+  suede(g, x, y, w, h, c, r) { g.fillStyle = c; g.fillRect(x, y, w, h); for (let i = 0; i < w * h * 0.003 + 3; i++) { const u = x + r() * w, v = y + r() * h, q = 6 + r() * 16, d = g.createRadialGradient(u, v, 0, u, v, q), k = r() < 0.5; d.addColorStop(0, k ? 'rgba(50,20,0,.1)' : 'rgba(255,225,180,.1)'); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(u - q, v - q, q * 2, q * 2); } },
+  knit(g, x, y, w, h, c, r, c2 = 'rgba(60,35,10,.3)', n = 9) { g.fillStyle = c; g.fillRect(x, y, w, h); g.lineCap = 'round'; for (let v = -n; v < h + n; v += n * 0.8) for (let u = 0; u < w + n; u += n) { g.strokeStyle = c2; g.lineWidth = n * 0.3; g.beginPath(); g.moveTo(x + u, y + v); g.lineTo(x + u + n / 2, y + v + n * 0.62); g.lineTo(x + u + n, y + v); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = n * 0.14; g.beginPath(); g.moveTo(x + u, y + v + n * 0.3); g.lineTo(x + u + n / 2, y + v + n * 0.9); g.stroke(); } },
+  plaid(g, x, y, w, h, c, r, c2 = '#fff') { CLOTH.twill(g, x, y, w, h, c, r); const n = 30; for (const [off, q, al] of [[0, 12, 0.34], [18, 3, 0.55]]) { g.globalAlpha = al; g.fillStyle = c2; for (let u = off; u < w; u += n) g.fillRect(x + u, y, q, h); for (let v = off; v < h; v += n) g.fillRect(x, y + v, w, q); } g.globalAlpha = 1; },
   stripe(g, x, y, w, h, c, r, c2 = '#fff') { g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = c2; g.lineWidth = 5; for (let i = -h; i < w + h; i += 19) { g.beginPath(); g.moveTo(x + i, y); g.lineTo(x + i + h, y + h); g.stroke(); } },
 };
 
@@ -46,7 +51,7 @@ export function tailor({ size = 1024, dens = 640, seed = 3 } = {}) {
     },
     // 몸에 두른 두께 있는 천 조각. pts = [[x, y], …] · surf(a, y) = 그 자리 반지름 · out = 띄우기 · th = 두께
     // stitch = 가장자리에서 안쪽으로 이만큼(m) 바느질 · shade = 아래에 지는 그늘(아래 천의 under에 칠함)
-    panel(pts, surf, { color, cloth = 'twill', c2, out = 0.002, th = 0.005, bev = 0.003, stitch = 0.008, thread = 'rgba(255,255,255,.5)', round = 0, shade = 0.5, under = null, cut = 0.07, to = 'body', draw = null, tilt = 0 }) {
+    panel(pts, surf, { color, cloth = 'twill', c2, out = 0.002, th = 0.005, bev = 0.003, stitch = 0.008, thread = 'rgba(255,255,255,.5)', round = 0, shade = 0.5, under = null, cut = 0.07, to = 'body', draw = null, tilt = 0, dens = T.dens }) { // dens = 1m에 그림 몇 칸(긴 조각은 낮춤)
       const S = new THREE.Shape(), n = pts.length, V = pts.map((p) => new THREE.Vector2(...p));
       if (THREE.ShapeUtils.area(V) < 0) V.reverse();
       for (let i = 0; i < n; i++) { const p = V[i], a = V[(i + n - 1) % n], b = V[(i + 1) % n], q = min(round, a.distanceTo(p) * 0.45, b.distanceTo(p) * 0.45), s = p.clone().lerp(a, q / a.distanceTo(p)), e = p.clone().lerp(b, q / b.distanceTo(p)); S[i ? 'lineTo' : 'moveTo'](s.x, s.y); if (q > 0) S.quadraticCurveTo(p.x, p.y, e.x, e.y); } S.closePath();
