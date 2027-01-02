@@ -1,8 +1,8 @@
 // 💛 나를 알아보는 주민 (docs/dev/residents.md 7-7) — 먼저 반기기·이름 부르기·내 기록 아는 척·배웅. 글과 규칙만(three·광장 없음)
 //  대사는 사용자 확인(2027-01-02, 상황별 목록). 새로 넣거나 바꿀 때는 먼저 보여 줄 것. {이름} = 닉네임 자리 — 화면에 그릴 때만 채움(AI 회사로는 안 보냄)
-//  아직 안 꺼낸 소식은 이 기기에만. 만난 날 수·별명·메모는 서버(SQL 201, 로그인한 사람만) — 서버가 안 되면 이 기기에 적힌 마지막 날로만 인사
+//  들은 이야기(메모)와 아직 안 꺼낸 소식은 이 브라우저에만 — 서버에 없어서 운영자도 못 봄(사용자 1/2). 만난 날 수·별명은 서버(SQL 201, 로그인한 사람만) — 서버가 안 되면 이 기기에 적힌 마지막 날로만 인사
 import { account, resFriend } from '../../account.js';
-import { tierOf } from './ai/rules.js';
+import { MEMOS, tierOf } from './ai/rules.js';
 
 export const FRIEND = {
   caster: {
@@ -29,7 +29,7 @@ export const fill = (s, n = nick()) => String(s ?? '').replace(/\{\s*이름\s*\}
 
 let memo = null, of = ''; // 지금 사람의 기억 { at: { 주민: 마지막 만난 날 }, news: { win·lose·fish: 시각 }, look, n: { 차례 } }
 const key = () => `smash-res-friend:${account.loggedIn ? account.player?.id : 'guest'}`;
-// ── 서버에 있는 사이 (SQL 201). srv = { 주민: { days, gap, pet, memos } } · null = 아직 모름
+// ── 서버에 있는 사이 (SQL 201). srv = { 주민: { days, gap, pet } } · null = 아직 모름
 let srv = null, who = '', busyTill = 0, chain = Promise.resolve();
 const me = () => (account.loggedIn ? String(account.player?.id) : '');
 const fr = (id) => (who === me() && srv?.[id]) || null;
@@ -41,15 +41,23 @@ export function ready(now = performance.now()) {
   const p = me(); if (!p || (who === p && srv)) return true; if (ready.p !== p) { ready.p = p; busyTill = now + 4000; call('me').then((r) => { if (r.status !== 'ok') busyTill = 0; }); } return now > busyTill;
 }
 export const reload = () => call('me');
-export const petOf = (id) => fr(id)?.pet || '', memosOf = (id) => fr(id)?.memos || [], callOf = (id) => petOf(id) || nick();
+export const petOf = (id) => fr(id)?.pet || '', callOf = (id) => petOf(id) || nick();
 export const petDue = (id) => !!fr(id) && !!FRIEND[id]?.pet && fr(id).pet == null && tierOf(fr(id).days) === 2;
-export const setPet = (id, yes) => call('pet', id, yes ? 'yes' : 'no'), dropMemo = (id, n) => call('del', id, n);
-export async function forgetMe(id) { const r = await call('forget', id); if (r.status === 'ok') { const m = mine(); delete m.at[id]; for (const k of Object.keys(m.n)) if (k.endsWith(`-${id}`)) delete m.n[k]; save(); } return r; }
-export function newDay(id) { const m = mine(); if (m.at[id]) m.at[id]--; save(); return reload(); } // 시험용
+export const setPet = (id, yes) => call('pet', id, yes ? 'yes' : 'no');
+const today = () => dayOf(Date.now());
+// 들은 이야기: { id, memo, line, day, told } 다섯 줄까지, 마지막으로 이야기한 지 60일이면 지움. 로그인한 사람 것만
+export function memosOf(id) { const m = mine(), L = me() && m.memos[id]; if (!L) return []; if (today() - (m.talk[id] ?? today()) > 60) { delete m.memos[id]; save(); return []; } return L; }
+export function talked(id, note) { // 이야기를 나눔 → 새로 적었나
+  const m = mine(); m.talk[id] = today(); const L = memosOf(id), ok = !!note && !L.some((x) => x.memo === note.memo); if (ok) m.memos[id] = [...L, { id: Math.max(0, ...L.map((x) => x.id)) + 1, memo: note.memo, line: note.line, day: today(), told: false }].slice(-MEMOS); save(); return ok;
+}
+export function dropMemo(id, n) { const m = mine(); m.memos[id] = memosOf(id).filter((x) => x.id !== +n); save(); return { status: 'ok' }; }
+export async function forgetMe(id) { const r = await call('forget', id); if (r.status === 'ok') { // 서버의 만난 날·별명이 지워졌을 때만 이 브라우저 것도
+    const m = mine(); delete m.at[id]; delete m.memos[id]; delete m.talk[id]; for (const k of Object.keys(m.n)) if (k.endsWith(`-${id}`)) delete m.n[k]; save(); } return r; }
+export function newDay(id) { const m = mine(); if (m.at[id]) m.at[id]--; for (const x of memosOf(id)) x.day--; save(); return reload(); } // 시험용
 
 function mine() {
   const k = key(); if (memo && of === k) return memo; of = k; let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch { /* 못 읽으면 처음부터 */ }
-  const o = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}); return (memo = { at: o(v?.at), news: o(v?.news), look: typeof v?.look === 'string' ? v.look : null, n: o(v?.n) });
+  const o = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}); return (memo = { at: o(v?.at), news: o(v?.news), talk: o(v?.talk), memos: Object.fromEntries(Object.entries(o(v?.memos)).map(([q, L]) => [q, (Array.isArray(L) ? L : []).filter((x) => typeof x?.memo === 'string' && typeof x.line === 'string').slice(-MEMOS)])), look: typeof v?.look === 'string' ? v.look : null, n: o(v?.n) });
 }
 const save = () => { try { localStorage.setItem(key(), JSON.stringify(memo)); } catch { /* 저장 안 됨 */ } };
 const turn = (k, list) => { const m = mine(), i = (Number.isInteger(m.n[k]) ? m.n[k] : 0) % list.length; m.n[k] = i + 1; save(); return list[i]; };
@@ -71,7 +79,7 @@ export function news(id, now) {
   const w = wear(), old = m.look; if (w !== old) { m.look = w; save(); if (old !== null) return F.look; } return '';
 }
 // 지난번에 들은 이야기를 먼저 꺼냄 (다른 날, 한 번씩)
-function recall(id) { const x = memosOf(id).find((q) => q.old && !q.told); if (!x) return ''; x.told = true; call('told', id, x.id); return x.line; }
+function recall(id) { const x = memosOf(id).find((q) => q.day < today() && !q.told); if (!x) return ''; x.told = true; save(); return x.line; }
 // 인사 다음에 할 말: 기억 → 소식 → 막 친해졌으면 그 말 (없으면 '')
 export function more(id, now) {
   const F = FRIEND[id]; if (!F) return ''; const s = recall(id) || news(id, now); if (s) return s;

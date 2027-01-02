@@ -1038,13 +1038,13 @@ export async function sendFeedback(kind, text, info = null) {
 export const resMe = async () => (account.loggedIn ? call('pingpong_res_me', { p_token: token() }) : { status: 'guest' });
 export const resAgree = () => call('pingpong_res_agree', { p_token: token() });
 export const resReport = (ticket, q, a) => call('pingpong_res_report', { p_token: token(), p_ticket: ticket, p_q: q, p_a: a });
-// 💛 친해지기·기억 (SQL 201): act = me 보기 · meet 오늘 만남 · pet 별명 yes|no · told 메모를 꺼냄 · del 한 줄 지우기 · forget 모두 잊기 → { status, friends: { 주민: { days, gap, pet, memos } } }
+// 💛 친해지기 (SQL 201): act = me 보기 · meet 오늘 만남 · pet 별명 yes|no · forget 모두 잊기 → { status, friends: { 주민: { days, gap, pet } } }
 export const resFriend = (act, res = null, val = null) => call('pingpong_res_friend', { p_token: token(), p_act: act, p_res: res, p_val: val == null ? null : String(val) });
 // 연습용 데이터에서만: 하루 지난 것처럼(n = 지금까지 만난 날 수를 이만큼으로)
 export const resSkipDay = ONLINE ? null : (res, n = 0) => call('local_res_skip', { p_token: token(), p_res: res, p_n: n });
 // 한 마디 → { status: ok(say, move, tips, serious, ticket, left) | hard | ban | info | bad | daily | budget | off | agree | no_session | fail }
 //  진짜 서버 = api/resident.js가 횟수·한도까지 · 내 PC(연습용 데이터) = 횟수는 가짜 서버가 세고 대답만 scripts/ai-local.mjs에서
-export async function resTalk(id, text, hist) {
+export async function resTalk(id, text, hist, known = []) { // known = 이 브라우저에만 있는 메모(AI에게 보여 주기만 함)
   if (!account.loggedIn) return { status: 'no_session' };
   const post = async (body) => {
     try {
@@ -1052,13 +1052,12 @@ export async function resTalk(id, text, hist) {
       return (r.headers.get('content-type') || '').includes('json') ? await r.json() : { status: 'off' }; // 서버 함수가 없는 곳
     } catch { return { status: 'fail' }; }
   };
-  if (ONLINE) return post({ token: token(), id, text, hist });
+  if (ONLINE) return post({ token: token(), id, text, hist, known });
   const t = await call('pingpong_res_begin', { p_token: token(), p_res: id });
   if (t.status !== 'ok') return t;
-  const r = await post({ id, text, hist, known: t.known, days: t.days });
+  const r = await post({ id, text, hist, known, days: t.days });
   await call('pingpong_res_end', { p_ticket: t.ticket, p_usd: r.usd ?? null, p_hash: r.status === 'ok' ? `${text}\n${r.say}` : null });
-  const kept = r.status === 'ok' && r.note && (await call('pingpong_res_memo', { p_ticket: t.ticket, p_memo: r.note.memo, p_line: r.note.line })).status === 'ok';
-  return r.status === 'ok' ? { ...r, kept, ticket: t.ticket, left: t.left } : r;
+  return r.status === 'ok' ? { ...r, ticket: t.ticket, left: t.left } : r;
 }
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));

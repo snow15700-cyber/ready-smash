@@ -3,7 +3,7 @@ export const AI_IDS = ['caster']; // AI와 이야기할 수 있는 주민 (나�
 export const MAX_Q = 60, MAX_A = 80, MAX_TIP = 16, DAY_TURNS = 30, HIST = 4; // 내 글 · 대답 · 추천 말 글자 수, 하루 마디, 같이 보내는 앞 대화 수
 export const MONTH_USD = 10, EST_USD = 0.004; // 한 달 한도 · 대답 전에 미리 잡아 두는 값(끝나면 진짜 값으로 바꿈) — SQL 200과 같게
 
-// 💛 기억 (SQL 201): 메모 글자 수 · 주민마다 몇 줄 · 아는 사이·단짝이 되는 만난 날 수
+// 💛 기억(브라우저에만, friend.js)·친해지기(SQL 201): 메모 글자 수 · 주민마다 몇 줄 · 아는 사이·단짝이 되는 만난 날 수
 export const MAX_MEMO = 30, MEMOS = 5, KNOWN_DAYS = 3, BEST_DAYS = 10;
 export const tierOf = (days) => (days >= BEST_DAYS ? 2 : days >= KNOWN_DAYS ? 1 : 0);
 // 처음 보이는 추천 말 · AI가 못 할 때 대신 하는 말. {이름} = 닉네임 자리(friend.js fill)
