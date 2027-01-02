@@ -47,10 +47,11 @@ import { INTRO, intro, introFrame } from './ui/intro.js';
 import { replayFrame, replayOn } from './ui/replayView.js';
 import { checkDaily, showLobby, showLogin } from './ui/login.js';
 import { endRoom, room } from './ui/room.js';
-import { show, stopGame } from './ui/screen.js';
+import { curScreen, show, stopGame } from './ui/screen.js';
 import { $, game, match, preview, world } from './ui/state.js';
 import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
+import { tickMythicPreview } from './mythicEmotes/preview.js';
 import { addon } from './ui/plazaAddons.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
 import { catsDebug } from './games/cats/plazaCats.js'; // 🐱 선착장 고양이 (cats.md)
@@ -318,6 +319,7 @@ function loop() {
   plap('관중석', pt);
   if (bc.contains('tt-join')) { /* 👀 마을 쉼터 관전에 붙는 중: 경기장만 짓고 그리진 않음 (마을 화면이 덮고 있음, village.md 31장) */ }
   else { // 📦 쉿, 낚시 금지 컷신 그림(body.st-cut)이 화면을 다 덮는 동안은 그리기만 쉼 (소리·움직임은 그대로)
+    tickMythicPreview(now, curScreen === 'dress' || bc.contains('myth-cut'));
     const draw = game || match || !bc.contains('st-cut');
     if (!perf) { if (draw) world.render(); } else { if (perf.beforeRender(now) && draw) world.render(); perf.afterRender(); }
   }

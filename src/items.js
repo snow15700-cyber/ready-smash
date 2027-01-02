@@ -16,6 +16,7 @@ import { smashImage, smashArtImage } from './smashLook.js';
 import './games/kimch/darkLook.js'; // 🌑 밤·흑막 김제빵 차림 모양 (addHat·addAcc·addOutfit)
 import { DARK_ITEMS } from './games/kimch/darkItems.js';
 import { GEAR } from './games/fishing/gear.js'; // 🎣 낚싯대·찌 (이름·등급·해금)
+import { mythicEmoteSwatchHtml } from './mythicEmotes/index.js';
 export { smashImage, smashArtImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
@@ -86,6 +87,15 @@ export const EMOTE_LIST = [
   ['xmas_gift', 26, '선물 내밀기', '🎁', 'common', 'xmas'],
   ['xmas_snowman', 27, '눈사람 만들기', '⛄', 'rare', 'xmas'],
   ['xmas_santa', 28, '산타 선물 뿌리기', '🎅', 'legend', 'xmas'],
+  // 🔴 신화 감정표현 8종 (공식 신화 스매시 8종의 승리 에필로그 컷신, 모든 뽑기 통 2% / 보유 시 0.5%, 10,000코인 / 1,000조각)
+  ['myth_winter', 29, '빙결의 왕좌', '❄️', 'myth'],
+  ['myth_samurai', 30, '천뢰일섬 : 납도', '⚔️', 'myth'],
+  ['myth_western', 31, '하이눈 보안관', '🤠', 'myth'],
+  ['myth_bakery', 32, '완벽한 반숙', '🍳', 'myth'],
+  ['myth_fishing', 33, '고양이 떼 앙코르!', '🎣', 'myth'],
+  ['myth_neon', 34, '네온 피날레', '🌃', 'myth'],
+  ['myth_meteor', 35, '별의 심판 : 낙하 후', '☄️', 'myth'],
+  ['myth_triangle', 36, '삼위일체 : 봉인', '△', 'myth'],
 ].map(([key, no, name, emo, grade, pool]) => ({ key, no, name, emo, grade, ...(pool ? { pool } : {}) }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
@@ -461,8 +471,9 @@ const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`] || GEAR_FILES[`./th
 export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
-  if (file) return it.grade === 'myth' && it.cat === 'smash' ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시 = 빛이 스쳐 지나감 (dress.css)
+  if (file) return it.grade === 'myth' && (it.cat === 'smash' || it.cat === 'emote') ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시·감정표현 = 빛이 스쳐 지나감 (dress.css)
   if (it.cat === 'smash') return `<img class="sw img" src="${smashImage(it)}" alt="" />`;
+  if (it.cat === 'emote' && it.grade === 'myth') return mythicEmoteSwatchHtml(it);
   if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)
   if (it.cat === 'ball') {
     const src = ballImage(it);

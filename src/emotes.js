@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HAND_R } from './hands.js';
 import { EMOTE_LIST } from './items.js';
 import { createFx, fxTex } from './fx.js';
+import { isMythicEmote, playMythicPlaza } from './mythicEmotes/index.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shared, isShared } from './util.js';
 import { makeRod } from './games/fishing/world.js'; // 23 강태공: 낚시 게임의 낚싯대
@@ -988,6 +989,14 @@ export const EMOTE_HOLD = 1.6; // 일반 포즈 유지 시간 (고급·전설은
 export function stopEmote(f) { if (f.emo?.play) f.emo.play.clear(); f.emo = null; }
 export function tickEmote(f, now, sfx) {
   const e = f.emo;
+  if (isMythicEmote(e.id)) {
+    if (!e.play) e.play = playMythicPlaza(f.c, e.id, { sound: e.sound });
+    if (!e.play) { stopEmote(f); return; }
+    const elapsed = Math.max(0, now - e.t0);
+    e.play.tick(elapsed);
+    if (elapsed >= e.play.len) stopEmote(f);
+    return;
+  }
   if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
   const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
   e.play.tick(now, c.k, c.dip, c.a);

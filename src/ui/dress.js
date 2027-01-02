@@ -20,6 +20,8 @@ import { gearState } from '../games/fishing/gear.js';
 import { NPC } from '../games/npc/data.js';
 import { CARRY, myCarry, setMyCarry } from '../carry.js';
 import { gearHow, gearNow, myGear } from './gearText.js';
+import { isMythicEmote } from '../mythicEmotes/index.js';
+import { startMythicPreview, stopMythicPreview } from '../mythicEmotes/preview.js';
 
 // 뽑기 화면 = 가챠샵 3D (src/gachaShop.js). 꾸미기를 열 때 파일을 불러 두고, 뽑기 탭을 열면 장면을 미리 만들어 둠
 // 3D를 못 만들거나 도중에 꺼졌으면 예전 2D 화면(src/gachaShow.js)이 대신함. ?gacha=old = 예전 화면과 비교
@@ -96,24 +98,15 @@ const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.sma
 // 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
 //   (gachaShop.js cutScene이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
 async function mythCut(it, hide) {
-  if (it?.cat === 'emote' && it?.emote) {
-    const { EMOTES_NEW, playNewEmote } = await import('../emotesNew.js');
-    const def = EMOTES_NEW[it.emote];
-    if (!def) return;
-    const c = world.myChar;
-    if (!c) return;
+  if (it?.cat === 'emote' && isMythicEmote(it?.emote)) {
     hide();
-    const play = playNewEmote(c, it.emote, { viewMode: 'gacha', camera: world.camera, renderer: world.renderer, sound: true });
-    if (!play) return;
     await new Promise((ok) => {
-      const t0 = performance.now();
-      const step = () => {
-        const a = (performance.now() - t0) / 1000;
-        if (a >= def.len) { play.clear(); ok(); return; }
-        play.tick(a);
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
+      startMythicPreview(world, it.emote, {
+        look: myEquip(),
+        winnerName: account.player?.nick || '나',
+        sound: true,
+        onEnd: ok,
+      });
     });
     return;
   }
@@ -133,11 +126,21 @@ async function mythCut(it, hide) {
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
+  stopMythicPreview();
   if (id && veiled(ITEM[id])) { setPreview({ look: myEquip() }); return; } // 🧭 입어 보기 X
-  // 😀 감정표현: 내 캐릭터가 앞을 보고 그 동작을 한 번 해 봄 (고를 때마다 처음부터). 전설은 카메라를 조금 멀리
+  // 😀 감정표현: 내 캐릭터가 앞을 보고 그 동작을 한 번 해 봄 (고를 때마다 처음부터). 신화는 더미/NPC 패자와 풀 승리 컷신 프리뷰
   const emo = id ? ITEM[id].cat === 'emote' : dressTab === 'closet' && closetCat === 'emote';
   if (emo) {
     const it = id && ITEM[id];
+    if (it && isMythicEmote(it.emote)) {
+      setPreview({ look: myEquip(), cam: 'emoteFar', emote: null });
+      startMythicPreview(world, it.emote, {
+        look: myEquip(),
+        winnerName: account.player?.nick || '나',
+        sound: true,
+      });
+      return;
+    }
     setPreview({ look: myEquip(), cam: it?.grade === 'legend' ? 'emoteFar' : 'emote', emote: it ? { id: it.emote, at: performance.now() } : null });
     return;
   }
