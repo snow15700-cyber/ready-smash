@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { estep } from './perfProbe.js';
 
 const LAYER = 30; // 이번에 그려 볼 것만 카메라에 보이게 하는 임시 층
-const TEX_MS = 4, TEX_PX = 1.2e6; // 한 프레임에 그림: 4ms · 약 1백만 점까지
+const TEX_MS = 10, TEX_PX = 4e6; // 한 프레임에 그림: 10ms · 약 4백만 점까지 (접속 그림은 일꾼이 따로 그려 안 끊김)
 const DRAW_MS = 7; // 한 프레임에 물건 그리기: 이보다 오래 걸리면 개수를 줄임
 const GAP_MS = 45; // 지난 프레임부터 이보다 오래 걸렸으면 그래픽 카드가 밀린 것
 const COMPILE_WAIT = 4000;
