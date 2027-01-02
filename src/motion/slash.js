@@ -1,8 +1,8 @@
-// ⚔️🤠 신화 탁구채 전용 치는 동작 (docs/dev/paddle-myth.md 7·8장): 탁구채 모델에 userData.slash('katana' | 'gun')가 있을 때만 rally.js가 팔 자세를 여기서 받아 씀. 보기만 다름
+// ⚔️🤠☄️ 신화 탁구채 전용 치는 동작 (docs/dev/paddle-myth.md 7·8·10장): 탁구채 모델에 userData.slash('katana' | 'gun' | 'glove')가 있을 때만 rally.js가 팔 자세를 여기서 받아 씀. 보기만 다름
 // 자세 = 손 자리 H(가슴 기준 m) + 베는 면. phi = 베는 면의 기울기(0 = 위→아래, ±90° = 가로, ±180° = 아래→위), s = 그 면을 따라 돈 각도(0 = 칼끝이 위, -90° = 앞).
 // s가 줄어드는 쪽으로만 베면 늘 칼날이 앞서 감. ed = 칼 몸통을 돌린 각(EDGE = 칼날이 앞, FLAT = 칼 면이 보임)
 // **공이 떠나기(t0) 전까지는 모든 공 종류가 똑같음** — 무엇을 칠지 미리 보이면 난이도가 바뀜 (motion.md 5장)
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 
 const EDGE = -Math.PI / 2, FLAT = -0.38;
 const K = (H, phi, s, ed = EDGE, psi = 0) => ({ H, phi, s, ed, psi });
@@ -60,12 +60,41 @@ const GUN = {
   kick: { squash: 1.05, fwd: -0.42, side: 0.05, twist: -0.3, go: -0.1, oy: 0.1, oz: -0.05 }, // 스매시 반동으로 몸이 뒤로 젖혀짐
   spins: true,
 };
-export const STYLES = { katana: KATANA, gun: GUN };
+
+// ☄️ 황금 장갑: 손바닥으로 침. s = 손목(- = 손가락이 앞으로 숙음, + = 손바닥이 위로), phi = 손가락이 옆으로 누움(+ = 왼쪽), ed = 손가락 굽힘(0 폄 ~ 1 주먹)
+const H = (pos, phi, s, ed = 0, psi = 0) => K(pos, phi, s, ed, psi);
+const gvBite = (f, u) => H([0.2, 0.82, -0.4], -0.14 * f, -0.02 - 0.16 * u, 0.04), gvSmash = H([0.12, 1.0, -0.42], 0, -0.75, 0.02);
+const GLOVE = {
+  ready: H([0.27, 0.82, -0.3], 0.16, -0.3, 0.24, 0.12), wind: { 1: H([0.4, 0.84, -0.08], -0.4, 0.45, 0.16, -0.3), '-1': H([0, 0.84, -0.16], 0.75, 0.3, 0.16, 0.3) }, up: H([0.36, 1.26, -0.12], -0.15, 0.95, 0.34), upMe: H([0.12, 1.12, -0.5], 0, 0.9, 0.34), bite: gvBite, smashBite: gvSmash,
+  cuts: {
+    tok: () => [[0.07, H([0.2, 1.0, -0.34], 0, -1.05, 0.36)], [0.16, H([0.23, 0.94, -0.32], 0, -0.25, 0.12)]], // 손목만 까딱, 손끝으로 톡
+    pang: (f, sd, me) => [[0.03, gvBite(f, 1)], [0.1, H([0.22, me ? 0.9 : 1.02, -0.54], 0, 0.3)], [0.38, H([0.24, me ? 0.94 : 1.08, -0.5], 0, 0.5)]], // 장풍: 손바닥을 활짝 펴고 쭉 밀어 올려 멈춤
+    spin: (f, sd, me, y = me ? 1.0 : 0.9, x = me ? 0.17 : 0.38, z = me ? -0.5 : -0.3) => [[0.04, H([0.16, 0.82, -0.42], -1.0 * sd, -0.35, 0.3)], [0.17, H([0.08 + x * sd, y, z], -1.5 * sd, 0, 0.45, -0.7 * sd)], [0.34, H([0.08 + (x + 0.04) * sd, y + 0.03, z + 0.03], -1.25 * sd, 0.3, 1, -1.05 * sd)]], // 거는 쪽으로 훑으며 별을 낚아채 쥠
+    block: () => [[0.07, H([0.36, 0.84, -0.4], 1.35, -0.05, 0)]], // 손을 가로로 눕혀 별 방패, 반대 손이 뒤를 받침
+    serve: () => [[0.05, H([0.2, 0.96, -0.36], 0.3, 0.05, 0, 1.0)], [0.15, H([0.0, 0.98, -0.4], 0.75, -0.85, 0, 1.25)], [0.24, H([-0.03, 0.97, -0.37], 0.8, -0.95, 0.05, 1.25)]], // 손날로 비스듬히 내려 깎기
+    smash: () => [[0.06, H([0.17, 1.2, -0.42], 0, -1.0, 0)], [0.24, H([0.2, 1.17, -0.38], 0, -1.1, 0)], [0.36, H([0.26, 1.2, -0.32], 0.1, -0.2, 1, 0.1)], [0.5, H([0.3, 1.22, -0.3], 0.1, 0.35, 1, 0.15)]], // 별을 눌러 떨어뜨리고 → 주먹을 꽉
+  },
+  two: (U) => [-0.07, U.gripY + 0.01, U.gripZ + 0.05], guard: (U) => [0.03, U.gripY + 0.17, U.gripZ + 0.09],
+  kinds: {
+    tok: { dist: 0.05, time: 0.1, stay: 0.18, back: 0.48, keep: 0 },
+    pang: { dist: 0.2, time: 0.12, stay: 0.4, back: 0.82, keep: 0 },
+    spin: { dist: 0.05, time: 0.13, stay: 0.36, back: 0.78, keep: 0, sweep: 0.2 },
+    block: { dist: -0.04, time: 0.3, back: 0.62, keep: 0.7 },
+    serve: { dist: 0.03, time: 0.1, stay: 0.26, back: 0.64, keep: 0 },
+    smash: { dist: 0.14, time: 0.1, stay: 0.52, back: 0.86, keep: 0 },
+  },
+  shine: { tok: 0.3, pang: 1.2, spin: 0.95, block: 0, serve: 0.6, smash: 1.6 }, // 별빛 꼬리 세기. 1부터 = 공이 떠날 때 손바닥에서 별빛이 터짐
+};
+export const STYLES = { katana: KATANA, gun: GUN, glove: GLOVE };
 
 const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0), q3 = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), v = new Vector3(), hv = new Vector3();
 const toQuat = (k, out) => out.setFromAxisAngle(Y, k.psi).multiply(q3.setFromAxisAngle(Z, k.phi)).multiply(q2.setFromAxisAngle(X, k.s));
 const cl = (x) => Math.max(0, Math.min(1, x)), lerp = (a, b, k) => a + (b - a) * k;
 const mix = (a, b, k) => K(a.H.map((x, i) => lerp(x, b.H[i], k)), lerp(a.phi, b.phi, k), lerp(a.s, b.s, k), lerp(a.ed, b.ed, k), lerp(a.psi, b.psi, k));
+// 컷신·승리 포즈용(mythGlove.js): 같은 자세 값을 어깨 값으로. grip = 어깨에서 본 손 자리
+export const key = (H, psi = 0, s = 0, ed = 0, phi = 0) => K(H, phi, s, ed, psi);
+export { mix as mixKey };
+export const armOf = (k, grip) => { toQuat(k, q1); const e = new Euler().setFromQuaternion(q1, 'YXZ'); v.set(...grip).applyQuaternion(q1); return { pos: [k.H[0] - v.x, k.H[1] - v.y, k.H[2] - v.z], rot: [e.x, e.y, e.z] }; };
 function along(keys, a) { // 자세 표 따라가기: 처음엔 세게, 마지막 칸은 힘이 빠지며
   for (let i = 1; i < keys.length; i++) if (a < keys[i][0] || i === keys.length - 1) { const u = cl((a - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0])); return mix(keys[i - 1][1], keys[i][1], i === keys.length - 1 ? 1 - (1 - u) ** 2 : u); }
 }
@@ -78,14 +107,14 @@ export function slashArm(c, M, i) {
   M.off = null; U.power = 0;
   if (h && now < h.t0) {
     const smashUp = h.smash && i.mode === 'up';
-    key = smashUp ? A.up : h.smash ? A.smashBite : A.bite(f, cl((now - h.t) / Math.max(0.02, h.t0 - h.t)));
+    key = smashUp ? (i.me && A.upMe) || A.up : h.smash ? A.smashBite : A.bite(f, cl((now - h.t) / Math.max(0.02, h.t0 - h.t)));
     if (h.smash) M.off = A.two(U);
     U.power = smashUp ? 0 : 0.5;
   } else if (h && now < h.t0 + (A.kinds[h.k].stay || A.kinds[h.k].time)) {
     if (h.cuts !== h.k) { h.cuts = h.k; h.keys = [[0, h.smash ? A.smashBite : A.bite(f, 1)], ...A.cuts[h.k](f, h.sd || 1, i.me)]; }
     key = along(h.keys, now - h.t0); fast = true; U.power = A.shine[h.k];
     M.off = h.k === 'smash' ? (A.spins && now > h.t0 + 0.18 ? null : A.two(U)) : h.k === 'block' ? A.guard(U) : h.k === 'serve' && A.fan ? A.fan(U) : null;
-  } else if (i.mode === 'up') { key = A.up; M.off = A.two(U); }
+  } else if (i.mode === 'up') { key = (i.me && A.upMe) || A.up; M.off = A.two(U); }
   else if (i.mode === 'wind') key = A.wind[f];
   toQuat(key, q1); hv.set(...key.H);
   if (i.mode === 'strike' && !h) { // 상대: 치켜든 자리 → 공 (닿는 순간이 가장 빠르게)

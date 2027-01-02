@@ -233,6 +233,11 @@ const HITS = {
     emit({ tex: 'dot', n: [4, 8, 14][lv], color: ['#fff3c8', '#ffb03a', '#ff6a1c'], size: 0.012, life: 0.38, speed: 2.6, up: 0.5, g: 5, add: true });
     if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ffb455', size: 0.06, grow: 4.2, life: 0.26, speed: 0, up: 0, add: true });
   },
+  gauntlet(emit, lv) { // 신화 황금 장갑: 금빛·보랏빛 별가루
+    emit({ tex: 'dot', n: [3, 6, 11][lv], color: ['#fff2c4', '#ffc24a', '#b98aff'], size: 0.012, life: 0.42, speed: 2.2, up: 0.6, g: 4, add: true });
+    emit({ tex: 'star4', n: [1, 2, 4][lv], color: ['#ffffff', '#d3b4ff', '#ffe09a'], size: [0.04, 0.055, 0.075][lv], grow: 0.4, life: 0.34, speed: 1.1, up: 0.3, add: true, spin: 6 });
+    if (lv === 2) emit({ tex: 'ring', n: 1, color: '#a86bff', size: 0.07, grow: 4.6, life: 0.3, speed: 0, up: 0, add: true });
+  },
   katana(emit, lv) { // 신화 칼: 붉은 불티 + 칼빛
     emit({ tex: 'dot', n: [5, 9, 16][lv], color: ['#ffffff', '#ff4050', '#ff9a86'], size: 0.012, life: 0.42, speed: 2.3, up: 0.7, g: 4, add: true });
     emit({ tex: 'star4', n: [1, 1, 3][lv], color: ['#ffffff', '#ffb8b0'], size: [0.05, 0.075, 0.1][lv], grow: 0.4, life: 0.24, speed: 0.5, up: 0.1, add: true, spin: 5 });

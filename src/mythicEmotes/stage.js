@@ -389,7 +389,7 @@ export function poseChar(char, opts = {}) {
     }
   }
 
-  const hidePad = opts.hidePaddle ?? opts.paddleHidden;
+  const hidePad = char.paddleModel?.userData.worn ? false : opts.hidePaddle ?? opts.paddleHidden; // worn = 손에 낀 것(황금 장갑)은 안 숨김
   if (char.arm) {
     if (opts.armRot) char.arm.rotation.set(opts.armRot[0], opts.armRot[1], opts.armRot[2]);
     if (opts.armPos) char.arm.position.set(opts.armPos[0], opts.armPos[1], opts.armPos[2]);
