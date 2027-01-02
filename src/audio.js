@@ -213,11 +213,12 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
   const out = chain(t, pos, 0.9, true);
   if (curve >= 0.3) {
     const ck = Math.min(1, curve);
-    burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
+    const low = skin === 'gauntlet' ? 0.22 : 1; // 건틀렛은 바람 소리도 낮게 '붕'
+    burst(out, t, { type: 'bandpass', f: 1500 * p * low, f2: 3600 * p * low, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }
   const file = { revolver: 'gun', gauntlet: 'glove' }[skin]; // 소리 파일이 있는 신화 탁구채
   if (file && playShot(file, out, t, { perfect: 'big', hard: 'big', block: 'block', bad: 'block' }[grade] || 'small')) return;
-  if (skin === 'gauntlet_click' && playShot('grip', out, t, 'big')) return;
+  const thud = { gauntlet_click: 'big', gauntlet_wake: 'wake' }[skin]; if (thud && playShot('grip', out, t, thud)) return;
   if (skin && HIT_SKINS[skin]) {
     // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
     const isHard = grade === 'hard';
@@ -511,22 +512,13 @@ const HIT_SKINS = {
   revolver_click(o, t, { k }) { // 후~
     burst(o, t, { f: 900, f2: 1700, q: 0.9, amp: 0.3 * k, a: 0.07, d: 0.16, sweep: 0.2 });
   },
-  // 신화 황금 장갑(paddle-myth.md): 소리 파일(GLOVE_MODE)을 아직 못 받았을 때만 쓰는 합성음
-  gauntlet(o, t, { k, p, grade }) {
-    const ring = grade === 'block' || grade === 'bad' ? 0.3 : 1;
-    burst(o, t, { type: 'lowpass', f: 2600, f2: 500, q: 0.7, amp: 0.5 * k, a: 0.001, d: 0.018, sweep: 0.05 });
-    mode(o, t, 125 * p, 0.45 * k, 0.03, 0.7);
-    for (const [f, a] of [[870, 0.14], [1630, 0.1], [2710, 0.07]]) mode(o, t, f * p, a * k * ring, 0.04 * ring + 0.01);
+  // 신화 황금 건틀렛(paddle-myth.md): 소리 파일(GLOVE_MODE)을 아직 못 받았을 때만 쓰는 합성음. 모두 둔탁한 '쿵'
+  gauntlet(o, t, { k, p }) {
+    burst(o, t, { type: 'lowpass', f: 700, f2: 180, q: 0.7, amp: 0.6 * k, a: 0.002, d: 0.05, sweep: 0.08 });
+    mode(o, t, 72 * p, 0.6 * k, 0.11, 0.8); mode(o, t, 148 * p, 0.35 * k, 0.05, 0.6);
   },
-  gauntlet_wake(o, t, { k }) { // 깨어남: 낮게 '우웅' 차오르며 별이 하나씩 켜짐
-    burst(o, t, { type: 'lowpass', f: 160, f2: 900, q: 1, amp: 0.5 * k, a: 0.16, d: 0.16, sweep: 0.3 });
-    mode(o, t, 73, 0.4 * k, 0.22);
-    [880, 1175, 1480, 1760, 2349].forEach((f, i) => { mode(o, t + 0.05 + i * 0.065, f, 0.1 * k, 0.16 + i * 0.03); mode(o, t + 0.05 + i * 0.065, f * 2.76, 0.025 * k, 0.05); });
-  },
-  gauntlet_click(o, t, { k }) { // 꽉 쥐기 '철컥' (소리 파일을 아직 못 받았을 때)
-    for (let i = 0; i < 4; i++) tick(o, t + i * 0.018, 2200 + i * 300, 4, 0.3 * k, 0.006);
-    mode(o, t + 0.07, 140, 0.35 * k, 0.03, 0.5);
-  },
+  gauntlet_wake(o, t, { k }) { for (const [d, a] of [[0, 0.6], [0.2, 1]]) { mode(o, t + d, 58, 0.6 * k * a, 0.16, 0.7); burst(o, t + d, { type: 'lowpass', f: 420, f2: 120, q: 0.7, amp: 0.45 * k * a, a: 0.003, d: 0.07, sweep: 0.1 }); } },
+  gauntlet_click(o, t, { k }) { for (const [d, a] of [[0, 1], [0.11, 0.5]]) { mode(o, t + d, 68, 0.6 * k * a, 0.12, 0.7); burst(o, t + d, { type: 'lowpass', f: 600, f2: 150, q: 0.7, amp: 0.5 * k * a, a: 0.002, d: 0.05, sweep: 0.08 }); } },
   // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
   katana(o, t, { k, p, grade }) {
     const long = grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3;
@@ -779,11 +771,11 @@ const GUN_MODE = { // 길이 · 크기 · 빠르기(낮을수록 낮은 소리) 
   block: { len: 0.3, gain: 0.46, rate: 0.92, cut: 1900, hold: 0.035, fade: 0.05 },
 };
 const GLOVE_MODE = {
-  big: { gain: 0.8, rate: 0.96, cut: 12000 },
-  small: { len: 0.3, gain: 0.5, rate: 1.1, cut: 7500, hold: 0.04, fade: 0.06 },
-  block: { len: 0.3, gain: 0.5, rate: 0.9, cut: 2200, hold: 0.04, fade: 0.055 },
+  big: { gain: 0.95, rate: 0.94, cut: 2600 },
+  small: { len: 0.45, gain: 0.66, rate: 1.16, cut: 1500, hold: 0.07, fade: 0.09 },
+  block: { len: 0.45, gain: 0.66, rate: 0.98, cut: 950, hold: 0.07, fade: 0.09 },
 };
-const shots = { gun: { url: gunUrl, modes: GUN_MODE }, glove: { url: gloveUrl, modes: GLOVE_MODE }, grip: { url: gripUrl, modes: { big: { gain: 0.6, rate: 1, cut: 12000 } } } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
+const shots = { gun: { url: gunUrl, modes: GUN_MODE }, glove: { url: gloveUrl, modes: GLOVE_MODE }, grip: { url: gripUrl, modes: { big: { gain: 0.95, rate: 1, cut: 2600 }, wake: { gain: 0.8, rate: 0.72, cut: 1200 } } } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
 function loadShot(k) {
   const S = shots[k]; S.want = true; if (!ctx || S.got) return;
   S.got = fetch(S.url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {

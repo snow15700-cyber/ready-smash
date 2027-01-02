@@ -552,7 +552,7 @@ export const meteor = {
           hidePaddle: true,
         });
 
-        const glove = ctx.winner.paddleModel?.userData.pair === 'meteor' ? gloveVictory(ctx.winner, t) : null; // ☄️ 짝 장갑: 착지·운석 쥐기를 진짜 손으로 (docs/dev/paddle-myth.md)
+        const glove = ctx.winner.paddleModel?.userData.pair === 'meteor' ? gloveVictory(ctx.winner, t) : null; // ☄️ 짝 장갑: 착지·운석 부수기를 진짜 주먹으로 (docs/dev/paddle-myth.md)
 
         // 미니 운석 궤도
         const orbitK = smoothstep(lin(t, 2.15, 3.15));
@@ -563,11 +563,11 @@ export const meteor = {
           lerp(-0.65, 0.28 + Math.sin(orbAng) * 0.42, orbitK),
         );
         miniMeteor.scale.setScalar(lerp(0.55, 0.92, orbitK));
-        if (glove) { // 손바닥 위로 불러들였다가 꽉 쥐면 부서짐
-          miniMeteor.position.lerp(glove.palm, glove.call); miniMeteor.scale.multiplyScalar(1 - 0.5 * glove.call);
+        if (glove) { // 머리 옆으로 불러들였다가 주먹으로 올려치면 부서짐
+          miniMeteor.position.lerp(glove.rock, glove.call); miniMeteor.scale.multiplyScalar(1 - 0.5 * glove.call);
           const b = glove.crush; miniMeteor.visible = b < 1; if (b > 0) miniMeteor.scale.multiplyScalar(1 - b);
           const s = (t - CRUSH_T) / 0.7; dust.visible = s > 0 && s < 1;
-          if (dust.visible) { if (!dust.at) dust.at = glove.palm.clone(); for (let n = 0; n < DUST_N; n++) { const a = n * 2.4, up = 1 - 2 * ((n + 0.5) / DUST_N), r = Math.sqrt(1 - up * up), d = (0.1 + 0.55 * easeOut(s)) * (0.5 + seeded(n, 51) * 0.6); dustPos.set([dust.at.x + Math.cos(a) * r * d, dust.at.y + up * d - 0.3 * s * s, dust.at.z + Math.sin(a) * r * d], n * 3); } dust.geometry.attributes.position.needsUpdate = true; dust.material.opacity = 1 - s * s; }
+          if (dust.visible) { if (!dust.at) dust.at = glove.rock.clone(); for (let n = 0; n < DUST_N; n++) { const a = n * 2.4, up = 1 - 2 * ((n + 0.5) / DUST_N), r = Math.sqrt(1 - up * up), d = (0.1 + 0.55 * easeOut(s)) * (0.5 + seeded(n, 51) * 0.6); dustPos.set([dust.at.x + Math.cos(a) * r * d, dust.at.y + up * d - 0.3 * s * s, dust.at.z + Math.sin(a) * r * d], n * 3); } dust.geometry.attributes.position.needsUpdate = true; dust.material.opacity = 1 - s * s; }
         }
         miniMeteor.userData.rock.rotation.set(t * 2.1, t * 2.8, t * 1.3);
         miniMeteor.userData.ring.rotation.z = -t * 3.5;

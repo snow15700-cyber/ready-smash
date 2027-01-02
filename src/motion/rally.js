@@ -100,7 +100,7 @@ function frontFollow(sw) {
 export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, k = 'tok', sd = 0, smash = false, hs = 0 }) { c.hit = { t, t0, p, v, k: smash ? 'smash' : k, sd, smash, hs }; }
 
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
-// 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공), say(채팅 동작, sayMotion.js) }
+// 매 프레임. o = { now, dt, me, seat(내가 아니지만 내 자리에서 보는 선수: 시안), front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공), say(채팅 동작, sayMotion.js) }
 export function rallyPose(c, o) {
   const { now, dt, ex } = o, rig = c.rig, blade = STYLES[c.paddleModel?.userData.slash]; // blade = 전용 동작이 있는 신화 탁구채 (slash.js)
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
@@ -184,7 +184,7 @@ export function rallyPose(c, o) {
   c.body.position.z = -q.go; // 팡!은 한 발 내딛듯 앞으로, 블록은 살짝 밀림
   const r = c.arm.rotation; r.order = 'YXZ'; r.set(ap, ay, ar);
   const pos = c.arm.position.set(ARM.x + q.ax, ARM.y + q.ayy, ARM.z + q.az);
-  if (blade) slashArm(c, M, { me: o.me, now, dt, h, f: (h ? (h.f ??= c.fore ? 1 : -1) : c.fore ? 1 : -1), mode, u: su, rate, q, old: Math.max(say?.k || 0, o.lunge?.kind === 'dive' ? o.lunge.k : 0), oldH: o.lunge?.k || 0 });
+  if (blade) slashArm(c, M, { me: o.me || o.seat, now, dt, h, f: (h ? (h.f ??= c.fore ? 1 : -1) : c.fore ? 1 : -1), mode, u: su, rate, q, old: Math.max(say?.k || 0, o.lunge?.kind === 'dive' ? o.lunge.k : 0), oldH: o.lunge?.k || 0 });
   c.body.updateMatrix(); c.group.updateMatrix(); c.chest.updateMatrix();
   pm.copy(c.group.matrix).multiply(c.body.matrix).multiply(c.chest.matrix).invert(); // 경기장 자리 → 가슴 기준
   if (W > 0.003) {
