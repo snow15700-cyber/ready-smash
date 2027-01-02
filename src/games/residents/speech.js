@@ -23,7 +23,7 @@ export const WHO = {
   star: { hz: 178, size: 1.08, rate: 5, tune: 0.7, air: 0.18, shake: 0, rough: 0, soft: 0.4 }, // 조용히 읊조림
 };
 // 모두에게: FAST 빠르기 배 · BLUR 입 모양을 흐리는 만큼(0 또박또박 ~ 1 '어어어') · SHORT 첫소리를 줄이는 만큼 (1/2 사용자: 더 빠르게, 발음은 덜 들리게)
-const FAST = 1.5, BLUR = 0.55, SHORT = 0.5, MID = [500, 1450, 2500, 3500, 4300];
+const FAST = 2.1, BLUR = 0.55, SHORT = 0.35, MID = [500, 1450, 2500, 3500, 4300];
 // 기분: up 반음 올림 · tune 억양 배 · rate 빠르기 배 · air 숨 더하기 · vol 크기 · hush 속삭임(성대 소리를 줄임) · soft 웅얼 더하기
 export const MOODS = {
   calm: { name: '평소', up: 0, tune: 1, rate: 1, air: 0, vol: 1, hush: 0, soft: 0 },
@@ -69,7 +69,7 @@ export function score(id, text, mood) {
     from = L.length;
   };
   for (let i = 0; i < S.length; i++) {
-    const x = S[i]; if (x.p) { const q = S[i + 1]?.p && x.p !== '~' ? S[i + 1].p : x.p; if (L.length && !L.at(-1).stop) { const z = L.at(-1), d0 = z.d; close(x.p === '.' ? '.' : x.p); z.stop = true; t += z.d - d0; } t += ({ ',': 0.1, '…': 0.34, '~': 0.05 }[q] ?? 0.2) / M.rate / 1.3; continue; }
+    const x = S[i]; if (x.p) { const q = S[i + 1]?.p && x.p !== '~' ? S[i + 1].p : x.p; if (L.length && !L.at(-1).stop) { const z = L.at(-1), d0 = z.d; close(x.p === '.' ? '.' : x.p); z.stop = true; t += z.d - d0; } t += ({ ',': 0.1, '…': 0.34, '~': 0.05 }[q] ?? 0.2) / M.rate / 1.9; continue; }
     const tail = x.end ? 1.18 : 1, d = ((x.c && syl(x.c).nasal ? 1.12 : 1) * tail) / rate, pre = lead(x.c) * SHORT; if (L.at(-1)?.stop) t += pre; L.push({ c: x.c, w: x.w, end: x.end, t, d, m: 0, v: 1 }); t += d;
   }
   if (!L.at(-1).stop) { close('.'); L.at(-1).stop = true; } const z = L.at(-1); return { L, len: z.t + z.d + 0.12 };
@@ -93,7 +93,7 @@ export function* bake(id, text, mood = moodOf(text)) {
       }
       const shut = u < 0 && !nose ? (x.r ? 0.4 : link && LAX.includes(x.i) ? 0.45 : link && x.i === 18 ? 0.45 : gap ? (link ? 0.15 : 0) : 1) : 1, tail = n.stop ? ease(left / 0.07) : x.stop ? ease((left - 0.018) / 0.014) : 1;
       aim = (u < 0 && !link && !nose && !x.r ? 0 : 1) * (left < -0.01 && n.stop ? 0 : 1) * shut * tail * (1 - 0.4 * hum) * n.v; amp += (aim - amp) * 0.28;
-      semi += (n.m + (u > n.d * 0.5 && n.stop ? (n.m > 5 ? 1.5 : -0.8) : 0) - semi) * 0.06; near += (rnd() - 0.5 - near) * 0.06; f0 = pitch(semi + near * 0.9 + P.shake * 1.1 * sin(s * 2 * PI * 5.6));
+      semi += (n.m + (u > n.d * 0.5 && n.stop ? (n.m > 5 ? 1.5 : -0.8) : 0) - semi) * 0.09; near += (rnd() - 0.5 - near) * 0.06; f0 = pitch(semi + near * 0.9 + P.shake * 1.1 * sin(s * 2 * PI * 5.6));
     }
     ph += f0 / SR; if (ph >= 1) { ph -= 1; flip ^= 1; rough = 1 - P.rough * (flip ? 0.9 : 0) * (0.6 + 0.8 * rnd()); }
     const op = ph < 0.62 ? ph / 0.62 : 0, flow = (op ? op * (2 - 3 * op) * 1.35 : 0) * rough, w = rnd() * 2 - 1; let y = (flow * voiced + w * (0.03 + air * (voiced < 0.5 ? 0.75 : 0.3 + op * (1 - op) * 2.2))) * amp;
