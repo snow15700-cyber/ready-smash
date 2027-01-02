@@ -1038,27 +1038,30 @@ export async function sendFeedback(kind, text, info = null) {
 export const resMe = async () => (account.loggedIn ? call('pingpong_res_me', { p_token: token() }) : { status: 'guest' });
 export const resAgree = () => call('pingpong_res_agree', { p_token: token() });
 export const resReport = (ticket, q, a) => call('pingpong_res_report', { p_token: token(), p_ticket: ticket, p_q: q, p_a: a });
-// 💛 친해지기 (SQL 201): act = me 보기 · meet 오늘 만남 · pet 별명 yes|no · forget 모두 잊기 → { status, friends: { 주민: { days, gap, pet } } }
+// 💛 친해지기 (SQL 201): act = me 보기 · meet 오늘 만남 · pet 별명 yes|no · forget 모두 잊기 → { status, friends: { 주민: { days, gap, pet, has(기억이 있나) } } }
 export const resFriend = (act, res = null, val = null) => call('pingpong_res_friend', { p_token: token(), p_act: act, p_res: res, p_val: val == null ? null : String(val) });
 // 연습용 데이터에서만: 하루 지난 것처럼(n = 지금까지 만난 날 수를 이만큼으로)
 export const resSkipDay = ONLINE ? null : (res, n = 0) => call('local_res_skip', { p_token: token(), p_res: res, p_n: n });
 // 한 마디 → { status: ok(say, move, tips, serious, ticket, left) | hard | ban | info | bad | daily | budget | off | agree | no_session | fail }
 //  진짜 서버 = api/resident.js가 횟수·한도까지 · 내 PC(연습용 데이터) = 횟수는 가짜 서버가 세고 대답만 scripts/ai-local.mjs에서
-export async function resTalk(id, text, hist, known = []) { // known = 이 브라우저에만 있는 메모(AI에게 보여 주기만 함)
+async function resPost(body) {
+  try {
+    const r = await fetch('/api/resident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    return (r.headers.get('content-type') || '').includes('json') ? await r.json() : { status: 'off' }; // 서버 함수가 없는 곳
+  } catch { return { status: 'fail' }; }
+}
+export async function resTalk(id, text, hist) { // + kept(새로 기억했나) · memos(그때의 기억 목록)
   if (!account.loggedIn) return { status: 'no_session' };
-  const post = async (body) => {
-    try {
-      const r = await fetch('/api/resident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
-      return (r.headers.get('content-type') || '').includes('json') ? await r.json() : { status: 'off' }; // 서버 함수가 없는 곳
-    } catch { return { status: 'fail' }; }
-  };
-  if (ONLINE) return post({ token: token(), id, text, hist, known });
+  if (ONLINE) return resPost({ token: token(), id, text, hist });
   const t = await call('pingpong_res_begin', { p_token: token(), p_res: id });
   if (t.status !== 'ok') return t;
-  const r = await post({ id, text, hist, known, days: t.days });
+  const r = await resPost({ id, text, hist, known: t.known, days: t.days });
   await call('pingpong_res_end', { p_ticket: t.ticket, p_usd: r.usd ?? null, p_hash: r.status === 'ok' ? `${text}\n${r.say}` : null });
-  return r.status === 'ok' ? { ...r, ticket: t.ticket, left: t.left } : r;
+  if (r.status !== 'ok') return r; const m = r.note ? await call('local_res_memos', { p_token: token(), p_res: id, p_act: 'add', p_val: r.note }) : null;
+  return { ...r, kept: !!m?.done, memos: m?.memos, ticket: t.ticket, left: t.left };
 }
+// 💛 주민이 기억하는 것: act = me 보기 · told 꺼냈음 · del 지우기(n = 번호) → { status, memos: [{ id, memo, line, told, old }] }. 진짜 서버에서는 api/resident.js만 잠그고 풂
+export const resMemos = (id, act = 'me', n = null) => (ONLINE ? resPost({ token: token(), id, act, n }) : call('local_res_memos', { p_token: token(), p_res: id, p_act: act, p_val: n }));
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
 // 📷 소원에 사진 붙이기 (109, 로그인 필요, 내 소원·단 지 10분 안·한 번만) — photo = 'data:image/jpeg;base64,…' (16만 자 아래)

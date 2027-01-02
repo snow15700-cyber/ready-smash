@@ -3,7 +3,7 @@ export const AI_IDS = ['caster']; // AI와 이야기할 수 있는 주민 (나�
 export const MAX_Q = 60, MAX_A = 80, MAX_TIP = 16, DAY_TURNS = 30, HIST = 4; // 내 글 · 대답 · 추천 말 글자 수, 하루 마디, 같이 보내는 앞 대화 수
 export const MONTH_USD = 10, EST_USD = 0.004; // 한 달 한도 · 대답 전에 미리 잡아 두는 값(끝나면 진짜 값으로 바꿈) — SQL 200과 같게
 
-// 💛 기억(브라우저에만, friend.js)·친해지기(SQL 201): 메모 글자 수 · 주민마다 몇 줄 · 아는 사이·단짝이 되는 만난 날 수
+// 💛 기억(잠가서 계정에, box.js)·친해지기(SQL 201): 메모 글자 수 · 주민마다 몇 줄 · 아는 사이·단짝이 되는 만난 날 수
 export const MAX_MEMO = 30, MEMOS = 5, KNOWN_DAYS = 3, BEST_DAYS = 10;
 export const tierOf = (days) => (days >= BEST_DAYS ? 2 : days >= KNOWN_DAYS ? 1 : 0);
 // 처음 보이는 추천 말 · AI가 못 할 때 대신 하는 말. {이름} = 닉네임 자리(friend.js fill)
@@ -44,3 +44,10 @@ export function cleanMemo(memo, line) {
   const m = String(memo ?? '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim(), l = String(line ?? '').replace(/\s+/g, ' ').trim();
   return m && l && [...m].length <= MAX_MEMO && [...l].length <= MAX_A && ![m, l].some((t) => isHard(t) || isBad(t) || hasInfo(t) || SECRET.test(t)) ? { memo: m, line: l } : null;
 }
+// 적어 둔 것 바꾸기(서버 함수·가짜 서버 같이): add 새 메모 · told 꺼냈음 · del 지우기 → 새 목록 | null(바뀐 것 없음). 한 줄 = { id, memo, line, day(한국 날짜 번호), told }
+export const kstDay = (ms) => Math.floor((ms + 324e5) / 864e5);
+export function editMemos(L, act, v, day) {
+  if (act === 'add') return !v || L.some((x) => x.memo === v.memo) ? null : [...L, { id: Math.max(0, ...L.map((x) => x.id)) + 1, memo: v.memo, line: v.line, day, told: false }].slice(-MEMOS);
+  const x = L.find((q) => q.id === +v); return !x ? null : act === 'del' ? L.filter((q) => q !== x) : act === 'told' && !x.told ? L.map((q) => (q === x ? { ...q, told: true } : q)) : null;
+}
+export const showMemos = (L, day) => L.map((x) => ({ id: x.id, memo: x.memo, line: x.line, told: !!x.told, old: x.day < day })); // old = 다른 날 적은 것

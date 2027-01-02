@@ -12,7 +12,7 @@ const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.o
 function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
-import { BEST_DAYS, DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
+import { BEST_DAYS, DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD, editMemos, kstDay, showMemos } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
 import { studyLocal } from './games/study/rules.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
@@ -2460,22 +2460,22 @@ function localServerCore(fn, a) {
     else if (mine.some((r) => r.text === tx)) out = { status: 'already' };
     else if (mine.length >= 10) out = { status: 'too_many' };
     else { db.feedbacks.push({ from: p.id, kind: a.p_kind, text: tx, info: a.p_info || null, day, at: now }); out = { status: 'ok' }; }
-  } else if (fn.startsWith('pingpong_res_') || fn === 'local_res_skip') { // 200·201 💬 AI 주민 (supabase/200과 같은 규칙: 동의 · 하루 30마디 · 실패는 10번까지 돌려줌 · 한 달 한도와 하루 몫 · 진짜 대답만 신고). 서버 비밀만 없음
+  } else if (fn.startsWith('pingpong_res_') || fn === 'local_res_skip' || fn === 'local_res_memos') { // 200·201 💬 AI 주민 (supabase/200과 같은 규칙: 동의 · 하루 30마디 · 실패는 10번까지 돌려줌 · 한 달 한도와 하루 몫 · 진짜 대답만 신고). 서버 비밀만 없음
     const p = me(), R = (db.res ||= { on: true, agrees: {}, turns: [], days: {}, reports: [] }), day = koreaDay(now);
     const mine = R.turns.filter((t) => t.from === p?.id && t.day === day), bad = mine.filter((t) => t.state === 'fail').length, used = mine.length - bad + Math.max(bad - 10, 0);
     const [y, m, d] = day.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate(), before = Object.entries(R.days).reduce((s, [k, v]) => s + (k.slice(0, 7) === day.slice(0, 7) && k < day ? v : 0), 0);
     const cap = Math.max(RES_USD - before, 0) / (last - d + 1), today = R.days[day] || 0;
-    // 201 💛 친구: 만난 날 수(하루 한 번)·별명
-    const FR = (R.friends ||= {}), dayN = (x) => Date.parse(x) / 86400000;
+    // 201 💛 친구: 만난 날 수(하루 한 번)·별명·기억(진짜는 잠가 둠, 여기는 내 브라우저라 그냥 둠). 60일 지나면 지움
+    const FR = (R.friends ||= {}), dayN = (x) => Date.parse(x) / 86400000; for (const f of Object.values(FR)) if (f.talk < now - 60 * 86400000) f.memos = [];
     if (!p && fn !== 'pingpong_res_end') out = { status: 'no_session' }; // 끝내기는 열쇠 없이 (진짜는 서버 비밀)
-    else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: R.agrees[p.id]?.v >= 3, left: Math.max(RES_TURNS - used, 0) };
-    else if (fn === 'pingpong_res_agree') { if (!(R.agrees[p.id]?.v >= 3)) R.agrees[p.id] = { at: now, v: 3 }; out = { status: 'ok' }; }
+    else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: R.agrees[p.id]?.v >= 4, left: Math.max(RES_TURNS - used, 0) };
+    else if (fn === 'pingpong_res_agree') { if (!(R.agrees[p.id]?.v >= 4)) R.agrees[p.id] = { at: now, v: 4 }; out = { status: 'ok' }; }
     else if (fn === 'pingpong_res_begin') {
-      if (!(R.agrees[p.id]?.v >= 3)) out = { status: 'agree' };
+      if (!(R.agrees[p.id]?.v >= 4)) out = { status: 'agree' };
       else if (!R.on) out = { status: 'off' };
       else if (used >= RES_TURNS) out = { status: 'daily' };
       else if (today + RES_EST > cap) out = { status: 'budget' };
-      else { const id = crypto.randomUUID(); R.turns = R.turns.filter((t) => t.at > now - 8 * 86400000); R.turns.push({ id, from: p.id, res: a.p_res, day, at: now, est: RES_EST, state: 'open' }); R.days[day] = today + RES_EST; out = { status: 'ok', ticket: id, left: RES_TURNS - 1 - used, days: FR[`${p.id}:${a.p_res}`]?.days || 0 }; }
+      else { const id = crypto.randomUUID(); R.turns = R.turns.filter((t) => t.at > now - 8 * 86400000); R.turns.push({ id, from: p.id, res: a.p_res, day, at: now, est: RES_EST, state: 'open' }); R.days[day] = today + RES_EST; const f = FR[`${p.id}:${a.p_res}`]; if (f) f.talk = now; out = { status: 'ok', ticket: id, left: RES_TURNS - 1 - used, days: f?.days || 0, known: (f?.memos || []).map((m) => m.memo) }; }
     } else if (fn === 'pingpong_res_end') {
       const t = R.turns.find((q) => q.id === a.p_ticket && q.state === 'open');
       if (!t) out = { status: 'not_found' };
@@ -2485,10 +2485,12 @@ function localServerCore(fn, a) {
       if (act === 'meet') { if (!f) FR[k] = { days: 1, last: day, pet: null }; else if (f.last !== day) { f.days++; f.last = day; } }
       else if (act === 'pet') { if (!(f?.days >= BEST_DAYS)) out = { status: 'not_yet' }; else f.pet = a.p_val === 'yes' ? '에이스' : ''; }
       else if (act === 'forget') delete FR[k];
-      if (out.status === 'ok') out.friends = Object.fromEntries(Object.entries(FR).filter(([q]) => q.startsWith(`${p.id}:`)).map(([q, v]) => [q.slice(p.id.length + 1), { days: v.days, gap: v.last ? dayN(day) - dayN(v.last) : null, pet: v.pet }]));
+      if (out.status === 'ok') out.friends = Object.fromEntries(Object.entries(FR).filter(([q]) => q.startsWith(`${p.id}:`)).map(([q, v]) => [q.slice(p.id.length + 1), { days: v.days, gap: v.last ? dayN(day) - dayN(v.last) : null, pet: v.pet, has: !!v.memos?.length }]));
+    } else if (fn === 'local_res_memos') { // 진짜는 api/resident.js + pingpong_res_box
+      const k = `${p.id}:${a.p_res}`, L = FR[k]?.memos || [], n = kstDay(now), N = a.p_act === 'me' ? null : editMemos(L, a.p_act, a.p_val, n); if (N) { (FR[k] ||= { days: 0, last: null, pet: null }).memos = N; FR[k].talk = now; } out = { status: 'ok', done: !!N, memos: showMemos(N || L, n) };
     } else if (fn === 'local_res_skip') { // 시험용: 하루 지난 것처럼
       const f = FR[`${p.id}:${a.p_res}`], ago = (x, n) => new Date(Date.parse(x) - n * 86400000).toISOString().slice(0, 10);
-      if (f) { f.last = ago(f.last || day, 1); f.days = Math.max(f.days, a.p_n | 0); } out = { status: 'ok' };
+      if (f) { f.last = ago(f.last || day, 1); f.days = Math.max(f.days, a.p_n | 0); for (const m of f.memos || []) m.day--; } out = { status: 'ok' };
     } else if (fn === 'pingpong_res_report') {
       const t = R.turns.find((q) => q.id === a.p_ticket && q.from === p.id && q.state === 'ok');
       if (!t || t.hash !== `${a.p_q}\n${a.p_a}`) out = { status: 'bad' };

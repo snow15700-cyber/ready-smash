@@ -1,4 +1,4 @@
-// 💬 AI 주민 탭 (SQL 200 pingpong_admin_res · _switch · _done, docs/dev/residents.md 7-5): 이번 달 금액 · 끄고 켜기 · 신고한 대화만 (주민이 기억하는 이야기는 그 사람 브라우저에만 있어서 여기서 못 봄)
+// 💬 AI 주민 탭 (SQL 200 pingpong_admin_res · _switch · _done, docs/dev/residents.md 7-5): 이번 달 금액 · 끄고 켜기 · 신고한 대화만 (주민이 기억하는 이야기는 잠가 두고 여기서 안 보여 줌 — 동의 글에 그렇게 알림)
 import { api } from './api.js';
 import { openChange } from './change.js';
 import { esc, kst, num, pill } from './ui.js';
