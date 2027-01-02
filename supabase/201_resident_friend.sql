@@ -1,5 +1,5 @@
 -- 💛 201 주민과 친해지기 (docs/dev/residents.md 7-7) — Supabase SQL Editor에서 실행 (여러 번 해도 됨). 200 바로 뒤에. 200을 다시 실행하면 201도 다시.
--- ⚠️ 현행 아님(P-06): pingpong_res_friend·pingpong_res_box → 202번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_res_friend·pingpong_res_begin·pingpong_res_box → 203번 (고칠 땐 그 번호 파일을)
 --
 -- 무엇:
 --  · pingpong_res_friends 만난 날 수(하루에 한 번만 셈)·별명·box(주민이 기억하는 이야기 다섯 줄을 잠근 글자). 잠그고 푸는 것은 api/resident.js만, 열쇠는 Vercel에만 있음(DB에는 없음) → 표를 열어도 못 읽음. 마지막 대화 뒤 60일이면 지움

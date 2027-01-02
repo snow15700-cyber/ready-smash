@@ -39,6 +39,7 @@ export const WALL = {
   singer: '이 창을 닫으면 제 공연도 끝나요. 그러니까 닫지 마요.',
   reporter: '단독! 이 마을, 네모난 창 안에 있는 것으로 확인!',
   poet: '당신이 창을 닫으면… 나도… 자는 걸까…',
+  baker: '화면 밖까지 빵 냄새가 가면 좋을 텐데요. 아직 그건 못 해요.',
 };
 // 둘이 만나 나누는 수다 (4분에 한 번, 광장·마을에서 한 쌍씩). 키 = 두 사람(data.js 차례)
 const c = 'caster', m = 'master', s = 'sleuth', o = 'courier', g = 'granny', k = 'singer', r = 'reporter', p = 'poet';

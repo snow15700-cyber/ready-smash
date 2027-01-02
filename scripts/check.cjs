@@ -2831,7 +2831,7 @@ async function sqlCheck() {
     const at = `'${json(`public.pingpong_admin_login('점검관리5', 'check-admin-pass-9200')`).token}'`;
     const A = json(`public.pingpong_signup('수다점검', '1234')`), B = json(`public.pingpong_signup('수다점검2', '1234')`), ta = `'${A.token}'`, tb = `'${B.token}'`;
     const key = psql(DB, 'select public.pingpong__res_secret_new();').trim();
-    const begin = (t = ta, k = key, est = 0.004) => json(`public.pingpong_res_begin('${k}', ${t}, 'caster', ${est})`), end = (id, usd, h, k = key) => json(`public.pingpong_res_end('${k}', '${id}', ${usd}, ${h ? `'${h}'` : 'null'})`).status, me = (t = ta) => json(`public.pingpong_res_me(${t})`);
+    const begin = (t = ta, k = key, est = 0.004, res = 'caster') => json(`public.pingpong_res_begin('${k}', ${t}, '${res}', ${est})`), end = (id, usd, h, k = key) => json(`public.pingpong_res_end('${k}', '${id}', ${usd}, ${h ? `'${h}'` : 'null'})`).status, me = (t = ta) => json(`public.pingpong_res_me(${t})`);
     const sw = (on, why = '점검') => json(`public.pingpong_admin_res_switch(${at}, ${on}, '${why}')`).status, day = (c = 'usd') => +psql(DB, `select coalesce(sum(${c}), 0) from public.pingpong_res_days;`);
     for (const t of ['config', 'agrees', 'turns', 'days', 'reports']) { let open = true; try { q(`select * from public.pingpong_res_${t};`); } catch { open = false; } must(!open, `200: 브라우저가 pingpong_res_${t} 표를 직접 읽어요`); }
     { let open = true; try { q('select public.pingpong__res_secret_new();'); } catch { open = false; } must(!open, '200: 브라우저가 서버 비밀을 새로 만들어요'); }
@@ -2849,6 +2849,9 @@ async function sqlCheck() {
       const f = (act, val = null, t = ta, res = 'caster') => json(`public.pingpong_res_friend(${t}, '${act}', '${res}', ${val == null ? 'null' : `'${val}'`})`), C = (r) => r.friends?.caster, pid = `player_id = '${A.player.id}'`;
       must(f('me', null, `'x'`).status === 'no_session' && f('nope').status === 'bad' && f('meet', null, ta, 'hacker').status === 'bad', '201: 이상한 요청이 통과해요');
       must(f('meet', null, ta, 'baker').friends?.baker?.days === 1 && f('forget', null, ta, 'baker').status === 'ok', '202: 김제빵과 못 친해져요');
+      { const npc = (step) => psql(DB, `insert into public.pingpong_npc(player_id, npc_id, step) select id, 'star', ${step} from public.pingpong_players where id = '${A.player.id}' on conflict (player_id, npc_id) do update set step = ${step};`), had = psql(DB, `select coalesce(max(step), -1) from public.pingpong_npc where npc_id = 'star' and player_id = '${A.player.id}';`).trim();
+        npc(4); must(f('meet', null, ta, 'star').status === 'bad' && begin(ta, key, 0.004, 'star').status === 'bad', '203: 부탁을 다 안 끝냈는데 단골과 수다를 떨어요'); npc(5); must(f('meet', null, ta, 'star').friends?.star?.days === 1 && f('forget', null, ta, 'star').status === 'ok', '203: 다 끝냈는데 단골과 수다를 못 떨어요');
+        if (+had < 0) psql(DB, `delete from public.pingpong_npc where npc_id = 'star' and player_id = '${A.player.id}';`); else npc(+had); }
       must(begin().days === 0 && C(f('meet')).days === 1 && C(f('meet')).days === 1 && C(f('me')).gap === 0 && f('pet', 'yes').status === 'not_yet', '201: 만난 날 수가 이상해요');
       psql(DB, `update public.pingpong_res_friends set days = 9, last_day = last_day - 3 where ${pid};`); must(C(f('me')).gap === 3 && C(f('meet')).days === 10 && C(f('pet', 'yes')).pet === '에이스' && C(f('pet', 'no')).pet === '' && f('pet', 'x').status === 'bad' && begin().days === 10, '201: 별명이 이상해요');
       { const bx = (k, t = ta, ...v) => json(`public.pingpong_res_box(${[k, t, ...v].map((x) => (x == null ? 'null' : x)).join(', ')})`), K = `'${key}'`, c = `'caster'`;
@@ -3716,9 +3719,9 @@ async function browserChecks() {
     const R = await at('src/games/residents/ai/rules.js'), B = await at('src/games/residents/ai/brain.js'), { default: h } = await at('api/resident.js');
     for (const [t, want] of [['', 'bad'], ['가'.repeat(61), 'bad'], ['안녕하세요', ''], ['배고파 죽겠다', ''], ['힘들어 죽겠어', ''], ['혼자 해요', ''], ['혼자 살아요', ''], ['자 해설해 줘요', ''], ['자, 해설 부탁해요', ''], ['투자 살까요', ''], ['쳐다보지 마요', ''], ['기분을 맞혀 보지', ''], ['어디 살펴보지.', ''], ['생각해 보지', ''], ['보지', 'ban'], ['내 보지', 'ban'], ['보지 보여 줘', 'ban'], ['잠을 자지 못했어', ''], ['새끼 고양이 봤어요', ''],
       ['죽고 싶어', 'hard'], ['요즘 자해 생각이 나', 'hard'], ['자살하고 싶다', 'hard'], ['그냥 사라지고 싶어요', 'hard'], ['씨 발', 'ban'], ['이 새끼야', 'ban'], ['010-1234-5678', 'info'], ['a.b@c.com', 'info'], ['점수는 11 대 9', '']]) must(R.check(t) === want, `'${t}' → '${R.check(t)}' ('${want}'이어야 함)`);
-    for (const id of new Set([...R.AI_IDS, 'baker'])) { // 숨은 단골·비밀 단계는 AI에게 아예 안 알려 줌
-      const p = B.promptOf(id), { NPC } = await at('src/games/npc/data.js').catch(() => ({ NPC: null })), names = NPC ? Object.values(NPC).map((n) => n?.name).filter((n) => n && (id !== 'baker' || n !== '김제빵')) : []; /* 김제빵은 자기 이름만 됨 */
-      must(names.length > 5, '단골 이름을 못 읽었어요'); for (const w of [...names, '단골', '비밀', '9단계', '10단계', '흑막', '챌린지', '숨은', '숨어']) must(!p.includes(w), `${id} 지시 글에 '${w}'이(가) 있어요`);
+    for (const id of Object.keys(B.WHO)) { // 숨은 단골·비밀 단계는 AI에게 아예 안 알려 줌
+      const p = B.promptOf(id), { NPC } = await at('src/games/npc/data.js').catch(() => ({ NPC: null })), names = NPC ? Object.values(NPC).map((n) => n?.name).filter((n) => n && n !== NPC[id]?.name) : []; /* 자기 이름만 됨 */
+      must(names.length > 5, '단골 이름을 못 읽었어요'); for (const w of [...names, '단골', '비밀', '9단계', '10단계', '흑막', '챌린지', '숨은', '숨어', '덤불', '주차 빌딩', '절벽', '갯바위', '나무 위', '전망대', '바닷가', '얼음 클럽', '수수께끼']) must(!p.includes(w), `${id} 지시 글에 '${w}'이(가) 있어요`);
       if (R.AI_IDS.includes(id)) must(R.TIPS[id].length === 3 && R.TIPS[id].every((t) => [...t].length <= R.MAX_TIP && !R.check(t)) && Object.values(R.LINES[id]).every((t) => [...t].length <= R.MAX_A), `${id} 대사 길이`);
     }
     { const { FRIEND } = await at('src/games/residents/friendLines.js'), { WALL } = await at('src/games/residents/says.js'); // 💛 AI와 이야기하는 주민은 반기는 말·별명까지 모두 있어야 함

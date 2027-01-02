@@ -1,5 +1,5 @@
 // 💬 AI 대화 공통 규칙 (docs/dev/residents.md 7-5) — 브라우저(chat.js)·서버 함수(api/resident.js)·내 PC(scripts/ai-local.mjs)·가짜 서버(localServer.js)가 같이 씀. 불러오는 것 없음
-export const AI_IDS = ['caster', 'master', 'sleuth', 'courier', 'granny', 'singer', 'reporter', 'poet']; // AI와 이야기할 수 있는 주민
+export const AI_IDS = ['caster', 'master', 'sleuth', 'courier', 'granny', 'singer', 'reporter', 'poet', 'baker']; // AI와 이야기할 수 있는 주민
 export const MAX_Q = 60, MAX_A = 80, MAX_TIP = 16, DAY_TURNS = 30, HIST = 4; // 내 글 · 대답 · 추천 말 글자 수, 하루 마디, 같이 보내는 앞 대화 수
 export const MONTH_USD = 10, EST_USD = 0.004; // 한 달 한도 · 대답 전에 미리 잡아 두는 값(끝나면 진짜 값으로 바꿈) — SQL 200과 같게
 
@@ -16,6 +16,7 @@ export const TIPS = {
   singer: ['신곡 들려주세요', '이름이 진짜예요?', '제 얘기로 노래해 줘요'],
   reporter: ['오늘 특종이 뭐예요?', '제보할 게 있어요', '저 인터뷰해 주세요'],
   poet: ['시 한 편 읊어 줘요', '지금 자는 거예요?', '잠 잘 오는 법 있어요?'],
+  baker: ['오늘은 무슨 빵이에요?', '저 오늘 좀 지쳤어요', '탁구 잘 치는 법 있어요?'],
 };
 export const LINES = {
   caster: {
@@ -73,6 +74,13 @@ export const LINES = {
     ban: '그 말은… 꿈자리가 사나워요… 다른 얘기 해요…',
     info: '그런 건… 적으면 안 돼요… 꼭 간직해요…',
     hard: '저 지금 깨어 있어요. 많이 힘들었겠어요. 혼자 견디지 않아도 돼요.',
+  },
+  baker: {
+    tired: '오늘 반죽은 다 썼어요. 내일 새로 해 둘게요. 또 오세요.',
+    fail: '앗, 오븐 소리에 못 들었어요. 한 번만 더 말해 줄래요?',
+    ban: '그 말은 반죽에 못 넣겠어요. 다른 얘기 해요.',
+    info: '그런 건 적지 마세요. 소중한 건 꼭 넣어 두셔야죠.',
+    hard: '손 멈추고 들을게요. 많이 힘드셨겠어요. 혼자 견디지 않아도 돼요.',
   },
 };
 // 도움받을 곳 (24시간 전화)
