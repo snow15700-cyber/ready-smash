@@ -3,10 +3,11 @@
 // 3단계: 다 차면 방장 PC가 자리를 정해 {k:'qmm'} 한 번 → 모두 옛 랜덤 매칭의 '매칭 성공 → 3·2·1 → GO 순간이동'(ui/randomMatch.js rmQuick)
 //   복식·대어잡이 2명이 10초 그대로면 방장에게 '단식으로 그냥 진행할까요?' / '2명이서 출항할까요?' · 복식 3명 = '계속 기다리고 있어요..'
 //   빈 탁구대·빈 배가 없으면 '빈 탁구대를 기다리는 중…' → 생기면 바로
-// 4단계: 옛 '🔀 랜덤 매칭' 줄서기를 없애고 모두에게 (휴대폰 빼고) · 경기 끝 자리 판에 '⚡ 다시 빠른 매치'(같은 종류로 내가 방장인 모집).
+// 4단계: 옛 '🔀 랜덤 매칭' 줄서기를 없애고 모두에게 · 경기 끝 자리 판에 '⚡ 다시 빠른 매치'(같은 종류로 내가 방장인 모집).
 //  · 모양 = 시안 B(로비 판 한 장) + C의 자리 동그라미 (사용자 12/8). 왼쪽 위 상태 알약(.pz-top) 바로 아래, 폭을 똑같이 맞춤.
 //  · 맨 윗줄: '⚡ 빠른 매치' → 누르면 그 자리에 [탁구 단식] [탁구 복식] [🐋 대어잡이] [📝 빈 문서 열기] [✕]
 //    📝 빈 문서 열기(12/16 사용자: 이름 바꿈) = 🕵️ 라이어 게임 — 모집 없이 새 탭으로 📝 필기 노트 라이어 게임 방(`/memo.html?liar=1` → 채팅 목록(로비)을 펼친 채로, 방은 [열기]로 직접 — docs/dev/memo.md 3-3·9·12장)
+//  · 📱 휴대폰(1/2 사용자): 탁구는 1대1만이라 고르는 줄 = 단식·대어잡이, 남의 복식 모집은 보이기만. 모양은 styles/quietMobileQm.css
 //  · 내 모집: 시간 · 자리 동그라미 · N/정원 · 모집 취소 · 재밌는 문구
 //  · 다른 사람 모집(최대 3개): 'OO · 탁구 복식' · 시간 · 자리 동그라미 · N/정원 · [참가] ↔ [참가 철회하기]
 // 상태 칸 qm (⚠️ 이름 바꾸지 않기): 방장 { k: 'single'|'double'|'bf', at: 모집 시작(서버 시계) } · 참가자 { j: 방장 id, at: 참가한 때(서버 시계) }
@@ -19,9 +20,10 @@ import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { funLine } from './funLines.js';
 import { rmBusy, rmQuick } from './randomMatch.js';
-import { IS_MOBILE, game, myNick } from './state.js';
+import { QUIET } from '../quietTag.js';
+import { IS_MOBILE, QUIET_M, game, myNick } from './state.js';
 
-export const QM_ON = !IS_MOBILE; // 휴대폰은 아예 안 보임 (사용자 12/8)
+export const QM_ON = !IS_MOBILE || QUIET_M; // 휴대폰 옛 모양(?hud=old)에는 놓을 자리가 없어 숨김
 const KINDS = {
   single: { t: '탁구 단식', ico: '🏓', max: 2 },
   double: { t: '탁구 복식', ico: '🏓', max: 4 },
@@ -152,13 +154,13 @@ function recruits() {
   if (qm.join) joins.push({ id: myId, nick: myNick(), h: qm.join.h, at: qm.join.at, me: true, pid: myPid });
   for (const p of ppl) {
     const v = p.qm;
-    if (!v || p.mob) continue;
+    if (!v || (p.mob && v.k === 'double')) continue; // 휴대폰은 1대1만
     if (v.k) hosts.push({ id: p.id, nick: p.nick, k: v.k, at: v.at, pid: p.pid });
-    else if (v.j) joins.push({ id: p.id, nick: p.nick, h: v.j, at: v.at, pid: p.pid });
+    else if (v.j) joins.push({ id: p.id, nick: p.nick, h: v.j, at: v.at, pid: p.pid, mob: p.mob });
   }
   hosts.sort(byAt);
   return hosts.map((h) => {
-    const js = joins.filter((j) => j.h === h.id).sort(byAt), max = KINDS[h.k].max;
+    const js = joins.filter((j) => j.h === h.id && !(j.mob && h.k === 'double')).sort(byAt), max = KINDS[h.k].max;
     return { ...h, people: [{ id: h.id, nick: h.nick, at: h.at, me: h.me, pid: h.pid }, ...js.slice(0, max - 1)], over: js.slice(max - 1).map((j) => j.id) };
   });
 }
@@ -173,6 +175,7 @@ const aboard = () => !!crewAd()?.aboard?.();
 
 // 참가를 못 하는 이유 (없으면 '')
 function cantJoin(r) {
+  if (IS_MOBILE && r.k === 'double') return '복식은 PC에서만 할 수 있어요';
   if (qm.mine) return '모집 중에는 다른 모집에 참가할 수 없어요';
   if (r.people.length >= KINDS[r.k].max) return '자리가 다 찼어요';
   if (atTable()) return '탁구대에서 내려와야 참가할 수 있어요';
@@ -209,7 +212,7 @@ function menuHtml(list) {
   };
   const reading = `그림·라이어 게임${memoN > 0 ? ` · ${memoN}명` : ''}`;
   const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅방 목록에서 방을 골라 모두 ☐ 레디하면 🕵️ 라이어 게임 · 🎨 텔레스트레이션 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
-  return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
+  return `<div class="qm-menu">${b('single')}${IS_MOBILE ? '' : b('double')}${b('bf')}${IS_MOBILE ? '' : liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
 }
 function headHtml(list) {
@@ -217,7 +220,7 @@ function headHtml(list) {
   const hd = qm.join ? '참가했어요 · 시작되기 전까지 하던 일을 계속 할 수 있어요'
     : qm.mine ? '모집 중 · 하던 일을 계속 해도 돼요'
       : others ? `<b>${others}개</b> 모집 중 · 참가해도 하던 일 계속 OK` : '같이 할 사람을 모아 보세요';
-  return `<div class="qm-head">${qm.mine ? '' : '<button class="qm-go" data-a="open" type="button">' + (document.documentElement.classList.contains('quiet-hud') ? '' : '⚡ ') + '빠른 매치</button>'}<span class="qm-hd">${hd}</span></div>`;
+  return `<div class="qm-head">${qm.mine ? '' : '<button class="qm-go" data-a="open" type="button">' + (QUIET() ? '' : '⚡ ') + '빠른 매치</button>'}<span class="qm-hd">${hd}</span></div>`;
 }
 function mineHtml(r) {
   const k = KINDS[r.k], full = r.people.length >= k.max;
@@ -273,7 +276,7 @@ function render() {
   const mine = list.find((r) => r.me);
   const rows = list.filter((r) => !r.me);
   let html = `<div class="qm-board">${qm.menu ? menuHtml(list) : headHtml(list)}${mine ? mineHtml(mine) : ''}${rows.map(rowHtml).join('')}</div>`;
-  const quiet = document.documentElement.classList.contains('quiet-hud'); // 🌙 조용한 HUD: 그림 글자 없이 글만
+  const quiet = QUIET(); // 🌙 조용한 HUD: 그림 글자 없이 글만
   if (quiet) html = html.replace(/(?:🏓|🐋|👑|✅|⏱)\s?/gu, '');
   // 시간·문구를 뺀 모양이 같으면 다시 그리지 않음 (버튼 위 마우스 안내가 안 깜박이게)
   const key = quiet + html.replace(/<span data-at="[^"]*">[^<]*<\/span>/g, '').replace(/<div class="qm-fun">[^<]*<\/div>/, '');
@@ -381,7 +384,7 @@ function check() {
   render();
 }
 
-// ── 보이기 (광장·낚시·09시 덮개 위, 경기 중·휴대폰은 안 보임) ──
+// ── 보이기 (광장·낚시·09시 덮개 위, 경기 중은 안 보임 · 휴대폰은 낚시·09시·집 안에서 모집·참가 중일 때만) ──
 const plazaOn = (lobby) => lobby && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden') && !document.body.classList.contains('intro');
 const visible = () => !el.classList.contains('hidden');
 function vis() {
@@ -390,8 +393,10 @@ function vis() {
   const home = document.body.classList.contains('home-on') ? document.getElementById('home-cover') : null;
   const homeOk = home && !['key-shut', 'editing', 'tanking', 'picking'].some((c) => home.classList.contains(c)) && (home.classList.contains('outside') || qm.mine || qm.join);
   // ❄️ 09시 '마지막 퇴근길'(이야기)을 보는 동안엔 모집·참가 중일 때만 (commute/lastride.md 11장)
-  const on = QM_ON && !(document.body.classList.contains('story-on') && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
+  const quietly = document.body.classList.contains('story-on') || (QUIET_M && ['fishing-on', 'cover-on'].some((c) => document.body.classList.contains(c)));
+  const on = QM_ON && !(quietly && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
+  if (QUIET_M) { if (!on && qm.menu) { qm.menu = false; render(); } return; } // 자리는 styles/quietMobileQm.css
   fishOffset(on);
   if (on && document.documentElement.classList.contains('qh-on')) { // 🌙 조용한 HUD(광장·마을): 자리는 styles/quietHud.css, 매칭 성공은 styles/quietEtc.css (같은 오른쪽 아래)
     ['--qm-left', '--qm-top', '--qm-w'].forEach((v) => el.style.removeProperty(v));
@@ -444,6 +449,24 @@ if (QM_ON) {
   render();
 }
 
+// 📱 휴대폰은 다른 앱으로 가면 시계·연결이 멈춤 → 모집·참가를 잠깐 거두고, 2분 안에 돌아오면 되살림 (없는 사람과 매칭되지 않게)
+let away = null;
+if (IS_MOBILE && QM_ON) document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (!qm.mine && !qm.join) return;
+    away = { mine: qm.mine, join: qm.join, t: Date.now() };
+    qm.mine = null; qm.join = null; qm.prompt = null; qm.spot = null; qm.missAt = 0;
+    send();
+  } else if (away) {
+    const a = away; away = null;
+    if (Date.now() - a.t > AFK_MS) { hud.toast(`자리를 비워서 빠른 매치 ${a.mine ? '모집을 닫았어요' : '참가를 철회했어요'}`, 2800); return; }
+    if (rmBusy() || game || atTable() || aboard()) return;
+    qm.lastAct = Date.now(); qm.sig = ''; qm.declined = false;
+    if (a.mine) qm.mine = a.mine; else qm.join = { ...a.join, at: Math.round(srvNow()) }; // 참가는 맨 뒤에 다시 줄 섬
+    send();
+  }
+});
+
 // 🌙 조용한 HUD의 오른쪽 아래 동그라미 (ui/quietHud.js): 종류 고르기 열고 닫기
 export function toggleQm(on = !qm.menu) {
   if (!QM_ON || qm.menu === on || (on && qm.mine)) return;
@@ -453,6 +476,7 @@ export function toggleQm(on = !qm.menu) {
 el.addEventListener('click', (e) => {
   e.stopPropagation();
   const b = e.target.closest('button');
+  if (b?.classList.contains('dis') && IS_MOBILE && b.dataset.tip?.trim()) hud.toast(b.dataset.tip, 2400); // 휴대폰엔 마우스 안내가 없어서
   if (!b || b.classList.contains('dis')) return;
   const a = b.dataset.a, k = b.dataset.k;
   if (k) startRecruit(k);

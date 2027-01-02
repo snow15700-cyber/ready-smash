@@ -52,6 +52,7 @@ function build() {
     <button type="button" class="qh-get"></button>
     <div class="qh-leave" hidden><button type="button" data-m="house"></button><button type="button" data-m="plaza"></button></div>
     <div class="qh-act">${[...ACTS, ['deco', '꾸미기']].map(([k, t]) => `<button type="button" data-k="${k}">${qIcon(k, 36)}<em>${t}</em></button>`).join('')}<button type="button" class="qh-bars" aria-expanded="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 14h46v5H7zM7 27.5h46v5H7zM7 41h46v5H7z"/></svg><em>메뉴</em></button></div>
+    <button type="button" class="qh-play"><u>${qIcon('bat', 34)}</u><span>빠른 매치</span></button>
     <div class="qh-dim"></div>
     <div class="qh-menu" role="dialog" aria-label="메뉴"><b class="qh-t">메뉴</b><button type="button" class="qh-x" aria-label="닫기">${X}</button><div class="qh-list"></div><div class="qh-set"></div><p class="qh-fun"></p></div>` : `${defs}
     <div class="qh-shade"></div>
@@ -314,6 +315,7 @@ function paint() {
   }
   const play = q('.qh-play');
   if (play) {
+    play.hidden = inside; // 📱 집 안
     set(play.querySelector('span'), qm.mine ? '모집 중' : qm.menu ? '닫기' : qm.join ? '참가했어요' : '빠른 매치');
     el.classList.toggle('picking', qm.menu);
     play.classList.toggle('glow', $('qm').classList.contains('pz-glow') || !!qm.mine);

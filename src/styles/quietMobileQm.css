@@ -1,0 +1,54 @@
+/* 📱 휴대폰 빠른 매치 (docs/dev/modes.md 6장) — html.quiet-m일 때만. 단추 = 아래 줄 위 오른쪽(#qhm .qh-play), 고르기·모집 줄 = 그 위 글자(#qm), 매칭 성공 = 같은 자리(#rm)
+   글자 모양은 PC와 같은 styles/quietHud.css, 여기는 크기·자리만. --pb = 단추가 차지하는 높이 */
+html.quiet-m { --pb: calc(88px * max(var(--m), .78)); }
+#qhm .qh-play { position: absolute; right: calc(var(--sa-r) + var(--edge)); bottom: calc(var(--sa-b) + var(--row) + 8px); display: grid; justify-items: center; gap: calc(6px * var(--m)); min-width: 56px; font-size: var(--t2); font-weight: 600; line-height: 1.25; white-space: nowrap; }
+#qhm .qh-play u { position: relative; display: grid; place-items: center; width: calc(58px * max(var(--m), .76)); height: calc(58px * max(var(--m), .76)); border-radius: 50%; text-decoration: none; background: linear-gradient(#fbf0d6, #dcc498); box-shadow: 0 0 0 2px #2c2438, 0 0 0 4px #e9d6b0, 0 4px 14px #0007; }
+#qhm .qh-play svg { width: 60%; height: 60%; fill: #3a2c3f; }
+#qhm .qh-play:active u { transform: scale(.95); }
+#qhm .qh-play.glow u::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--qh-gold); animation: qhGlow 2.4s ease-in-out infinite; }
+
+html.quiet-m:not(#q) {
+  /* 탁구대 자리 판·사람 창·운전 중·채팅과 메뉴 판이 떠 있으면 비켜 줌 */
+  :is(#lobby, .home-cover):has(.pz-table:not(.hidden), .pz-pop:not(.hidden), .pz-invite:not(.hidden), #bf-panel.on) #qhm .qh-play, .home-cover:has(.hm-car.drive, .hm-dance.stop.on) #qhm .qh-play, &:is(.qh-menu-on, .qc-open) #qhm .qh-play, body:is(.trip-on, .pz-bubble) #qhm .qh-play { visibility: hidden; }
+  &:is(.qh-menu-on, .qc-open) #qm, body.pz-bubble #qm, body:has(#lobby :is(.pz-table, .pz-pop, .pz-invite):not(.hidden)) #qm, &:has(#rm.hit:not(.hidden)) :is(#qhm .qh-play, #qm) { visibility: hidden; }
+  .home-cover.outside .hm-help { max-width: calc(100vw - 2 * (var(--edge) + 84px)); } /* 오른쪽 단추와 안 겹치게 */
+
+  /* ── 고르기·모집 줄 ── */
+  #qm { zoom: 1 !important; left: auto; top: auto; right: calc(var(--sa-r) + var(--edge)); bottom: calc(var(--sa-b) + var(--row) + 14px + var(--pb)); width: auto; max-width: min(84vw, 400px); color: var(--qh-c); }
+  #qm .qm-board { position: relative; gap: 4px; } #qm .qm-board:has(.qm-menu, .qm-li)::before { content: ''; position: absolute; z-index: -1; inset: -36px -50px -30px -60px; background: radial-gradient(closest-side, #120e20b0, #120e2085 50%, #120e2000); } /* 밝은 바닥에서도 읽히게 */
+  #qm :is(.qm-k, .qm-k:hover) { min-height: var(--hit); font-size: calc(21px * max(var(--m), .8)); line-height: var(--hit); text-decoration: none; }
+  #qm .qm-k small { font-size: var(--t2); } #qm .qm-k.dis { text-decoration: none; }
+  #qm .qm-full { max-width: 260px; font-size: var(--t2); line-height: 1.45; text-align: right; }
+  #qm .qm-li { gap: 2px 12px; } #qm .qm-li .who { gap: 8px; min-width: 0; flex: 0 1 auto; }
+  #qm .qm-li .who b, #qm .qm-kind { font-size: var(--tx); font-weight: 500; }
+  #qm .qm-li .who span, #qm :is(.qm-names, .qm-done, .qm-wait) { font-size: var(--t2); }
+  #qm :is(.qm-time, .qm-cnt) { font-size: var(--tx); }
+  #qm :is(.qm-btn, .qm-ask button) { min-width: 44px; min-height: 44px; border: 0 !important; font-size: var(--tx); text-underline-offset: 6px; } #qm .qm-btn.out { padding: 0; }
+  #qm .qm-line { gap: 12px; min-width: 0; } #qm .qm-ask { border: 0 !important; flex-wrap: wrap; gap: 0 18px; font-size: var(--tx); } #qm .qm-ask b { flex-basis: 100%; font-size: var(--tx); text-align: right; }
+  #qm .qm-fun { max-width: 300px; margin-left: auto; font-size: var(--t2); }
+  #qm [data-tip]:hover::after { display: none; } /* 대신 알림 글 (quickMatch.js) */
+
+  /* ── 매칭 성공 → 3·2·1 ── */
+  #rm { zoom: 1; left: auto; top: auto; right: calc(var(--sa-r) + var(--edge) + 4px); bottom: calc(var(--sa-b) + var(--row) + 26px); max-width: 88vw; }
+  #rm > * { pointer-events: none; }
+  #rm .rm-hit { flex-direction: row-reverse; min-width: 0; gap: calc(14px * var(--m)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; backdrop-filter: none; text-align: right; text-shadow: var(--qa-ink); }
+  #rm .rm-hit::before { content: ''; position: absolute; z-index: -1; inset: -50px -60px; background: radial-gradient(closest-side, #120e20c4, #120e209c 45%, #120e2000); }
+  #rm .rm-hit .rm-n { width: calc(64px * max(var(--m), .8)); height: calc(64px * max(var(--m), .8)); background: var(--qh-c); box-shadow: 0 0 0 3px #efe0c247, 0 3px 14px #120e20b3; font: 700 calc(32px * max(var(--m), .8))/1 var(--font-ui); color: var(--qw-ink); text-shadow: none; }
+  #rm .rm-hit .rm-n svg { display: block; width: calc(36px * max(var(--m), .8)); height: auto; fill: var(--qw-ink); }
+  #rm .rm-hit .rm-n .ic { fill: none; }
+  #rm .rm-hit .rm-t1 { font: 700 calc(25px * max(var(--m), .8))/1.25 var(--qw-serif); color: #fff3d8; }
+  #rm .rm-hit :is(.rm-t2, .rm-t3) { margin-top: 2px; font: 500 var(--t2)/1.45 var(--font-ui); color: var(--qh-c); opacity: 1; }
+  #rm-block span { top: calc(var(--sa-t) + 48px * var(--m)); padding: 0; border: 0; border-radius: 0; background: none; font: 500 var(--tx)/1.4 var(--font-ui); color: #fff3d8; text-shadow: var(--qa-ink); }
+
+  /* 낚시·09시·집 안에선 모집·참가 중일 때만 한 줄 */
+  &:is(.qh-fish, .qh-cover, .qh-home) #qm :is(.qm-line .qm-names, .qm-fun, .qm-li:not(.mine, .joined)) { display: none; }
+  &:is(.qh-fish, .qh-cover) #qm { top: calc(var(--sa-t) + 50px); bottom: auto; } /* 아래는 손가락·안내 자리라 오른쪽 위로 */
+  &:is(.qh-fish, .qh-cover) #qm .qm-board { align-items: flex-end; } &:is(.qh-fish, .qh-cover) #qm :is(.qm-line, .qm-ask, .qm-li) { justify-content: flex-end; }
+  &.qh-cover #qm { left: 50%; right: auto; top: calc(var(--sa-t) + 18px); transform: translateX(-50%); max-width: none; white-space: nowrap; } /* 09시: 맨 윗줄 가운데 한 줄만 (취소는 광장에서, 출항 물음은 그대로) */
+  &.qh-cover #qm :is(.qm-line, .qm-btn, .qm-cnt) { display: none; } &.qh-cover #qm .qm-li { flex-wrap: nowrap; } &.qh-cover #qm .qm-li:has(.qm-ask) { flex-wrap: wrap; justify-content: center; }
+  #pz-table .pzt-btns:has(.rm-again) { flex-wrap: wrap; } #pz-table#pz-table button.big.rm-again:not(.on) { flex: 1 1 auto; padding: 0 12px; background: none; color: var(--qh-c); box-shadow: inset 0 0 0 1px var(--qw-rim); font-size: var(--tx); }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) { /* 눕힘: 단추는 아래 줄 옆 구석 */
+  #qhm .qh-play { bottom: calc(var(--sa-b) + 7px); }
+  html.quiet-m:not(#q) { #qm { bottom: calc(var(--sa-b) + var(--pb) + 8px); max-width: 46vw; } &:is(.qh-fish, .qh-cover) #qm { bottom: auto; } #rm { bottom: calc(var(--sa-b) + 22px); } }
+}

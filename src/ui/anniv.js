@@ -15,7 +15,7 @@ import { news3Open } from './news3.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { QM_ON, qmFor, qmGo } from './quickMatch.js';
-import { $, esc } from './state.js';
+import { IS_MOBILE, $, esc } from './state.js';
 import { iconize } from '../emojiIcons.js';
 import { QUIET } from '../quietTag.js';
 
@@ -320,7 +320,7 @@ function popHtml(st, d) {
 function goHtml(t) {
   if (!t.qm) return `<br><button type="button" class="go" data-a="go">${t.gotxt} ›</button>`;
   const pp = t.qm[0] !== 'bf';
-  if (!QM_ON) { // 휴대폰: 탁구 = 탁구대로 · 대어잡이 = 배로 가기
+  if (!QM_ON || (IS_MOBILE && t.qm[0] === 'double')) { // 휴대폰 복식·옛 모양: 탁구 = 탁구대로 · 대어잡이 = 배로 가기
     return pp ? '<br><button type="button" class="go" data-a="mob">탁구대에 서기 ›</button>'
       : '<br><button type="button" class="go" data-a="boat">🐋 대어잡이 배로 가기 ›</button>';
   }
@@ -329,7 +329,7 @@ function goHtml(t) {
   if (f.joined) return `<br><button type="button" class="go qm" data-a="qm">⚡ ${esc(f.joined.nick)}님 모집에 참가했어요 (${f.joined.n}/${f.joined.max})</button>`;
   if (f.rec) return `<br><button type="button" class="go qm" data-a="qm">⚡ ${esc(f.rec.nick)}님 모집에 참가 (${f.rec.n}/${f.rec.max})</button>`;
   return `<br><button type="button" class="go qm" data-a="qm">⚡ 빠른 매치 · ${f.kindName} 모집</button>`
-    + (t.qm.length > 1 ? '<div class="an-or">탁구 복식 모집에 참가해도 돼요</div>' : '');
+    + (t.qm.length > 1 && !IS_MOBILE ? '<div class="an-or">탁구 복식 모집에 참가해도 돼요</div>' : '');
 }
 // 말풍선 자리: 고른 칸 아래(넘치면 위), 창 안에서
 function placePop() {
@@ -351,7 +351,7 @@ function placePop() {
 function go(sid) {
   const t = TXT[sid];
   if (t.qm) {
-    if (!QM_ON) { if (t.qm[0] === 'bf') { closeAnniv(); plazaApi.spot?.('bfboat'); } else { closeAnniv(); hud.toast('광장 탁구대 자리를 눌러 서 보세요', 2400); } return; }
+    if (!QM_ON || (IS_MOBILE && t.qm[0] === 'double')) { if (t.qm[0] === 'bf') { closeAnniv(); plazaApi.spot?.('bfboat'); } else { closeAnniv(); hud.toast('광장 탁구대 자리를 눌러 서 보세요', 2400); } return; }
     const why = qmGo(t.qm);
     if (why) { say(why); return; }
     closeAnniv();
