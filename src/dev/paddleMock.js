@@ -1,5 +1,5 @@
 // ⚔️ 신화 탁구채 시안 (/paddle-mock.html, docs/dev/paddle-myth.md) — 진짜 경기 화면·컷신·승리 포즈 코드를 그대로 씀
-//  주소: ?w=katana|revolver|gauntlet(탁구채) · ?v=look|slash|rally|point|cut|win(장면) · &k=tok|pang|spin|block|serve|smash&hand=fore|back(베기) · &old=1(예전 밀어 치기) · &n=1|9|19(랠리 시작) · &eye=op|near(상대가 들었을 때·가까이) · &slow=1 · &t=1.2(그 순간에 멈춤) · &shot=1(단추 숨김)
+//  주소: ?w=katana|revolver|gauntlet|keytar(탁구채) · ?v=look|slash|rally|point|cut|win(장면) · &k=tok|pang|spin|block|serve|smash&hand=fore|back(베기) · &old=1(예전 밀어 치기) · &n=1|9|19(랠리 시작) · &eye=op|near(상대가 들었을 때·가까이) · &slow=1 · &t=1.2(그 순간에 멈춤) · &shot=1(단추 숨김)
 let vt = 1000; performance.now = () => vt; // 느린 동작·멈춤이 모두 같은 시계를 쓰게
 const { createWorld, CHAR_Z, PADDLE_OFFSET } = await import('../scene.js');
 const { ballPos, HIT_Z, HOLD, findIdealHit, planShot, planSmash, sideSign, simulate, TY } = await import('../physics.js');
@@ -12,6 +12,7 @@ const { playMythicVictory } = await import('../mythicEmotes/index.js');
 const { makeKatana, katanaPoint, POINT_LEN } = await import('../mythPaddles.js');
 const { makeRevolver, gunPoint, GUN_POINT } = await import('../mythGun.js');
 const { makeGauntlet, glovePoint, GLOVE_POINT, GLOVE_CRUSH } = await import('../mythGlove.js');
+const { makeKeytar, keytarPoint, KEYTAR_POINT, KEYTAR_DROP } = await import('../mythKeytar.js');
 const { MAX_X } = await import('../stroke.js');
 const A = await import('../audio.js');
 
@@ -24,8 +25,10 @@ const GEAR = {
     how: { tok: '툭 쏘고 다시 겨누기', pang: '크게 쏴서 총이 튀어 오름', spin: '옆으로 흘리며 총 돌리기', block: '총열로 막기 (안 쏨)', serve: '허리춤에서 연달아 튕기기', smash: '두 손으로 쏘고 젖혀졌다 한 바퀴' }, wake: ['무늬가 노을빛으로 달아오름', '총구에 불씨가 남음'] },
   gauntlet: { name: '황금 건틀렛', make: makeGauntlet, point: glovePoint, len: GLOVE_POINT, click: GLOVE_CRUSH, cut: 'meteor', emo: 'myth_meteor', tilt: [0.12, 0], look: [0, 1.32, 0], size: 4.2, mid: [0, 0.1, -0.017],
     how: { tok: '짧은 잽', pang: '비틀어 끝까지 지르는 정권', spin: '옆으로 휘두르는 훅', block: '손등으로 막으며 보랏빛 방패', serve: '아래에서 올려치는 어퍼컷', smash: '위에서 내리꽂는 주먹' }, wake: ['별자리 선이 켜짐', '운석이 손목을 돌고 별빛이 달아오름'] },
+  keytar: { name: '네온 키타', make: makeKeytar, point: keytarPoint, len: KEYTAR_POINT, click: KEYTAR_DROP, cut: 'neon', emo: 'myth_neon', tilt: [0.1, 0.5], look: [0.02, 1.27, 0], size: 2, mid: [0, 0.09, -0.017], spin0: Math.PI * 0.85,
+    how: { tok: '건반 하나를 톡', pang: '크게 휘둘러 어깨 너머로', spin: '옆으로 쓸며 한 바퀴 돌리기', block: '눕혀 막기 + 홀로그램 건반', serve: '퉁겨 올리고 건반 훑기', smash: '두 손으로 기타처럼 내려치기' }, wake: ['네온이 켜지고 베이스가 붙음', '홀로그램이 솟고 곡이 완성됨'] },
 }, gear = () => GEAR[st.w];
-const st = { w: q.get('w') || 'gauntlet', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
+const st = { w: q.get('w') || 'keytar', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
 const freeze0 = q.has('t') ? +q.get('t') : null; let freeze = freeze0;
 if (q.get('shot') === '1') document.body.classList.add('shot');
 const w = createWorld($('cv')), sec = () => vt / 1000;
@@ -55,7 +58,7 @@ const VIEW = {
   look: { start() { arm(0); look = new Group(); const m = look.model = gear().make(); m.position.set(...(gear().mid || [0, 0, 0])); look.add(m); look.scale.setScalar(gear().size); look.position.set(...gear().look); w.scene.add(look); w.setBall([0, -5, 0], false); w.ball.visible = false; },
     step(e, dt) {
       const n = Math.floor(e / 4) % 3; look.model.userData.setRally([0, 10, 20][n]) && !freeze && snd(st.w + '_wake'); look.model.userData.tick(sec());
-      look.rotation.set(gear().tilt[0], e * 0.7 + (st.w === 'revolver' ? 1 : 0), gear().tilt[1]); w.camera.aspect = innerWidth / innerHeight; w.camera.up.set(0, 1, 0); w.camera.fov = 40; w.camera.position.set(0, 1.5, 2.5); w.camera.lookAt(0, 1.3, 0); w.camera.updateProjectionMatrix();
+      look.rotation.set(gear().tilt[0], e * 0.7 + (st.w === 'revolver' ? 1 : gear().spin0 || 0), gear().tilt[1]); w.camera.aspect = innerWidth / innerHeight; w.camera.up.set(0, 1, 0); w.camera.fov = 40; w.camera.position.set(0, 1.5, 2.5); w.camera.lookAt(0, 1.3, 0); w.camera.updateProjectionMatrix();
       say(['평소', '랠리 10회', '랠리 20회'][n], '');
     }, stage: true },
   // ⚔️ 베기: 공 종류마다 한 번씩 (k = all이면 차례로). 나 = 아래쪽, 상대 = 위쪽
@@ -79,7 +82,7 @@ const VIEW = {
       else { const h = shoot(k, s, S.in, S.ex.t, 1, 0); S.t0 = h.t0; S.out = h.segs; S.from = h.from; startHit(c, { t: S.ex.t, t0: h.t0, p: h.from, v: h.v, k, sd: -Math.sign(h.ax || 0) * m }); }
       S.pop = false;
     }
-    if (S.hit && !S.pop && now >= (k === 'smash' ? S.t0 : S.ex.t)) { S.pop = true; w.hitFx(c, S.from, k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good', S.from, undefined, c.sound); }
+    if (S.hit && !S.pop && now >= (k === 'smash' ? S.t0 : S.ex.t)) { S.pop = true; w.hitFx(c, S.from, k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good', S.from, undefined, c.sound, c.sound === 'keytar' && k === 'spin' ? 0.8 : 0); }
     const toss = k === 'serve' && !S.hit, u = toss ? 1 - (S.ex.t - now) / 1.1 : 0;
     const ball = toss ? [S.ex.pos[0], S.ex.pos[1] + Math.max(0, Math.sin(u * Math.PI) * 0.35), S.ex.pos[2]] : S.hit ? (now < S.t0 ? S.from : ballPos(S.out, now)) : ballPos(S.in, now);
     w.setBall(ball, true, true); stand(c, S.x, s);
