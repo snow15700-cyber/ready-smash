@@ -10,7 +10,7 @@ import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 // 159 🧭 김제빵 부탁: 랠리가 끝날 때마다
 function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
-const resOk = (p, id) => !['late', 'angler', 'butler', 'penguin', 'snowkid', 'star'].includes(id) || p.npc?.[id]?.step >= 5; // 203 🧭 단골은 다섯 번째 부탁까지 끝내야 수다
+const resOk = (p, id) => !['late', 'angler', 'butler', 'penguin', 'snowkid', 'star'].includes(id) || p.npc?.[id]?.step >= 5 || new URLSearchParams(globalThis.location?.search || '').has('npchome'); // ?npchome=1 = 다 끝낸 것처럼 (npc/neighbor.js TRY) · 203 🧭 단골은 다섯 번째 부탁까지 끝내야 수다
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { BEST_DAYS, DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD, editMemos, kstDay, showMemos } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
