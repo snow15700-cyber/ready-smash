@@ -9,7 +9,9 @@ import { lite } from './plazaLook.js';
 
 const Y0 = -0.19, LEN = 0.74, W = 0.044, TH = 0.006, GRIP = -0.255; // 칼날 뿌리 · 길이 · 너비 · 두께(반) · 손 자리
 const AT = [0, 0.15, -0.4]; // 어깨에서 본 모델 원점 (scene.js custom)
-const keep = (o) => { o.userData.fxKeep = true; return o; };
+// 조각을 한 색으로 칠함 (합쳐서 한 번에 그리려고 색을 꼭짓점에 적음)
+export const paint = (geo, color, m) => { const q = geo.index ? geo.toNonIndexed() : geo; q.deleteAttribute('uv'); q.clearGroups(); q.applyMatrix4(m); const c = new THREE.Color(color), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+export const keep = (o) => { o.userData.fxKeep = true; return o; };
 const cl = (x) => Math.max(0, Math.min(1, x));
 // 휨: 칼등 쪽(+x)으로 살짝, 맞는 자리(원점)에서 0
 const bow = (y) => { const u = (y - Y0) / LEN, u0 = -Y0 / LEN; return 0.055 * (u * u - u0 * u0) - 0.008 * (u - u0); };
@@ -90,7 +92,6 @@ export function makeKatana() {
   // ── 코등이(네 잎 + 번개 구멍) · 금 고리 · 자루(끈 감기) · 자루 끝 · 붉은 술
   // 그리는 횟수를 줄이려고 금속·술은 색을 꼭짓점에 칠해 한 덩어리로 합침 (칼 전체 = 칼날·자루·금속·술 4번)
   const rx = bow(Y0), vcol = phong('#ffffff', 60, '#d8c0a8', { vertexColors: true });
-  const part = (geo, color, m) => { const q = geo.index ? geo.toNonIndexed() : geo; q.deleteAttribute('uv'); q.clearGroups(); q.applyMatrix4(m); const c = new THREE.Color(color), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
   const M = (x, y, z, o = {}) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, 0, 0)), new THREE.Vector3(...(o.s || [1, 1, 1])));
   const GOLD = '#d9a441', RED = '#c3182c';
   const sh = new THREE.Shape();
@@ -107,11 +108,11 @@ export function makeKatana() {
   const hilt = new THREE.Group(); hilt.position.set(rx, Y0 - 0.012, 0); hilt.rotation.z = 0.035; sword.add(hilt);
   const tk = add(new THREE.CylinderGeometry(0.0155, 0.0165, 0.17, 14), phong('#ffffff', 25, '#555555', { map: wrap }), 0, -0.085, 0, hilt); tk.scale.z = 0.78;
   add(mergeGeometries([
-    part(tsuba, S.tsuba, M(0, 0.007, 0, { rx: Math.PI / 2 })), part(new THREE.TorusGeometry(0.0405, 0.0022, 6, 32), GOLD, M(0, 0.004, 0, { rx: Math.PI / 2, s: [1.08, 0.9, 1] })),
-    part(new THREE.BoxGeometry(W * 0.94, 0.022, TH * 2.9), GOLD, M(-0.002, 0.022, 0)), part(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 14), GOLD, M(0, -0.006, 0, { s: [1, 1, 0.82] })),
-    part(new THREE.SphereGeometry(0.0178, 14, 8), GOLD, M(0, -0.17, 0, { s: [1, 0.6, 0.85] })),
+    paint(tsuba, S.tsuba, M(0, 0.007, 0, { rx: Math.PI / 2 })), paint(new THREE.TorusGeometry(0.0405, 0.0022, 6, 32), GOLD, M(0, 0.004, 0, { rx: Math.PI / 2, s: [1.08, 0.9, 1] })),
+    paint(new THREE.BoxGeometry(W * 0.94, 0.022, TH * 2.9), GOLD, M(-0.002, 0.022, 0)), paint(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 14), GOLD, M(0, -0.006, 0, { s: [1, 1, 0.82] })),
+    paint(new THREE.SphereGeometry(0.0178, 14, 8), GOLD, M(0, -0.17, 0, { s: [1, 0.6, 0.85] })),
   ]), vcol, 0, 0, 0, hilt);
-  const cord = add(mergeGeometries([part(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 5), RED, M(0, -0.022, 0)), part(new THREE.SphereGeometry(0.007, 8, 6), GOLD, M(0, -0.048, 0)), part(new THREE.CylinderGeometry(0.004, 0.0095, 0.045, 8), RED, M(0, -0.074, 0))]), vcol, 0, -0.176, 0, hilt);
+  const cord = add(mergeGeometries([paint(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 5), RED, M(0, -0.022, 0)), paint(new THREE.SphereGeometry(0.007, 8, 6), GOLD, M(0, -0.048, 0)), paint(new THREE.CylinderGeometry(0.004, 0.0095, 0.045, 8), RED, M(0, -0.074, 0))]), vcol, 0, -0.176, 0, hilt);
 
   // ── 깨어남 효과: 칼 둘레 빛 · 번개 줄기(한 번에 그림) · 휘두른 자리 잔상
   const halo = keep(new THREE.Mesh(new THREE.PlaneGeometry(0.2, LEN * 1.35), new THREE.MeshBasicMaterial({ map: fxTex('glow'), color: '#ff2038', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
@@ -148,7 +149,7 @@ export function makeKatana() {
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; return wakeNow; };
   U.setGlow = (lo, hi, k = 0) => { uGlow.value.set(lo <= 0 ? -9 : Y0 + lo * LEN, hi >= 1 ? 9 : Y0 + hi * LEN); force = k; left = cl(hi) - cl(lo); glowMid = (cl(lo) + cl(hi)) / 2; cutAt = performance.now(); };
   U.glint = (k) => { spark = k; cutAt = performance.now(); };
-  U.slash = true; // 공을 칠 때 베는 동작 (motion/slash.js)
+  U.slash = 'katana'; // 공을 칠 때 베는 동작 (motion/slash.js)
   let edgeAt = -999;
   U.setEdge = (a) => { sword.rotation.y = a; edgeAt = performance.now(); };
   U.bladeY = (u) => AT[1] + Y0 + u * LEN; // 어깨 기준 높이 (반대 손이 칼날을 훑을 때)
@@ -223,7 +224,7 @@ export function katanaVictory(model, t, CLICK) {
   return { armPos: h.pos, armRot: h.rot, leftHand: left, rotY: 3.85 - 0.7 * ss((t - CLICK - 0.22) / 0.1) }; // 카메라에 앞모습이 보이게 (장면이 바뀔 때 방향도 바꿈)
 }
 // 🎬 컷신 '천뢰일섬'(motion/cutPose.js) · 🏓 포인트 마무리용: poses.js 자세 값에 덮어쓰기
-const toPose = (p, h, left, rest, k = 1) => { const m = (a, b) => a + (b - a) * k; p.ap = m(p.ap, h.rot[0]); p.ay = m(p.ay, h.rot[1]); p.ar = m(p.ar, h.rot[2]); p.ax = m(p.ax, h.pos[0] - 0.19); p.ayy = m(p.ayy, h.pos[1] - 0.98); p.az = m(p.az, h.pos[2]); if (left) { p.ox = m(p.ox, left[0] - rest.x); p.oy = m(p.oy, left[1] - rest.y); p.oz = m(p.oz, left[2] - rest.z); } };
+export const toPose = (p, h, left, rest, k = 1) => { const m = (a, b) => a + (b - a) * k; p.ap = m(p.ap, h.rot[0]); p.ay = m(p.ay, h.rot[1]); p.ar = m(p.ar, h.rot[2]); p.ax = m(p.ax, h.pos[0] - 0.19); p.ayy = m(p.ayy, h.pos[1] - 0.98); p.az = m(p.az, h.pos[2]); if (left) { p.ox = m(p.ox, left[0] - rest.x); p.oy = m(p.oy, left[1] - rest.y); p.oz = m(p.oz, left[2] - rest.z); } };
 export function katanaCut(c, p, e, D, ST) {
   const M = c.paddleModel, rest = c.hands.rest, u = M.userData;
   if (e < ST.land) { toPose(p, hold('waist'), null, rest, ss((e - 0.2) / 0.28)); return; } // 공 앞에서 숨 고르기 → 발도 자세

@@ -13,6 +13,7 @@ import { WT_M } from '../smashCutMeteor.js';
 import { WT_T } from '../smashCutTriangle.js';
 import { WT_P } from '../smashCutPrism.js';
 import { katanaCut } from '../mythPaddles.js';
+import { gunCut } from '../mythGun.js';
 
 const cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const lin = (x, a, b) => cl((x - a) / (b - a));
@@ -92,7 +93,8 @@ export function cutBody(c, ch, e, D) {
   if (k <= 0) return;
   const p = poseAt(M, Math.max(0, e));
   M.extra?.(p, e, c);
-  if (c.kind === 'samurai' && ch.paddleModel?.userData.pair === 'samurai') katanaCut(ch, p, e, D, ST); // ⚔️ 짝 탁구채(칼)면 진짜 칼처럼 (paddle-myth.md)
+  if (c.kind === 'samurai' && ch.paddleModel?.userData.pair === 'samurai') katanaCut(ch, p, e, D, ST);
+  if (c.kind === 'western' && ch.paddleModel?.userData.pair === 'western') gunCut(ch, p, e, WT_W, c.f); // ⚔️ 짝 탁구채(칼)면 진짜 칼처럼 (paddle-myth.md)
   blendPose(ch, p, k, M.keep);
   const a = ch.arm.position;
   // 치는 순간엔 채 가운데를 진짜 공 자리로 (점점 빨라져 닿고, 금방 놓아줌)
