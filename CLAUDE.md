@@ -35,7 +35,7 @@
 | 🎼 심해 합주(가제, 셋이 드럼·베이스·멜로디로 노래 한 곡 완성하는 리듬게임, 12/23 기획 — 대어잡이와 따로 추천 · 1단계 노래 시안 `/song-mock.html` A 오케스트라 록·B 네온 신스 test, 사용자가 들어 보기 전) | `docs/dev/bigfish-song.md` |
 | 📖 '집중하시고, 스터디!' 독서실(본관 위층, 열품타식 같이 공부하기 + 나중에 키우기 — 12/28 기획) | `docs/dev/study.md`(코드 `src/games/study/`, 시안 `/study-mock.html`) · 그림 프롬프트 `study-prompts.md` |
 | 고양이 친구 | `docs/dev/cats.md` · 그림 프롬프트 `cats-prompts.md` |
-| 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
+| 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 👗 새 옷(고퀄리티·가볍게·등급) `npc-fine.md` · 그림 프롬프트 `npc-prompts.md` |
 | 🏘️ AI 주민(광장·마을에 사는 주민 8명 + NPC와 AI 자유 대화, 시안 `/residents-mock.html`) | `docs/dev/residents.md` · 그림 프롬프트 `residents-prompts.md` |
 | 👩‍🍳 일하는 사장님들(김제빵·횟집·푸드트럭) | `docs/dev/shopkeepers.md` · 그림 프롬프트 `shopkeepers-prompts.md` |
 | 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 광장 시계탑 뒤, 코드 `src/games/museum/`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
