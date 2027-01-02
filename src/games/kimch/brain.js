@@ -22,9 +22,9 @@ export const STAGES = [
   { n: 8, rank: '주방장', weak: '찬스볼 스매시', coins: 200, miss: M(0.038, { soft: 0.02, spin: 0.05, turn: 0.015, smash: 0.75, tired: 0.014 }), grade: [0.56, 0.32, 0.04, 0.08], spin: 0.55, hard: 0.6, smash: 0.92,
     look: { paddle: 'paddle_pan', body: 'body_npc_baker', head: 'head_npc_baker', face: 'face_mustache', smash: 'smash_bakery' }, line: '이 가게의 주인은 접니다.', win: '…훌륭합니다. 오늘 장사는 여기까지예요.', lose: '빵 하나 드시고 가세요.' },
   { n: 9, rank: '밤의 김제빵', weak: '알 수 없음', coins: 300, dark: 1, miss: M(0.022, { soft: 0.015, spin: 0.025, turn: 0.01, smash: 0.55, tired: 0.008 }), grade: [0.62, 0.28, 0.05, 0.05], spin: 0.5, hard: 0.65, smash: 0.95, trick: true,
-    look: { paddle: 'kd_pan', body: 'kd_apron', head: 'kd_hat0', face: 'kd_eyes', smash: 'smash_samurai' } },
+    look: { paddle: 'kd_pan9', body: 'kd_rag', head: 'kd_hat9', acc: 'kd_dough', smash: 'smash_samurai' } },
   { n: 10, rank: '흑막 김제빵', weak: '알 수 없음', coins: 400, dark: 2, miss: M(0.012, { soft: 0.008, spin: 0.012, turn: 0.006, smash: 0.4, tired: 0.005 }), grade: [0.7, 0.23, 0.04, 0.03], spin: 0.5, hard: 0.7, smash: 0.98, trick: true,
-    look: { paddle: 'kd_pan', body: 'kd_coat', head: 'kd_hat', face: 'kd_smile', smash: 'kd_smash' } },
+    look: { paddle: 'kd_pan10', body: 'kd_tail', head: 'kd_hat10', acc: 'kd_plate', smash: 'kd_smash' } },
 ];
 export const LAST = STAGES.length, SHOWN = 8; // 8단계를 깨기 전에는 8단계까지만 보임
 export const LESSON_COINS = 20;

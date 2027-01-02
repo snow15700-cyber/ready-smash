@@ -1,6 +1,6 @@
 // 🌑 밤의 김제빵·흑막 김제빵 새 차림 (docs/dev/kimch-dark.md 2장) — '반죽(9)이 구워져 접시(10)가 된' 같은 존재의 전과 후
 // 둘이 같은 것: 하얀 얼굴 · 속의 붉은 눈빛 · 단추 2줄×3 · 검붉은 띠 · 그을린 무쇠 팬. 다른 것: 윤곽(주저앉음 ↔ 곧음), 낡음 ↔ 새것
-// 지금은 시안(/kimch-mock.html)에서만 씀. 게임에 넣을 때 brain.js의 look만 바꾸면 됨
+// 김제빵만 입음: 상점·SQL·옷장에 없음. 불러오면 ITEM에 kd_… 이 생겨 applyLook이 그대로 입힌다 (차림 고르기 = brain.js STAGES). 시안 /kimch-mock.html
 import * as THREE from 'three';
 import { ITEM, PADDLE_MODELS } from '../../items.js';
 import { OUTFIT_KIT as K, addOutfit, canvasTex } from '../../outfits.js';
@@ -13,7 +13,7 @@ const mix = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { const k = min(1, m
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 // 등 뒤 화덕 빛이 윤곽을 따라 그려짐 (검은 옷이 검은 방에 안 묻히게). RIM.value = 세기, 어두운 경기장에서만 올림
-export const RIM = { value: 0.1 };
+export const RIM_DAY = 0.04, RIM = { value: RIM_DAY };
 function rim(s) {
   s.uniforms.uRim = RIM;
   s.fragmentShader = 'uniform float uRim;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rimK = pow( 1.0 - abs( dot( normalize( vViewPosition ), normal ) ), 2.6 ); totalEmissiveRadiance += vec3( 1.0, 0.13, 0.05 ) * rimK * uRim;');
@@ -161,15 +161,24 @@ addAcc('kd_plate', (g) => {
   const geo = surf((u, v) => { const a = u * PI * 2, [r, h] = at(v); return [sin(a) * r, cos(a) * r, -h]; }, 72, 24, -1), pp = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pp.count; i++) uv.setXY(i, 0.5 - pp.getX(i) / R / 2, 0.5 + pp.getY(i) / R / 2);
   const tex = canvasTex(1024, 1024, (c) => paintPlate(c.canvas, 0)), Z = -0.18;
-  mesh(geo, phong('#ffffff', { map: tex, alphaTest: 0.3, side: THREE.DoubleSide, shininess: 95, specular: '#8f8b86' }), 0, 0, Z, g);
-  for (const d of [0.002, 0.004]) mesh(geo, lam('#8d8374', { map: tex, alphaTest: 0.3, side: THREE.DoubleSide }), 0, 0, Z + d, g); // 접시 두께
+  const plates = [mesh(geo, phong('#ffffff', { map: tex, alphaTest: 0.3, side: THREE.DoubleSide, shininess: 95, specular: '#8f8b86' }), 0, 0, Z, g)];
+  for (const d of [0.002, 0.004]) plates.push(mesh(geo, lam('#8d8374', { map: tex, alphaTest: 0.3, side: THREE.DoubleSide }), 0, 0, Z + d, g)); // 접시 두께
   const dark = new THREE.MeshBasicMaterial({ color: '#030203' });
   mesh(surf((u, v) => { const a = u * PI * 2, p = v * 1.35; return [sin(a) * sin(p) * 0.1625, cos(a) * sin(p) * 0.1625, -cos(p) * 0.1625]; }, 48, 20, -1), new THREE.MeshBasicMaterial({ color: '#030203', side: THREE.DoubleSide }), 0, 0, 0, g); // 가면 뒤는 얼굴이 아니라 어둠
-  ringM(g, 0.1655, 0.006, 0.005, lam(IRON), 1.8); for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.014, 0.03, 0.03), dark, s * 0.158, 0.005, -0.155, g);
+  const strap = mesh(new THREE.TorusGeometry(0.1655, 0.006, 10, 30, PI), lam(IRON), 0, 0.005, 0, g); strap.rotation.x = PI / 2; strap.scale.z = 1.8; // 끈은 뒤로만 for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.014, 0.03, 0.03), dark, s * 0.158, 0.005, -0.155, g);
   const eyes = new THREE.Group(); g.add(eyes); const hot = new THREE.MeshBasicMaterial({ color: '#ff2416' }), red = new THREE.MeshBasicMaterial({ color: '#4d0705' });
   for (const s of [-1, 1]) for (const [r, m, z] of [[0.017, red, 0], [0.0075, hot, -0.002]]) { const e = mesh(new THREE.CircleGeometry(r, 20), m, s * 0.058, 0.03, -0.163 + z, eyes); e.rotation.y = PI; e.castShadow = false; }
   let lv = 0; g.userData.eyes = eyes;
   g.userData.level = (k) => { const n = Math.round(k * 4); if (n === lv) return; lv = n; paintPlate(tex.image, lv); tex.needsUpdate = true; };
+  // 결말: 접시가 조각나 떨어지고 어둠 속 눈만 잠깐 남음 (조각 = 접시 면을 가까운 씨앗끼리 나눈 것)
+  let shards = null, bt = 0;
+  g.userData.shatter = () => {
+    if (shards) return; const r = rnd(77), seeds = [...Array(15)].map((_, i) => { const a = i * 2.4, q = R * Math.sqrt((i + 0.5) / 15); return [cos(a) * q + (r() - 0.5) * 0.02, sin(a) * q + (r() - 0.5) * 0.02]; }), I = geo.index.array, cells = seeds.map(() => []);
+    for (let i = 0; i < I.length; i += 3) { const x = (pp.getX(I[i]) + pp.getX(I[i + 1]) + pp.getX(I[i + 2])) / 3, y = (pp.getY(I[i]) + pp.getY(I[i + 1]) + pp.getY(I[i + 2])) / 3; let b = 0, bd = 9; seeds.forEach(([sx, sy], k) => { const d = hypot(x - sx, y - sy); if (d < bd) { bd = d; b = k; } }); cells[b].push(I[i], I[i + 1], I[i + 2]); }
+    shards = cells.filter((c) => c.length).map((c) => { const q = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) q.setAttribute(k, geo.attributes[k].clone()); q.setIndex(c); let x = 0, y = 0; for (const i of c) { x += pp.getX(i) / c.length; y += pp.getY(i) / c.length; } q.translate(-x, -y, 0); const m = mesh(q, plates[0].material, x, y, Z, g); return { m, x, y, vx: x * (5 + r() * 5), vy: y * 4 + 0.5 + r() * 0.7, vz: -0.5 - r() * 0.9, w: [r() * 9 - 4.5, r() * 9 - 4.5, r() * 7 - 3.5] }; });
+    for (const o of plates) o.visible = false;
+  };
+  return (t, dt) => { if (!shards) return; bt += dt || 0; for (const s of shards) { s.m.position.set(s.x + s.vx * bt, s.y + s.vy * bt - 4.9 * bt * bt, Z + s.vz * bt); s.m.rotation.set(s.w[0] * bt, s.w[1] * bt, s.w[2] * bt); s.m.visible = s.m.position.y > -1.15; } };
 }, { hideFace: true });
 
 // ───── 그을린 무쇠 팬 (둘이 같은 팬: 9는 녹슬고 10은 닦임) ─────
@@ -190,11 +199,8 @@ const add = (o) => { ITEM[o.id] = { name: o.id, grade: 'rare', ...o }; };
 for (const n of [9, 10]) { add({ id: `kd_pan${n}`, cat: 'paddle', model: `kd_pan${n}`, sound: 'pan' }); add({ id: `kd_hat${n}`, cat: 'head', hat: `kd_hat${n}` }); }
 for (const id of ['kd_rag', 'kd_tail']) add({ id, cat: 'body', outfit: id });
 for (const id of ['kd_dough', 'kd_plate']) add({ id, cat: 'acc', acc: id });
-export const DARK_LOOK = {
-  9: { paddle: 'kd_pan9', body: 'kd_rag', head: 'kd_hat9', acc: 'kd_dough' },
-  10: { paddle: 'kd_pan10', body: 'kd_tail', head: 'kd_hat10', acc: 'kd_plate' },
-};
+add({ id: 'kd_smash', cat: 'smash', fx: 'blackout' });
 // 얼굴 장치 (acc 부품): level(0~1)·eyes
 export const faceOf = (c) => c.parts().acc?.group.userData || {};
 // 머리째 기울이기 (모자·가면·얼굴이 같은 중심을 돎)
-export function tiltHead(c, yaw, roll, pitch = 0) { const p = c.parts(); for (const o of [c.head, p.hat?.group, p.acc?.group, p.face?.group]) if (o) o.rotation.set(pitch, yaw, roll, 'YXZ'); }
+export function tiltHead(c, yaw, roll, pitch = 0) { const p = c.parts(); for (const o of [p.hat?.group, p.acc?.group, p.face?.group]) if (o) o.rotation.set(pitch, yaw, roll, 'YXZ'); }

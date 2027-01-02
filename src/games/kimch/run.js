@@ -19,7 +19,7 @@ import { LAST, SHOWN, STAGES, lessonBrain, stageBrain } from './brain.js';
 import { SHELF_MAX, SHOT, createBackroom } from './backroom.js';
 import { kimBack, kimMenu, kimOff, kimTake } from './cutPlaza.js';
 import { kc } from './hook.js';
-import './look.js';
+import { RIM, RIM_DAY, faceOf, tiltHead } from './darkLook.js';
 import { LESSONS } from './lessons.js';
 import { begin, learned, lost, prog, save, sync, won } from './progress.js';
 import { closeWin, guide, hideAll, hideGuide, menuWin, resultWin, say } from './ui.js';
@@ -61,7 +61,7 @@ export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 �
   sync().then(() => { if (menuOn && win && !document.getElementById('kc-win')?.hidden && (prog().stage !== s0 || prog().lessons !== l0)) draw(); });
 }
 // 장치·글 치우기 (경기 화면은 그대로)
-function leave() { tok++; beats?.done(); cur = null; hideAll(); room?.show(false); document.documentElement.classList.remove('kc-on'); }
+function leave() { tok++; RIM.value = RIM_DAY; beats?.done(); cur = null; hideAll(); room?.show(false); document.documentElement.classList.remove('kc-on'); }
 // 판을 끝낸 뒤 광장으로: 김제빵이 한마디 (중간에 나가면 말없이)
 function bye() { const c = cur; if (c?.ended) kimBack({ kind: c.kind, n: c.n, win: c.win, dark: c.kind === 'stage' && !!STAGES[c.n - 1].dark }); }
 function exit() { bye(); leave(); menuOn = false; stopGame(); show('lobby'); }
@@ -100,7 +100,7 @@ function startStage(n, easy = false) {
   const id = build('1v1', [myNick(), st.rank], st.look, stageBrain(st, { easy }), {
     noPose: !!dark, botServe: () => botCharge(Math.min(1, 0.3 + 0.1 * n)), /* 높은 단계일수록 빠른 서브 */ on: (ev) => onStageEvent(ev, st), after: () => finish(st),
   });
-  cur = { kind: 'stage', n, easy, id, got: null, win: false };
+  cur = { kind: 'stage', n, easy, id, got: null, win: false, dark, mine: 0, all: 0 };
   world.team[1][0].setTag(dark ? st.rank : `${st.rank} 김제빵`);
   begin(n);
   room.show(true); room.resetTurn(); room.shot(null); if (!dark) room.light(0, true);
@@ -142,7 +142,8 @@ const DEEP = ['이 웃는 얼굴은 언제나 같은 각도야.', '반죽은 이
 
 function onStageEvent(ev, st) {
   if (ev.type === 'point' && st.dark) {
-    const k = ev.score[0] + ev.score[1];
+    const k = ev.score[0] + ev.score[1]; cur.mine = ev.score[0]; cur.all = k;
+    faceOf(world.team[1][0]).level?.(Math.min(4, cur.mine) / 4); // 내가 딸수록 9는 흘러내리고 10은 금이 감
     room.turnBreads(2); room.flicker(0.22); // 점수가 날 때마다, 안 보는 사이에 몇 개가 더 이쪽을 봄
     const done = Math.max(...ev.score) >= 5 && Math.abs(ev.score[0] - ev.score[1]) >= 2;
     if (!done && k % 2 === 1) say((st.dark === 1 ? NIGHT : DEEP)[((k - 1) / 2) % 5], { sec: 2.3, red: true });
@@ -157,8 +158,10 @@ function onStageEvent(ev, st) {
 async function eaten(id) { room.shot(SHOT.plate); await beat(1.1, id, true); thud(); room.breadOnPlate(); say('맛있게 구워 줄게.', { red: true }); await beat(2.4, id); }
 async function ending(id) {
   room.shot(SHOT.plate); await beat(1, id, true);
-  crash(); room.breakPlate(); room.light(0, true); room.flicker(0.5); room.setBreads(0); room.door(false);
-  const c = world.team[1][0]; applyLook(c, AI_LOOK); dressMatchChar(c, true); c.setTag(AI_NAME);
+  const c = world.team[1][0]; crash(); room.breakPlate(); await beat(0.9, id, true); // 이름 접시가 깨지고
+  room.shot(SHOT.kim); await beat(1.3, id, true); crash(); faceOf(c).shatter?.(); await beat(1.5, id, true); // 똑같이 가면도 깨짐. 어둠 속 눈만 남았다가
+  cur && (cur.dark = 0); room.light(0, true); room.flicker(0.5); room.setBreads(0); room.door(false); // 불이 켜지면 늘 보던 김제빵
+  applyLook(c, AI_LOOK); dressMatchChar(c, true); c.setTag(AI_NAME);
   await beat(1.2, id, true); room.shot(SHOT.kim); say('아깝다. 반죽은 다 해 놨는데.'); await beat(3, id);
 }
 
@@ -239,5 +242,11 @@ kc.frame = (now) => {
   if (!cur || !room) return;
   room.root.visible = room.st.on && !waveMoving() && world.arenaId === 'bakery';
   room.tick(dt, now);
+  RIM.value = RIM_DAY + 0.46 * room.dark; if (cur.dark) stare(cur);
 };
+// 9·10단계: 공이 아니라 늘 나(카메라)를 봄. 점수가 날 때마다 고개가 더 기욺 (9와 10은 반대쪽). 보기만
+function stare({ dark, all }) {
+  const c = world.team[1][0], p = c.group.position, e = world.camera.position, dx = e.x - p.x, dz = Math.max(0.5, e.z - p.z), cl = (v, m) => Math.max(-m, Math.min(m, v));
+  tiltHead(c, cl(Math.atan2(dx, dz), 0.6), (dark === 1 ? 1 : -1) * (0.05 + 0.045 * Math.min(7, all)), cl(Math.atan2(e.y - 1.17, dz), 0.25));
+}
 if (import.meta.env.DEV) window.__kc = { exit, startStage, startLesson, openMenu, get room() { return room; }, get cur() { return cur; }, prog, save, host: (h) => { host = h; } };
