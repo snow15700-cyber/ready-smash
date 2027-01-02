@@ -65,7 +65,7 @@ export function armWave(wv, on, n = Infinity) {
   return wv.at >= wv.mats.length;
 }
 
-// 어떤 재질을 어떻게 바꿀지 정하기 (재질은 아직 안 바꿈) — prepWave와 미리 그림 준비(wavePreview)가 같이 씀
+// 어떤 재질을 어떻게 바꿀지 정하기 (재질은 아직 안 바꿈) — prepWave가 씀
 // 돌려줌: plan = [{ m: 메시, opts, copy }] (copy = 이 메시만 재질을 복사해서) · units = 자바스크립트로 움직일 물건
 function planWave(root, extra) {
   const plan = [], units = [];
@@ -139,30 +139,6 @@ export function prepWave(root, extra = [], off = false) {
   root.userData.wave = { U, units, root, cull, mats, armed: !off, at: mats.length };
   return root.userData.wave;
 }
-// 미리 그림 준비 (12/13, optimization.md 9번): prepWave가 바꿀 재질과 똑같이 바꾼 '복사본'을 같은 모양에 입힌 임시 장면.
-// renderer.compileAsync(이 장면, 카메라, 진짜 장면)으로 셰이더를 뒤에서 만들어 두면, 나중에 prepWave로 진짜 재질을 바꿔도
-// 같은 셰이더를 다시 쓰므로(customProgramCacheKey가 같음) 그 자리에서 만드느라 멈추지 않는다. 진짜 장면·재질은 그대로
-export function wavePreview(root, extra = []) {
-  const tmp = new THREE.Scene();
-  if (root.userData.wave) return tmp;
-  const U = { uR: { value: -1 }, uMode: { value: -1 }, uRootM: { value: new THREE.Matrix4() }, uCut: { value: 0 }, uCam: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() } };
-  const { plan } = planWave(root, extra);
-  const seen = new Set();
-  for (const { m, opts, copy, rest, skip } of plan) {
-    for (const mm of [].concat(m.material)) {
-      if (!mm || !canPatch(mm) || (rest && (!restOk(mm) || skip.has(mm)))) continue;
-      const key = (m.isInstancedMesh ? 'I' : m.isPoints ? 'P' : m.isLine ? 'L' : 'M') + mm.uuid + Object.keys(m.geometry.attributes).join() + (opts.kind || opts.pivAttr);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const c = copyMat(mm); patch(c, U, opts);
-      const o = m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, c, 1) : m.isPoints ? new THREE.Points(m.geometry, c) : m.isLineSegments ? new THREE.LineSegments(m.geometry, c) : m.isLine ? new THREE.Line(m.geometry, c) : new THREE.Mesh(m.geometry, c);
-      o.frustumCulled = false;
-      tmp.add(o);
-    }
-  }
-  return tmp;
-}
-
 // 숨은 물건 미리 준비 (12/13 렉 1단계): root 안에서 지금 숨어 있는(자기나 조상이 visible=false) 메시를 진짜 재질 그대로 입힌 임시 장면.
 // compileAsync로 셰이더를 뒤에서 만들어 두면, 물결 때 처음 보여도 그 자리에서 만들지 않음. 진짜 장면은 그대로
 export function waveRest(root) {

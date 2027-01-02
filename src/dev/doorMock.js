@@ -1,15 +1,14 @@
-// 🚪 경기장 문 시안 페이지 (door-mock.html). 점검용 주소: ?style=slide &speed=fast|slow
+// 🚪 경기장 문 시안 페이지 (door-mock.html). 점검용 주소: ?speed=fast|slow
 import { initAudio, playCrowd, playGate } from '../audio.js';
 import { DOOR_T, createArenaDoor } from '../ui/arenaDoor.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
 const OPT = {
-  style: [['swing', '여닫이'], ['slide', '양옆에서 미닫이']],
   speed: [['fast', '빠르게'], ['mid', '보통'], ['slow', '느긋하게']],
   late: [['0', '없음'], ['0.5', '0.5초'], ['1.5', '1.5초']],
   sound: [['1', '켬'], ['0', '끔']],
 };
-const S = { style: 'swing', speed: 'mid', late: '0', sound: '1' }, K = { fast: 0.75, mid: 1, slow: 1.35 };
+const S = { speed: 'mid', late: '0', sound: '1' }, K = { fast: 0.75, mid: 1, slow: 1.35 };
 for (const k in OPT) {
   const row = document.querySelector(`[data-k=${k}]`);
   if (OPT[k].some(([v]) => v === Q.get(k))) S[k] = Q.get(k);
@@ -34,7 +33,7 @@ async function go(kind) {
   $('lab').classList.add('busy');
   const t0 = performance.now(), snd = S.sound === '1';
   const push = from.animate([{ transform: 'none' }, { transform: 'scale(1.07)' }], { duration: t.close * 1000, easing: 'ease-in', fill: 'forwards' });
-  await door.run({ t, style: S.style,
+  await door.run({ t,
     swap: async () => {
       const late = +S.late * 1000;
       if (late) { const e = performance.now() + late; while (performance.now() < e); } // 일부러 화면 계산을 멈춤 = 느린 노트북 흉내

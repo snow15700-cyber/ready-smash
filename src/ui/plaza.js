@@ -51,7 +51,7 @@ import { closeWindow, curScreen } from './screen.js';
 import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
 import { BUBBLE_IN } from '../arena-plaza.js';
-import { prepBusy, prepHeavy, prepStart } from '../matchPrep.js';
+import { prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave, waveArm } from './plazaBubble.js';
 import { SOLO } from '../solo/flag.js';
 import { openKim } from '../games/kimch/hook.js';
@@ -889,7 +889,7 @@ export function plazaFrame(now) {
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
-  if (shown && !game) { const p = pz.myW && posAt(pz.myW, Date.now()), k = PLAZA.kim.spot, near = !!p && Math.hypot(p[0] - k[0], p[1] - k[1]) < 6; if (near && !room) warmWave(); waveArm(near || !!room || prepBusy()); }
+  if (shown && !game) { const p = pz.myW && posAt(pz.myW, Date.now()), k = PLAZA.kim.spot, near = !!p && Math.hypot(p[0] - k[0], p[1] - k[1]) < 6; if (near && !room) warmWave(); } waveArm();
   plap('경기 배경 미리 준비(김제빵 6m)', pt); pt = pnow();
   if (shown !== pz.shown) {
     pz.shown = shown;

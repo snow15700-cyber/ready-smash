@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import { smoothstep as ease } from '../util.js';
 import { myEquip, myTitle } from '../account.js';
 import { titleText } from '../achievements.js';
-import { initAudio, playUI } from '../audio.js';
+import { initAudio, playCrowd, playGate, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
 import { clearGrade, keepGrade, mixGrade } from '../plazaGrade.js';
-import { WAVE_DUR, applyWave, armWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
+import { WAVE_DUR, applyWave, armWave, prepWave, setCut, waveR, waveRest } from '../bubbleFx.js';
 import { look as plazaLookLevel, lite, pxRatio } from '../plazaLook.js';
 import { createWaveSnap } from '../waveSnap.js';
 import { ISLE } from '../games/island/flag.js';
@@ -22,11 +22,12 @@ import { dressMatchChar } from '../motion/bend.js';
 import { applyLook, arenaOf } from '../items.js';
 import { AI_LOOK, AI_NAME, KIM_ID } from '../match.js';
 import { joinRoom } from '../net.js';
+import { DOOR_T, createArenaDoor } from './arenaDoor.js';
 import { fireBand } from '../plazaView.js';
 import { measureWalls } from '../arenaWalls.js';
 import { CHAR_Z } from '../scene.js';
 import { CHEERS, cheerHooks, cheerState, crowdJoin, crowdLeave, pickCheerTeam, sendCheer } from './cheer.js';
-import { INTRO, introHooks } from './intro.js';
+import { introHooks } from './intro.js';
 import { myId } from './room.js';
 import { $, QUIET_M, esc, myNemesis, myNick, world } from './state.js';
 import { VT_AT, isVt, tName } from '../tableIds.js';
@@ -38,15 +39,15 @@ export const bub = {
   t: -1, r: null, code: '', q: 0, link: null, game: null, members: [], hostM: null, sawHost: false,
   offs: [], live: false, seated: false, score: [0, 0], over: null, joinAt: 0, gone: 0,
 };
-// 선수 물결 (plaza.md 19장 ⓑ): 경기 시작 = 광장 → 방장 경기장(VS 소개 첫 2초), 끝 = 경기장 → 광장. 그 탁구대 가운데에서.
-// 관전자 거품과 같은 효과(불꽃 띠·물건 하나둘). 네트워크는 0 (각자 PC에서, 'go'를 받은 시각 기준)
-let mw = { on: false, enter: true, t: -1, q: 0, look: null, env: null, cam: null };
+// 🚪 경기장 문 (cutscene.md 4-6장): 경기 시작·끝, 김제빵. 아래 '경기장 문' 칸. hold = 화면 그리기를 멈춤(문이 닫히는 동안 마지막 장면 그대로)
+let mw = { on: false, enter: true, hold: false, q: 0, look: null };
 const mwOut = () => mw.on && !mw.enter;
-export const bubbleArena = () => bub.phase === 'in' || bub.phase === 'inside' || bub.phase === 'out' || mwOut(); // 경기장을 그리는 중
+export const bubbleArena = () => bub.phase === 'in' || bub.phase === 'inside' || bub.phase === 'out'; // 경기장을 그리는 중 (관전)
 export const bubbleLook = () => (mwOut() ? mw.look : bubbleArena() || bub.phase === 'join' ? bub.hostM?.look || null : null);
 export const bubbleSeated = () => bub.phase === 'inside' && bub.seated;
-// 물결이 퍼지는 중 (선수·관전자 모두) — main.js가 이 동안 그림자를 다시 그리지 않음 (어차피 진하기 0, 12/13 렉 1단계)
-export const waveMoving = () => (mw.on && mw.q > 0 && mw.q < 1) || ((bub.phase === 'in' || bub.phase === 'out') && bub.q > 0 && bub.q < 1);
+// 관전 물결이 퍼지는 중 — main.js가 이 동안 그림자를 다시 그리지 않음 (어차피 진하기 0, 12/13 렉 1단계)
+export const waveMoving = () => (bub.phase === 'in' || bub.phase === 'out') && bub.q > 0 && bub.q < 1;
+export const doorMoving = () => mw.on; // 🚪 문이 닫히기 시작해서 다 열릴 때까지
 // 느린 PC(가볍게 1단계 이상)는 물결 2초 동안만 화면 선명도를 ¾로 (12/13 렉 1단계). 분위기 C(마무리 그리기 있음)는 그대로
 let pxLow = false;
 // 🌊 가벼운 물결 (optimization.md 10번 2단계): 느린 PC(가볍게 1단계↑)는 떠나는 세상을 사진 한 장으로 (src/waveSnap.js).
@@ -212,6 +213,7 @@ const quietHud = {
 function start(t, r) {
   stop();
   initAudio();
+  if (liteWave() && !snapWarm) { snapWarm = true; snap.warm(); }
   Object.assign(bub, { phase: 'join', t, r, code: r.code, q: 0, members: [], hostM: null, sawHost: false, offs: [], live: false, seated: false, score: r.score || [0, 0], over: null, joinAt: performance.now(), gone: 0, vicCam: false });
   const me = { id: myId, nick: myNick(), at: Date.now() };
   const code = r.code;
@@ -274,7 +276,7 @@ export function stop() {
   view?.setFrame(null, !isVt(bub.t));
   view?.setFilter(null);
   view?.setPlazaBits(true);
-  if (aw) setCut(aw, false);
+  if (aw) { setCut(aw, false); armWave(aw, false); } // 물결·구멍 셰이더를 끔: 켜 두면 이 배경에서 경기하는 내내 그래픽 카드가 가려진 곳까지 칠함
   resetWave();
   fireFront(-1, 0, false);
   edgeFrame(0, false);
@@ -339,84 +341,50 @@ let pw = null, aw = null, awRoot = null;
 function prep(plaza = true, arm = true) {
   if (plaza && !liteWave()) { pw = prepWave(world.plaza.root, [], true); if (arm) armWave(pw, true); } // 가벼운 물결은 광장 재질을 안 바꿈 (광장은 사진으로)
   if (awRoot !== world.arena.root) { awRoot = world.arena.root; aw = prepWave(awRoot); }
+  armWave(aw, true);
 }
-// 경기 시작 전 미리 준비 (12/2): 물결은 처음 한 번 광장·배경 재질을 물결용으로 바꾸는데(prepWave), 그 새 재질의 그림 준비(셰이더)가
-// 첫 경기 시작 순간에 몰려 화면이 1~2초 멈췄다. 대기실·김제빵 탁구대로 갈 때 재질을 먼저 바꾸고 그림 준비를 걸어 둔다 (scene.js warmArena)
-// 12/13 (optimization.md 9번): 광장이 보이는 채로 광장 재질을 바꾸면 다음 프레임에 셰이더 45개를 그 자리에서 만들어 0.8초 멈췄다 →
-// 세 단계로 나눔 (부를 때마다 한 단계, 여러 프레임에 걸쳐): ① 바꿀 재질의 복사본으로 셰이더를 뒤에서 만들기(compileAsync, 끝날 때까지 기다림)
-// ② 진짜 재질 바꾸기(이미 만든 셰이더를 다시 씀) ③ 경기 배경 그림 올리기·셰이더 주문(scene.js warmArena). 덜 끝났는데 경기가 시작되면 예전처럼 그때 준비
-// 광장 물결 셰이더는 경기가 가까울 때만 켬 (12/26): 늘 켜 두면 광장이 그래픽 카드에 무거움. plaza.js가 매 프레임 부름, on = 김제빵 6m 안·대기실·준비물 가방
+// 광장 물결 셰이더는 관전할 때만 켬 (12/26): 늘 켜 두면 광장이 그래픽 카드에 무거움. plaza.js가 매 프레임 부름
 const ARM_N = 10;
 let armSaid = false; // 렉 기록에 켜짐·꺼짐을 한 번씩
-export function waveArm(on) {
+export function waveArm() {
   if (!pw || liteWave()) return;
-  on ||= mw.on || bub.phase !== 'off';
+  const on = bub.phase !== 'off';
   if (armWave(pw, on, ARM_N) && armSaid !== on) { armSaid = on; pmark(on ? '물결 셰이더 켜짐' : '물결 셰이더 꺼짐'); }
 }
-let warmedRoot = null, plazaShaders = 'no', prepRoot = null, arenaWarm = null, restWarm = null, snapWarm = false;
+// 경기 시작 전 미리 준비: 문이 열릴 때 처음 그리는 경기장 때문에 오래 기다리지 않게, 대기실·김제빵 탁구대로 갈 때 배경 그림·셰이더를 뒤에서 만들어 둠
+// (부를 때마다 한 단계, 배경마다 한 번. 덜 끝났으면 문이 닫힌 동안 마저). 상태는 경기 중과 같게 = 광장 숨김 (빛 개수가 같아야 같은 셰이더)
+let warmedRoot = null, arenaWarm = null, restWarm = null, snapWarm = false;
 export function warmWave() {
   if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
-  const t = pnow();
-  if (liteWave() && !snapWarm) { snapWarm = true; snap.warm(); pmark('가벼운 물결 준비'); plap('경기 배경 미리 준비 ⓛ 가벼운 물결', t); return; }
-  if (!liteWave() && !world.plaza.root.userData.wave && plazaShaders !== 'ready') { // ① 처음 한 번 (가벼운 물결은 광장 재질을 안 바꿔서 필요 없음)
-    if (plazaShaders === 'no') {
-      plazaShaders = 'wait';
-      const tmp = wavePreview(world.plaza.root);
-      pmark(`경기 준비① 셰이더 ${tmp.children.length}개 주문`);
-      // 한꺼번에 주문하면 그래픽 쪽이 바빠 화면이 늦게 나올 수 있어서 12개씩 차례로 (앞 묶음이 끝나면 다음 묶음)
-      const all = [...tmp.children];
-      const next = () => {
-        if (!all.length) { plazaShaders = 'ready'; pmark('경기 준비① 끝'); return; }
-        const part = new THREE.Scene();
-        for (const o of all.splice(0, 12)) part.add(o);
-        world.renderer.compileAsync(part, world.camera, world.scene).catch(() => {}).then(() => requestAnimationFrame(next));
-      };
-      next();
-      // 복사본 재질은 버리지 않음: 버리면(dispose) 같이 쓰는 셰이더까지 지워질 수 있음 (한 번뿐, 작음)
-    }
-    plap('경기 배경 미리 준비 ① 셰이더 뒤에서 만들기', t);
+  const t = pnow(), root = world.arena.root;
+  if (arenaWarm !== root) { // ① 지금 보이는 물건
+    door.prepare();
+    if (world.warmArena()) { arenaWarm = root; pmark('경기 준비① 배경 셰이더 주문'); }
+    plap('경기 배경 미리 준비 ① 배경 그림 올리기', t);
     return;
   }
-  if (prepRoot !== world.arena.root) { // ②
-    prep(true, false);
-    resetWave();
-    prepRoot = world.arena.root;
-    pmark('경기 준비② 물결 재질 바꿈');
-    plap('경기 배경 미리 준비 ② 물결 재질 바꾸기', t);
-    return;
-  }
-  if (pw && !liteWave() && !armWave(pw, true, ARM_N)) return; // ②-1 물결 셰이더를 몇 개씩 켬 (③④가 켜진 상태로 준비하게)
-  if (arenaWarm !== world.arena.root) { // ③
-    if (world.warmArena()) { arenaWarm = world.arena.root; pmark('경기 준비③ 배경 셰이더 주문'); }
-    plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
-    return;
-  }
-  // ④ (12/13 렉 1단계) ③은 그 순간 보이는 물건만 준비해서, 숨어 있다가 물결 때 처음 보이는 물건(광장·배경)은 경기 시작 때 그 자리에서 만들었다
-  // → 물결용 재질을 쓰는 메시를 숨은 것까지 복사본 모양(진짜 재질)으로 모아 12개씩 뒤에서 준비. 빛은 물결 때처럼 두 세상 다 켠 상태로
-  if (restWarm !== world.arena.root) {
+  if (restWarm !== root) { // ② 숨어 있는 물건까지 (경기 중 처음 보일 때 멈추지 않게) 12개씩 차례로
     if (restWarm === 'wait') return;
-    const all = [...(liteWave() ? [] : waveRest(world.plaza.root).children), ...waveRest(world.arena.root).children];
-    const root = world.arena.root;
+    const all = [...waveRest(root).children];
     restWarm = 'wait';
-    pmark(`경기 준비④ 숨은 물건 셰이더 ${all.length}개 주문`);
+    pmark(`경기 준비② 숨은 물건 셰이더 ${all.length}개 주문`);
     const next = () => {
-      if (!all.length || !world.plaza || world.arena?.root !== root) { restWarm = root; pmark('경기 준비④ 끝'); return; }
+      if (!all.length || !world.plaza || world.arena?.root !== root) { restWarm = root; pmark('경기 준비② 끝'); return; }
       const part = new THREE.Scene();
       for (const o of all.splice(0, 12)) part.add(o);
       const shown = [world.plaza.root.visible, root.visible];
-      world.plaza.root.visible = root.visible = true; // 빛 개수를 물결 때와 같게 (compileAsync는 여기서 바로 빛을 셈)
+      world.plaza.root.visible = false; root.visible = true; // compileAsync는 여기서 바로 빛을 셈
       const p = world.renderer.compileAsync(part, world.camera, world.scene);
       world.plaza.root.visible = shown[0]; root.visible = shown[1];
       p.catch(() => {}).then(() => requestAnimationFrame(next));
     };
     next();
-    plap('경기 배경 미리 준비 ④ 숨은 물건 셰이더', t);
+    plap('경기 배경 미리 준비 ② 숨은 물건 셰이더', t);
     return;
   }
-  warmedRoot = world.arena.root;
+  warmedRoot = root;
 }
-// 🎒 경기 준비물 가방(matchPrep.js): 물결 효과 물건(불꽃 띠·불티·사진) — 셰이더를 미리 / 지금 배경으로 경기 시작 물결 준비가 다 끝났나
-export const waveFxObjs = () => [front, sparks, edge, snap.mesh];
+// 🎒 경기 준비물 가방(matchPrep.js): 지금 배경으로 경기 시작 준비가 다 끝났나
 export const waveReady = () => !!world.arena && warmedRoot === world.arena.root;
 function resetWave() {
   lowPx(false);
@@ -480,105 +448,73 @@ function drawWave(q, enter, now, env, fire) {
   return R;
 }
 
-// ───── 선수 물결 (plaza.md 19장 ⓑ) ─────
-const WAVE_LATEST = INTRO.p3; // 늦어도 VS 장면 전에 끝
-let lastEnv = null;
+// ───── 🚪 경기장 문 (cutscene.md 4-6장): 경기 시작 = 광장 → 경기장, 끝 = 경기장 → 광장 ─────
+// 문이 닫히는 동안은 3D를 안 그려서 마지막 장면이 그대로 남고, 그 뒤에서 광장·경기장이 평소 길(scene.js setPlaza)로 통째로 바뀐다.
+// 다 가린 뒤 새 장면을 몇 장 그려 보고(처음 그릴 때의 멈칫은 문 뒤에) 연다. 두 세상을 같이 그리는 순간이 없음. 네트워크 0
+const door = createArenaDoor();
+const DOOR_WAIT = 2.5; // 초. 새 장면이 매끄러워지기를 기다리는 한도 (닫히고 나서)
+const ZOOM = 0.84; // 열릴 때 넓게 보다가 당겨짐 = 문을 지나 들어가는 느낌
 const tableOf = (t) => (t === 'kim' ? PLAZA.kim : t == null ? null : PLAZA.tables[t]); // 'kim' = 김제빵 탁구대
-
-// 김제빵 혼자 하기 (19장 ⓓ, 사용자 확정 = 내 배경으로 물결): VS 소개가 없으니 경기 화면 카메라(game.update 다음, main.js)를
-// 광장 3인칭 자리에서 이어 준다. 물결·하늘은 선수 물결과 같은 코드
-let aiW = null; // { t0 }
-export function aiWaveStart() {
-  pmark('김제빵 경기 물결 시작');
-  aiW = introHooks.waveStart('kim') ? { t0: performance.now() / 1000 } : null;
+let drawn = 0, calm = 0, drawAt = 0; // 문 뒤에서 그린 장수 · 그중 이어서 매끄러웠던 장수
+function runDoor(enter, look, crowd) {
+  dropDoor();
+  const me = mw = { on: true, enter, hold: true, q: 0, look, openAt: 0 }, T = enter ? DOOR_T.match : DOOR_T.back, canvas = world.renderer.domElement;
+  pmark(enter ? '경기장 문 닫힘 (시작)' : '경기장 문 닫힘 (끝)');
+  document.body.classList.add('door-hold'); // 닫히는 동안 새 화면의 글자·단추가 먼저 뜨지 않게
+  if (enter) document.body.classList.add('mwave');
+  me.push = canvas.animate?.([{ transform: 'none' }, { transform: 'scale(1.07)' }], { duration: T.close * 1000, easing: 'ease-in', fill: 'forwards' }); // 멈춘 장면으로 살짝 다가감
+  door.run({
+    t: T,
+    swap: async () => {
+      if (mw !== me) return;
+      me.push?.cancel(); me.hold = false; me.q = 0.5; document.body.classList.remove('door-hold'); drawn = calm = 0; drawAt = 0;
+      const until = performance.now() + DOOR_WAIT * 1000;
+      while (mw === me && performance.now() < until && !(drawn > 3 && calm > 1 && world.arena && !(enter && world.arenaBusy))) await new Promise((r) => setTimeout(r, 16));
+    },
+    on: (e) => {
+      if (mw !== me) return;
+      if (e === 'shut') playGate(false);
+      if (e === 'open') { me.q = 0.7; me.openAt = performance.now(); me.len = T.open * 1000 + 250; playGate(true); if (crowd) playCrowd('roar', 0.6, null, 8, false); pmark('경기장 문 열림'); }
+      if (e === 'end') endDoor();
+    },
+  }).catch(() => { if (mw === me) dropDoor(); });
 }
-const fwd = new THREE.Vector3();
-export function aiWaveCam(now) {
-  if (!aiW) return;
-  const ti = now - aiW.t0;
-  const wc = introHooks.waveFrame(ti, now);
-  if (!wc) { aiW = null; return; }
-  const k = ease(Math.min(1, ti / AI_CAM));
-  if (k >= 1) return;
-  const cam = world.camera, pos = cam.position.toArray();
-  fwd.set(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(6).add(cam.position);
-  const lp = (a, b) => a.map((v, i) => v + (b[i] - v) * k);
-  cam.position.set(...lp(wc.pos, pos));
-  cam.position.y += Math.sin(Math.PI * k) * 0.6;
-  cam.lookAt(...lp(wc.look, fwd.toArray()));
+function endDoor() {
+  mw.push?.cancel();
+  mw = { on: false, enter: true, hold: false, q: 0, look: null };
+  document.body.classList.remove('mwave', 'door-hold');
 }
-const AI_CAM = 1.1; // 광장 카메라 → 경기 카메라 (초) // 마지막으로 본 광장 하늘·빛 (경기 시작 물결은 광장을 더 안 그리니까)
-// 경기 시작: VS 소개가 시작될 때 (intro.js). t = 탁구대 번호. 카메라는 광장 3인칭 자리에서 출발
+function dropDoor() { if (!mw.on) return; door.stop(); endDoor(); } // 바로 치움
+// main.js가 그리기 바로 앞에 부름. false = 이번엔 그리지 않음(문이 닫히는 중)
+let zoomed = false;
+export function doorDraw() {
+  if (mw.on && mw.hold) return false;
+  const k = mw.on ? (mw.openAt ? Math.min(1, (performance.now() - mw.openAt) / mw.len) : 0) : 1, cam = world.camera;
+  if (k < 1 || zoomed) { zoomed = k < 1; cam.zoom = 1 - (1 - ZOOM) * (1 - k) ** 2; cam.updateProjectionMatrix(); }
+  if (mw.on && !mw.openAt) { const n = performance.now(); calm = drawAt && n - drawAt < 100 ? calm + 1 : 0; drawAt = n; drawn++; }
+  return true;
+}
+// 김제빵 혼자 하기 (19장 ⓓ): VS 소개가 없어 문을 지나면 바로 경기 카메라
+export function aiWaveStart() { introHooks.waveStart('kim'); }
+// 경기 시작: VS 소개가 시작될 때 (intro.js). t = 탁구대 번호
 introHooks.waveStart = (t) => {
-  if (!view || !world.plaza || !world.arena || !lastEnv || !tableOf(t) || bub.phase !== 'off') return false;
-  if (mw.on) finishWave();
-  const near = view.focusP > 0, cp = near ? world.camera.position.clone() : view.cam.pos.clone(), cl = near ? view.camLook() : view.cam.look.clone(), fov = world.camera.fov; // near = 콘텐츠가 카메라를 잡고 있었으면 그 자리에서 (김제빵 앞)
-  snapStart(true); // 가벼운 물결: 광장을 지금 모습으로 찍어 둠 (setFrame 전, 사진은 광장과 같이 돌아감)
-  view.setFrame(t); // 광장을 그 탁구대가 원점에 오게 돌려 놓음 (경기 좌표)
-  const m = world.plaza.root.matrixWorld;
-  mw = { on: true, enter: true, t, q: 0, look: null, env: lastEnv, cam: { pos: cp.applyMatrix4(m).toArray(), look: cl.applyMatrix4(m).toArray(), fov } };
-  prep();
-  document.body.classList.add('mwave');
-  playUI('rare');
+  if (!view || !world.plaza || !world.plazaOn || !tableOf(t) || bub.phase !== 'off') return false;
+  runDoor(true, null, t !== 'kim');
   return true;
 };
-// VS 소개 매 프레임: ti = 소개 시작부터 초. 물결 중이면 출발 카메라 { pos, look, fov }를 준다 (끝났으면 null)
-// 물결은 프레임마다 조금씩(멈칫해도 건너뛰지 않게 — 처음 그릴 때 그래픽 카드가 잠깐 멈출 수 있음), 늦어도 VS 장면(p3) 전에 끝
-introHooks.waveFrame = (ti, now) => {
-  if (!mw.on || !mw.enter) return null;
-  mw.q = Math.min(1, Math.max(mw.q + Math.min(0.05, now - (mw.last ?? now)) / WAVE_DUR, ti / (WAVE_DUR * 2)));
-  mw.last = now;
-  if (ti >= WAVE_LATEST) mw.q = 1;
-  const q = mw.q;
-  drawWave(q, true, now, mw.env, q < 1);
-  if (q >= 1) { finishWave(); return null; }
-  return mw.cam;
-};
-introHooks.waveStop = () => { if (mw.on && mw.enter) finishWave(); };
-// 경기 끝: 광장으로 돌아올 때 (plaza.js roomHooks.onEnd). look = 그 경기 방장 꾸미기 (물결 동안 그 경기장 그대로)
-export function matchWaveOut(t, look, cut = null) { // cut = 광장이 보이자마자 콘텐츠가 맡을 카메라 { pos, look } (🍞 김제빵 챌린지 끝)
-  if (mw.on) finishWave();
-  if (!view || !world.plaza || !world.arena || !tableOf(t) || bub.phase !== 'off') return;
-  mw = { on: true, enter: false, t, q: 0, look, env: null, cam: null, t0: performance.now() / 1000 };
+introHooks.waveStop = () => { if (mw.on && mw.enter) dropDoor(); };
+// 경기 끝: 광장으로 돌아올 때 (plaza.js roomHooks.onEnd). look = 그 경기 방장 꾸미기 (문이 다 열릴 때까지 그 경기장을 그대로 둠 — 내 배경으로 다시 짓기는 그 뒤)
+export function matchWaveOut(t, look, cut = null) { // cut = 광장이 보이자마자 콘텐츠가 맡을 카메라 (🍞 김제빵 챌린지 끝)
+  if (!view || !world.plaza || !tableOf(t) || bub.phase !== 'off') { dropDoor(); return; }
   if (!cut) view.setFocus(null, true); // 시작할 때 김제빵을 보던 카메라가 남아 있으면 내 뒤로
-  view.setFrame(t);
-  // 가벼운 물결: 경기장을 광장 카메라 자리에서 찍어 둠 (물결 동안 화면은 광장 카메라라서. 경기 캐릭터는 빼고 — 광장의 나·사람들이 대신)
-  const m = world.plaza.root.updateMatrixWorld(true) || world.plaza.root.matrixWorld;
-  const P = cut ? new THREE.Vector3(...cut.pos) : view.cam.pos.clone(), L = cut ? new THREE.Vector3(...cut.look) : view.cam.look.clone();
-  snapStart(false, { pos: P.applyMatrix4(m).toArray(), look: L.applyMatrix4(m).toArray(), fov: world.camera.fov });
-  prep();
-  playUI('rare');
-}
-function finishWave() {
-  const { enter, env } = mw;
-  mw = { on: false, enter: true, t: -1, q: 0, look: null, env: null, cam: null };
-  document.body.classList.remove('mwave');
-  resetWave();
-  fireFront(-1, 0, false);
-  sun.shadow.intensity = 1;
-  view?.setFrame(null, !enter);
-  view?.setFilter(null);
-  view?.setPlazaBits(true);
-  if (enter) { world.plaza.root.visible = false; world.arena.root.visible = true; if (world.table) world.table.visible = true; if (env) mixEnv(1, env); }
+  runDoor(false, look, false);
 }
 
 // ───── 매 프레임 (광장이 보일 때, src/ui/plaza.js plazaFrame) ─────
 // me = 내 자리(광장 좌표), busy[t] = 경기 중 정보, ok = 거품에 들어갈 수 있는 상태(광장 채널·탁구대에 안 섬 등), plazaEnv = 광장 하늘·빛
 export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   view = v;
-  // 경기가 끝나 광장으로 돌아오는 물결 (선수): 경기장이 걷히고 광장이 그 탁구대에서부터 다시
-  if (mwOut()) {
-    // 프레임마다 조금씩 + 느린 PC에서도 늦어도 WAVE_DUR의 2배 안에는 끝나게
-    mw.q = Math.min(1, Math.max(mw.q + dt / WAVE_DUR, (now - mw.t0) / (WAVE_DUR * 2)));
-    const R = drawWave(mw.q, false, now, plazaEnv, mw.q < 1);
-    view.setPlazaBits(mw.q > 0.7); if (mw.t === 'kim' && R > 2.2) view.showKim(true); // 김제빵은 고리가 지나가면 바로
-    const T = tableOf(mw.t);
-    view.setFilter((f, p) => Math.hypot(p[0] - T.x, p[1] - T.z) < R); // 광장 사람은 물결이 지나간 곳부터 보임
-    for (const side of world.team) for (const c of side) c.group.visible = false; // 경기 캐릭터 대신 광장의 나·사람들
-    if (mw.q >= 1) finishWave();
-    return;
-  }
-  if (bub.phase === 'off') lastEnv = plazaEnv; // 광장일 때 하늘·빛 기억 (경기 시작 물결용)
+  if (mwOut()) return; // 🚪 광장으로 돌아오는 문이 열리는 중
   const dist = (t) => Math.hypot(me[0] - PLAZA.tables[at(t)].x, me[1] - PLAZA.tables[at(t)].z);
   // 들어가기
   bub.mePos = me;
@@ -678,4 +614,4 @@ export function setSeated(on) {
   if (!on) world.crowd.setFirstPerson(true);
   renderBar();
 }
-export const matchWaveDebug = () => mw; // 점검용: 선수 물결 상태
+export const matchWaveDebug = () => mw; // 점검용·김제빵 챌린지 끝(cutPlaza.js): 경기장 문 상태 (q = 0 닫히는 중 · 0.5 닫힘 · 0.7 열리는 중)

@@ -13,7 +13,7 @@ import { applyLook, arenaOf, ballOf, smashFx, tableOf } from './items.js';
 import { pmark } from './perfProbe.js';
 import { FINISH } from './smashFinish.js';
 import { plazaApi } from './ui/plazaAddons.js';
-import { bub, warmWave, waveFxObjs, waveReady } from './ui/plazaBubble.js';
+import { bub, warmWave, waveReady } from './ui/plazaBubble.js';
 import { game, world } from './ui/state.js';
 
 const OFF = /[?&]prep=0/.test(location.search); // ?prep=0 = 예전처럼 (비교용)
@@ -99,12 +99,12 @@ function afterHeavy(b) {
     const chars = b.players.map((p) => world.team[p.side]?.[p.slot || 0]?.group);
     const meP = b.players.find((p) => p.me), me = meP && world.team[meP.side]?.[meP.slot || 0];
     const myCut0 = !!me; // 내 캐릭터 진한 것: 경기 소개(VS) 동안 · 내 컷신 동안 (intro.js·game.js cutOpaque)
-    world.prepObjects([world.table, world.ball, ...waveFxObjs(), ...chars])
+    world.prepObjects([world.table, world.ball, ...chars])
       .then(() => {
         if (bag !== b) return null;
         const myCut = myCut0 && !inGameFn(); // 경기 화면이 벌써 보이면 내 캐릭터를 진하게 바꾸지 않음 (깜빡 보임)
         if (myCut) me.setOpacity(1, 1);
-        return Promise.all([kinds.length ? world.prepObjects([...chars, world.ball], ['stage']) : null, myCut ? world.prepObjects([me.group], ['wave', 'game']) : null])
+        return Promise.all([kinds.length ? world.prepObjects([...chars, world.ball], ['stage']) : null, myCut ? world.prepObjects([me.group], ['game']) : null])
           .finally(() => { if (myCut && !game?.cutOpaque) me.setOpacity(0.38, 0.9); }); // 되돌리기 (내 컷신 중이면 game.js가 되돌림)
       })
       .then(() => { if (bag === b) pmark('🎒 선수·탁구대·공 준비 끝'); });

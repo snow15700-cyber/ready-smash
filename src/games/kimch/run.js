@@ -10,7 +10,7 @@ import { AI_LOOK, AI_NAME, Match } from '../../match.js';
 import { WIN } from '../../physics.js';
 import { botCharge } from '../../serveCharge.js';
 import { hud } from '../../ui/hud.js';
-import { waveMoving } from '../../ui/plazaBubble.js';
+import { doorMoving } from '../../ui/plazaBubble.js';
 import { curScreen, show, stopGame } from '../../ui/screen.js';
 import { game, match, myNick, setGame, setMatch, world } from '../../ui/state.js';
 import { runAchCheck } from '../../ui/titles.js';
@@ -96,7 +96,7 @@ function build(mode, names, look, brain, extra = {}) {
   return id;
 }
 const go = () => { game.paused = false; room.shot(null); say(''); match.start(performance.now() / 1000); };
-const settled = async (id) => { while (waveMoving() || !game) await beat(0.1, id, true); }; // 광장 → 빵집 물결이 끝난 뒤
+const settled = async (id) => { while (doorMoving() || !game) await beat(0.1, id, true); }; // 경기장 문이 다 열린 뒤
 
 // ───── 단계 ─────
 function startStage(n, easy = false) {
@@ -111,7 +111,7 @@ function startStage(n, easy = false) {
   room.door(p.stage >= SHOWN); room.peek(false); room.plate(dark === 2, myNick());
   const breads = Math.min(SHELF_MAX, dark ? Math.max(9, p.breads + 1) : p.breads + 1);
   room.setBreads(breads, !!dark);
-  if (near && !dark) room.shot(SHOT.kim, true); // 광장에서 보던 김제빵 → 불꽃 고리 → 빵집의 김제빵
+  if (near && !dark) room.shot(SHOT.kim, true); // 광장에서 보던 김제빵 → 경기장 문 → 빵집의 김제빵
   scene(async () => {
     await settled(id);
     if (!dark) {
@@ -244,7 +244,7 @@ kc.frame = (now) => {
   if (cur && game?.solo !== 'kimch') { if (!game && curScreen === 'lobby') bye(); leave(); } // 나가기 단추·Esc로 끝남
   if (beats && (beats.t -= dt) <= 0) beats.done();
   if (!cur || !room) return;
-  room.root.visible = room.st.on && !waveMoving() && world.arenaId === 'bakery';
+  room.root.visible = room.st.on && world.arenaId === 'bakery';
   room.tick(dt, now);
   RIM.value = RIM_DAY + 0.46 * room.dark; if (cur.dark) stare(cur);
 };

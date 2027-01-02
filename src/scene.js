@@ -381,9 +381,7 @@ export function createWorld(canvas) {
     warmed.add(arena);
     // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
     upTex(texsOf([arena.root]));
-    arenaEnv(() => renderer.compileAsync(scene, camera).catch(() => {}));
-    // 경기 중 상태(광장 숨김)로도 배경·탁구대를 12개씩 차례로 (빛 개수가 같으면 이미 만든 셰이더라 거의 공짜)
-    prepObjects([arena.root, table]);
+    arenaEnv(() => renderer.compileAsync(scene, camera).catch(() => {}), true); // 경기 중 상태(광장 숨김). 🚪 문으로 바꾼 뒤로 광장과 같이 보이는 순간이 없음
     return true;
   }
   // 🎒 경기 준비물 가방 (src/matchPrep.js, optimization.md 13번): 받은 물건(선수·탁구대·공 등)만 '경기 화면 상태'로 셰이더를 뒤에서 만들고
@@ -412,7 +410,7 @@ export function createWorld(canvas) {
     }, true);
   }
   // modes = 어느 상태로 준비할지: 'wave' 물결 때(광장도 보임) · 'game' 경기 중(광장 숨김) · 'stage' 컷신 무대
-  function prepObjects(objs, modes = ['wave', 'game']) {
+  function prepObjects(objs, modes = ['game']) {
     if (!plazaOn || !plaza || !arena || !renderer.compileAsync) return Promise.resolve(false);
     const list = meshesOf(objs);
     const tex = upTex(texsOf(objs));

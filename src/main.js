@@ -106,7 +106,7 @@ import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
-import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave, waveMoving } from './ui/plazaBubble.js';
+import { bubbleArena, bubbleLook, bubbleSeated, doorDraw, doorMoving, warmWave, waveMoving } from './ui/plazaBubble.js';
 import { kc } from './games/kimch/hook.js';
 
 const lobbyDemo = createLobbyDemo();
@@ -304,7 +304,6 @@ function loop() {
     if (!(intro && introFrame(now)) && !replayFrame(now)) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
       kc.cam?.(now); // 🍞 김제빵 챌린지 연출 카메라
-      aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)
     }
     plap('경기 화면', pt);
   }
@@ -339,7 +338,7 @@ function loop() {
   if (bc.contains('tt-join')) { /* 👀 마을 쉼터 관전에 붙는 중: 경기장만 짓고 그리진 않음 (마을 화면이 덮고 있음, village.md 31장) */ }
   else { // 📦 쉿, 낚시 금지 컷신 그림(body.st-cut)이 화면을 다 덮는 동안은 그리기만 쉼 (소리·움직임은 그대로)
     tickMythicPreview(now, curScreen === 'dress' || bc.contains('myth-cut'));
-    const draw = game || match || !bc.contains('st-cut');
+    const draw = doorDraw() && (game || match || !bc.contains('st-cut')); // 🚪 경기장 문이 닫히는 동안은 마지막 장면 그대로
     if (!perf) { if (draw) world.render(); } else { if (perf.beforeRender(now) && draw) world.render(); perf.afterRender(); }
   }
   if (entrySplash.active) {
@@ -355,7 +354,7 @@ function loop() {
   photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
   plap('사진·낚시 화면 글자', pt);
-  if (perf) perf.frame(now, game ? (waveMoving() || intro ? 'start' : $('result').classList.contains('hidden') && match?.phase !== 'over' ? 'match' : 'over') : inPlaza ? 'plaza' : 'etc', game);
+  if (perf) perf.frame(now, game ? (doorMoving() || intro ? 'start' : $('result').classList.contains('hidden') && match?.phase !== 'over' ? 'match' : 'over') : inPlaza ? 'plaza' : 'etc', game);
   glassGuard(now);
   requestAnimationFrame(loop);
 }
