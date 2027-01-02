@@ -6,7 +6,6 @@ import { snowNpcs } from '../../xmas/snowball.js';
 import { BAKERY_FRONT } from '../props/clockBakery.js';
 import { inGame } from '../stealth/plazaStealth.js';
 import { PLAZA_AT, chatCam, chatDebug, chatting, closeChat, otherDots, talkTo, tickChat } from './ai/chat.js';
-import './kimChat.js'; // 🍞 김제빵과 수다
 import { ON, createCast } from './cast.js';
 import { PLAZA_IDS } from './routine.js';
 

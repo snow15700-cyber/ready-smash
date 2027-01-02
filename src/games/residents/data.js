@@ -19,7 +19,7 @@ export const RESIDENTS = [
     lines: ['눈은… 하늘의… 쿨…', '제목, 이불. …이상입니다.', '안 잤어요. 눈꺼풀로 생각한 거예요.'] },
 ];
 export const RES = Object.fromEntries(RESIDENTS.map((r) => [r.id, r]));
-// 🍞 김제빵: 주민은 아니지만 같은 대화 창으로 이야기함 (kimChat.js, residents.md 7-8). 돌아다니는 사람 목록(RESIDENTS)에는 안 넣음
+// 🍞 김제빵: 주민은 아니지만 같은 대화 창으로 이야기함 (npcChat.js, residents.md 7-8). 돌아다니는 사람 목록(RESIDENTS)에는 안 넣음
 RES.baker = { id: 'baker', place: 'plaza', job: '빵집 주인', tag: '빵집 주인', name: '김제빵', lines: ['반죽은 서두르면 안 돼요. 저도 그렇고요.', '빵 냄새가 나면 거의 다 온 거예요.', '탁구채로는 빵을 못 구워요. 해 봤어요.'] };
 // 🧭 다섯 번째 부탁까지 끝낸 단골 (npcChat.js, residents.md 7-9). lines = 대화를 못 할 때 하는 말
 for (const [id, name, lines] of [

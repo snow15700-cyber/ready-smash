@@ -1,6 +1,7 @@
 // Web Audio API로 탁구 소리를 실시간 합성 (녹음 파일 없이)
 import { onVolume } from './volume.js';
 import { pmark } from './perfProbe.js';
+import { SOLO } from './solo/flag.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
@@ -10,6 +11,7 @@ import boCutUrl from './sounds/blackout-cut.mp3?url';
 import gunUrl from './sounds/gun.mp3?url';
 import gloveUrl from './sounds/glove.mp3?url';
 import gripUrl from './sounds/glove-grip.mp3?url';
+import keytarUrl from './sounds/keytar-song.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -82,9 +84,13 @@ function softLimit(ac, from) {
   return ws;
 }
 export const audioOn = () => ctx?.state === 'running';
+// 📱 아이폰은 전화가 오거나 다른 앱에 다녀오면 'interrupted'로 멈춤 → 돌아왔을 때와 손가락을 뗄 때 다시 켬
+function wake() { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); }
+addEventListener('pointerup', wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 export function initAudio() {
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
+    wake();
     return;
   }
   const t0 = performance.now(), early = !!ready;
@@ -93,6 +99,7 @@ export function initAudio() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   loadMeows();
   for (const k in shots) if (shots[k].want) loadShot(k);
+  if (kt.want) loadKeytar();
   pmark(`소리 켜기 ${(performance.now() - t0).toFixed(0)}ms${early ? '' : ' (미리 준비 못 함)'}`);
 }
 export function getAudio() {
@@ -335,16 +342,31 @@ let chordIdx = 0;
 // 소리마다 음량 맞추기 (기본 타구음과 비슷하게 들리게. 수세미는 일부러 작게)
 const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1, gauntlet: 1, gauntlet_wake: 1, gauntlet_click: 1, keytar: 1.25, keytar_wake: 1, keytar_click: 1 };
 
-// 🌃 네온 키타(paddle-myth.md 11장): 칠 때마다 우리가 지은 노래(마단조, 32음)의 다음 음. 랠리 10회부터 베이스, 20회부터 화음·박자가 붙어 곡이 완성돼 감
-//  키타를 든 두 사람은 한 노래를 이어서 침 · 5초 넘게 안 치면(점수가 나면) 처음부터
-const KT_SONG = [76, 79, 83, 81, 79, 76, 74, 76, 79, 76, 72, 76, 79, 84, 83, 79, 74, 79, 83, 79, 81, 83, 84, 83, 81, 78, 74, 78, 81, 79, 78, 74];
-const KT_CHORD = [[64, 67, 71], [60, 64, 67], [62, 67, 71], [62, 66, 69]], KT_BASS = [40, 36, 43, 38]; // Em · C · G · D
-const kt = { i: -1, at: -1e9, level: 0 }, midi = (n) => 440 * 2 ** ((n - 69) / 12);
+// 🌃 네온 키타 '미드나이트 132'(paddle-myth.md 11장): 공을 칠 때 = 우리가 지은 가락(32음)의 다음 음 하나씩. 랠리 10회부터 베이스, 20회부터 화음·박자가 붙음
+//  키타를 든 두 사람은 한 가락을 이어서 침 · 5초 넘게 안 치면(점수가 나면) 처음부터
+//  ⚠️ 네온 출근길 곡은 점수 땄을 때·스매시 컷신·승리 포즈에만(1/2 사용자). 치는 소리에는 넣지 않음
+const KT_SONG = [75, 78, 82, 80, 78, 75, 73, 75, 78, 75, 71, 75, 78, 83, 82, 78, 73, 78, 82, 78, 80, 82, 83, 82, 80, 77, 73, 77, 80, 78, 77, 73]; // 내림마단조 = 네온 출근길 곡과 같은 조
+const KT_CHORD = [[63, 66, 70], [59, 63, 66], [61, 66, 70], [61, 65, 68]], KT_BASS = [39, 35, 42, 37]; // E♭m · B · G♭ · D♭
+const kt = { i: -1, at: -1e9, level: 0, live: null, file: null }, midi = (n) => 440 * 2 ** ((n - 69) / 12);
 export const keytarRally = (level) => { kt.level = level; };
 // 모형(누를 건반)과 소리가 같은 음을 쓰게: 한 번 칠 때 누가 먼저 부르든 0.09초 안이면 같은 음
 export function keytarStep() {
   const n = performance.now(); if (n - kt.at > 5000) kt.i = -1; if (n - kt.at > 90) { kt.i = (kt.i + 1) % KT_SONG.length; kt.at = n; }
-  const c = kt.i >> 3; return { note: KT_SONG[kt.i], key: KT_SONG[kt.i] - 60, chord: KT_CHORD[c].map((x) => x - 60), c, i: kt.i };
+  const c = kt.i >> 3; return { note: KT_SONG[kt.i], key: KT_SONG[kt.i] - 59, chord: KT_CHORD[c].map((x) => x - 59), c, i: kt.i };
+}
+// 네온 출근길 곡 파일(scripts/paddle/keytar-song.py가 만듦): 0초부터 10박(113.2 BPM, 4박 = 멜로디가 치고 나오는 곳) · 8초부터 승리 포즈용 132 BPM 판
+const KT_SPB = 60 / 113.2, KT_WIN = 8;
+export function loadKeytar() {
+  kt.want = true; if (!ctx || kt.file) return;
+  kt.file = fetch(keytarUrl).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => { kt.file = buf; }).catch((e) => { console.warn('[키타 노래]', e); kt.file = null; });
+}
+export function stopKeytar(fade = 0.03, when = null) { const L = kt.live; if (!L || !ctx) return; const t = when ?? ctx.currentTime; L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, fade); for (const s of L.src) s.stop(t + fade * 6); kt.live = null; }
+// 곡의 beat박부터 len박. 파일이 아직 없으면 false
+function keytarSong(dest, t, beat, gain, len, fade = 0.12) {
+  const buf = kt.file; if (!(buf instanceof AudioBuffer)) { if (kt.want) loadKeytar(); return false; }
+  stopKeytar(0.012, t); const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = buf;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.setTargetAtTime(0, t + len * KT_SPB, fade);
+  s.connect(g).connect(dest); s.start(t, beat * KT_SPB, len * KT_SPB + fade * 5); kt.live = { g, src: [s] }; return true;
 }
 // 아날로그 신스 한 음: 살짝 어긋난 톱니파 셋 + 한 옥타브 아래 네모파, 밝았다가 어두워지는 거름망
 function keytarNote(dest, when, freq, { amp = 0.2, len = 0.3, top = 5200, low = 900, bend = 0, sub = 0.35, wide = 9 } = {}) {
@@ -358,10 +380,19 @@ function keytarNote(dest, when, freq, { amp = 0.2, len = 0.3, top = 5200, low = 
   f.connect(g).connect(dest);
 }
 const keyTap = (o, t, k) => { mode(o, t, 185, 0.34 * k, 0.014, 0.4); tick(o, t, 1700, 1.2, 0.3 * k, 0.003); }; // 건반에 공이 '톡' 닿는 소리
-export function playKeytar(kind, note = 64, gain = 1, pos = null) { // 컷신·점수·승리 포즈
-  if (!ctx) return; const t = ctx.currentTime, out = chain(t, pos, 0.9, true);
+// 컷신·점수·승리 포즈. note·chord = 신스(곡과 같은 조) · song = 곡의 note박부터 len박 · win = 승리 포즈용 132 BPM 판 (2.8초에 '쟈앙')
+export function playKeytar(kind, note = 63, gain = 1, pos = null, len = 4) {
+  if (!ctx) return; const t = ctx.currentTime, out = chain(t, pos, kind === 'song' || kind === 'win' ? 0.35 : 0.9, true);
+  if (kind === 'song') { keytarSong(out, t, note, 0.8 * gain, len); return; }
+  if (kind === 'win') {
+    const buf = kt.file; if (!(buf instanceof AudioBuffer)) { const t0 = performance.now(); loadKeytar(); kt.file?.then(() => { const e = note + (performance.now() - t0) / 1000; if (kt.file instanceof AudioBuffer && e < 5) playKeytar('win', e, gain, pos); }); return; } // 처음 켰을 땐 받자마자 이어서
+    stopKeytar(); const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 16000; // 드롭 전엔 먹먹하다가 2.8초에 확 열림
+    if (note > 2.6) g.gain.value = 0.95 * gain; else { f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3200, t + 2.7 - note); f.frequency.setValueAtTime(16000, t + 2.79 - note);
+    g.gain.setValueAtTime(0.7 * gain, t); g.gain.setValueAtTime(0.7 * gain, t + 2.5 - note); g.gain.linearRampToValueAtTime(0.95 * gain, t + 2.8 - note); }
+    s.connect(f).connect(g).connect(out); s.start(t, KT_WIN + note, 8.2 - note); kt.live = { g, src: [s] }; return;
+  }
   if (kind === 'note') keytarNote(out, t, midi(note), { amp: 0.2 * gain, len: 0.24 });
-  else { [0, note % 12 ? 7 : 4, 12, note % 12 ? 15 : 16, 19].forEach((n, i) => keytarNote(out, t + i * 0.008, midi(note - 12 + n), { amp: 0.13 * gain, len: 0.85, top: 6500, low: 1300, sub: i ? 0 : 0.5, wide: 12 })); mode(out, t, 52, 0.5 * gain, 0.12, 1.2); }
+  else [0, 7, 12, 15, 19].forEach((n, i) => keytarNote(out, t + i * 0.008, midi(note - 12 + n), { amp: 0.09 * gain, len: 0.6, top: 6500, low: 1300, sub: i ? 0 : 0.5, wide: 12 }));
 }
 
 const HIT_SKINS = {
@@ -550,18 +581,19 @@ const HIT_SKINS = {
   gauntlet_click(o, t, { k }) { for (const [d, a] of [[0, 1], [0.11, 0.5]]) { mode(o, t + d, 68, 0.6 * k * a, 0.12, 0.7); burst(o, t + d, { type: 'lowpass', f: 600, f2: 150, q: 0.7, amp: 0.5 * k * a, a: 0.002, d: 0.05, sweep: 0.08 }); } },
   // 신화 네온 키타: 공이 닿는 '톡' + 노래의 다음 음. 스핀 = 음이 미끄러져 올라감, 블록 = 같은 음을 손으로 눌러 막은 듯 먹먹하게
   keytar(o, t, { k, grade, curve }) {
-    const s = keytarStep(), f = midi(s.note), big = grade === 'perfect', mute = grade === 'block', bad = grade === 'bad'; keyTap(o, t, k);
+    const s = keytarStep(), f = midi(s.note), big = grade === 'perfect', mute = grade === 'block', bad = grade === 'bad'; keyTap(o, t, k); stopKeytar(0.06, t); // 공을 치면 점수·컷신의 곡은 잦아듦
     if (mute || bad) { keytarNote(o, t, f / 2, { amp: 0.34 * k, len: 0.13, top: mute ? 1100 : 1700, low: 350, bend: bad ? 1 : 0 }); return; }
     keytarNote(o, t, f, { amp: 0.25 * k, len: big ? 0.5 : 0.3, top: big ? 6800 : 4600, bend: curve >= 0.3 ? -3 : 0 });
     if (big) for (const n of KT_CHORD[s.c]) keytarNote(o, t + 0.006, midi(n - 12), { amp: 0.1 * k, len: 0.55, top: 3600, low: 800, sub: 0 });
     if (kt.level > 0) keytarNote(o, t, midi(KT_BASS[s.c] + (s.i % 2 ? 12 : 0)), { amp: 0.26 * k, len: 0.3, top: 1500, low: 260, sub: 0.6 });
     if (kt.level > 1) { if (!big) for (const n of KT_CHORD[s.c]) keytarNote(o, t + 0.01, midi(n), { amp: 0.055 * k, len: 0.5, top: 2800, low: 900, sub: 0 }); if (s.i % 2) burst(o, t, { f: 1900, q: 0.7, amp: 0.26 * k, a: 0.001, d: 0.05 }); else mode(o, t, 50, 0.34 * k, 0.09, 1.6); }
   },
-  keytar_wake(o, t, { k }) { // 깨어남: 건반을 쭉 훑어 올라감 + 낮은 '붕'
-    [52, 55, 59, 62, 64, 67, 71, 74, 76, 79].forEach((n, i) => keytarNote(o, t + i * 0.045, midi(n), { amp: 0.11 * k, len: 0.22, sub: 0 })); keytarNote(o, t, midi(40), { amp: 0.3 * k, len: 0.7, top: 900, low: 250 });
+  keytar_wake(o, t, { k }) { // 깨어남: 건반을 쭉 훑어 올라감
+    [51, 54, 58, 61, 63, 66, 70, 73, 75, 78].forEach((n, i) => keytarNote(o, t + i * 0.045, midi(n), { amp: 0.1 * k, len: 0.22, sub: 0 }));
   },
-  keytar_click(o, t, { k }) { // 점수: '쟈앙!'
-    [40, 52, 59, 64, 67, 71, 76].forEach((n, i) => keytarNote(o, t + i * 0.007, midi(n), { amp: 0.13 * k, len: 1, top: 6500, low: 1400, sub: i ? 0 : 0.6, wide: 12 })); mode(o, t, 52, 0.5 * k, 0.12, 1.2);
+  keytar_click(o, t, { k }) { // 점수: '쟈앙!' + 곡의 제일 신나는 한 마디
+    if (!keytarSong(o, t, 4, 0.85, 3.5, 0.25)) mode(o, t, 52, 0.5 * k, 0.12, 1.2);
+    [39, 51, 58, 63, 66, 70, 75].forEach((n, i) => keytarNote(o, t + i * 0.007, midi(n), { amp: 0.085 * k, len: 0.8, top: 6500, low: 1400, sub: i ? 0 : 0.6, wide: 12 }));
   },
   // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
   katana(o, t, { k, p, grade }) {
@@ -802,7 +834,7 @@ const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: horn
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
-    if (meowBuf[k]) continue;
+    if (meowBuf[k] || (SOLO && (k === 'horn' || k === 'hi' || k === 'happy'))) continue; // 🏓 탁구 입구엔 배·고양이가 없음
     meowBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))) // 옛 사파리는 콜백 방식만
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }
@@ -1069,7 +1101,7 @@ export function playSmashLaunch(pos, when, look = 'fire') {
 }
 
 // 🎬 전설 컷신 소리 (smashCut.js). e0 = 이미 지난 시간(늦게 시작하면 지난 소리는 건너뜀), D = 컷신 길이
-export function playSmashCut(kind, pos, e0 = 0, D = 3) {
+export function playSmashCut(kind, pos, e0 = 0, D = 3, paired = false) { // paired = 짝 탁구채를 듦(네온 키타는 진짜 곡이 나오므로 여기 음은 뺌)
   if (!ctx) return;
   const base = ctx.currentTime - e0;
   const at2 = (e) => (e < e0 - 0.02 ? null : base + e);
@@ -1153,14 +1185,14 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     [0.16, 0.26, 0.36].forEach((e) => { const t = at2(e); if (t != null) tick(out, t, 3100, 5, 0.28, 0.008); });
     // 113 BPM 느낌 신스웨이브 킥 '쿵·쿵·쿵·쿵'
     [0.52, 0.78, 1.05, 1.32, 1.58].forEach((e, i) => {
-      const t = at2(e); if (t != null) { mode(out, t, i % 2 ? 72 : 55, 0.55, 0.18, 0.4); mode(out, t, i % 2 ? 523 : 392, 0.09, 0.14); }
+      const t = at2(e); if (t != null && !paired) { mode(out, t, i % 2 ? 72 : 55, 0.55, 0.18, 0.4); mode(out, t, i % 2 ? 523 : 392, 0.09, 0.14); }
     });
     // 0.96 · 1.42 칼회피 드리프트 '슝! 슝!'
     [0.96, 1.42].forEach((e) => { const t = at2(e); if (t != null) burst(out, t, { type: 'bandpass', f: 1400, f2: 4400, q: 1.2, amp: 0.48, a: 0.006, d: 0.18, sweep: 0.18 }); });
     // 1.82 네온 부스터 점프
     sweep(1.82, 340, 1380, 0.28, 0.13, 'sawtooth');
     // 2.18 '⚡ 부스터!!' 신스 코드 + 묵직한 킥
-    { const t = at2(2.18); if (t != null) { mode(out, t, 52, 0.8, 0.28, 0.45); mode(out, t, 523.3, 0.2, 0.48); mode(out, t, 659.3, 0.16, 0.48); mode(out, t, 1046.5, 0.14, 0.5); burst(out, t, { type: 'highpass', f: 2800, q: 0.8, amp: 0.42, a: 0.002, d: 0.12 }); } }
+    { const t = at2(2.18); if (t != null) { mode(out, t, 52, 0.8, 0.28, 0.45); if (!paired) { mode(out, t, 523.3, 0.2, 0.48); mode(out, t, 659.3, 0.16, 0.48); mode(out, t, 1046.5, 0.14, 0.5); } burst(out, t, { type: 'highpass', f: 2800, q: 0.8, amp: 0.42, a: 0.002, d: 0.12 }); } }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
   if (kind === 'meteor') { // 시간표 = smashCutMeteor.js WT_M (zoom 0.15 · snap 0.22 · stage 0.48 · beam 0.62 · shatter 1.38 · throwAt 1.88 · hit 2.18)

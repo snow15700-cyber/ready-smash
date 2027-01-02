@@ -4,10 +4,10 @@
 // - 그림은 일꾼(entryWorker.js → entryShow.js)이 따로 그림 → 본 화면이 광장을 짓느라 멈춰도 안 끊김. 못 쓰는 브라우저는 여기서 직접
 // - 휴대폰: 세워 들면 세로로 찍은 그림(xp-·np-), 눕히면 PC 그림. ?hud=old는 예전 파란 화면
 // - 시험: ?intro=0(건너뛰기) | 1(처음 접속) | short(새로고침) · ?entry=1|2(그림 고르기) · ?start=home|plaza · ?sky=evening 등 · ?introworker=0
-import { pmark } from '../perfProbe.js';
+import { entryLog, estep, pmark } from '../perfProbe.js';
 import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
-import { kstMinutes, phaseAt } from '../plazaSky.js';
+import { kstMinutes, phaseAt } from '../skyTime.js';
 import { SEASON_WINTER, SEASON_XMAS } from '../xmas/flag.js';
 import { ISLE } from '../games/island/flag.js';
 import SPOT from '../../scripts/entry-spots.json';
@@ -131,6 +131,7 @@ function tick(now) {
   if (ok && S.showReady && !S.canClick) arrive();
 }
 function arrive() {
+  estep(`입장 준비 끝 (${S.at === 'home' ? '집' : S.plazaReady && S.prepDone && S.warmFrames >= WARM_FRAMES ? '광장, 다 됨' : `광장, ⚠️ ${MAX_WAIT}초 상한에 걸려 덜 된 채로 · 준비 ${Math.round(S.prep * 100)}%`})`);
   pmark(`🚪 입장 준비 끝 — 주소를 연 뒤 ${(performance.now() / 1000).toFixed(1)}초 (${S.at === 'home' ? '집' : '광장'})`); // ?fps=1 렉 판 기록
   if (S.mode === 'short' || (S.authResult !== 'ok' && !SOLO)) { enter(false); return; }
   S.canClick = true; text(READY, true); $('entry-splash').classList.add('can-enter');
@@ -204,9 +205,9 @@ export const entrySplash = {
     });
     addEventListener('keydown', (e) => { if (S.canClick && !S.entered && (e.key === 'Enter' || e.key === ' ') && e.target.id !== 'entry-other') { e.preventDefault(); enter(true); } });
   },
-  start() { S.started = true; }, // 광장 첫 3D 프레임이 끝남
+  start() { if (!S.started) estep('첫 화면 지나감 (여기서부터 상한을 셈)'); S.started = true; }, // 광장 첫 3D 프레임이 끝남
   setAuthDone(r) {
-    S.authDone = true; S.authResult = r;
+    S.authDone = true; S.authResult = r; estep(`로그인 확인 (${r})`);
     if (S.mode === 'skip' && !S.entered) { S.entered = true; const cb = S.onEnter; S.onEnter = null; cb?.(r, S.at); }
   },
   // 어디서 시작할지 정함 (로그인 뒤). 짐작과 다르면 그림을 새로 시작
@@ -217,9 +218,9 @@ export const entrySplash = {
     if (S.old) { oldText(); return; }
     const o = sceneOf(); S.worker?.postMessage({ start: o }); if (S.show) { S.show.reset(); S.show.start(o); }
   },
-  setPlazaReady() { S.plazaReady = true; },
+  setPlazaReady() { S.plazaReady = true; estep('소품 모델까지 도착'); },
   setPrep(k) { S.prep = Math.max(S.prep, k); if (k >= 1) S.prepDone = true; }, // 광장 통째 준비(plazaWarm.js)
-  setHome(k) { S.homeK = Math.max(S.homeK, k); }, // 집 준비 (1 = 다 됨)
+  setHome(k) { if (k > S.homeK) estep(`집 준비 ${Math.round(k * 100)}%`); S.homeK = Math.max(S.homeK, k); }, // 집 준비 (1 = 다 됨)
   markWarmFrame() { if (S.active && !S.fading && S.authDone && S.at === 'plaza') S.warmFrames++; },
   // 뒤 3D를 쉬게 할 때: 접속 그림이 먼저 나올 때까지 · 어디서 시작할지 모를 때 · 광장(집) 준비 중 · 누르기를 기다리는 중
   pause3D() {
@@ -235,4 +236,5 @@ export const entrySplash = {
 export const entryDebug = {
   get state() { const { mode: m, at, v, n, old, active, authDone, authResult, plazaReady, prep, prepDone, homeK, warmFrames, canClick, waited, showReady } = S; return { mode: m, at, v, n, old, active, authDone, authResult, plazaReady, prep: +prep.toFixed(2), prepDone, homeK, warmFrames, canClick, waited: +waited.toFixed(1), showReady, worker: !!S.worker }; },
   dismiss: () => enter(false),
+  get log() { return entryLog; },
 };

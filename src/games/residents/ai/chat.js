@@ -19,7 +19,7 @@ const el = (html) => Object.assign(document.createElement('template'), { innerHT
 // 어디서 이야기하나: pos 내 자리 · ok 걸을 수 있는 때인가 · height·solid = 카메라 자리 · rain · on(켜짐) = 화면 단추 숨기기. 마을 것은 villageResidents.js가 만듦
 export const PLAZA_AT = { pos: () => plazaApi.pos(), ok: () => plazaApi.canWalk(), height: PLAZA.heightAt, solid: PLAZA.nav.solid, rain: () => plazaApi.raining?.(), on: (v) => { document.body.classList.toggle('trip-on', v); plazaApi.sendInfo?.(); } };
 export const villageAt = (o) => ({ pos: o.pos, ok: o.ok, height: walkY, solid: o.solid, rain: () => false, on: o.on });
-const isAt = (at) => !!S && (S.at === at || S.at.in === at); // in = 그곳에 딸린 자리 (김제빵은 광장 안, kimChat.js)
+const isAt = (at) => S?.at === at;
 export const chatting = (at = null) => !!S && (!at || isAt(at));
 
 // 말 걸기 (plazaResidents.js). AI로 못 하면 정해진 말
