@@ -8,15 +8,16 @@ import { audioNow, playCountdown } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
-import { IS_MOBILE } from './state.js';
+import { IS_MOBILE, QUIET_M } from './state.js';
 import { noIcon } from './nearPin.js';
-import { QUIET_PC as QUIET } from '../quietTag.js';
+import { QUIET } from '../quietTag.js';
 import { qIcon } from './quietIcons.js';
 import { myEquip } from '../account.js';
 import { prepHeavy, prepStart, stop as prepStop } from '../matchPrep.js';
 
 // 🐋 대어잡이 배 (games/bigfish/plazaCrew.js 콘센트): rmPlace(r, ids) 배 위로 순간이동
 const crewAd = () => addon('bigfishCrew');
+const HIDE = IS_MOBILE && !QUIET_M; // 휴대폰 옛 모양(?hud=old)에는 빠른 매치가 없음
 const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작되면 내려옴
 const NT = PLAZA.tables.length;
 // st: 'idle' | 'hit'(성공 ~ GO) | 'go'(어두워지는 중) · found: 성공 정보 · rsv: 예약된 자리 탁구 {t, s, at} · 🐋 배 {b: 1, s: 배 자리 0~2, at} · placed: 순간이동한 때 {t, at}
@@ -130,7 +131,7 @@ function waves(n) {
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
 function render() {
   el.classList.toggle('hit', rm.st === 'hit');
-  if (IS_MOBILE || rm.st !== 'hit') { el.innerHTML = ''; return; } // 휴대폰: 아무것도 안 보임
+  if (HIDE || rm.st !== 'hit') { el.innerHTML = ''; return; }
   const f = rm.found || {}, n = hitNum();
   el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n === '🏓' && QUIET() ? qIcon('bat', 40) : n}</span></div><div>`
     + `<div class="rm-t1">${noIcon(`${f.boat ? '🐋' : '🏓'} 매칭 성공!`)}</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
@@ -337,7 +338,7 @@ el.addEventListener('pointerdown', (e) => e.stopPropagation()); // 광장 바닥
 const plazaOn = (lobby) => lobby && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden') && !document.body.classList.contains('intro');
 function vis() {
   const lobby = document.getElementById('lobby');
-  el.classList.toggle('hidden', IS_MOBILE || !(document.body.classList.contains('cover-on') || plazaOn(lobby))); // 휴대폰은 늘 숨김
+  el.classList.toggle('hidden', HIDE || !(document.body.classList.contains('cover-on') || plazaOn(lobby)));
 }
 setInterval(vis, 300);
 vis();

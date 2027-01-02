@@ -17,7 +17,7 @@ import { BOAT_ROUTE, berthOf, boatDip, boatDocked, boatGo, boatOf, boatPrep, boa
 import { makeCode } from '../../net.js';
 import { srvNow, account, myEquip, refreshMe } from '../../account.js';
 import { hud } from '../../ui/hud.js';
-import { IS_MOBILE, esc, myNick, world } from '../../ui/state.js';
+import { esc, myNick, world } from '../../ui/state.js';
 import { playFloor, playUI, playWhoosh } from '../../audio.js';
 import { BIG_FISH } from './fish.js';
 import { logNews } from '../../ui/plazaLog.js';
@@ -491,11 +491,11 @@ function drawPanel(list) {
   };
   const tip = solo ? '혼자 가면 두 사람이 같이 타요 · 연습이라 코인은 70%쯤<br>막 클리어 업적·명예의 전당은 2명부터'
     : amCap
-    ? (n < 2 ? '2명 이상 모이면 출항! ' + (IS_MOBILE && quiet() ? '친구를 불러 보세요' : '친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요') : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
+    ? (n < 2 ? '2명 이상 모이면 출항! ' + '친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요' : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
     : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
   const acts = solo
     ? '<button type="button" class="bf-btn go" data-k="solo">혼자 출항하기 (연습)</button>'
-      + (IS_MOBILE ? '' : '<button type="button" class="bf-btn off" data-k="call">선원 모으기</button>') // 휴대폰엔 빠른 매치가 없음
+      + '<button type="button" class="bf-btn off" data-k="call">선원 모으기</button>'
       + '<button type="button" class="bf-btn off" data-k="off">내리기</button>'
     : amCap
     ? `<button type="button" class="bf-btn go${n >= 2 ? ' glow' : ''}" data-k="go" ${n < 2 ? 'disabled' : ''}>${n >= 2 ? '⛵ 지금 출항!' : '⛵ 출항 (1명 더)'}</button>`
