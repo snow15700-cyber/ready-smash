@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>경기장 문 시안</title>
+<!-- 🚪 경기 시작 불꽃 고리 대신 쓸 문 (docs/dev/cutscene.md 4-6장, 문 = src/ui/arenaDoor.js, 이 페이지 = src/dev/doorMock.js). 배경은 게임 화면 사진 -->
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: #efe0c2; font: 15px/1.5 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; user-select: none; -webkit-user-select: none; }
+  .world { position: fixed; inset: 0; background: center / cover no-repeat; will-change: transform; } .world.off { visibility: hidden; }
+  #lab { position: fixed; z-index: 99; left: 16px; bottom: 16px; width: min(430px, calc(100vw - 32px)); padding: 14px 16px; background: #1e182df5; border-radius: 5px; transition: opacity .12s; } #lab.busy { opacity: 0; pointer-events: none; }
+  #lab.hide .row, #lab.hide .go { display: none; }
+  .go { display: flex; gap: 8px; margin-bottom: 10px; } button { all: unset; cursor: pointer; } button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 2px; }
+  .go button { flex: 1; text-align: center; padding: 9px 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px #efe0c24d; } .go button.main { background: #efe0c2; color: #3a2c3f; font-weight: 700; }
+  .row { display: flex; gap: 14px; padding: 5px 0; } .row > span { width: 74px; color: #c9bda9; } .row button { color: #c9bda9; padding-bottom: 1px; } .row button.on { color: #efe0c2; box-shadow: inset 0 -2px #ffd48a; }
+  .foot { display: flex; justify-content: space-between; gap: 10px; color: #c9bda9; font-size: 13px; font-variant-numeric: tabular-nums; } .foot b { color: #ffd48a; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="world" id="plaza" style="background-image:url(/mock/door-plaza.webp)"></div>
+<div class="world off" id="arena" style="background-image:url(/mock/door-arena.webp)"></div>
+<div id="lab">
+  <div class="go"><button type="button" class="main" data-go="match">경기 시작</button><button type="button" data-go="back">경기 끝</button><button type="button" data-go="watch">관전 들어가기</button></div>
+  <div class="row" data-k="style"><span>닫힐 때</span></div><div class="row" data-k="speed"><span>빠르기</span></div><div class="row" data-k="late"><span>준비 늦음</span></div><div class="row" data-k="sound"><span>소리</span></div>
+  <div class="foot"><span id="msg">스페이스바로도 시작해요</span><button type="button" id="fold">접기</button></div>
+</div>
+<script type="module" src="/src/dev/doorMock.js"></script>
+</body>
+</html>
