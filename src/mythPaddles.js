@@ -2,11 +2,12 @@
 // 보기만 다름: 공이 맞는 자리 = 모델 원점(기본 탁구채 판 가운데). 손 자리만 아래로 내림(userData.gripY → hands.js syncPaddle)
 //   userData: gripY · pair(짝 시리즈) · tick(t) · hit(grade) · setRally(n) 랠리 수(10·20에서 깨어남) · setBlade(lo, hi) 칼날 중 보이는 구간 0~1(안 부르면 저절로 다 보임)
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, rng } from './util.js';
 import { fxTex } from './fx.js';
 import { lite } from './plazaLook.js';
 
-const Y0 = -0.19, LEN = 0.6, W = 0.044, TH = 0.006, GRIP = -0.255; // 칼날 뿌리 · 길이 · 너비 · 두께(반) · 손 자리
+const Y0 = -0.19, LEN = 0.74, W = 0.044, TH = 0.006, GRIP = -0.255; // 칼날 뿌리 · 길이 · 너비 · 두께(반) · 손 자리
 const AT = [0, 0.15, -0.4]; // 어깨에서 본 모델 원점 (scene.js custom)
 const keep = (o) => { o.userData.fxKeep = true; return o; };
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -37,13 +38,10 @@ function bladeGeo() {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-const STYLES = {
-  black: { body: ['#0d0a12', '#2a2230'], ridge: '#55485e', hamon: '#ff3a46', edge: '#ffd9d2', vein: '#ff2136', spec: '#ffb0b0', wrap: '#7a0f1d', skin: '#1a1216', tsuba: '#2b2530' }, // 흑도: 검은 칼날 + 붉은 날 무늬
-  silver: { body: ['#8d97a6', '#cfd6df'], ridge: '#f4f7fb', hamon: '#ffffff', edge: '#ffffff', vein: '#ff3348', spec: '#ffffff', wrap: '#1d1a22', skin: '#e9e0d0', tsuba: '#3a2a22' }, // 은빛: 물결 날 무늬
-};
+const S = { body: ['#0d0a12', '#2a2230'], ridge: '#55485e', hamon: '#ff3a46', edge: '#ffd9d2', vein: '#ff2136', spec: '#ffb0b0', wrap: '#7a0f1d', skin: '#1a1216', tsuba: '#2b2530' }; // 적뢰도(赤雷刀): 검은 칼날 + 붉은 날 무늬 (1/2 사용자 확정)
 const wave = (v) => 0.25 + 0.045 * Math.sin(v * 41) + 0.03 * Math.sin(v * 97 + 1) + 0.02 * Math.sin(v * 173);
-function bladeTex(S) {
-  return canvasTex(128, 1024, (c, w, h) => {
+function bladeTex() {
+  return canvasTex(64, 512, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, S.body[1]); g.addColorStop(0.62, S.body[0]); g.addColorStop(0.65, S.ridge); g.addColorStop(0.69, S.body[0]); g.addColorStop(1, S.body[1]);
     c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -55,9 +53,10 @@ function bladeTex(S) {
     c.globalAlpha = 1;
   });
 }
-function veinTex(S) { // 깨어날 때 칼날에 떠오르는 번개 금
-  return canvasTex(128, 1024, (c, w, h) => {
+function veinTex() { // 깨어날 때 칼날에 떠오르는 번개 금
+  return canvasTex(64, 512, (c, w, h) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    c.scale(0.5, 0.5); w *= 2; h *= 2;
     const r = rng(7);
     const line = (x, y, n, lw) => {
       const pts = [[x, y]];
@@ -68,16 +67,16 @@ function veinTex(S) { // 깨어날 때 칼날에 떠오르는 번개 금
   });
 }
 
-export function makeKatana(style = 'black') {
-  const S = STYLES[style] || STYLES.black, g = new THREE.Group(), sword = new THREE.Group();
-  sword.rotation.y = -0.38; // 날이 앞을 보되 칼 면도 보이게
+export function makeKatana() {
+  const g = new THREE.Group(), sword = new THREE.Group();
+  sword.rotation.y = -0.38; // 평소엔 칼 면이 보이게 (벨 때는 slash.js가 setEdge로 칼날을 앞으로)
   g.add(sword);
   const phong = (color, shininess, specular, o = {}) => new THREE.MeshPhongMaterial({ color, shininess, specular, ...o });
   const add = (geo, m, x, y, z, p = sword) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
 
   // ── 칼날 (uCut: 이 구간만 보임, 잘린 끝은 하얗게 탐)
-  const uCut = { value: new THREE.Vector2(-9, 9) }, vein = veinTex(S);
-  const bm = phong('#ffffff', 130, S.spec, { map: bladeTex(S), emissive: '#ffffff', emissiveMap: vein, emissiveIntensity: 0, side: THREE.DoubleSide });
+  const uCut = { value: new THREE.Vector2(-9, 9) }, vein = veinTex();
+  const bm = phong('#ffffff', 130, S.spec, { map: bladeTex(), emissive: '#ffffff', emissiveMap: vein, emissiveIntensity: 0, side: THREE.DoubleSide });
   bm.onBeforeCompile = (sh) => {
     sh.uniforms.uCut = uCut;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCutY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutY = position.y;');
@@ -89,28 +88,30 @@ export function makeKatana(style = 'black') {
   add(bladeGeo(), bm, 0, 0, 0);
 
   // ── 코등이(네 잎 + 번개 구멍) · 금 고리 · 자루(끈 감기) · 자루 끝 · 붉은 술
-  const gold = phong('#d9a441', 90, '#fff0c0'), iron = phong(S.tsuba, 50, '#a89aa8'), rx = bow(Y0);
+  // 그리는 횟수를 줄이려고 금속·술은 색을 꼭짓점에 칠해 한 덩어리로 합침 (칼 전체 = 칼날·자루·금속·술 4번)
+  const rx = bow(Y0), vcol = phong('#ffffff', 60, '#d8c0a8', { vertexColors: true });
+  const part = (geo, color, m) => { const q = geo.index ? geo.toNonIndexed() : geo; q.deleteAttribute('uv'); q.clearGroups(); q.applyMatrix4(m); const c = new THREE.Color(color), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+  const M = (x, y, z, o = {}) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, 0, 0)), new THREE.Vector3(...(o.s || [1, 1, 1])));
+  const GOLD = '#d9a441', RED = '#c3182c';
   const sh = new THREE.Shape();
-  for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2, r = 0.04 * (1 + 0.09 * Math.cos(a * 4)); sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 1.08, Math.sin(a) * r * 0.9); }
+  for (let i = 0; i <= 32; i++) { const a = (i / 32) * Math.PI * 2, r = 0.04 * (1 + 0.09 * Math.cos(a * 4)); sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 1.08, Math.sin(a) * r * 0.9); }
   for (const s of [-1, 1]) { const h = new THREE.Path(); [[0.018, 0.014], [0.03, 0.004], [0.025, 0.002], [0.033, -0.012], [0.02, -0.001], [0.025, 0.002]].forEach(([x, y], i) => h[i ? 'lineTo' : 'moveTo'](x * s, y * s)); sh.holes.push(h); }
-  const tg = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 4 });
-  add(tg, [iron, gold], rx, Y0 - 0.005, 0).rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(W * 0.94, 0.022, TH * 2.9), gold, rx - 0.002, Y0 + 0.01, 0);
-  const wrap = canvasTex(128, 256, (c, w, h) => {
+  const tsuba = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 4 });
+  const wrap = canvasTex(64, 128, (c, w, h) => {
+    c.scale(0.5, 0.5); w *= 2; h *= 2;
     c.fillStyle = S.skin; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(255,255,255,.16)'; for (let y = 4; y < h; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < w; x += 8) c.fillRect(x, y, 3, 3);
     for (const [lw, col] of [[22, '#00000066'], [17, S.wrap]]) { c.strokeStyle = col; c.lineWidth = lw; for (let y = -128; y < h + 128; y += 42.67) for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s > 0 ? 0 : w, y); c.lineTo(s > 0 ? w : 0, y + 85.33); c.stroke(); } }
   });
   wrap.wrapS = wrap.wrapT = THREE.RepeatWrapping; wrap.repeat.set(2, 1.5);
   const hilt = new THREE.Group(); hilt.position.set(rx, Y0 - 0.012, 0); hilt.rotation.z = 0.035; sword.add(hilt);
-  const tk = add(new THREE.CylinderGeometry(0.0155, 0.0165, 0.17, 20), phong('#ffffff', 25, '#555555', { map: wrap }), 0, -0.085, 0, hilt); tk.scale.z = 0.78;
-  add(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 20), gold, 0, -0.006, 0, hilt).scale.z = 0.82;
-  const cap = add(new THREE.SphereGeometry(0.0178, 18, 10), gold, 0, -0.17, 0, hilt); cap.scale.set(1, 0.6, 0.85);
-  const cord = new THREE.Group(); cord.position.set(0, -0.176, 0); hilt.add(cord);
-  const red = phong('#c3182c', 30, '#ff9a9a');
-  add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 6), red, 0, -0.022, 0, cord);
-  add(new THREE.SphereGeometry(0.007, 10, 8), gold, 0, -0.048, 0, cord);
-  add(new THREE.CylinderGeometry(0.004, 0.0095, 0.045, 10), red, 0, -0.074, 0, cord);
+  const tk = add(new THREE.CylinderGeometry(0.0155, 0.0165, 0.17, 14), phong('#ffffff', 25, '#555555', { map: wrap }), 0, -0.085, 0, hilt); tk.scale.z = 0.78;
+  add(mergeGeometries([
+    part(tsuba, S.tsuba, M(0, 0.007, 0, { rx: Math.PI / 2 })), part(new THREE.TorusGeometry(0.0405, 0.0022, 6, 32), GOLD, M(0, 0.004, 0, { rx: Math.PI / 2, s: [1.08, 0.9, 1] })),
+    part(new THREE.BoxGeometry(W * 0.94, 0.022, TH * 2.9), GOLD, M(-0.002, 0.022, 0)), part(new THREE.CylinderGeometry(0.0172, 0.0172, 0.012, 14), GOLD, M(0, -0.006, 0, { s: [1, 1, 0.82] })),
+    part(new THREE.SphereGeometry(0.0178, 14, 8), GOLD, M(0, -0.17, 0, { s: [1, 0.6, 0.85] })),
+  ]), vcol, 0, 0, 0, hilt);
+  const cord = add(mergeGeometries([part(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 5), RED, M(0, -0.022, 0)), part(new THREE.SphereGeometry(0.007, 8, 6), GOLD, M(0, -0.048, 0)), part(new THREE.CylinderGeometry(0.004, 0.0095, 0.045, 8), RED, M(0, -0.074, 0))]), vcol, 0, -0.176, 0, hilt);
 
   // ── 깨어남 효과: 칼 둘레 빛 · 번개 줄기(한 번에 그림) · 휘두른 자리 잔상
   const halo = keep(new THREE.Mesh(new THREE.PlaneGeometry(0.2, LEN * 1.35), new THREE.MeshBasicMaterial({ map: fxTex('glow'), color: '#ff2038', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
@@ -121,12 +122,12 @@ export function makeKatana(style = 'black') {
   const arcTex = canvasTex(64, 8, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(255,20,50,0)'); q.addColorStop(0.36, 'rgba(255,40,64,.75)'); q.addColorStop(0.47, '#fff'); q.addColorStop(0.53, '#fff'); q.addColorStop(0.64, 'rgba(255,40,64,.75)'); q.addColorStop(1, 'rgba(255,20,50,0)'); c.fillStyle = q; c.fillRect(0, 0, w, h); });
   const arcs = keep(new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ map: arcTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
   arcs.frustumCulled = false; arcs.visible = false; g.add(arcs);
-  const TR = 16, tp = new Float32Array(TR * 6), tc = new Float32Array(TR * 6), ti = [];
-  for (let i = 0; i < TR - 1; i++) { const q = i * 2; ti.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  const TR = 14, va = new THREE.Vector3(), vb = new THREE.Vector3(), PT = TR * 2 - 1, tp = new Float32Array(PT * 6), tc = new Float32Array(PT * 6), ti = [];
+  for (let i = 0; i < PT - 1; i++) { const q = i * 2; ti.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
   const trg = new THREE.BufferGeometry(); trg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); trg.setIndex(ti);
   const trail = keep(new THREE.Mesh(trg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
   trail.frustumCulled = false; trail.visible = false; trail.matrixWorldAutoUpdate = false; g.add(trail); // 점을 세상 기준으로 적으므로 칼을 안 따라감
-  const hist = [], colA = new THREE.Color();
+  const LIFE = 0.18, hist = [], colA = new THREE.Color();
 
   let level = 0, want = 0, hitT = -9, hitK = 0, hitNow = null, wakeT = -9, wakeNow = false, last = 0, arcAt = -9, cutAt = -9;
   const jolt = (n, now) => { // 번개 줄기 다시 긋기
@@ -144,10 +145,14 @@ export function makeKatana(style = 'black') {
   U.hit = (grade) => { hitNow = grade || 'good'; };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; return wakeNow; };
   U.setBlade = (lo, hi) => { uCut.value.set(lo <= 0 ? -9 : Y0 + lo * LEN, hi >= 1 ? 9 : Y0 + hi * LEN); cutAt = performance.now(); };
+  U.slash = true; // 공을 칠 때 베는 동작 (motion/slash.js)
+  let edgeAt = -999;
+  U.setEdge = (a) => { sword.rotation.y = a; edgeAt = performance.now(); };
   U.bladeY = (u) => AT[1] + Y0 + u * LEN; // 어깨 기준 높이 (반대 손이 칼날을 훑을 때)
   U.tick = (t) => {
     const dt = Math.max(0, Math.min(0.1, t - last)); last = t;
     if (performance.now() - cutAt > 250) uCut.value.set(-9, 9); // 연출이 중간에 끊겨도 칼날이 돌아오게
+    if (performance.now() - edgeAt > 60) sword.rotation.y += (-0.38 - sword.rotation.y) * (1 - Math.exp(-dt * 14)); // 컷신·승리 포즈에선 다시 면이 보이게
     if (hitNow) { hitT = t; hitK = { perfect: 1, hard: 1, good: 0.55 }[hitNow] ?? 0.3; hitNow = null; }
     if (wakeNow) { wakeT = t; wakeNow = false; }
     level += (want - level) * (1 - Math.exp(-dt * 7));
@@ -162,20 +167,21 @@ export function makeKatana(style = 'black') {
     if (arcs.visible && (t - arcAt > 0.055 || t < arcAt)) jolt(n, t);
     cord.rotation.z = Math.sin(t * 2.1) * 0.12 + hk * 0.9; cord.rotation.x = Math.sin(t * 1.7 + 1) * 0.1;
     // 잔상: 빠르게 휘두를 때만
-    const a = new THREE.Vector3(0, Y0 + LEN * 0.35, 0), b = new THREE.Vector3(bow(Y0 + LEN), Y0 + LEN * 0.99, 0); g.localToWorld(a); g.localToWorld(b);
+    const a = g.localToWorld(va.set(0, Y0 + LEN * 0.4, 0)), b = g.localToWorld(vb.set(0, Y0 + LEN * 0.99, 0));
     const p = hist[0];
-    if (p && (p.b.distanceTo(b) > 1.1 || t < p.t)) hist.length = 0;
-    if (!p || t > p.t) hist.unshift({ t, a, b, v: p && dt > 0 ? b.distanceTo(p.b) / dt : 0 });
-    while (hist.length > TR || (hist.length && t - hist[hist.length - 1].t > 0.16)) hist.pop();
+    if (p && (p.b.distanceTo(b) > 1.3 || t < p.t)) hist.length = 0;
+    if (!hist[0] || t > hist[0].t) { const o = hist.length >= TR ? hist.pop() : { a: new THREE.Vector3(), b: new THREE.Vector3() }, l = hist[0]; o.v = l && dt > 0 ? b.distanceTo(l.b) / dt : 0; o.t = t; o.a.copy(a); o.b.copy(b); o.w = U.power ?? 1; hist.unshift(o); }
+    while (hist.length && t - hist[hist.length - 1].t > LIFE) hist.pop();
     let show = 0;
-    colA.set(level > 0.5 ? '#ff2a40' : S === STYLES.black ? '#a8303c' : '#aeb8cc');
-    for (let i = 0; i < TR; i++) {
-      const h = hist[Math.min(i, hist.length - 1)]; if (!h) break;
-      const e = i < hist.length ? cl((h.v - 2.2) / 5) * (1 - (t - h.t) / 0.16) * (0.5 + 0.25 * level) : 0; show = Math.max(show, e);
-      h.a.toArray(tp, i * 6); h.b.toArray(tp, i * 6 + 3);
-      tc[i * 6] = tc[i * 6 + 1] = tc[i * 6 + 2] = 0; tc[i * 6 + 3] = colA.r * e; tc[i * 6 + 4] = colA.g * e; tc[i * 6 + 5] = colA.b * e;
+    colA.set(level > 0.5 ? '#ff2a40' : '#c23a46');
+    const H = (i) => hist[Math.max(0, Math.min(hist.length - 1, i))], mid = (a, b, c, d) => (9 * (b + c) - a - d) / 16; // 사이 점을 부드럽게 채워 각지지 않게
+    if (hist.length) for (let i = 0; i < PT; i++) {
+      const j = i >> 1, h = H(j), n = H(j + 1), odd = i & 1, on = j < hist.length - (odd ? 1 : 0), tt = odd ? (h.t + n.t) / 2 : h.t;
+      for (let k = 0; k < 3; k++) { const ax = 'xyz'[k]; tp[i * 6 + k] = odd ? mid(H(j - 1).a[ax], h.a[ax], n.a[ax], H(j + 2).a[ax]) : h.a[ax]; tp[i * 6 + 3 + k] = odd ? mid(H(j - 1).b[ax], h.b[ax], n.b[ax], H(j + 2).b[ax]) : h.b[ax]; }
+      const e = on ? cl((h.v - 2.2) / 5) * Math.max(0, 1 - (t - tt) / LIFE) * Math.min(1, (0.5 + 0.2 * level) * h.w) : 0, hot = e * e * 0.3; show = Math.max(show, e);
+      tc[i * 6] = colA.r * e * 0.1; tc[i * 6 + 1] = tc[i * 6 + 2] = 0; tc[i * 6 + 3] = colA.r * e * 1.15 + hot; tc[i * 6 + 4] = colA.g * e * 1.15 + hot; tc[i * 6 + 5] = colA.b * e * 1.15 + hot; // 칼끝 쪽은 하얗게 달아오름
     }
-    trail.visible = full && !calm && show > 0.02;
+    trail.visible = full && show > 0.02; // 칼자국은 삼각형 52개뿐이라 화질을 낮춰도 둠 (베기 종류가 이걸로 갈려 보임)
     if (trail.visible) { trg.attributes.position.needsUpdate = trg.attributes.color.needsUpdate = true; }
   };
   return g;
