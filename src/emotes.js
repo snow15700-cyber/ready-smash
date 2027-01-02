@@ -958,8 +958,8 @@ const santaDef = (sleigh) => ({ len: 3.2, hands: ['open', 'open'], oneHand: true
   build: (c) => santaBuild(c, sleigh), pose: santaPose });
 // 28 🎅 산타 선물 뿌리기 (전설, 12/14 사용자 B안 확정): 보따리 → 선물 10개 통통 + 별·눈가루 + 금빛 훑는 MERRY X-MAS! + 산타 모자 + 루돌프 썰매
 EMOTES.xmas_santa = santaDef(true); // santaDef(false) = A안(모자·썰매 없음, 고르지 않음)
-// 이름·번호·이모지·등급은 아이템 목록(items.js EMOTE_LIST) 한 곳에서
-for (const e of EMOTE_LIST) Object.assign(EMOTES[e.key], { no: e.no, name: e.name, emo: e.emo, grade: e.grade });
+// 이름·번호·이모지·등급은 아이템 목록(items.js EMOTE_LIST) 한 곳에서. 신화 8종(myth_*)은 여기 없고 src/mythicEmotes/에 있음 → 건너뜀
+for (const e of EMOTE_LIST) if (EMOTES[e.key]) Object.assign(EMOTES[e.key], { no: e.no, name: e.name, emo: e.emo, grade: e.grade });
 export const EMOTE_IDS = EMOTE_LIST.map((e) => e.key).filter((k) => EMOTES[k]); // 시안 순서 = 목록 순서
 
 // ── 시간표 (대원칙 3장: 준비 → 맞는 순간 잠깐 멈춤 → 돌아오기)
