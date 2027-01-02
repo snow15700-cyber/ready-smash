@@ -1,4 +1,5 @@
 import { ic } from '../icons.js';
+import { SOLO } from '../solo/flag.js';
 import { account, checkAch, myTitle, setTitle } from '../account.js';
 import { ACH, ACHS, ACH_CATS, ACH_GROUPS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
@@ -46,7 +47,7 @@ function showAchPop() {
     const all = [n, ...achPop.queue.splice(0)];
     const coins = all.reduce((t, x) => t + x.coins, 0);
     el.innerHTML = `<div class="ap-head">${ic('medal')} 업적 ${all.length}개 달성!</div><div class="ap-many">${all.map((x) => pillHtml(x.id, titleText(x.id, myNemesis()))).join('')}</div>`
-      + `<div class="ap-coin"><i class="coin-dot"></i> +${coins} 코인 · 칭호는 꾸미기 → 칭호에서 달 수 있어요</div>`;
+      + `<div class="ap-coin"><i class="coin-dot"></i> +${coins} 코인 · 칭호는 ${SOLO ? '옷장' : '꾸미기'} → 칭호에서 달 수 있어요</div>`;
     el.className = 'show';
     playUI(all.some((x) => ACH[x.id].grade === 3) ? 'legend' : 'rare');
     setTimeout(() => playUI('coin'), 500);
@@ -55,7 +56,7 @@ function showAchPop() {
   }
   const a = ACH[n.id];
   el.innerHTML = `<div class="ap-head">${ic('medal')} 업적 달성!</div><div class="ap-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
-    + `${pillHtml(a.id, titleText(a.id, myNemesis()))}<div class="ap-coin"><i class="coin-dot"></i> +${n.coins} 코인 · 칭호는 꾸미기 → 칭호에서 달 수 있어요</div>`;
+    + `${pillHtml(a.id, titleText(a.id, myNemesis()))}<div class="ap-coin"><i class="coin-dot"></i> +${n.coins} 코인 · 칭호는 ${SOLO ? '옷장' : '꾸미기'} → 칭호에서 달 수 있어요</div>`;
   el.className = 'show';
   playUI(a.grade === 3 ? 'legend' : 'rare');
   setTimeout(() => playUI('coin'), 500);
@@ -111,6 +112,8 @@ function progOf(id) {
   const p = account.player || {}, W = (p.wins_1v1 || 0) + (p.wins_2v2 || 0), L = (p.losses_1v1 || 0) + (p.losses_2v2 || 0);
   return { win30: [W, 30, '승'], win100: [W, 100, '승'], games50: [W + L, 50, '경기'], streak5: [p.win_streak || 0, 5, '연승'], streak10: [p.win_streak || 0, 10, '연승'], rally15: [p.best_rally || 0, 15, '회'], rally30: [p.best_rally || 0, 30, '회'] }[id] || null;
 }
+const GROUPS = ACH_GROUPS.filter(([g]) => !SOLO || (g !== 'fish' && g !== 'commute')); // 🏓 탁구만 여는 입구: 낚시·09시는 숨김 (사용자 확정 1/2)
+const SEEN = SOLO ? ACHS.filter((a) => GROUPS.some((g) => g[2].includes(a.cat))) : ACHS;
 let titleBusy = false;
 let titleGroup = 'pong'; // 🏅 칭호 큰 탭 (ACH_GROUPS)
 export function renderTitles() {
@@ -120,12 +123,12 @@ export function renderTitles() {
   const box = $('pane-title');
   if (!got) { box.innerHTML = '<p class="msg">불러오는 중…</p>'; return; }
   const cur = myTitle();
-  const n = ACHS.filter((a) => got.has(a.id)).length;
+  const n = SEEN.filter((a) => got.has(a.id)).length;
   let html = `<div class="t-now"><span>지금 단 칭호</span>${cur ? tpill(cur, myNemesis()) : '<em>없음</em>'}`
     + (cur ? `<button class="small ghost" data-title="" ${titleBusy ? 'disabled' : ''}>떼기</button>` : '')
-    + `<span class="t-count">깬 업적 ${n} / ${ACHS.length}</span>`;
-  const grp = ACH_GROUPS.find((g) => g[0] === titleGroup) || ACH_GROUPS[0];
-  html += '</div><p class="t-hint">업적을 깨면 코인과 칭호를 받아요. 어떤 칭호인지는 깨면 보여요.</p><div class="seg sub t-groups">' + ACH_GROUPS.map(([g, name, cats]) => {
+    + `<span class="t-count">깬 업적 ${n} / ${SEEN.length}</span>`;
+  const grp = GROUPS.find((g) => g[0] === titleGroup) || GROUPS[0];
+  html += '</div><p class="t-hint">업적을 깨면 코인과 칭호를 받아요. 어떤 칭호인지는 깨면 보여요.</p><div class="seg sub t-groups">' + GROUPS.map(([g, name, cats]) => {
     const all = ACHS.filter((a) => cats.includes(a.cat)), k = all.filter((a) => got.has(a.id)).length;
     return `<button class="${g === grp[0] ? 'on' : ''}" data-tgroup="${g}">${name}<small>${k}/${all.length}</small></button>`;
   }).join('') + '</div><div class="t-list">';
@@ -144,7 +147,7 @@ export function renderTitles() {
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
         + `<div class="a-cond">${esc(a.cond)}${q ? `<b>지금 ${Math.min(q[0], q[1])} / ${q[1]}${q[2]}</b>` : ''}</div>${q ? `<div class="a-bar"><i style="width:${Math.min(100, (q[0] / q[1]) * 100)}%"></i></div>` : ''}`
-        + `${have ? pillHtml(a.id, titleText(a.id, myNemesis())) : ''}</div>${gearBtns(a.id)}${right}</li>`;
+        + `${have ? pillHtml(a.id, titleText(a.id, myNemesis())) : ''}</div>${SOLO ? '' : gearBtns(a.id)}${right}</li>`;
     }
     html += '</ul>';
   }
