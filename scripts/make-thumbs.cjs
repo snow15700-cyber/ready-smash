@@ -53,7 +53,7 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith('--')); // 아이
           const png = await make[it.cat](it, 128); // 감정표현은 Promise
           out.push([it.id, png ? await toWebp(png) : '']);
         }
-        if (it.grade === 'legend' && it.pool !== 'earn' && BIG.includes(it.cat)) {
+        if ((it.grade === 'legend' || (it.grade === 'myth' && it.cat === 'paddle')) && it.pool !== 'earn' && BIG.includes(it.cat)) {
           const png = await make[it.cat](it, 512); // 같은 크기 그림이 캐시에 있으면 그대로 (탁구채 외는 크기별로 따로 찍음)
           out.push(['big/' + it.id, png ? await toWebp(png) : '']);
         }

@@ -19,6 +19,7 @@ import { chargeOf, cleanCharge } from './serveCharge.js';
 import { SERVE_SHOW, ServeShow } from './serveShow.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
 import { match } from './ui/state.js';
+import { hurryPoint, pointPose, startPoint } from './motion/pointPose.js';
 import { FORE_OFF, glide, rallyPose, restPose, startHit } from './motion/rally.js';
 import { planSteps, stepNow } from './motion/steps.js';
 import { sayNow } from './motion/sayMotion.js';
@@ -628,7 +629,7 @@ export class Game {
         this.stats.rally = 0;
         this.speedLv = 0;
         this.net.rally = 0;
-        for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].setRally?.(0);
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.setRally?.(0); hurryPoint(c, now0(this)); }
         this.rallyTierShown = 0;
         this.net.incoming = null;
         this.focusRally = 0;
@@ -696,7 +697,7 @@ export class Game {
         const hitter = this.charOf(ev.side, ev.slot ?? 0);
         if (ev.kind === 'smash') hitter.react?.('smash');
         else if (ev.grade === 'perfect') hitter.react?.('perfect');
-        for (const sd of [0, 1]) for (const sl of [0, 1]) { const ch = this.w.team[sd][sl]; ch.react?.('rally', ev.rally); ch.setRally?.(ev.rally); }
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const ch = this.w.team[sd][sl]; ch.react?.('rally', ev.rally); if (ch.setRally?.(ev.rally)) { const p = ch.group.position; A.playHit('perfect', this.isMe(sd, sl) ? null : [p.x, 1, p.z], null, `${ch.sound}_wake`); } } // 신화 탁구채가 깨어나는 소리
         const next = findIdealHit(this.segs, 1 - ev.side, MAX_X);
         if (this.hatched) { this.w.clearHatch(); this.hatched = null; } // 알이 깨진 뒤에 받아쳤다는 결과가 옴 → 되돌림
         this.smashWatch = ev.kind === 'smash' && next ? { segs: this.segs, t: next.t } : null;
@@ -766,7 +767,8 @@ export class Game {
       case 'rallyEnd': {
         // 🌨️ 배경 득점 연출 (혼자 하기는 점수 대신 랠리 끝): 마지막으로 친 사람이 득점한 것으로
         if (this.lastShot) this.arenaScore(this.lastShot.side, false);
-        for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].setRally?.(0);
+        const star = startPoint(this, this.rec.end?.winner ?? -1); // 혼자 하기: 랠리를 이긴 쪽
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.setRally?.(0, c === star); }
         const r = this.stats.rally;
         this.onRally?.(r);
         if (r > this.stats.best) {
@@ -787,7 +789,8 @@ export class Game {
         this.w.tableRally = 0;
         { const [a, b] = ev.score; this.arenaScore(ev.winner, (a >= WIN_SCORE || b >= WIN_SCORE) && Math.abs(a - b) >= 2); }
         // 전설 머리·얼굴 반응: 득점한 쪽 'score', 잃은 쪽 'miss', 그리고 랠리 끝
-        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.react?.(sd === ev.winner ? 'score' : 'miss'); c.react?.('end'); c.setRally?.(0); }
+        const star = startPoint(this, ev.winner); // 🏓 신화 탁구채의 점수 동작 (끝날 때까지 깨어난 채로)
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.react?.(sd === ev.winner ? 'score' : 'miss'); c.react?.('end'); c.setRally?.(0, c === star); }
         this.score = ev.score;
         this.hud.score(this.score, ev.deuce);
         A.playUI(this.spectator || ev.winner === me ? 'point' : 'lose');
@@ -797,7 +800,7 @@ export class Game {
         this.chatGap = false;
         this.focusRally = 0;
         this.phase = 'over';
-        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.setRally?.(0); c.setFirstPerson?.(false); }
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.point = null; c.setRally?.(0); c.setFirstPerson?.(false); if (sd === ev.winner) c.paddleModel?.userData.setRally?.(20); } // 승리 포즈 = 깨어난 신화 탁구채
         this.vic = startVictory(this, ev.winner, ev.score, Finale.ok(ev.best));
         this.fin = this.vic.held ? new Finale(this, ev.best) : null; // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
@@ -943,6 +946,7 @@ export class Game {
           front: this.phase === 'rally' && !h?.smash && !(mineNow && (this.isMe(s, sl) ? this.net.incoming : this.ballKind) === 'chance'), // 랠리는 채를 몸 앞에 (서브·찬스볼·스매시만 옆 자세)
           ex: mineNow ? ex : null, at: botAt, hitPos: botAt && this.segs ? ballPos(this.segs, botAt) : null, wait: !!this.wait && this.wait.side === s && this.wait.slot === sl, serveBall: serving ? this.tossPos(s) : null,
         });
+        pointPose(c, now);
         // 다른 캐릭터가 카메라 가까이(1.3m 안) 오면 흐리게: 화면을 가리지 않게
         if (two && c.fade != null) {
           const cp = w.camera.position;
@@ -1086,6 +1090,7 @@ export class Game {
       this.smash.cut = true;
       const hc = this.charOf(side, slot);
       const mate = this.mode === '2v2' ? this.charOf(side, 1 - slot) : null;
+      hc.paddleModel?.userData.setRally?.(20); // 🎬 짝 신화 탁구채는 깨어난 모습으로 (다음 공부터는 다시 랠리 수대로)
       if (this.isMe(side, slot)) { hc.setOpacity(1, 1); this.cutOpaque = { c: hc, until: t0 - 0.55 }; } // 컷신 동안 내 캐릭터도 진하게
       this.w.smashCut.start(look, { t, t0, from, side, char: hc, mate, label: [nm, tl].filter(Boolean).join(' · '), now });
     } else {

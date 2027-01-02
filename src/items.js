@@ -152,6 +152,11 @@ export const ITEMS = [
   gag('paddle_phone', '스마트폰', 'legend', 'phone', 'phone'),
   gag('paddle_duck', '고무 오리', 'legend', 'duck', 'duck'),
   gag('paddle_hammer', '뿅망치', 'legend', 'hammer', 'hammer'),
+  // 🔴 신화 4종 (paddle-myth.md): 전용 동작·소리·랠리 10·20회에 깨어남
+  gag('paddle_katana', '적뢰도', 'myth', 'katana', 'katana'),
+  gag('paddle_revolver', '선다운 .45', 'myth', 'revolver', 'revolver'),
+  gag('paddle_gauntlet', '황금 건틀렛', 'myth', 'gauntlet', 'gauntlet'),
+  gag('paddle_keytar', '미드나이트 132', 'myth', 'keytar', 'keytar'),
   // 🎄 크리스마스 한정 탁구채 5종
   { ...gag('paddle_xmas_check', '빨강·초록 체크', 'common', 'xmas_check'), pool: 'xmas', sale: SEASON_XMAS },
   { ...gag('paddle_xmas_flake', '눈꽃 무늬', 'common', 'xmas_flake'), pool: 'xmas', sale: SEASON_XMAS },
@@ -219,10 +224,9 @@ export const ITEMS = [
 // 🎖️ 획득 전용(pool 'earn') = 뽑기에서 안 나오는 것: 업적 옷(ach)·단골 옷(npc)·김제빵 차림(kimch). 옷장에서 따로 모아 보임
 for (const it of ITEMS) if (!it.pool) it.pool = it.ach || it.npc ? 'earn' : CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
-// 🔴 신화 시리즈 탁구채 (docs/dev/paddle-myth.md). 아직 상점·뽑기에 없음 → 목록(ITEMS)에는 3단계에서 넣음. PADDLE_PAIR = 짝 신화 스매시(smash_○○)
-export const MYTH_PADDLES = [gag('paddle_katana', '적뢰도', 'myth', 'katana', 'katana'), gag('paddle_revolver', '선다운 .45', 'myth', 'revolver', 'revolver'), gag('paddle_gauntlet', '황금 건틀렛', 'myth', 'gauntlet', 'gauntlet'), gag('paddle_keytar', '미드나이트 132', 'myth', 'keytar', 'keytar')];
+// 🔴 신화 시리즈 탁구채 (docs/dev/paddle-myth.md, SQL 205). PADDLE_PAIR = 짝 신화 스매시(smash_○○)
+export const MYTH_PADDLES = ITEMS.filter((it) => it.cat === 'paddle' && it.grade === 'myth');
 export const PADDLE_PAIR = { katana: 'samurai', revolver: 'western', gauntlet: 'meteor', keytar: 'neon' };
-for (const it of MYTH_PADDLES) ITEM[it.id] = { ...it, pool: 'arena', sale: false };
 ITEM.kd_smash = { id: 'kd_smash', name: 'kd_smash', grade: 'rare', cat: 'smash', fx: 'blackout' }; // 10단계 김제빵만 쓰는 스매시 (목록·서버에 없음)
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
@@ -300,7 +304,7 @@ function mesh(geo, m, x = 0, y = 0, z = 0, parent) {
 let thumbR = null;
 const thumbs = {};
 // 3D 물체 하나를 투명 배경 그림(data URL)으로. lookY/dist: 몸처럼 세로로 긴 것은 가운데·거리를 정해 준다
-export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThumb.js)도 씀
+export function snap(obj, px, lookY, dist, near = 1) { // 감정표현 그림(src/emoteThumb.js)도 씀
   if (!thumbR) {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -328,7 +332,7 @@ export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThu
       box.union(bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
     });
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
-    camera.position.set(c.x, c.y, c.z + size * 1.9);
+    camera.position.set(c.x, c.y, c.z + size * 1.9 * near);
     camera.far = Math.max(10, size * 4); camera.updateProjectionMatrix(); // 큰 물건(탁구대)도 안 잘리게
     camera.lookAt(c);
   }
@@ -342,13 +346,15 @@ export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThu
   });
   return url;
 }
+const THUMB_VIEW = { katana: [0, -0.1, -0.78, 0.74], revolver: [0.1, 1.15, 0.12, 0.78], gauntlet: [-0.1, -0.35, 0.25, 0.8], keytar: [-0.1, 2.85, 0.6, 0.8] }; // 신화 탁구채: 기울기 x·y·z, 다가가기(1 = 보통)
 export function paddleImage(it, px = 128) {
   const key = it.id + '/' + px;
   if (thumbs[key] != null) return thumbs[key];
   try {
     const m = makePaddle(it);
-    m.rotation.set(-0.15, -0.45, 0.35);
-    thumbs[key] = snap(m, px);
+    const v = THUMB_VIEW[it.model] || [-0.15, -0.45, 0.35, 1];
+    m.rotation.set(v[0], v[1], v[2]);
+    thumbs[key] = snap(m, px, null, 0, v[3]);
   } catch {
     thumbs[key] = '';
   }

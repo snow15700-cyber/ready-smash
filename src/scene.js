@@ -1126,7 +1126,11 @@ export function makeCharacter(paddleColor) {
   // 전설·신화 옷·머리·얼굴·악세사리의 경기 반응 ('perfect' · 'score' · 'miss' · 'smash' · 'rally' n · 'end') — 보기만
   const react = (kind, n) => { outfit?.react?.(kind, n); hat?.react?.(kind, n); face?.react?.(kind, n); acc?.react?.(kind, n); };
   // 신화 몸 각성(랠리 10·20) 및 1인칭 시야 반투명 훅
-  const setRally = (n) => { curRally = n || 0; outfit?.setRally?.(curRally); hat?.setRally?.(curRally); acc?.setRally?.(curRally); };
+  //   신화 탁구채(paddle-myth.md)도 같이. keep = 탁구채는 깨어난 채로 둠(점수 동작 동안). 돌려줌 = 탁구채가 지금 막 깨어났는지
+  const setRally = (n, keep = false) => {
+    curRally = n || 0; outfit?.setRally?.(curRally); hat?.setRally?.(curRally); acc?.setRally?.(curRally);
+    return !keep && !!api.paddleModel?.userData.setRally?.(curRally) && group.visible;
+  };
   const setFirstPerson = (isMe) => { curFirstPerson = !!isMe; outfit?.setFirstPerson?.(curFirstPerson); hat?.setFirstPerson?.(curFirstPerson); acc?.setFirstPerson?.(curFirstPerson); };
   const setFace = (f) => {
     if (face) {

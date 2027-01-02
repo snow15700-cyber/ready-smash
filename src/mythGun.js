@@ -38,7 +38,7 @@ export function makeRevolver() {
   U.fire = (k = 1) => { shot = k; };
   U.puff = (k = 1) => { smokeT = last; smokeK = k; };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; return wakeNow; };
-  U.setEdge = (a) => { pivot.rotation.x = a; edgeAt = performance.now(); };
+  U.setEdge = (a) => { U.edge = a; pivot.rotation.x = a; edgeAt = performance.now(); };
   U.tick = (t) => {
     const dt = Math.max(0, Math.min(0.1, t - last)); last = t;
     if (performance.now() - edgeAt > 60) { pivot.rotation.x = Math.atan2(Math.sin(pivot.rotation.x), Math.cos(pivot.rotation.x)) * Math.exp(-dt * 14); U.power = 0; }

@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import * as A from './audio.js';
 import { ballPos, segAt, sideSign } from './physics.js';
 
-const MAX = 1000, GAP = 1 / 72, CH = 23, BALL = 9, HEAD = 4 * CH + BALL; // 적는 최대 장 수(60장/초로 16초) · 가장 촘촘한 간격 · 선수 한 명·공의 숫자 수
+const MAX = 1000, GAP = 1 / 72, CH = 24, BALL = 9, HEAD = 4 * CH + BALL; // 적는 최대 장 수(60장/초로 16초) · 가장 촘촘한 간격 · 선수 한 명·공의 숫자 수
 const V = { t: 0, x: 1, y: 2, z: 3, on: 4, seg: 5, smash: 6, ax: 7, fast: 8 }; // 공 칸: 공 시각(clip.base 기준)·자리·보임·몇 번째 궤적(-1 = 궤적 아님)
 const chars = (w) => [w.team[0][0], w.team[0][1], w.team[1][0], w.team[1][1]];
 
@@ -21,6 +21,7 @@ function writeChar(a, o, c) {
   a[o + 13] = r.rotation.x; a[o + 14] = r.rotation.y; a[o + 15] = r.rotation.z;
   a[o + 16] = n?.fwd || 0; a[o + 17] = n?.side || 0; a[o + 18] = n?.twist || 0; a[o + 19] = n?.squash ?? 1;
   a[o + 20] = h.x; a[o + 21] = h.y; a[o + 22] = h.z;
+  a[o + 23] = c.paddleModel?.userData.edge || 0; // 신화 탁구채: 손에서 돌린 정도
 }
 function readChar(p, q, o, k, c) {
   const v = (i) => p[o + i] + (q[o + i] - p[o + i]) * k, b = c.body, r = c.arm;
@@ -29,6 +30,7 @@ function readChar(p, q, o, k, c) {
   r.position.set(v(10), v(11), v(12)); r.rotation.order = 'YXZ'; r.rotation.set(v(13), v(14), v(15));
   if (c.rig) { c.rig.set({ fwd: v(16), side: v(17), twist: v(18), squash: v(19), gaze: 1 }); c.rig.update(); }
   if (!c.hands.holding) c.hands.off.position.set(v(20), v(21), v(22));
+  c.paddleModel?.userData.setEdge?.(Math.abs(q[o + 23] - p[o + 23]) > 2 ? p[o + 23] : v(23)); // 한 바퀴를 거꾸로 되감는 순간은 섞지 않음
 }
 
 export class Recorder {
@@ -168,10 +170,12 @@ export class Replay {
     w.clearTrail(); w.chanceFx(null); w.ring.visible = w.aim.visible = false; w.timeScale = 1;
     game.endSmash(); w.smashLook.clear(); w.smashFinish.stop(); game.smashFly = null;
     for (const h of clip.hits) if (h.t0 < this.t) this.done.add(h);
+    this.wake(Math.max(0, ...[...this.done].map((h) => h.rally || 0)));
     const kc = clip.d, o = this.index(k.t) * HEAD + (k.side * 2 + k.slot) * CH;
     this.hit = { x: kc[o + 1], z: kc[o + 3], far: k.lunge === 'dive' ? 1.2 : k.lunge ? 0.5 : 0 }; // far = 몸을 날리면 카메라 쪽으로 누우니 더 물러남 // 결정타를 친 사람 자리
     this.sx = Math.abs(this.hit.x) > 0.15 ? Math.sign(this.hit.x) : sideSign(k.side); // 카메라 쪽: 친 사람이 있는 쪽(2대2에서 팀원에게 안 가리게), 가운데면 채 든 쪽
   }
+  wake(n) { for (const c of chars(this.game.w)) c.paddleModel?.userData.setRally?.(n); } // 신화 탁구채는 그때 랠리 수의 모습으로 (소리 없이)
   index(t) { const a = this.clip.at; let i = this.i || 0; if (a[i] > t) i = 0; while (i < this.clip.n - 2 && a[i + 1] <= t) i++; return i; }
   frame(now) {
     const dt = this.last == null ? 0 : Math.min(0.05, now - this.last), P = this.plan, { clip, game } = this, w = game.w;
@@ -193,7 +197,7 @@ export class Replay {
   }
   sounds(t0, t1, s) {
     for (const h of this.clip.hits) if (!this.done.has(h) && h.t0 <= t1) {
-      this.done.add(h);
+      this.done.add(h); this.wake(h.rally || 0);
       const c = this.game.charOf(h.side, h.slot);
       A.playHit(h.kind === 'smash' ? 'smash' : h.hard ? 'hard' : h.grade, h.p, undefined, c.sound);
       this.game.w.hitFx(c, h.p, h.grade);
@@ -221,7 +225,8 @@ export class Replay {
     A.setListener(this.pos.toArray(), [0, 0, -sx]); // 옆에서 보니까 오른쪽 = 앞뒤 방향
   }
   stop() {
-    const w = this.game.w;
+    const w = this.game.w, V = this.game.vic;
+    chars(w).forEach((c, j) => c.paddleModel?.userData.setRally?.(V && j >> 1 === V.winner ? 20 : 0)); // 이어서 승리 포즈
     chars(w).forEach((c, j) => { if (this.op[j]) c.setOpacity(...this.op[j]); });
     if (this.game.mode === 'ai') w.team[1][0].setTag(this.game.names[1]); // 이름표는 다른 모드에선 매 프레임 다시 붙음
     w.clearTrail();

@@ -151,7 +151,7 @@ export function makeKatana() {
   U.glint = (k) => { spark = k; cutAt = performance.now(); };
   U.slash = 'katana'; // 공을 칠 때 베는 동작 (motion/slash.js)
   let edgeAt = -999;
-  U.setEdge = (a) => { sword.rotation.y = a; edgeAt = performance.now(); };
+  U.setEdge = (a) => { U.edge = a; sword.rotation.y = a; edgeAt = performance.now(); };
   U.bladeY = (u) => AT[1] + Y0 + u * LEN; // 어깨 기준 높이 (반대 손이 칼날을 훑을 때)
   U.tick = (t) => {
     const dt = Math.max(0, Math.min(0.1, t - last)); last = t;

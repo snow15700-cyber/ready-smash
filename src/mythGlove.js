@@ -50,7 +50,7 @@ export function makeGauntlet() {
   U.gripY = GRIP[1]; U.gripZ = GRIP[2]; U.slash = 'glove'; U.pair = 'meteor'; U.worn = true; U.baked = true; // baked = 조각 합치기(charBake.js)에서 뺌: 이미 한 덩어리
   U.hit = (grade) => { hitNow = grade || 'good'; };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; gloveRally(w); return wakeNow; };
-  U.setEdge = (a) => { goal = a; edgeAt = performance.now(); };
+  U.setEdge = (a) => { U.edge = a; goal = a; edgeAt = performance.now(); };
   U.flare = (k = 1) => { flareNow = k; };
   U.fistAt = (out, d = 0.05) => root.localToWorld(out.set(0, d, 0));
   const line = new THREE.Color();

@@ -2527,6 +2527,20 @@ async function sqlCheck() {
     purseK(10000000); const pull = psql(DB, `select count(*) filter (where r->>'grade' = 'myth'), count(*) filter (where i.pool = 'earn') from generate_series(1, 40) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then 'char' end, 10)->'results') r join public.pingpong_items i on i.id = r->>'item';`).trim().split('|');
     must(+pull[1] === 0, '198: 뽑기에서 획득 전용이 나와요');
     must(/m\.pool not in \('fish', 'earn'\)/.test(psql(DB, `select pg_get_functiondef('public.pingpong_gacha(text,text,int)'::regprocedure);`)), '198: 획득 전용 신화를 뽑기 신화로 세요');
+    // 205·206 🔴 신화 탁구채 4개: 켜기 전엔 뽑기·구매에 없음 · 205를 다시 돌려도 안 꺼짐 · 값 10,000 · 장착
+    {
+      const P4 = ['katana', 'revolver', 'gauntlet', 'keytar'].map((x) => 'paddle_' + x), set4 = (v) => psql(DB, `update public.pingpong_items set on_sale = ${v} where cat = 'paddle' and grade = 'myth';`);
+      const run = (f) => psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8')), on4 = () => +psql(DB, `select count(*) from public.pingpong_items where cat = 'paddle' and grade = 'myth' and pool = 'arena' and on_sale;`).trim();
+      const mythP = () => +psql(DB, `select count(*) from generate_series(1, 300) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then 'arena' end, 10)->'results') r where r->>'item' = any(array[${P4.map((x) => `'${x}'`).join()}]);`).trim();
+      set4(false); run('205_myth_paddles.sql'); purseK(100000000);
+      must(on4() === 0 && mythP() === 0 && buyK(P4[0]).status === 'bad' && P4.every((x) => json(`public.pingpong_shop(${t})`).off.includes(x)), '205: 켜기 전인데 신화 탁구채가 나오거나 사져요');
+      run('206_myth_paddles_on.sql'); run('205_myth_paddles.sql');
+      must(on4() === 4 && mythP() > 0, '206: 켰는데 신화 탁구채가 안 나와요');
+      psql(DB, `delete from public.pingpong_inventory where player_id = '${id}' and item_id = '${P4[1]}';`); purseK(9999);
+      must(buyK(P4[1]).status === 'no_coins', '206: 9,999코인으로 사져요'); purseK(10000);
+      const b4 = buyK(P4[1]); must(b4.status === 'ok' && b4.player.coins === 0 && json(`public.pingpong_equip(${t}, 'paddle', '${P4[1]}')`).status === 'ok', '206: 10,000코인에 사거나 낄 수 없어요');
+      json(`public.pingpong_equip(${t}, 'paddle', null)`);
+    }
     // 204 🔴 신화는 자기 통에서만: 탁구 = 스매시 · 캐릭터 = 감정표현·몸·머리·악세사리 (둘 다 실제로 나올 만큼 뽑아 봄 — s를 안 쓰면 DB가 한 번만 부름)
     for (const [pool, want] of [['char', 'acc|body|emote|head'], ['arena', 'paddle|smash']]) {
       purseK(100000000); const on = psql(DB, `update public.pingpong_items set on_sale = true where grade = 'myth' and cat in ('smash', 'emote') and not on_sale returning id;`).split('\n').map((x) => x.trim()).filter((x) => /^(smash|emote)_/.test(x));

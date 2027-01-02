@@ -87,8 +87,9 @@
 .gacha-desc .g-cats { font-size: 13px; color: var(--muted); margin-top: -4px; }
 .gacha-desc em { font-style: normal; color: var(--orange-ink); }
 .gacha-desc small { font-size: 12px; color: var(--muted); }
-.rates { display: flex; gap: 6px; justify-content: center; }
+.rates { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .rates .gbadge { font-size: 13px; border-radius: 999px; padding: 2px 10px; }
+.rates .gbadge small { font-size: 0.82em; font-weight: 400; margin-left: 4px; opacity: 0.85; white-space: nowrap; }
 .pity-row { font-size: 15px; }
 .pity { width: 92%; height: 10px; border-radius: 99px; background: #eadfca; box-shadow: var(--shadow-inset); overflow: hidden; }
 .pity i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf4d, #f2a20c); border-radius: 99px; transition: width .4s var(--ease-out); }

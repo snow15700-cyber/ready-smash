@@ -59,7 +59,7 @@ export function makeKeytar() {
   U.press = (i, k = 1) => { i = Math.max(0, Math.min(KEYS - 1, Math.round(i))); hold[i + 1] = Math.max(hold[i + 1], k); };
   U.hit = (grade) => { hitNow = grade || 'good'; const s = keytarStep(); U.press(s.key); if (grade === 'perfect' || grade === 'hard') for (const k of s.chord) U.press(k, 0.9); };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; keytarRally(w); return wakeNow; };
-  U.setEdge = (a) => { pivot.rotation.y = a; edgeAt = performance.now(); };
+  U.setEdge = (a) => { U.edge = a; pivot.rotation.y = a; edgeAt = performance.now(); };
   U.flare = (k = 1) => { flareNow = k; };
   const kp = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
   U.keyAt = (x, lift = 0) => { kp.set(KX + 0.016, -0.15 + 0.32 * x, -0.012 - lift - ZC).applyAxisAngle(yAxis, pivot.rotation.y); return [kp.x + AT[0], kp.y + AT[1], kp.z + ZC + AT[2]]; };

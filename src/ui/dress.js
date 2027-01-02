@@ -477,6 +477,10 @@ const LEGEND_FX = {
   paddle_phone: '칠 때 하트·좋아요가 뿅뿅',
   paddle_duck: '칠 때 물이 첨벙·비눗방울',
   paddle_hammer: "칠 때 별이 팡 + '뿅!'",
+  paddle_katana: '공마다 다르게 베어요 · 랠리 10회·20회에 번개가 깨어나요 · 득점하면 칼날을 훑고 찰칵',
+  paddle_revolver: '총구로 공을 쏴요 · 랠리 10회·20회에 불씨가 살아나요 · 득점하면 빙글 돌리고 후~',
+  paddle_gauntlet: '주먹으로 공을 쳐요 · 랠리 10회·20회에 별자리가 켜져요 · 득점하면 손바닥에 쿵',
+  paddle_keytar: '칠 때마다 가락이 이어져요 · 랠리 10회·20회에 연주가 풍성해져요 · 득점하면 곡 한 마디',
   paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝',
   paddle_xmas_gift: '칠 때 리본·별이 팡!',
   ball_asteroid: '튈 때 충격파·돌 조각 + 탁구대에 충돌 자국 · 불꼬리',
@@ -516,7 +520,7 @@ const TAG = {
 };
 const FX_TAGS = {
   paddle_pan: ['hit'], paddle_guitar: ['hit'], paddle_keyboard: ['hit'], paddle_mouse: ['hit'], paddle_phone: ['hit'],
-  paddle_duck: ['hit'], paddle_hammer: ['hit'], paddle_xmas_cane: ['hit'], paddle_xmas_gift: ['hit'],
+  paddle_duck: ['hit'], paddle_hammer: ['hit'], paddle_katana: ['hit', 'rally'], paddle_revolver: ['hit', 'rally'], paddle_gauntlet: ['hit', 'rally'], paddle_keytar: ['hit', 'rally'], paddle_xmas_cane: ['hit'], paddle_xmas_gift: ['hit'],
   ball_asteroid: ['bounce'], ball_dragon: ['bounce'], ball_sun: ['bounce'], ball_xmas_snow: ['bounce'],
   table_arcade: ['bounce', 'rally', 'smash'], table_carpet: ['bounce', 'smash'], table_turtle: ['bounce', 'smash'],
   table_cake: ['bounce', 'smash'], table_cloud: ['bounce', 'rally'], table_xmas_ginger: ['bounce'], table_xmas_sled: ['bounce'],
@@ -672,8 +676,8 @@ function renderGacha() {
     const hadMyth = hasMyth && ITEMS.some((i) => gachaMyth(i) && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
     const mythCats = [...new Set(items.filter((i) => i.grade === 'myth').map((i) => MYTH_WORD[i.cat] || CATS[i.cat].name))].join(' · '); // 이 통에서 나오는 신화 종류
     const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
-    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%</span>`).join('');
-    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">신화는 ${mythCats}만 나와요</div><div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
+    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%${g === 'myth' ? `<small>(${hadMyth ? '신화를 가지고 있어서' : `신화를 가진 뒤에는 ${MYTH_OWNED * 100}%`})</small>` : ''}</span>`).join('');
+    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">신화는 ${mythCats}만 나와요</div>` : ''}`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
         : '<div class="pity-row">전설 아이템은 아직 준비 중이에요</div>')
