@@ -105,6 +105,7 @@ const devMockInputs = {
   carupForgeMock: page('carup-forge-mock.html'), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
   mapMock: page('map-mock.html'), // 🗺️ 지도 조감도 시안 (docs/dev/map.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
+  residentsMock: page('residents-mock.html'), // 🏘️ AI 주민 0단계 시안 (docs/dev/residents.md)
   shopkeepersMock: page('shopkeepers-mock.html'), // 👩‍🍳 일하는 사장님들 1단계 시안 (docs/dev/shopkeepers.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
