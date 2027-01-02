@@ -22,7 +22,7 @@ const GEAR = {
     how: { tok: '손목으로 짧게 끊기', pang: '크게 올려베기', spin: '낮게 가로베기', block: '칼을 눕혀 막기', serve: '비스듬히 스쳐 베기', smash: '머리 위에서 두 손으로 내려베기' }, wake: ['칼날에 번개가 돎', '완전히 깨어남'] },
   revolver: { name: '선다운 .45', make: makeRevolver, point: gunPoint, len: GUN_POINT, click: 0.95, cut: 'western', emo: 'myth_western', tilt: [0.12, 0], look: [0, 1.3, 0], size: 4.4, mid: [0, 0.05, -0.2],
     how: { tok: '툭 쏘고 다시 겨누기', pang: '크게 쏴서 총이 튀어 오름', spin: '옆으로 흘리며 총 돌리기', block: '총열로 막기 (안 쏨)', serve: '허리춤에서 연달아 튕기기', smash: '두 손으로 쏘고 젖혀졌다 한 바퀴' }, wake: ['무늬가 노을빛으로 달아오름', '총구에 불씨가 남음'] },
-  gauntlet: { name: '종성의 손', make: makeGauntlet, point: glovePoint, len: GLOVE_POINT, click: GLOVE_CRUSH, cut: 'meteor', emo: 'myth_meteor', tilt: [0.12, 0], look: [0, 1.32, 0], size: 4.2, mid: [0, 0.02, -0.025],
+  gauntlet: { name: '황금 건틀렛', make: makeGauntlet, point: glovePoint, len: GLOVE_POINT, click: GLOVE_CRUSH, cut: 'meteor', emo: 'myth_meteor', tilt: [0.12, 0], look: [0, 1.32, 0], size: 4.2, mid: [0, 0.02, -0.025],
     how: { tok: '손목만 까딱, 손끝으로 톡', pang: '손바닥을 펴고 밀어 올리는 장풍', spin: '옆으로 훑으며 별을 낚아채기', block: '손을 눕혀 별 방패', serve: '손날로 비스듬히 깎기', smash: '위에서 눌러 내리꽂고 주먹 꽉' }, wake: ['별자리 선이 켜짐', '운석이 손목을 돌고 별빛이 달아오름'] },
 }, gear = () => GEAR[st.w];
 const st = { w: q.get('w') || 'gauntlet', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
