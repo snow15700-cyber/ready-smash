@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>경기장으로 넘어가기 시안</title>
-<!-- 🏓 경기장 문 대신 쓸 연출 비교 (docs/dev/cutscene.md 4-6장, 이 페이지 = src/dev/travelMock.js). 진짜 광장·경기장 3D -->
+<!-- 🏓 2번이 게임에 들어감(1/2) — (docs/dev/cutscene.md 4-6장, 이 페이지 = src/dev/travelMock.js). 진짜 광장·경기장 3D -->
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: #efe0c2; font: 15px/1.5 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; user-select: none; -webkit-user-select: none; }
@@ -27,7 +27,7 @@
   <div class="row" data-k="v"><span>연출</span></div>
   <div class="go"><button type="button" class="main" data-go="match">경기 시작</button><button type="button" data-go="back">경기 끝</button><button type="button" data-go="watch">관전 들어가기</button></div>
   <div class="row" data-k="speed"><span>빠르기</span></div><div class="row" data-k="sky"><span>광장 시간</span></div><div class="row" data-k="table"><span>경기 탁구대</span></div><div class="row" data-k="late"><span>준비 늦음</span></div><div class="row" data-k="sound"><span>소리</span></div>
-  <div class="foot"><span id="msg">1, 2, 3 = 연출 고르기, 스페이스바 = 시작</span><button type="button" id="fold">접기</button></div>
+  <div class="foot"><span id="msg">1, 2 = 연출 고르기, 스페이스바 = 시작</span><button type="button" id="fold">접기</button></div>
 </div>
 <div id="load">광장과 경기장을 준비하고 있어요</div>
 <script type="module" src="/src/dev/travelMock.js"></script>

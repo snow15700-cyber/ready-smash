@@ -28,7 +28,7 @@ import { HOME_SPEED, RUN, alongPath, restPath } from './homeWalk.js';
 import { openRoom } from '../village/driveStep.js';
 import { villageRoom, villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { roomFloor, villageField, villageFieldOff } from '../../field/villageField.js';
-import { LAKE_R, walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkIn } from '../village/map.js';
+import { LAKE_R, walkY, groundY, PARKING, SHOPS, PARK_TABLE, PARK_SEATS, parkAt, parkIn } from '../village/map.js';
 import { createDoorCut } from '../village/doorCut.js';
 import { createShopDoor } from '../village/shopDoor.js';
 import { createShelterTable } from '../village/shelterTable.js';
@@ -1457,6 +1457,7 @@ export function createHomeView(canvas, o) {
     toSeat(i, now = false) { if (now) { const [x, z] = PARK_SEATS[i]; this.putAt([x, z], faceTable(x, z)); } else walkTo(...PARK_SEATS[i]); seatTo = i; seatCam = now ? 0 : 1.4; }, // 서면 카메라가 내 등 뒤로
     setShelter(s, ids) { shelter?.set(s); ids.forEach((id, i) => { const f = id && others.get('v:' + id); if (f?.out && !f.fresh && !f.moving && !f.walk && Math.hypot(f.x - PARK_SEATS[i][0], f.z - PARK_SEATS[i][1]) < 0.7) f.ty = faceTable(f.x, f.z); }); },
     // 👀 쉼터 관전 (31장): 지금 카메라 쪽 · 경기장에서 돌아온 자리에 서기
+    tablePts: () => { camera.updateMatrixWorld(); const y = walkY(...PARK_TABLE) + 0.76; return [[-1.37, -0.76], [-1.37, 0.76], [1.37, 0.76], [1.37, -0.76]].map(([a, b]) => { const [x, z] = parkAt(a, b), v = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse); v.z = Math.min(v.z, -0.35); v.applyMatrix4(camera.projectionMatrix); return [v.x, v.y]; }); }, // 💡 쉼터 탁구대 네 귀퉁이가 화면 어디인지 (ui/plazaBubble.js 불 꺼짐)
     camYaw: () => cam.yaw,
     putAt([x, z], yaw) { const p = out && rules.nearest(x, z); if (!p) return; [st.x, st.z] = p; st.path = []; st.pathId++; st.moving = false; st.yaw = cam.yaw = yaw; out.y = walkY(...p); mark.visible = false; cam.init = false; lookNear(); },
     furn: () => furn, light: () => lit, nearAt, toDoor, atShop, toSled, sled: () => sled, snow: () => snow, npc: () => resi || npc, resident: () => resi, folk: () => folk, frontAt: (lot) => village?.world.fronts[lot] || null, puck: () => puck, train: () => train, party: () => party, fight: () => fight, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },

@@ -95,7 +95,7 @@ function build(mode, names, look, brain, extra = {}) {
   return id;
 }
 const go = () => { game.paused = false; room.shot(null); say(''); match.start(performance.now() / 1000); };
-const settled = async (id) => { while (doorMoving() || !game) await beat(0.1, id, true); }; // 경기장 문이 다 열린 뒤
+const settled = async (id) => { while (doorMoving() || !game) await beat(0.1, id, true); }; // 불이 다 켜진 뒤
 
 // ───── 단계 ─────
 function startStage(n, easy = false) {
@@ -110,7 +110,7 @@ function startStage(n, easy = false) {
   room.door(p.stage >= SHOWN); room.peek(false); room.plate(dark === 2, myNick());
   const breads = Math.min(SHELF_MAX, dark ? Math.max(9, p.breads + 1) : p.breads + 1);
   room.setBreads(breads, !!dark);
-  if (near && !dark) room.shot(SHOT.kim, true); // 광장에서 보던 김제빵 → 경기장 문 → 빵집의 김제빵
+  if (near && !dark) room.shot(SHOT.kim, true); // 광장에서 보던 김제빵 → 불 꺼짐 → 빵집의 김제빵
   scene(async () => {
     await settled(id);
     if (!dark) {

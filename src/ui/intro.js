@@ -52,7 +52,7 @@ export function startIntro(players, mySide, mode, spec = null) {
   gateEarly = 0;
   $('vi-wait').classList.add('hidden');
   if (game) game.paused = true;
-  intro.wave = !spec && room?.pt != null && !!introHooks.waveStart?.(room.pt); // 🚪 경기장 문 (값은 점검 scripts/check.cjs가 봄)
+  intro.wave = !spec && room?.pt != null && !!introHooks.waveStart?.(room.pt, mySide); // 💡 불 꺼짐 (값은 점검 scripts/check.cjs가 봄)
   document.body.classList.add('intro');
   const card = (s) => {
     const st = stOf(s.id);

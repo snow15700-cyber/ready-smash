@@ -3498,8 +3498,8 @@ async function browserChecks() {
       must(await page.evaluate(() => !window.__smash.room), '혼자만 준비했는데 시작돼요');
       await guest.evaluate(() => window.__smash.plaza.ready());
       for (const p of [page, guest]) await waitFor(p, () => window.__vs.saw && !!window.__smash.intro, null, JOIN, '연출: VS 소개');
-      // 🚪 경기 시작 문 (cutscene.md 4-6장): 광장 → 방장 경기장 (VS 소개 첫 장면)
-      for (const p of [page, guest]) must(await p.evaluate(() => window.__vs.wave), '경기 시작 문이 안 닫혔어요');
+      // 💡 경기 시작 불 꺼짐 (cutscene.md 4-6장): 광장 → 방장 경기장 (VS 소개 첫 장면)
+      for (const p of [page, guest]) must(await p.evaluate(() => window.__vs.wave), '경기 시작 때 불이 안 꺼졌어요');
       // 경기가 시작되면 선수는 광장 채널에서 빠진다 (선수 부담 0)
       for (const p of [page, guest]) must(await p.evaluate(() => !window.__smash.plaza.pz.link && window.__smash.room?.inGame && window.__smash.room.pt === 1), '경기 중인데 광장 채널에 붙어 있어요');
       await page.evaluate(() => document.querySelector('#vi-skip-btn').click());
@@ -3545,8 +3545,8 @@ async function browserChecks() {
       // 경기 끝 → 선수는 광장 그 자리에 그대로 + 결과·코인 + '🔁 한 판 더', 관중도 광장으로
       await page.waitForTimeout(Math.max(0, 27000 - (Date.now() - startedAt))); // 서버는 25초보다 빨리 끝난 경기엔 코인을 안 줌
       await page.evaluate(() => window.__smash.match.emit({ type: 'gameOver', winner: 0, score: [5, 0] }));
-      // 🚪 경기 끝 문: 경기장 → 광장
-      await waitFor(page, () => window.__smash.plaza.mwave.on && !window.__smash.plaza.mwave.enter, null, JOIN, '경기 끝 → 경기장 문이 닫힘');
+      // 💡 경기 끝 불 꺼짐: 경기장 → 광장
+      await waitFor(page, () => window.__smash.plaza.mwave.on && !window.__smash.plaza.mwave.enter, null, JOIN, '경기 끝 → 불이 꺼짐');
       for (const p of [page, guest]) await waitFor(p, () => window.__smash.world.plazaOn && window.__smash.plaza.pz.link && window.__smash.plaza.pz.seat?.t === 1 && /한 판 더/.test(document.querySelector('#pz-table').textContent), null, JOIN, "경기 끝 → 광장 자리에 '한 판 더'");
       await waitFor(page, () => /승리! 5 : 0/.test(document.querySelector('#pz-table').textContent) && /코인/.test(document.querySelector('#pz-table .coins-got').textContent) && !/정산 중/.test(document.querySelector('#pz-table .coins-got').textContent), null, JOIN, '방장(로그인) 자리 판에 승리·코인');
       await waitFor(viewer, () => window.__smash.plaza.bubble.phase === 'off' && window.__smash.world.plazaOn && window.__smash.plaza.view.frameT === null && document.querySelector('#pz-bub').classList.contains('hidden'), null, JOIN, '경기 끝 → 거품이 걷히고 광장으로');

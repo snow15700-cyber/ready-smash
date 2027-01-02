@@ -99,8 +99,7 @@ const devMockInputs = {
   outfits: page('outfits.html'), // scripts/make-thumbs.cjs 썸네일 생성용
   fishing: page('fishing.html'), // scripts/check.cjs 낚시·횟집 점검용
   wishmap: page('wishmap.html'), // 🕸️ 소원 마인드맵 시안 (docs/dev/xmas.md)
-  doorMock: page('door-mock.html'), // 🚪 경기장 문 시안: 경기 시작·끝·관전 (docs/dev/cutscene.md 4-6장)
-  travelMock: page('travel-mock.html'), // 🏓 경기장으로 넘어가기 시안: 탁구대로 이어지기·불 꺼짐·지금 문 (docs/dev/cutscene.md 4-6장)
+  travelMock: page('travel-mock.html'), // 🏓 경기장으로 넘어가기 시안: 탁구대로 이어지기·불 꺼짐(게임에 씀) (docs/dev/cutscene.md 4-6장)
   starMock: page('star-mock.html'), // 🌟 소원 별자리 관측대 3안 시안 (docs/dev/stars.md)
   entryMock: page('entry-mock.html'), // 🚪 접속 화면 새 디자인 시안: 광장용·집용 (docs/dev/entry.md)
   gachaMock: page('gacha-mock.html'), // 뽑기 화면 연습 페이지: 가챠샵 (docs/dev/gacha-shop.md)
