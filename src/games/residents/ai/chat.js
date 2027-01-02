@@ -6,6 +6,7 @@ import { PLAZA } from '../../../arena-plaza.js';
 import { playUI } from '../../../audio.js';
 import { setKeyGuard } from '../../../ui/keyGuard.js';
 import { plazaApi } from '../../../ui/plazaAddons.js';
+import { walkY } from '../../village/map.js';
 import { RES } from '../data.js';
 import { FRIEND, byeOf, callOf, chat, dropMemo, fill, forgetMe, greet, memosOf, more, newDay, petDue, petOf, ready, setPet, talked } from '../friend.js';
 import { WALL, WALL_P } from '../says.js';
@@ -14,38 +15,41 @@ import { AI_IDS, BEST_DAYS, DAY_TURNS, HELP, HIST, KNOWN_DAYS, LINES, MAX_Q, TIP
 const { hypot } = Math, REST = 5 * 60000, OVER = `오늘 ${DAY_TURNS}마디를 다 썼어요. 내일 또 이야기해요.`; // 한도·꺼짐이면 이만큼 뒤에 다시 물어봄
 let S = null, offTill = 0, asking = false, seen = null; // S = 지금 대화 · seen = 서버에서 읽은 { agreed, left }
 const el = (html) => Object.assign(document.createElement('template'), { innerHTML: html.trim() }).content.firstChild, $ = (q) => S?.box.querySelector(q);
-export const chatting = () => !!S;
+// 어디서 이야기하나: pos 내 자리 · ok 걸을 수 있는 때인가 · height·solid = 카메라 자리 · rain · on(켜짐) = 화면 단추 숨기기. 마을 것은 villageResidents.js가 만듦
+export const PLAZA_AT = { pos: () => plazaApi.pos(), ok: () => plazaApi.canWalk(), height: PLAZA.heightAt, solid: PLAZA.nav.solid, rain: () => plazaApi.raining?.(), on: (v) => { document.body.classList.toggle('trip-on', v); plazaApi.sendInfo?.(); } };
+export const villageAt = (o) => ({ pos: o.pos, ok: o.ok, height: walkY, solid: o.solid, rain: () => false, on: o.on });
+export const chatting = (at = null) => !!S && (!at || S.at === at);
 
 // 말 걸기 (plazaResidents.js). AI로 못 하면 정해진 말
-export async function talkTo(cast, id) {
+export async function talkTo(cast, id, E = PLAZA_AT) {
   if (S || asking) return;
-  if (!AI_IDS.includes(id) || !account.loggedIn) return void cast.talk(id);
-  asking = true; ready(); const at = plazaApi.pos(), r = Date.now() < offTill ? { status: 'off' } : await resMe(); asking = false;
-  const q = cast.people().find((x) => x.id === id), p = plazaApi.pos(); // 물어보는 사이에 걸어갔으면 그만
-  if (!q || S || !plazaApi.canWalk() || hypot(p[0] - at[0], p[1] - at[1]) > 1.5) return;
+  if (!AI_IDS.includes(id) || !account.loggedIn || matchMedia('(pointer: coarse)').matches /* 휴대폰은 아직 정해진 말만 */) return void cast.talk(id);
+  asking = true; ready(); const at = E.pos(), r = Date.now() < offTill ? { status: 'off' } : await resMe(); asking = false;
+  const q = cast.people().find((x) => x.id === id), p = E.pos(); // 물어보는 사이에 걸어갔으면 그만
+  if (!q || S || !E.ok() || hypot(p[0] - at[0], p[1] - at[1]) > 1.5) return;
   if (r.status !== 'ok' || !r.on) { if (Date.now() >= offTill) offTill = Date.now() + REST; if (!petDue(id) && !memosOf(id).length) return void cast.talk(id); } // AI가 쉬어도 별명 묻기·기억 보기는 됨
-  seen = r.status === 'ok' && r.on ? r : { off: true, agreed: true, left: 0 }; open(cast, id, p);
+  seen = r.status === 'ok' && r.on ? r : { off: true, agreed: true, left: 0 }; open(cast, id, p, E);
 }
 
 // 어깨 너머 카메라: 나와 주민이 비스듬히 같이 보이게. 막히지 않은 쪽으로
-function shot(p, r) {
-  const d = hypot(r.x - p[0], r.z - p[1]) || 1, ux = (r.x - p[0]) / d, uz = (r.z - p[1]) / d, y = PLAZA.heightAt(r.x, r.z);
-  const at = (e) => [p[0] - ux * 1.5 - uz * 1.5 * e, p[1] - uz * 1.5 + ux * 1.5 * e], e = PLAZA.nav.solid(...at(1)) && !PLAZA.nav.solid(...at(-1)) ? -1 : 1, [x, z] = at(e);
-  return { pos: [x, PLAZA.heightAt(x, z) + 1.75, z], look: [r.x - ux * 0.3, y + 1.02, r.z - uz * 0.3], rate: 5, dur: 0.6 };
+function shot(p, r, E) {
+  const d = hypot(r.x - p[0], r.z - p[1]) || 1, ux = (r.x - p[0]) / d, uz = (r.z - p[1]) / d, y = E.height(r.x, r.z);
+  const at = (e) => [p[0] - ux * 1.5 - uz * 1.5 * e, p[1] - uz * 1.5 + ux * 1.5 * e], e = E.solid(...at(1)) && !E.solid(...at(-1)) ? -1 : 1, [x, z] = at(e);
+  return { pos: [x, E.height(x, z) + 1.75, z], look: [r.x - ux * 0.3, y + 1.02, r.z - uz * 0.3], rate: 5, dur: 0.6 };
 }
-export const chatCam = () => S?.cam || null;
+export const chatCam = (at = PLAZA_AT) => (S?.at === at && S.cam) || null;
 
-function open(cast, id, p) {
+function open(cast, id, p, E) {
   const talk = cast.chat(id); if (!talk) return void cast.talk(id);
   const box = el(`<section id="res-chat" role="dialog" aria-label="${RES[id].name}와 대화">
     <header><b>${RES[id].name}</b><span>AI 주민</span><i></i><button type="button" data-c="close">닫기 <kbd>Esc</kbd></button></header><div class="rc-main"></div><p class="rc-live" aria-live="polite"></p></section>`);
-  S = { id, cast, talk, box, hist: [], last: null, busy: false, cam: shot(p, talk.r), tips: TIPS[id] };
-  document.body.append(box); document.body.classList.add('trip-on'); setKeyGuard(onKey); plazaApi.sendInfo?.(); playUI('click');
+  S = { id, cast, talk, box, hist: [], last: null, busy: false, at: E, cam: shot(p, talk.r, E), tips: TIPS[id] };
+  document.body.append(box); setKeyGuard(onKey); E.on(true); playUI('click');
   for (const t of ['pointerdown', 'wheel']) box.addEventListener(t, (e) => e.stopPropagation());
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });
   box.addEventListener('compositionend', () => { if (S?.enter) { S.enter = false; setTimeout(send); } }); // 한글을 조합하던 중에 Enter를 눌러도 한 번에 보냄
   // 첫마디 = 오늘 첫인사 → 별명 묻기 → 들은 이야기·소식 → 나에게 묻기. 대답하면 무슨 말에 한 대답인지 AI도 알게 앞 대화에 넣음(닉네임은 {이름} 그대로)
-  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), pet = !yo && petDue(id), hi = yo || (pet ? FRIEND[id].pet : more(id, now) || (Math.random() < WALL_P && WALL[id]) /* 가끔 제4의 벽 */ || chat(id, seen.off ? RES[id].lines : FRIEND[id].ask)); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk', 5); if (pet) paintPet(); else start();
+  const now = cast.at, yo = greet(id, now, E.rain()), pet = !yo && petDue(id), hi = yo || (pet ? FRIEND[id].pet : more(id, now) || (Math.random() < WALL_P && WALL[id]) /* 가끔 제4의 벽 */ || chat(id, seen.off ? RES[id].lines : FRIEND[id].ask)); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk', 5); if (pet) paintPet(); else start();
 }
 const start = () => (seen.agreed ? paint() : paintAgree());
 function paintPet() { // 단짝이 되면 한 번: 별명으로 불러도 되나
@@ -67,8 +71,8 @@ function paintMemo(msg = '', sure = false) {
 async function memoAct(run, done) { const me = S; playUI('click'); S.box.querySelectorAll('.rc-main button').forEach((b) => { b.disabled = true; }); const r = await run(); if (S === me) { if (r?.status === 'ok') { S.hist = []; S.last = null; } paintMemo(r?.status === 'ok' ? done : '바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } }
 async function skip(k) { const { id } = S, n = k === 'k' ? KNOWN_DAYS - 1 : k === 'b' ? BEST_DAYS - 1 : 0; await resSkipDay(id, n); await newDay(id); closeChat(); // 연습용: 닫으면 '다음 날'이라 다시 반김
 }
-export function closeChat() {
-  if (!S) return; const s = S; S = null; s.talk.end(); s.box.remove(); document.body.classList.remove('trip-on'); setKeyGuard(null); plazaApi.sendInfo?.();
+export function closeChat(at = null) { // at = 그곳에서 하던 이야기만 닫음
+  if (!S || (at && S.at !== at)) return; const s = S; S = null; s.talk.end(); s.box.remove(); setKeyGuard(null); s.at.on(false);
 }
 function leave() { const { cast, id } = S, on = S.talk.on; closeChat(); if (on) cast.tell(id, byeOf(id, cast.at), 'wave'); } // 내가 닫으면 배웅 인사
 // 매 프레임: 주민이 사라졌거나(눈앞에서 벗어남·장면 바뀜) 로그아웃하면 닫음

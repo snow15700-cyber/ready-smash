@@ -814,6 +814,7 @@ addEventListener('keydown', (e) => {
   if ((e.code === 'KeyE' || e.code === 'Space') && view?.sled()?.on && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) { e.preventDefault(); if (!e.repeat) view.sled().act(); return; } // 🛷 밀기
   if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dressT || !nearK || !inHome || moving || shooting()) return;
   if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable || view?.deco.editing) return;
+  if (nearK.startsWith('rn:')) e.preventDefault(); // 💬 누른 e가 방금 열린 대화 칸에 적히지 않게
   useNear();
 });
 // 💡 침대에 누운 채 F = 방 불
