@@ -11,6 +11,7 @@ import { hud } from './hud.js';
 import { closeWindow, curScreen, show } from './screen.js';
 import { $, QUIET_M, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
+import { poolList, poolPeek } from './poolList.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
@@ -45,6 +46,7 @@ export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro() = 카메라가 뽑기방 문으로 들어가는 연출 (Promise, 못 하면 바로 끝남)
 export const dressHooks = { needLogin: null, gachaIntro: null, smashDemo: null, smashBusy: null, paddleDrop: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
+let poolCat = null; // 🗂️ 뽑기 [전체 보기]에서 고른 종류 (null = 닫힘, 'all' = 전체)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
 let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
 let selId = null; // 고른(입어 보는) 아이템. null이면 지금 장착한 것
@@ -223,7 +225,7 @@ function select(id) {
 export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 말하기 → '옷장에서 고르기'는 'emote')
   if (needLogin()) return;
   playUI('click');
-  dressTab = tab;
+  dressTab = tab; poolCat = null;
   if (cat && CATS[cat]) { closetCat = cat; closetGroup = groupOf(cat); pickSlot = -1; }
   sureId = null;
   resetOutfitSets();
@@ -653,6 +655,7 @@ function renderGacha() {
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
   const left = pool === 'xmas' ? xmasLeftText() : '';
+  let showAll = null; // 전체 목록 (열 수 있는 통만)
   const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>${left ? `<div class="pity-row"><em>12/31(목) 밤 12시까지 · ${left}</em><small>그 뒤엔 뽑기도, 코인으로 사기도 할 수 없어요. 가진 것은 그대로 남아요</small></div>` : ''}`;
   if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
   const ended = pool === 'xmas' && xmasEnded === true;
@@ -674,15 +677,19 @@ function renderGacha() {
     const hasMyth = items.some((i) => i.grade === 'myth');
     //    신화를 이미 가졌으면 0.5%, 줄어든 만큼 일반으로 (서버 131·165와 같게) — 12/27 사용자: 화면에도 알림
     const hadMyth = hasMyth && ITEMS.some((i) => gachaMyth(i) && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
-    const mythCats = [...new Set(items.filter((i) => i.grade === 'myth').map((i) => MYTH_WORD[i.cat] || CATS[i.cat].name))].join(' · '); // 이 통에서 나오는 신화 종류
+    const kinds = (gr) => [...new Set(items.filter((i) => i.grade === gr).map((i) => MYTH_WORD[i.cat] || CATS[i.cat].name))].join(' · '); // 이 통에서 그 등급으로 나오는 종류
     const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
     const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%${g === 'myth' ? `<small>(${hadMyth ? '신화를 가지고 있어서' : `신화를 가진 뒤에는 ${MYTH_OWNED * 100}%`})</small>` : ''}</span>`).join('');
-    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">신화는 ${mythCats}만 나와요</div>` : ''}`
+    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
         : '<div class="pity-row">전설 아이템은 아직 준비 중이에요</div>')
-      + `<small>지금 들어 있는 것 ${items.length}종 · 중복이면 ${ic('puzzle')} 조각으로 바뀌어요</small>`;
+      + poolPeek(items, { owns, kinds, sel: selId })
+      + `<small>중복이면 ${ic('puzzle')} 조각으로 바뀌어요</small>`;
+    showAll = () => poolList(items, poolCat, { owns, sel: selId, rate: (g) => Math.round(rate(g) * 1000) / 10 });
   }
+  renderPool(showAll);
+  const row = $('gacha-desc').querySelector('.pl-row'); if (row) enableWheelX(row);
   // 무료 뽑기(25): 남은 횟수가 뽑을 횟수만큼 있으면 코인 대신 무료
   const free = account.shop?.free ?? 0;
   for (const n of [1, 10]) {
@@ -692,6 +699,30 @@ function renderGacha() {
     b.disabled = shopBusy || !ready || !open || (!f && coins < GACHA_PRICE[n]);
   }
   if (open && free > 0) $('gacha-desc').insertAdjacentHTML('afterbegin', `<div class="free-row">🎁 무료 뽑기 <b>${free}회</b> 남았어요<small>🎉 무료 뽑기 횟수는 모든 뽑기 통에서 <b>같이 쓰는</b> 횟수예요. 나눠서 뽑아 보세요!</small></div>`);
+}
+
+// 🗂️ 전체 목록 (poolList.js): 뽑기 창 자리에 그대로 펼침. 다시 그려도 보던 자리 유지
+const poolBox = Object.assign(document.createElement('div'), { id: 'pool-list' });
+$('pane-gacha').append(poolBox);
+function renderPool(make) {
+  const on = poolCat !== null && !!make, at = poolBox.querySelector('.pl-scroll')?.scrollTop || 0;
+  $('pane-gacha').classList.toggle('pool-open', on);
+  poolBox.innerHTML = on ? make() : '';
+  if (on) poolBox.querySelector('.pl-scroll').scrollTop = at;
+}
+$('pane-gacha').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-pool-cat]'), open = e.target.closest('[data-pool-all]'), back = e.target.closest('[data-pool-back]'), li = e.target.closest('#pool-list li[data-id]');
+  if (shopBusy || !(c || open || back || li)) return;
+  playUI('click');
+  if (li) { pickPool(li.dataset.id); return; }
+  poolCat = back ? null : c ? c.dataset.poolCat : 'all';
+  if (back && selId) select(null);
+  renderGacha(); renderSpot();
+  const sc = poolBox.querySelector('.pl-scroll'); if (sc) sc.scrollTop = 0;
+});
+function pickPool(id) { // 목록에서 고르기: 왼쪽에 크게 (목록은 다시 안 그림)
+  select(id); renderSpot();
+  for (const x of $('pane-gacha').querySelectorAll('li.card[data-id]')) x.classList.toggle('sel', x.dataset.id === id);
 }
 
 // 뽑기: 뽑기방 문으로 들어가 가챠샵 화면(src/gachaShop.js)이 뜨고, 서버 결과가 오면 동전부터 시작한다.
@@ -896,7 +927,7 @@ for (const t of ['closet', 'gacha', 'title']) {
   $(`tab-${t}`).addEventListener('click', () => {
     if (dressTab === t) return;
     playUI('click');
-    dressTab = t;
+    dressTab = t; poolCat = null;
     sureId = null;
     resetOutfitSets();
     select(null);
@@ -908,7 +939,7 @@ for (const t of ['char', 'arena', 'xmas']) {
   $(`shop-tab-${t}`)?.addEventListener('click', () => {
     if (shopTab === t || shopBusy) return;
     playUI('click');
-    shopTab = t;
+    shopTab = t; if (poolCat) poolCat = 'all';
     $('gacha-result').innerHTML = '';
     setMsg('');
     select(null);
@@ -964,8 +995,7 @@ $('gacha-desc').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');
   if (!li || shopBusy) return;
   playUI('click');
-  select(li.dataset.id);
-  renderSpot();
+  pickPool(li.dataset.id);
 });
 $('gacha-result').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');

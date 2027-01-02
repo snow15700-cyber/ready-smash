@@ -42,4 +42,5 @@
 @import './styles/duo.css'; /* 🏓 가상 탁구대 (modes.md 6-1장) */
 @import './styles/solo.css'; /* 🏓 탁구만 여는 입구 첫 화면 (pingpong-solo.md) */
 @import './styles/paddleDrop.css'; /* 🎰 신화 탁구채 뽑기 등장 장면 (paddle-myth.md 13장) */
+@import './styles/poolList.css';
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */
