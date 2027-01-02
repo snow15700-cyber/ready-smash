@@ -21,3 +21,12 @@ export const RESIDENTS = [
 export const RES = Object.fromEntries(RESIDENTS.map((r) => [r.id, r]));
 // 🍞 김제빵: 주민은 아니지만 같은 대화 창으로 이야기함 (kimChat.js, residents.md 7-8). 돌아다니는 사람 목록(RESIDENTS)에는 안 넣음
 RES.baker = { id: 'baker', place: 'plaza', job: '빵집 주인', tag: '빵집 주인', name: '김제빵', lines: ['반죽은 서두르면 안 돼요. 저도 그렇고요.', '빵 냄새가 나면 거의 다 온 거예요.', '탁구채로는 빵을 못 구워요. 해 봤어요.'] };
+// 🧭 다섯 번째 부탁까지 끝낸 단골 (npcChat.js, residents.md 7-9). lines = 대화를 못 할 때 하는 말
+for (const [id, name, lines] of [
+  ['late', '지각 대리', ['산책이에요. 출근 아니에요.', '이 동네는 좋아요. 지각할 데가 없거든요.']],
+  ['angler', '낚시 영감', ['쉿. 물고기가 듣고 있어.']],
+  ['butler', '고양이 집사', ['목소리를 낮춰 주십시오. 위에서 주무십니다.']],
+  ['penguin', '가짜 펭귄', ['꽥? …아니, 펭귄은 뭐라고 울더라.', '걸음걸이 어때요? 뒤뚱, 뒤뚱.']],
+  ['snowkid', '눈사람 아이', ['에취!']],
+  ['star', '별 보는 사람', ['만 삼백이십… 아, 어디까지 셌더라.', '걸으면서 세면 자꾸 틀려요.']],
+]) RES[id] = { id, place: 'village', job: '이웃', tag: '이웃', name, lines };

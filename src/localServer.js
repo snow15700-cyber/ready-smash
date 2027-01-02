@@ -10,6 +10,7 @@ import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 // 159 🧭 김제빵 부탁: 랠리가 끝날 때마다
 function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
+const resOk = (p, id) => !['late', 'angler', 'butler', 'penguin', 'snowkid', 'star'].includes(id) || p.npc?.[id]?.step >= 5 || new URLSearchParams(globalThis.location?.search || '').has('npchome'); // ?npchome=1 = 다 끝낸 것처럼 (npc/neighbor.js TRY) · 203 🧭 단골은 다섯 번째 부탁까지 끝내야 수다
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { BEST_DAYS, DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD, editMemos, kstDay, showMemos } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
@@ -2471,7 +2472,8 @@ function localServerCore(fn, a) {
     else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: R.agrees[p.id]?.v >= 4, left: Math.max(RES_TURNS - used, 0) };
     else if (fn === 'pingpong_res_agree') { if (!(R.agrees[p.id]?.v >= 4)) R.agrees[p.id] = { at: now, v: 4 }; out = { status: 'ok' }; }
     else if (fn === 'pingpong_res_begin') {
-      if (!(R.agrees[p.id]?.v >= 4)) out = { status: 'agree' };
+      if (!resOk(p, a.p_res)) out = { status: 'bad' };
+      else if (!(R.agrees[p.id]?.v >= 4)) out = { status: 'agree' };
       else if (!R.on) out = { status: 'off' };
       else if (used >= RES_TURNS) out = { status: 'daily' };
       else if (today + RES_EST > cap) out = { status: 'budget' };
@@ -2482,7 +2484,8 @@ function localServerCore(fn, a) {
       else { t.state = a.p_hash ? 'ok' : 'fail'; t.hash = a.p_hash; R.days[t.day] = Math.max((R.days[t.day] || 0) - t.est + (a.p_usd ?? t.est), 0); out = { status: 'ok' }; }
     } else if (fn === 'pingpong_res_friend') {
       const act = a.p_act, k = `${p.id}:${a.p_res}`, f = FR[k]; out = { status: 'ok' };
-      if (act === 'meet') { if (!f) FR[k] = { days: 1, last: day, pet: null }; else if (f.last !== day) { f.days++; f.last = day; } }
+      if (act !== 'me' && !resOk(p, a.p_res)) out = { status: 'bad' };
+      else if (act === 'meet') { if (!f) FR[k] = { days: 1, last: day, pet: null }; else if (f.last !== day) { f.days++; f.last = day; } }
       else if (act === 'pet') { if (!(f?.days >= BEST_DAYS)) out = { status: 'not_yet' }; else f.pet = a.p_val === 'yes' ? '에이스' : ''; }
       else if (act === 'forget') delete FR[k];
       if (out.status === 'ok') out.friends = Object.fromEntries(Object.entries(FR).filter(([q]) => q.startsWith(`${p.id}:`)).map(([q, v]) => [q.slice(p.id.length + 1), { days: v.days, gap: v.last ? dayN(day) - dayN(v.last) : null, pet: v.pet, has: !!v.memos?.length }]));

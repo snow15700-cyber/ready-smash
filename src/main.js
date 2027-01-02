@@ -29,6 +29,7 @@ import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (account
 import './ui/plaza.js';
 import { SOLO } from './solo/flag.js';
 import { AI_LOOK } from './match.js';
+import { fadeArena, soloStand, standing } from './solo/stand.js';
 import { enterSolo, soloCam, soloLook } from './solo/home.js'; // 🏓 탁구만 여는 입구 /pingpong/ (docs/dev/pingpong-solo.md)
 import './ui/seat.js'; // 🪑 중복 접속: 같은 아이디는 나중에 켠 화면만 (accounts.md 1-2)
 import './ui/soundBtn.js';
@@ -252,7 +253,7 @@ function loop() {
   const now = performance.now() / 1000;
   if (perf && !bc.contains('tt-join')) perf.use(); // 🏠 내 집·마을에서 돌아옴 → 다시 광장·경기를 잼
   if (perf) perf.begin(now);
-  if (game || $('dress').classList.contains('hidden')) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
+  if (game || $('dress').classList.contains('hidden') || (SOLO && standing())) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
     lobbyDemo.stopSmash(world);
     if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
   }
@@ -301,7 +302,7 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else { pt = pnow(); dressCam(now); if (SOLO && curScreen !== 'dress') soloCam(now); plap('꾸미기 화면', pt); }
+  else { pt = pnow(); if (!SOLO || !soloStand(now)) { dressCam(now); if (SOLO && curScreen !== 'dress') soloCam(now); } plap('꾸미기 화면', pt); }
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
@@ -310,9 +311,9 @@ function loop() {
   plap('옷 움직임', pt);
   // 🎒 빠른 매치가 잡혔으면(matchPrep.js) GO 뒤부터 그 경기 방장 것 — 방에 방장 정보가 오기 전에도 (예전엔 그사이 체육관을 지었다가 다시 지음)
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
-  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (preview && !game ? preview.look : SOLO ? soloLook() : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (SOLO ? soloLook() : preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   pt = pnow();
-  world.setArena(arenaOf(arenaLook));
+  world.setArena(arenaOf(arenaLook)); if (SOLO) fadeArena();
   plap('배경 바꾸기·짓기', pt); pt = pnow();
   if (room && !prepBusy()) warmWave(); // 대기실: 경기 배경·물결 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게) — 🎒 가방이 있으면 가방이 함 (matchPrep.js)
   world.setBallSkin(ballOf(arenaLook)); // 탁구공도 배경처럼: 방에서는 방장 것
