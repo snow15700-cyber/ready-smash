@@ -19,18 +19,19 @@ import { PERF_ON, hold, pmark } from './perfProbe.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
-const LITE_KEY = 'smash-lite-look'; // (예전) 느려서 B로 내려간 브라우저 — 이제는 아래 smash-lite-step으로 (읽기만)
+const LITE_KEY = 'smash-lite-look'; // (예전) 느려서 B로 내려간 브라우저 — 이제는 아래 smash-lite-step으로 (지우기만)
 const STEP_KEY = 'smash-lite-step'; // 느려서 몇 단계까지 가볍게 했는지 (0~4, 지우면 다시 처음 모습부터)
 const lq = new URLSearchParams(location.search).get('lite');
 const LITE_FORCED = lq != null && /^[0-4]$/.test(lq); // ?lite=0~4 로 고정 (시험용, 이때는 저절로 안 내려감)
-// 🖥️ 화질 5단계 (12/27 사용자 확정): 최상(0)~최하(4). 기본 최상. 고르기 전에만 느리면 저절로 낮추고, ⚙️ 설정에서 직접 고르면 그대로 지킴
+// 🖥️ 화질 5단계 (12/27 사용자 확정): 최상(0)~최하(4). 기본 중(2, 1/2 사용자 확정). 고르기 전에만 느리면 저절로 낮추고, ⚙️ 설정에서 직접 고르면 그대로 지킴
 export const QUAL = ['최상', '상', '중', '하', '최하'];
-const PICK_KEY = 'smash-qual', RESET_KEY = 'smash-qual-v1'; // 직접 고른 것 · 예전에 저절로 낮아진 것을 최상으로 한 번 되돌렸는지
+const PICK_KEY = 'smash-qual', RESET_KEY = 'smash-qual-v2'; // 직접 고른 것 · 예전 기억(직접 고른 것도)을 지우고 모두 기본 '중'으로 한 번 맞췄는지
 const GLASS_KEY = 'smash-lite-glass', HOME_KEY = 'smash-lite-home'; // 창 뒤 흐림(main.js) · 내 집·마을(homeLite.js)
-try { if (!localStorage.getItem(RESET_KEY)) { for (const k of [STEP_KEY, LITE_KEY, GLASS_KEY, HOME_KEY]) localStorage.removeItem(k); localStorage.setItem(RESET_KEY, '1'); } } catch {}
-let saved = 0, picked = false;
+try { if (!localStorage.getItem(RESET_KEY)) { for (const k of [STEP_KEY, LITE_KEY, PICK_KEY, GLASS_KEY, HOME_KEY]) localStorage.removeItem(k); localStorage.setItem(RESET_KEY, '1'); } } catch {}
+export const QUAL_DEF = 2; // 기본 화질 '중'
+let saved = QUAL_DEF, picked = false;
 if (lq === '0' && !PERF_ON) try { for (const k of [STEP_KEY, LITE_KEY, PICK_KEY]) localStorage.removeItem(k); } catch {} // ?lite=0 = 기억 지우기 (다음부터 처음 모습에서 다시 잼). 렉 찾기 판(?fps=1)과 같이 쓰면 안 지움 — 고사양으로 재고 나서 원래 단계로 돌아가게
-try { saved = Math.min(4, Math.max(0, parseInt(localStorage.getItem(STEP_KEY), 10) || (localStorage.getItem(LITE_KEY) === '1' ? 1 : 0))); } catch {}
+try { saved = Math.min(4, Math.max(QUAL_DEF, parseInt(localStorage.getItem(STEP_KEY), 10) || 0)); } catch {}
 try { const p = localStorage.getItem(PICK_KEY); if (/^[0-4]$/.test(p || '')) { saved = +p; picked = true; } } catch {}
 export const qualPicked = () => picked; // 직접 골랐으면 저절로 낮추는 것들(liteGuard·homeGuard·glassGuard)이 모두 쉼
 // 가볍게 단계 (12/15 재설계): 0 처음(DPR≤1.5 · 그림자 2048 · C) · 1 그림자 1024 · 2 선명도 0.8배(≤1.2) · 3 분위기 B + 선명도 1 · 4 그림자 512 + 선명도 1

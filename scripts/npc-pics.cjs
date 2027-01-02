@@ -5,7 +5,7 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirn
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('오류', e.message));
-  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html');
+  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?lite=0');
   const pics = await p.evaluate(async () => {
     const THREE = await import('/node_modules/.vite/deps/three.js'), { NPCS } = await import('/src/games/npc/data.js'), { createNpc } = await import('/src/games/npc/people.js'), out = {};
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 0.9, 0.05, 20), l = new THREE.DirectionalLight('#fff1dc', 2);

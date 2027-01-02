@@ -32,7 +32,7 @@ const LAUNCH = { args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-uns
 async function plaza(b) {
   const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', (e) => console.log('오류', e.message));
   await p.addInitScript(() => { localStorage.setItem('smash-howto-seen', '1'); });
-  await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${WHAT}`);
+  await p.goto(`${BASE}/?intro=0&lite=0&debug=1&wx=clear&sky=${WHAT}`);
   await p.waitForSelector('#login-nick', { state: 'attached' });
   await p.evaluate(() => { const n = document.querySelector('#login-nick'); n.value = '손님'; n.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#btn-guest').click(); });
   await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
@@ -60,7 +60,7 @@ async function real(b, sea, list) {
   for (const [i, sky] of list.entries()) {
     const p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', (e) => console.log('오류', e.message));
     await p.addInitScript(() => { localStorage.setItem('smash-howto-seen', '1'); });
-    await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${sky}&xmas=${sea[0] === 'x' ? 1 : 0}&winter=${sea[0] === 'n' ? 0 : 1}&isle=${ISLE ? 1 : 0}`);
+    await p.goto(`${BASE}/?intro=0&lite=0&debug=1&wx=clear&sky=${sky}&xmas=${sea[0] === 'x' ? 1 : 0}&winter=${sea[0] === 'n' ? 0 : 1}&isle=${ISLE ? 1 : 0}`);
     await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
     await p.evaluate(() => window.__smash.world.plaza.ready); await p.waitForTimeout(6000);
     await p.evaluate(() => { window.__smashPause = true; }); await p.waitForTimeout(700);

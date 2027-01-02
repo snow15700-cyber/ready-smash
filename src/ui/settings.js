@@ -3,7 +3,7 @@
 import { $, world } from './state.js';
 import { playUI } from '../audio.js';
 import { camInvert, setCamInvert } from '../camPrefs.js';
-import { QUAL, lite, pickQual, qualPicked } from '../plazaLook.js';
+import { QUAL, QUAL_DEF, lite, pickQual, qualPicked } from '../plazaLook.js';
 import { homeStep, onHomeStep } from '../games/home/homeLite.js';
 import { hud } from './hud.js';
 
@@ -20,7 +20,7 @@ const nowStep = () => (document.body.classList.contains('home-on') ? homeStep() 
 function syncQual() {
   const n = nowStep();
   [...box.children].forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-pressed', String(i === n)); });
-  note.textContent = qualPicked() ? '' : n ? '느려서 저절로 낮췄어요' : '느리면 저절로 낮춰요';
+  note.textContent = qualPicked() ? '' : n > QUAL_DEF ? '느려서 저절로 낮췄어요' : '느리면 저절로 낮춰요';
 }
 if (box) {
   box.innerHTML = QUAL.map((t) => `<button type="button" class="small">${t}</button>`).join('');
