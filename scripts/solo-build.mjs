@@ -1,7 +1,7 @@
 // 🏓 탁구 입구 /pingpong/ 를 가볍게 (docs/dev/pingpong-solo.md 9장): 배포할 때 탁구 입구만 따로 한 번 더 묶음
 //  · 소스는 그대로 두고, 이 묶음에서만 광장·낚시·집 파일을 빈 것(EMPTY)이나 짧은 것(src/solo/lite/)으로 바꿔 넣음 → 받는 양이 절반
 //  · 빈 것 = 원래 파일이 내보내는 이름마다 '아무것도 안 하는 함수'(빈 글자를 돌려줌). 부르는 쪽은 고칠 필요 없음
-//  · 개발 서버(npm run dev)의 /pingpong/ 은 원래대로 전부 받음. 가벼운 것을 보려면 npm run build 뒤 npx vite preview
+//  · npm run dev의 /pingpong/ 은 전부 받음. 가벼운 것을 보려면 게임 켜기.bat 또는 npm run build 뒤 npx vite preview
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build, parseAst } from 'vite';
