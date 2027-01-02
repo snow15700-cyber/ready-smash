@@ -14,11 +14,13 @@ import { AI_IDS, BEST_DAYS, DAY_TURNS, HELP, HIST, KNOWN_DAYS, LINES, MAX_Q, TIP
 
 const { hypot } = Math, REST = 5 * 60000, OVER = `오늘 ${DAY_TURNS}마디를 다 썼어요. 내일 또 이야기해요.`; // 한도·꺼짐이면 이만큼 뒤에 다시 물어봄
 let S = null, offTill = 0, asking = false, seen = null, passed = ''; // S = 지금 대화 · passed = 안내를 보고 [다음에]를 누른 주민(다른 주민은 안내 없이 정해진 말만) · seen = 서버에서 읽은 { agreed, left }
+const withJosa = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가'); // 김제빵이 · 공도사가
 const el = (html) => Object.assign(document.createElement('template'), { innerHTML: html.trim() }).content.firstChild, $ = (q) => S?.box.querySelector(q);
 // 어디서 이야기하나: pos 내 자리 · ok 걸을 수 있는 때인가 · height·solid = 카메라 자리 · rain · on(켜짐) = 화면 단추 숨기기. 마을 것은 villageResidents.js가 만듦
 export const PLAZA_AT = { pos: () => plazaApi.pos(), ok: () => plazaApi.canWalk(), height: PLAZA.heightAt, solid: PLAZA.nav.solid, rain: () => plazaApi.raining?.(), on: (v) => { document.body.classList.toggle('trip-on', v); plazaApi.sendInfo?.(); } };
 export const villageAt = (o) => ({ pos: o.pos, ok: o.ok, height: walkY, solid: o.solid, rain: () => false, on: o.on });
-export const chatting = (at = null) => !!S && (!at || S.at === at);
+const isAt = (at) => !!S && (S.at === at || S.at.in === at); // in = 그곳에 딸린 자리 (김제빵은 광장 안, kimChat.js)
+export const chatting = (at = null) => !!S && (!at || isAt(at));
 
 // 말 걸기 (plazaResidents.js). AI로 못 하면 정해진 말
 export async function talkTo(cast, id, E = PLAZA_AT) {
@@ -37,13 +39,13 @@ function shot(p, r, E) {
   const at = (e) => [p[0] - ux * 1.5 - uz * 1.5 * e, p[1] - uz * 1.5 + ux * 1.5 * e], e = E.solid(...at(1)) && !E.solid(...at(-1)) ? -1 : 1, [x, z] = at(e);
   return { pos: [x, E.height(x, z) + 1.75, z], look: [r.x - ux * 0.3, y + 1.02, r.z - uz * 0.3], rate: 5, dur: 0.6 };
 }
-export const chatCam = (at = PLAZA_AT) => (S?.at === at && S.cam) || null;
+export const chatCam = (at = PLAZA_AT) => (isAt(at) && S.cam) || null;
 
 function open(cast, id, p, E) {
   const talk = cast.chat(id); if (!talk) return void cast.talk(id);
-  const box = el(`<section id="res-chat" role="dialog" aria-label="${RES[id].name}와 대화">
-    <header><b>${RES[id].name}</b><span>주민</span><i></i><button type="button" data-c="close">닫기 <kbd>Esc</kbd></button></header><div class="rc-main"></div><p class="rc-live" aria-live="polite"></p></section>`);
-  S = { id, cast, talk, box, hist: [], last: null, busy: false, at: E, cam: shot(p, talk.r, E), tips: TIPS[id] };
+  const box = el(`<section id="res-chat" role="dialog" aria-label="${RES[id].name} 대화">
+    <header><b>${RES[id].name}</b><span>${RES[id].tag || '주민'}</span><i></i><button type="button" data-c="close">닫기 <kbd>Esc</kbd></button></header><div class="rc-main"></div><p class="rc-live" aria-live="polite"></p></section>`);
+  S = { id, cast, talk, box, hist: [], last: null, busy: false, at: E, cam: E.cam || shot(p, talk.r, E), tips: TIPS[id] };
   document.body.append(box); setKeyGuard(onKey); E.on(true); playUI('click');
   for (const t of ['pointerdown', 'wheel']) box.addEventListener(t, (e) => e.stopPropagation());
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });
@@ -62,7 +64,7 @@ async function pet(yes) {
 }
 // 💛 이 주민이 기억하는 나: 메모 보기·한 줄 지우기·별명·모두 잊기
 function paintMemo(msg = '', sure = false) {
-  const id = S.id, L = memosOf(id), P = petOf(id), box = $('.rc-main'); box.innerHTML = `<p class="rc-ask"><b>${RES[id].name}이 기억하는 나</b></p><ul class="rc-memo"></ul><p class="rc-note">나눈 이야기에서 다섯 줄까지만 적어 둬요. 암호로 잠가 내 계정에 보관하고, 운영자 화면에는 나오지 않아요. 60일 동안 이야기하지 않으면 지워져요.</p><p class="rc-msg" role="${sure ? 'alert' : 'status'}"></p>
+  const id = S.id, L = memosOf(id), P = petOf(id), box = $('.rc-main'); box.innerHTML = `<p class="rc-ask"><b>${withJosa(RES[id].name)} 기억하는 나</b></p><ul class="rc-memo"></ul><p class="rc-note">나눈 이야기에서 다섯 줄까지만 적어 둬요. 암호로 잠가 내 계정에 보관하고, 운영자 화면에는 나오지 않아요. 60일 동안 이야기하지 않으면 지워져요.</p><p class="rc-msg" role="${sure ? 'alert' : 'status'}"></p>
     <div class="rc-acts">${sure ? '<button type="button" data-c="memo">그만두기</button><button type="button" class="big" data-c="forget">모두 잊기</button>' : `${resSkipDay ? '<span class="rc-test">연습용 <button type="button" data-skip="0">다음 날로</button><button type="button" data-skip="k">아는 사이로</button><button type="button" data-skip="b">단짝으로</button></span>' : ''}<button type="button" data-c="sure">나를 잊어 줘</button><button type="button" class="big" data-c="back">돌아가기</button>`}</div>`;
   const ul = $('.rc-memo'), row = (t, label, d) => { const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', textContent: label }); Object.assign(b.dataset, d); b.setAttribute('aria-label', `${t} ${label}`); li.append(Object.assign(document.createElement('span'), { textContent: t }), b); ul.append(li); };
   if (P) row(`별명: ${P}`, '그냥 이름으로', { c: 'pet-off' }); for (const m of L) row(m.memo, '지우기', { del: m.id }); if (!P && !L.length) ul.append(Object.assign(document.createElement('li'), { textContent: '아직 적어 둔 이야기가 없어요.' }));
@@ -72,7 +74,7 @@ async function memoAct(run, done) { const me = S; playUI('click'); S.box.querySe
 async function skip(k) { const { id } = S, n = k === 'k' ? KNOWN_DAYS - 1 : k === 'b' ? BEST_DAYS - 1 : 0; await resSkipDay(id, n); await newDay(id); closeChat(); // 연습용: 닫으면 '다음 날'이라 다시 반김
 }
 export function closeChat(at = null) { // at = 그곳에서 하던 이야기만 닫음
-  if (!S || (at && S.at !== at)) return; const s = S; S = null; s.talk.end(); s.box.remove(); setKeyGuard(null); s.at.on(false);
+  if (!S || (at && !isAt(at))) return; const s = S; S = null; s.talk.end(); s.box.remove(); setKeyGuard(null); s.at.on(false);
 }
 function leave() { if (!seen.agreed) passed = S.id; const { cast, id } = S, on = S.talk.on; closeChat(); if (on) cast.tell(id, byeOf(id, cast.at), 'wave'); } // 내가 닫으면 배웅 인사
 // 매 프레임: 주민이 사라졌거나(눈앞에서 벗어남·장면 바뀜) 로그아웃하면 닫음

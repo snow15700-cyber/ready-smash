@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiLocal } from './scripts/ai-local.mjs'; // 💬 내 PC에서 주민 AI
@@ -16,6 +16,8 @@ const until09Dev = {
       const [path, qs] = req.url.split('?');
       if (path === '/until09') { res.statusCode = 302; res.setHeader('Location', '/until09/' + (qs ? '?' + qs : '')); return res.end(); }
       if (path === '/until09-direct.js') req.url = '/src/games/commute/direct.js'; // 09시를 바로 열 때 서버 잇기 (commute/launch.md)
+      if (path === '/pingpong') { res.statusCode = 302; res.setHeader('Location', '/pingpong/' + (qs ? '?' + qs : '')); return res.end(); } // 🏓 탁구만 여는 입구
+      if (path === '/pingpong/') req.url = '/index.html' + (qs ? '?' + qs : '');
       if (path === '/until09/') req.url = '/until09/index.html' + (qs ? '?' + qs : '');
       next();
     });
@@ -46,6 +48,26 @@ const until09Pack = {
     });
     pack(/ *<link rel="stylesheet" href="(css\/[\w-]+\.css)">\n/g, (files) => `    <link rel="stylesheet" href="${put('all', 'css', files.map((f) => readFileSync(dir + f, 'utf8')).join('\n'))}">\n`);
     writeFileSync(dir + 'index.html', html);
+  },
+};
+
+// 🏓 탁구만 여는 입구 (docs/dev/pingpong-solo.md): 같은 게임을 /pingpong/ 주소로도 — 만든 index.html을 제목·소개 글만 바꿔 한 벌 더
+const pingpongPage = {
+  name: 'pingpong-page',
+  apply: 'build',
+  configResolved(c) { pingpongPage.out = resolve(c.root, c.build.outDir); },
+  closeBundle() {
+    const dir = pingpongPage.out;
+    if (!existsSync(dir + '/index.html')) return;
+    const T = '준비하시고, 스매시! 탁구', D = '김제빵에게 배우고 바로 겨루는 3D 탁구예요. 설치 없이 휴대폰에서도 컴퓨터에서도 쳐요.';
+    const html = readFileSync(dir + '/index.html', 'utf8').replace(/<title>[^<]*/, `<title>${T}`)
+      .replace(/(<meta (?:property|name)="(?:og:|twitter:)title" content=")[^"]*/g, `$1${T}`)
+      .replace(/(<meta (?:property|name)="(?:og:|twitter:)?description" content=")[^"]*/g, `$1${D}`)
+      .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")(https:\/\/[^"]*\/)"/g, '$1$2pingpong/"')
+      .replace(/ *<link rel="manifest"[^>]*>\n?/, ''); // 앱 설치는 광장 게임 것
+    if (!html.includes(`<title>${T}`) || html.split(D).length !== 4 || html.split('/pingpong/"').length !== 3) throw new Error('탁구 입구: index.html 머리 모양이 바뀌었어요');
+    mkdirSync(dir + '/pingpong', { recursive: true });
+    writeFileSync(dir + '/pingpong/index.html', html);
   },
 };
 
@@ -121,7 +143,7 @@ const devMockInputs = {
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) },
-  plugins: [until09Dev, until09Pack, aiLocal],
+  plugins: [until09Dev, until09Pack, pingpongPage, aiLocal],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],

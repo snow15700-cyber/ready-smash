@@ -1,5 +1,6 @@
 // 🍞 김제빵을 이겨라 — 시작·진행·연출 (docs/dev/kimch.md). 경기 자체는 보통 1대1(match.js)이고, 김제빵 자리를 brain.js가 친다
 // 네트워크를 안 쓴다(혼자). 진 횟수·연출은 이 화면에서만, 코인·칭호는 서버(progress.js)
+import { SOLO } from '../../solo/flag.js';
 import { account, aiStart, kimchRally, myEquip } from '../../account.js';
 import { audioBus, initAudio, playUI } from '../../audio.js';
 import { Game } from '../../game.js';
@@ -22,8 +23,10 @@ import { kc } from './hook.js';
 import { RIM, RIM_DAY, faceOf, tiltHead } from './darkLook.js';
 import { LESSONS } from './lessons.js';
 import { begin, learned, lost, prog, save, sync, won } from './progress.js';
+import { canChat, kimChat } from '../residents/kimChat.js';
 import { closeWin, guide, hideAll, hideGuide, menuWin, resultWin, say } from './ui.js';
 
+const OUT = SOLO ? '처음 화면으로' : '광장으로';
 const SOFT_AFTER = 3; // 이만큼 지면 '조금 살살'
 let room = null; // 빵집 장치 (backroom.js)
 let host = null; // 광장 쪽 { go(시작 함수, 배경 꾸미기), rally(), look }
@@ -41,7 +44,7 @@ addEventListener('pointerdown', next, true);
 const scene = (f) => f().catch((e) => { if (e !== 'stop') console.warn('[kimch]', e); });
 
 // ───── 메뉴 ─────
-export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
+export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 안내 창) · { stage: n } = 바로 n단계 (탁구 첫 화면)
   if (h) host = h;
   menuOn = true;
   let win = null;
@@ -54,9 +57,9 @@ export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 �
     say(''); near = true; host.go(fn, bakery()); near = false; kimOff(); menuOn = gate = false;
   };
   const rally = async () => { if (cur) { close(); leave(); host.rally(true); return; } closeWin(); win = null; if (await kimTake()) { host.rally(false); kimOff(); menuOn = false; } };
-  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
+  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onTalk: !SOLO && !cur && canChat() ? () => { close(); kimOff(); kimChat(); } : null, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
   if (!cur) kimMenu(close);
-  if (auto) launch(() => startLesson(1)); else draw();
+  if (auto) launch(() => (auto.stage ? startStage(auto.stage) : startLesson(1))); else draw();
   const s0 = prog().stage, l0 = prog().lessons;
   sync().then(() => { if (menuOn && win && !document.getElementById('kc-win')?.hidden && (prog().stage !== s0 || prog().lessons !== l0)) draw(); });
 }
@@ -167,7 +170,7 @@ async function ending(id) {
 
 // 결과 화면(승리 포즈)이 끝난 뒤: 다음에 할 일
 async function finish(st) {
-  const id = tok, c = cur, menu = { t: '단계 고르기', fn: () => { closeWin(); openMenu(null); } }, out = { t: '광장으로', text: true, fn: exit };
+  const id = tok, c = cur, menu = { t: '단계 고르기', fn: () => { closeWin(); openMenu(null); } }, out = { t: OUT, text: true, fn: exit };
   if (c.win) await Promise.race([c.done, new Promise((r) => setTimeout(r, 4000))]);
   if (id !== tok) return;
   await c.show; // 10단계 결말이 다 끝난 뒤에
@@ -177,7 +180,7 @@ async function finish(st) {
   if (c.win) {
     const n = st.n + 1, more = n <= LAST;
     resultWin({ title: more ? `${st.n}단계 통과` : '김제빵을 이겼어요', say: st.win || (more ? '' : '아깝다. 반죽은 다 해 놨는데.'), tip: st.dark && c.got?.coins && account.shop?.kim !== null ? '이 차림을 꾸미기에서 살 수 있어요' : '', got: c.got || { fail: true }, titleGot: c.got?.title ? '뒷문을 연 자' : '', dark: more && n > SHOWN,
-      acts: [...(more ? [{ t: n === SHOWN + 1 ? '뒷문으로 들어가기' : `${n}단계 ${STAGES[n - 1].rank}`, main: true, fn: () => startStage(n) }] : [{ t: '광장으로', main: true, fn: exit }]), menu, ...(more ? [out] : [])], esc: exit });
+      acts: [...(more ? [{ t: n === SHOWN + 1 ? '뒷문으로 들어가기' : `${n}단계 ${STAGES[n - 1].rank}`, main: true, fn: () => startStage(n) }] : [{ t: OUT, main: true, fn: exit }]), menu, ...(more ? [out] : [])], esc: exit });
   } else {
     const soft = !st.dark && c.lose >= SOFT_AFTER;
     resultWin({ title: '아쉬워요', say: st.lose || '', tip: st.dark ? '' : `잘 통하는 기술: ${st.weak}`, dark: !!st.dark,
@@ -217,7 +220,7 @@ function startLesson(k) {
   const nextWin = (title, got) => {
     const more = k < LESSONS.length;
     hideGuide(); game.paused = true; setMatch(null); cur.ended = true;
-    resultWin({ title, got, acts: [more ? { t: `수업 ${k + 1} ${LESSONS[k].name}`, main: true, fn: () => startLesson(k + 1) } : { t: `${Math.min(prog().stage + 1, SHOWN)}단계 도전`, main: true, fn: () => startStage(Math.min(prog().stage + 1, SHOWN)) }, { t: '단계 고르기', fn: () => { closeWin(); openMenu(null); } }, { t: '광장으로', text: true, fn: exit }], esc: exit });
+    resultWin({ title, got, acts: [more ? { t: `수업 ${k + 1} ${LESSONS[k].name}`, main: true, fn: () => startLesson(k + 1) } : { t: `${Math.min(prog().stage + 1, SHOWN)}단계 도전`, main: true, fn: () => startStage(Math.min(prog().stage + 1, SHOWN)) }, { t: '단계 고르기', fn: () => { closeWin(); openMenu(null); } }, { t: OUT, text: true, fn: exit }], esc: exit });
   };
   const skip = () => { if (tok === id) nextWin(`수업 ${k} 건너뜀`, null); };
   async function done() { hideGuide(); const got = await learned(k); if (tok === id) nextWin(`수업 ${k} 끝`, got); }

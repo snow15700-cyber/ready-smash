@@ -1,3 +1,4 @@
+import { SOLO } from '../solo/flag.js';
 import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, fmtRecCode, getMyRanks, lastNick, login, logout, logoutAll, playAsGuest, recover, recoverCode, recoverInfo, signup, store, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
@@ -280,7 +281,7 @@ async function doLogin() {
   msg.textContent = '확인 중…';
   const r = await login(nick, pin);
   busy = false;
-  if (r.status === 'ok') { msg.textContent = ''; showLobby(); hud.toast(`어서 와요, ${account.nick}님!`); checkDaily(); addon('home')?.startIfDue?.(); return; }
+  if (r.status === 'ok') { msg.textContent = ''; showLobby(); hud.toast(`어서 와요, ${account.nick}님!`); checkDaily(); if (!SOLO) addon('home')?.startIfDue?.(); return; }
   if (r.status === 'no_user') {
     msg.textContent = '';
     $('signup-nick').textContent = `'${nick}'`;

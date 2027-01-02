@@ -797,7 +797,7 @@ export function createPlazaView(world, handlers) {
     get kimN() { return kim.n; },
     // 김제빵에게 말 거는 중 (games/npc/plazaNpc.js) — 손을 멈추고 나를 봄
     setKimTalk(on) { kim.talk = on; },
-    setKimDuel(d) { kim.duel = d; }, // 🎬 챌린지 시작·끝 (games/kimch/cutPlaza.js): null · { kind: look|take|pan|put, … }
+    get kimDuel() { return kim.duel; }, setKimDuel(d) { kim.duel = d; }, // 🎬 챌린지 시작·끝 (games/kimch/cutPlaza.js): null · { kind: look|take|pan|put, … }
     showKim(on) { kim.at.visible = on; },
     get kimWork() { return kim.work; },
     setShopStay(on) { shop.stay = on; }, // 🍣 횟집 사장님은 안에만 ('쉿, 낚시 금지' 중, games/stealth)

@@ -53,6 +53,7 @@ import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVE
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepBusy, prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave, waveArm } from './plazaBubble.js';
+import { SOLO } from '../solo/flag.js';
 import { openKim } from '../games/kimch/hook.js';
 
 
@@ -852,6 +853,7 @@ export const plazaShown = () => !game && ['', 'lobby', 'dress', 'rank', 'login',
 
 // 매 프레임 (main.js): 광장 채널 붙기/빠지기 + 광장이 보이면 그리기. 광장을 그렸으면 true
 export function plazaFrame(now) {
+  if (SOLO) return false; // 🏓 탁구만 여는 입구: 광장을 안 짓고 채널에도 안 붙음
   let pt = pnow();
   // 광장 채널: 광장·상점·꾸미기·랭킹 화면에 있을 때만 (탁구대에서 경기 채널로 가는 중에도 — 시작할 때까지).
   // 경기(혼자 하기 포함)·관전·로그인 화면에서는 빠진다 → 경기 중 선수는 광장 메시지를 하나도 안 주고받는다
