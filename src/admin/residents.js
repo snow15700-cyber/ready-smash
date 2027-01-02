@@ -56,7 +56,7 @@ async function renderMemos(el, ctx) {
   const rows = Array.isArray(r.rows) ? r.rows : [];
   const open = () => Object.entries(shown.friends).map(([k, f]) => `<b>${esc(RES[k]?.name || k)}</b> <span class="adm-dim">만난 날 ${num(f.days)}일${f.pet ? `, 별명 ${esc(f.pet)}` : ''}</span><ul>${(f.memos || []).map((m) => `<li>${esc(m.memo)} <span class="adm-dim">다음에 할 말: "${esc(m.line)}"${m.told ? ' (이미 꺼냄)' : ''}</span></li>`).join('') || '<li class="adm-dim">적어 둔 것이 없어요.</li>'}</ul>`).join('');
   el.innerHTML = `${head}<p class="adm-dim">[보기]를 누르면 누가 누구 것을 봤는지 바꾼 기록에 남아요. 본인이 지운 것과 60일이 지난 것은 여기서도 사라져요.</p>
-    <form class="adm-memo-find"><input type="search" maxlength="10" placeholder="닉네임 찾기" aria-label="닉네임 찾기" value="${esc(find)}"> <button class="adm-btn sm">찾기</button></form>
+    <form class="adm-memo-find"><input type="search" maxlength="10" placeholder="닉네임 찾기" aria-label="닉네임 찾기" value="${esc(find)}"> <button class="adm-btn blue sm">찾기</button></form>
     ${rows.length ? `<div class="adm-scroll"><table class="adm-tbl"><thead><tr><th>사람</th><th>메모</th><th>마지막 대화</th><th></th></tr></thead><tbody>${rows.map((x) => `
       <tr><td><a class="adm-link" href="#people/${encodeURIComponent(x.id)}">${esc(x.nick)}</a></td><td>${num(x.n)}줄</td><td>${kst(x.last)}</td><td class="adm-act"><button class="adm-btn blue sm" data-memo="${esc(x.id)}" type="button">${shown?.id === x.id ? '접기' : '보기'}</button></td></tr>
       ${shown?.id === x.id ? `<tr><td colspan="4">${open()}</td></tr>` : ''}`).join('')}</tbody></table></div>`
