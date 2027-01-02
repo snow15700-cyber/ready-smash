@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko" class="quiet-hud">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주민 말소리 듣기</title>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #1e182d; color: #efe0c2; font: 400 18px/1.6 'Pretendard Variable', Pretendard, sans-serif; }
+    main { max-width: 980px; margin: 0 auto; padding: 48px 28px 64px; } h1 { margin: 0 0 6px; font: 700 30px/1.35 'Gowun Batang', serif; } p { margin: 0 0 14px; color: #c9bda9; }
+    h2 { margin: 34px 0 12px; font: 700 21px/1.45 'Gowun Batang', serif; } #said { min-height: 60px; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid #efe0c240; color: #fff3d8; font-size: 20px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; } button { border: 1px solid #efe0c25c; border-radius: 5px; background: none; color: #eadfca; padding: 10px 18px; font: inherit; font-size: 17px; cursor: pointer; } button:not([aria-pressed=true], .big):hover { background: #efe0c21a; }
+    button[aria-pressed=true], .big { background: #f0e3c4; color: #2b2338; border-color: #f0e3c4; } button:focus-visible, input:focus-visible { outline: 2px solid #ffd48a; outline-offset: 2px; }
+    form { display: flex; gap: 10px; } input { flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 0; border-bottom: 1px solid #efe0c25c; background: #120e2080; color: #fff3d8; font: inherit; }
+  </style>
+</head>
+<body>
+  <main><h1>주민 말소리 듣기</h1><p>사람을 누르면 그 사람이 하는 말을 차례로 들려줘요. 기분을 바꾸면 같은 말도 다르게 들려요.</p>
+    <h2>누가</h2><div class="row" id="who"></div><h2>어떤 기분으로</h2><div class="row" id="mood"></div>
+    <h2>직접 써 보기</h2><form id="f"><input id="t" maxlength="90" aria-label="들어 볼 말" value="정말요? 그거 진짜 잘됐네요!" /><button class="big">듣기</button></form><p id="said" aria-live="polite"></p></main>
+  <script type="module" src="/src/games/residents/voicePage.js"></script>
+</body>
+</html>

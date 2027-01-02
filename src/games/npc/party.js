@@ -14,6 +14,7 @@ import { hidePaddle } from '../fishing/world.js';
 import { talkBubble } from '../village/kid.js';
 import { NPC, PARTIES } from './data.js';
 import { createNpc } from './people.js';
+import { hushVoice, speak } from '../residents/voice.js';
 
 const { sin, cos, PI, max, min, abs, exp, atan2, hypot } = Math, K = PLAZA.kim, TOP = 0.765, ease = (x) => { x = min(1, max(0, x)); return x * x * (3 - 2 * x); };
 // 앉은 자리 (탁구대 가운데에서 [x, z]) — 카메라가 남쪽에 있어 남쪽은 비움. 도착하는 차례 = 적힌 차례
@@ -114,21 +115,21 @@ export function playParty(kind, got, view, done) {
     later(go, 1500); world.renderer.compileAsync?.(root, world.camera, world.scene).then(() => later(go, 700), () => {}); // 셰이더를 미리 준비해 첫 장면이 안 멈칫하게
   }
   function say(i) { // i번째 한마디
-    S.i = i; S.t = 0; cap.classList.remove('on'); if (i >= E.say.length) return cheer(); const [id, line] = E.say[i], o = folk.find((x) => x.id === id); S.who = o; S.stage = 'say'; bub.set(line);
+    S.i = i; S.t = 0; cap.classList.remove('on'); if (i >= E.say.length) return cheer(); const [id, line] = E.say[i], o = folk.find((x) => x.id === id); S.who = o; S.stage = 'say'; bub.set(line); speak('party', id, line);
     const lastOne = i === E.say.length - 1, y = o.n.h, s = 1 + (o.x > 1.6 ? -0.35 : 0); // 얼굴 쪽으로: 남쪽에서 조금 옆으로
     if (X && id === 'star') { S.cam = { pos: [K.x + 0.5, 1.45, K.z + 4.4], look: [K.x + 0.35, 2.2, K.z - 1], rate: 2.4, dur: 0.5 }; L.on.fill(0.12); } // 별자리가 다 이어지는 순간: 전구를 낮추고 올려다봄
     else if (!lastOne) S.cam = { pos: [K.x + o.x * 0.82 - 0.5 * s, y * 0.72 + 0.62, K.z + o.z + 2.75], look: [K.x + o.x * 0.97, y * 0.6 + 0.1, K.z + o.z], rate: 3.2, dur: 0.5 }; else S.cam = { ...wide(1), rate: 2.4 };
     playUI('click'); if (X) { v.set(o.x, y + 0.2, o.z); X.go(lastOne ? -1 : i, v); if (!lastOne) playKeyHome('lamp', i % 5); }
     foot.innerHTML = `<button class="nq-main" data-act="next"><kbd>E</kbd>${lastOne ? '다 같이!' : '다음'}</button><button class="nq-sub" data-act="skip">건너뛰기</button>`;
   }
-  function cheer() { S.stage = 'cheer'; S.t = 0; bub.s.visible = false; S.cam = { ...wide(1), rate: 2 }; F.pop(); L.on.fill(1); playCrowd('roar', 0.9, null, 7); playGacha('upLegend'); foot.innerHTML = ''; later(prize, 2600); }
+  function cheer() { hushVoice('party'); S.stage = 'cheer'; S.t = 0; bub.s.visible = false; S.cam = { ...wide(1), rate: 2 }; F.pop(); L.on.fill(1); playCrowd('roar', 0.9, null, 7); playGacha('upLegend'); foot.innerHTML = ''; later(prize, 2600); }
   function skip() { if (S.stage === 'prize' || S.stage === 'out') return; if (S.stage === 'in') return; tid.splice(0).forEach(clearTimeout); folk.forEach((o) => { o.here = true; }); X?.all(); if (S.stage !== 'cheer') { cheer(); tid.splice(0).forEach(clearTimeout); later(prize, 900); } else prize(); }
   function prize() {
     if (!got) return out(); if (S.stage === 'prize') return; S.stage = 'prize'; cap.classList.remove('on'); playUI('legend'); later(() => playUI('coin'), 400);
     foot.innerHTML = `<div class="nq-talk np-prize"><div class="nq-who"><h2>${E.name}</h2></div><div class="nq-ask"><small>받았어요</small><strong>무료 뽑기 <b>${got.free}</b>회</strong><p class="np-title">${pillHtml('npc_' + kind, E.title)}</p><p>특별한 칭호예요. 꾸미기의 칭호에서 달 수 있어요</p></div><div class="nq-acts"><button class="nq-main" data-act="next"><kbd>E</kbd>고마워요</button></div></div>`;
   }
   function out() { if (S.stage === 'out') return; S.stage = 'out'; foot.innerHTML = ''; dark.classList.add('on'); later(end, 620); }
-  function end() { // 광장으로 (바로 부르면 까만 화면 없이 바로 끝남: 빠른 매치가 잡혔을 때)
+  function end() { hushVoice('party'); // 광장으로 (바로 부르면 까만 화면 없이 바로 끝남: 빠른 매치가 잡혔을 때)
     if (gone) return; gone = true; tid.splice(0).forEach(clearTimeout); cur = null; removeEventListener('resize', size); skyHold(null); view.setPlazaBits(true); view.setFilter(null);
     root.removeFromParent(); bub?.dispose(); const shared = new Set(C.values()); root.traverse((o) => { if (o.isSprite) { o.material.dispose(); return; } if (!o.isMesh && !o.isPoints && !o.isLine) return; let p = o; while (p && p !== stage) { if (p === me?.root || folk.some((f) => f.n.root === p)) return; p = p.parent; } o.geometry?.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose?.(); }); // 사람은 여럿이 같이 쓰는 그림이 있어 그대로 둠
     document.body.classList.remove('trip-on'); dark.classList.remove('on'); foot.innerHTML = ''; cap.textContent = ''; setTimeout(() => ui.remove(), 700); done?.();

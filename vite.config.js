@@ -132,6 +132,7 @@ const devMockInputs = {
   kimchMock: page('kimch-mock.html'), // 🌑 9·10단계 김제빵 새 차림 시안 (docs/dev/kimch-dark.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
   residentsMock: page('residents-mock.html'), // 🏘️ AI 주민 0단계 시안 (docs/dev/residents.md)
+  voiceMock: page('voice-mock.html'), // 🗣️ 주민 말소리 모아 듣기 (docs/dev/residents.md 7-10)
   residentAiMock: page('resident-ai-mock.html'), // 💬 AI 대답 이름 가리고 비교 (docs/dev/residents.md 7-5)
   shopkeepersMock: page('shopkeepers-mock.html'), // 👩‍🍳 일하는 사장님들 1단계 시안 (docs/dev/shopkeepers.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)

@@ -1042,7 +1042,7 @@ export const resReport = (ticket, q, a) => call('pingpong_res_report', { p_token
 export const resFriend = (act, res = null, val = null) => call('pingpong_res_friend', { p_token: token(), p_act: act, p_res: res, p_val: val == null ? null : String(val) });
 // 연습용 데이터에서만: 하루 지난 것처럼(n = 지금까지 만난 날 수를 이만큼으로)
 export const resSkipDay = ONLINE ? null : (res, n = 0) => call('local_res_skip', { p_token: token(), p_res: res, p_n: n });
-// 한 마디 → { status: ok(say, move, tips, serious, ticket, left) | hard | ban | info | bad | daily | budget | off | agree | no_session | fail }
+// 한 마디 → { status: ok(say, mood, move, tips, serious, ticket, left) | hard | ban | info | bad | daily | budget | off | agree | no_session | fail }
 //  진짜 서버 = api/resident.js가 횟수·한도까지 · 내 PC(연습용 데이터) = 횟수는 가짜 서버가 세고 대답만 scripts/ai-local.mjs에서
 async function resPost(body) {
   try {

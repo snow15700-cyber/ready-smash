@@ -58,6 +58,6 @@ export default async function handler(req, res) {
     if (!a.ok) console.warn('[resident]', a.why);
     await rpc('pingpong_res_end', { p_key: secret, p_ticket: t.ticket, p_usd: a.usd, p_hash: a.ok ? hashOf(text, a.say) : null }).catch(() => console.warn('[resident] 금액을 못 적음 (미리 잡은 값으로 남음)'));
     const kept = a.ok && a.note && old ? await change(secret, b.token, b.id, 'add', a.note).catch(() => null) : null; // 💛 잠가서 계정에
-    return out(200, a.ok ? { status: 'ok', kept: !!kept?.done, memos: kept ? show(kept.list) : undefined, say: a.say, move: a.move, tips: a.tips, serious: a.serious, ticket: t.ticket, left: t.left } : { status: 'fail' });
+    return out(200, a.ok ? { status: 'ok', kept: !!kept?.done, memos: kept ? show(kept.list) : undefined, say: a.say, mood: a.mood, move: a.move, tips: a.tips, serious: a.serious, ticket: t.ticket, left: t.left } : { status: 'fail' });
   } catch { return out(200, { status: 'fail' }); }
 }

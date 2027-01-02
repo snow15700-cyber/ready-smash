@@ -5,6 +5,7 @@ import { initAudio, playUI } from '../../audio.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
 import { talkBubble } from '../village/kid.js';
+import { hushVoice, speak } from '../residents/voice.js';
 import { canChat, chatOpen, startChat, stopChat, tickNpcChat } from '../residents/npcChat.js';
 import { NPC, OPEN, PARTIES, fmt, partyReady } from './data.js';
 import { npcDoneToast } from './done.js';
@@ -49,7 +50,7 @@ export function ask() { // 아직 안 읽었으면 한 번 (1분에 한 번까�
 const chatSub = (id) => (canChat(id) ? [['chat', '수다 떨기']] : []);
 function chatOn() {
   const t = talk; if (!t || t.busy) return; playUI('click');
-  startChat(t.id, { live: () => talk === t && !book, say(line) { Object.assign(t, { stage: 'chat', line, tale: null, got: null }); bub.set(line); draw(); }, menu(line) { set({ stage: 'end', line, tale: null, btn: '또 올게요' }); }, close });
+  startChat(t.id, { live: () => talk === t && !book, say(line, mood) { Object.assign(t, { stage: 'chat', line, tale: null, got: null }); bub.set(line); speak('npc', t.id, line, { mood }); draw(); }, menu(line) { set({ stage: 'end', line, tale: null, btn: '또 올게요' }); }, close });
 }
 export async function open(id, H) {
   if (talk || book) return; build();
@@ -80,7 +81,7 @@ function now() {
   else if (m.n >= m.goal) set({ stage: 'done', line: q[4], btn: '보상 받기', got: null, subs: [] });
   else set({ stage: 'doing', line: n.idle, btn: '더 하고 올게요', got: null, subs });
 }
-function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) bub.set(talk.line); draw(); }
+function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) { bub.set(talk.line); speak('npc', talk.id, talk.line); } draw(); }
 function draw() {
   if (book) return; const m = talk && mine(talk.id);
   ui.innerHTML = talk && talk.stage !== 'chat' ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, big: m?.big, ...talk }) : '';
@@ -120,7 +121,7 @@ export async function next() {
   close();
 }
 export function close() {
-  if (!talk) return; const H = host, chatted = talk.stage === 'chat'; talk = null; host = null; bub.s.visible = false; bub.s.removeFromParent(); if (!book) ui.innerHTML = '';
+  if (!talk) return; const H = host, chatted = talk.stage === 'chat'; talk = null; host = null; hushVoice('npc'); bub.s.visible = false; bub.s.removeFromParent(); if (!book) ui.innerHTML = '';
   H?.onTalk?.(false); if (chatted) stopChat();
 }
 // 매 프레임: 말풍선 자리 (말하는 사람이 있는 화면이 부름)
