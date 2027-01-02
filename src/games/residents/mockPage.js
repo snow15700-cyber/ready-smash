@@ -13,8 +13,12 @@ const q = new URLSearchParams(location.search), $ = (id) => document.getElementB
 const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'both') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
 document.body.classList.toggle('shot', q.has('shot'));
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.setPixelRatio(min(2, devicePixelRatio));
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200), hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); scene.add(hemi, sun); sun.position.set(-5, 9, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 30 }); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0004;
+const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true;
+// 선명도: 시간이 거의 다 화면 칠하기에 듦(2배 = 1배의 약 3배) → 1.5배까지만, 그래도 느리면 저절로 한 단계씩 낮춤
+const SHARP = [1.5, 1.25, 1, 0.8].filter((v, i) => i > 1 || v <= devicePixelRatio); let sharp = 0; renderer.setPixelRatio(min(SHARP[0], devicePixelRatio));
+const GPU = (() => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return /swiftshader|llvmpipe|basic render/i.test(n) ? '그래픽카드를 못 쓰고 있어요' : (n.match(/(NVIDIA|AMD|Intel|Apple|Radeon|GeForce)[^,(]*(\([^)]*\)[^,(]*)?/i)?.[0] || n).replace(/ Direct3D.*/, '').trim(); })();
+let fN = 0, fT = 0; function meter(ms) { if (ms > 1000) return; fN++; fT += ms; if (fT < 1500) return; const f = (fN * 1000) / fT; fN = fT = 0; $('fps').textContent = `초당 ${Math.round(f)}장, ${GPU}`; if (f < 45 && sharp < SHARP.length - 1 && !document.hidden) { renderer.setPixelRatio(SHARP[++sharp]); resize(); } }
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200), hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); scene.add(hemi, sun); sun.position.set(-5, 9, 7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 30 }); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0004;
 
 /* ── 작은 배경 둘 (진짜 광장·마을 자리는 1·2단계) ── */
 const C = new Map(), mt = (c) => { if (!C.has(c)) C.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: TOON })); return C.get(c); };
@@ -73,7 +77,7 @@ function step(dt, snap) {
   if (bub.s.visible) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(NEW.includes(st.who) && st.cmp === 'both' ? 0.72 : 0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
   renderer.render(scene, cam);
 }
-function frame(n) { const dt = min(0.05, (n - last) / 1000); last = n; if (STOP == null) { T += dt; step(dt, false); } if (!window.__stop) requestAnimationFrame(frame); }
+function frame(n) { meter(n - last); const dt = min(0.05, (n - last) / 1000); last = n; if (STOP == null) { T += dt; step(dt, false); } if (!window.__stop) requestAnimationFrame(frame); }
 draw(); step(0, STOP != null); requestAnimationFrame(frame);
 // 점검용: 그 초의 자세를 바로 그리기 · 한 사람이 그리는 횟수(그림자 빼고)
 window.__res = { st, P, OLD, renderer, draw, at(t, o = {}) { window.__stop = true; Object.assign(st, o); if (o.spin != null) spin = o.spin; draw(); T = t; step(0, true); }, calls(id, L = P) { const s = new THREE.Scene(); const p = L[id].root, par = p.parent; s.add(p); p.visible = true; renderer.shadowMap.enabled = false; renderer.render(s, cam); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.shadowMap.enabled = true; par.add(p); return r; } };
