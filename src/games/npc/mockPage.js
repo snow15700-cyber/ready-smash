@@ -10,7 +10,6 @@ import { hidePaddle } from '../fishing/world.js';
 import { talkBubble } from '../village/kid.js';
 import { NPC, NPCS } from './data.js';
 import { createNpc } from './people.js';
-import './looks.js'; // 예전 옷 (견주기용)
 import { STAGE } from './mockScenes.js';
 import { bookHtml, talkHtml } from './talkUi.js';
 import { PICS } from './pics.js';
@@ -33,8 +32,8 @@ const light = (L) => { scene.background = new THREE.Color(L.bg); scene.fog = new
 const people = Object.fromEntries(NPCS.map((n) => [n.id, createNpc(n.id)])), bub = talkBubble(); scene.add(bub.s);
 // 보상을 우리 캐릭터가 입으면: 머리만 · 옷만 · 둘 다
 const wear = {}; function wearers(id) { return wear[id] ||= [['hat'], ['outfit'], ['hat', 'outfit']].map((L) => { const c = makeCharacter('#e0333c'), r = new THREE.Group(), n = NPC[id]; hidePaddle(c); if (L.includes('outfit')) c.setOutfit(makeOutfit(n.look.outfit, c)); if (L.includes('hat')) c.setHat(makeHat(n.look.hat, c)); c.setFace(makeFace('dots')); c.group.rotation.y = Math.PI; r.add(c.group); return { r, c }; }); }
-// 👗 새 옷 (npc-fine.md): 전 모습과 나란히 · 보상으로 입은 모습(머리만·옷만·둘 다). 만든 사람만 단추가 나옴
-const fine = {}; function fines(id, how) { return fine[id + how] ||= how === 'npc' ? [0, 1].map((f) => { const p = createNpc(id, false, !f); return { r: p.root, c: p.char, p }; }) : wearers(id); }
+// 👗 새 옷 (npc-fine.md): 가까이 보기 — 서 있는 모습(그리는 양도) · 보상으로 입은 모습(머리만·옷만·둘 다)
+const fine = {}; function fines(id, how) { return fine[id + how] ||= how === 'npc' ? [createNpc(id)].map((p) => ({ r: p.root, c: p.char, p })) : wearers(id); }
 // 그리는 횟수(그림자 빼고)와 삼각형
 const weigh = (o) => { let n = 0, t = 0; o.updateMatrixWorld(true); o.traverseVisible((m) => { if (!m.isMesh && !m.isSprite && !m.isPoints) return; n += [].concat(m.material).length; const g = m.geometry; if (m.isMesh) t += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return [n, t]; };
 const sets = {}; let cur = null;
@@ -70,7 +69,7 @@ function draw() {
   }
   const L = lines(), n = NPC[st.npc], nav = `<div class="g">${NPCS.map((x) => tab('npc', x.id, x.name)).join('')}</div>`; let h = `<div class="mk ${st.view === 'talk' ? '' : 'flat'}"><h1>숨은 단골들 시안</h1><div class="g">${tab('view', 'all', '모두 보기')}${tab('view', 'talk', '말하기')}${tab('view', 'item', '보상 입어 보기')}${tab('view', 'book', '단골 수첩')}${tab('view', 'new', '새 옷')}</div><span class="sp"></span>${st.view === 'book' ? `<div class="g">${tab('prog', 'start', '막 시작했을 때')}${tab('prog', 'mid', '중간')}${tab('prog', 'full', '모두 끝냈을 때')}</div>` : ''}</div>`;
   if (st.view === 'talk' || st.view === 'item') h += `<div class="mk mk2">${nav}<span class="sp"></span>${st.view === 'talk' ? `<div class="g">${STAGES.map((t, i) => tab('stage', i, t)).join('')}</div>${st.stage > 0 && st.stage < 4 ? `<div class="g">${[0, 1, 2, 3, 4].map((i) => tab('step', i, i + 1)).join('')}</div>` : ''}` : ''}</div>`;
-  if (st.view === 'new') { const kg = (i) => { const [a, t] = weigh(fines(st.npc, 'npc')[i].r); return `그리기 ${a}번, 삼각형 ${(t / 10000).toFixed(1)}만 개`; }; h += `<div class="mk mk2"><div class="g">${NPCS.map((x) => tab('npc', x.id, x.name)).join('')}</div><span class="sp"></span><div class="g">${tab('how', 'npc', '전과 나란히')}${tab('how', 'wear', '보상으로 입기')}</div><div class="g">${tab('near', 'full', '전체')}${tab('near', 'top', '머리 가까이')}${tab('near', 'low', '옷 가까이')}</div></div><div class="ft"></div>` + (st.how === 'npc' ? [['전 모습', kg(0)], ['새 모습', kg(1)]] : [['머리만', ''], ['옷만', ''], ['둘 다', '']]).map(([a, b], i) => `<div class="nm" data-w="${i}">${a}<small>${b}</small></div>`).join(''); }
+  if (st.view === 'new') { const kg = () => { const [a, t] = weigh(fines(st.npc, 'npc')[0].r); return `그리기 ${a}번, 삼각형 ${(t / 10000).toFixed(1)}만 개`; }; h += `<div class="mk mk2"><div class="g">${NPCS.map((x) => tab('npc', x.id, x.name)).join('')}</div><span class="sp"></span><div class="g">${tab('how', 'npc', '서 있는 모습')}${tab('how', 'wear', '보상으로 입기')}</div><div class="g">${tab('near', 'full', '전체')}${tab('near', 'top', '머리 가까이')}${tab('near', 'low', '옷 가까이')}</div></div><div class="ft"></div>` + (st.how === 'npc' ? [[NPC[st.npc].name, kg()]] : [['머리만', ''], ['옷만', ''], ['둘 다', '']]).map(([a, b], i) => `<div class="nm" data-w="${i}">${a}<small>${b}</small></div>`).join(''); }
   bub.s.visible = false;
   if (st.view === 'talk' && st.talking) { h += talkHtml({ npc: n, ...L, step: st.stage ? st.step : null }); bub.set(L.line); }
   if (st.view === 'book') { h += bookHtml(PROG[st.prog], pics, st.sel); }
