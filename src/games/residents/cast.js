@@ -8,7 +8,7 @@ import { IS_MOBILE } from '../../ui/state.js';
 import { talkBubble } from '../village/kid.js';
 import { RES } from './data.js';
 import { createResident } from './people.js';
-import { FRIEND, fill, greet, news } from './friend.js';
+import { FRIEND, callOf, chat, fill, greet, more, ready } from './friend.js';
 import { createRoutine, crowd, stay } from './routine.js';
 import { HI, OK, RAIN, WALL, WALL_P } from './says.js';
 import { SONGS, createSinger, lyricAt } from './song.js';
@@ -94,24 +94,24 @@ export function createCast(o) {
     B.s.position.set(w.x, w.y + w.m.h + 0.62, w.z); B.fit(camera, dt);
   }
   // 나에게 하는 말 한 줄: 내 화면에서만 멈춰서 나를 봄
-  function tell(r, text, act = 'talk') { const B = bubble(); for (const q of all) if (q !== r) q.say = 0; r.act = act; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(fill(text)); }
+  function tell(r, text, act = 'talk') { const B = bubble(); for (const q of all) if (q !== r) q.say = 0; r.act = act; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(fill(text, callOf(r.id))); }
   return {
     all, rt, dbg, made, song, figs: o.figs, prep, tick, off, people: () => all.filter((r) => r.m?.root.visible && r.size === 1), walkers: () => all.filter((r) => r.st !== 'gone' && keep.includes(r.id)),
     // 💬 AI 대화: 끝낼 때까지 내 화면에서만 멈춰서 나를 봄 (ai/chat.js) → { r, say(글, 몸짓, 초), end(), on }. 없거나 안 보이면 null
     chat(id) {
       const r = all.find((q) => q.id === id); if (!r?.m?.root.visible) return null; for (const q of all) { q.say = 0; q.chat = null; }
       const C = (r.chat = { move: 'idle', sec: 0 }), B = bubble(); r.hi = true; r.u = 0; r.near = 0; r.st = 'free';
-      return { r, get on() { return r.chat === C; }, say(text, move = 'talk', sec = 4.2) { if (r.chat !== C) return; r.u = 0; C.move = move; C.sec = sec; B.key = ''; B.s.visible = true; B.set(fill(text)); }, end() { if (r.chat === C) r.chat = null; } };
+      return { r, get on() { return r.chat === C; }, say(text, move = 'talk', sec = 4.2) { if (r.chat !== C) return; r.u = 0; C.move = move; C.sec = sec; B.key = ''; B.s.visible = true; B.set(fill(text, callOf(id))); }, end() { if (r.chat === C) r.chat = null; } };
     },
     // 첫인사 (나를 알아보는 주민은 friend.js)
     hello(id) { const h = new Date(msNow()).getHours(); return (o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]; },
     tell(id, text, act) { const r = all.find((q) => q.id === id); if (r?.m?.root.visible) tell(r, text, act); },
     // 💛 하루 한 번: 가까이 온 나를 먼저 알아보고 손을 흔듦 (friend.js). p = 내 자리
-    welcome(p) { if (!SAYS) return; for (const r of all) { if (!FRIEND[r.id] || !r.m?.root.visible || r.size < 1 || r.chat || r.say > 0 || r.hold > 0 || r.st === 'leave' || dist(p, r) > 5.5) continue; const s = greet(r.id, msNow(), o.rain?.()); if (s) { r.hi = true; tell(r, s, 'wave'); return; } } },
+    welcome(p) { if (!SAYS || !ready()) return; for (const r of all) { if (!FRIEND[r.id] || !r.m?.root.visible || r.size < 1 || r.chat || r.say > 0 || r.hold > 0 || r.st === 'leave' || dist(p, r) > 5.5) continue; const s = greet(r.id, msNow(), o.rain?.()); if (s) { r.hi = true; tell(r, s, 'wave'); return; } } },
     // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). AI 대화가 안 되는 주민·손님·한도를 넘었을 때
     talk(id) {
-      const r = all.find((q) => q.id === id); if (!r?.m) return; const L = RES[id].lines, F = FRIEND[id], yo = SAYS && F && greet(id, msNow(), o.rain?.()), hi = F ? SAYS && !yo && news(id, msNow()) : SAYS && !r.hi && this.hello(id), wall = SAYS && !hi && !yo && Math.random() < WALL_P && WALL[id];
-      r.hi = true; tell(r, yo || hi || wall || L[r.line++ % L.length], yo ? 'wave' : 'talk'); playUI('click');
+      const r = all.find((q) => q.id === id); if (!r?.m) return; const L = RES[id].lines, F = FRIEND[id], yo = SAYS && F && greet(id, msNow(), o.rain?.()), hi = F ? SAYS && !yo && more(id, msNow()) : SAYS && !r.hi && this.hello(id), wall = SAYS && !hi && !yo && Math.random() < WALL_P && WALL[id];
+      r.hi = true; tell(r, yo || hi || wall || (F ? chat(id, L) : L[r.line++ % L.length]), yo ? 'wave' : 'talk'); playUI('click');
     },
     // 장면이 바뀜: 새 곳에 다시 세움 / 떠남: 몸은 남겨 두고 뺌(다시 만들지 않게)
     enter() { for (const r of all) if (r.m) seat(r); off(); first = 0; seen = false; }, leave() { clearTimeout(job); off(); for (const r of all) r.m?.root.removeFromParent(); bub?.s.removeFromParent(); },

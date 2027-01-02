@@ -1,14 +1,14 @@
 // 💬 주민과 AI 대화 (docs/dev/residents.md 7-5) — 화면 아래 입력 칸 + 추천 말, 대답은 머리 위 말풍선(cast.js chat). PC만
 //  · 대화는 내 화면에만. 옆 사람에게는 광장 상태 'rt'로 '대화 중'만 알려서 내 머리 위에 '…'가 보임
 //  · 손님·꺼짐·이번 달 한도·서버 없음 = 미리 써 둔 대사(cast.talk) · 글은 어디에도 저장하지 않음(신고한 대화만 서버에)
-import { account, resAgree, resMe, resReport, resTalk } from '../../../account.js';
+import { account, resAgree, resMe, resReport, resSkipDay, resTalk } from '../../../account.js';
 import { PLAZA } from '../../../arena-plaza.js';
 import { playUI } from '../../../audio.js';
 import { setKeyGuard } from '../../../ui/keyGuard.js';
 import { plazaApi } from '../../../ui/plazaAddons.js';
 import { RES } from '../data.js';
-import { askOf, byeOf, fill, greet, news } from '../friend.js';
-import { AI_IDS, DAY_TURNS, HELP, HIST, LINES, MAX_Q, TIPS, check } from './rules.js';
+import { FRIEND, byeOf, callOf, chat, dropMemo, fill, forgetMe, greet, memosOf, more, newDay, petDue, petOf, ready, reload, setPet } from '../friend.js';
+import { AI_IDS, BEST_DAYS, DAY_TURNS, HELP, HIST, KNOWN_DAYS, LINES, MAX_Q, TIPS, check } from './rules.js';
 
 const { hypot } = Math, REST = 5 * 60000, OVER = `오늘 ${DAY_TURNS}마디를 다 썼어요. 내일 또 이야기해요.`; // 한도·꺼짐이면 이만큼 뒤에 다시 물어봄
 let S = null, offTill = 0, asking = false, seen = null; // S = 지금 대화 · seen = 서버에서 읽은 { agreed, left }
@@ -18,12 +18,12 @@ export const chatting = () => !!S;
 // 말 걸기 (plazaResidents.js). AI로 못 하면 정해진 말
 export async function talkTo(cast, id) {
   if (S || asking) return;
-  if (!AI_IDS.includes(id) || !account.loggedIn || Date.now() < offTill) return void cast.talk(id);
-  asking = true; const at = plazaApi.pos(), r = await resMe(); asking = false;
+  if (!AI_IDS.includes(id) || !account.loggedIn) return void cast.talk(id);
+  asking = true; ready(); const at = plazaApi.pos(), r = Date.now() < offTill ? { status: 'off' } : await resMe(); asking = false;
   const q = cast.people().find((x) => x.id === id), p = plazaApi.pos(); // 물어보는 사이에 걸어갔으면 그만
   if (!q || S || !plazaApi.canWalk() || hypot(p[0] - at[0], p[1] - at[1]) > 1.5) return;
-  if (r.status !== 'ok' || !r.on) { offTill = Date.now() + REST; return void cast.talk(id); }
-  seen = r; open(cast, id, p);
+  if (r.status !== 'ok' || !r.on) { if (Date.now() >= offTill) offTill = Date.now() + REST; if (!petDue(id) && !memosOf(id).length) return void cast.talk(id); } // AI가 쉬어도 별명 묻기·기억 보기는 됨
+  seen = r.status === 'ok' && r.on ? r : { off: true, agreed: true, left: 0 }; open(cast, id, p);
 }
 
 // 어깨 너머 카메라: 나와 주민이 비스듬히 같이 보이게. 막히지 않은 쪽으로
@@ -43,8 +43,28 @@ function open(cast, id, p) {
   for (const t of ['pointerdown', 'wheel']) box.addEventListener(t, (e) => e.stopPropagation());
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });
   box.addEventListener('compositionend', () => { if (S?.enter) { S.enter = false; setTimeout(send); } }); // 한글을 조합하던 중에 Enter를 눌러도 한 번에 보냄
-  // 첫마디 = 오늘 첫인사 → 내 소식 → 나에게 묻기. 내가 대답하면 무슨 말에 한 대답인지 AI도 알게 앞 대화에 넣음(닉네임은 {이름} 그대로)
-  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), hi = yo || news(id, now) || askOf(id); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk'); if (seen.agreed) paint(); else paintAgree();
+  // 첫마디 = 오늘 첫인사 → 별명 묻기 → 들은 이야기·소식 → 나에게 묻기. 대답하면 무슨 말에 한 대답인지 AI도 알게 앞 대화에 넣음(닉네임은 {이름} 그대로)
+  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), pet = !yo && petDue(id), hi = yo || (pet ? FRIEND[id].pet : more(id, now) || chat(id, seen.off ? RES[id].lines : FRIEND[id].ask)); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk', 5); if (pet) paintPet(); else start();
+}
+const start = () => (seen.agreed ? paint() : paintAgree());
+function paintPet() { // 단짝이 되면 한 번: 별명으로 불러도 되나
+  $('.rc-main').innerHTML = `<div class="rc-tips rc-pet"><button type="button" class="big" data-c="pet-yes">좋아요</button><button type="button" data-c="pet-no">그냥 이름으로</button></div><p class="rc-msg" role="alert"></p>`; $('.big').focus();
+}
+async function pet(yes) {
+  const me = S; playUI('click'); S.box.querySelectorAll('.rc-pet button').forEach((b) => { b.disabled = true; }); const r = await setPet(S.id, yes); if (S !== me) return;
+  if (r.status !== 'ok') { S.box.querySelectorAll('.rc-pet button').forEach((b) => { b.disabled = false; }); $('.rc-msg').textContent = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; return; }
+  const a = FRIEND[S.id][yes ? 'yes' : 'no']; S.hist = [{ q: '', a }]; S.talk.say(a, 'talk', 5); start();
+}
+// 💛 이 주민이 기억하는 나: 메모 보기·한 줄 지우기·별명·모두 잊기
+function paintMemo(msg = '', sure = false) {
+  const id = S.id, L = memosOf(id), P = petOf(id), box = $('.rc-main'); box.innerHTML = `<p class="rc-ask"><b>${RES[id].name}이 기억하는 나</b></p><ul class="rc-memo"></ul><p class="rc-note">나눈 이야기에서 다섯 줄까지만 적어 둬요. 60일 동안 이야기하지 않으면 지워져요.</p><p class="rc-msg" role="${sure ? 'alert' : 'status'}"></p>
+    <div class="rc-acts">${sure ? '<button type="button" data-c="memo">그만두기</button><button type="button" class="big" data-c="forget">모두 잊기</button>' : `${resSkipDay ? '<span class="rc-test">연습용 <button type="button" data-skip="0">다음 날로</button><button type="button" data-skip="k">아는 사이로</button><button type="button" data-skip="b">단짝으로</button></span>' : ''}<button type="button" data-c="sure">나를 잊어 줘</button><button type="button" class="big" data-c="back">돌아가기</button>`}</div>`;
+  const ul = $('.rc-memo'), row = (t, label, d) => { const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', textContent: label }); Object.assign(b.dataset, d); b.setAttribute('aria-label', `${t} ${label}`); li.append(Object.assign(document.createElement('span'), { textContent: t }), b); ul.append(li); };
+  if (P) row(`별명: ${P}`, '그냥 이름으로', { c: 'pet-off' }); for (const m of L) row(m.memo, '지우기', { del: m.id }); if (!P && !L.length) ul.append(Object.assign(document.createElement('li'), { textContent: '아직 적어 둔 이야기가 없어요.' }));
+  $('.rc-msg').textContent = sure ? '적어 둔 이야기와 별명, 함께 만난 날이 모두 사라져요. 되돌릴 수 없어요.' : msg; $('.big').focus();
+}
+async function memoAct(run, done) { const me = S; playUI('click'); S.box.querySelectorAll('.rc-main button').forEach((b) => { b.disabled = true; }); const r = await run(); if (S === me) { if (r?.status === 'ok') { S.hist = []; S.last = null; } paintMemo(r?.status === 'ok' ? done : '바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } }
+async function skip(k) { const { id } = S, n = k === 'k' ? KNOWN_DAYS - 1 : k === 'b' ? BEST_DAYS - 1 : 0; await resSkipDay(id, n); await newDay(id); closeChat(); // 연습용: 닫으면 '다음 날'이라 다시 반김
 }
 export function closeChat() {
   if (!S) return; const s = S; S = null; s.talk.end(); s.box.remove(); document.body.classList.remove('trip-on'); setKeyGuard(null); plazaApi.sendInfo?.();
@@ -60,13 +80,15 @@ function onKey(e) {
 }
 function onClick(e) {
   const b = e.target.closest('button'); if (!b || !S) return;
-  if (b.dataset.c === 'close') { playUI('click'); leave(); } else if (b.dataset.c === 'agree') agree(b); else if (b.dataset.c === 'report') report(b);
+  if (b.dataset.c === 'close') { playUI('click'); leave(); } else if (b.dataset.c === 'agree') agree(b); else if (b.dataset.c === 'pet-yes') pet(true); else if (b.dataset.c === 'pet-no') pet(false);
+  else if (b.dataset.c === 'memo') { playUI('click'); paintMemo(); } else if (b.dataset.c === 'sure') { playUI('click'); paintMemo('', true); } else if (b.dataset.c === 'back') { playUI('click'); paint(); }
+  else if (b.dataset.c === 'pet-off') memoAct(() => setPet(S.id, false), '이제 이름으로 불러요.'); else if (b.dataset.c === 'forget') memoAct(() => forgetMe(S.id), '모두 잊었어요.'); else if (b.dataset.del) memoAct(() => dropMemo(S.id, b.dataset.del), '지웠어요.'); else if (b.dataset.skip) skip(b.dataset.skip); else if (b.dataset.c === 'report') report(b);
   else if (b.dataset.tip !== undefined) { const i = $('input'); i.value = S.tips[b.dataset.tip]; send(); }
 }
 
 function paintAgree(msg = '') {
   $('.rc-main').innerHTML = `<p class="rc-ask">처음이라 한 번만 확인할게요.</p>
-    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 신고한 대화만 운영자가 봐요.</li></ul>
+    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 다음에 꺼낼 짧은 메모만 다섯 줄까지 적어 두고, 언제든 보고 지울 수 있어요.</li><li>신고한 대화는 운영자가 봐요.</li></ul>
     <p class="rc-msg" role="alert">${msg}</p><div class="rc-acts"><button type="button" data-c="close">그만두기</button><button type="button" class="big" data-c="agree">동의하고 이야기하기</button></div>`;
   $('.big').focus();
 }
@@ -77,12 +99,12 @@ async function agree(b) {
 function paint() {
   $('.rc-main').innerHTML = `<div class="rc-help" hidden><b>도움받을 곳</b>${HELP.map(([n, t]) => `<span><strong>${n}</strong> ${t}</span>`).join('')}<small>언제든 전화할 수 있어요. 24시간 받아요.</small></div>
     <div class="rc-tips"></div><form><input type="text" maxlength="${MAX_Q}" autocomplete="off" placeholder="하고 싶은 말을 적어 보세요" aria-label="하고 싶은 말"><button class="big">보내기</button></form>
-    <div class="rc-foot"><span class="rc-msg" role="status"></span><button type="button" data-c="report" hidden>방금 대답 신고</button></div>`;
-  sync(seen.left <= 0 ? OVER : ''); $('input').focus();
+    <div class="rc-foot"><span class="rc-msg" role="status"></span><button type="button" data-c="memo">나에 대한 기억</button><button type="button" data-c="report" hidden>방금 대답 신고</button></div>`;
+  help(false); sync(seen.off ? '지금은 AI 대화를 쉬고 있어요.' : seen.left <= 0 ? OVER : ''); $('input').focus();
 }
 function sync(msg = '') {
   if (!$('form')) return; const left = seen.left, stop = S.busy || left <= 0;
-  $('header i').textContent = `오늘 ${left}마디 남음`; $('.rc-tips').innerHTML = ''; S.tips.forEach((t, i) => $('.rc-tips').append(Object.assign(document.createElement('button'), { type: 'button', textContent: t, disabled: stop }))); $('.rc-tips').querySelectorAll('button').forEach((b, i) => { b.dataset.tip = i; });
+  $('header i').textContent = seen.off ? '' : `오늘 ${left}마디 남음`; $('[data-c="memo"]').disabled = S.busy; $('input').disabled = !!seen.off; $('.rc-tips').innerHTML = ''; S.tips.forEach((t, i) => $('.rc-tips').append(Object.assign(document.createElement('button'), { type: 'button', textContent: t, disabled: stop }))); $('.rc-tips').querySelectorAll('button').forEach((b, i) => { b.dataset.tip = i; });
   $('.big').disabled = stop; $('.rc-msg').textContent = msg; const rep = $('[data-c="report"]'); rep.hidden = !S.last; rep.disabled = false; rep.textContent = '방금 대답 신고';
 }
 const help = (on) => { const h = $('.rc-help'); if (h) h.hidden = !on; };
@@ -99,9 +121,9 @@ async function send() {
   S.busy = false;
   if (r.status === 'ok') {
     seen.left = r.left ?? seen.left; S.hist.push({ q: text, a: r.say }); S.last = r.practice ? null : { ticket: r.ticket, q: text, a: r.say }; if (r.tips?.length) S.tips = r.tips; help(r.serious);
-    S.talk.say(r.say, r.move); $('.rc-live').textContent = fill(r.say); sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 AI 키를 넣으면 진짜로 대답해요.' : ''); $('form input').focus(); return;
+    S.talk.say(r.say, r.move); $('.rc-live').textContent = fill(r.say, callOf(S.id)); if (r.kept) reload(); sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 AI 키를 넣으면 진짜로 대답해요.' : r.kept ? '이 이야기를 기억해 둘게요.' : ''); $('form input').focus(); return;
   }
-  const line = r.status === 'fail' || r.status === 'bad' ? L.fail : ['ban', 'info', 'hard'].includes(r.status) ? L[r.status] : L.tired; help(r.status === 'hard'); S.talk.say(line, 'talk'); $('.rc-live').textContent = fill(line);
+  const line = r.status === 'fail' || r.status === 'bad' ? L.fail : ['ban', 'info', 'hard'].includes(r.status) ? L[r.status] : L.tired; help(r.status === 'hard'); S.talk.say(line, 'talk'); $('.rc-live').textContent = fill(line, callOf(S.id));
   if (r.status === 'agree') { seen.agreed = false; return paintAgree(); }
   if (r.status === 'daily') seen.left = 0;
   if (r.status === 'budget' || r.status === 'off') { offTill = Date.now() + REST; seen.left = 0; }

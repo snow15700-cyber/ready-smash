@@ -3,6 +3,9 @@ export const AI_IDS = ['caster']; // AI와 이야기할 수 있는 주민 (나�
 export const MAX_Q = 60, MAX_A = 80, MAX_TIP = 16, DAY_TURNS = 30, HIST = 4; // 내 글 · 대답 · 추천 말 글자 수, 하루 마디, 같이 보내는 앞 대화 수
 export const MONTH_USD = 10, EST_USD = 0.004; // 한 달 한도 · 대답 전에 미리 잡아 두는 값(끝나면 진짜 값으로 바꿈) — SQL 200과 같게
 
+// 💛 기억 (SQL 201): 메모 글자 수 · 주민마다 몇 줄 · 아는 사이·단짝이 되는 만난 날 수
+export const MAX_MEMO = 30, MEMOS = 5, KNOWN_DAYS = 3, BEST_DAYS = 10;
+export const tierOf = (days) => (days >= BEST_DAYS ? 2 : days >= KNOWN_DAYS ? 1 : 0);
 // 처음 보이는 추천 말 · AI가 못 할 때 대신 하는 말. {이름} = 닉네임 자리(friend.js fill)
 export const TIPS = { caster: ['지금 나 어때 보여요?', '오늘 경기 중계해 줘요', '마이크는 왜 들고 다녀요?'] };
 export const LINES = {
@@ -34,3 +37,10 @@ export function check(text) {
   return isHard(t) ? 'hard' : isBad(t) ? 'ban' : hasInfo(t) ? 'info' : '';
 }
 export const cut = (s, n) => { const a = [...String(s ?? '').replace(/\s+/g, ' ').trim()]; return a.length > n ? a.slice(0, n - 1).join('').trimEnd() + '…' : a.join(''); };
+// 적어 두면 안 되는 것 (AI에게도 적지 말라고 하지만 한 번 더 거름): 건강·돈·종교·정치·연애·사는 곳·회사
+const PRIVATE = /병원|수술|진단|우울|불면|임신|생리|장애|정신과|약을|약 먹|아프|아파|다쳤|월급|연봉|대출|빚|계좌|비밀번호|교회|성당|불교|종교|정치|대통령|선거|이혼|애인|남친|여친|남자친구|여자친구|썸|헤어졌|주소|사는 곳|회사 이름/;
+// AI가 적은 메모 → { memo, line } | null. line = 다른 날 먼저 꺼낼 말
+export function cleanMemo(memo, line) {
+  const m = String(memo ?? '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim(), l = String(line ?? '').replace(/\s+/g, ' ').trim();
+  return m && l && [...m].length <= MAX_MEMO && [...l].length <= MAX_A && ![m, l].some((t) => isHard(t) || isBad(t) || hasInfo(t) || PRIVATE.test(t)) ? { memo: m, line: l } : null;
+}

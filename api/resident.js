@@ -29,9 +29,10 @@ export default async function handler(req, res) {
   try {
     const t = await rpc('pingpong_res_begin', { p_key: secret, p_token: b.token, p_res: b.id, p_est: EST_USD });
     if (t?.status !== 'ok') { if (t?.status === 'bad_key') console.warn('[resident] RES_AI_SECRET이 DB와 달라요'); return out(200, { status: ['no_session', 'agree', 'daily', 'budget', 'off'].includes(t?.status) ? t.status : 'off' }); }
-    const a = await ask({ key, model, id: b.id, text, hist: b.hist });
+    const a = await ask({ key, model, id: b.id, text, hist: b.hist, me: { known: t.known, days: t.days } });
     if (!a.ok) console.warn('[resident]', a.why);
     await rpc('pingpong_res_end', { p_key: secret, p_ticket: t.ticket, p_usd: a.usd, p_hash: a.ok ? hashOf(text, a.say) : null }).catch(() => console.warn('[resident] 금액을 못 적음 (미리 잡은 값으로 남음)'));
-    return out(200, a.ok ? { status: 'ok', say: a.say, move: a.move, tips: a.tips, serious: a.serious, ticket: t.ticket, left: t.left } : { status: 'fail' });
+    const kept = a.ok && a.note && (await rpc('pingpong_res_memo', { p_key: secret, p_ticket: t.ticket, p_memo: a.note.memo, p_line: a.note.line }).catch(() => null))?.status === 'ok'; // 💛 메모 (SQL 201)
+    return out(200, a.ok ? { status: 'ok', kept, say: a.say, move: a.move, tips: a.tips, serious: a.serious, ticket: t.ticket, left: t.left } : { status: 'fail' });
   } catch { return out(200, { status: 'fail' }); }
 }

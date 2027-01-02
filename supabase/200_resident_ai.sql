@@ -1,4 +1,5 @@
 -- 💬 200 AI 주민과 대화 (docs/dev/residents.md 7-5) — Supabase SQL Editor에서 실행 (여러 번 해도 됨). 95(관리자·신고) 뒤에.
+-- ⚠️ 현행 아님(P-06): pingpong_res_me·pingpong_res_agree·pingpong_res_begin → 201번 (고칠 땐 그 번호 파일을)
 --
 -- 무엇:
 --  · 설정 한 줄 pingpong_res_config: 켜짐(처음엔 꺼짐) · 한 달 한도 10달러 · 서버 비밀(알아볼 수 없게 바꿔서)

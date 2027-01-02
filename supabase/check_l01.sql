@@ -48,7 +48,7 @@ with expected(name) as (
     'pingpong_tele_start', 'pingpong_tele_join', 'pingpong_tele_deal', 'pingpong_tele_vote_open',  -- 145 🎨 텔레스트레이션
     'pingpong_tele_vote', 'pingpong_tele_tally', 'pingpong_tele_abort',
     'pingpong_feedback', 'pingpong_admin_feedbacks', 'pingpong_admin_feedback_done',  -- 166 📮 건의·버그 제보
-    'pingpong_res_me', 'pingpong_res_agree', 'pingpong_res_report', 'pingpong_res_begin', 'pingpong_res_end', 'pingpong_admin_res', 'pingpong_admin_res_switch', 'pingpong_admin_res_done',  -- 200 💬 AI 주민 (begin·end는 서버 비밀이 있어야 함)
+    'pingpong_res_me', 'pingpong_res_agree', 'pingpong_res_report', 'pingpong_res_begin', 'pingpong_res_end', 'pingpong_res_friend', 'pingpong_res_memo', 'pingpong_admin_res', 'pingpong_admin_res_switch', 'pingpong_admin_res_done',  -- 200 💬 AI 주민 (begin·end는 서버 비밀이 있어야 함)
     'pingpong_study_me', 'pingpong_study_start', 'pingpong_study_check', 'pingpong_study_stop',  -- 175 📖 독서실 공부 시간
     'pingpong_study_room', 'pingpong_study_sit', 'pingpong_study_gift',  -- 176 📖 독서실 같이 앉기
     'pingpong_admin_player_extra', 'pingpong_admin_gacha_feed', 'pingpong_admin_world'  -- 174 🛠️ 관리자 모니터링 확장

@@ -26,9 +26,9 @@ function attach(server) {
       const env = loadEnv('production', root, ['GEMINI_', 'RES_AI_']), key = (env.GEMINI_API_KEY || '').trim(), all = path.endsWith('compare');
       if (!key) return send(200, all ? { status: 'no_key' } : { status: 'ok', practice: true, say: RES[b.id].lines[n++ % RES[b.id].lines.length], move: ['talk', 'a', 'b'][n % 3], tips: TIPS[b.id], serious: false, usd: 0 });
       if (spent() >= CAP) return send(200, { status: 'budget', cap: CAP });
-      const one = async (model) => { const a = await ask({ key, model, id: b.id, text, hist: b.hist }); pay(a.usd); if (!a.ok) console.log(`  AI가 대답하지 못했어요 (${model}, ${a.why})`); return { model, ...a }; };
+      const one = async (model) => { const a = await ask({ key, model, id: b.id, text, hist: b.hist, me: { known: b.known, days: b.days } }); pay(a.usd); if (!a.ok) console.log(`  AI가 대답하지 못했어요 (${model}, ${a.why})`); return { model, ...a }; };
       if (all) return send(200, { status: 'ok', list: await Promise.all(Object.keys(MODELS).map(one)) });
-      const a = await one(MODELS[env.RES_AI_MODEL] ? env.RES_AI_MODEL : MODEL); return send(200, a.ok ? { status: 'ok', say: a.say, move: a.move, tips: a.tips, serious: a.serious, usd: a.usd } : { status: 'fail', why: a.why, usd: a.usd });
+      const a = await one(MODELS[env.RES_AI_MODEL] ? env.RES_AI_MODEL : MODEL); return send(200, a.ok ? { status: 'ok', say: a.say, move: a.move, tips: a.tips, serious: a.serious, note: a.note, usd: a.usd } : { status: 'fail', why: a.why, usd: a.usd });
     } catch { return send(400, { status: 'bad' }); }
   });
 }
