@@ -8,6 +8,7 @@ import { setKeyGuard } from '../../../ui/keyGuard.js';
 import { plazaApi } from '../../../ui/plazaAddons.js';
 import { RES } from '../data.js';
 import { FRIEND, byeOf, callOf, chat, dropMemo, fill, forgetMe, greet, memosOf, more, newDay, petDue, petOf, ready, setPet, talked } from '../friend.js';
+import { WALL, WALL_P } from '../says.js';
 import { AI_IDS, BEST_DAYS, DAY_TURNS, HELP, HIST, KNOWN_DAYS, LINES, MAX_Q, TIPS, check } from './rules.js';
 
 const { hypot } = Math, REST = 5 * 60000, OVER = `오늘 ${DAY_TURNS}마디를 다 썼어요. 내일 또 이야기해요.`; // 한도·꺼짐이면 이만큼 뒤에 다시 물어봄
@@ -44,7 +45,7 @@ function open(cast, id, p) {
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });
   box.addEventListener('compositionend', () => { if (S?.enter) { S.enter = false; setTimeout(send); } }); // 한글을 조합하던 중에 Enter를 눌러도 한 번에 보냄
   // 첫마디 = 오늘 첫인사 → 별명 묻기 → 들은 이야기·소식 → 나에게 묻기. 대답하면 무슨 말에 한 대답인지 AI도 알게 앞 대화에 넣음(닉네임은 {이름} 그대로)
-  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), pet = !yo && petDue(id), hi = yo || (pet ? FRIEND[id].pet : more(id, now) || chat(id, seen.off ? RES[id].lines : FRIEND[id].ask)); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk', 5); if (pet) paintPet(); else start();
+  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), pet = !yo && petDue(id), hi = yo || (pet ? FRIEND[id].pet : more(id, now) || (Math.random() < WALL_P && WALL[id]) /* 가끔 제4의 벽 */ || chat(id, seen.off ? RES[id].lines : FRIEND[id].ask)); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk', 5); if (pet) paintPet(); else start();
 }
 const start = () => (seen.agreed ? paint() : paintAgree());
 function paintPet() { // 단짝이 되면 한 번: 별명으로 불러도 되나

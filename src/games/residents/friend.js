@@ -1,28 +1,11 @@
 // 💛 나를 알아보는 주민 (docs/dev/residents.md 7-7) — 먼저 반기기·이름 부르기·내 기록 아는 척·배웅. 글과 규칙만(three·광장 없음)
-//  대사는 사용자 확인(2027-01-02, 상황별 목록). 새로 넣거나 바꿀 때는 먼저 보여 줄 것. {이름} = 닉네임 자리 — 화면에 그릴 때만 채움(AI 회사로는 안 보냄)
+//  대사 = friendLines.js. {이름} = 닉네임 자리 — 화면에 그릴 때만 채움(AI 회사로는 안 보냄)
 //  아직 안 꺼낸 소식은 이 브라우저에만. 만난 날 수·별명·들은 이야기(메모, 잠가 둠)는 계정에(SQL 201, 로그인한 사람만, 사용자 1/2 '계정에 잠가 저장') — 서버가 안 되면 이 기기에 적힌 마지막 날로만 인사
 import { account, resFriend, resMemos } from '../../account.js';
 import { tierOf } from './ai/rules.js';
+import { FRIEND } from './friendLines.js';
 
-export const FRIEND = {
-  caster: {
-    first: '아~ 처음 보는 선수입니다! 반가워요, 저는 마이크 박이에요!',
-    hi: ['{이름} 선수, 아침 일찍 입장! 잘 잤어요?', '아~ {이름} 선수 왔습니다! 오늘 안 오나 했어요!', '{이름} 선수, 오늘 하루도 완주했습니다! 고생했어요!'], // 아침(5~11시) · 낮(11~18시) · 저녁과 밤
-    rain: '{이름} 선수, 비를 뚫고 왔습니다! 안 젖었어요?',
-    back: (d) => `{이름} 선수, ${d} 만의 복귀전입니다! 반가워요!`, // 이틀~엿새 만
-    long: '이게 누굽니까! {이름} 선수가 돌아왔습니다! 잘 지냈어요?', // 이레부터
-    // 소식 [오늘, 어제, 그 전] — 한 번씩만 꺼냄
-    win: ['아까 그 승리, 제가 다 봤습니다! 목이 다 쉬었어요!', '어제 그 승리, 제가 다 봤습니다! 목이 다 쉬었어요!', '지난번 그 승리, 제가 다 봤습니다! 목이 다 쉬었어요!'],
-    lose: ['졌어도 그 랠리는 명장면이었어요. 저는 봤습니다.'],
-    fish: ['아까 그 월척! 아직도 그 얘기만 하고 다닙니다!', '어제 그 월척! 아직도 그 얘기만 하고 다닙니다!', '지난번 그 월척! 아직도 그 얘기만 하고 다닙니다!'],
-    look: '잠깐, 옷 바뀌었죠? 오늘의 패션 금메달입니다!',
-    ask: ['속보가 필요합니다! {이름} 선수, 점심 뭐 먹었어요?', '오늘 컨디션은 몇 점입니까? 저는 {이름} 선수 봐서 9점!', '요즘 제일 재밌는 거 뭐예요? 저도 좀 끼워 주세요!'], // AI 대화를 열 때만 (대답할 칸이 있으니까)
-    // 친해지면 (만난 날 3일 = 아는 사이, 10일 = 단짝). 그 사이가 된 날 첫 줄을 한 번 꺼내고, 그다음엔 가끔
-    tier: [[], ['{이름} 선수 자리는 늘 비워 둡니다. 중계석 바로 옆자리요!'], ['사실 저, 관중 없을 땐 좀 떨려요. 그래서 혼자서도 떠드는 거예요.', '이건 방송에 안 나가는 얘긴데요, {이름} 선수 올 때가 제일 신나요.']],
-    pet: "이제 '에이스'라고 불러도 됩니까?", yes: '이건 방송에 안 나가는 얘긴데요, {이름} 선수 올 때가 제일 신나요.', no: '{이름} 선수 자리는 늘 비워 둡니다. 중계석 바로 옆자리요!',
-    bye: ['{이름} 선수, 퇴장합니다! 기립 박수! 또 봐요!', '후반전도 힘내요! 여기서 응원할게요!'], // 둘째는 평일 낮(9~18시)에만 번갈아
-  },
-};
+export { FRIEND };
 const AGO = ['', '', '이틀', '사흘', '나흘', '닷새', '엿새'], KEEP = 3; // 소식은 사흘까지만 아는 척
 const nick = () => account.nick || '선수', dayOf = (ms) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 6e4) / 864e5);
 export const fill = (s, n = nick()) => String(s ?? '').replace(/\{\s*이름\s*\}/g, () => n).replace(/\{[^}]*(?:\}|$)/g, '').replace(/ {2,}/g, ' ').trim(); // 모르는 칸·잘린 칸은 지움
@@ -43,7 +26,7 @@ export function ready(now = performance.now()) {
   const p = me(); if (!p || (who === p && srv)) return true; if (ready.p !== p) { ready.p = p; busyTill = now + 4000; call('me').then((r) => { if (r.status !== 'ok') busyTill = 0; }); } return now > busyTill;
 }
 export const reload = () => call('me');
-export const petOf = (id) => fr(id)?.pet || '', callOf = (id) => petOf(id) || nick();
+export const petOf = (id) => (fr(id)?.pet && FRIEND[id]?.name) || '' /* 서버에는 허락했다는 것만 있음 */, callOf = (id) => petOf(id) || nick();
 export const petDue = (id) => !!fr(id) && !!FRIEND[id]?.pet && fr(id).pet == null && tierOf(fr(id).days) === 2;
 export const setPet = (id, yes) => call('pet', id, yes ? 'yes' : 'no');
 export const memosOf = (id) => (fr(id) && notes[id]) || [];
