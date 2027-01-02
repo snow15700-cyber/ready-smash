@@ -1,6 +1,6 @@
 // 🔴 신화 시리즈 탁구채 (docs/dev/paddle-myth.md). 지금은 시안(/paddle-mock.html)에서만 씀 — 아직 아이템 아님
 // 보기만 다름: 공이 맞는 자리 = 모델 원점(기본 탁구채 판 가운데). 손 자리만 아래로 내림(userData.gripY → hands.js syncPaddle)
-//   userData: gripY · pair(짝 시리즈) · tick(t) · hit(grade) · setRally(n) 랠리 수(10·20에서 깨어남) · setBlade(lo, hi) 칼날 중 보이는 구간 0~1(안 부르면 저절로 다 보임)
+//   userData: gripY · pair(짝 시리즈) · tick(t) · hit(grade) · setRally(n) 랠리 수(10·20에서 깨어남) · setGlow(lo, hi, k) 번개가 남은 구간 0~1과 억지로 켜는 세기(안 부르면 저절로 원래대로) · glint(k) 칼끝 반짝
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, rng } from './util.js';
@@ -74,15 +74,15 @@ export function makeKatana() {
   const phong = (color, shininess, specular, o = {}) => new THREE.MeshPhongMaterial({ color, shininess, specular, ...o });
   const add = (geo, m, x, y, z, p = sword) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
 
-  // ── 칼날 (uCut: 이 구간만 보임, 잘린 끝은 하얗게 탐)
-  const uCut = { value: new THREE.Vector2(-9, 9) }, vein = veinTex();
+  // ── 칼날 (uGlow: 이 구간만 번개가 빛남. 칼날 자체는 늘 보임 — 사라지면 오류처럼 보여서 1/2 사용자가 바꿈)
+  const uGlow = { value: new THREE.Vector2(-9, 9) }, vein = veinTex();
   const bm = phong('#ffffff', 130, S.spec, { map: bladeTex(), emissive: '#ffffff', emissiveMap: vein, emissiveIntensity: 0, side: THREE.DoubleSide });
   bm.onBeforeCompile = (sh) => {
-    sh.uniforms.uCut = uCut;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCutY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutY = position.y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCutY;\nuniform vec2 uCut;')
-      .replace('#include <map_fragment>', 'if (vCutY < uCut.x || vCutY > uCut.y) discard;\n#include <map_fragment>')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat burn = max(0.0, 1.0 - min(vCutY - uCut.x, uCut.y - vCutY) / 0.05);\ntotalEmissiveRadiance += vec3(2.2, 0.9, 0.8) * burn * burn;');
+    sh.uniforms.uGlow = uGlow;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBladeY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBladeY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBladeY;\nuniform vec2 uGlow;')
+      .replace('#include <map_fragment>', '#include <map_fragment>')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lit = step(uGlow.x, vBladeY) * step(vBladeY, uGlow.y);\nfloat burn = max(0.0, 1.0 - min(abs(vBladeY - uGlow.x), abs(uGlow.y - vBladeY)) / 0.035);\ntotalEmissiveRadiance = totalEmissiveRadiance * lit + vec3(1.5, 0.45, 0.4) * burn * burn;');
   };
   bm.customProgramCacheKey = () => 'katana';
   add(bladeGeo(), bm, 0, 0, 0);
@@ -116,6 +116,8 @@ export function makeKatana() {
   // ── 깨어남 효과: 칼 둘레 빛 · 번개 줄기(한 번에 그림) · 휘두른 자리 잔상
   const halo = keep(new THREE.Mesh(new THREE.PlaneGeometry(0.2, LEN * 1.35), new THREE.MeshBasicMaterial({ map: fxTex('glow'), color: '#ff2038', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
   halo.position.set(0.006, Y0 + LEN * 0.52, 0); halo.visible = false; g.add(halo);
+  const glint = keep(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex('star4'), color: '#ffe3de', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  glint.position.set(bow(Y0 + LEN), Y0 + LEN * 0.985, 0); glint.visible = false; sword.add(glint); // '찰칵' 때만 칼끝이 반짝
   const ARCS = 4, SEG = 11, ap = new Float32Array(ARCS * (SEG + 1) * 6), au = [], ai = [];
   for (let a = 0; a < ARCS; a++) for (let i = 0; i <= SEG; i++) { au.push(0, i / SEG, 1, i / SEG); if (i < SEG) { const q = (a * (SEG + 1) + i) * 2; ai.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
   const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(ap, 3)); ag.setAttribute('uv', new THREE.Float32BufferAttribute(au, 2)); ag.setIndex(ai);
@@ -129,7 +131,7 @@ export function makeKatana() {
   trail.frustumCulled = false; trail.visible = false; trail.matrixWorldAutoUpdate = false; g.add(trail); // 점을 세상 기준으로 적으므로 칼을 안 따라감
   const LIFE = 0.18, hist = [], colA = new THREE.Color();
 
-  let level = 0, want = 0, hitT = -9, hitK = 0, hitNow = null, wakeT = -9, wakeNow = false, last = 0, arcAt = -9, cutAt = -9;
+  let level = 0, want = 0, hitT = -9, hitK = 0, hitNow = null, wakeT = -9, wakeNow = false, last = 0, arcAt = -9, cutAt = -9, force = 0, left = 1, glowMid = 0.5, spark = 0;
   const jolt = (n, now) => { // 번개 줄기 다시 긋기
     for (let a = 0; a < ARCS; a++) {
       const on = a < n, y0 = Y0 + Math.random() * LEN * 0.45, y1 = y0 + LEN * (0.25 + Math.random() * 0.4), wd = on ? 0.008 + Math.random() * 0.007 : 0, z = (a % 2 ? 1 : -1) * 0.014;
@@ -144,24 +146,26 @@ export function makeKatana() {
   U.gripY = AT[1] + GRIP; U.pair = 'samurai'; U.baked = true; // baked = 조각 합치기(charBake.js)에서 뺌: 칼날 재질이 따로라서
   U.hit = (grade) => { hitNow = grade || 'good'; };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; return wakeNow; };
-  U.setBlade = (lo, hi) => { uCut.value.set(lo <= 0 ? -9 : Y0 + lo * LEN, hi >= 1 ? 9 : Y0 + hi * LEN); cutAt = performance.now(); };
+  U.setGlow = (lo, hi, k = 0) => { uGlow.value.set(lo <= 0 ? -9 : Y0 + lo * LEN, hi >= 1 ? 9 : Y0 + hi * LEN); force = k; left = cl(hi) - cl(lo); glowMid = (cl(lo) + cl(hi)) / 2; cutAt = performance.now(); };
+  U.glint = (k) => { spark = k; cutAt = performance.now(); };
   U.slash = true; // 공을 칠 때 베는 동작 (motion/slash.js)
   let edgeAt = -999;
   U.setEdge = (a) => { sword.rotation.y = a; edgeAt = performance.now(); };
   U.bladeY = (u) => AT[1] + Y0 + u * LEN; // 어깨 기준 높이 (반대 손이 칼날을 훑을 때)
   U.tick = (t) => {
     const dt = Math.max(0, Math.min(0.1, t - last)); last = t;
-    if (performance.now() - cutAt > 250) uCut.value.set(-9, 9); // 연출이 중간에 끊겨도 칼날이 돌아오게
+    if (performance.now() - cutAt > 250) { uGlow.value.set(-9, 9); force = spark = 0; left = 1; glowMid = 0.5; } // 연출이 중간에 끊겨도 원래대로
     if (performance.now() - edgeAt > 60) sword.rotation.y += (-0.38 - sword.rotation.y) * (1 - Math.exp(-dt * 14)); // 컷신·승리 포즈에선 다시 면이 보이게
     if (hitNow) { hitT = t; hitK = { perfect: 1, hard: 1, good: 0.55 }[hitNow] ?? 0.3; hitNow = null; }
     if (wakeNow) { wakeT = t; wakeNow = false; }
     level += (want - level) * (1 - Math.exp(-dt * 7));
-    const hk = hitK * Math.exp(-Math.max(0, t - hitT) * 9), wk = t - wakeT < 1.2 ? Math.exp(-(t - wakeT) * 4) : 0, calm = lite.step >= 1, full = uCut.value.x < -1 && uCut.value.y > 1;
+    const hk = hitK * Math.exp(-Math.max(0, t - hitT) * 9), wk = t - wakeT < 1.2 ? Math.exp(-(t - wakeT) * 4) : 0, calm = lite.step >= 1, full = left > 0.98, lit = Math.max(level, force * 1.6);
     const beat = calm ? 0.9 : 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 23);
-    bm.emissiveIntensity = (level * 0.62 * beat + hk * 0.9 + wk * 1.6);
-    halo.visible = full && level + hk + wk > 0.05;
-    halo.material.opacity = Math.min(0.85, level * 0.2 * beat + hk * 0.3 + wk * 0.7);
-    halo.scale.set(1 + wk * 0.8 + level * 0.12, 1 + wk * 0.15, 1);
+    bm.emissiveIntensity = (lit * 0.62 * beat + hk * 0.9 + wk * 1.6);
+    halo.visible = left > 0.05 && lit + hk + wk > 0.05;
+    halo.material.opacity = Math.min(0.85, lit * 0.2 * beat + hk * 0.3 + wk * 0.7);
+    halo.scale.set(1 + wk * 0.8 + level * 0.12, (1 + wk * 0.15) * left, 1); halo.position.y = Y0 + LEN * (full ? 0.52 : glowMid);
+    glint.visible = spark > 0.01; if (glint.visible) { glint.scale.setScalar(0.34 * spark); glint.material.rotation = spark * 0.8; }
     const n = calm ? (wk > 0.1 || hk > 0.3 ? 2 : 0) : wk > 0.08 ? 4 : level > 1.5 ? 3 : hk > 0.15 ? 2 : level > 0.5 && Math.sin(t * 5.3) + Math.sin(t * 8.7) > 0.5 ? 1 : 0;
     arcs.visible = full && n > 0;
     if (arcs.visible && (t - arcAt > 0.055 || t < arcAt)) jolt(n, t);
@@ -170,7 +174,7 @@ export function makeKatana() {
     const a = g.localToWorld(va.set(0, Y0 + LEN * 0.4, 0)), b = g.localToWorld(vb.set(0, Y0 + LEN * 0.99, 0));
     const p = hist[0];
     if (p && (p.b.distanceTo(b) > 1.3 || t < p.t)) hist.length = 0;
-    if (!hist[0] || t > hist[0].t) { const o = hist.length >= TR ? hist.pop() : { a: new THREE.Vector3(), b: new THREE.Vector3() }, l = hist[0]; o.v = l && dt > 0 ? b.distanceTo(l.b) / dt : 0; o.t = t; o.a.copy(a); o.b.copy(b); o.w = U.power ?? 1; hist.unshift(o); }
+    if (!hist[0] || t > hist[0].t) { const o = hist.length >= TR ? hist.pop() : { a: new THREE.Vector3(), b: new THREE.Vector3() }, l = hist[0]; o.v = l && dt > 0 ? b.distanceTo(l.b) / dt : 0; o.t = t; o.a.copy(a); o.b.copy(b); o.w = performance.now() - edgeAt > 60 ? 0.2 : U.power; /* 컷신·승리 포즈에선 은은하게 */ hist.unshift(o); }
     while (hist.length && t - hist[hist.length - 1].t > LIFE) hist.pop();
     let show = 0;
     colA.set(level > 0.5 ? '#ff2a40' : '#c23a46');
@@ -181,7 +185,7 @@ export function makeKatana() {
       const e = on ? cl((h.v - 2.2) / 5) * Math.max(0, 1 - (t - tt) / LIFE) * Math.min(1, (0.5 + 0.2 * level) * h.w) : 0, hot = e * e * 0.3; show = Math.max(show, e);
       tc[i * 6] = colA.r * e * 0.1; tc[i * 6 + 1] = tc[i * 6 + 2] = 0; tc[i * 6 + 3] = colA.r * e * 1.15 + hot; tc[i * 6 + 4] = colA.g * e * 1.15 + hot; tc[i * 6 + 5] = colA.b * e * 1.15 + hot; // 칼끝 쪽은 하얗게 달아오름
     }
-    trail.visible = full && show > 0.02; // 칼자국은 삼각형 52개뿐이라 화질을 낮춰도 둠 (베기 종류가 이걸로 갈려 보임)
+    trail.visible = show > 0.02; // 칼자국은 삼각형 52개뿐이라 화질을 낮춰도 둠 (베기 종류가 이걸로 갈려 보임)
     if (trail.visible) { trg.attributes.position.needsUpdate = trg.attributes.color.needsUpdate = true; }
   };
   return g;
@@ -202,10 +206,11 @@ const HOLD_W = { // 이름 = [손 자리, 방향]
 };
 // 이름 a → b를 k만큼 간 자세
 export function hold(a, b = a, k = 0) { const H = mix(HOLD_W[a][0], HOLD_W[b][0], k), rot = mix(HOLD_W[a][1], HOLD_W[b][1], k); return { pos: armAt(H, rot), rot }; }
-// ✋ 빛의 납도: 몸 앞에 가로로 든 칼날을 반대 손이 뿌리→끝으로 훑으면 지나간 자리가 꺼짐. k 0~1
-export function wipe(h, model, k) {
+// ✋ 번개 납도: 몸 앞에 가로로 든 칼날을 반대 손이 뿌리→끝으로 훑으면 지나간 자리의 번개만 꺼짐(칼날은 그대로). k 0~1, lit = 번개 세기(깨어나기 전이어도 훑기 직전에 켜 둠)
+const flash = (a) => (a < 0 || a > 0.3 ? 0 : Math.sin(Math.PI * Math.sqrt(a / 0.3))); // 칼끝 반짝
+export function wipe(h, model, k, lit = 1) {
   const u = 0.06 + 0.98 * ss(k), off = onBlade(h.pos, h.rot, Math.min(1, u));
-  model.userData.setBlade(k <= 0 ? 0 : u, 1);
+  model.userData.setGlow(k <= 0 ? 0 : u, 1, lit);
   return [off[0], off[1] - 0.005, off[2] - 0.035];
 }
 // 🏆 승리 포즈 '천뢰일섬 : 납도'(mythicEmotes/samurai.js)용. CLICK = 찰칵 시각 → { armPos, armRot, leftHand|null }
@@ -213,8 +218,8 @@ export function katanaVictory(model, t, CLICK) {
   const wipe0 = 1.5, wipe1 = CLICK - 0.04, up = ss((t - 0.95) / 0.5), back = ss((t - 3.95) / 0.5);
   const h = back > 0 ? hold('cross', 'shine', back) : hold('low', 'cross', up);
   let left = null;
-  if (back > 0) model.userData.setBlade(0, ss((t - 4.2) / 0.35) + 0.0001); // 번개와 함께 다시 켜짐
-  else if (t > 0.95) { const q = wipe(h, model, (t - wipe0) / (wipe1 - wipe0)); left = mix([-0.28, 0.72, -0.15], q, up); if (t > CLICK) left = mix(q, [-0.24, 0.6, -0.16], ss((t - CLICK - 0.3) / 0.5)); }
+  if (back > 0) model.userData.setGlow(0, ss((t - 4.2) / 0.35), 1); // 샤미센과 함께 번개가 다시 켜짐
+  else if (t > 0.95) { const q = wipe(h, model, (t - wipe0) / (wipe1 - wipe0), up); model.userData.glint(flash(t - CLICK)); left = mix([-0.28, 0.72, -0.15], q, up); if (t > CLICK) left = mix(q, [-0.24, 0.6, -0.16], ss((t - CLICK - 0.3) / 0.5)); }
   return { armPos: h.pos, armRot: h.rot, leftHand: left, rotY: 3.85 - 0.7 * ss((t - CLICK - 0.22) / 0.1) }; // 카메라에 앞모습이 보이게 (장면이 바뀔 때 방향도 바꿈)
 }
 // 🎬 컷신 '천뢰일섬'(motion/cutPose.js) · 🏓 포인트 마무리용: poses.js 자세 값에 덮어쓰기
@@ -224,14 +229,16 @@ export function katanaCut(c, p, e, D, ST) {
   if (e < ST.land) { toPose(p, hold('waist'), null, rest, ss((e - 0.2) / 0.28)); return; } // 공 앞에서 숨 고르기 → 발도 자세
   const up = ss((e - ST.back - 0.12) / 0.22), h = hold('after', 'cross', up);
   const q = e > ST.back + 0.12 && e < ST.click + 0.1 ? wipe(h, M, (e - ST.back - 0.3) / (ST.click - ST.back - 0.3)) : null;
-  if (e >= ST.click + 0.1) u.setBlade(0, ss((e - ST.click - 0.12) / 0.14) + 0.0001); // 탁구대로 돌아가며 다시 켜짐
+  if (e > ST.back) u.glint(flash(e - ST.click));
+  if (e >= ST.click + 0.1) u.setGlow(0, ss((e - ST.click - 0.12) / 0.14), 1); // 탁구대로 돌아가며 번개가 다시 켜짐
   toPose(p, h, q && mix([rest.x, rest.y, rest.z], q, up), rest);
 }
 export const POINT_LEN = 1.5;
-export function katanaPoint(c, p, e) { // 포인트를 땄을 때 (1.5초): 한 번 휙 → 훑어서 끄기 '찰칵'(0.95초) → 다시 켜짐
+export function katanaPoint(c, p, e) { // 포인트를 땄을 때 (1.5초): 한 번 휙 → 손으로 훑어 번개 끄기 '찰칵'(0.95초)
   const M = c.paddleModel, rest = c.hands.rest, up = ss((e - 0.22) / 0.2), h = hold('after', 'cross', up);
-  const q = e < 1.1 ? wipe(h, M, (e - 0.42) / 0.5) : null;
-  if (e >= 1.1) M.userData.setBlade(0, ss((e - 1.1) / 0.25) + 0.0001);
+  const q = e < 1.1 ? wipe(h, M, (e - 0.42) / 0.5, ss(e / 0.3)) : null;
+  if (e >= 1.1) M.userData.setGlow(0, ss((e - 1.1) / 0.25)); // 깨어난 칼이면 번개가 다시 돎
+  M.userData.glint(flash(e - 0.93));
   toPose(p, h, q && mix([rest.x, rest.y, rest.z], q, up), rest);
   return p;
 }
