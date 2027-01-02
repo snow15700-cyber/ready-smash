@@ -10,8 +10,9 @@ const RANK = { road: 0, disc: 1, path: 2 };
 function region(p) {
   if (p.R) return { ...p, kind: 'disc', box: [p.x - p.R, p.x + p.R, p.z - p.R, p.z + p.R], f: (x, z) => Math.hypot(x - p.x, z - p.z) - p.R };
   const q = spline(p.pts, !!p.closed, 0); if (p.closed) q.push(q[0]); const h = p.w / 2, xs = q.map((a) => a[0]), zs = q.map((a) => a[1]), last = q.length - 1;
+  const edge = q.map((b, i) => { const a = q[i - 1] || b; return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]; });
   return { ...p, kind: p.road ? 'road' : 'path', q, h, box: [Math.min(...xs) - h, Math.max(...xs) + h, Math.min(...zs) - h, Math.max(...zs) + h], f: (x, z) => {
-    let b = 99; for (let i = 1; i <= last; i++) { const A = q[i - 1], B = q[i], dx = B[0] - A[0], dz = B[1] - A[1], L2 = dx * dx + dz * dz || 1, t = ((x - A[0]) * dx + (z - A[1]) * dz) / L2, k = Math.max(0, Math.min(1, t)); let d = Math.hypot(x - A[0] - dx * k, z - A[1] - dz * k) - h; if (!p.closed && ((i === 1 && t < 0) || (i === last && t > 1))) d = Math.max(d, (t < 0 ? -t : t - 1) * Math.sqrt(L2)); if (d < b) b = d; } return b; } };
+    let b = 99; for (let i = 1; i <= last; i++) { const e = edge[i], ex = x < e[0] ? e[0] - x : x > e[1] ? x - e[1] : 0, ez = z < e[2] ? e[2] - z : z > e[3] ? z - e[3] : 0, lim = b + h + 1e-6; if (ex * ex + ez * ez > lim * lim) continue; /* 이미 찾은 것보다 먼 조각은 건너뜀 (값은 똑같음) */ const A = q[i - 1], B = q[i], dx = B[0] - A[0], dz = B[1] - A[1], L2 = dx * dx + dz * dz || 1, t = ((x - A[0]) * dx + (z - A[1]) * dz) / L2, k = Math.max(0, Math.min(1, t)); let d = Math.hypot(x - A[0] - dx * k, z - A[1] - dz * k) - h; if (!p.closed && ((i === 1 && t < 0) || (i === last && t > 1))) d = Math.max(d, (t < 0 ? -t : t - 1) * Math.sqrt(L2)); if (d < b) b = d; } return b; } };
 }
 const over = (A, B) => { const a = RANK[A.kind], b = RANK[B.kind]; return a < b || (a === b && A.i < B.i); }; // A가 앞서나
 const cut = (poly, f) => { // 다각형에서 f > 0인 쪽만 남김
