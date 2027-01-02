@@ -4,7 +4,8 @@
 --  · pingpong_res_friends 만난 날 수(하루에 한 번만 셈)·별명 · pingpong_res_memos 짧은 메모(주민마다 다섯 줄, 마지막 대화 뒤 60일이면 지움)
 --  · 게임(회원 토큰): pingpong_res_friend — 보기·만남·별명·꺼냈음·한 줄 지우기·모두 잊기
 --  · 서버 함수 api/resident.js만(서버 비밀): pingpong_res_memo — 대답 하나에 메모 하나
---  · 다시 만드는 함수: pingpong_res_me·_agree(메모를 적는다는 새 동의를 받은 사람만 '동의함') · pingpong_res_begin(아는 메모·만난 날 수를 같이 줌)
+--  · 관리자: pingpong_admin_res_memos — 누구에게 메모가 있나 보기 · 한 사람 것 펴 보기(편 것은 바꾼 기록에 남음)
+--  · 다시 만드는 함수: pingpong_res_me·_agree(메모를 적고 운영자도 볼 수 있다는 새 동의를 받은 사람만 '동의함') · pingpong_res_begin(아는 메모·만난 날 수를 같이 줌)
 -- 기존 회원 정보·코인은 안 건드림. AI는 계속 꺼진 채. 계정을 지우면 메모·만난 날도 같이 지워짐.
 
 alter table public.pingpong_res_agrees add column if not exists ver int not null default 1;
@@ -59,7 +60,7 @@ begin
   select * into b from pingpong__res_budget(today);
   return json_build_object('status', 'ok',
     'on', (select is_on and secret_hash is not null from pingpong_res_config where id = 1) and b.used_today < b.today_cap,
-    'agreed', exists (select 1 from pingpong_res_agrees where player_id = pl.id and ver >= 2),
+    'agreed', exists (select 1 from pingpong_res_agrees where player_id = pl.id and ver >= 3),
     'left', greatest(30 - pingpong__res_used(pl.id, today), 0));
 end $$;
 create or replace function public.pingpong_res_agree(p_token text) returns json
@@ -67,7 +68,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare pl pingpong_players := pingpong__session_player(p_token);
 begin
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
-  insert into pingpong_res_agrees(player_id, ver) values (pl.id, 2) on conflict (player_id) do update set ver = 2, at = now() where pingpong_res_agrees.ver < 2;
+  insert into pingpong_res_agrees(player_id, ver) values (pl.id, 3) on conflict (player_id) do update set ver = 3, at = now() where pingpong_res_agrees.ver < 3;
   return json_build_object('status', 'ok');
 end $$;
 -- p_act: me 보기 · meet 오늘 만남(하루 한 번만 셈) · pet 별명(p_val = 'yes'|'no', 만난 날 10일부터) · told 메모를 꺼냈음(p_val = 번호) · del 한 줄 지우기(p_val = 번호) · forget 모두 잊기
@@ -114,7 +115,7 @@ begin
   pl := pingpong__session_player(p_token);
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
   if coalesce(p_res, '') !~ '^[a-z]{2,20}$' then return json_build_object('status', 'bad'); end if;
-  if not exists (select 1 from pingpong_res_agrees where player_id = pl.id and ver >= 2) then return json_build_object('status', 'agree'); end if;
+  if not exists (select 1 from pingpong_res_agrees where player_id = pl.id and ver >= 3) then return json_build_object('status', 'agree'); end if;
   -- 한 줄로 세움: 여럿이 한꺼번에 말해도 하루 30마디·한도를 안 넘게
   select * into c from pingpong_res_config where id = 1 for update;
   if not c.is_on then return json_build_object('status', 'off'); end if;
@@ -148,10 +149,29 @@ begin
   return json_build_object('status', 'ok');
 end $$;
 
+-- ───────── 4. 관리자 ─────────
+-- p_player 없이 = 메모가 있는 사람 목록(글은 안 줌, p_find = 닉네임 일부) · p_player = 그 사람의 메모(누가 폈는지 기록)
+create or replace function public.pingpong_admin_res_memos(p_token text, p_player uuid default null, p_find text default null) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare a pingpong_admins := pingpong__admin_of(p_token); who text;
+begin
+  if a.id is null then return json_build_object('status', 'no_admin'); end if;
+  if p_player is null then
+    return json_build_object('status', 'ok', 'rows', coalesce((select json_agg(x order by x.last desc) from (
+      select p.id, p.nick, count(*) as n, max(f.talk_at) as last from pingpong_res_memos m join pingpong_players p on p.id = m.player_id
+        join pingpong_res_friends f on f.player_id = m.player_id and f.res = m.res
+      where coalesce(btrim(p_find), '') = '' or strpos(lower(p.nick), lower(btrim(p_find))) > 0 group by p.id, p.nick order by max(f.talk_at) desc limit 200) x), '[]'::json));
+  end if;
+  select nick into who from pingpong_players where id = p_player;
+  if who is null then return json_build_object('status', 'not_found'); end if;
+  perform pingpong__admin_write(a.name, 'res_memo_view', who, null, null, '주민의 기억 보기');
+  return json_build_object('status', 'ok', 'nick', who, 'friends', pingpong__res_friends(p_player));
+end $$;
+
 do $$
 declare f text;
 begin
-  foreach f in array array['pingpong_res_me(text)', 'pingpong_res_agree(text)', 'pingpong_res_begin(text, text, text, numeric)', 'pingpong_res_friend(text, text, text, text)', 'pingpong_res_memo(text, uuid, text, text)'] loop
+  foreach f in array array['pingpong_res_me(text)', 'pingpong_res_agree(text)', 'pingpong_res_begin(text, text, text, numeric)', 'pingpong_res_friend(text, text, text, text)', 'pingpong_res_memo(text, uuid, text, text)', 'pingpong_admin_res_memos(text, uuid, text)'] loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to anon, authenticated', f);
   end loop;
