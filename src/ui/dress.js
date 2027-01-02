@@ -99,13 +99,21 @@ const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.sma
 //   (gachaShop.js cutScene이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
 async function mythCut(it, hide) {
   if (it?.cat === 'emote' && isMythicEmote(it?.emote)) {
+    const t0 = performance.now();
+    await new Promise((ok) => {
+      const w = () => (world.isWarm !== false || performance.now() - t0 > 1200 ? ok() : requestAnimationFrame(w));
+      requestAnimationFrame(w);
+    });
     hide();
     await new Promise((ok) => {
+      let done = false;
+      const fin = () => { if (done) return; done = true; clearTimeout(guard); ok(); };
+      const guard = setTimeout(() => { stopMythicPreview(); fin(); }, 8500);
       startMythicPreview(world, it.emote, {
         look: myEquip(),
         winnerName: account.player?.nick || '나',
         sound: true,
-        onEnd: ok,
+        onEnd: fin,
       });
     });
     return;
@@ -678,6 +686,7 @@ function exitGacha() {
   if (exiting) return;
   exiting = true;
   shopBusy = false;
+  stopMythicPreview();
   clearUnseen();
   const res = lastPull || [];
   renderPull(res);
