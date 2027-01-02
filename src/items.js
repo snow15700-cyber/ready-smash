@@ -23,12 +23,12 @@ export { smashImage, smashArtImage };
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
 // pool: 'char' 캐릭터 뽑기(머리·얼굴·악세사리·몸·감정표현) | 'arena' 🏓 탁구 뽑기(배경·탁구채·탁구공·탁구대·스매시 연출 — 예전 '탁구 뽑기', 키는 그대로, SQL 101) | 'xmas' 크리스마스 한정
-// grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설 | 'myth' 신화(12/15, 전설 위 — 스매시 연출 8종, 모든 뽑기 통에서 2%, SQL 126).  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
+// grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설 | 'myth' 신화(12/15, 전설 위, 자기 통에서만 2% — 스매시 연출·탁구채 = 탁구, 감정표현·몸·머리·악세사리 = 캐릭터, SQL 204).  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현 · (신화)스매시 연출', pity: 40 }, // (신화) = 🔴 신화 스매시는 모든 통에서 (12/15 사용자)
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현(승리 포즈)', pity: 40 },
   arena: { name: '탁구 뽑기', icon: '🏓', desc: '배경 · 탁구채 · 탁구공 · 탁구대 · 스매시 연출', pity: 40 }, // 🗂️ shop.md 8장 ③
-  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정 · (신화)스매시 연출', pity: 25 },
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정', pity: 25 },
 };
 export const GRADES = {
   common: { name: '일반', rate: 0.68, buy: 500, pieces: 50, dup: 2 }, // 12/15 신화 2%를 일반에서 뺌 (70 → 68)
@@ -39,9 +39,8 @@ export const GRADES = {
 export const MYTH_OWNED = 0.005; // 신화를 하나라도 가진 사람의 신화 확률 (서버 131·165, 낚시 신화는 안 셈)
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
-// 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때
 export const gachaMyth = (it) => it?.grade === 'myth' && it.pool !== 'fish' && it.pool !== 'earn'; // 뽑기에서 나오는 신화 (낚시·획득 전용은 빼고, 198)
-export const inPool = (it, pool) => it.pool === pool || (gachaMyth(it) && !!POOLS[pool]); // 🎣 낚시 신화(핑퐁 고래)는 뽑기에 없음 (165)
+export const inPool = (it, pool) => it.pool === pool; // 🔴 신화도 자기 통에서만 (1/2 사용자, SQL 204 — 예전엔 모든 통에서)
 export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
@@ -87,7 +86,7 @@ export const EMOTE_LIST = [
   ['xmas_gift', 26, '선물 내밀기', '🎁', 'common', 'xmas'],
   ['xmas_snowman', 27, '눈사람 만들기', '⛄', 'rare', 'xmas'],
   ['xmas_santa', 28, '산타 선물 뿌리기', '🎅', 'legend', 'xmas'],
-  // 🔴 신화 감정표현 8종 (공식 신화 스매시 8종의 승리 에필로그 컷신, 모든 뽑기 통 2% / 보유 시 0.5%, 10,000코인 / 1,000조각)
+  // 🔴 신화 감정표현 8종 (공식 신화 스매시 8종의 승리 에필로그 컷신, 캐릭터 뽑기 2% / 보유 시 0.5%, 10,000코인 / 1,000조각)
   ['myth_winter', 29, '빙결의 왕좌', '❄️', 'myth'],
   ['myth_samurai', 30, '천뢰일섬 : 납도', '⚔️', 'myth'],
   ['myth_western', 31, '하이눈 보안관', '🤠', 'myth'],
@@ -196,7 +195,7 @@ export const ITEMS = [
   { id: 'smash_fire', cat: 'smash', name: '불꽃 스매시', grade: 'rare', fx: 'fire' },
   { id: 'smash_bolt', cat: 'smash', name: '번개 스매시', grade: 'rare', fx: 'bolt' },
   { id: 'smash_comic', cat: 'smash', name: '만화 스매시', grade: 'rare', fx: 'comic' },
-  // 🔴 신화 8종 (smash-legend.md, 12/15 사용자 이름·등급 확정, 모든 뽑기 통에서 2%). 매치 포인트(4점+)·랠리 30회+면 컷신, 평소엔 짧은 버전 (match.js smashCut)
+  // 🔴 신화 8종 (smash-legend.md, 12/15 사용자 이름·등급 확정, 탁구 뽑기에서만 2%). 매치 포인트(4점+)·랠리 30회+면 컷신, 평소엔 짧은 버전 (match.js smashCut)
   { id: 'smash_winter', cat: 'smash', name: '이터널 블리자드', grade: 'myth', fx: 'winter' },
   { id: 'smash_samurai', cat: 'smash', name: '천뢰일섬(天雷一閃)', grade: 'myth', fx: 'samurai' },
   { id: 'smash_western', cat: 'smash', name: '하이눈 매그넘', grade: 'myth', fx: 'western' },

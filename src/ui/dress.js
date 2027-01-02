@@ -599,6 +599,7 @@ function renderEmoteSpot(it) {
 }
 
 // 뽑기 탭
+const MYTH_WORD = { emote: '감정표현(승리 포즈)' };
 const SHOP_TABS = SEASON_XMAS ? ['char', 'arena', 'xmas'] : ['char', 'arena'];
 // 🎄 크리스마스가 끝났는지 (HANDOVER E-04, 사용자 확정 12/10) — 서버 '끝나는 날'(SQL 90 xmas_end)을 선물 상자 상태로 읽음
 //  null = 아직 모름 · true = 끝남(탭은 남기고 '이벤트가 끝났어요' + 뽑기 막음) · false = 진행 중
@@ -616,7 +617,7 @@ function renderGacha() {
   if (!SEASON_XMAS && shopTab === 'xmas') shopTab = 'char';
   for (const t of SHOP_TABS) $(`shop-tab-${t}`)?.classList.toggle('on', shopTab === t);
   const pool = shopTab;
-  const items = ITEMS.filter((i) => inPool(i, pool) && forSale(i)); // 🔴 신화는 모든 통에
+  const items = ITEMS.filter((i) => inPool(i, pool) && forSale(i));
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
@@ -642,9 +643,10 @@ function renderGacha() {
     const hasMyth = items.some((i) => i.grade === 'myth');
     //    신화를 이미 가졌으면 0.5%, 줄어든 만큼 일반으로 (서버 131·165와 같게) — 12/27 사용자: 화면에도 알림
     const hadMyth = hasMyth && ITEMS.some((i) => gachaMyth(i) && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
+    const mythCats = [...new Set(items.filter((i) => i.grade === 'myth').map((i) => MYTH_WORD[i.cat] || CATS[i.cat].name))].join(' · '); // 이 통에서 나오는 신화 종류
     const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
     const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%</span>`).join('');
-    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
+    $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">신화는 ${mythCats}만 나와요</div><div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
         : '<div class="pity-row">전설 아이템은 아직 준비 중이에요</div>')

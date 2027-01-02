@@ -2524,9 +2524,16 @@ async function sqlCheck() {
     const b9 = buyK('kd_dough'); must(b9.status === 'ok' && b9.kim === 9 && b9.player.coins === 9500 && b9.owned.includes('kd_dough') && !b9.off.some((i) => /^kd_|npc_|boss_/.test(i)) && buyK('kd_dough').status === 'owned', '198: 9단계 것 사기가 이상해요 ' + JSON.stringify(b9).slice(0, 200));
     stageK(10); for (const [i] of dark) if (i !== 'kd_dough') must(buyK(i).status === 'ok', '198: 못 사요 ' + i);
     must(json(`public.pingpong_shop(${t})`).player.coins === 4000 && json(`public.pingpong_equip(${t}, 'acc', 'kd_plate')`).status === 'ok', '198: 여덟 개 값이 6,000이 아니거나 장착이 안 돼요');
-    purseK(10000000); const pull = psql(DB, `select count(*) filter (where r->>'grade' = 'myth'), count(*) filter (where i.pool = 'earn') from generate_series(1, 40) s, lateral json_array_elements(public.pingpong_gacha(${t}, 'char', 10)->'results') r join public.pingpong_items i on i.id = r->>'item';`).trim().split('|');
+    purseK(10000000); const pull = psql(DB, `select count(*) filter (where r->>'grade' = 'myth'), count(*) filter (where i.pool = 'earn') from generate_series(1, 40) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then 'char' end, 10)->'results') r join public.pingpong_items i on i.id = r->>'item';`).trim().split('|');
     must(+pull[1] === 0, '198: 뽑기에서 획득 전용이 나와요');
     must(/m\.pool not in \('fish', 'earn'\)/.test(psql(DB, `select pg_get_functiondef('public.pingpong_gacha(text,text,int)'::regprocedure);`)), '198: 획득 전용 신화를 뽑기 신화로 세요');
+    // 204 🔴 신화는 자기 통에서만: 탁구 = 스매시 · 캐릭터 = 감정표현 (둘 다 실제로 나올 만큼 뽑아 봄 — s를 안 쓰면 DB가 한 번만 부름)
+    for (const [pool, want] of [['char', 'emote'], ['arena', 'smash']]) {
+      purseK(100000000); const on = psql(DB, `update public.pingpong_items set on_sale = true where grade = 'myth' and cat in ('smash', 'emote') and not on_sale returning id;`).split('\n').map((x) => x.trim()).filter((x) => /^(smash|emote)_/.test(x));
+      const got = psql(DB, `select i.cat || ':' || i.pool, count(*) from generate_series(1, 300) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then '${pool}' end, 10)->'results') r join public.pingpong_items i on i.id = r->>'item' where i.grade = 'myth' group by 1;`).trim();
+      if (on.length) psql(DB, `update public.pingpong_items set on_sale = false where id in (${on.map((x) => `'${x}'`).join()});`);
+      must(new RegExp(`^${want}:${pool}\\|\\d+$`).test(got), `204: ${pool} 통의 신화가 ${want}만이 아니에요 → ${got || '하나도 안 나옴'}`);
+    }
     must(psql(DB, `select count(*) from public.pingpong_items where pool = 'earn' and (on_sale or public.pingpong__item_lock(id) is null);`).trim() === '0', '198: 관리자가 획득 전용을 판매로 켤 수 있어요');
     must(psql(DB, `select string_agg(id, ',' order by id) from public.pingpong_items where grade = 'legend' and id ~ '^(head|body)_npc_';`).trim() === ['body', 'head'].flatMap((c) => ['baker', 'butler', 'snowkid', 'star'].map((n) => `${c}_npc_${n}`)).join(), '199: 전설 단골 옷이 네 사람 것이 아니에요');
     psql(DB, `update public.pingpong_players set coins = ${c0} where id = '${id}'; delete from public.pingpong_kimch where player_id = '${id}';`);
