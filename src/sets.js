@@ -23,9 +23,14 @@ export const SETS = [
   { id: 'hero', name: '동네 히어로', head: 'head_mask', headCat: 'acc', body: 'body_cape', third: 'paddle_hammer', kind: 'win', pct: 15 },
   { id: 'bear', name: '곰돌이', head: 'head_bear', body: 'body_bear', third: 'paddle_duck', kind: 'mission', pct: 15 },
   { id: 'xmastree', name: '인간 트리', head: 'head_xmas_star', body: 'body_xmas_tree', third: 'paddle_xmas_gift', kind: 'daily', flat: 15 }, // 🎄 12/13 사용자 확정 (SQL 112)
-  // ❄️·△ 스매시·감정표현 시리즈 전용 칭호 세트 (코인 보너스 없음, SQL 204)
+  // ❄️·△·⚔️·🤠·🎣·🌃·☄️ 스매시·감정표현 시리즈 전용 칭호 세트 (코인 보너스 없음)
   { id: 'series_winter', name: '이터널 블리자드', head: 'head_series_winter', body: 'body_myth_winter', third: 'acc_series_winter', kind: 'title', noBonus: true },
   { id: 'series_triangle', name: '결계 : 삼위일체', head: 'head_series_triangle', body: 'body_myth_triangle', third: 'acc_series_triangle', kind: 'title', noBonus: true },
+  { id: 'series_samurai', name: '천뢰 검호', head: 'head_series_samurai', body: 'body_series_samurai', third: 'acc_series_samurai', kind: 'title', noBonus: true },
+  { id: 'series_western', name: '황혼의 총잡이', head: 'head_series_western', body: 'body_series_western', third: 'acc_series_western', kind: 'title', noBonus: true },
+  { id: 'series_fishing', name: '선착장 냥집사', head: 'head_series_fishing', body: 'body_series_fishing', third: 'acc_series_fishing', kind: 'title', noBonus: true },
+  { id: 'series_neon', name: '네온 러너', head: 'head_series_neon', body: 'body_series_neon', third: 'acc_series_neon', kind: 'title', noBonus: true },
+  { id: 'series_meteor', name: '별의 심판자', head: 'head_series_meteor', body: 'body_series_meteor', third: 'acc_series_meteor', kind: 'title', noBonus: true },
 ];
 
 // 장착 정보로 세트 찾기: { set, full } 또는 null (머리와 몸이 둘 다 맞아야 세트)
