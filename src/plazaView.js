@@ -706,7 +706,7 @@ export function createPlazaView(world, handlers) {
   const frame = { on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), t: -1 };
   const carryQ = new THREE.Quaternion();
   const toWorld = (v) => (frame.on ? v.applyMatrix4(frame.m) : v);
-  let filter = null, camOff = false, plazaBits = true, camClamp = null, inputOn = true, meHidden = false, ride = null, lock = null, turnT = -9e9, rideFov = 0; // ride = 🚗 카메라가 나 대신 따라가는 차 (setRide) · turnT = 손으로 화면을 돌린 때
+  let filter = null, alone = false, camOff = false, plazaBits = true, camClamp = null, inputOn = true, meHidden = false, ride = null, lock = null, turnT = -9e9, rideFov = 0; // ride = 🚗 카메라가 나 대신 따라가는 차 (setRide) · turnT = 손으로 화면을 돌린 때
   // 창(랭킹·꾸미기)을 여는 동안 카메라가 날아갈 곳 (plaza.md 19장): want = { pos, look } (광장 좌표) | null.
   // p: 0 = 3인칭 카메라, 1 = 그 자리 (FOCUS_DUR초 동안 부드럽게). 날아가는 중 목표가 바뀌면(얼굴 보기 등) cur가 따라감
   // 다른 카메라(낚시 등)에서 3인칭 카메라로 돌아올 때: 그 자리에서 부드럽게 이어 감 (blendFrom)
@@ -798,8 +798,9 @@ export function createPlazaView(world, handlers) {
     // 김제빵에게 말 거는 중 (games/npc/plazaNpc.js) — 손을 멈추고 나를 봄
     setKimTalk(on) { kim.talk = on; },
     get kimDuel() { return kim.duel; }, setKimDuel(d) { kim.duel = d; }, // 🎬 챌린지 시작·끝 (games/kimch/cutPlaza.js): null · { kind: look|take|pan|put, … }
-    showKim(on) { kim.at.visible = on; },
     get kimWork() { return kim.work; },
+    // 📦 '쉿, 낚시 금지' 작전 중: 김제빵(표지판도)·불려 온 김제빵·푸드트럭 이모님을 숨김 (내 화면만, games/stealth)
+    setAlone(on) { if (alone === on) return; alone = on; kim.at.visible = plazaBits && !on; runners.show(!on); },
     setShopStay(on) { shop.stay = on; }, // 🍣 횟집 사장님은 안에만 ('쉿, 낚시 금지' 중, games/stealth)
     get shopWork() { return shop.work; },
     get truckWork() { return truck.work; },
@@ -856,7 +857,7 @@ export function createPlazaView(world, handlers) {
     // 🪧 콘텐츠가 만든 떠 있는 판도 탁구대 판처럼 (가까우면 흐리게·거품 안에서 숨김). off() = true면 숨김
     addSign(sign, off) { root.add(sign.sp); tables.push({ sign, off }); },
     // 탁구대 자리 칸·표지판·김제빵·걷기 표시 (광장 것: 거품 안에서는 숨김)
-    setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.at.visible = on; plazaBits = on; },
+    setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.at.visible = on && !alone; plazaBits = on; },
     // 걷기·돌리기·휠 받기 (창이 떠 있는 동안은 끔)
     setInput(on) { inputOn = on; if (!on) { if ([...ptrs.values()].some((p) => p.grab)) grab?.cancel?.(); ptrs.clear(); canvas.style.cursor = ''; } },
     setGrab(h) { grab = h; },
@@ -970,12 +971,13 @@ export function createPlazaView(world, handlers) {
       }
       // 푸드트럭 이모님
       const [ux, uz] = truck.at, un = keeperSee(truck, ux, TRUCK.y, uz, () => { const b = truckAuntie({ winter: SEASON_WINTER }); b.root.position.set(ux, TRUCK.y, uz); b.root.rotation.y = (SPOTS.truck.yaw || 0) + Math.PI; return b; }) ? keeperNear(ux, TRUCK.y, uz, myId) : null;
+      if (alone && truck.work) truck.work.root.visible = false;
       truck.now = now; truck.on = !!un && truck.work.root.visible;
       if (un) truck.work.tick(nowMs / 1000, now, dt, { me: un.me, lite: keepLite, snd: un.snd });
       // 카메라 바로 앞의 탁구대 표지판은 흐리게 (화면을 가리지 않게)
       for (const T of tables) {
         if (T.rune?.visible) { T.r1.rotation.z = now * 0.25; T.r2.rotation.z = -now * 0.4; }
-        if (!plazaBits || T.off?.()) { T.sign.sp.visible = false; continue; }
+        if (!plazaBits || T.off?.() || (alone && T.sign === kim.sign)) { T.sign.sp.visible = false; continue; }
         const d = toWorld(tmpV.copy(T.sign.sp.position)).distanceTo(camP);
         T.sign.sp.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3));
         T.sign.sp.visible = T.sign.sp.material.opacity > 0.02;

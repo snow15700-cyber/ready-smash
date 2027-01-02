@@ -273,7 +273,7 @@ function boxFrame(f, dt) {
 
 /* ───── 한 장면 ───── */
 function frame(nowS, p) {
-  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); propFrame(p); peek?.tick(); S?.enter?.tick(); S?.cine?.tick(); S?.leave?.tick(); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
+  const n = performance.now(), dt = Math.min(0.05, (n - was) / 1000); was = n; if (!V()) return; V().setShopStay(!!S || picking); V().setAlone(!!S); propFrame(p); peek?.tick(); S?.enter?.tick(); S?.cine?.tick(); S?.leave?.tick(); if (picking && (!quiet() || plazaApi.seat?.() || plazaApi.busy?.())) unpick(); tune(); if (!S) return;
   if (plazaApi.seat?.() || plazaApi.busy?.() || !quiet()) { stop(); return; }
   hideFar(V().root.parent === world.scene ? V().root : null); if (S.at && !S.enter && !S.over && E().job !== 'give') pool.stock(S.fish.length < most() ? S.bag[S.fish.length] : '', dt, V().root, [S.at[0], PLAZA.heightAt(...S.at) + 0.05, S.at[1]]);
   const f = fig(); if (!f?.disp) return; if (S.box.parent == null && S.on) wear(true, true);

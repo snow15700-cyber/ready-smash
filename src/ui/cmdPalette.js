@@ -91,7 +91,7 @@ function runById(id) {
 }
 
 export function openPal() {
-  if (game) return; // 경기 중에는 차단
+  if (game || document.body.classList.contains('stealth-on')) return; // 경기 중 · '쉿, 낚시 금지' 작전 중에는 차단
   ensure();
   inp.value = '';
   idx = 0;

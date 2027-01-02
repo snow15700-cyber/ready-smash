@@ -1,10 +1,12 @@
 // 🧭 숨은 단골들 — 광장 (docs/dev/npc.md 4·5·7장). 내 화면에만 있음(네트워크 0건), 진행·보상은 서버(159·161·163)가 정함. 말하기·수첩은 talk.js(마을과 같이 씀), 별 조각·수수께끼는 stars.js
 //  · 위치 힌트 없음(12/25 사용자 확정): 소리·이름표·지도 표시·채팅 소식 X. 아주 가까이 서야만 E 글쇠가 뜸
+//  · '쉿, 낚시 금지' 작전 중에는 모두 숨기고 E도 안 됨 (docs/dev/stealth-fishing.md 2장 '다른 사람·손님')
 //  · 김제빵은 원래 서 있는 사람(plazaView.js kim)에게 말만 걸 수 있게 함 — 사람을 누르거나 E = 부탁·수다(talkKim), 탁구대를 누르면 챌린지
 import * as THREE from 'three';
 import { PLAZA } from '../../arena-plaza.js';
 import { playUI } from '../../audio.js';
 import { ISLE } from '../island/flag.js';
+import { inGame } from '../stealth/plazaStealth.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { npcDoneToast } from './done.js';
@@ -71,11 +73,11 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); open(nearId);
 }, true);
 
-const free = () => !T.busy() && !partyOn() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && !document.querySelector('.howto-pop:not(.hidden)') && !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro') && !addons().some((a) => a.id !== 'npc' && a.takesOver?.());
+const free = () => !inGame() && !T.busy() && !partyOn() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && !document.querySelector('.howto-pop:not(.hidden)') && !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro') && !addons().some((a) => a.id !== 'npc' && a.takesOver?.());
 function frame(_, p) {
   const view = plazaApi.view; if (!view) return; if (!pin) build();
   const rt = performance.now() / 1000, dt = min(0.05, rt - (last || rt)); last = rt;
-  T.ask(); const off = T.off(), talk = here(), ids = T.opened(); view.setKimTalk(talk?.id === 'baker');
+  T.ask(); const off = T.off() || inGame(), talk = here(), ids = T.opened(); view.setKimTalk(talk?.id === 'baker');
   if (!warmed && !off && ids.length) { warmed = true; warmFine(ids.filter((id) => id === 'baker' || (SPOT[id] && !isMoved(id)))); } // 👗 들어오는 로딩 창 뒤에서 옷을 한 벌씩 미리 만듦
   for (const id of ids) {
     const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[2]); let o = people[id];

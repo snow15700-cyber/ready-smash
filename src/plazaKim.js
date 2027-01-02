@@ -83,7 +83,7 @@ export function createKimRunners(root, { path, bubble, blob, home = null }) {
     r.bub.visible = true;
     r.bubT = now;
   }
-  let lastPuff = 0;
+  let lastPuff = 0, shown = true;
   return {
     // list = [{ key, seat:[x,z], face(yaw), at(ms, 이 PC 시계), bye(ms|null), b(내보낼 때 빵 번호 | null) }]
     sync(list) {
@@ -92,11 +92,12 @@ export function createKimRunners(root, { path, bubble, blob, home = null }) {
       for (const k of list) { let r = runs.get(k.key); if (!r) { r = make(k.key, k); runs.set(k.key, r); } r.at = k.at; r.bye = k.bye; r.face = k.face; r.out = k.b != null ? breadLine(k.b) : SAY_OUT; }
     },
     get count() { return runs.size; },
+    show(on) { shown = on; }, // false = 숨김 (뛰는 시간 계산은 그대로)
     update(nowS, dt) {
       const ms = Date.now();
       for (const [key, r] of runs) {
         const runT = (r.len / r.speed) * 1000;
-        const g = r.c.group;
+        const g = r.c.group; g.visible = r.bag.visible = shown;
         let mode, d = 0, back = false;
         if (r.bye && ms >= r.bye) {
           const e = ms - r.bye;
@@ -131,7 +132,7 @@ export function createKimRunners(root, { path, bubble, blob, home = null }) {
         if (r.bub.visible && nowS - r.bubT > 3.2) r.bub.visible = false;
         if (mode === 'here') r.c.tickOutfit(nowS, dt);
         // 밀가루 폴폴 (뛸 때)
-        if (mode === 'run' && nowS - lastPuff > 0.06) {
+        if (shown && mode === 'run' && nowS - lastPuff > 0.06) {
           lastPuff = nowS;
           let s = puffs.find((x) => !x.visible);
           if (!s && puffs.length < 60) { s = new THREE.Sprite(flourMat().clone()); root.add(s); puffs.push(s); }
