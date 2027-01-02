@@ -39,5 +39,6 @@
 @import './styles/judge.css'; /* 탁구 판정 글자 (gameplay-spin.md) */
 @import './styles/pingNews.css'; /* 🏓 탁구 새 규칙 안내 창 */
 @import './styles/quietKim.css'; /* 🍞 김제빵을 이겨라 (kimch.md) */
+@import './styles/duo.css'; /* 🏓 가상 탁구대 (modes.md 6-1장) */
 @import './styles/solo.css'; /* 🏓 탁구만 여는 입구 첫 화면 (pingpong-solo.md) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

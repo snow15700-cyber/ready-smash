@@ -67,6 +67,7 @@ export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 �
 function leave() { tok++; RIM.value = RIM_DAY; beats?.done(); cur = null; hideAll(); room?.show(false); document.documentElement.classList.remove('kc-on'); }
 // 판을 끝낸 뒤 광장으로: 김제빵이 한마디 (중간에 나가면 말없이)
 function bye() { const c = cur; if (c?.ended) kimBack({ kind: c.kind, n: c.n, win: c.win, dark: c.kind === 'stage' && !!STAGES[c.n - 1].dark }); }
+kc.quit = () => { closeWin(); menuOn = gate = false; if (cur) leave(); else hideAll(); }; // 🏓 탁구 입구: 사람 상대가 정해져 하던 것을 멈춤 (경기 화면은 부른 쪽이 닫음)
 function exit() { bye(); leave(); menuOn = false; stopGame(); show('lobby'); }
 
 // ───── 경기 만들기 ─────
