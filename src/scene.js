@@ -1105,6 +1105,7 @@ export function makeCharacter(paddleColor) {
     const hideFace = !!(outfit?.hideHead || hat?.hideFace);
     if (face) face.group.visible = !hideFace && !acc?.hideFace; // 얼굴을 가리는 악세사리(지금은 없음 — 🦸 영웅 가면은 12/16부터 얼굴 위에 얹기만)
     if (acc) acc.group.visible = !hideFace;
+    head.visible = !outfit?.hideHead && !(acc?.hideHead && !hideFace); // 스스로 머리 모양인 악세사리(반죽 얼굴)면 흰 머리를 숨김
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)
   const faceAt = new THREE.Group();
