@@ -107,7 +107,7 @@ export function createCast(o) {
     hello(id) { const h = new Date(msNow()).getHours(); return (o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]; },
     tell(id, text, act) { const r = all.find((q) => q.id === id); if (r?.m?.root.visible) tell(r, text, act); },
     // 💛 하루 한 번: 가까이 온 나를 먼저 알아보고 손을 흔듦 (friend.js). p = 내 자리
-    welcome(p) { if (!SAYS || !ready()) return; for (const r of all) { if (!FRIEND[r.id] || !r.m?.root.visible || r.size < 1 || r.chat || r.say > 0 || r.hold > 0 || r.st === 'leave' || dist(p, r) > 5.5) continue; const s = greet(r.id, msNow(), o.rain?.()); if (s) { r.hi = true; tell(r, s, 'wave'); return; } } },
+    welcome(p) { if (!SAYS || !ready() || all.some((r) => r.chat || r.say > 0)) return; /* 한 사람씩 */ for (const r of all) { if (!FRIEND[r.id] || !r.m?.root.visible || r.size < 1 || r.chat || r.say > 0 || r.hold > 0 || r.st === 'leave' || dist(p, r) > 5.5) continue; const s = greet(r.id, msNow(), o.rain?.()); if (s) { r.hi = true; tell(r, s, 'wave'); return; } } },
     // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). AI 대화가 안 되는 주민·손님·한도를 넘었을 때
     talk(id) {
       const r = all.find((q) => q.id === id); if (!r?.m) return; const L = RES[id].lines, F = FRIEND[id], yo = SAYS && F && greet(id, msNow(), o.rain?.()), hi = F ? SAYS && !yo && more(id, msNow()) : SAYS && !r.hi && this.hello(id), wall = SAYS && !hi && !yo && Math.random() < WALL_P && WALL[id];

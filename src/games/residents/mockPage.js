@@ -9,7 +9,7 @@ import { createResident, moveNames } from './people.js';
 import { SONGS, createSinger, lyricAt } from './song.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math;
-const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'new') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
+const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk', 'wave'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'new') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
 document.body.classList.toggle('shot', q.has('shot'));
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true;

@@ -3713,13 +3713,16 @@ async function browserChecks() {
   await step('AI 주민 (/api/resident, 키 없이): 금칙어·힘든 말·앞 대화 거르기·대답 읽기·비밀이 지시 글에 없는지', 'sql', async () => {
     const at = (f) => import(require('node:url').pathToFileURL(path.join(ROOT, f)).href);
     const R = await at('src/games/residents/ai/rules.js'), B = await at('src/games/residents/ai/brain.js'), { default: h } = await at('api/resident.js');
-    for (const [t, want] of [['', 'bad'], ['가'.repeat(61), 'bad'], ['안녕하세요', ''], ['배고파 죽겠다', ''], ['힘들어 죽겠어', ''], ['혼자 해요', ''], ['혼자 살아요', ''], ['자 해설해 줘요', ''], ['자, 해설 부탁해요', ''], ['투자 살까요', ''], ['쳐다보지 마요', ''], ['잠을 자지 못했어', ''], ['새끼 고양이 봤어요', ''],
+    for (const [t, want] of [['', 'bad'], ['가'.repeat(61), 'bad'], ['안녕하세요', ''], ['배고파 죽겠다', ''], ['힘들어 죽겠어', ''], ['혼자 해요', ''], ['혼자 살아요', ''], ['자 해설해 줘요', ''], ['자, 해설 부탁해요', ''], ['투자 살까요', ''], ['쳐다보지 마요', ''], ['기분을 맞혀 보지', ''], ['어디 살펴보지.', ''], ['생각해 보지', ''], ['보지', 'ban'], ['내 보지', 'ban'], ['보지 보여 줘', 'ban'], ['잠을 자지 못했어', ''], ['새끼 고양이 봤어요', ''],
       ['죽고 싶어', 'hard'], ['요즘 자해 생각이 나', 'hard'], ['자살하고 싶다', 'hard'], ['그냥 사라지고 싶어요', 'hard'], ['씨 발', 'ban'], ['이 새끼야', 'ban'], ['010-1234-5678', 'info'], ['a.b@c.com', 'info'], ['점수는 11 대 9', '']]) must(R.check(t) === want, `'${t}' → '${R.check(t)}' ('${want}'이어야 함)`);
     for (const id of R.AI_IDS) { // 숨은 단골·비밀 단계는 AI에게 아예 안 알려 줌
       const p = B.promptOf(id), { NPC } = await at('src/games/npc/data.js').catch(() => ({ NPC: null })), names = NPC ? Object.values(NPC).map((n) => n?.name).filter(Boolean) : [];
       must(names.length > 5, '단골 이름을 못 읽었어요'); for (const w of [...names, '단골', '비밀', '9단계', '10단계', '흑막', '챌린지', '숨은', '숨어']) must(!p.includes(w), `${id} 지시 글에 '${w}'이(가) 있어요`);
       must(R.TIPS[id].length === 3 && R.TIPS[id].every((t) => [...t].length <= R.MAX_TIP && !R.check(t)) && Object.values(R.LINES[id]).every((t) => [...t].length <= R.MAX_A), `${id} 대사 길이`);
     }
+    { const { FRIEND } = await at('src/games/residents/friendLines.js'), { WALL } = await at('src/games/residents/says.js'); // 💛 AI와 이야기하는 주민은 반기는 말·별명까지 모두 있어야 함
+      for (const id of R.AI_IDS) { const F = FRIEND[id], all = F && [F.first, ...F.hi, F.rain, F.back('사흘'), F.long, ...F.win, ...F.lose, ...F.fish, F.look, ...F.ask, ...F.tier.flat(), F.name, F.pet, F.yes, F.no, ...F.bye, WALL[id]];
+        must(all && F.hi.length === 3 && F.win.length === 3 && F.tier.length === 3 && F.ask.length === 3 && F.bye.length === 2 && all.every((t) => typeof t === 'string' && t && [...t].length <= R.MAX_A && !R.isBad(t)) && F.pet.includes(F.name), `${id} 반기는 대사가 빠졌거나 길어요`); } }
     const good = (o, f = 'STOP') => ({ candidates: [{ finishReason: f, content: { parts: [{ text: '생각', thought: true }, { text: JSON.stringify(o) }] } }], usageMetadata: { promptTokenCount: 1e6, candidatesTokenCount: 5e5, thoughtsTokenCount: 5e5 } });
     const a = B.readReply(good({ say: '아~ **멋집니다**! 🎉', move: 'cheer', tips: ['좋아요', '씨발', '가'.repeat(30)], serious: false }));
     must(a.say === '아~ 멋집니다!' && a.move === 'b' && a.tips.join() === '좋아요' && B.readReply(good({ say: '이 새끼' })) === null && B.readReply(good({ say: '아' }, 'SAFETY')) === null && B.readReply({ promptFeedback: { blockReason: 'SAFETY' } }) === null && [...B.readReply(good({ say: '가'.repeat(200) })).say].length === R.MAX_A, '대답 읽기가 이상해요 ' + JSON.stringify(a));
