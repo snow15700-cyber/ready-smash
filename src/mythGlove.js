@@ -9,7 +9,7 @@ import { canvasTex, shared } from './util.js';
 import { keep, toPose } from './mythPaddles.js';
 import { gloveModel } from './mythGloveModel.js';
 import { armOf, key, mixKey } from './motion/slash.js';
-import { loadGlove, playGlove } from './audio.js';
+import { gloveRally, loadGlove, playGlove } from './audio.js';
 
 const KY = 0.066, KZ = 0.008; // 손바닥 가운데(모형 원점)에서 본 너클 자리
 const AT = [0, 0.15, -0.4], GY = -0.1 - KY, GZ = 0.026 - KZ; // 어깨에서 본 너클 · 너클에서 본 손(손목 속) 자리
@@ -49,7 +49,7 @@ export function makeGauntlet() {
   loadGlove();
   U.gripY = GRIP[1]; U.gripZ = GRIP[2]; U.slash = 'glove'; U.pair = 'meteor'; U.worn = true; U.baked = true; // baked = 조각 합치기(charBake.js)에서 뺌: 이미 한 덩어리
   U.hit = (grade) => { hitNow = grade || 'good'; };
-  U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; return wakeNow; };
+  U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; gloveRally(w); return wakeNow; };
   U.setEdge = (a) => { goal = a; edgeAt = performance.now(); };
   U.flare = (k = 1) => { flareNow = k; };
   U.fistAt = (out, d = 0.05) => root.localToWorld(out.set(0, d, 0));
@@ -112,8 +112,10 @@ export function gloveCut(c, p, e, WT, cut) {
         : keys([[WT.throwAt, back], [WT.hit, hit, slam], [WT.hit + 0.1, down, quick], [WT.hit + 0.3, down], [WT.hit + 0.46, key([0.24, 0.84, -0.3], 0.2, -1.2, 1)]], e);
   u.setEdge(k.ed);
   if (e < WT.beam) c.gvStep = 0;
-  if (e >= WT.shatter && c.gvStep === 0) { c.gvStep = 1; u.flare(1.3); u.hit('blast'); playGlove('grip', null, 1.2); }
-  if (e >= WT.hit && c.gvStep === 1) { c.gvStep = 2; u.flare(1.4); u.hit('blast'); playGlove('big', null, 1.1); }
+  if (e >= WT.beam && c.gvStep === 0) { c.gvStep = 1; if (e < WT.beam + 0.4) playGlove('beam'); } // 레이저
+  if (e >= WT.shatter && c.gvStep === 1) { c.gvStep = 2; u.flare(1.3); u.hit('blast'); playGlove('shatter'); } // 콰지직
+  if (e >= WT.throwAt - 0.1 && c.gvStep === 2) { c.gvStep = 3; playGlove('debris'); } // 파편이 데구루루
+  if (e >= WT.hit && c.gvStep === 3) { c.gvStep = 4; u.flare(1.4); u.hit('blast'); playGlove('judge'); } // 심판!! = 둘 다
   toPose(p, armOf(k, GRIP), null, rest, ss((e - 0.2) / 0.24));
 }
 export const GLOVE_POINT = 1.8, GLOVE_CRUSH = 0.62;
@@ -140,8 +142,8 @@ export function gloveVictory(c, t) {
   const k = keys([[0, up], [1.4, { ...up, H: [0.38, 1.2, -0.12] }], [1.58, G, (x) => x * x], [2.02, G], [2.4, hip], [3.5, hip], [CRUSH_T - 0.3, low], [CRUSH_T - 0.13, low], [CRUSH_T, blow, slam], [CRUSH_T + 0.35, blow], [CRUSH_T + 0.8, end]], t);
   const a = armOf(k, GRIP), r = c.arm.rotation; r.order = 'YXZ'; r.set(...a.rot); c.arm.position.set(...a.pos); u.setEdge(k.ed);
   if (t < 1.5) c.gvStep = 0;
-  if (t >= 1.58 && c.gvStep === 0) { c.gvStep = 1; u.flare(1.6); playGlove('big'); }
-  if (t >= CRUSH_T && c.gvStep === 1) { c.gvStep = 2; u.flare(1.8); u.hit('blast'); playGlove('grip', null, 1.3); }
+  if (t >= 1.58 && c.gvStep === 0) { c.gvStep = 1; u.flare(1.6); playGlove('land'); }
+  if (t >= CRUSH_T && c.gvStep === 1) { c.gvStep = 2; u.flare(1.8); u.hit('blast'); playGlove('crush'); }
   c.chest.localToWorld(rock.set(...ROCK));
   return { rock, call: ss((t - 2.75) / 0.8), crush: cl((t - CRUSH_T + 0.02) / 0.07) };
 }

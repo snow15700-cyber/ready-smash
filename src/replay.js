@@ -195,7 +195,7 @@ export class Replay {
     for (const h of this.clip.hits) if (!this.done.has(h) && h.t0 <= t1) {
       this.done.add(h);
       const c = this.game.charOf(h.side, h.slot);
-      A.playHit(h.kind === 'smash' ? 'perfect' : h.hard ? 'hard' : h.grade, h.p, undefined, c.sound);
+      A.playHit(h.kind === 'smash' ? 'smash' : h.hard ? 'hard' : h.grade, h.p, undefined, c.sound);
       this.game.w.hitFx(c, h.p, h.grade);
     }
     if (s < 0) return;

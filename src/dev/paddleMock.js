@@ -82,7 +82,7 @@ const VIEW = {
       else { const h = shoot(k, s, S.in, S.ex.t, 1, 0); S.t0 = h.t0; S.out = h.segs; S.from = h.from; startHit(c, { t: S.ex.t, t0: h.t0, p: h.from, v: h.v, k, sd: -Math.sign(h.ax || 0) * m }); }
       S.pop = false;
     }
-    if (S.hit && !S.pop && now >= (k === 'smash' ? S.t0 : S.ex.t)) { S.pop = true; w.hitFx(c, S.from, k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good', S.from, undefined, c.sound, c.sound === 'keytar' && k === 'spin' ? 0.8 : 0); }
+    if (S.hit && !S.pop && now >= (k === 'smash' ? S.t0 : S.ex.t)) { S.pop = true; w.hitFx(c, S.from, k === 'block' ? 'block' : k === 'smash' || k === 'pang' ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(k === 'block' ? 'block' : k === 'smash' ? 'smash' : k === 'pang' ? (c.sound === 'gauntlet' ? 'hard' : 'perfect') : 'good', S.from, undefined, c.sound, /keytar|gauntlet/.test(c.sound) && k === 'spin' ? 0.8 : 0); }
     const toss = k === 'serve' && !S.hit, u = toss ? 1 - (S.ex.t - now) / 1.1 : 0;
     const ball = toss ? [S.ex.pos[0], S.ex.pos[1] + Math.max(0, Math.sin(u * Math.PI) * 0.35), S.ex.pos[2]] : S.hit ? (now < S.t0 ? S.from : ballPos(S.out, now)) : ballPos(S.in, now);
     w.setBall(ball, true, true); stand(c, S.x, s);
@@ -103,7 +103,7 @@ const VIEW = {
       const perfect = S.i % 3 === 0, k = ['tok', 'pang', 'spin', 'block'][Math.floor(S.i / 2) % 4], shot = shoot(k, s, S.segs, S.ex.t, S.i, [0, 1, -1, 1][S.i % 4]);
       startHit(c, { t: S.ex.t, t0: shot.t0, p: shot.from, v: shot.v, k, sd: -Math.sign(shot.ax || 0) * sideSign(s) });
       if (held.paddleModel.userData.setRally(S.n) && !freeze0) snd(st.w + '_wake');
-      w.hitFx(c, shot.from, perfect ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(perfect ? 'perfect' : 'good', shot.from, undefined, c.sound);
+      w.hitFx(c, shot.from, perfect ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(c.sound === 'gauntlet' ? { pang: 'hard', block: 'block' }[k] || (perfect ? 'perfect' : 'good') : perfect ? 'perfect' : 'good', shot.from, undefined, c.sound, c.sound === 'gauntlet' && k === 'spin' ? 0.8 : 0);
       S.from = shot.from; S.t0 = shot.t0; S.segs = shot.segs; S.ex = { ...(shot.next || findIdealHit(shot.segs, 1 - s, MAX_X)), side: 1 - s }; aimAt();
     }
     const ball = S.t0 && now < S.t0 ? S.from : ballPos(S.segs, now); w.setBall(ball, true, true);

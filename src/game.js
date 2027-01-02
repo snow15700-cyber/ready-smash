@@ -1044,7 +1044,7 @@ export class Game {
       const when = A.audioNow() + Math.max(0, ahead);
       if (s.ev === 'hit') {
         const sCurve = s.ax || s.serveAx ? Math.min(1, Math.abs(s.ax || s.serveAx) / 4.2) : 0;
-        A.playHit(s.hard ? 'hard' : s.grade, s.p, when, s.sound, sCurve);
+        A.playHit(s.smash ? 'smash' : s.hard ? 'hard' : s.grade, s.p, when, s.sound, sCurve);
         if (s.by) this.w.hitFx(s.by, s.p, s.grade);
         if (s.serve) this.serveShow.otherHit(this.serveC, when, s.grade);
       }
