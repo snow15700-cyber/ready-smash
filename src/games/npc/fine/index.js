@@ -1,8 +1,10 @@
-// 👗 단골 새 옷 (docs/dev/npc-fine.md): 만든 사람만 적음. 값 = 옷·머리 이름(makeOutfit·makeHat). 지금은 시안(/npc-mock.html '새 옷')에서만 씀
-import { lightPan } from './baker.js';
-import { fineBeard } from './plaza.js';
-import './village.js';
-export const FINE = { baker: 'npcf_baker', angler: 'npcf_angler', late: 'npcf_late', butler: 'npcf_butler', penguin: 'npcf_penguin', snowkid: 'npcf_snowkid', star: 'npcf_star' };
+// 👗 단골 새 옷 (docs/dev/npc-fine.md). 불러오면 makeOutfit·makeHat('npcf_…')로 씀 — 어느 옷인지는 ../data.js look
+import { PARTS0, lightPan } from './baker.js';
+import { PARTS, fineBeard } from './plaza.js';
+import { PARTS2 } from './village.js';
+import { warmParts } from './parts.js';
 // 가볍게 다시 만든 든 물건 (없으면 people.js의 HOLD를 한 덩어리로 합침) · 수염
 export const FINE_HOLD = { baker: (c) => c.setPaddleModel(lightPan()) };
 export { fineBeard };
+// 곧 보일 사람들의 옷을 미리 만들기 (장면에 들어올 때 한 번)
+export function warmFine(ids) { const A = { ...PARTS0, ...PARTS, ...PARTS2 }; warmParts(ids.flatMap((id) => A[id] || [])); }

@@ -5,7 +5,8 @@ import { addOutfit } from '../../../outfits.js';
 import { addHat } from '../../../hats.js';
 import { CLOTH, R0, ss, tailor, turn } from '../../residents/tailor.js';
 import { BACK, ball, belt, both, folds, layer, legs, mir, swatch } from '../../residents/fine/kit.js';
-import { along } from './parts.js';
+import { legendFx } from './legendFx.js';
+import { along, once } from './parts.js';
 const { sin, cos, PI, max, min, abs } = Math;
 const C = { coat: '#fbf8f0', line: '#d8a032', gold: '#f0bd48', red: '#d5353c', redD: '#a8222c', apron: '#7c2639', apronD: '#591827', wheat: '#e9bb58', towel: '#f4ead4' }, THREAD = 'rgba(150,126,92,.55)';
 
@@ -82,8 +83,8 @@ function buildHead() {
 }
 
 // 🍳 들고 서 있을 때의 프라이팬: 탁구채 아이템 '프라이팬'과 같은 모양을 그림 한 장으로(그리는 횟수 9~20 → 1). 경기·보상 아이템은 그대로
-export function lightPan() {
-  const T = tailor({ size: 256, seed: 8 }), H = { to: 'pan' }, iron = '#2f2f37', brass = '#d8a84a', G = new THREE.Group();
+function panPart() {
+  const T = tailor({ size: 256, seed: 8 }), H = { to: 'pan' }, iron = '#2f2f37', brass = '#d8a84a';
   const face = (bg, draw) => swatch(T, 'plain', bg, { to: 'pan', w: 100, h: 100, draw(c, o) { c.save(); c.translate(o.x + 50, o.y + 50); draw(c); c.restore(); } }), rings = (c, a, d, col, w) => { c.strokeStyle = col; c.lineWidth = w; for (let q = a; q < 50; q += d) { c.beginPath(); c.arc(0, 0, q, 0, 7); c.stroke(); } };
   const prof = [[0.076, -0.013], [0.089, -0.008], [0.099, 0.013], [0.1, 0.0165], [0.0955, 0.0145], [0.083, -0.0065], [0.072, -0.0085]].map((q) => new THREE.Vector2(...q));
   T.solid(new THREE.LatheGeometry(prof, 32).rotateX(PI / 2), iron, { ...H, p: [0, 0.01, 0], gloss: 0.75, edge: 1 });
@@ -94,11 +95,13 @@ export function lightPan() {
   for (const [x, y, a] of [[0.03, -0.022, 0.75], [0.012, -0.04, 0.62]]) for (const [d, w, col] of [[0, 0.015, '#b5392f'], [0.0035, 0.004, '#f3c9a8'], [-0.0035, 0.003, '#f3c9a8']]) T.solid(new THREE.BoxGeometry(0.056, w, 0.003), col, { ...H, p: [x - sin(a) * d, y + cos(a) * d, -0.006 + (d ? 0.001 : 0)], r: [0, 0, a] });
   const cy = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n); T.solid(cy(0.0085, 0.012, 0.075), iron, { ...H, p: [0, -0.122, 0], s: [1, 1, 0.7], gloss: 0.75 }); T.solid(cy(0.0125, 0.0125, 0.012, 12), brass, { ...H, p: [0, -0.162, 0], s: [1, 1, 0.8], gloss: 0.9 });
   T.solid(new THREE.CapsuleGeometry(0.014, 0.078, 3, 12), '#8a5a32', { ...H, p: [0, -0.213, 0], s: [1, 1, 0.78], gloss: 0.4, edge: 2 }); for (const y of [-0.186, -0.24]) T.solid(cy(0.0147, 0.0147, 0.0026, 12), '#5e3a1e', { ...H, p: [0, y, 0], s: [1, 1, 0.8] }); T.solid(new THREE.TorusGeometry(0.0085, 0.0018, 5, 14), brass, { ...H, p: [0, -0.273, 0], gloss: 0.9 });
-  G.add(T.done().mesh.pan); return G;
+  return T.done();
 }
+export function lightPan() { const G = new THREE.Group(); G.add(once(panPart).mesh.pan); return G; }
 
-addOutfit('npcf_baker', (root) => {
-  const B = buildBody(); root.add(B.mesh.body); const sway = new THREE.Group(), y = 0.925, z = -0.155, m = B.mesh.tails; sway.position.set(0, y, z); m.position.set(0, -y, -z); sway.add(m); root.add(sway);
-  return (t) => { sway.rotation.set(-0.025 - max(0, sin(t * 1.7)) * 0.05, 0, sin(t * 1.3) * 0.045); };
+addOutfit('npcf_baker', (root, char) => {
+  const B = once(buildBody); root.add(B.mesh.body); const sway = new THREE.Group(), y = 0.925, z = -0.155, m = B.mesh.tails; sway.position.set(0, y, z); m.position.set(0, -y, -z); sway.add(m); root.add(sway);
+  return legendFx(root, char, 'body', 'dust', (t) => { sway.rotation.set(-0.025 - max(0, sin(t * 1.7)) * 0.05, 0, sin(t * 1.3) * 0.045); }).update;
 });
-addHat('npcf_baker', (g) => { const m = buildHead().mesh.head, h = new THREE.Group(); h.position.z = 0.01; h.rotation.x = 0.3; h.add(m); g.add(h); });
+addHat('npcf_baker', (g, char) => { const m = once(buildHead).mesh.head, h = new THREE.Group(); h.position.z = 0.01; h.rotation.x = 0.3; h.add(m); g.add(h); return legendFx(g, char, 'head', 'steam'); });
+export const PARTS0 = { baker: [buildBody, buildHead, panPart] };

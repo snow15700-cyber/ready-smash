@@ -7,7 +7,8 @@ import { HATS, makeHat } from './hats.js';
 import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
 import './games/stealth/hat.js'; // 📦 활어 상자 모자 (addHat)
-import './games/npc/looks.js'; // 🧭 숨은 단골 옷·머리 (addOutfit·addHat)
+import { isShared } from './util.js';
+import './games/npc/fine/index.js'; // 🧭 숨은 단골 옷·머리 (addOutfit·addHat)
 import { NPCS, OPEN } from './games/npc/data.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
@@ -151,13 +152,13 @@ export const ITEMS = [
   ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id, ...(o.pool ? { pool: o.pool } : {}), ...(o.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 🐋 대어잡이 사장님 옷 (bigfish.md 2d): 뽑기·구매 X(sale: false) — 막 클리어 업적(ach)을 깨면 몸 + 머리를 같이 받음 (사용자 12/5)
   ...BOSS_SETS.map((b) => ({ id: 'body_' + b.outfit, cat: 'body', name: b.body, grade: 'rare', outfit: b.outfit, sale: false, ach: b.ach })),
-  ...NPC_SETS.map((n) => ({ id: 'body_npc_' + n.id, cat: 'body', name: n.items.body, grade: 'rare', outfit: n.look.outfit, sale: false, npc: n.id })),
+  ...NPC_SETS.map((n) => ({ id: 'body_npc_' + n.id, cat: 'body', name: n.items.body, grade: n.grade, outfit: n.look.outfit, sale: false, npc: n.id })),
   // 머리 (모양은 hats.js) · 얼굴 (그림은 faces.js, 얼굴에 직접 그리는 것만). 기본 = 없음
   { id: 'head_none', cat: 'head', name: '없음', grade: 'default' },
   ...HATS.map((h) => ({ id: 'head_' + h.id, cat: 'head', name: h.name, grade: h.grade, hat: h.id, ...(h.pool ? { pool: h.pool } : {}), ...(h.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
   { id: 'head_stealth_box', cat: 'head', name: '활어 상자 모자', grade: 'rare', hat: 'stealth_box', sale: false, ach: 'stealth10' }, // 📦 쉿, 낚시 금지 10편 (supabase/191)
-  ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: 'rare', hat: n.look.hat, sale: false, npc: n.id })),
+  ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: n.grade, hat: n.look.hat, sale: false, npc: n.id })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음
@@ -319,8 +320,8 @@ export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThu
   const url = renderer.domElement.toDataURL();
   scene.remove(obj);
   obj.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
-    for (const mt of [].concat(o.material || [])) { if (mt.map) mt.map.dispose(); mt.dispose(); }
+    if (o.geometry && !isShared(o.geometry)) o.geometry.dispose();
+    for (const mt of [].concat(o.material || [])) { if (mt.map && !isShared(mt.map)) mt.map.dispose(); mt.dispose(); }
   });
   return url;
 }

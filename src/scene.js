@@ -1,7 +1,7 @@
 // Three.js 로우폴리 카툰 체육관, 탁구대, 캐릭터
 import { createChargeRing } from './chargeRing.js';
 import * as THREE from 'three';
-import { canvasTex as baseCanvasTex } from './util.js';
+import { canvasTex as baseCanvasTex, isShared } from './util.js';
 import { createFx } from './fx.js';
 import { makeBall, ballFx } from './balls.js';
 import { addBallEdge, isEdge } from './ballEdge.js';
@@ -1071,9 +1071,9 @@ export function makeCharacter(paddleColor) {
       body.remove(outfit.group);
       outfit.group.traverse((m) => {
         if (m.isInstancedMesh) m.dispose();
-        if (m.geometry) m.geometry.dispose();
+        if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
         // 옷이 만든 그림(map·normalMap·emissiveMap·alphaMap)은 버린다. 반사 그림(envMap)은 옷끼리 같이 쓰므로 남긴다
-        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) if (!isShared(mt[k])) mt[k]?.dispose(); mt.dispose(); }
       });
     }
     outfit = o;
@@ -1148,8 +1148,8 @@ export function makeCharacter(paddleColor) {
       hatAt.remove(hat.group);
       hat.group.traverse((m) => {
         if (m.isInstancedMesh) m.dispose();
-        if (m.geometry) m.geometry.dispose();
-        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
+        if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) if (!isShared(mt[k])) mt[k]?.dispose(); mt.dispose(); }
       });
     }
     hat = h || null;

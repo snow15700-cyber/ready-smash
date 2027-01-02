@@ -1,6 +1,5 @@
 // 🧭 숨은 단골들 — 한 사람 세우기: 우리 캐릭터 + 새 옷·머리 + 든 물건 + 평소 몸짓 (docs/dev/npc.md 3·7장). 내 화면에만 있음(네트워크 0건)
 import * as THREE from 'three';
-import { beard } from './looks.js';
 import { makeCharacter } from '../../scene.js';
 import { makeOutfit } from '../../outfits.js';
 import { makeHat } from '../../hats.js';
@@ -9,7 +8,7 @@ import { applyLook } from '../../items.js';
 import { hidePaddle, makeRod } from '../fishing/world.js';
 import { NPC } from './data.js';
 import { bakeChar } from '../../charBake.js';
-import { FINE, FINE_HOLD, fineBeard } from './fine/index.js';
+import { FINE_HOLD, fineBeard } from './fine/index.js';
 import { weld } from './fine/parts.js';
 
 const { sin, cos, PI, max, min } = Math, TALL = { baker: 1.8, angler: 1.53, late: 1.5, butler: 1.52, penguin: 1.5, snowkid: 1.58, star: 1.62 }; // 모자까지 키 (말풍선 자리)
@@ -53,11 +52,11 @@ function light(c) {
   c.faceAt.traverse((o) => { const q = o.geometry?.parameters; if (o.geometry?.type !== 'SphereGeometry' || q.widthSegments <= 24) return; o.geometry.dispose(); o.geometry = new THREE.SphereGeometry(q.radius, 24, 16, q.phiStart, q.phiLength, q.thetaStart, q.thetaLength); });
   bakeChar(c);
 }
-export function createNpc(id, bare = false, fine = false) { // fine = 새 옷 시안(npc-fine.md, 게임에는 아직 안 씀) · bare = 빈손 (잔치의 낚시 영감: 낚싯대가 화면을 가로질러서)
+export function createNpc(id, bare = false, old = false) { // old = 예전 옷(시안에서 견줄 때만) · bare = 빈손 (잔치의 낚시 영감: 낚싯대가 화면을 가로질러서)
   const d = NPC[id], c = makeCharacter('#e0333c'), root = new THREE.Group(); root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(d.size || 1); // root의 앞 = +z
   const face = (f) => { if (c.npcFace !== f) { c.npcFace = f; c.setFace(makeFace(f)); } };
-  const F = fine && FINE[id], hold = bare ? hidePaddle(c) : (F && FINE_HOLD[id] || HOLD[id])?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
-  c.setOutfit(makeOutfit(F || d.look.outfit, c)); c.setHat(makeHat(F || d.look.hat, c)); face(d.look.face); if (d.look.beard) (F ? fineBeard : beard)(c.body); if (F) { if (c.npcProp) { hold?.(0); for (const [g, k] of c.npcProp) weld(g, k); } light(c); }
+  const F = !old, O = old ? 'npc_' + id : '', hold = bare ? hidePaddle(c) : (F && FINE_HOLD[id] || HOLD[id])?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
+  c.setOutfit(makeOutfit(O || d.look.outfit, c)); c.setHat(makeHat(O || d.look.hat, c)); face(d.look.face); if (d.look.beard) fineBeard(c.body); if (F) { if (c.npcProp) { hold?.(0); for (const [g, k] of c.npcProp) weld(g, k); } light(c); }
   let k = 0;
   return {
     id, root, char: c, h: TALL[id] * (d.size || 1),

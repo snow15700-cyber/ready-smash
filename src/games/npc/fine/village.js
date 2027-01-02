@@ -4,7 +4,8 @@ import { OUTFIT_KIT as K, addOutfit } from '../../../outfits.js';
 import { addHat } from '../../../hats.js';
 import { CLOTH, R0, ss, tailor, turn } from '../../residents/tailor.js';
 import { BACK, ball, both, button, folds, layer, legs, mir, pipe, strand, swatch } from '../../residents/fine/kit.js';
-import { dome, glow, oval, pivot, tilted } from './parts.js';
+import { legendFx } from './legendFx.js';
+import { dome, glow, once, oval, pivot, tilted } from './parts.js';
 const { sin, cos, PI, max, min, abs, sqrt, atan2 } = Math, H = { to: 'head' };
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n), tor = (R, r, n = 6, m = 30, arc = 2 * PI) => new THREE.TorusGeometry(R, r, n, m, arc), hat512 = (seed) => tailor({ size: 512, seed, dens: 420 });
 // 보들보들한 털: 짧은 결을 촘촘히
@@ -48,11 +49,11 @@ function penguinHead() {
   return T.done();
 }
 addOutfit('npcf_penguin', (root, char) => {
-  const M = penguinBody().mesh; root.add(M.body); M.body.name = 'suit'; const wings = [pivot(root, M.wl, [-0.168, 0.76, 0]), pivot(root, M.wr, [0.168, 0.76, 0])], pull = pivot(root, M.pull, [0, 0.79, -0.2]);
+  const M = once(penguinBody).mesh; root.add(M.body); M.body.name = 'suit'; const wings = [pivot(root, M.wl, [-0.168, 0.76, 0]), pivot(root, M.wr, [0.168, 0.76, 0])], pull = pivot(root, M.pull, [0, 0.79, -0.2]);
   const cheer = K.cheerWatch(char); let f = 0;
   return (t, dt) => { if (cheer()) f = 1; f = max(0, f - dt); const w = char.userData?.wing ?? 0; wings.forEach((p, i) => { p.rotation.z = (i ? 1 : -1) * (0.08 + w + f * (0.8 + abs(sin(t * 20)) * 0.4)); }); pull.rotation.z = sin(t * 3) * 0.16; };
 }, { ownArms: true });
-addHat('npcf_penguin', (g) => { const M = penguinHead().mesh; g.add(M.head, M.eyes); return (t) => { M.eyes.position.set(sin(t * 3.1) * 0.005, -0.004 + abs(cos(t * 3.1)) * 0.005, 0); }; });
+addHat('npcf_penguin', (g) => { const M = once(penguinHead).mesh; g.add(M.head, M.eyes); return (t) => { M.eyes.position.set(sin(t * 3.1) * 0.005, -0.004 + abs(cos(t * 3.1)) * 0.005, 0); }; });
 
 /* ── ⛄ 눈사람 아이 ── */
 function snowBody() {
@@ -96,8 +97,8 @@ function snowHead() {
   T.solid(tor(0.163, 0.0032, 5, 44), '#8d97a8', { ...H, p: [0, -0.012, 0], r: [PI / 2, 0, 0] }); // 고무줄 (가짜 코 티)
   return T.done();
 }
-addOutfit('npcf_snowkid', (root) => { const M = snowBody().mesh; root.add(M.body); const e = pivot(root, M.end, [-0.068, 0.885, -0.19]); return (t) => { e.rotation.set(-0.02 + sin(t * 1.1) * 0.03, 0, 0.03 + sin(t * 1.4) * 0.05); }; });
-addHat('npcf_snowkid', (g) => { const M = snowHead().mesh; g.add(M.head); const p = pivot(g, M.bail, [0.022, 0.119, 0.023]); return (t) => { p.rotation.x = sin(t * 1.5) * 0.035; }; });
+addOutfit('npcf_snowkid', (root, char) => { const M = once(snowBody).mesh; root.add(M.body); const e = pivot(root, M.end, [-0.068, 0.885, -0.19]); return legendFx(root, char, 'body', 'flake', (t) => { e.rotation.set(-0.02 + sin(t * 1.1) * 0.03, 0, 0.03 + sin(t * 1.4) * 0.05); }).update; });
+addHat('npcf_snowkid', (g, char) => { const M = once(snowHead).mesh; g.add(M.head); const p = pivot(g, M.bail, [0.022, 0.119, 0.023]); return legendFx(g, char, 'head', 'flake', (t) => { p.rotation.x = sin(t * 1.5) * 0.035; }); });
 
 /* ── 🔭 별 보는 사람 ── */
 const CON = [[[120, 250], [190, 210], [262, 232], [330, 196], [352, 290], [440, 310], [456, 214]], [[640, 430], [692, 350], [752, 372], [726, 470], [810, 520]], [[846, 180], [905, 250], [962, 205]], [[190, 560], [266, 610], [240, 700]], [[330, 470], [390, 540], [350, 640], [300, 560]]]; // 북두칠성부터
@@ -133,5 +134,6 @@ function starHead() {
   });
   const B = T.done(); glow(T, B.mesh.head, 0.75, (c) => { c.fillStyle = '#ffc766'; for (const [x, y] of win) { c.beginPath(); c.arc(x, y + 7, 8.5, PI, 0); c.lineTo(x + 8.5, y + 24); c.lineTo(x - 8.5, y + 24); c.fill(); } }); return B;
 }
-addOutfit('npcf_star', (root) => { const M = starBody().mesh; root.add(M.body); const p = pivot(root, M.pin, [0, 0.862, -0.205]); return (t) => { M.body.material.emissiveIntensity = 0.5 + sin(t * 1.6) * 0.16 + sin(t * 3.7) * 0.07; p.rotation.y = sin(t * 0.9) * 0.14; }; });
-addHat('npcf_star', (g) => { const M = starHead().mesh, t0 = new THREE.Group(); t0.position.set(0, 0.082, 0.012); t0.rotation.x = 0.17; const d = new THREE.Group(); M.dome.matrixAutoUpdate = false; M.dome.matrix.compose(t0.position, t0.quaternion, t0.scale).invert(); d.add(M.dome); t0.add(d); g.add(M.head, t0); return (t) => { d.rotation.y = sin(t * 0.42) * 0.62; }; });
+addOutfit('npcf_star', (root, char) => { const M = once(starBody).mesh; root.add(M.body); const p = pivot(root, M.pin, [0, 0.862, -0.205]); return legendFx(root, char, 'body', 'star', (t) => { M.body.material.emissiveIntensity = 0.5 + sin(t * 1.6) * 0.16 + sin(t * 3.7) * 0.07; p.rotation.y = sin(t * 0.9) * 0.14; }).update; });
+addHat('npcf_star', (g, char) => { const M = once(starHead).mesh, t0 = new THREE.Group(); t0.position.set(0, 0.082, 0.012); t0.rotation.x = 0.17; const d = new THREE.Group(); M.dome.matrixAutoUpdate = false; M.dome.matrix.compose(t0.position, t0.quaternion, t0.scale).invert(); d.add(M.dome); t0.add(d); g.add(M.head, t0); return legendFx(g, char, 'head', 'star', (t) => { d.rotation.y = sin(t * 0.42) * 0.62; }); });
+export const PARTS2 = { penguin: [penguinBody, penguinHead], snowkid: [snowBody, snowHead], star: [starBody, starHead] };

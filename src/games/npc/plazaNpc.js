@@ -8,6 +8,7 @@ import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { npcDoneToast } from './done.js';
 import { isMoved } from './neighbor.js';
+import { warmFine } from './fine/index.js';
 import { createNpc } from './people.js';
 import { endParty, partyCam, partyDebug, partyKey, partyOn, playParty, tickParty } from './party.js';
 import { createStars } from './stars.js';
@@ -37,6 +38,7 @@ const seaRock = (S) => { // 영감이 앉은 갯바위 (멀면 안 그림)
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(S.rock, 1), new THREE.MeshLambertMaterial({ color: 0x8a877d, flatShading: true }));
   m.position.set(S.at[0], S.at[1] - S.rock * 0.68, S.at[2]); m.scale.set(1.15, 0.7, 1.05); m.receiveShadow = true; return m;
 };
+let warmed = false;
 function build() {
   pin = Object.assign(document.createElement('button'), { type: 'button', className: 'npc-pin', innerHTML: `${IS_MOBILE ? '' : '<kbd>E</kbd>'}<span>말 걸기</span>` });
   document.body.append(pin); pin.addEventListener('click', () => nearId && open(nearId));
@@ -64,6 +66,7 @@ function frame(_, p) {
   const view = plazaApi.view; if (!view) return; if (!pin) build();
   const rt = performance.now() / 1000, dt = min(0.05, rt - (last || rt)); last = rt;
   T.ask(); const off = T.off(), talk = here(), ids = T.opened(); view.setKimTalk(talk?.id === 'baker');
+  if (!warmed && !off && ids.length) { warmed = true; warmFine(ids.filter((id) => id === 'baker' || (SPOT[id] && !isMoved(id)))); } // 👗 들어오는 로딩 창 뒤에서 옷을 한 벌씩 미리 만듦
   for (const id of ids) {
     const S = SPOT[id]; if (id === 'baker' || !S) continue; const d = hypot(p[0] - S.at[0], p[1] - S.at[2]); let o = people[id];
     if (isMoved(id) && talk?.id !== id && !(o?.n.root.visible && d < 14)) { if (o) { o.n.root.visible = false; if (o.n.rock) o.n.rock.visible = false; } continue; } // 🏠 겨울 마을로 이사 감 (막 끝낸 날은 내가 떠날 때까지 있음)
