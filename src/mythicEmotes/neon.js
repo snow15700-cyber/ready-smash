@@ -8,7 +8,7 @@ import {
 } from './stage.js';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
-import { keytarPlaza, keytarVictory } from '../mythKeytar.js';
+import { KEYTAR_GRIP, keytarPlaza, keytarVictory } from '../mythKeytar.js';
 import { plazaPair } from './plazaPair.js';
 import { stopKeytar } from '../audio.js';
 
@@ -652,7 +652,7 @@ export const neon = {
 
   playPlaza(ctx) {
     // 광장 제자리 연출: 발밑 네온 그리드 + 이퀄라이저 바 12개 + 132BPM 유연 바운스 & 스튜디오 신스 드롭
-    const hold = plazaPair(ctx, 'neon'); // 🌃 미드나이트 132를 들었으면 승리 포즈처럼 그 키타로 연주
+    const hold = plazaPair(ctx, 'neon', KEYTAR_GRIP); // 🌃 손에 든 탁구채를 악기처럼 연주 (미드나이트 132면 건반 소리까지)
     const gridTex = makeNeonGridTex();
     const pad = ctx.add(new THREE.Mesh(
       new THREE.CircleGeometry(1.18, 36),
@@ -722,7 +722,7 @@ export const neon = {
           leftHand: [-0.2, 0.42 * env + beat * 0.08 * env, 0.44 * env],
           hidePaddle: !hold,
         });
-        hold?.at(t, keytarPlaza(ctx.char, t, !!ctx.audioCtx), 0.25);
+        if (hold) hold.at(t, keytarPlaza(hold.c, t, hold.pair && !!ctx.audioCtx), 0.25);
 
         ctx.audio.once('plaza_neon_open', () => {
           playKick(ctx.audio, 0, 0.26);
@@ -735,7 +735,7 @@ export const neon = {
         if (t >= 1.35) {
           ctx.audio.once('plaza_neon_drop', () => {
             ctx.audio.impact({ subFreq: 48, punch: 0.68, crackleCount: 10, filterFreq: 2400, wet: 0.5 });
-            if (hold) return; // 키타를 들었으면 그 건반에서 소리가 남
+            if (hold?.pair) return; // 키타를 들었으면 그 건반에서 소리가 남
             playSupersawChord(ctx.audio, [164.81, 246.94, 329.63, 493.88], 1.1, 0.16);
             playCyberArp(ctx.audio, 0.05);
           });

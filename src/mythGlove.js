@@ -133,7 +133,7 @@ export function glovePoint(c, p, e) {
 // 😀 광장 감정표현(mythicEmotes/meteor.js playPlaza, 4초): 떠오르며 주먹을 들어 운석을 불러들임 → 당겼다가 올려쳐 부숨(PLAZA_CRUSH) → 주먹을 높이 든 채 착지
 //   돌려줌 = { armPos, armRot, rock 운석이 올 자리(가슴 기준), call 불러들인 정도, crush 부서짐 }. snd = 내 소리일 때만
 const ROCK = [0.4, 1.52, -0.3]; // 부술 운석이 오는 자리 (승리 포즈와 같음)
-export const PLAZA_CRUSH = 2.3;
+export const PLAZA_CRUSH = 2.3, GLOVE_GRIP = GRIP;
 const PZ_PULL = key([0.4, 1.12, -0.24], 2.9, -0.05, 1), PZ_LOW = key([0.4, 0.68, -0.24], 0.2, -0.7, 1), PZ_BLOW = key([0.4, 1.34, -0.3], 2.9, 0, 1), PZ_END = key([0.38, 1.22, -0.28], 2.9, -0.05, 1);
 export function glovePlaza(c, t, snd) {
   const u = c.paddleModel.userData, T = PLAZA_CRUSH, k = keys([[0, GUARD], [0.3, PZ_LOW], [0.75, PZ_PULL], [T - 0.55, PZ_PULL], [T - 0.26, PZ_LOW], [T - 0.13, PZ_LOW], [T, PZ_BLOW, slam], [T + 0.35, PZ_BLOW], [T + 0.7, PZ_END]], t), a = armOf(k, GRIP);

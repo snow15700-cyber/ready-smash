@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
-import { gunVictory } from '../mythGun.js';
+import { GUN_GRIP, gunVictory } from '../mythGun.js';
 import { plazaPair } from './plazaPair.js';
 import { playGunshot } from '../audio.js';
 import { bladeAt } from '../motion/poses.js';
@@ -815,7 +815,7 @@ export const western = {
 
   playPlaza(ctx) {
     // 광장 제자리 3D 연출 (카메라/배경/2D 점유 금지, 유연 S커브 스웨거 & 스튜디오 사운드 업그레이드)
-    const hold = plazaPair(ctx, 'western'), SHOT = 2.4; // 🤠 선다운 .45를 들었으면 승리 포즈와 같은 총솜씨(돌리기 → 후~ → 등 뒤로 탕 → 어깨에 척)
+    const hold = plazaPair(ctx, 'western', GUN_GRIP), SHOT = 2.4, tipAt = new THREE.Vector3(); // 🤠 손에 든 탁구채로 승리 포즈와 같은 총솜씨(돌리기 → 후~ → 등 뒤로 탕 → 어깨에 척)
     const tumble = ctx.add(makeTumbleweed(0.78));
     const starHalo = ctx.add(makeSheriffStar(0.65));
     starHalo.position.set(0, 1.78, -0.18);
@@ -922,16 +922,18 @@ export const western = {
           armRot: [armRx, armRy, 0.15],
         });
         if (hold) {
-          const g = gunVictory(ctx.char, t, true); hold.at(t, { ...g, left: null });
-          if (t >= SHOT) ctx.audio.once('wp_shot', () => { if (!playGunshot()) ctx.audio.impact({ subFreq: 52, punch: 0.8, crackleCount: 8, filterFreq: 1800, wet: 0.5 }); });
+          const g = gunVictory(hold.c, t, true); hold.at(t, { ...g, left: null });
+          if (!hold.pair && t < SHOT + 0.06) hold.tip(tipAt); // 연기가 피어날 자리
+          if (t >= SHOT) ctx.audio.once('wp_shot', () => { if (!hold.pair || !playGunshot()) ctx.audio.impact({ subFreq: 52, punch: 0.8, crackleCount: 8, filterFreq: 1800, wet: 0.5 }); });
         }
 
-        for (let i = 0; i < smokes.length && !hold; i++) { // 총을 들었으면 연기는 진짜 총구에서 나옴
+        for (let i = 0; i < smokes.length && !hold?.pair; i++) { // 진짜 총이면 연기는 진짜 총구에서 나옴
           const sm = smokes[i];
-          const age = (t - 1.55 - i * 0.1) / 0.85;
+          const age = (t - (hold && t >= SHOT ? SHOT : 1.55) - i * (hold ? 0.06 : 0.1)) / (hold ? 0.55 : 0.85);
           if (age > 0 && age < 1) {
             sm.visible = true;
             sm.position.set(0.22 + Math.sin(age * 5 + i) * 0.06, 1.12 + age * 0.52, 0.28 + age * 0.12);
+            if (hold) sm.position.set(tipAt.x + Math.sin(age * 5 + i) * 0.05, tipAt.y + 0.06 + age * 0.3, tipAt.z);
             sm.scale.setScalar(0.5 + age * 1.2);
             sm.material.opacity = Math.sin(age * Math.PI) * 0.55;
           } else {

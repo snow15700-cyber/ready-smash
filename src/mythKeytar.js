@@ -155,7 +155,7 @@ export function keytarVictory(c, t) {
 }
 // 😀 광장 감정표현(mythicEmotes/neon.js playPlaza, 4초): 박자에 맞춰 연주 → PLAZA_DROP에 '쟈앙' → 솔로 → 키타를 번쩍(2.73초) → 다시 연주. 곡은 점수·컷신·승리 포즈에만 나오므로(사용자) 여기는 건반 음만. snd = 내 소리일 때만
 const B = 1 / 2.2; // 그 감정표현의 한 박
-export const PLAZA_DROP = B * 3, PLAZA_UP = B * 6;
+export const KEYTAR_GRIP = GRIP, PLAZA_DROP = B * 3, PLAZA_UP = B * 6;
 const PZ_A = [[0.3, 0.2, 52], [B, 0.45, 59], [B * 1.5, 0.3, 55], [B * 2, 0.6, 64], [B * 2.5, 0.8, 67]], PZ_B = [[PLAZA_DROP, 0.5, 0], ...[64, 67, 71, 74, 71].map((n, i) => [B * (3.5 + i * 0.5), 0.35 + 0.1 * i, n])], PZ_C = [[B * 7.2, 0.7, 67], [B * 7.7, 0.4, 59]];
 export function keytarPlaza(c, t, snd) {
   const U = c.paddleModel.userData, rest = c.hands.rest, R = [rest.x, rest.y, rest.z], bob = Math.abs(Math.sin(t * Math.PI / B)) * 0.018, D = PLAZA_DROP, H = PLAZA_UP;

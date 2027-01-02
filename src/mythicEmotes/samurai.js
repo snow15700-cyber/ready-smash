@@ -6,7 +6,7 @@ import {
   spring, evalKeys, fovKick,
 } from './stage.js';
 import { canvasTex } from '../util.js';
-import { katanaPlaza, katanaVictory, PLAZA_CUT } from '../mythPaddles.js';
+import { katanaPlaza, KATANA_GRIP, katanaVictory, PLAZA_CUT } from '../mythPaddles.js';
 import { plazaPair } from './plazaPair.js';
 
 const LEAF_COUNT = 56;
@@ -661,7 +661,7 @@ export const samurai = {
     const leafTex = makeLeafTex();
     const slashTex = makeSlashArcTex();
     const ringTex = makeRingTex();
-    const plazaClick = 1.85, hold = plazaPair(ctx, 'samurai'); // ⚔️ 적뢰도를 들었으면 진짜 칼로
+    const plazaClick = 1.85, hold = plazaPair(ctx, 'samurai', KATANA_GRIP); // ⚔️ 손에 든 탁구채로 뽑아 베기 (적뢰도면 번개까지)
 
     const ringMat = new THREE.MeshBasicMaterial({
       map: ringTex,
@@ -748,7 +748,7 @@ export const samurai = {
           headRot: [lerp(0.08, -0.05, sh) * env, lerp(0.16, -0.08, sh) * env, 0],
           armRot: [lerp(-0.2, 0.72, sh) * env, lerp(-0.35, 0.8, sh) * env, lerp(-0.45, 0.38, sh) * env],
         });
-        hold?.at(t, katanaPlaza(ctx.char.paddleModel, t, plazaClick), 0.22);
+        if (hold) hold.at(t, katanaPlaza(hold.c.paddleModel, t, plazaClick), 0.22);
 
         const pArr = leafGeo.attributes.position.array;
         const speed = t > plazaClick ? 2.6 : 1.3;

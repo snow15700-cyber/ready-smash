@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
-import { CRUSH_T, glovePlaza, gloveVictory, PLAZA_CRUSH } from '../mythGlove.js';
+import { CRUSH_T, glovePlaza, GLOVE_GRIP, gloveVictory, PLAZA_CRUSH } from '../mythGlove.js';
 import { plazaPair } from './plazaPair.js';
 import {
   clamp,
@@ -864,7 +864,7 @@ export const meteor = {
 
   playPlaza(ctx) {
     // 광장 제자리 3D 연출 ONLY (카메라·배경·2D 오버레이 점유 없음)
-    const hold = plazaPair(ctx, 'meteor'), DN = 24; // ☄️ 황금 건틀렛을 끼었으면 승리 포즈처럼 운석을 불러 주먹으로 부숨
+    const hold = plazaPair(ctx, 'meteor', GLOVE_GRIP), DN = 24; // ☄️ 운석을 불러 손에 든 탁구채로 부숨 (황금 건틀렛이면 주먹으로)
     const dust = hold && ctx.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DN * 3), 3)), new THREE.PointsMaterial({ map: fxTex('glow'), color: '#ffb060', size: 0.11, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     if (dust) { dust.visible = false; dust.frustumCulled = false; }
     const rockAt = new THREE.Vector3();
@@ -954,7 +954,7 @@ export const meteor = {
           headRot: [-0.1 * hover + 0.14 * landDip, Math.sin(t * 1.4) * 0.14 * hover, 0],
           armRot: [-1.1 * hover, 0, -0.35 * hover],
           leftHand: [-0.34, 0.72 + hover * 0.22, 0.14],
-          hidePaddle: true,
+          hidePaddle: !hold,
         });
 
         const a = t * 3.4;
@@ -962,7 +962,8 @@ export const meteor = {
         miniMeteor.scale.setScalar(0.85 * Math.max(0.01, env));
         miniMeteor.userData.rock.rotation.set(t * 2.6, t * 3.2, 0);
         if (hold) {
-          const g = glovePlaza(ctx.char, t, !!ctx.audioCtx); hold.at(t, g);
+          const g = glovePlaza(hold.c, t, hold.pair && !!ctx.audioCtx); hold.at(t, g);
+          if (!hold.pair && t >= PLAZA_CRUSH) ctx.audio.once('plaza_meteor_crush', () => ctx.audio.impact({ subFreq: 50, punch: 0.6, crackleCount: 14, filterFreq: 1900, wet: 0.45 }));
           const s = (t - PLAZA_CRUSH) / 0.7, at = (ctx.char.chest || ctx.char.body); dust.visible = s > 0 && s < 1;
           if (s < 0) { at.updateWorldMatrix(true, false); ctx.props.worldToLocal(at.localToWorld(rockAt.set(...g.rock))); }
           miniMeteor.position.lerp(rockAt, g.call); miniMeteor.scale.multiplyScalar((1 - 0.45 * g.call) * Math.max(0.01, 1 - g.crush)); miniMeteor.visible = g.crush < 1;

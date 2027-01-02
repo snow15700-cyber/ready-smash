@@ -9,7 +9,7 @@ import { gunModel, PIVOT } from './mythGunModel.js';
 import { loadGunshots } from './audio.js';
 
 const AT = [0, 0.15, -0.4], GY = -0.085, GZ = 0.39; // 어깨에서 본 총구 · 총구에서 본 손 자리
-const GRIP = [0, AT[1] + GY, AT[2] + GZ];
+export const GUN_GRIP = [0, AT[1] + GY, AT[2] + GZ];
 const cl = (x) => Math.max(0, Math.min(1, x)), ss = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const flashTex = () => canvasTex(128, 128, (c, w) => { // 총구 불꽃: 길쭉한 여섯 갈래
   c.translate(w / 2, w / 2);
@@ -19,7 +19,7 @@ const flashTex = () => canvasTex(128, 128, (c, w) => { // 총구 불꽃: 길쭉�
 });
 
 export function makeRevolver() {
-  const g = new THREE.Group(), pivot = new THREE.Group(), gun = new THREE.Group(), U = g.userData;
+  const GRIP = GUN_GRIP, g = new THREE.Group(), pivot = new THREE.Group(), gun = new THREE.Group(), U = g.userData;
   pivot.position.set(...PIVOT); gun.position.set(...PIVOT.map((v) => -v)); pivot.add(gun); g.add(pivot);
   const part = gunModel(), mesh = (geo, m, at) => { const o = new THREE.Mesh(geo, m); if (at) o.position.set(...at); gun.add(o); return o; }; // 모형은 mythGunModel.js
   mesh(part.frame, part.metal); mesh(part.grip, part.wood); mesh(part.carve, part.gold);
@@ -61,7 +61,7 @@ export function makeRevolver() {
 const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 const mix = (a, b, k) => ({ H: a.H.map((x, i) => x + (b.H[i] - x) * k), psi: a.psi + (b.psi - a.psi) * k, s: a.s + (b.s - a.s) * k, phi: a.phi + (b.phi - a.phi) * k });
 const P = (H, psi, s, phi = 0) => ({ H, psi, s, phi });
-const arm = (k) => { q.setFromAxisAngle(AX[1], k.psi).multiply(q2.setFromAxisAngle(AX[2], k.phi)).multiply(q2.setFromAxisAngle(AX[0], k.s)); eu.setFromQuaternion(q, 'YXZ'); v.set(...GRIP).applyQuaternion(q); return { pos: [k.H[0] - v.x, k.H[1] - v.y, k.H[2] - v.z], rot: [eu.x, eu.y, eu.z] }; };
+const arm = (k) => { q.setFromAxisAngle(AX[1], k.psi).multiply(q2.setFromAxisAngle(AX[2], k.phi)).multiply(q2.setFromAxisAngle(AX[0], k.s)); eu.setFromQuaternion(q, 'YXZ'); v.set(...GUN_GRIP).applyQuaternion(q); return { pos: [k.H[0] - v.x, k.H[1] - v.y, k.H[2] - v.z], rot: [eu.x, eu.y, eu.z] }; };
 // 세상에서 본 방향(dir)을 겨누는 각도 (허리를 돌리거나 숙여도 총은 똑바로)
 const aim = (c, H, dir) => { v.copy(dir).normalize().applyQuaternion((c.chest || c.body).getWorldQuaternion(q).invert()); return P(H, Math.atan2(-v.x, -v.z), Math.asin(Math.max(-1, Math.min(1, v.y)))); };
 const keys = (list, t) => { for (let i = list.length - 1; i >= 0; i--) if (t >= list[i][0]) return list[i + 1] ? mix(list[i][1], list[i + 1][1], ss((t - list[i][0]) / (list[i + 1][0] - list[i][0]))) : list[i][1]; return list[0][1]; };

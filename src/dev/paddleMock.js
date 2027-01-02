@@ -11,6 +11,7 @@ const { blendPose } = await import('../motion/poses.js');
 const { playMythicVictory } = await import('../mythicEmotes/index.js');
 const { makeCharacter } = await import('../scene.js');
 const { tickEmote, stopEmote } = await import('../emotes.js');
+const { PADDLE_MODELS } = await import('../paddles.js');
 const { tickCarry } = await import('../carry.js');
 const { makeKatana, katanaPoint, POINT_LEN } = await import('../mythPaddles.js');
 const { makeRevolver, gunPoint, GUN_POINT } = await import('../mythGun.js');
@@ -31,7 +32,7 @@ const GEAR = {
   keytar: { name: '미드나이트 132', make: makeKeytar, point: keytarPoint, len: KEYTAR_POINT, click: KEYTAR_DROP, cut: 'neon', emo: 'myth_neon', tilt: [0.1, 0.5], look: [0.02, 1.27, 0], size: 2, mid: [0, 0.09, -0.017], spin0: Math.PI * 0.85,
     how: { tok: '건반 하나를 톡', pang: '크게 휘둘러 어깨 너머로', spin: '옆으로 쓸며 한 바퀴 돌리기', block: '눕혀 막기 + 홀로그램 건반', serve: '퉁겨 올리고 건반 훑기', smash: '두 손으로 기타처럼 내려치기' }, wake: ['네온이 켜지고 베이스가 붙음', '홀로그램이 솟고 화음과 박자가 붙음'] },
 }, gear = () => GEAR[st.w];
-const st = { w: q.get('w') || 'keytar', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
+const st = { w: q.get('w') || 'keytar', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1' || (q.get('v') === 'plaza' && q.get('old')) || false, slow: q.get('slow') === '1' };
 const freeze0 = q.has('t') ? +q.get('t') : null; let freeze = freeze0;
 if (q.get('shot') === '1') document.body.classList.add('shot');
 const w = createWorld($('cv')), sec = () => vt / 1000;
@@ -147,7 +148,7 @@ const VIEW = {
 // 😀 광장 감정표현: 광장과 같은 차림(허리 안 휨·탁구채를 몸에 붙여 듦)으로 1초 서 있다가 → 감정표현 → 다시 서 있기
 VIEW.plaza = { start() {
   if (!fig) { fig = { c: makeCharacter('#e0333c'), emo: null }; fig.c.setHold(true); w.scene.add(fig.c.group); const d = new Mesh(new CircleGeometry(3, 40), new MeshLambertMaterial({ color: '#8b8296' })); d.rotation.x = -Math.PI / 2; floor = d; w.scene.add(d); }
-  stopEmote(fig); fig.c.setPaddleModel(st.old ? null : gear().make()); look = null; fig.c.group.visible = floor.visible = true; S = { n: -1 }; w.setBall([0, -5, 0], false); w.ball.visible = false;
+  stopEmote(fig); fig.c.setPaddleModel(st.old === true ? null : st.old ? GEAR[st.old]?.make() || PADDLE_MODELS[st.old]() : gear().make()); look = null; fig.c.group.visible = floor.visible = true; S = { n: -1 }; w.setBall([0, -5, 0], false); w.ball.visible = false;
 }, step(e, dt) {
   const now = sec(), c = fig.c, n = Math.floor(e / 6), k = e - n * 6;
   c.group.rotation.y = { me: 0, near: 2.4 }[st.eye] ?? Math.PI; c.body.position.y = Math.sin(now * 2.2) * 0.006;
@@ -176,9 +177,9 @@ function ui() {
   const row = (label, list, on, pick) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: label }), ...list.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.className = on(v) ? 'on' : ''; b.onclick = () => { A.initAudio(); pick(v); freeze = null; ui(); go(); }; return b; })); return d; };
   const rows = [
     row('탁구채', Object.entries(GEAR).map(([k, g]) => [k, g.name]), (v) => st.w === v, (v) => { st.w = v; }),
-    row('장면', [['slash', '치는 동작'], ['look', '자세히'], ['rally', '랠리'], ['point', '점수 땄을 때'], ['cut', '스매시 컷신'], ['win', '승리 포즈'], ['plaza', '광장 감정표현']], (v) => st.v === v, (v) => { st.v = v; }),
+    row('장면', [['slash', '치는 동작'], ['look', '자세히'], ['rally', '랠리'], ['point', '점수 땄을 때'], ['cut', '스매시 컷신'], ['win', '승리 포즈'], ['plaza', '광장 감정표현']], (v) => st.v === v, (v) => { st.v = v; if (typeof st.old === 'string') st.old = false; }),
   ];
-  if (st.v === 'plaza') rows.push(row('보는 쪽', [['op', '앞에서'], ['near', '비스듬히'], ['me', '뒤에서']], (v) => st.eye === v, (v) => { st.eye = v; }), row('손에 든 것', [[false, '이 탁구채'], [true, '보통 탁구채']], (v) => st.old === v, (v) => { st.old = v; }));
+  if (st.v === 'plaza') rows.push(row('보는 쪽', [['op', '앞에서'], ['near', '비스듬히'], ['me', '뒤에서']], (v) => st.eye === v, (v) => { st.eye = v; }), row('손에 든 것', [[false, '이 탁구채'], [true, '보통 탁구채'], ['pan', '프라이팬'], ['duck', '고무 오리']], (v) => st.old === v, (v) => { st.old = v; }));
   if (st.v === 'rally' || st.v === 'point') rows.push(row('랠리', [[1, '처음부터'], [9, '10회 무렵'], [19, '20회 무렵']], (v) => st.n === v, (v) => { st.n = v; }));
   const sl = st.v === 'slash';
   if (sl) rows.push(row('공', [['all', '차례로'], ...ORDER], (v) => st.k === v, (v) => { st.k = v; }), row('자리', [[true, '오른쪽 공'], [false, '왼쪽 공']], (v) => st.fore === v, (v) => { st.fore = v; }));

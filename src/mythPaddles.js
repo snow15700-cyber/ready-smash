@@ -196,7 +196,7 @@ export function makeKatana() {
 const eu = new THREE.Euler(0, 0, 0, 'YXZ'), vh = new THREE.Vector3();
 const armAt = (H, rot) => { vh.set(0, AT[1] + GRIP, AT[2]).applyEuler(eu.set(rot[0], rot[1], rot[2], 'YXZ')); return [H[0] - vh.x, H[1] - vh.y, H[2] - vh.z]; };
 // 칼날 위 u(0 뿌리~1 끝)의 자리 (반대 손)
-const onBlade = (pos, rot, u) => { const y = Y0 + u * LEN; vh.set(bow(y), AT[1] + y, AT[2]).applyEuler(eu.set(rot[0], rot[1], rot[2], 'YXZ')); return [pos[0] + vh.x, pos[1] + vh.y, pos[2] + vh.z]; };
+const onBlade = (pos, rot, u, plain) => { const y = plain ? GRIP + 0.05 + 0.15 * u : Y0 + u * LEN; /* plain = 보통 탁구채의 판 (광장 감정표현) */ vh.set(bow(y), AT[1] + y, AT[2]).applyEuler(eu.set(rot[0], rot[1], rot[2], 'YXZ')); return [pos[0] + vh.x, pos[1] + vh.y, pos[2] + vh.z]; };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), ss = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const HOLD_W = { // 이름 = [손 자리, 방향]
   low: [[0.34, 0.66, -0.3], [-0.5, -0.5, -1.15]], // 오른쪽 아래로 늘어뜨림
@@ -210,7 +210,7 @@ export function hold(a, b = a, k = 0) { const H = mix(HOLD_W[a][0], HOLD_W[b][0]
 // ✋ 번개 납도: 몸 앞에 가로로 든 칼날을 반대 손이 뿌리→끝으로 훑으면 지나간 자리의 번개만 꺼짐(칼날은 그대로). k 0~1, lit = 번개 세기(깨어나기 전이어도 훑기 직전에 켜 둠)
 const flash = (a) => (a < 0 || a > 0.3 ? 0 : Math.sin(Math.PI * Math.sqrt(a / 0.3))); // 칼끝 반짝
 export function wipe(h, model, k, lit = 1) {
-  const u = 0.06 + 0.98 * ss(k), off = onBlade(h.pos, h.rot, Math.min(1, u));
+  const u = 0.06 + 0.98 * ss(k), off = onBlade(h.pos, h.rot, Math.min(1, u), model.userData.plain);
   model.userData.setGlow(k <= 0 ? 0 : u, 1, lit);
   return [off[0], off[1] - 0.005, off[2] - 0.035];
 }
@@ -224,7 +224,7 @@ export function katanaVictory(model, t, CLICK) {
   return { armPos: h.pos, armRot: h.rot, leftHand: left, rotY: 3.85 - 0.7 * ss((t - CLICK - 0.22) / 0.1) }; // 카메라에 앞모습이 보이게 (장면이 바뀔 때 방향도 바꿈)
 }
 // 😀 광장 감정표현(mythicEmotes/samurai.js playPlaza, 4초): 허리에서 뽑아 베기(0.45초) → 칼날을 훑어 번개 끄기 → CLICK에 '찰칵' → 번개가 다시 켜지며 비껴 듦
-export const PLAZA_CUT = 0.45;
+export const PLAZA_CUT = 0.45, KATANA_GRIP = [0, AT[1] + GRIP, AT[2]];
 export function katanaPlaza(model, t, CLICK) {
   const wipe0 = 1.05, up = ss((t - 0.72) / 0.32), back = ss((t - CLICK - 0.75) / 0.45), cut = cl((t - PLAZA_CUT + 0.05) / 0.13);
   const h = back > 0 ? hold('cross', 'shine', back) : t < 0.72 ? hold('waist', 'after', cut * cut * (3 - 2 * cut)) : hold('after', 'cross', up);
