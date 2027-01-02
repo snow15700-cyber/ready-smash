@@ -14,7 +14,7 @@ import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
-import { createHand, readTouch } from './touchHand.js';
+import { readTouch } from './touchHand.js';
 import { chargeOf, cleanCharge } from './serveCharge.js';
 import { SERVE_SHOW, ServeShow } from './serveShow.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
@@ -156,7 +156,7 @@ export class Game {
     this.smash = null; // 💥 스매시 멈춤 연출 중 { t, t0, side, slot, from, segs, launched }
     this.smashDark = 0;
     this.wait = null; // 찬스볼 결과를 기다리며 공을 세워 둔 중 { segs, at, side, slot }
-    this.hand = createHand(); // 📱 휴대폰 손가락 (touchHand.js)
+    this.touchId = null; // 📱 지금 치는 손가락 (touchHand.js)
     // 내 캐릭터는 반투명 (공과 상대가 가려지지 않게). 채 색: 나 빨강, 팀원, 상대 파랑
     for (const side of [0, 1]) for (const slot of [0, 1]) {
       const c = world.team[side][slot];
@@ -177,41 +177,34 @@ export class Game {
     if (mode === 'ai') world.team[1][0].setTag(names[1]); // AI 이름표
 
     this.onMove = (e) => {
-      const t = e.timeStamp / 1000 + this.offset, touch = this.isTouch(e);
-      if (touch && !this.hand.owns(e.pointerId)) return; // 모으는 손가락·두 번째 손가락
+      const t = e.timeStamp / 1000 + this.offset;
+      if (this.isTouch(e) && e.pointerId !== this.touchId) return; // 모으는 손가락·두 번째 손가락
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.mouse.hist.push({ t, x: e.clientX, y: e.clientY });
       while (this.mouse.hist.length && this.mouse.hist[0].t < t - 0.75) this.mouse.hist.shift();
-      if (touch && !this.paused && !this.spectator) {
-        const r = this.hand.move(t, e.clientX, e.clientY);
-        if (r === 'hit' || (r === 'block' && this.canHit(t))) this.handHit(t, e.clientX, e.clientY);
-      }
     };
     this.onDown = (e) => {
       if (e.button !== 0 || this.paused || this.spectator) return; // paused: 경기 시작 전 VS 소개 중
       if (e.target.closest && e.target.closest('button, input, .panel')) return;
       const t = e.timeStamp / 1000 + this.offset;
-      if (this.isTouch(e)) { // 📱 대는 순간 치기 / 긋기 시작하면 치기 (touchHand.js)
+      if (this.isTouch(e)) { // 📱 대는 순간 침, 그 뒤 민 방향 = 공 종류 (touchHand.js)
         const who = this.order[this.turn];
         if (this.charging || this.pendingHit) return; // 다른 손가락이 모으는 중 · 방금 친 공의 방향을 보는 중
         this.touching = true;
         this.mouse.x = e.clientX; this.mouse.y = e.clientY;
         this.mouse.hist = [{ t, x: e.clientX, y: e.clientY }]; // 지난번 손가락 자리에서 이어진 움직임으로 읽지 않게
         if (this.phase === 'serve' && this.isMe(who.side, who.slot)) { this.click(t, e.clientX, e.clientY, e.pointerId); return; }
-        A.initAudio();
-        if (this.hand.down(e.pointerId, t, e.clientX, e.clientY) === 'hit') this.click(t, e.clientX, e.clientY, e.pointerId);
+        this.touchId = e.pointerId;
+        this.click(t, e.clientX, e.clientY, e.pointerId);
         return;
       }
       this.touching = false;
       this.click(t, e.clientX, e.clientY, e.pointerId);
     };
     this.onUp = (e) => {
-      const t = e.timeStamp / 1000 + this.offset, off = e.type === 'pointercancel';
-      if (this.charging && e.pointerId === this.charging.id) { this.chargeEnd(t, off); return; }
-      if (!this.hand.owns(e.pointerId)) return;
-      if (off || this.paused || this.spectator) this.hand.clear();
-      else { const at = this.hand.up(t); if (at != null) this.handHit(at, e.clientX, e.clientY); }
+      if (this.charging && e.pointerId === this.charging.id) { this.chargeEnd(e.timeStamp / 1000 + this.offset, e.type === 'pointercancel'); return; }
+      if (e.pointerId === this.touchId) this.touchId = null;
     };
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerdown', this.onDown);
@@ -224,7 +217,7 @@ export class Game {
 
   destroy() {
     this.serveCdStop();
-    this.hand.clear();
+    this.touchId = null;
     this.borderSt = '';
     { const el = document.getElementById('turn-border'); if (el) el.dataset.st = ''; }
     if (!this.spectator) matchCatStop();
@@ -267,15 +260,6 @@ export class Game {
   }
 
   isTouch(e) { return e.pointerType === 'touch' || IS_MOBILE; }
-
-  // 📱 손가락이 움직이다(또는 떼며) 친 순간
-  handHit(t, x, y) { this.hand.fired(); this.click(t, x, y); }
-
-  // 지금 누르면 내 공이 맞는 때인가 (너무 이르거나 늦으면 false)
-  canHit(t) {
-    const ex = this.expect;
-    return !!ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally') && !['early', 'miss'].includes(judge(t - ex.t, true, this.tier(), ex.charge));
-  }
 
   // PC 마우스 클릭 전 PRE ~ 클릭 후 HOLD초 궤적 → { dir, up, spin, power }
   readStroke(t, x, y) {

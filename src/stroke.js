@@ -14,7 +14,7 @@ let speeds = {};
 try { speeds = JSON.parse(localStorage.getItem(SPEED_KEY) || '{}') || {}; } catch {}
 const saveSpeeds = () => { try { localStorage.setItem(SPEED_KEY, JSON.stringify(speeds)); } catch {} };
 export function mySpeed(touch = false) {
-  const k = touch ? 'touch-' + touch : 'mouse', o = speeds[k]; // 휴대폰은 치는 방법마다 따로 배움 (touchHand.js)
+  const k = touch ? 'touch-down' : 'mouse', o = speeds[k]; // touch-down = 대면 치기 (옛 'touch'는 떼면 치던 때의 기록이라 안 씀)
   if (!o || !Array.isArray(o.v) || !(o.at > 0)) speeds[k] = { v: [], at: touch ? 1.8 : 11, known: false };
   return speeds[k];
 }
@@ -93,7 +93,7 @@ export function strokeSpeed(pts, win = 0.05) {
 
 // 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(느리게)·1(빠르게, 내 평소보다)·0.5(스핀), vel: 잰 속도(1초에 화면 높이의 몇 배), mx·my: 민 방향(위가 +) }
 // dir·spin은 공이 가는 쪽. 9시·3시(스핀)는 민 쪽의 반대로 휜다(실제 탁구처럼)
-// touch = 휴대폰(치는 방법 이름 'down'·'swipe', touchHand.js): 친 순간 TOUCH.win초 앞부터만 재고, 옆으로 그은 것이 조금 처져도(135도까지) 스핀, 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
+// touch = 휴대폰(touchHand.js): 옆으로 그은 것이 조금 처져도(135도까지) 스핀, 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
 const TOUCH = { win: 0.15, px: 800, k: 2.4 };
 export function readFive(all, t, height, touch = false, min = 18) {
   const st = findStroke(all, t, min, touch ? 1 : undefined, !!touch);
