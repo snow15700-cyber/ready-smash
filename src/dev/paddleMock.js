@@ -149,7 +149,7 @@ function ui() {
   if (st.v === 'rally' || st.v === 'point') rows.push(row('랠리', [[1, '처음부터'], [9, '10회 무렵'], [19, '20회 무렵']], (v) => st.n === v, (v) => { st.n = v; }));
   const sl = st.v === 'slash';
   if (sl) rows.push(row('공', [['all', '차례로'], ...ORDER], (v) => st.k === v, (v) => { st.k = v; }), row('자리', [[true, '오른쪽 공'], [false, '왼쪽 공']], (v) => st.fore === v, (v) => { st.fore = v; }));
-  if (sl || st.v === 'rally') rows.push(row('보는 눈', [['me', '내가 들었을 때'], ['op', '상대가 들었을 때'], ...(sl ? [['near', '가까이']] : [])], (v) => st.eye === v, (v) => { st.eye = v; }), row('동작', [[false, '베기'], [true, '예전']], (v) => st.old === v, (v) => { st.old = v; }));
+  if (sl || st.v === 'rally') rows.push(row('보는 눈', [['me', '내가 들었을 때'], ['op', '상대가 들었을 때'], ...(sl ? [['near', '가까이']] : [])], (v) => st.eye === v, (v) => { st.eye = v; }), row('동작', [[false, '새 베기'], [true, '예전 밀어 치기']], (v) => st.old === v, (v) => { st.old = v; }));
   rows.push(row('빠르기', [[false, '보통'], [true, '느리게']], (v) => st.slow === v, (v) => { st.slow = v; }));
   $('bar').replaceChildren(...rows);
 }
