@@ -26,7 +26,7 @@ const GEAR = {
   gauntlet: { name: '황금 건틀렛', make: makeGauntlet, point: glovePoint, len: GLOVE_POINT, click: GLOVE_CRUSH, cut: 'meteor', emo: 'myth_meteor', tilt: [0.12, 0], look: [0, 1.32, 0], size: 4.2, mid: [0, 0.1, -0.017],
     how: { tok: '짧은 잽', pang: '비틀어 끝까지 지르는 정권', spin: '옆으로 휘두르는 훅', block: '손등으로 막으며 보랏빛 방패', serve: '아래에서 올려치는 어퍼컷', smash: '위에서 내리꽂는 주먹' }, wake: ['별자리 선이 켜짐', '운석이 손목을 돌고 별빛이 달아오름'] },
   keytar: { name: '미드나이트 132', make: makeKeytar, point: keytarPoint, len: KEYTAR_POINT, click: KEYTAR_DROP, cut: 'neon', emo: 'myth_neon', tilt: [0.1, 0.5], look: [0.02, 1.27, 0], size: 2, mid: [0, 0.09, -0.017], spin0: Math.PI * 0.85,
-    how: { tok: '건반 하나를 톡', pang: '크게 휘둘러 어깨 너머로', spin: '옆으로 쓸며 한 바퀴 돌리기', block: '눕혀 막기 + 홀로그램 건반', serve: '퉁겨 올리고 건반 훑기', smash: '두 손으로 기타처럼 내려치기' }, wake: ['네온이 켜지고 베이스가 붙음', '홀로그램이 솟고 곡이 완성됨'] },
+    how: { tok: '건반 하나를 톡', pang: '크게 휘둘러 어깨 너머로', spin: '옆으로 쓸며 한 바퀴 돌리기', block: '눕혀 막기 + 홀로그램 건반', serve: '퉁겨 올리고 건반 훑기', smash: '두 손으로 기타처럼 내려치기' }, wake: ['네온이 켜지고 베이스가 붙음', '홀로그램이 솟고 화음과 박자가 붙음'] },
 }, gear = () => GEAR[st.w];
 const st = { w: q.get('w') || 'keytar', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
 const freeze0 = q.has('t') ? +q.get('t') : null; let freeze = freeze0;

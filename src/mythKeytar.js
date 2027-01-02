@@ -1,5 +1,5 @@
 // 🌃 신화 시리즈 탁구채 4호: 네온 키타 (docs/dev/paddle-myth.md 11장). 지금은 시안(/paddle-mock.html)에서만 씀 — 아직 아이템 아님
-// 보기만 다름. 오른손은 넥을 쥐고 왼손이 건반을 침. 공은 건반으로 침 → 맞을 때마다 네온 출근길 곡이 이어지고 그 멜로디대로 건반이 눌림 (노래 = audio.js keytarStep)
+// 보기만 다름. 오른손은 넥을 쥐고 왼손이 건반을 침. 공은 건반으로 침 → 맞을 때마다 가락의 다음 음이 나고 그 건반이 눌림 (audio.js keytarStep)
 //   userData: gripY·gripZ 손 자리 · slash 'keytar'(motion/slash.js) · pair(짝 시리즈) · hit(grade) · setRally(n) · setEdge(a) 긴 축으로 돌리기(0 = 건반이 상대 쪽, LAP = 메고 연주)
 //     press(i, k) 건반 누르기 · flare(k) 번쩍 · keyAt(u, lift) 어깨에서 본 건반 자리(왼손용) · tick(t)
 import * as THREE from 'three';
@@ -53,11 +53,11 @@ export function makeKeytar() {
   const trail = add(new THREE.Mesh(tg, new THREE.MeshBasicMaterial(glow({ map: staffTex(), vertexColors: true }))), root); trail.frustumCulled = false; trail.matrixWorldAutoUpdate = false; // 점을 세상 기준으로 적음
 
   loadKeytar();
-  const hold = new Float32Array(KEYS + 1); let score = []; // score = 곡을 따라 앞으로 눌릴 건반 [시각, 건반]
+  const hold = new Float32Array(KEYS + 1);
   let want = 0, level = 0, last = 0, hitT = -9, hitK = 0, kind = '', hitNow = null, wakeT = -9, wakeNow = false, was = 0, edgeAt = -999, flareT = -9, flareK = 0, flareNow = 0, sag = 0, beat = 0.15;
   U.gripY = GRIP[1]; U.gripZ = GRIP[2]; U.slash = 'keytar'; U.pair = 'neon'; U.baked = true; // baked = 조각 합치기(charBake.js)에서 뺌: 이미 한 덩어리
   U.press = (i, k = 1) => { i = Math.max(0, Math.min(KEYS - 1, Math.round(i))); hold[i + 1] = Math.max(hold[i + 1], k); };
-  U.hit = (grade) => { hitNow = grade || 'good'; const s = keytarStep(); score = s.notes.map(([w, n]) => [last + w, n]); if (grade === 'perfect' || grade === 'hard') for (const k of s.chord) U.press(k, 0.9); };
+  U.hit = (grade) => { hitNow = grade || 'good'; const s = keytarStep(); U.press(s.key); if (grade === 'perfect' || grade === 'hard') for (const k of s.chord) U.press(k, 0.9); };
   U.setRally = (n) => { const w = n >= 20 ? 2 : n >= 10 ? 1 : 0; if (w > want) wakeNow = true; want = w; keytarRally(w); return wakeNow; };
   U.setEdge = (a) => { pivot.rotation.y = a; edgeAt = performance.now(); };
   U.flare = (k = 1) => { flareNow = k; };
@@ -75,7 +75,6 @@ export function makeKeytar() {
     level += (want - level) * (1 - Math.exp(-dt * 7));
     const a = Math.max(0, t - hitT), w0 = t - wakeT, wk = w0 < 1.4 ? Math.exp(-w0 * 3) : 0, fk = flareK * Math.exp(-Math.max(0, t - flareT) * 5), hk = hitK * Math.exp(-a * 7), hot = cl(level - 1), l1 = cl(level);
     if (w0 >= 0 && w0 < 0.55) U.press((w0 / 0.5) * KEYS, 0.9); // 깨어날 때 건반을 쭉 훑는 빛
-    while (score.length && score[0][0] <= t) U.press(score.shift()[1]);
     for (let i = 1; i <= KEYS; i++) { press[i] += (hold[i] - press[i]) * (1 - Math.exp(-dt * (hold[i] > press[i] ? 90 : 14))); hold[i] *= Math.exp(-dt * 7); }
     const pulse = 0.5 + 0.5 * Math.sin(t * 5.93); // 곡의 두 박(113.2 BPM)
     beat += (cl(0.1 + 0.28 * l1 + 0.2 * hot * pulse + hk * 0.8 + wk * 0.8 + fk) - beat) * (1 - Math.exp(-dt * 16));
