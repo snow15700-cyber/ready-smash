@@ -7,8 +7,10 @@ import { talkBubble } from '../village/kid.js';
 import { RES, RESIDENTS } from './data.js';
 import { createResident, moveNames } from './people.js';
 
+const NEW = ['sleuth']; // 0-2단계 새 모습이 있는 사람
+
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math;
-const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
+const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza'), cmp: pick(q.get('cmp'), ['both', 'new', 'old'], 'both') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
 document.body.classList.toggle('shot', q.has('shot'));
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.setPixelRatio(min(2, devicePixelRatio));
@@ -32,7 +34,7 @@ const WORLD = {
 for (const k of Object.keys(WORLD)) { const g = (WORLD[k].g = new THREE.Group()); WORLD[k].build(g); scene.add(g); }
 function setWorld(k) { const W = WORLD[k]; for (const j of Object.keys(WORLD)) WORLD[j].g.visible = j === k; scene.background = new THREE.Color(W.bg); scene.fog = new THREE.Fog(W.fog, 16, 60); hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; sun.color.set(W.sun[0]); sun.intensity = W.sun[1]; }
 
-const P = Object.fromEntries(RESIDENTS.map((r) => [r.id, createResident(r.id)])), bub = talkBubble(); scene.add(bub.s); for (const r of RESIDENTS) scene.add(P[r.id].root);
+const P = Object.fromEntries(RESIDENTS.map((r) => [r.id, createResident(r.id)])), OLD = Object.fromEntries(NEW.map((id) => [id, createResident(id, undefined, false)])), bub = talkBubble(); for (const id of NEW) scene.add(OLD[id].root); scene.add(bub.s); for (const r of RESIDENTS) scene.add(P[r.id].root);
 // 둥근 길(가로 a, 세로 b)을 자기 빠르기로 걷기: s = 걸은 거리 비슷한 각
 const PATH = {}; function walk(id, dt, a, b, x0 = 0, z0 = 0) { const w = (PATH[id] ||= { u: RESIDENTS.findIndex((r) => r.id === id) * 0.9 }), dx = -a * sin(w.u), dz = b * cos(w.u); w.u += (dt * RES[id].v * P[id].speed) / Math.hypot(dx, dz); const r = P[id].root; r.position.set(x0 + a * cos(w.u), 0, z0 + b * sin(w.u)); r.rotation.y = Math.atan2(-a * sin(w.u), b * cos(w.u)); }
 const now = () => ({ here: st.view === 'all' ? RESIDENTS : st.view === 'one' ? [RES[st.who]] : RESIDENTS.filter((r) => r.place === st.place) });
@@ -46,10 +48,12 @@ function draw() {
   $('r-who').hidden = $('r-act').hidden = !one;
   $('r-who').innerHTML = ['plaza', 'village'].map((p, i) => `<span class="${i ? 'in' : ''}">${i ? '마을' : '광장'}</span>${RESIDENTS.filter((x) => x.place === p).map((x) => tab('who', x.id, x.name, st.who === x.id)).join('')}`).join('');
   $('r-act').innerHTML = `<span>움직임</span>${Object.entries(moveNames(st.who)).map(([k, t]) => tab('act', k, t, st.act === k)).join('')}`;
+  const two = one && NEW.includes(st.who); $('r-cmp').hidden = !two; $('r-cmp').innerHTML = `<span>비교</span>${[['both', '나란히'], ['new', '새 모습만'], ['old', '전 모습만']].map(([k, t]) => tab('cmp', k, t, st.cmp === k)).join('')}`; for (const id of NEW) OLD[id].root.visible = two && id === st.who && st.cmp !== 'new';
   const L = now().here; for (const x of RESIDENTS) P[x.id].root.visible = L.includes(x); if (st.view === 'all') RESIDENTS.forEach((x, i) => P[x.id].root.position.set((i - 3.5) * 1.02, 0, 0));
-  $('tags').innerHTML = st.view === 'one' ? '' : L.map((x) => `<div class="nm" data-id="${x.id}">${x.name}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
+  if (two && st.cmp === 'old') P[st.who].root.visible = false;
+  $('tags').innerHTML = st.view === 'one' ? (two && st.cmp === 'both' ? '<div class="nm" data-side="-1">전 모습</div><div class="nm" data-side="1">새 모습</div>' : '') : L.map((x) => `<div class="nm" data-id="${x.id}">${x.name}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
 }
-$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; for (const k of ['view', 'who', 'act', 'place']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
+$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; for (const k of ['view', 'who', 'act', 'place', 'cmp']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
 let drag = null; const cv = renderer.domElement, v = new THREE.Vector3(); cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, m: 0 }; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const d = e.clientX - drag.x; drag.x = e.clientX; drag.m += Math.abs(d); spin += d * 0.008; });
 cv.addEventListener('pointerup', (e) => { if (drag?.m < 5 && st.view !== 'one') { let best = null, bd = 70; for (const r of now().here) { v.copy(P[r.id].root.position).setY(0.7).project(cam); const d = Math.abs((v.x * 0.5 + 0.5) * innerWidth - e.clientX); if (d < bd) { bd = d; best = r.id; } } if (best) { st.who = best; st.view = 'one'; spin = yaw0; draw(); } } drag = null; });
 let W = 1, Hh = 1; function resize() { W = innerWidth; Hh = innerHeight - (q.has('shot') ? 0 : $('bar').offsetHeight); renderer.setSize(W, Hh); cam.aspect = W / Hh; cam.updateProjectionMatrix(); } addEventListener('resize', resize);
@@ -63,12 +67,13 @@ function step(dt, snap) {
     if (st.view === 'all') { o.rotation.y = -(i - 3.5) * 0.05 + spin; p.tick(T + i * 1.3, dt, 'idle', snap); }
     else if (st.view === 'one') { p.tick(T, dt, st.act, snap); if (st.act === 'walk') { walk(r.id, snap ? 0 : dt, 1.5, 0.95); if (snap) { PATH[r.id].u = T * 0.5; walk(r.id, 0, 1.5, 0.95); } } else { o.position.set(0, 0, 0); o.rotation.y = -0.3 + spin; } }
     else { const n = 9, k = Math.floor((T + i * 2.7) / n), m = ['walk', 'a', 'walk', 'b'][k % 4]; p.tick(T + i * 2.7, dt, m, snap); if (m === 'walk') walk(r.id, dt, 1.05, 0.8, [-4, -1.3, 1.5, 4.1][i], i % 2 ? -1.6 : 0.3); else if (!PATH[r.id]) walk(r.id, 0, 1.05, 0.8, [-4, -1.3, 1.5, 4.1][i], i % 2 ? -1.6 : 0.3); }
+    const old = st.view === 'one' && OLD[r.id]; if (old && old.root.visible) { const both = st.cmp === 'both', w = st.act === 'walk' ? 1.75 : 0.72; old.tick(T, dt, st.act, snap); if (both) o.position.x += w; old.root.position.copy(o.position); old.root.rotation.copy(o.rotation); if (both) old.root.position.x -= w * 2; for (const t of $('tags').children) { v.set(+t.dataset.side * w, -0.06, st.act === 'walk' ? 1.1 : 0.2).project(cam); t.style.left = `${(v.x * 0.5 + 0.5) * W}px`; t.style.top = `${min(Hh - 34, (0.5 - v.y * 0.5) * Hh)}px`; } }
     const tag = $('tags').querySelector(`[data-id="${r.id}"]`); if (tag) { v.copy(o.position).setY(st.view === 'all' ? -0.1 : p.h + 0.12).project(cam); tag.style.left = `${(v.x * 0.5 + 0.5) * W}px`; tag.style.top = `${(0.5 - v.y * 0.5) * Hh}px`; tag.classList.toggle('up', st.view === 'far'); }
   });
-  if (bub.s.visible) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
+  if (bub.s.visible) { lineT += dt; if (lineT > 4) { lineT = 0; bub.set(RES[st.who].lines[(line = (line + 1) % 3)]); } bub.s.position.set(NEW.includes(st.who) && st.cmp === 'both' ? 0.72 : 0, P[st.who].h + 0.08, 0); bub.fit(cam, snap ? 1 : dt); bub.s.scale.multiplyScalar((1.3 * innerHeight) / Hh); } // 아래 줄 때문에 그림이 낮아진 만큼 글자를 키움
   renderer.render(scene, cam);
 }
 function frame(n) { const dt = min(0.05, (n - last) / 1000); last = n; if (STOP == null) { T += dt; step(dt, false); } if (!window.__stop) requestAnimationFrame(frame); }
 draw(); step(0, STOP != null); requestAnimationFrame(frame);
 // 점검용: 그 초의 자세를 바로 그리기 · 한 사람이 그리는 횟수(그림자 빼고)
-window.__res = { st, P, renderer, draw, at(t, o = {}) { window.__stop = true; Object.assign(st, o); if (o.spin != null) spin = o.spin; draw(); T = t; step(0, true); }, calls(id) { const s = new THREE.Scene(); const p = P[id].root, par = p.parent; s.add(p); p.visible = true; renderer.shadowMap.enabled = false; renderer.render(s, cam); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.shadowMap.enabled = true; par.add(p); return r; } };
+window.__res = { st, P, OLD, renderer, draw, at(t, o = {}) { window.__stop = true; Object.assign(st, o); if (o.spin != null) spin = o.spin; draw(); T = t; step(0, true); }, calls(id, L = P) { const s = new THREE.Scene(); const p = L[id].root, par = p.parent; s.add(p); p.visible = true; renderer.shadowMap.enabled = false; renderer.render(s, cam); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.shadowMap.enabled = true; par.add(p); return r; } };

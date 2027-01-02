@@ -9,6 +9,11 @@ import { canvasTex, makeOutfit } from '../../outfits.js';
 import { makeHat } from '../../hats.js';
 import { makeFace } from '../../faces.js';
 import { hidePaddle } from '../fishing/world.js';
+import { makeBend } from '../../motion/bend.js';
+import { FINE } from './fine/moves.js';
+import { buildSleuth } from './fine/sleuth.js';
+
+const SEW = { sleuth: buildSleuth }; // 새 옷(0-2단계)이 있는 사람 — 한 명씩 늘림
 
 const { sin, cos, PI, abs, min, max, exp } = Math;
 const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o }), cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7));
@@ -20,7 +25,7 @@ const PROPS = {
   caster(h) { const g = h.R; pack().put(cyl(0.018, 0.014, 0.13), [0, 0.0, 0]).done(lam('#2b2f3a'), g); pack().put(ball(0.036), [0, 0.1, 0]).done(lam('#4a5060'), g); const m = new THREE.Mesh(box(0.062, 0.05, 0.062), lam('#fff', { map: label(128, 104, (c, w, q) => { c.fillStyle = '#e2483d'; c.fillRect(0, 0, w, q); c.fillStyle = '#fff'; c.font = "800 54px 'Pretendard Variable', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('중계', w / 2, q / 2 + 3); }) })); m.position.y = 0.052; m.castShadow = true; g.add(m); },
   master(h) { const g = h.R; pack().put(cyl(0.014, 0.016, 0.11), [0, 0.01, 0]).put(cyl(0.083, 0.083, 0.009, 28), [0, 0.13, 0], [PI / 2, 0, 0]).done(lam('#b98550'), g); pack().put(cyl(0.079, 0.079, 0.006, 28), [0, 0.134, -0.007], [PI / 2, 0, 0]).done(lam('#a33a32'), g);
     const b = new THREE.Mesh(ball(0.026), lam('#fff6e0', { emissive: '#ffb347', emissiveIntensity: 0.35 })); h.fx.add(b); h.orb = b; },
-  sleuth(h) { const g = h.R; pack().put(cyl(0.013, 0.016, 0.12), [0, 0, 0]).done(lam('#6b4128'), g); pack().put(new THREE.TorusGeometry(0.068, 0.009, 8, 28), [0, 0.125, 0]).done(lam('#e0b04a'), g); const l = new THREE.Mesh(new THREE.CircleGeometry(0.064, 24), lam('#cfeaf7', { transparent: true, opacity: 0.45, side: THREE.DoubleSide })); l.position.y = 0.125; g.add(l);
+  sleuth(h) { const g = h.R; pack().put(cyl(0.013, 0.016, 0.12), [0, 0, 0]).done(lam('#6b4128'), g); pack().put(new THREE.TorusGeometry(0.068, 0.009, 8, 28), [0, 0.125, 0]).done(lam('#e0b04a'), g); const l = new THREE.Mesh(new THREE.CircleGeometry(0.064, 24), lam('#cfeaf7', { transparent: true, opacity: 0.45, side: THREE.DoubleSide, forceSinglePass: true })); l.position.y = 0.125; g.add(l);
     const leaf = pack(), b = h.B; for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.05 + (i % 5) * 0.042; leaf.put(new THREE.IcosahedronGeometry(0.085 + (i % 3) * 0.02, 0), [cos(a) * r * 1.5, sin(a) * r * 0.85 + 0.02, sin(a * 1.7) * 0.05], [a, a * 2, 0]); } leaf.done(lam('#5c9a4a', { flatShading: true }), b); const tw = pack(); for (const s of [-1, 1]) tw.put(cyl(0.012, 0.014, 0.3, 7), [s * 0.17, -0.12, 0.05], [0, 0, s * 0.25]); tw.done(lam('#7b5638'), b); },
   courier(h) { const g = h.B, card = label(256, 200, (c, w, q) => { c.fillStyle = '#c8935a'; c.fillRect(0, 0, w, q); c.fillStyle = 'rgba(90,50,10,.12)'; for (let y = 0; y < q; y += 12) c.fillRect(0, y, w, 4); c.fillStyle = '#ead2a4'; c.fillRect(w / 2 - 20, 0, 40, q); c.fillStyle = '#fffdf4'; c.fillRect(18, 96, 84, 80); c.fillStyle = '#4a3d38'; for (let i = 0; i < 9; i++) c.fillRect(26 + i * 8, 106, i % 3 ? 3 : 5, 28); c.fillRect(26, 144, 60, 6); c.fillRect(26, 158, 42, 6); c.fillStyle = '#d5453e'; c.font = "800 40px 'Pretendard Variable', sans-serif"; c.textAlign = 'center'; c.fillText('급함', 202, 150); });
     const big = new THREE.Mesh(box(0.4, 0.27, 0.27), lam('#fff', { map: card })), sml = new THREE.Mesh(box(0.25, 0.14, 0.2), lam('#fff', { map: card, color: '#ffe9c9' })); sml.position.set(0.03, 0.207, 0.01); sml.rotation.y = 0.25; for (const m of [big, sml]) { m.castShadow = true; g.add(m); } h.top = sml;
@@ -44,7 +49,7 @@ const GL = new Map(), glyph = (s, c) => { const k = s + c; if (!GL.has(k)) GL.se
 /* ── 동작. o = 이번 자세(아래 REST에서 시작), t = 초, ph = 걸음 박자, h = 물건들
       몸 x·y·z, rx(+ 뒤로 젖힘)·ry(+ 왼쪽 봄)·rz(+ 왼쪽으로 기움) · 머리 hx(+ 위)·hy(+ 왼쪽)·hz · R·L·B = 손·물건 자리, pr·pl·pb = 물건 돌리기 · face · fx(글자, 색, 몇 개, 빠르기)
       v = 그 순간 걷는 빠르기 배수 (page가 씀) ── */
-const REST = () => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, hx: 0, hy: 0, hz: 0, R: [0.27, 0.72, -0.14], L: [-0.27, 0.72, -0.14], B: [0, 0.7, -0.3], pr: [0, 0, 0], pl: [0, 0, 0], pb: [0, 0, 0], sR: 1, sL: 1, sB: 1, v: 1, face: '', fx: null });
+const REST = () => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, hx: 0, hy: 0, hz: 0, R: [0.27, 0.72, -0.14], L: [-0.27, 0.72, -0.14], B: [0, 0.7, -0.3], pr: [0, 0, 0], pl: [0, 0, 0], pb: [0, 0, 0], sR: 1, sL: 1, sB: 1, v: 1, face: '', fx: null, fwd: 0, side: 0, tw: 0, sq: 1, gz: 0 });
 const beat = (u, n, l = 0.25) => { const k = (u % n) / l; return k < 1 ? sin(k * PI) : 0; };
 const MOVES = {
   caster: {
@@ -99,27 +104,27 @@ const MOVES = {
     b(o, t) { const u = t % 8, r = span(u, 0.3, 3.7, 0.5), z = span(u, 4.2, 7.5, 0.7); o.L = [-0.12, 0.86 - z * 0.2, -0.3]; o.pl = [-0.3 * r + z * 0.7, PI, 0]; o.R = [0.32, 0.7 + r * 0.55 - z * 0.15, -0.14]; o.pr = [0, 0, -r * 0.5]; o.hx = r * 0.14 - z * 0.45; o.rx = r * 0.07 - z * 0.3; o.face = z > 0.45 ? 'doze' : 'woozy'; if (z > 0.5) o.fx = ['z', '#bcd4f5', 3, 0.45]; },
   },
 };
-const STEP = { caster: 6.6, master: 1, sleuth: 6, courier: 13, granny: 6.5, singer: 5, reporter: 9.5, poet: 3.4 }, NUM = ['x', 'y', 'z', 'rx', 'rz', 'hx', 'hy', 'hz'], VEC = ['R', 'L', 'B', 'pr', 'pl', 'pb'];
+const STEP = { caster: 6.6, master: 1, sleuth: 6, courier: 13, granny: 6.5, singer: 5, reporter: 9.5, poet: 3.4 }, NUM = ['x', 'y', 'z', 'rx', 'rz', 'hx', 'hy', 'hz', 'fwd', 'side', 'tw', 'sq', 'gz'], VEC = ['R', 'L', 'B', 'pr', 'pl', 'pb'];
 
-export function createResident(id, color = RES[id].color) {
-  const c = makeCharacter('#e0333c'), root = new THREE.Group(), body = c.body, M = MOVES[id], hd = c.hands; root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(id === 'granny' ? 0.9 : id === 'master' ? 0.96 : 1); hidePaddle(c); // root의 앞 = +z
-  const h = { R: new THREE.Group(), L: new THREE.Group(), B: new THREE.Group(), fx: new THREE.Group(), orbit: 0, flash: 0, body }; body.add(h.R, h.L, h.B); c.group.add(h.fx); PROPS[id](h);
+export function createResident(id, color = RES[id].color, fine = !!SEW[id]) { // fine = 새 옷 + 허리가 휘는 몸
+  const c = makeCharacter('#e0333c'), root = new THREE.Group(), body = c.body, rig = fine ? makeBend(c) : null, M = fine ? FINE[id] : MOVES[id], hd = c.hands; root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(id === 'granny' ? 0.9 : id === 'master' ? 0.96 : 1); hidePaddle(c); // root의 앞 = +z
+  const h = { R: new THREE.Group(), L: new THREE.Group(), B: new THREE.Group(), fx: new THREE.Group(), orbit: 0, flash: 0, body: rig ? rig.chest : body }; h.body.add(h.R, h.L, h.B); c.group.add(h.fx); PROPS[id](h);
   for (const k of ['reporter', 'poet', 'courier'].includes(id) ? h.L.children : []) k.position.y += 0.065; // 책·종이는 아래쪽을 쥠
-  hd.gripPaddleIn(body, 0, 0, 0); hd.busy = true; if (id === 'singer') h.B.scale.x = -1; // 기타: 통은 오른손, 목은 왼손
+  hd.gripPaddleIn(h.body, 0, 0, 0); hd.busy = true; if (id === 'singer') h.B.scale.x = -1; // 기타: 통은 오른손, 목은 왼손
   for (const k of ['R', 'L', 'B']) h[k].traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  const hatId = ['caster', 'master', 'granny'].includes(id) ? () => 'res_' + id : (n) => `res_${id}${n}`, wear = (n) => { c.setOutfit(makeOutfit(`res_${id}${n}`, c)); c.setHat(makeHat(hatId(n), c)); }; wear(color);
+  const hatId = ['caster', 'master', 'granny'].includes(id) ? () => 'res_' + id : (n) => `res_${id}${n}`, wear = (n) => { c.setOutfit(makeOutfit(`res_${id}${n}`, c)); c.setHat(makeHat(hatId(n), c)); }; if (fine) { const S = SEW[id](), plain = (m) => { const g = new THREE.Group(); g.add(m); return { group: g }; }; c.setOutfit(plain(S.mesh.body)); c.setHat(plain(S.mesh.head)); rig.refresh(); } else wear(color);
   const spr = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); s.visible = false; root.add(s); return s; });
   const flash = id === 'reporter' ? new THREE.Sprite(new THREE.SpriteMaterial({ map: glyph('~', '#fff'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : null; if (flash) { h.B.add(flash); flash.position.set(0.045, 0.07, -0.08); }
-  let face = '', ph = 0, cur = null, last = ''; const setFace = (f) => { if (f !== face) { face = f; c.setFace(makeFace('res_' + f)); } };
+  let face = '', ph = 0, cur = null, last = ''; const setFace = (f) => { if (f !== face) { face = f; const F = makeFace('res_' + f); if (fine) F.group.traverse((o) => { const q = o.geometry?.parameters; if (o.geometry?.type !== 'SphereGeometry') return; o.geometry.dispose(); o.geometry = new THREE.SphereGeometry(q.radius, 24, 20, q.phiStart, q.phiLength, q.thetaStart, q.thetaLength); }); c.setFace(F); } };
   return {
     id, root, char: c, h: ({ master: 1.5, sleuth: 1.48, granny: 1.47 }[id] || 1.42) * root.scale.x, wear, speed: 1,
     // move = 'walk' | 'a' | 'b' | 'talk' | 'idle' · snap = 이어 주지 않고 바로 그 자세
     tick(t, dt, move = 'idle', snap = false) {
-      const o = REST(); h.orbit = h.flash = 0; ph = snap ? t * STEP[id] : ph + dt * STEP[id] * (this.speed ?? 1); M.hold(o, t, ph, h); M[move]?.(o, t, ph, h);
+      const o = REST(); h.orbit = h.flash = 0; ph = snap ? t * STEP[id] : ph + dt * STEP[id] * (this.speed ?? 1); M.hold(o, t, ph, h); M[move]?.(o, t, ph, h); if (rig) o.face ||= M.face; else
       if (move === 'talk' || move === 'idle') { const k = move === 'talk' ? 1 : 0; o.y += k * abs(sin(t * 5)) * 0.018; o.hx += sin(t * 1.7) * 0.03 + k * sin(t * 5) * 0.05; o.hz += k * sin(t * 2.1) * 0.06; o.rz += sin(t * 1.2) * 0.02; o.face ||= M.face; }
       this.speed = move === 'walk' ? o.v : 1; setFace(o.face || M.face);
       const q = !cur || snap ? 1 : 1 - exp(-dt * (move === last ? 20 : 11)); if (!cur) cur = o; for (const k of NUM) cur[k] += (o[k] - cur[k]) * q; for (const k of VEC) for (let i = 0; i < 3; i++) cur[k][i] += (o[k][i] - cur[k][i]) * q; cur.ry += atan(o.ry - cur.ry) * q; last = move;
-      body.position.set(cur.x, cur.y, cur.z); body.rotation.set(cur.rx, cur.ry, cur.rz); for (const g of [c.head, c.hatAt, c.faceAt, c.accAt]) g.rotation.set(cur.hx, cur.hy, cur.hz);
+      body.position.set(cur.x, cur.y, cur.z); body.rotation.set(cur.rx, cur.ry, cur.rz); if (rig) { rig.set({ fwd: cur.fwd, side: cur.side, twist: cur.tw, squash: cur.sq, gaze: cur.gz }); rig.update(); } for (const g of [c.head, c.hatAt, c.faceAt, c.accAt]) g.rotation.set(cur.hx, cur.hy, cur.hz);
       hd.paddle.position.set(...cur.R); hd.off.position.set(...cur.L); h.R.position.set(...cur.R); h.R.rotation.set(...cur.pr); h.L.position.set(...cur.L); h.L.rotation.set(...cur.pl); h.B.position.set(...cur.B); h.B.rotation.set(...cur.pb);
       h.R.visible = o.sR > 0; h.L.visible = o.sL > 0; h.B.visible = !M.bush || move === 'b';
       if (h.orb) { h.orb.visible = !!h.orbit; h.orb.position.set(cos(t * 1.9) * 0.36, 1.5 + sin(t * 1.1) * 0.1, sin(t * 1.9) * 0.36); } if (h.fire) { h.fire.visible = !!o.fire; h.fl.forEach((m, i) => { m.scale.set(1, 0.85 + 0.25 * sin(t * (9 + i * 3) + i), 1); m.rotation.y = t * (i + 1); }); } if (h.strap) h.strap.visible = move !== 'b';
