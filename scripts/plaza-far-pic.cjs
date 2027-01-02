@@ -7,7 +7,7 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT 
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('오류', e.message));
-  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?farvill=0&winter=1&xmas=' + (WIN ? 0 : 1) + '&isle=' + (ISLE ? 1 : 0));
+  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?lite=0&farvill=0&winter=1&xmas=' + (WIN ? 0 : 1) + '&isle=' + (ISLE ? 1 : 0));
   const pics = await p.evaluate(async ([SNOW, ISLE]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js'), { buildPlaza } = await import('/src/arena-plaza.js'), { addGroundAO } = await import('/src/plazaLook.js'), { WXU } = await import('/src/plazaWeather2.js');
     const W = 1536, H = 512, scene = new THREE.Scene(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(2); R.setSize(W, H, false); R.setClearColor(0, 0); R.shadowMap.enabled = true;

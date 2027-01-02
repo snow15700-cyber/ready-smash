@@ -104,6 +104,7 @@ const devMockInputs = {
   carfxMock: page('carfx-mock.html'), // ❄️ 달릴 때 효과 지금 vs 바꾼 것 (docs/dev/carup.md 3-3)
   carupForgeMock: page('carup-forge-mock.html'), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
   mapMock: page('map-mock.html'), // 🗺️ 지도 조감도 시안 (docs/dev/map.md)
+  kimchItems: page('kimch-items.html'), // 🌑 그 차림을 아이템으로 하나씩 보는 시안
   kimchMock: page('kimch-mock.html'), // 🌑 9·10단계 김제빵 새 차림 시안 (docs/dev/kimch-dark.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
   residentsMock: page('residents-mock.html'), // 🏘️ AI 주민 0단계 시안 (docs/dev/residents.md)

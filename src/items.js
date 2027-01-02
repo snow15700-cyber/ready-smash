@@ -391,8 +391,8 @@ export function accImage(it, px = 128) {
   if (thumbs[key] != null) return thumbs[key];
   try {
     const g = new THREE.Group();
-    headBall(g);
     const a = it.acc ? makeAcc(it.acc, { swingT: -1 }) : null;
+    if (!a?.hideHead) headBall(g);
     if (a) { g.add(a.group); if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30); }
     g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
     g.rotation.set(0.1, Math.PI + 0.32, 0);

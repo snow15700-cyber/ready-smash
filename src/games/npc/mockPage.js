@@ -10,6 +10,7 @@ import { hidePaddle } from '../fishing/world.js';
 import { talkBubble } from '../village/kid.js';
 import { NPC, NPCS } from './data.js';
 import { createNpc } from './people.js';
+import { FINE } from './fine/index.js';
 import { STAGE } from './mockScenes.js';
 import { bookHtml, talkHtml } from './talkUi.js';
 import { PICS } from './pics.js';
@@ -21,7 +22,7 @@ css.textContent = `html,body{margin:0;height:100%;overflow:hidden;background:#1e
 .mk .g{display:flex;gap:20px}.mk .sp{flex:1}.mk2{top:62px;padding-top:8px;gap:22px;font-size:17px}
 .ft{position:fixed;left:0;right:0;bottom:0;height:46%;background:linear-gradient(#17142a00,#17142aa6);pointer-events:none}.nm{position:fixed;white-space:nowrap;transform:translate(-50%,0);text-align:center;pointer-events:none;color:#efe0c2;font:700 21px/1.35 'Gowun Batang',Batang,serif;text-shadow:0 1px 2px #120e20e6,0 0 6px #120e20aa,0 0 14px #120e20aa;zoom:var(--s)}.nm small{display:block;font:500 15px/1.4 'Pretendard Variable',Pretendard,sans-serif;color:#eadfca}`;
 const pick = (v, L, d) => (L.includes(v) ? v : d);
-const st = { view: pick(q.get('view'), ['all', 'talk', 'book', 'item'], 'all'), npc: NPC[q.get('npc')] ? q.get('npc') : 'baker', sel: 'baker', stage: Math.min(4, Math.max(0, +q.get('stage') || 0)), step: Math.min(4, Math.max(0, (+q.get('step') || 1) - 1)), hello: 0, talking: true, prog: pick(q.get('prog'), ['start', 'mid', 'full'], 'mid') };
+const st = { view: pick(q.get('view'), ['all', 'talk', 'book', 'item', 'new'], 'all'), how: pick(q.get('how'), ['npc', 'wear'], 'npc'), near: pick(q.get('near'), ['full', 'top', 'low'], 'full'), npc: NPC[q.get('npc')] ? q.get('npc') : 'baker', sel: 'baker', stage: Math.min(4, Math.max(0, +q.get('stage') || 0)), step: Math.min(4, Math.max(0, (+q.get('step') || 1) - 1)), hello: 0, talking: true, prog: pick(q.get('prog'), ['start', 'mid', 'full'], 'mid') };
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -32,6 +33,10 @@ const light = (L) => { scene.background = new THREE.Color(L.bg); scene.fog = new
 const people = Object.fromEntries(NPCS.map((n) => [n.id, createNpc(n.id)])), bub = talkBubble(); scene.add(bub.s);
 // 보상을 우리 캐릭터가 입으면: 머리만 · 옷만 · 둘 다
 const wear = {}; function wearers(id) { return wear[id] ||= [['hat'], ['outfit'], ['hat', 'outfit']].map((L) => { const c = makeCharacter('#e0333c'), r = new THREE.Group(), n = NPC[id]; hidePaddle(c); if (L.includes('outfit')) c.setOutfit(makeOutfit(n.look.outfit, c)); if (L.includes('hat')) c.setHat(makeHat(n.look.hat, c)); c.setFace(makeFace('dots')); c.group.rotation.y = Math.PI; r.add(c.group); return { r, c }; }); }
+// 👗 새 옷 (npc-fine.md): 전 모습과 나란히 · 보상으로 입은 모습(머리만·옷만·둘 다). 만든 사람만 단추가 나옴
+const fineIds = Object.keys(FINE), fine = {}; function fines(id, how) { return fine[id + how] ||= how === 'npc' ? [0, 1].map((f) => { const p = createNpc(id, false, !!f); return { r: p.root, c: p.char, p }; }) : [['hat'], ['outfit'], ['hat', 'outfit']].map((L) => { const c = makeCharacter('#e0333c'), r = new THREE.Group(); hidePaddle(c); if (L.includes('outfit')) c.setOutfit(makeOutfit(FINE[id], c)); if (L.includes('hat')) c.setHat(makeHat(FINE[id], c)); c.setFace(makeFace('dots')); c.group.rotation.y = Math.PI; r.add(c.group); return { r, c }; }); }
+// 그리는 횟수(그림자 빼고)와 삼각형
+const weigh = (o) => { let n = 0, t = 0; o.updateMatrixWorld(true); o.traverseVisible((m) => { if (!m.isMesh && !m.isSprite) return; n += [].concat(m.material).length; const g = m.geometry; t += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return [n, t]; };
 const sets = {}; let cur = null;
 const stageOf = (k) => { if (!sets[k]) { const g = new THREE.Group(); sets[k] = { g, tick: STAGE[k].build(g), def: STAGE[k] }; } return sets[k]; };
 
@@ -54,16 +59,19 @@ function next() {
 }
 const tab = (k, v, t) => `<button data-${k}="${v}" class="${String(st[k]) === String(v) ? 'on' : ''}">${t}</button>`;
 function draw() {
-  const key = st.view === 'all' || st.view === 'item' ? 'all' : st.npc;
-  if (cur?.key !== key + st.view + st.npc) {
+  if (st.view === 'new' && !FINE[st.npc]) st.npc = fineIds[0];
+  const key = st.view === 'new' ? 'all' : st.view === 'all' || st.view === 'item' ? 'all' : st.npc;
+  if (cur?.key !== key + st.view + st.npc + st.how) {
     if (cur) scene.remove(cur.g, ...cur.who); const S = stageOf(key), who = []; light(S.def.light); scene.add(S.g);
     if (st.view === 'all') NPCS.forEach((n, i) => { const p = people[n.id].root; p.position.set((i - 3) * 1.1, 0, Math.abs(i - 3) * 0.1); p.rotation.y = -(i - 3) * 0.05; who.push(p); });
+    else if (st.view === 'new') { const F = fines(st.npc, st.how), m = (F.length - 1) / 2; F.forEach(({ r }, i) => { r.position.set((i - m) * 1.2, 0, 0); who.push(r); }); }
     else if (st.view === 'item') wearers(st.npc).forEach(({ r }, i) => { r.position.set((i - 1) * 1.25, 0, 0); r.rotation.y = -(i - 1) * 0.1 - 0.2; who.push(r); });
     else { const p = people[st.npc].root; p.position.set(0, 0, 0); p.rotation.y = -0.2; who.push(p); }
-    scene.add(...who); cur = { key: key + st.view + st.npc, g: S.g, who, tick: S.tick }; spin = 0;
+    scene.add(...who); cur = { key: key + st.view + st.npc + st.how, g: S.g, who, tick: S.tick }; spin = 0;
   }
-  const L = lines(), n = NPC[st.npc], nav = `<div class="g">${NPCS.map((x) => tab('npc', x.id, x.name)).join('')}</div>`; let h = `<div class="mk ${st.view === 'talk' ? '' : 'flat'}"><h1>숨은 단골들 시안</h1><div class="g">${tab('view', 'all', '모두 보기')}${tab('view', 'talk', '말하기')}${tab('view', 'item', '보상 입어 보기')}${tab('view', 'book', '단골 수첩')}</div><span class="sp"></span>${st.view === 'book' ? `<div class="g">${tab('prog', 'start', '막 시작했을 때')}${tab('prog', 'mid', '중간')}${tab('prog', 'full', '모두 끝냈을 때')}</div>` : ''}</div>`;
+  const L = lines(), n = NPC[st.npc], nav = `<div class="g">${NPCS.map((x) => tab('npc', x.id, x.name)).join('')}</div>`; let h = `<div class="mk ${st.view === 'talk' ? '' : 'flat'}"><h1>숨은 단골들 시안</h1><div class="g">${tab('view', 'all', '모두 보기')}${tab('view', 'talk', '말하기')}${tab('view', 'item', '보상 입어 보기')}${tab('view', 'book', '단골 수첩')}${tab('view', 'new', '새 옷')}</div><span class="sp"></span>${st.view === 'book' ? `<div class="g">${tab('prog', 'start', '막 시작했을 때')}${tab('prog', 'mid', '중간')}${tab('prog', 'full', '모두 끝냈을 때')}</div>` : ''}</div>`;
   if (st.view === 'talk' || st.view === 'item') h += `<div class="mk mk2">${nav}<span class="sp"></span>${st.view === 'talk' ? `<div class="g">${STAGES.map((t, i) => tab('stage', i, t)).join('')}</div>${st.stage > 0 && st.stage < 4 ? `<div class="g">${[0, 1, 2, 3, 4].map((i) => tab('step', i, i + 1)).join('')}</div>` : ''}` : ''}</div>`;
+  if (st.view === 'new') { const kg = (i) => { const [a, t] = weigh(fines(st.npc, 'npc')[i].r); return `그리기 ${a}번, 삼각형 ${(t / 10000).toFixed(1)}만 개`; }; h += `<div class="mk mk2"><div class="g">${NPCS.filter((x) => FINE[x.id]).map((x) => tab('npc', x.id, x.name)).join('')}</div><span class="sp"></span><div class="g">${tab('how', 'npc', '전과 나란히')}${tab('how', 'wear', '보상으로 입기')}</div><div class="g">${tab('near', 'full', '전체')}${tab('near', 'top', '머리 가까이')}${tab('near', 'low', '옷 가까이')}</div></div><div class="ft"></div>` + (st.how === 'npc' ? [['전 모습', kg(0)], ['새 모습', kg(1)]] : [['머리만', ''], ['옷만', ''], ['둘 다', '']]).map(([a, b], i) => `<div class="nm" data-w="${i}">${a}<small>${b}</small></div>`).join(''); }
   bub.s.visible = false;
   if (st.view === 'talk' && st.talking) { h += talkHtml({ npc: n, ...L, step: st.stage ? st.step : null }); bub.set(L.line); }
   if (st.view === 'book') { h += bookHtml(PROG[st.prog], pics, st.sel); }
@@ -74,9 +82,9 @@ function draw() {
 }
 ui.addEventListener('click', (e) => {
   if (st.view === 'book') { const o = e.target.closest('.nb-one'); if (o) { st.sel = o.dataset.npc; return draw(); } }
-  const b = e.target.closest('[data-act],[data-view],[data-npc],[data-stage],[data-step],[data-prog]'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('[data-act],[data-view],[data-npc],[data-stage],[data-step],[data-prog],[data-how],[data-near]'); if (!b) return; const d = b.dataset;
   if (d.act === 'next') return next(); if (d.act === 'close') { if (st.view === 'book') st.view = 'all'; else st.talking = false; return draw(); }
-  for (const k of ['view', 'npc', 'prog']) if (d[k]) st[k] = d[k]; if (d.stage) st.stage = +d.stage; if (d.step) st.step = +d.step; if (d.npc) { st.stage = st.view === 'talk' ? 0 : st.stage; st.step = 0; } st.hello = 0; st.talking = true; draw();
+  for (const k of ['view', 'npc', 'prog', 'how', 'near']) if (d[k]) st[k] = d[k]; if (d.stage) st.stage = +d.stage; if (d.step) st.step = +d.step; if (d.npc) { st.stage = st.view === 'talk' ? 0 : st.stage; st.step = 0; } st.hello = 0; st.talking = true; draw();
 });
 addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'KeyE' && st.view === 'talk') next(); if (e.code === 'Escape') { if (st.view === 'book') st.view = 'all'; else st.talking = false; draw(); } if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { const i = NPCS.findIndex((n) => n.id === st.npc); st.npc = NPCS[(i + (e.code === 'ArrowRight' ? 1 : 6)) % 7].id; st.stage = st.hello = st.step = 0; st.talking = true; draw(); } });
 let spin = 0, drag = null; const cv = renderer.domElement; // 끌면 돌려 보기 · 모두 보기에서 누르면 그 사람
@@ -91,10 +99,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; const talk = st.view === 'talk', sleep = st.stage === 2 || st.stage === 4;
   cam.fov = 32; const wide = Math.max(1, 1.72 / cam.aspect);
   if (st.view === 'all') { cam.position.set(0, 1.5, 8.3 * wide); cam.lookAt(0, 0.62, 0); } else if (st.view === 'item') { cam.position.set(0, 1.35, 5.2 * wide); cam.lookAt(0, 0.72, 0); } else { const H = people[st.npc].h, d = (900 * H) / (st.view === 'talk' ? 420 : 520) / 0.573; cam.position.set(0, 1.3, d); cam.lookAt(0, H * 0.26, 0); } // 머리 끝 = 화면 위 130, 발 = 550쯤 (900 기준)
+  const nw = st.view === 'new' && fines(st.npc, st.how); if (nw) { const n = st.near, w = Math.max(1, 1.5 / cam.aspect); cam.fov = 26; cam.position.set(0, n === 'top' ? 1.4 : n === 'low' ? 0.85 : 1.25, (n === 'full' ? 5 : nw.length > 2 ? 3.9 : 2.9) * w); cam.lookAt(0, n === 'top' ? 1.28 : n === 'low' ? 0.5 : 0.72, 0); }
   cam.updateProjectionMatrix(); cur.tick?.(T, dt, cam);
+  if (nw) nw.forEach(({ r, c, p }, i) => { if (p) p.tick(T, dt); else { c.tickOutfit(T, dt); c.hands?.sway(T); } r.rotation.y = spin; const el = ui.querySelector(`[data-w="${i}"]`); label(el, r.position.x, 0.4); if (st.near !== 'full' && el) el.style.top = `${(innerHeight - 90) / (+getComputedStyle(document.documentElement).getPropertyValue('--s') || 1)}px`; });
   if (st.view === 'item') wearers(st.npc).forEach(({ r, c }, i) => { c.tickOutfit(T, dt); c.hands?.sway(T); r.rotation.y = -(i - 1) * 0.1 - 0.2 + spin; label(ui.querySelector(`[data-w="${i}"]`), r.position.x, 0.4); });
   else for (const n of NPCS) { const p = people[n.id]; if (!p.root.parent) continue; p.tick(T, dt, talk && st.talking && !(sleep && n.id !== 'baker')); if (talk) p.root.rotation.y = -0.2 + spin; if (st.view === 'all') { p.root.rotation.y = -(NPCS.indexOf(n) - 3) * 0.05 + spin; label(ui.querySelector(`[data-nm="${n.id}"]`), p.root.position.x, 0.6); } }
   if (bub.s.visible) { bub.s.position.set(0, people[st.npc].h + 0.06, 0); bub.fit(cam, dt); }
   renderer.render(scene, cam); if (!window.__stop) requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame); window.__npc = { st, draw, next };
+requestAnimationFrame(frame); window.__npc = { st, draw, next, weigh, fines, spin: (v) => { spin = v; } };

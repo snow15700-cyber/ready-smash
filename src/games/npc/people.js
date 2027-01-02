@@ -8,6 +8,8 @@ import { makeFace } from '../../faces.js';
 import { applyLook } from '../../items.js';
 import { hidePaddle, makeRod } from '../fishing/world.js';
 import { NPC } from './data.js';
+import { bakeChar } from '../../charBake.js';
+import { FINE, FINE_HOLD } from './fine/index.js';
 
 const { sin, cos, PI, max, min } = Math, TALL = { baker: 1.8, angler: 1.53, late: 1.5, butler: 1.52, penguin: 1.5, snowkid: 1.58, star: 1.62 }; // 모자까지 키 (말풍선 자리)
 const lam = (color) => new THREE.MeshLambertMaterial({ color });
@@ -45,11 +47,16 @@ const ACT = {
   star: (t, b, k) => { b.rotation.set(-0.16 * (1 - k) + 0.04 * k, sin(t * 0.35) * 0.2 * (1 - k), 0); },
 };
 
-export function createNpc(id, bare = false) { // bare = 빈손 (잔치의 낚시 영감: 낚싯대가 화면을 가로질러서)
+// 새 옷일 때: 안 움직이는 조각(든 물건 등) 합치기 + 얼굴의 지나치게 촘촘한 공을 성기게
+function light(c) {
+  c.faceAt.traverse((o) => { const q = o.geometry?.parameters; if (o.geometry?.type !== 'SphereGeometry' || q.widthSegments <= 24) return; o.geometry.dispose(); o.geometry = new THREE.SphereGeometry(q.radius, 24, 16, q.phiStart, q.phiLength, q.thetaStart, q.thetaLength); });
+  bakeChar(c);
+}
+export function createNpc(id, bare = false, fine = false) { // fine = 새 옷 시안(npc-fine.md, 게임에는 아직 안 씀) · bare = 빈손 (잔치의 낚시 영감: 낚싯대가 화면을 가로질러서)
   const d = NPC[id], c = makeCharacter('#e0333c'), root = new THREE.Group(); root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(d.size || 1); // root의 앞 = +z
   const face = (f) => { if (c.npcFace !== f) { c.npcFace = f; c.setFace(makeFace(f)); } };
-  const hold = bare ? hidePaddle(c) : HOLD[id]?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
-  c.setOutfit(makeOutfit(d.look.outfit, c)); c.setHat(makeHat(d.look.hat, c)); face(d.look.face); if (d.look.beard) beard(c.body);
+  const F = fine && FINE[id], hold = bare ? hidePaddle(c) : (F && FINE_HOLD[id] || HOLD[id])?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
+  c.setOutfit(makeOutfit(F || d.look.outfit, c)); c.setHat(makeHat(F || d.look.hat, c)); face(d.look.face); if (d.look.beard) beard(c.body); if (F) light(c);
   let k = 0;
   return {
     id, root, char: c, h: TALL[id] * (d.size || 1),

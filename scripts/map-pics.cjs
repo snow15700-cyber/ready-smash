@@ -41,7 +41,7 @@ const cut = ({ S, W, H, K, RAW, what }) => { // 페이지 안: shoot(cam) → �
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); p.setDefaultTimeout(280000); p.on('pageerror', (e) => console.log('오류', e.message));
-  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?winter=1&xmas=0');
+  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?lite=0&winter=1&xmas=0');
   if (what === 'plaza') {
     await p.evaluate(async ([W, H, K, time]) => { // 마을과 같은 하늘빛으로 (게임의 실제 노을은 너무 붉어서 건물이 안 보임)
       const THREE = await import('/node_modules/.vite/deps/three.js'), { buildIsland } = await import('/src/games/island/build.js'), { bakeSnow } = await import('/src/games/island/real.js'), { makeSky } = await import('/src/games/village/sky.js');
