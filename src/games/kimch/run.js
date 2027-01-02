@@ -22,6 +22,7 @@ import { kc } from './hook.js';
 import { RIM, RIM_DAY, faceOf, tiltHead } from './darkLook.js';
 import { LESSONS } from './lessons.js';
 import { begin, learned, lost, prog, save, sync, won } from './progress.js';
+import { canChat, kimChat } from '../residents/kimChat.js';
 import { closeWin, guide, hideAll, hideGuide, menuWin, resultWin, say } from './ui.js';
 
 const SOFT_AFTER = 3; // 이만큼 지면 '조금 살살'
@@ -54,7 +55,7 @@ export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 �
     say(''); near = true; host.go(fn, bakery()); near = false; kimOff(); menuOn = gate = false;
   };
   const rally = async () => { if (cur) { close(); leave(); host.rally(true); return; } closeWin(); win = null; if (await kimTake()) { host.rally(false); kimOff(); menuOn = false; } };
-  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
+  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onTalk: !cur && canChat() ? () => { close(); kimOff(); kimChat(); } : null, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
   if (!cur) kimMenu(close);
   if (auto) launch(() => startLesson(1)); else draw();
   const s0 = prog().stage, l0 = prog().lessons;
