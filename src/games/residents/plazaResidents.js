@@ -14,10 +14,13 @@ const cast = createCast({
   ids: ON ? PLAZA_IDS : [], plan: (a, b) => PLAZA.nav.plan(a, b), stand: (x, z) => !PLAZA.nav.solid(x, z), height: PLAZA.heightAt, doors: () => DOORS, figs: snowNpcs,
   root: () => plazaApi.view?.root, gl: () => ({ ren: world.renderer, camera: world.camera, scene: world.scene }), full: () => plazaApi.view.figs.size >= 6, rain: () => plazaApi.raining?.(),
 });
+let last = 0, since = 0;
 function frame(_, me) {
   const view = plazaApi.view; if (!view?.root || !me) return; otherDots(performance.now());
   if (inGame() || plazaApi.inBubble?.()) { off(); return; } // 잠입 작전 · 경기장 거품 안
   cast.tick(addon('iride')?.at?.() || me, view.figs.size, addons().some((a) => a.takesOver?.())); tickChat();
+  // 들어온 지 3초 뒤부터, 걸을 수 있을 때만 (창·경기·탈것 중에는 안 부름)
+  const t = performance.now(); if (t - last > 1000) since = t; last = t; if (t - since > 3000 && !chatting() && plazaApi.canWalk() && !addon('iride')?.at?.()) cast.welcome(me);
 }
 function off() { cast.off(); closeChat(); }
 if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: off, walkers: cast.walkers, /* 찻길을 건널 때 차가 서 줌 (island/plazaRide.js) */ // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐

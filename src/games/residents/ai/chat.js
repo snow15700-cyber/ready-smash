@@ -7,6 +7,7 @@ import { playUI } from '../../../audio.js';
 import { setKeyGuard } from '../../../ui/keyGuard.js';
 import { plazaApi } from '../../../ui/plazaAddons.js';
 import { RES } from '../data.js';
+import { askOf, byeOf, fill, greet, news } from '../friend.js';
 import { AI_IDS, DAY_TURNS, HELP, HIST, LINES, MAX_Q, TIPS, check } from './rules.js';
 
 const { hypot } = Math, REST = 5 * 60000, OVER = `오늘 ${DAY_TURNS}마디를 다 썼어요. 내일 또 이야기해요.`; // 한도·꺼짐이면 이만큼 뒤에 다시 물어봄
@@ -42,22 +43,24 @@ function open(cast, id, p) {
   for (const t of ['pointerdown', 'wheel']) box.addEventListener(t, (e) => e.stopPropagation());
   box.addEventListener('click', onClick); box.addEventListener('submit', (e) => { e.preventDefault(); send(); });
   box.addEventListener('compositionend', () => { if (S?.enter) { S.enter = false; setTimeout(send); } }); // 한글을 조합하던 중에 Enter를 눌러도 한 번에 보냄
-  talk.say(cast.hello(id), 'talk'); if (seen.agreed) paint(); else paintAgree();
+  // 첫마디 = 오늘 첫인사 → 내 소식 → 나에게 묻기. 내가 대답하면 무슨 말에 한 대답인지 AI도 알게 앞 대화에 넣음(닉네임은 {이름} 그대로)
+  const now = cast.at, yo = greet(id, now, plazaApi.raining?.()), hi = yo || news(id, now) || askOf(id); S.hist.push({ q: '', a: hi }); talk.say(hi, yo ? 'wave' : 'talk'); if (seen.agreed) paint(); else paintAgree();
 }
 export function closeChat() {
   if (!S) return; const s = S; S = null; s.talk.end(); s.box.remove(); document.body.classList.remove('trip-on'); setKeyGuard(null); plazaApi.sendInfo?.();
 }
+function leave() { const { cast, id } = S, on = S.talk.on; closeChat(); if (on) cast.tell(id, byeOf(id, cast.at), 'wave'); } // 내가 닫으면 배웅 인사
 // 매 프레임: 주민이 사라졌거나(눈앞에서 벗어남·장면 바뀜) 로그아웃하면 닫음
 export function tickChat() { if (S && (!S.talk.on || !account.loggedIn)) closeChat(); }
 
 function onKey(e) {
   if (!S) return;
-  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); playUI('click'); return closeChat(); }
+  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); playUI('click'); return leave(); }
   if (e.key === 'Enter' && e.target.matches?.('#res-chat input')) { if (e.isComposing) S.enter = true; else { e.preventDefault(); send(); } }
 }
 function onClick(e) {
   const b = e.target.closest('button'); if (!b || !S) return;
-  if (b.dataset.c === 'close') { playUI('click'); closeChat(); } else if (b.dataset.c === 'agree') agree(b); else if (b.dataset.c === 'report') report(b);
+  if (b.dataset.c === 'close') { playUI('click'); leave(); } else if (b.dataset.c === 'agree') agree(b); else if (b.dataset.c === 'report') report(b);
   else if (b.dataset.tip !== undefined) { const i = $('input'); i.value = S.tips[b.dataset.tip]; send(); }
 }
 
@@ -96,9 +99,9 @@ async function send() {
   S.busy = false;
   if (r.status === 'ok') {
     seen.left = r.left ?? seen.left; S.hist.push({ q: text, a: r.say }); S.last = r.practice ? null : { ticket: r.ticket, q: text, a: r.say }; if (r.tips?.length) S.tips = r.tips; help(r.serious);
-    S.talk.say(r.say, r.move); $('.rc-live').textContent = r.say; sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 AI 키를 넣으면 진짜로 대답해요.' : ''); $('form input').focus(); return;
+    S.talk.say(r.say, r.move); $('.rc-live').textContent = fill(r.say); sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 AI 키를 넣으면 진짜로 대답해요.' : ''); $('form input').focus(); return;
   }
-  const line = r.status === 'fail' || r.status === 'bad' ? L.fail : ['ban', 'info', 'hard'].includes(r.status) ? L[r.status] : L.tired; help(r.status === 'hard'); S.talk.say(line, 'talk'); $('.rc-live').textContent = line;
+  const line = r.status === 'fail' || r.status === 'bad' ? L.fail : ['ban', 'info', 'hard'].includes(r.status) ? L[r.status] : L.tired; help(r.status === 'hard'); S.talk.say(line, 'talk'); $('.rc-live').textContent = fill(line);
   if (r.status === 'agree') { seen.agreed = false; return paintAgree(); }
   if (r.status === 'daily') seen.left = 0;
   if (r.status === 'budget' || r.status === 'off') { offTill = Date.now() + REST; seen.left = 0; }

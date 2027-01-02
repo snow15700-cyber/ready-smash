@@ -16,6 +16,7 @@ import { makeWaterSplash } from '../games/fishing/splash.js';
 import { BF_DOCK, BOARD, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
 import { addon, addons, plazaApi, registerAddon } from './plazaAddons.js';
+import { note } from '../games/residents/friend.js';
 import { pinFind } from './chatPin.js';
 import { myPhrase, noteCatch, setDexCounter } from './plazaChat.js';
 import { doEmote } from './plazaEmote.js';
@@ -395,6 +396,7 @@ function onEvent(ev) {
     const c = ev.c;
     plazaApi.send({ k: 'fish', a: 'catch', item: c.id, cm: c.kind === 'fish' ? ev.cm : 0 });
     const n = catchName({ item: c.id, cm: c.kind === 'fish' ? ev.cm : 0 });
+    if (n?.big) note('fish'); // 💛 주민이 아는 척 (residents/friend.js)
     if (n?.big) logNews(`🎣 ${myNick()}님이 ${n.name || n.txt}을(를) 낚았어요!${n.legend ? ' 🌟' : ''}`); // 📜 내 월척도 기록 창에
     noteCatch(c, ev.cm); // 💬 채팅 '방금 Ocm 잡았어요'·'오늘 O마리' (ui/plazaChat.js)
     setTimeout(() => renderMe(), 2500); // 서버가 준 코인을 오른쪽 위 카드에

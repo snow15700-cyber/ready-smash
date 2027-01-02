@@ -4,6 +4,7 @@
 // - 숫자는 받는 쪽에서 문구마다 정한 범위 안의 정수만 받음 (자랑용 글자일 뿐 — 코인·기록에는 안 씀)
 // - 문구마다 '뜻'(m)을 달고 감 → 받은 사람의 2번(대답) 4칸이 그 뜻으로 정해짐 (0-1-1)
 // - 옛 번호(11~56, main 화면이 보내는 것)도 그대로 읽음
+import { note } from '../games/residents/friend.js';
 import { account } from '../account.js';
 import { SPECIES } from '../games/fishing/rules.js';
 import { breakAt, nowMs } from '../breaks.js';
@@ -248,5 +249,5 @@ export function noteCatch(c, cm) {
   if (!s.fish || cm > s.fish.cm) s.fish = { id: c.id, cm };
 }
 // 🏓 내 경기가 끝났을 때 (ui/room.js·hud.js): '경기 끝' 장면 + '랠리 O회'
-export function noteMatch(win, rally) { lastMatch = { win: !!win, rally: rally | 0, t: Date.now() }; }
+export function noteMatch(win, rally) { lastMatch = { win: !!win, rally: rally | 0, t: Date.now() }; note(win ? 'win' : 'lose'); /* 💛 주민이 아는 척 (residents/friend.js) */ }
 export const lastMatchInfo = () => lastMatch;
