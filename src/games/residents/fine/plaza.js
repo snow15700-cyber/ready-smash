@@ -26,9 +26,9 @@ export function buildCaster() {
   return T.done();
 }
 // 목 뒤로 도는 접힌 깃
-export function collar(T, L, color, { a0 = 0.5, h = 0.055, cloth = 'twill', lift = 0 } = {}) {
+export function collar(T, L, color, { a0 = 0.5, h = 0.055, cloth = 'twill', lift = 0, thread = WHITE } = {}) {
   const S = [[0.122, 0.955], [0.135, 0.985 + lift], [0.146, 0.99 + lift], [0.158, 0.98 + lift], [0.17, 0.985 - h + lift * 0.5]];
-  T.grid(30, 4, (u, v) => { const a = a0 + u * 2 * (PI - a0), e = ss(0, 0.12, u) * ss(1, 0.88, u), i = Math.round(v * 4), [q, y] = S[i]; return turn(a, S[2][0] + (q - S[2][0]) * (0.3 + 0.7 * e), S[2][1] + (y - S[2][1]) * (0.5 + 0.5 * e) - (1 - e) * 0.02); }, { w: 360, h: 50, edge: 1.5, flip: true, paint(c, o) { CLOTH[cloth](c, o.x - 1, o.y - 1, o.w + 2, o.h + 2, color, T.r); c.setLineDash([4, 2.6]); c.lineWidth = 1.3; c.strokeStyle = WHITE; c.beginPath(); c.moveTo(o.x, o.y + 6); c.lineTo(o.x + o.w, o.y + 6); c.stroke(); } });
+  T.grid(30, 4, (u, v) => { const a = a0 + u * 2 * (PI - a0), e = ss(0, 0.12, u) * ss(1, 0.88, u), i = Math.round(v * 4), [q, y] = S[i]; return turn(a, S[2][0] + (q - S[2][0]) * (0.3 + 0.7 * e), S[2][1] + (y - S[2][1]) * (0.5 + 0.5 * e) - (1 - e) * 0.02); }, { w: 360, h: 50, edge: 1.5, flip: true, paint(c, o) { CLOTH[cloth](c, o.x - 1, o.y - 1, o.w + 2, o.h + 2, color, T.r); c.setLineDash([4, 2.6]); c.lineWidth = 1.3; c.strokeStyle = thread; c.beginPath(); c.moveTo(o.x, o.y + 6); c.lineTo(o.x + o.w, o.y + 6); c.stroke(); } });
   T.after(() => L.shadow([...Array(17)].map((_, i) => [a0 + (i / 16) * 2 * (PI - a0), 0.965]).concat([...Array(17)].map((_, i) => [2 * PI - a0 - (i / 16) * 2 * (PI - a0), 0.985 - h - 0.008])), 0.5));
 }
 

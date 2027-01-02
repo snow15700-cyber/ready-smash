@@ -32,10 +32,10 @@ export function tailor({ size = 1024, dens = 640, seed = 3 } = {}) {
   // 남은 네모들 중 가장 작은 곳에 넣고 나머지를 둘로 자름
   const room = (w, h) => { w = ceil(w); h = ceil(h); const W = w + 3, H = h + 3, f = free.filter((q) => q.w >= W && q.h >= H).sort((a, b) => a.w * a.h - b.w * b.h)[0]; if (!f) throw new Error(`옷 그림 칸이 모자람 ${w}x${h}`); free = free.filter((q) => q !== f); area += W * H; const a = f.w - W, b = f.h - H, tall = a > b; if (a > 6) free.push({ x: f.x + W, y: f.y, w: a, h: tall ? f.h : H }); if (b > 6) free.push({ x: f.x, y: f.y + H, w: tall ? W : f.w, h: b }); return { x: f.x, y: f.y, w, h }; };
   const clip = (o, f) => { g.save(); g.beginPath(); g.rect(o.x - 1, o.y - 1, o.w + 2, o.h + 2); g.clip(); f(); g.restore(); };
-  const keep = (geo, to) => { for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k); geo = geo.index ? geo.toNonIndexed() : geo; (L[to] ||= []).push(geo); return geo; };
+  const keep = (geo, to) => { for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k); geo = geo.index ? geo.toNonIndexed() : geo; if (T.mat) geo.applyMatrix4(T.mat); (L[to] ||= []).push(geo); return geo; };
   const crease = (geo, a) => toCreasedNormals(geo.index ? geo.toNonIndexed() : geo, a);
   const cells = new Map(), T = {
-    g, r, dens,
+    g, r, dens, size, mat: null, // mat = 지금부터 만드는 조각을 통째로 옮기기(기울어진 모자 등). 다 쓰면 null로
     // 격자 면: pos(u, v) → [x, y, z], 그림 칸 w×h(px)에 paint(g, 칸)
     grid(nu, nv, pos, { w, h, paint, to = 'body', edge = 1.2, flip = false }) { // 바깥 면만 그림: v가 커지는 쪽을 볼 때 오른쪽이 바깥. 안쪽부터 올라가 접는 깃은 flip
       const o = room(w, h), P = [], U = [], I = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv; P.push(...pos(u, v)); U.push((o.x + u * o.w) / size, 1 - (o.y + (1 - v) * o.h) / size); }

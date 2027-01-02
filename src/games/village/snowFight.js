@@ -33,7 +33,8 @@ export function createSnowFight(o) {
     bar.style.left = `${Math.max(90, Math.min(innerWidth - 90, x))}px`; bar.style.top = `${Math.max(120, y - 46)}px`;
   }
   const stage = {
-    shield: false, owner: true, bound: [260, 260], live: true, pad: PAD, lift: 0.03, lead: LEAD, camera: o.camera, canvas: o.canvas,
+    shield: false, owner: true, npcs: o.npcs, // 🏘️ 마을 주민 (residents/villageResidents.js)
+    bound: [260, 260], live: true, pad: PAD, lift: 0.03, lead: LEAD, camera: o.camera, canvas: o.canvas,
     view: { root: o.scene, figs, canInput: o.can, setZoom: o.zoom },
     drawH: () => o.canvas.height, layer: () => o.layer, y: walkY,
     pos: () => [o.st.x, o.st.z], myId: o.myId, people: () => people,
