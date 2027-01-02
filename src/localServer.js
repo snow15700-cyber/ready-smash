@@ -2468,10 +2468,10 @@ function localServerCore(fn, a) {
     // 201 💛 친구: 만난 날 수(하루 한 번)·별명·메모 다섯 줄·60일 뒤 지움
     const FR = (R.friends ||= {}), dayN = (x) => Date.parse(x) / 86400000, oldMemos = () => { for (const f of Object.values(FR)) if (f.talk < now - 60 * 86400000) f.memos = []; };
     if (!p && fn !== 'pingpong_res_end' && fn !== 'pingpong_res_memo') out = { status: 'no_session' }; // 끝내기는 열쇠 없이 (진짜는 서버 비밀)
-    else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: R.agrees[p.id]?.v >= 2, left: Math.max(RES_TURNS - used, 0) };
-    else if (fn === 'pingpong_res_agree') { if (!(R.agrees[p.id]?.v >= 2)) R.agrees[p.id] = { at: now, v: 2 }; out = { status: 'ok' }; }
+    else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: R.agrees[p.id]?.v >= 3, left: Math.max(RES_TURNS - used, 0) };
+    else if (fn === 'pingpong_res_agree') { if (!(R.agrees[p.id]?.v >= 3)) R.agrees[p.id] = { at: now, v: 3 }; out = { status: 'ok' }; }
     else if (fn === 'pingpong_res_begin') {
-      if (!(R.agrees[p.id]?.v >= 2)) out = { status: 'agree' };
+      if (!(R.agrees[p.id]?.v >= 3)) out = { status: 'agree' };
       else if (!R.on) out = { status: 'off' };
       else if (used >= RES_TURNS) out = { status: 'daily' };
       else if (today + RES_EST > cap) out = { status: 'budget' };

@@ -37,10 +37,10 @@ export function check(text) {
   return isHard(t) ? 'hard' : isBad(t) ? 'ban' : hasInfo(t) ? 'info' : '';
 }
 export const cut = (s, n) => { const a = [...String(s ?? '').replace(/\s+/g, ' ').trim()]; return a.length > n ? a.slice(0, n - 1).join('').trimEnd() + '…' : a.join(''); };
-// 적어 두면 안 되는 것 (AI에게도 적지 말라고 하지만 한 번 더 거름): 계좌·비밀번호·사는 곳·종교·정치. 건강·돈·연애·회사 이야기는 적어도 됨(사용자 1/2)
-const PRIVATE = /계좌|비밀번호|주소|사는 곳|교회|성당|불교|종교|정치|대통령|선거/;
+// 사용자 1/2 '다 적어': 이름·회사·사는 곳·종교·정치·힘들었던 일도 적음. 훔쳐 가면 바로 피해가 나는 것만 안 적음 = 비밀번호·계좌·카드 (전화번호·메일·주민번호는 hasInfo)
+const SECRET = /비밀번호|비번|패스워드|계좌번호|카드번호|\d[\d\s-]{7,}\d/;
 // AI가 적은 메모 → { memo, line } | null. line = 다른 날 먼저 꺼낼 말
 export function cleanMemo(memo, line) {
   const m = String(memo ?? '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim(), l = String(line ?? '').replace(/\s+/g, ' ').trim();
-  return m && l && [...m].length <= MAX_MEMO && [...l].length <= MAX_A && ![m, l].some((t) => isHard(t) || isBad(t) || hasInfo(t) || PRIVATE.test(t)) ? { memo: m, line: l } : null;
+  return m && l && [...m].length <= MAX_MEMO && [...l].length <= MAX_A && ![m, l].some((t) => isHard(t) || isBad(t) || hasInfo(t) || SECRET.test(t)) ? { memo: m, line: l } : null;
 }

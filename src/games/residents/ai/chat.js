@@ -57,7 +57,7 @@ async function pet(yes) {
 }
 // 💛 이 주민이 기억하는 나: 메모 보기·한 줄 지우기·별명·모두 잊기
 function paintMemo(msg = '', sure = false) {
-  const id = S.id, L = memosOf(id), P = petOf(id), box = $('.rc-main'); box.innerHTML = `<p class="rc-ask"><b>${RES[id].name}이 기억하는 나</b></p><ul class="rc-memo"></ul><p class="rc-note">나눈 이야기에서 다섯 줄까지만 적어 둬요. 60일 동안 이야기하지 않으면 지워져요.</p><p class="rc-msg" role="${sure ? 'alert' : 'status'}"></p>
+  const id = S.id, L = memosOf(id), P = petOf(id), box = $('.rc-main'); box.innerHTML = `<p class="rc-ask"><b>${RES[id].name}이 기억하는 나</b></p><ul class="rc-memo"></ul><p class="rc-note">나눈 이야기에서 다섯 줄까지만 적어 둬요. 60일 동안 이야기하지 않으면 지워져요. 운영자도 볼 수 있어요.</p><p class="rc-msg" role="${sure ? 'alert' : 'status'}"></p>
     <div class="rc-acts">${sure ? '<button type="button" data-c="memo">그만두기</button><button type="button" class="big" data-c="forget">모두 잊기</button>' : `${resSkipDay ? '<span class="rc-test">연습용 <button type="button" data-skip="0">다음 날로</button><button type="button" data-skip="k">아는 사이로</button><button type="button" data-skip="b">단짝으로</button></span>' : ''}<button type="button" data-c="sure">나를 잊어 줘</button><button type="button" class="big" data-c="back">돌아가기</button>`}</div>`;
   const ul = $('.rc-memo'), row = (t, label, d) => { const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', textContent: label }); Object.assign(b.dataset, d); b.setAttribute('aria-label', `${t} ${label}`); li.append(Object.assign(document.createElement('span'), { textContent: t }), b); ul.append(li); };
   if (P) row(`별명: ${P}`, '그냥 이름으로', { c: 'pet-off' }); for (const m of L) row(m.memo, '지우기', { del: m.id }); if (!P && !L.length) ul.append(Object.assign(document.createElement('li'), { textContent: '아직 적어 둔 이야기가 없어요.' }));
@@ -88,7 +88,7 @@ function onClick(e) {
 
 function paintAgree(msg = '') {
   $('.rc-main').innerHTML = `<p class="rc-ask">처음이라 한 번만 확인할게요.</p>
-    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 다음에 꺼낼 짧은 메모만 다섯 줄까지 적어 두고, 언제든 보고 지울 수 있어요. 건강, 돈, 연애, 회사 이야기를 하면 그것도 적힐 수 있어요.</li><li>신고한 대화는 운영자가 봐요.</li></ul>
+    <ul><li>대답은 사람이 아니라 AI가 해요. 틀린 말을 할 수 있어요.</li><li>내가 쓴 글은 대답을 만들려고 AI 회사(구글)로 전송돼요.</li><li>이름, 연락처 같은 개인정보는 적지 마세요.</li><li>대화는 저장하지 않아요. 다음에 꺼낼 짧은 메모만 다섯 줄까지 적어 두고, 언제든 보고 지울 수 있어요. 건강, 연애, 회사, 종교처럼 민감한 이야기도 적힐 수 있어요.</li><li><b>적어 둔 메모와 신고한 대화는 운영자도 볼 수 있어요.</b></li></ul>
     <p class="rc-msg" role="alert">${msg}</p><div class="rc-acts"><button type="button" data-c="close">그만두기</button><button type="button" class="big" data-c="agree">동의하고 이야기하기</button></div>`;
   $('.big').focus();
 }
