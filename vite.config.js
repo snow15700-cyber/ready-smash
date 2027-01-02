@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiLocal } from './scripts/ai-local.mjs'; // 💬 내 PC에서 주민 AI
+import { soloBuild } from './scripts/solo-build.mjs'; // 🏓 탁구 입구만 가볍게 따로 묶기
 import museum from './scripts/museum-count.cjs'; // 🏛️ 역사관 6번 방 종이 더미 숫자
 
 // 여러 페이지: 게임(index.html) + 대어잡이(bigfish.html) + 썸네일 생성용(outfits.html) + 낚시 점검용(fishing.html)
@@ -51,16 +52,16 @@ const until09Pack = {
   },
 };
 
-// 🏓 탁구만 여는 입구 (docs/dev/pingpong-solo.md): 같은 게임을 /pingpong/ 주소로도 — 만든 index.html을 제목·소개 글만 바꿔 한 벌 더
+// 🏓 탁구만 여는 입구 (docs/dev/pingpong-solo.md): 같은 게임을 /pingpong/ 주소로도 — 광장을 뺀 가벼운 묶음(scripts/solo-build.mjs)의 index.html에 제목·소개 글만 바꿔서
 const pingpongPage = {
   name: 'pingpong-page',
   apply: 'build',
-  configResolved(c) { pingpongPage.out = resolve(c.root, c.build.outDir); },
-  closeBundle() {
+  configResolved(c) { pingpongPage.out = resolve(c.root, c.build.outDir); pingpongPage.root = c.root; },
+  async closeBundle() {
     const dir = pingpongPage.out;
     if (!existsSync(dir + '/index.html')) return;
     const T = '준비하시고, 스매시! 탁구', D = '김제빵에게 배우고 바로 겨루는 3D 탁구예요. 설치 없이 휴대폰에서도 컴퓨터에서도 쳐요.';
-    const html = readFileSync(dir + '/index.html', 'utf8').replace(/<title>[^<]*/, `<title>${T}`)
+    const html = (await soloBuild({ root: pingpongPage.root, out: dir, define, target, inline })).replace(/<title>[^<]*/, `<title>${T}`)
       .replace(/(<meta (?:property|name)="(?:og:|twitter:)title" content=")[^"]*/g, `$1${T}`)
       .replace(/(<meta (?:property|name)="(?:og:|twitter:)?description" content=")[^"]*/g, `$1${D}`)
       .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")(https:\/\/[^"]*\/)"/g, '$1$2pingpong/"')
@@ -143,12 +144,18 @@ const devMockInputs = {
   horrorMock: page('horror-mock.html'), // 🕯️ 심야 아파트 공포 로그라이크 1단계 시안 (docs/dev/horror.md)
 };
 
+// 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
+const target = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'];
+// 작은 소리 파일을 코드 안에 글자(data:)로 넣으면 보안 설정(vercel.json connect-src)에 막혀 소리가 안 남 → 늘 파일로
+const inline = (f) => (/\.(mp3|ogg|wav)$/.test(f) ? false : undefined);
+const define = { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) };
+
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) },
+  define,
   plugins: [until09Dev, until09Pack, pingpongPage, aiLocal],
   build: {
-    // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
-    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    target,
+    assetsInlineLimit: inline,
     rollupOptions: {
       input: hideMocks ? prodInputs : { ...prodInputs, ...devMockInputs },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다

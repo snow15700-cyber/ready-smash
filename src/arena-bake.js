@@ -174,7 +174,7 @@ function subGeo(g, gr) {
 // 합치기 전 모양 하나를 준비: 자리 옮기기 + 꼭짓점 색 + 속성 맞추기
 // piv: 이 메시가 속한 '물건'(root 바로 아래 자식)의 [가운데 x, 바닥 y, 가운데 z, 크기 표시] — 경기장 거품에서 물건마다 따로 줄이고 솟게 (src/bubbleFx.js)
 function prepGeo(src, mat, m4, col, keepUV, piv = null) {
-  const g = src.clone();
+  const g = new THREE.BufferGeometry().copy(src); // src.clone()은 버릴 기본 모양(둥근 상자·공…)을 한 번 만들고 덮어써서 느림
   g.applyMatrix4(m4);
   g.morphAttributes = {};
   g.clearGroups();

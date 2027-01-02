@@ -17,6 +17,7 @@ import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO, ownMats, pxRatio, shadowSize } from './plazaLook.js';
+import { SOLO } from './solo/flag.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
 import { dimTable, dressTable, roomLook, tableDim, tableU } from './look/build.js';
@@ -1027,7 +1028,7 @@ export function createWorld(canvas) {
     get arenaId() { return arenaId; },
     get arena() { return arena; },
   };
-  setArena(null);
+  setArena(SOLO ? 'bakery' : null); // 🏓 탁구 입구는 첫 화면이 빵집이라 체육관을 먼저 짓지 않음 (체육관은 경기가 잡힐 때)
   return world;
 }
 

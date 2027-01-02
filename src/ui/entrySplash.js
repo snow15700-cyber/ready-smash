@@ -7,7 +7,7 @@
 import { entryLog, estep, pmark } from '../perfProbe.js';
 import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
-import { kstMinutes, phaseAt } from '../plazaSky.js';
+import { kstMinutes, phaseAt } from '../skyTime.js';
 import { SEASON_WINTER, SEASON_XMAS } from '../xmas/flag.js';
 import { ISLE } from '../games/island/flag.js';
 import SPOT from '../../scripts/entry-spots.json';

@@ -1,6 +1,7 @@
 // Web Audio API로 탁구 소리를 실시간 합성 (녹음 파일 없이)
 import { onVolume } from './volume.js';
 import { pmark } from './perfProbe.js';
+import { SOLO } from './solo/flag.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
@@ -83,9 +84,13 @@ function softLimit(ac, from) {
   return ws;
 }
 export const audioOn = () => ctx?.state === 'running';
+// 📱 아이폰은 전화가 오거나 다른 앱에 다녀오면 'interrupted'로 멈춤 → 돌아왔을 때와 손가락을 뗄 때 다시 켬
+function wake() { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); }
+addEventListener('pointerup', wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 export function initAudio() {
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
+    wake();
     return;
   }
   const t0 = performance.now(), early = !!ready;
@@ -829,7 +834,7 @@ const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: horn
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
-    if (meowBuf[k]) continue;
+    if (meowBuf[k] || (SOLO && (k === 'horn' || k === 'hi' || k === 'happy'))) continue; // 🏓 탁구 입구엔 배·고양이가 없음
     meowBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))) // 옛 사파리는 콜백 방식만
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }

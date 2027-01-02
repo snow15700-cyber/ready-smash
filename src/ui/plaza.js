@@ -31,7 +31,7 @@ import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { RUN } from '../games/home/homeWalk.js';
-import { addons, plazaApi } from './plazaAddons.js';
+import { addon, addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
 import { PHRASES, lastMatchInfo, myPhrase, phraseText, pinOf } from './plazaChat.js';
@@ -425,7 +425,8 @@ function goShop(s) {
   walkTo(s.door, { then: () => SHOP_OPEN[s.id]?.() });
 }
 // 김제빵 탁구대 (③): 걸어가서 혼자 하기. 누구나 동시에 (각자 자기 PC에서, 네트워크 안 씀). 휴대폰도 됨
-function onKim() {
+function onKim(who) {
+  if (who === true && addon('npc')?.talkKim()) return; // 🧭 사람을 누르면 말 걸기 (부탁·수다, games/npc/plazaNpc.js)
   playUI('click');
   const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
   const open = () => openKim(kimHost); // 🍞 챌린지 / 랠리 연습 고르는 창 (games/kimch)

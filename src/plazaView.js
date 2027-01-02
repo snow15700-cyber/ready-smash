@@ -299,7 +299,7 @@ export function fireBand(inner, outer, dashes) {
 
 // 다른 사람 캐릭터를 누르면 이름 + '초대하기' 팝업 (plaza.md 5장) — 지금은 잠깐 끔. 끄면 그 자리 클릭은 바닥 클릭처럼 걸어감
 const PICK_PEOPLE = false;
-// handlers: onGround([x, z]) · onShop(shop) · onSpot(spot, 맞은 점[안쪽 x, y, z]) · onTable(t) · onSeat(t, s) · onKim() · onPerson(id)
+// handlers: onGround([x, z]) · onShop(shop) · onSpot(spot, 맞은 점[안쪽 x, y, z]) · onTable(t) · onSeat(t, s) · onKim(김제빵을 눌렀나) · onPerson(id)
 // 카메라 두 자리 사이를 '빙 돌아' 잇기: 보는 점은 곧게, 카메라는 보는 점 둘레를 (방향·높이각·거리) 나눠 섞음
 //  → 직선으로 섞을 때처럼 캐릭터 옆을 스치거나 화면이 휙 돌지 않고, 캐릭터 둘레를 돌며 내려가는 느낌 (낚시 시작·그만)
 const _o0 = new THREE.Vector3(), _o1 = new THREE.Vector3(), _L = new THREE.Vector3();
@@ -551,7 +551,7 @@ export function createPlazaView(world, handlers) {
   // 탁구대 상자 (판 + 표지판 높이까지): 사람 대결용 t = 0~2, 김제빵 = 'kim'
   const tBox = (r, h) => new THREE.Box3(new THREE.Vector3(r.x0, 0, r.z0), new THREE.Vector3(r.x1, h, r.z1));
   const tableBoxes = [...PLAZA.tables.map((t, i) => ({ t: i, box: tBox(t.rect, 1.1) })), { t: 'kim', box: tBox(K.rect, 1.1) },
-    { t: 'kim', box: tBox({ x0: K.chef[0] - 0.45, x1: K.chef[0] + 0.45, z0: K.z - 0.45, z1: K.z + 0.45 }, 1.9) }]; // 김제빵을 눌러도
+    { t: 'kim', who: true, box: tBox({ x0: K.chef[0] - 0.45, x1: K.chef[0] + 0.45, z0: K.z - 0.45, z1: K.z + 0.45 }, 1.9) }]; // who = 김제빵을 누름 → 말 걸기 (탁구대 = 챌린지)
   const pBox = new THREE.Box3(), groundP = new THREE.Vector3();
   const pickers = []; // 다른 파일이 더하는 누를 것 (고양이 등): (광선) → { d: 거리, click() } | null
   function pick(px, py) {
@@ -578,7 +578,7 @@ export function createPlazaView(world, handlers) {
       if (b.sp.profile ? hitProfile(lray, b.sp.profile, b.sp.round, hitP) : b.sp.round ? hitCyl(lray, b.sp.round, hitP) : lray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(lray.origin); if (d < bd) { bd = d; best = { spot: b.sp, at: [hitP.x, hitP.y, hitP.z] }; } }
     }
     if (!bubbleIn) for (const b of tableBoxes) {
-      if (ray.ray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b.t === 'kim' ? { kim: true } : { table: b.t }; } }
+      if (ray.ray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b.t === 'kim' ? { kim: true, who: !!b.who } : { table: b.t }; } }
     }
     // 다른 사람 캐릭터 (콕 집어 초대) — 12/2 사용자 요청으로 잠깐 끔(PICK_PEOPLE). 다시 살리려면 true로
     if (PICK_PEOPLE) for (const [id, f] of figs) {
@@ -680,7 +680,7 @@ export function createPlazaView(world, handlers) {
     else if (h?.spot) handlers.onSpot?.(h.spot, h.at);
     else if (h?.table != null) handlers.onTable?.(h.table);
     else if (h?.seat) handlers.onSeat?.(h.seat[0], h.seat[1]);
-    else if (h?.kim) handlers.onKim?.();
+    else if (h?.kim) handlers.onKim?.(h.who);
     else if (h?.person) handlers.onPerson?.(h.person);
     else if (h?.ground) handlers.onGround?.(h.ground);
   };

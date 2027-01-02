@@ -325,9 +325,11 @@ function noticeNew(list) {
 // ── 하기 ──
 function send() { net(); render(); }
 // 모집 채널(quickNet.js): 광장에선 광장 채널에 있는 동안, 탁구 입구에선 사람 대결 중이 아닐 때
+const LISTEN = 90000;
 const BUSY = /gacha-on|pz-gacha|myth-cut/; // 탁구 입구에서 뽑기 연출을 보는 동안은 모집을 잠깐 가림
 function net() {
-  const on = SOLO ? !!curScreen && !room && !duoOn() : !!plazaApi.connected?.();
+  // 탁구 입구: 첫 화면을 보고 있거나 기다리는 중일 때만 (가만히 둔 화면·혼자 연습하는 사람이 서버 자리를 안 차지하게)
+  const on = SOLO ? !!curScreen && !room && !duoOn() && (!!(qm.mine || qm.join) || rmBusy() || (curScreen === 'lobby' && !game && Date.now() - qm.lastAct < LISTEN)) : !!plazaApi.connected?.();
   const q = qm.mine ? { k: qm.mine.k, at: qm.mine.at } : qm.join ? { j: qm.join.h, at: qm.join.at } : null;
   quickSync(on, q && !(SOLO && BUSY.test(document.body.className)) ? { nick: myNick(), pid: account.loggedIn ? account.player?.id ?? null : null, mob: IS_MOBILE, solo: SOLO, look: myEquip(), q } : null);
 }
