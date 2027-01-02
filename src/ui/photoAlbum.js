@@ -8,6 +8,7 @@ import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
 import { funLine } from './funLines.js';
 import { hud } from './hud.js';
 import { closeLightbox, lightboxOpen, openLightbox } from './lightbox.js';
+import { registerAddon } from './plazaAddons.js';
 import { QUIET_M } from './state.js';
 
 export const ALBUM_MAX = 30;
@@ -205,6 +206,7 @@ export function closeAlbum() {
   const f = al.onClose; al.onClose = null; f?.();
 }
 export const albumOpen = () => al.open;
+registerAddon({ id: 'album', yieldTo: () => { if (al.open) { al.onClose = null; closeAlbum(); } } }); // ⚡ 보는 중에 매칭되면 닫힘
 
 q('.pa-close').addEventListener('click', () => { playUI('click'); closeAlbum(); });
 gridEl.addEventListener('click', (e) => {

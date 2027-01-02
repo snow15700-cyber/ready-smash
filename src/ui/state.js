@@ -1,6 +1,7 @@
 import { account } from '../account.js';
 import { TITLE_FX, titleText } from '../achievements.js';
 import { createWorld } from '../scene.js';
+import { SOLO } from '../solo/flag.js';
 import { canWebGL2, showFatal, watchGL } from './crash.js';
 
 // 치는 방법 창을 본 적 있는지 (처음 온 사람에게 한 번 자동으로 띄움). login.js가 불려 오는 순간 바로 쓰므로 여기에 둠 —
@@ -42,7 +43,10 @@ if (IS_MOBILE) {
   document.body.classList.add('mobile');
   if (QUIET_M) document.documentElement.classList.add('quiet-m'); // 🌙 휴대폰 조용한 모양 (docs/dev/quiet-mobile.md)
 }
-export const myNick = () => account.nick || '플레이어';
+// 🏓 탁구 입구의 손님은 이름을 안 적고 들어옴 → 이 탭 동안 '손님 37' (사람 대결에서 서로 구별되게)
+let guestNick = '';
+const guest = () => { if (!guestNick) { try { guestNick = sessionStorage.getItem('smash-guest-nick') || ''; } catch { /* 저장 안 됨 */ } guestNick ||= `손님 ${10 + ((Math.random() * 90) | 0)}`; try { sessionStorage.setItem('smash-guest-nick', guestNick); } catch { /* 저장 안 됨 */ } } return guestNick; };
+export const myNick = () => account.nick || (SOLO ? guest() : '플레이어');
 export const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // 여러 화면이 함께 바꾸는 것 (다른 파일에서는 setGame 등으로 바꾼다)

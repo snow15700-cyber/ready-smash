@@ -8,11 +8,15 @@ import { audioNow, playCountdown } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
-import { IS_MOBILE, QUIET_M } from './state.js';
+import { IS_MOBILE, QUIET_M, game } from './state.js';
 import { noIcon } from './nearPin.js';
 import { QUIET } from '../quietTag.js';
 import { qIcon } from './quietIcons.js';
 import { myEquip } from '../account.js';
+import { kc } from '../games/kimch/hook.js';
+import { SOLO } from '../solo/flag.js';
+import { duoAll, duoDrop, duoJoin, duoShow } from './duo.js';
+import { curScreen, show, stopGame } from './screen.js';
 import { prepHeavy, prepStart, stop as prepStop } from '../matchPrep.js';
 
 // 🐋 대어잡이 배 (games/bigfish/plazaCrew.js 콘센트): rmPlace(r, ids) 배 위로 순간이동
@@ -135,13 +139,14 @@ function render() {
   const f = rm.found || {}, n = hitNum();
   el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n === '🏓' && QUIET() ? qIcon('bat', 40) : n}</span></div><div>`
     + `<div class="rm-t1">${noIcon(`${f.boat ? '🐋' : '🏓'} 매칭 성공!`)}</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
-    + (f.boat ? `<div class="rm-t3">${noIcon('🐋 대어잡이 배')} · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
+    + (f.v ? `<div class="rm-t3">${MODE_TXT[f.mode]}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 시작해요</div></div></div>` : f.boat ? `<div class="rm-t3">${noIcon('🐋 대어잡이 배')} · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
       : `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`);
 }
 
 // 매칭 성공 뒤 시간표(12/2 사용자 확정): 0초 알림 → 3초 '3' → 4초 '2' → 5초 '1' → 6초 GO(이동). 참고 소리처럼 1초 간격
 export const HIT_WARN = 3, HIT_COUNT = 3, HIT_GO = HIT_WARN + HIT_COUNT, HIT_END = HIT_GO + 0.5;
 const HIT_CHECK = 2.5; // 같은 판 사람들이 모두 이 탁구대를 예약했나 보는 때 (GO 직전에도 한 번 더)
+const V_CHECK = 4.5; // 🏓 가상 탁구대: 모두 대기 채널에 붙었나 보는 때 (휴대폰은 붙는 데 1~2초 걸릴 수 있어서)
 const hitEl = () => (performance.now() - rm.found.at) / 1000;
 function hitNum() {
   const e = rm.found ? hitEl() : 0;
@@ -151,6 +156,7 @@ function hitNum() {
 }
 function hitStart(found) {
   rm.st = 'hit'; rm.found = { ...found, at: performance.now() };
+  if (SOLO) vis();
   plazaApi.sendInfo?.();
   blinkTitle();
   const t0 = audioNow(); // 소리는 처음에 한꺼번에 예약 → 탭이 뒤에 있어도 박자가 안 밀림
@@ -166,7 +172,7 @@ function hitStart(found) {
 let shownN = '';
 function loop() {
   if (rm.st !== 'hit' || rm.found.frozen) return;
-  if (hitEl() >= HIT_CHECK && !rm.found.checked && rm.found.ids) { // 카운트다운 소리 전에 한 번 (상태가 오가기 충분한 때)
+  if (hitEl() >= (rm.found.v ? V_CHECK : HIT_CHECK) && !rm.found.checked && rm.found.ids) { // 카운트다운 소리 전에 한 번 (상태가 오가기 충분한 때)
     rm.found.checked = true;
     if (!matchOk()) { fail(); return; }
   }
@@ -178,6 +184,7 @@ setInterval(loop, 50); // rAF 말고 타이머: 탭이 뒤에 있어도(느리�
 // 매칭이 깨짐(다른 매칭과 같은 자리) → 예약한 소리 끄고, 빠른 매치 모집/참가를 원래 시각 그대로 되살림
 function fail() {
   prepStop(); // 🎒 준비물 가방 내려놓기
+  duoDrop();
   for (const o of rm.found?.snd || []) try { o?.disconnect(); } catch { /* 이미 끝남 */ } // 미리 예약한 3·2·1·GO 소리 끄기
   rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.placed = null;
   render(); plazaApi.sendInfo?.();
@@ -209,9 +216,10 @@ function done() {
   if (!r) { rm.st = 'idle'; rm.found = null; rm.rsv = null; render(); plazaApi.sendInfo?.(); return; }
   rm.st = 'go'; // 어두워지는 동안에도 예약은 그대로 보임 (다른 PC의 이동 전 확인)
   const ids = rm.found?.ids || [];
-  block(true, !!r.b);
+  if (!r.v) block(true, !!r.b);
   fadeEl.style.transition = 'opacity .22s ease-in'; fadeEl.style.opacity = '1';
   setTimeout(() => {
+    if (r.v) { goVirtual(); return; }
     if (!r.b) prepHeavy(); // 🎒 화면이 까만 동안 무거운 준비(방장 배경 짓기·탁구대·공·선수 꾸미기) — 순간이동 전에 (matchPrep.js)
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
@@ -226,6 +234,19 @@ function done() {
   }, FADE_IN);
 }
 
+// 🏓 가상 탁구대로 (ui/duo.js): 하던 것을 닫고, 무거운 준비는 화면이 까만 동안
+function goVirtual() {
+  let ok = true;
+  if (SOLO) { kc.quit?.(); if (game) stopGame(); if (curScreen !== 'lobby') show('lobby'); } // 김제빵과 치던 판·옷장·로그인 창
+  else ok = !!plazaApi.clear?.();
+  rm.st = 'idle'; rm.found = null; rm.rsv = null;
+  render();
+  if (!ok || !duoShow()) { duoDrop(); hud.toast('매칭된 경기로 가지 못했어요', 2600); }
+  plazaApi.sendInfo?.();
+  setTimeout(() => { fadeEl.style.transition = 'opacity .4s ease-out'; fadeEl.style.opacity = '0'; }, FADE_HOLD);
+}
+const gachaOn = () => /gacha-on|pz-gacha|myth-cut/.test(document.body.className); // 뽑기 연출 중엔 끼어들지 않음
+
 // 🐋 배로 가는 짝 → 배 자리 예약 + '🐋 매칭 성공!' (배 자리 시각 = 짝 정한 시각 + 차례 → 먼저 기다린 사람이 선장)
 function acceptBoat(m) {
   const me = plazaApi.myId?.(), s = m.p.indexOf(me);
@@ -239,22 +260,24 @@ function acceptBoat(m) {
 function accept(m) {
   const me = plazaApi.myId?.(), i = m.p.indexOf(me);
   if (i < 0) return;
-  const ppl = plazaApi.people?.(), nick = (id) => ppl?.get(id)?.nick || '?';
+  const ppl = m.v ? m.who : plazaApi.people?.(), nick = (id) => ppl?.get(id)?.nick || '?';
   const side = (s) => (s < 2 ? 0 : 1);
   const opp = [0, 1, 2, 3].filter((s) => side(s) !== side(i) && m.p[s]);
   const mate = [0, 1, 2, 3].find((s) => s !== i && side(s) === side(i) && m.p[s]);
-  rm.rsv = { t: m.t, s: i, at: m.at + i };
+  rm.rsv = m.v ? { v: 1, s: i, at: m.at + i } : { t: m.t, s: i, at: m.at + i };
   // 🎒 경기 준비물 가방 (matchPrep.js): 선수 명단은 ui/plaza.js goPlay와 같은 규칙 · 방장 = 자리 시각이 가장 이른 사람(가장 앞 칸)
   const mode = m.p.filter(Boolean).length === 2 ? '1v1' : '2v2';
   const players = [0, 1, 2, 3].filter((s) => m.p[s]).map((s) => ({ id: m.p[s], side: side(s), slot: mode === '2v2' ? s % 2 : 0, me: s === i }));
   const looks = new Map(players.map((p) => [p.id, p.me ? myEquip() : ppl?.get(p.id)?.look || {}]));
-  prepStart({ players, looks, hostId: players[0].id, mode });
-  hitStart({ t: m.t + 1, mode: m.p.filter(Boolean).length === 2 ? '1v1' : '2v2', vs: opp.map((s) => nick(m.p[s])).join('·') + (mate != null ? ` (우리 팀 ${nick(m.p[mate])})` : ''), ids: m.p.filter((id) => id && id !== me), mAt: m.at });
+  if (m.v) duoJoin(m); // 🏓 3·2·1 동안 대기 채널에 미리 붙음 (준비물은 duo.js가)
+  else prepStart({ players, looks, hostId: players[0].id, mode });
+  hitStart({ v: !!m.v, t: m.t + 1, mode: m.p.filter(Boolean).length === 2 ? '1v1' : '2v2', vs: opp.map((s) => nick(m.p[s])).join('·') + (mate != null ? ` (우리 팀 ${nick(m.p[mate])})` : ''), ids: m.p.filter((id) => id && id !== me), mAt: m.at });
 }
 // 이동 직전 확인: 같은 판 사람이 모두 이 탁구대를 예약했나 (짝 정하기가 두 PC에서 겹쳐 한 사람이 다른 매칭으로 갔을 때)
 // 같은 탁구대를 다른 매칭이 잡았으면 늦게 정해진 쪽이 물러남
 function matchOk() {
   const f = rm.found, r = rm.rsv, ppl = plazaApi.people?.();
+  if (r?.v) return duoAll() && !(SOLO && gachaOn());
   if (!f?.ids || !r || !ppl) return true;
   if (r.b) { // 🐋 같은 배 사람이 모두 배 자리를 예약했거나 벌써 배 위 · 배 자리를 다른 매칭이 먼저 잡았으면 물러남
     for (const id of f.ids) { const o = ppl.get(id); if (!o?.rq?.r?.b && !(o?.bf && !o.bf.o)) return false; }
@@ -302,12 +325,12 @@ registerAddon({
   id: 'randomMatch',
   beat: true,
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기) — 예약만 실음
-  state: () => ((rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
+  state: () => ((rm.st === 'hit' || rm.st === 'go') && rm.rsv && !rm.rsv.v ? { r: rm.rsv } : null),
   clean: cleanRq,
-  reserve: (p) => { const r = p ? p.rq?.r ?? null : rm.st === 'hit' || rm.st === 'go' ? rm.rsv : null; return r?.b ? null : r; }, // 예약된 탁구대 자리 (ui/plaza.js tableState) — 🐋 배 예약은 빼고
+  reserve: (p) => { const r = p ? p.rq?.r ?? null : rm.st === 'hit' || rm.st === 'go' ? rm.rsv : null; return r?.b || r?.v ? null : r; }, // 예약된 탁구대 자리 (ui/plaza.js tableState) — 🐋 배 예약은 빼고
   // 🐋 배 예약 (games/bigfish/plazaCrew.js가 부름)
   boatRsv: (p) => (p ? (p.rq?.r?.b ? p.rq.r : null) : (rm.st === 'hit' || rm.st === 'go') && rm.rsv?.b ? rm.rsv : null),
-  beforeBoard: () => (rm.st === 'hit' || rm.st === 'go' ? { no: rm.rsv?.b ? '⚡ 곧 매칭된 배로 이동해요' : '⚡ 곧 매칭된 탁구대로 이동해요' } : null), // 매칭 성공 뒤엔 배에 직접 못 탐
+  beforeBoard: () => (rm.st === 'hit' || rm.st === 'go' ? { no: rm.rsv?.b ? '⚡ 곧 매칭된 배로 이동해요' : rm.rsv?.v ? '⚡ 곧 매칭된 경기가 시작돼요' : '⚡ 곧 매칭된 탁구대로 이동해요' } : null), // 매칭 성공 뒤엔 배에 직접 못 탐
   beforeSit: () => (rm.st === 'hit' || rm.st === 'go' ? '⚡ 곧 매칭된 탁구대로 이동해요' : ''),
   noWalk: () => rm.st === 'hit' || rm.st === 'go' || !!blockAt, // ⌨️ 매칭 성공 ~ 클릭 막기(#rm-block)가 풀릴 때까지 WASD도 막음
   // 빠른 매치로 온 판이 '상대와 연결하지 못했어요'(ui/room.js timeout)로 끝나면 내려옴
@@ -338,14 +361,14 @@ el.addEventListener('pointerdown', (e) => e.stopPropagation()); // 광장 바닥
 const plazaOn = (lobby) => lobby && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden') && !document.body.classList.contains('intro');
 function vis() {
   const lobby = document.getElementById('lobby');
-  el.classList.toggle('hidden', HIDE || !(document.body.classList.contains('cover-on') || plazaOn(lobby)));
+  el.classList.toggle('hidden', HIDE || !(document.body.classList.contains('cover-on') || plazaOn(lobby) || (SOLO && rm.st === 'hit')));
 }
 setInterval(vis, 300);
 vis();
 render();
 
 // ⚡ 빠른 매치(ui/quickMatch.js)가 짝을 정하면 여기로
-// m = 탁구 { t, p: [0~3칸 id | null], at } · 🐋 배 { b: 1, p: [배 자리 0~2 id | null], at }
+// m = 🏓 가상 탁구대 { v: 1, c: 대기 채널 코드, p: [0~3칸], at, who: Map id → { nick, look } } · 탁구 { t, p: [0~3칸 id | null], at } · 🐋 배 { b: 1, p: [배 자리 0~2 id | null], at }
 export function rmQuick(m) {
   if (rm.st !== 'idle') return false;
   if (m.b) acceptBoat(m); else accept(m);

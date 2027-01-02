@@ -572,8 +572,22 @@ function goPlay(st) {
   pz.going = true;
   renderPanel(st);
 }
+// 📜 경기 결과 한 줄 (내 기록 창 + 방장이 광장에 'res' 한 번)
+function logResult(r) {
+  const f = r.final, ws = f.win ? f.me : 1 - f.me;
+  const w = f.names[ws].filter(Boolean).map((x) => String(x).slice(0, 10)), l = f.names[1 - ws].filter(Boolean).map((x) => String(x).slice(0, 10)), sc = [f.score[ws], f.score[1 - ws]];
+  if (!w.length || w.length !== l.length) return;
+  pz.myRes = resLine(w, l, sc);
+  logNews(pz.myRes);
+  if (r.host) pz.resOut = { k: 'res', id: myId, w, l, s: sc };
+}
 // 경기 채널이 끝나면 (room.js endRoom): 자리 그대로 서서 '🔁 한 판 더' (경기 중 나가기면 내려옴)
 roomHooks.onEnd = (r, why) => {
+  if (r.pt == null) { // 🏓 가상 탁구대(ui/duo.js)에서 한 경기: 광장 자리와 상관없음, 결과 한 줄만
+    if (!SOLO && why === 'end' && r.final) logResult(r);
+    for (const ad of addons()) ad.roomEnd?.(r, why);
+    return;
+  }
   pz.going = false;
   pz.readyAt = 0;
   pz.rdy = false;
@@ -581,15 +595,7 @@ roomHooks.onEnd = (r, why) => {
   pz.lastAct = Date.now();
   if (why === 'quit' || why === 'error') unseat();
   if (why === 'end' || why === 'gone') pz.after = r.inGame || r.result ? r : null;
-  if (why === 'end' && r.final) { // 📜 경기 결과 한 줄 (내 기록 창 + 방장이 광장에 'res' 한 번)
-    const f = r.final, ws = f.win ? f.me : 1 - f.me;
-    const w = f.names[ws].filter(Boolean).map((x) => String(x).slice(0, 10)), l = f.names[1 - ws].filter(Boolean).map((x) => String(x).slice(0, 10)), sc = [f.score[ws], f.score[1 - ws]];
-    if (w.length && w.length === l.length) {
-      pz.myRes = resLine(w, l, sc);
-      logNews(pz.myRes);
-      if (r.host) pz.resOut = { k: 'res', id: myId, w, l, s: sc };
-    }
-  }
+  if (why === 'end' && r.final) logResult(r);
   if (r.inGame && r.pt != null) matchWaveOut(r.pt, r.hostM?.look || null); // 경기장이 걷히고 광장으로 (plaza.md 19장 ⓑ)
   kimBye(2000); // 경기가 끝나면 김제빵은 '앗, 빵 타겠다!' 하고 돌아감 (다시 하려면 다시 부름)
   view.put(myFig());
@@ -828,7 +834,7 @@ function playingPpl() {
   for (const r of lobbyRooms) {
     if (!r.play || !r.pl) continue;
     for (const p of r.pl) {
-      if (p.id === KIM_ID || have.has(p.id)) continue;
+      if (p.id === KIM_ID || have.has(p.id) || (r.pt == null && !pz.nickMem.has(p.id))) continue; // 🏓 가상 탁구대: 탁구 입구에서만 온 사람은 광장 사람이 아님
       have.add(p.id);
       out.push({ id: p.id, nick: name(p), t: r.pt, vs: r.pl.filter((q) => q.side !== p.side).map(name) });
     }
@@ -1004,6 +1010,7 @@ Object.assign(plazaApi, {
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
+  clear: () => { if (!rmPrep()) return false; if (pz.seat) unseat(); return true; }, // 🏓 가상 탁구대로 가기 전: 하던 것 닫기
   place: rmPlace, jump: rmJump, pulled: () => (pulled && performance.now() - pulled.t < 1500 ? pulled.msg : null), inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
   isReady: () => !!pz.rdy, refresh: () => rebuild(), // 🚗 숨기는 사람이 바뀌었을 때 (같이 차 타는 장면)
