@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
 import { gunVictory } from '../mythGun.js';
+import { playGunshot } from '../audio.js';
 import { bladeAt } from '../motion/poses.js';
 import {
   clamp,
@@ -478,8 +479,10 @@ export const western = {
         if (t >= 2.40) {
           ctx.audio.once('w_shot', () => {
             // 탕!! 묵직한 복합 총성 임팩트 + 화약 크랙 버스트 + 스테레오 도탄 "피융!" + 모자 "뿅!"
-            ctx.audio.impact({ subFreq: 52, punch: 0.72, crackleCount: 14, filterFreq: 2200, pan: -0.05, wet: 0.55 });
-            ctx.audio.burst({ f0: 3400, f1: 380, q: 0.9, type: 'bandpass', dur: 0.22, gain: 0.42, attack: 0.002, wet: 0.5 });
+            if (!playGunshot()) { // 리볼버를 든 사람이 있으면 총소리 파일로
+              ctx.audio.impact({ subFreq: 52, punch: 0.72, crackleCount: 14, filterFreq: 2200, pan: -0.05, wet: 0.55 });
+              ctx.audio.burst({ f0: 3400, f1: 380, q: 0.9, type: 'bandpass', dur: 0.22, gain: 0.42, attack: 0.002, wet: 0.5 });
+            }
             // 스테레오 리코셰 "피융~" (좌 → 우)
             ctx.audio.synth({
               freq: 2250,

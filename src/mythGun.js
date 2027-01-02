@@ -2,21 +2,15 @@
 // 보기만 다름. 모델 원점 = 총구(공이 닿는 자리), 총열은 +z(몸 쪽)로 뻗고 손잡이를 쥠
 //   userData: gripY·gripZ 손 자리 · slash 'gun'(motion/slash.js의 쏘는 동작) · pair(짝 시리즈) · hit(grade) 쏨 · setRally(n) · setEdge(a) 손가락에 걸고 돌리기 · tick(t)
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fxTex } from './fx.js';
 import { canvasTex } from './util.js';
-import { keep, paint, toPose } from './mythPaddles.js';
+import { keep, toPose } from './mythPaddles.js';
+import { gunModel, PIVOT } from './mythGunModel.js';
+import { loadGunshots } from './audio.js';
 
 const AT = [0, 0.15, -0.4], GY = -0.085, GZ = 0.39; // 어깨에서 본 총구 · 총구에서 본 손 자리
-const GRIP = [0, AT[1] + GY, AT[2] + GZ], PIVOT = [0, -0.06, 0.325]; // 방아쇠울 = 손가락에 걸고 도는 축
+const GRIP = [0, AT[1] + GY, AT[2] + GZ];
 const cl = (x) => Math.max(0, Math.min(1, x)), ss = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
-const STEEL = '#565c6b', DARK = '#23252e', BRASS = '#e0a440', WOOD = '#7c3a1b';
-const T = (x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(...s));
-const box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n);
-const side = (pts, depth, bevel) => { // 옆모습(z, y)을 두께만큼 밀어낸 조각
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
-  return g.translate(0, 0, -depth / 2 + bevel).rotateY(-Math.PI / 2);
-};
 const flashTex = () => canvasTex(128, 128, (c, w) => { // 총구 불꽃: 길쭉한 여섯 갈래
   c.translate(w / 2, w / 2);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, w / 2); g.addColorStop(0, '#fffdf0'); g.addColorStop(0.25, '#ffd870'); g.addColorStop(0.6, 'rgba(255,110,30,.5)'); g.addColorStop(1, 'rgba(255,60,10,0)'); c.fillStyle = g;
@@ -27,33 +21,9 @@ const flashTex = () => canvasTex(128, 128, (c, w) => { // 총구 불꽃: 길쭉�
 export function makeRevolver() {
   const g = new THREE.Group(), pivot = new THREE.Group(), gun = new THREE.Group(), U = g.userData;
   pivot.position.set(...PIVOT); gun.position.set(...PIVOT.map((v) => -v)); pivot.add(gun); g.add(pivot);
-  const metal = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 75, specular: '#b9a890' }), hot = new THREE.MeshBasicMaterial({ color: BRASS });
-  const mesh = (geo, m, p = gun) => { const o = new THREE.Mesh(geo, m); p.add(o); return o; };
-  const X = Math.PI / 2;
-  // 몸통(한 덩어리): 팔각 총열 · 아래 무게추 · 황동 총구와 가늠쇠 · 틀 · 방아쇠울 · 나무 손잡이
-  mesh(mergeGeometries([
-    paint(cyl(0.021, 0.023, 0.25, 8), STEEL, T(0, 0, 0.125, X, 0.39)), paint(cyl(0.027, 0.027, 0.022, 12), BRASS, T(0, 0, 0.011, X)), paint(cyl(0.013, 0.013, 0.004, 12), '#08080b', T(0, 0, -0.001, X)),
-    paint(box(0.014, 0.012, 0.25), DARK, T(0, 0.025, 0.13)), paint(side([[0.012, 0.028], [0.04, 0.028], [0.034, 0.05], [0.022, 0.05]], 0.007, 0.001), BRASS, T(0, 0, 0)),
-    paint(box(0.026, 0.024, 0.2), DARK, T(0, -0.031, 0.135)), paint(cyl(0.006, 0.006, 0.2, 8), STEEL, T(0, -0.047, 0.14, X)),
-    paint(box(0.034, 0.078, 0.02), STEEL, T(0, -0.008, 0.247)), paint(box(0.03, 0.014, 0.1), STEEL, T(0, 0.033, 0.29)), paint(box(0.03, 0.014, 0.1), STEEL, T(0, -0.046, 0.29)),
-    paint(side([[0.325, 0.038], [0.368, 0.03], [0.385, -0.005], [0.375, -0.06], [0.325, -0.056]], 0.036, 0.004), STEEL, T(0, 0, 0)),
-    paint(new THREE.TorusGeometry(0.025, 0.0042, 6, 18), BRASS, T(...PIVOT, 0, X)), paint(box(0.006, 0.026, 0.006), DARK, T(0, -0.062, 0.333, 0.3)),
-    paint(side([[0.347, -0.03], [0.386, -0.012], [0.402, -0.05], [0.428, -0.105], [0.446, -0.158], [0.395, -0.17], [0.374, -0.11], [0.358, -0.066]], 0.038, 0.007), WOOD, T(0, 0, 0)),
-    paint(side([[0.447, -0.156], [0.45, -0.17], [0.396, -0.182], [0.394, -0.168]], 0.041, 0.004), BRASS, T(0, 0, 0)),
-  ]), metal);
-  // 탄창: 쏠 때마다 한 칸(60°) 돎
-  const drum = mesh(mergeGeometries([paint(cyl(0.037, 0.037, 0.062, 18), DARK, T(0, 0, 0, X)), ...[0, 1, 2, 3, 4, 5].map((i) => paint(cyl(0.0085, 0.0085, 0.066, 8), BRASS, T(Math.cos(i * Math.PI / 3) * 0.024, Math.sin(i * Math.PI / 3) * 0.024, 0.001, X)))]), metal);
-  drum.position.set(0, -0.007, 0.289);
-  // 공이치기: 쏘면 탁 내려감
-  const hammer = mesh(paint(side([[-0.008, -0.006], [0.008, -0.006], [0.018, 0.03], [0.034, 0.036], [0.03, 0.044], [0.006, 0.04]], 0.012, 0.002), BRASS, T(0, 0, 0)), metal); hammer.position.set(0, 0.026, 0.358);
-  // 황동 무늬: 깨어나면 노을빛으로 달아오름 (총열 양옆 물결 + 틀의 해 무늬)
-  const inlay = [];
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 7; i++) inlay.push(paint(box(0.002, 0.0035, 0.032), BRASS, T(s * 0.0212, 0.004 + (i % 2 ? 0.0035 : -0.0035), 0.045 + i * 0.028, i % 2 ? 0.24 : -0.24)));
-    inlay.push(paint(cyl(0.0075, 0.0075, 0.003, 12), BRASS, T(s * 0.0186, -0.012, 0.35, 0, 0, X)));
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; inlay.push(paint(box(0.003, 0.007, 0.0026), BRASS, T(s * 0.0186, -0.012 + Math.cos(a) * 0.0135, 0.35 + Math.sin(a) * 0.0135, a))); }
-  }
-  mesh(mergeGeometries(inlay), hot);
+  const part = gunModel(), mesh = (geo, m, at) => { const o = new THREE.Mesh(geo, m); if (at) o.position.set(...at); gun.add(o); return o; }; // 모형은 mythGunModel.js
+  mesh(part.frame, part.metal); mesh(part.grip, part.wood); mesh(part.carve, part.gold);
+  const drum = mesh(part.drum, part.metal, part.drumAt), hammer = mesh(part.hammer, part.metal, part.hammerAt), hot = part.gold; // 탄창은 쏠 때마다 한 칸(60°), 공이치기는 탁
   const spr = (map, add) => { const o = keep(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }))); o.visible = false; gun.add(o); return o; };
   const fire = spr(flashTex(), true), smoke = spr(fxTex('puff'), false), ember = spr(fxTex('glow'), true);
   fire.matrixWorldAutoUpdate = false; // 불꽃은 쏜 자리에 남음 (총이 튀어 올라도 안 따라감)
@@ -61,7 +31,8 @@ export function makeRevolver() {
   ember.material.color.set('#ff7a22');
 
   let want = 0, level = 0, last = 0, shotT = -9, shotK = 0, shot = 0, smokeT = -9, smokeK = 0, turn = 0, wakeT = -9, wakeNow = false, edgeAt = -999, was = 0;
-  const cold = new THREE.Color(BRASS), glow = new THREE.Color('#ff6a1c').multiplyScalar(1.5);
+  const glow = new THREE.Color('#ff5a10').multiplyScalar(1.6);
+  loadGunshots();
   U.gripY = GRIP[1]; U.gripZ = GRIP[2]; U.slash = 'gun'; U.pair = 'western'; U.baked = true; // baked = 조각 합치기(charBake.js)에서 뺌: 탄창·공이치기가 따로 움직여서
   U.hit = (grade) => { shot = { perfect: 1, hard: 1, good: 0.7 }[grade] ?? 0; }; // 블록·BAD는 안 쏨 (총열로 막음)
   U.fire = (k = 1) => { shot = k; };
@@ -78,7 +49,7 @@ export function makeRevolver() {
     const a = Math.max(0, t - shotT), wk = t - wakeT < 1.2 ? Math.exp(-(t - wakeT) * 4) : 0, sm = (t - smokeT) / 0.7;
     drum.rotation.z += (turn * (Math.PI / 3) - drum.rotation.z) * (1 - Math.exp(-dt * 22));
     hammer.rotation.x = 0.55 * cl((a - 0.06) / 0.16); // 쏜 순간 앞으로, 금세 다시 젖혀짐
-    hot.color.copy(cold).lerp(glow, cl(level * 0.5 * (0.88 + 0.12 * Math.sin(t * 7)) + wk + 0.5 * Math.exp(-a * 8) * shotK));
+    hot.emissive.copy(glow).multiplyScalar(cl(level * 0.5 * (0.88 + 0.12 * Math.sin(t * 7)) + wk + 0.5 * Math.exp(-a * 8) * shotK)); // 새김 무늬가 노을빛으로 달아오름
     fire.visible = a < 0.085 && shotK > 0; if (fire.visible) { const u = a / 0.085; fire.matrixWorld.compose(at, one, sc.setScalar((0.2 + 0.24 * shotK) * (0.7 + 0.5 * u))); fire.material.opacity = 1 - u * u; fire.material.rotation = turn * 1.3; }
     smoke.visible = sm > 0.03 && sm < 1; if (smoke.visible) { smoke.position.set(0, 0.03 + sm * 0.1, -0.05 - sm * 0.04); smoke.scale.setScalar(0.06 + sm * 0.2 * (0.6 + 0.4 * smokeK)); smoke.material.opacity = 0.5 * (1 - sm) * Math.min(1, sm * 8); smoke.material.rotation = sm; }
     ember.visible = level > 1.05 || wk > 0.05; if (ember.visible) { ember.position.z = -0.01; ember.scale.setScalar(0.11 + 0.03 * Math.sin(t * 17) * Math.sin(t * 7.3) + wk * 0.45); ember.material.opacity = Math.min(1, cl(level - 1) * 0.75 + wk); } // 20회: 총구에 불씨가 남음

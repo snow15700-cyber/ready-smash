@@ -27,6 +27,9 @@ import './ui/freeGacha.js';
 import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회원, E-07)
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
+import { SOLO } from './solo/flag.js';
+import { AI_LOOK } from './match.js';
+import { enterSolo, soloCam, soloLook } from './solo/home.js'; // 🏓 탁구만 여는 입구 /pingpong/ (docs/dev/pingpong-solo.md)
 import './ui/seat.js'; // 🪑 중복 접속: 같은 아이디는 나중에 켠 화면만 (accounts.md 1-2)
 import './ui/soundBtn.js';
 import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소리 (design.md 1-1장)
@@ -182,7 +185,7 @@ function dressCam(now) {
   world.ring.visible = false;
   world.aim.visible = false;
   applyLook(me, preview ? preview.look : myEquip());
-  applyLook(world.team[1][0], {});
+  applyLook(world.team[1][0], SOLO ? AI_LOOK : {});
   for (const s of [0, 1]) {
     world.team[s][0].group.visible = true;
     world.team[s][0].setOpacity(1, 1);
@@ -204,6 +207,7 @@ function toPlazaStart() { // 집 대신 광장에서 시작 (누름 · 집 준�
   if (entryPlazaHooked) prepPlaza();
 }
 function prepPlaza() {
+  if (SOLO) { entrySplash.setPlazaReady(); entrySplash.setPrep(1); return; } // 🏓 광장을 안 지음
   if (plazaPrep || !entrySplash.active) return;
   plazaPrep = { stop() { plazaPrep.off = true; } };
   (world.plaza.ready || Promise.resolve()).finally(() => {
@@ -216,14 +220,16 @@ async function prepHome() { // 🏠 집에서 시작 (docs/dev/entry.md): 광장
   const ok = await addon('home')?.prepare((k) => entrySplash.setHome(k));
   if (ok) entrySplash.setHome(1); else toPlazaStart();
 }
-entrySplash.init({ at: guessStart(), onOther: toPlazaStart, onEnter: (r, at) => {
+entrySplash.init({ at: SOLO ? 'plaza' : guessStart(), onOther: toPlazaStart, onEnter: (r, at) => {
   plazaPrep?.stop(); // 아주 느려서 다 못 끝낸 채 들어가면 그만 (작은 칸에 그리는 게 화면에 보이지 않게)
+  if (SOLO) { enterSolo(r); if (r === 'ok') checkDaily(); return; }
   if (r === 'ok') { showLobby(); if (at === 'home') addon('home').arrive(); checkDaily(); noteStart(); }
   else showLogin(r === 'error' ? '서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 손님으로 해 주세요' : '');
 } });
 (async () => {
   const r = await autoLogin();
   if (r === 'ok' && arenaOf(myEquip()) && arenaOf(myEquip()) !== 'gym') world.loadArenas(); // 내 경기 배경 코드를 미리 (입장 뒤가 아니라 로딩 창 뒤에서 짓게)
+  if (SOLO) { entrySplash.setPlace('plaza'); entrySplash.setAuthDone(r); return; }
   if (r === 'ok' && entrySplash.active && homeDue()) await Promise.race([loadHome().catch(() => {}), new Promise((q) => setTimeout(q, 5000))]); // 집이 있나 (집에서 시작할 차례일 때만 물어봄)
   if (!entryOther) entrySplash.setPlace(r === 'ok' && entrySplash.active && homeDue() && account.home?.house ? 'home' : 'plaza');
   entrySplash.setAuthDone(r);
@@ -295,7 +301,7 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else { pt = pnow(); dressCam(now); plap('꾸미기 화면', pt); }
+  else { pt = pnow(); dressCam(now); if (SOLO && curScreen !== 'dress') soloCam(now); plap('꾸미기 화면', pt); }
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
@@ -304,7 +310,7 @@ function loop() {
   plap('옷 움직임', pt);
   // 🎒 빠른 매치가 잡혔으면(matchPrep.js) GO 뒤부터 그 경기 방장 것 — 방에 방장 정보가 오기 전에도 (예전엔 그사이 체육관을 지었다가 다시 지음)
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
-  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (preview && !game ? preview.look : SOLO ? soloLook() : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   pt = pnow();
   world.setArena(arenaOf(arenaLook));
   plap('배경 바꾸기·짓기', pt); pt = pnow();
@@ -323,7 +329,7 @@ function loop() {
     if (!perf) { if (draw) world.render(); } else { if (perf.beforeRender(now) && draw) world.render(); perf.afterRender(); }
   }
   if (entrySplash.active) {
-    if (!entryPlazaHooked && world.plaza) {
+    if (!entryPlazaHooked && (SOLO ? world.arenaId === 'bakery' && !world.arenaBusy : world.plaza)) {
       entryPlazaHooked = true;
       prepAudio(); // 로딩 그림은 일꾼이 따로 그려서 여기서 멈춰도 안 보임
       entrySplash.placed.then((at) => (at === 'home' && !entryOther ? prepHome() : prepPlaza()));

@@ -1,0 +1,38 @@
+/* 🏓 탁구만 여는 입구 첫 화면 (docs/dev/pingpong-solo.md 6장, src/solo/home.js) — '조용한 모양'(design.md 0장) */
+html.solo :is(#lobby, .rec-nudge) { display: none !important; } /* 광장 단추들 */
+html.solo #login :is(#btn-guest, #btn-guest + .tiny-note, .or, #btn-login-guide) { display: none !important; } /* 처음 화면이 곧 손님 */
+#solo { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099; --qw-rim: #efe0c25c; --qw-ink: #3a2c3f;
+  position: fixed; inset: 0; z-index: 20; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(28px + env(safe-area-inset-top)) calc(40px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(72px + env(safe-area-inset-left));
+  font-family: var(--font-ui, sans-serif); color: var(--qh-c); word-break: keep-all; text-shadow: var(--qh-sh); background: linear-gradient(90deg, #120e20d9, #120e2099 32%, #120e2000 62%); }
+#solo[hidden] { display: none; }
+#solo :is(button, a) { all: unset; box-sizing: border-box; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; min-height: 44px; display: inline-flex; align-items: center; }
+#solo :is(button, a):focus-visible { outline: 2px solid #fff3d8; outline-offset: 2px; }
+#solo .so-top { display: flex; justify-content: flex-end; align-items: center; gap: 18px; min-height: 44px; font-size: 17px; }
+#solo .so-me { display: flex; align-items: center; gap: 18px; } #solo .so-me b { font-weight: 600; }
+#solo .so-me span { display: flex; align-items: center; gap: 7px; color: var(--qh-gold); font-weight: 600; font-variant-numeric: tabular-nums; } #solo .so-me i { width: 13px; height: 13px; border-radius: 50%; background: var(--qh-gold); }
+#solo .so-me button { color: var(--qh-c2); } #solo .snd-btn { width: 44px; justify-content: center; font-size: 22px; }
+#solo .so-main { width: 430px; max-width: 100%; }
+#solo h1 { margin: 0; font: 700 56px/1.22 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; color: var(--qh-c); } #solo h1 span { display: block; font-size: inherit; color: inherit; }
+#solo .so-sub { margin: 12px 0 0; font-size: 19px; color: var(--qh-c2); }
+#solo .so-acts { display: flex; flex-direction: column; gap: 12px; margin-top: 34px; }
+#solo .so-acts button { justify-content: center; border-radius: 5px; text-align: center; }
+#solo .so-go { flex-direction: column; min-height: 78px; padding: 12px 20px; background: var(--qh-c); color: var(--qw-ink); text-shadow: none; } #solo .so-go:hover { background: #fff3d8; }
+#solo .so-go b { font-size: 23px; font-weight: 700; } #solo .so-go small { margin-top: 2px; font-size: 16px; }
+#solo .so-rim { min-height: 52px; font-size: 18px; background: #120e2066; box-shadow: inset 0 0 0 1px var(--qw-rim); } #solo .so-rim:hover { background: #efe0c21f; }
+#solo .so-join { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; margin-top: 18px; font-size: 16px; } #solo .so-join p { margin: 0; color: var(--qh-c2); }
+#solo .so-join button { font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--qw-rim); }
+#solo .so-foot { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--qh-c2); } #solo .so-foot span { flex: 1; } #solo .so-foot a:first-child { font-size: 17px; }
+#solo :is(a, .so-me button, .so-join button):hover { color: #fff3d8; }
+@media (max-height: 820px) and (orientation: landscape) { #solo h1 { font-size: 46px; } #solo .so-acts { margin-top: 24px; } }
+/* 휴대폰 가로 */
+@media (max-height: 520px) and (orientation: landscape) {
+  #solo { padding-block: 10px; padding-left: calc(32px + env(safe-area-inset-left)); padding-right: calc(20px + env(safe-area-inset-right)); } #solo .so-main { width: 330px; margin-top: -40px; }
+  #solo h1 { font-size: 30px; } #solo h1 span { display: inline; } #solo .so-sub { margin-top: 4px; font-size: 15px; } #solo .so-acts { gap: 8px; margin-top: 12px; }
+  #solo .so-go { min-height: 60px; padding: 6px 16px; } #solo .so-go b { font-size: 20px; } #solo .so-go small { font-size: 14px; } #solo .so-rim { min-height: 44px; font-size: 16px; } #solo .so-join { margin-top: 4px; font-size: 15px; }
+}
+/* 세로 화면: 사람은 위, 글자는 아래 */
+@media (orientation: portrait) {
+  #solo { justify-content: flex-start; padding: calc(10px + env(safe-area-inset-top)) 22px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(#120e2066, #120e2000 16%, #120e2000 40%, #120e20d9 62%, #120e20f2); }
+  #solo .so-main { width: 100%; margin-top: auto; } #solo h1 { font-size: 40px; } #solo .so-sub { margin-top: 8px; font-size: 17px; } #solo .so-acts { margin-top: 22px; } #solo .so-foot { margin-top: 10px; gap: 16px; }
+}
