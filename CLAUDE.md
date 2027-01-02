@@ -20,6 +20,7 @@
 | 🏓 충전 서브(꾹 눌러 높이 띄우기·줌 연출) | `docs/dev/serve.md` |
 | 🍞 김제빵을 이겨라(수업 4 + 10단계 챌린지, 9·10단계는 비밀) | `docs/dev/kimch.md` · 🌑 9·10단계 새 차림(시안 `/kimch-mock.html`)·그림 프롬프트 `kimch-dark.md` |
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
+| 🏓 탁구 단독 공개(09시보다 먼저)·휴대폰 조작 고치기 | `docs/dev/pingpong-solo.md` · 숏폼·강좌 영상 `shorts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 📮 건의·버그 제보(게임 메뉴 창·관리자 탭) | `docs/dev/feedback.md` |
