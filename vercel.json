@@ -105,6 +105,15 @@
       ]
     },
     {
+      "source": "/pingpong/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/(.*).html",
       "headers": [
         {
@@ -132,6 +141,11 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/pingpong",
+      "destination": "/pingpong/",
+      "permanent": false
+    },
     {
       "source": "/until09",
       "destination": "/until09/",

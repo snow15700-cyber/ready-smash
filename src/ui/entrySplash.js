@@ -16,6 +16,7 @@ import { funLine } from './funLines.js';
 import { homePic } from './entryPics.js';
 import { QUIET } from './quietHud.js';
 import { QUIET_M } from './state.js';
+import { SOLO } from '../solo/flag.js';
 
 const Q = new URLSearchParams(location.search);
 const SEEN_KEY = 'smash-intro-seen';
@@ -29,6 +30,7 @@ if (ISLE) { // 🏗️ 새 광장 섬 그림에 보이는 순서 (scripts/entry-
   const [a, , , , z] = MSG.plaza, last = SEASON_XMAS ? '트리에 불 켜는 중' : '분수 트는 중', gacha = '뽑기 기계 채우는 중';
   MSG.plaza = [a, '빵 굽는 중', gacha, last, z]; TALL.splice(0, 5, a, gacha, '시계 맞추는 중', last, z);
 }
+if (SOLO) MSG.plaza = ['탁구대를 펴는 중', '공 꺼내는 중', '빵 굽는 중', '불 켜는 중', '거의 다 왔어요']; // 🏓 탁구만 여는 입구: 광장 그림 없는 2안만
 const READY = '아무 곳이나 눌러 들어가기';
 const WARM_FRAMES = 4; // 가림막 뒤에서 미리 그려 둘 3D 프레임 수 (첫 프레임 '툭' 방지)
 const OLD_MIN = 0.85; // 예전 파란 화면 최소 길이(초)
@@ -55,7 +57,7 @@ let placeOk; const placed = new Promise((r) => { placeOk = r; });
 
 // 이번 그림의 재료: 어디·어느 안·사진 주소·카메라와 공 자리
 function sceneOf() {
-  const pick = +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null, m: QUIET_M }, tall = QUIET_M && innerHeight > innerWidth;
+  const pick = SOLO ? 2 : +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null, m: QUIET_M }, tall = QUIET_M && innerHeight > innerWidth;
   S.plazaMsgs = MSG.plaza; S.msgs = MSG[S.at];
   if (pick !== 1) return o;
   if (home) { // 내 집 사진 (지난번 집에 있을 때 찍어 둔 것, entryPics.js). 없으면 2안
@@ -128,7 +130,7 @@ function tick(now) {
   if (ok && S.showReady && !S.canClick) arrive();
 }
 function arrive() {
-  if (S.mode === 'short' || S.authResult !== 'ok') { enter(false); return; }
+  if (S.mode === 'short' || (S.authResult !== 'ok' && !SOLO)) { enter(false); return; }
   S.canClick = true; text(READY, true); $('entry-splash').classList.add('can-enter');
 }
 

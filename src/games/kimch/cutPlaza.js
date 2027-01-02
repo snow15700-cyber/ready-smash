@@ -3,6 +3,7 @@
 //  take = 골랐음: 반죽을 내려놓고 프라이팬을 집음 → (불꽃 고리는 광장의 물결이 그 카메라에서 이어 감)
 //  back = 불꽃 고리로 돌아옴: 탁구대 앞에서 한마디 → 프라이팬을 내려놓고 다시 반죽. 9·10단계는 광장이 밤이었다가 밝아짐
 //  카메라는 광장의 camera() 갈고리로만. 시각은 진짜 시계. 아무 키·누르기로 넘김
+import { SOLO } from '../../solo/flag.js'; // 광장이 없으면 연출 없이 바로
 import { PLAZA } from '../../arena-plaza.js';
 import { skyHold } from '../../plazaSky.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -29,7 +30,7 @@ const first = (k) => { const s = prog().seen; if (s[k]) return false; s[k] = 1; 
 
 /* 고르는 창이 뜸. quit = 창을 닫아야 할 때(빠른 매치가 잡힘 등) 부름 */
 let quit = null;
-export function kimMenu(onQuit) { if (!plazaApi.view) return; phase = 'menu'; quit = onQuit; t0 = now(); duel({ kind: 'look' }); body(true); }
+export function kimMenu(onQuit) { if (SOLO || !plazaApi.view) return; phase = 'menu'; quit = onQuit; t0 = now(); duel({ kind: 'look' }); body(true); }
 /* 골랐음 → 프라이팬을 들면 끝나는 약속 (true = 이어서 시작, false = 중간에 그만둠) */
 export function kimTake() {
   if (phase !== 'menu') return Promise.resolve(true);
@@ -40,7 +41,7 @@ export function kimTake() {
 export function kimOff() { const d = done; done = null; phase = ''; quit = null; duel(null); body(false); d?.ok(false); }
 /* 광장으로 돌아가기 직전 (경기를 끝내고). r = { kind, n, win, dark } */
 export function kimBack(r) {
-  if (!plazaApi.view) return;
+  if (SOLO || !plazaApi.view) return;
   phase = 'back'; t0 = now(); back = { ...r, at: 0, step: 0, stay: T.stay[first('cutOut') ? 0 : 1] }; body(true);
   duel({ kind: 'pan', t0, sec: 1 }); if (r.dark) { skyHold('ops'); night(true); } // 광장이 보이기 전이라 바로 밤
 }
