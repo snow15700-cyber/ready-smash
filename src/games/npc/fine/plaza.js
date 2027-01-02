@@ -6,7 +6,8 @@ import { addHat } from '../../../hats.js';
 import { CLOTH, R0, ss, tailor, turn } from '../../residents/tailor.js';
 import { BACK, WHITE, ball, belt, both, button, cap, folds, layer, legs, mir, pipe, shirt, strand, swatch } from '../../residents/fine/kit.js';
 import { collar } from '../../residents/fine/plaza.js';
-import { along, dome, oval, pivot, tilted, turned } from './parts.js';
+import { legendFx } from './legendFx.js';
+import { along, dome, once, oval, pivot, tilted, turned } from './parts.js';
 const { sin, cos, PI, max, min, abs } = Math, H = { to: 'head' };
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n), hat512 = (seed) => tailor({ size: 512, seed, dens: 420 });
 
@@ -34,7 +35,7 @@ function anglerBody() {
   // 가슴 고리에 달린 물고기 (흔들림)
   const a = 0.79, q = V.surf(a, 0.62) + 0.012, F = { to: 'fish' }; T.solid(new THREE.TorusGeometry(0.014, 0.0035, 5, 14), '#cfd6dc', { p: turn(a, q + 0.004, 0.643), r: [0, -a + 0.3, 0], gloss: 0.9 });
   for (const [geo, c, y, s, r] of [[ball(0.024, 12, 8), '#4f9ed8', 0.6, [0.55, 1.15, 0.36], 0], [new THREE.ConeGeometry(0.019, 0.026, 4), '#f4c33a', 0.566, [1, 1, 0.3], 0], [ball(0.0045, 6, 5), '#ffffff', 0.612, [1, 1, 1], 0]]) T.solid(geo, c, { ...F, p: turn(a, q + 0.014 + (c === '#ffffff' ? 0.008 : 0), y), r: [0, -a, r], s, gloss: c === '#ffffff' ? 0 : 0.8 });
-  return { B: T.done(), at: turn(a, q + 0.01, 0.635) };
+  return { ...T.done(), at: turn(a, q + 0.01, 0.635) };
 }
 function anglerHead() {
   const T = hat512(32), C = '#7f8b52', E = [[0.247, -0.06], [0.206, -0.02], [0.167, 0.012], [0.158, 0.036], [0.146, 0.088], [0.128, 0.13], [0.085, 0.15], [0.0001, 0.153]], bobs = [[-0.7, '#e4483f', '#fff3dc'], [0.5, '#f2b632', '#3b7fc4'], [1.5, '#49a86a', '#f7e08a']];
@@ -48,14 +49,16 @@ function anglerHead() {
   return T.done();
 }
 // 수염: 결이 흐르는 가닥 (얼굴의 일부 — 보상에는 안 들어감)
-export function fineBeard(body) {
+function beardPart() {
   const T = tailor({ size: 256, seed: 33 }), w = swatch(T, 'hair', '#f1efe8', { w: 120, h: 80 }), z = (x, y) => -Math.sqrt(max(0.002, 0.16 ** 2 - x * x - y * y)) + 0.004;
   for (const [x, y, len, q, b] of [[0, -0.095, 0.13, 0.05, 0], [-0.048, -0.088, 0.115, 0.043, -0.012], [0.048, -0.088, 0.115, 0.043, 0.012], [-0.088, -0.062, 0.09, 0.036, -0.012], [0.088, -0.062, 0.09, 0.036, 0.012], [-0.12, -0.03, 0.07, 0.027, -0.006], [0.12, -0.03, 0.07, 0.027, 0.006]]) w(strand([[x, y + 0.012, z(x, y) + 0.01], [x + b * 0.5, y - len * 0.33, z(x, y) - 0.02], [x * 0.92 + b, y - len * 0.7, z(x, y) - 0.022], [x * 0.7, y - len, z(x, y) - 0.002]], (u) => q * (u < 0.4 ? 0.74 + u * 0.7 : 1 - ((u - 0.4) / 0.6) ** 1.7) + 0.001, { flat: 0.7, n: 7 }));
   both((s) => { w(strand([[s * 0.002, -0.05, -0.166], [s * 0.035, -0.052, -0.172], [s * 0.072, -0.068, -0.158], [s * 0.1, -0.05, -0.144]], (u) => 0.022 * sin(min(1, u + 0.3) * PI * 0.85) + 0.002, { flat: 0.8, n: 8 })); w(strand([[s * 0.03, 0.04, -0.158], [s * 0.06, 0.05, -0.152], [s * 0.092, 0.03, -0.138]], (u) => 0.014 * sin(min(1, u + 0.25) * PI * 0.9) + 0.001, { flat: 0.7, n: 6, m: 6 })); });
-  const m = T.done().mesh.head; m.position.y = 1.17; body.add(m); return m;
+  return T.done();
 }
-addOutfit('npcf_angler', (root) => { const { B, at } = anglerBody(); root.add(B.mesh.body); const p = pivot(root, B.mesh.fish, at); return (t) => { p.rotation.z = sin(t * 2.1) * 0.18; }; });
-addHat('npcf_angler', (g) => { const M = anglerHead().mesh; g.add(M.head); const p = pivot(g, M.bob, [-0.105, 0.1, -0.13]); return (t) => { p.rotation.z = sin(t * 2.4) * 0.1; }; });
+export function fineBeard(body) { const m = once(beardPart).mesh.head; m.position.y = 1.17; body.add(m); return m; }
+export const PARTS = { angler: [anglerBody, anglerHead, beardPart], late: [lateBody, lateHead], butler: [butlerBody, butlerHead] };
+addOutfit('npcf_angler', (root) => { const B = once(anglerBody), { at } = B; root.add(B.mesh.body); const p = pivot(root, B.mesh.fish, at); return (t) => { p.rotation.z = sin(t * 2.1) * 0.18; }; });
+addHat('npcf_angler', (g) => { const M = once(anglerHead).mesh; g.add(M.head); const p = pivot(g, M.bob, [-0.105, 0.1, -0.13]); return (t) => { p.rotation.z = sin(t * 2.4) * 0.1; }; });
 
 /* ── 🚗 지각 대리 ── */
 function lateBody() {
@@ -99,8 +102,8 @@ function lateHead() {
   });
   return T.done();
 }
-addOutfit('npcf_late', (root) => { const M = lateBody().mesh; root.add(M.body); const p = pivot(root, M.tie, [0.01, 0.915, -0.16]); return (t) => { p.rotation.set(-0.03 - max(0, sin(t * 1.1)) * 0.05, 0, sin(t * 1.5) * 0.035); }; });
-addHat('npcf_late', (g) => { const M = lateHead().mesh; g.add(M.head); const p = pivot(g, M.tuft, [0, 0.13, 0.01]); return (t) => { p.rotation.set(sin(t * 1.9 + 1) * 0.04, 0, sin(t * 1.7) * 0.07); }; });
+addOutfit('npcf_late', (root) => { const M = once(lateBody).mesh; root.add(M.body); const p = pivot(root, M.tie, [0.01, 0.915, -0.16]); return (t) => { p.rotation.set(-0.03 - max(0, sin(t * 1.1)) * 0.05, 0, sin(t * 1.5) * 0.035); }; });
+addHat('npcf_late', (g) => { const M = once(lateHead).mesh; g.add(M.head); const p = pivot(g, M.tuft, [0, 0.13, 0.01]); return (t) => { p.rotation.set(sin(t * 1.9 + 1) * 0.04, 0, sin(t * 1.7) * 0.07); }; });
 
 /* ── 🐱 고양이 집사 ── */
 function butlerBody() {
@@ -136,5 +139,5 @@ function butlerHead() {
   tilted(T, [0, 0.158, 0.018], [0.14, 0, 0], () => { for (const s of [0, 1]) lite(ball(0.021, 10, 7), { p: [-0.02 + s * 0.045, 0.012, -0.095], s: [0.95, 0.75, 1.3] }); const tl = swatch(T, 'hair', F, { to: 'tail', w: 60, h: 90, draw(c, o) { c.fillStyle = M; for (let i = 0; i < 4; i++) c.fillRect(o.x, o.y + 22 + i * 17, o.w, 7); c.fillStyle = '#fff3dc'; c.fillRect(o.x, o.y, o.w, 16); } }); tl(strand([[0.118, 0.03, 0.012], [0.165, 0.032, 0.006], [0.192, -0.02, 0.004], [0.188, -0.09, 0.008], [0.207, -0.14, 0.012]], (u) => 0.0195 * (u > 0.92 ? 1 - ((u - 0.92) / 0.08) ** 2 * 0.85 : 1), { n: 16, m: 8 })); });
   return T.done();
 }
-addOutfit('npcf_butler', (root) => { const M = butlerBody().mesh; root.add(M.body); const p = pivot(root, M.tails, [0, 0.475, 0.19]); return (t) => { p.rotation.set(-0.06 + sin(t * 1.6) * 0.025, 0, sin(t * 0.8) * 0.012); }; });
-addHat('npcf_butler', (g) => { const M = butlerHead().mesh, c = pivot(g, M.cat, [0, 0.16, 0.02]), q = pivot(g, M.tail, [0.118, 0.185, 0.03]); return (t) => { c.scale.y = 1 + sin(t * 1.9) * 0.03; q.rotation.set(sin(t * 0.9) * 0.16, 0, max(0, sin(t * 0.9 + 1)) * 0.1); }; });
+addOutfit('npcf_butler', (root, char) => { const M = once(butlerBody).mesh; root.add(M.body); const p = pivot(root, M.tails, [0, 0.475, 0.19]); return legendFx(root, char, 'body', 'paw', (t) => { p.rotation.set(-0.06 + sin(t * 1.6) * 0.025, 0, sin(t * 0.8) * 0.012); }).update; });
+addHat('npcf_butler', (g, char) => { const M = once(butlerHead).mesh, c = pivot(g, M.cat, [0, 0.16, 0.02]), q = pivot(g, M.tail, [0.118, 0.185, 0.03]); return legendFx(g, char, 'head', 'heart', (t) => { c.scale.y = 1 + sin(t * 1.9) * 0.03; q.rotation.set(sin(t * 0.9) * 0.16, 0, max(0, sin(t * 0.9 + 1)) * 0.1); }); });

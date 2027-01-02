@@ -1,5 +1,6 @@
 // 👗 단골 새 옷이 같이 쓰는 부품 (docs/dev/npc-fine.md). 재단 도구 = residents/tailor.js·fine/kit.js
 import * as THREE from 'three';
+import { shared } from '../../../util.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const { sin, cos, PI } = Math;
 // 두 점 사이를 n칸으로 (긴 밑단이 각지지 않게)
@@ -22,3 +23,11 @@ export function weld(root, keep = null) {
 }
 // 스스로 빛나는 자리: 옷 그림과 같은 자리에 빛만 그린 반 크기 그림
 export function glow(T, mesh, k, paint) { const cv = document.createElement('canvas'); cv.width = cv.height = T.size / 2; const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.scale(0.5, 0.5); paint(g); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; Object.assign(mesh.material, { emissiveMap: x, emissiveIntensity: k }); mesh.material.emissive.set('#ffffff'); }
+// 한 벌만 만들어 같이 쓰기: 모양·그림은 처음 한 번만 만들고(한 벌 15~60ms), 입을 때마다 메시·재질만 새로(투명도·휘기가 사람마다 달라서)
+const kept = new Map();
+export function once(build) {
+  let B = kept.get(build); if (!B) { B = build(); for (const m of Object.values(B.mesh)) for (const x of [m.geometry, m.material, m.material.map, m.material.emissiveMap]) shared(x); kept.set(build, B); }
+  const mesh = {}; for (const k in B.mesh) { const o = B.mesh[k], m = mesh[k] = new THREE.Mesh(o.geometry, o.material.clone()); m.castShadow = true; } return { ...B, mesh };
+}
+// 로딩 창 뒤에서 한 벌씩 미리 만들기 (놀다가 만들면 툭 끊김)
+export function warmParts(list) { const q = list.filter((f) => !kept.has(f)); (function next() { const f = q.shift(); if (!f) return; once(f); setTimeout(next, 120); })(); }

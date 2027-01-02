@@ -2528,6 +2528,7 @@ async function sqlCheck() {
     must(+pull[1] === 0, '198: 뽑기에서 획득 전용이 나와요');
     must(/m\.pool not in \('fish', 'earn'\)/.test(psql(DB, `select pg_get_functiondef('public.pingpong_gacha(text,text,int)'::regprocedure);`)), '198: 획득 전용 신화를 뽑기 신화로 세요');
     must(psql(DB, `select count(*) from public.pingpong_items where pool = 'earn' and (on_sale or public.pingpong__item_lock(id) is null);`).trim() === '0', '198: 관리자가 획득 전용을 판매로 켤 수 있어요');
+    must(psql(DB, `select string_agg(id, ',' order by id) from public.pingpong_items where grade = 'legend' and id ~ '^(head|body)_npc_';`).trim() === ['body', 'head'].flatMap((c) => ['baker', 'butler', 'snowkid', 'star'].map((n) => `${c}_npc_${n}`)).join(), '199: 전설 단골 옷이 네 사람 것이 아니에요');
     psql(DB, `update public.pingpong_players set coins = ${c0} where id = '${id}'; delete from public.pingpong_kimch where player_id = '${id}';`);
     must(k('start', 2).status === 'locked' && k('win', 1).status === 'not_started' && k('start', 1).status === 'ok' && k('win', 1).status === 'fast' && k('win', 2).status === 'locked', '183: 순서·시간 확인이 이상해요');
     for (let n = 1; n <= 10; n++) { k('start', n); back(); const r = k('win', n); must(r.status === 'ok' && r.got.coins === want[n - 1] && r.stage === n && (n === 10) === (r.got.title === 'kim_door'), `183: ${n}단계 보상이 이상해요 ` + JSON.stringify(r.got)); }

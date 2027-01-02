@@ -22,7 +22,7 @@ export const PARTIES = { party: PARTY, master: MASTER };
 export const NPCS = [
   {
     id: 'baker', name: '김제빵', role: '빵집 주인', map: '광장', place: '김제빵 탁구대', hidden: false,
-    look: { hat: 'npc_baker', outfit: 'npc_baker', face: 'mustache' }, items: { head: '황금 조리모', body: '제빵 명장 조리복' }, title: '빵집 VIP',
+    grade: 'legend', look: { hat: 'npcf_baker', outfit: 'npcf_baker', face: 'mustache' }, items: { head: '황금 조리모', body: '제빵 명장 조리복' }, title: '빵집 VIP',
     idle: '반죽은 재워 뒀고… 한 판 칠 사람?',
     hello: ['어서 와요! 마침 잘 왔어요.', '겨울 잔치를 열려는데 단골들이 통 안 보여요.', '이 수첩 받아요. 찾으면 안부 좀 전해 주고요.'],
     quests: [
@@ -35,7 +35,7 @@ export const NPCS = [
   },
   {
     id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: ISLE ? '섬 북서쪽 끝 절벽 아래 갯바위' : '서쪽 섬 북쪽 끝 절벽 아래 갯바위', hidden: true,
-    look: { hat: 'npc_angler', outfit: 'npc_angler', face: 'happy', beard: true }, items: { head: '미끼 벙거지', body: '낚시 조끼와 가슴 장화' }, title: '물때를 아는 사람',
+    grade: 'rare', look: { hat: 'npcf_angler', outfit: 'npcf_angler', face: 'happy', beard: true }, items: { head: '미끼 벙거지', body: '낚시 조끼와 가슴 장화' }, title: '물때를 아는 사람',
     idle: '쉿. 물고기가 듣고 있어.',
     hello: ['허, 여길 다 찾아오고. 발소리가 작은 걸 보니 낚시할 줄 아는구먼.', '잔치? 빈손으론 못 가지. 자네가 좀 거들어.'],
     quests: [
@@ -48,7 +48,7 @@ export const NPCS = [
   },
   {
     id: 'late', name: '지각 대리', role: '오늘도 늦은 회사원', map: '광장', place: '주차 빌딩 경사로 옆 덤불 뒤', hidden: true,
-    look: { hat: 'npc_late', outfit: 'npc_late', face: 'sleepy' }, items: { head: '까치집과 안대', body: '위는 출근 아래는 잠옷' }, title: '5분만 더 대리',
+    grade: 'rare', look: { hat: 'npcf_late', outfit: 'npcf_late', face: 'sleepy' }, items: { head: '까치집과 안대', body: '위는 출근 아래는 잠옷' }, title: '5분만 더 대리',
     idle: '드르렁… 네, 부장님… 거의 다 왔습니다…',
     hello: ['헉! 지금 몇 시예요?', '…아, 부장님인 줄 알았잖아요. 저 여기 있는 거 비밀이에요.', '대신 출근 좀 해 주시면 안 돼요?'],
     quests: [
@@ -61,7 +61,7 @@ export const NPCS = [
   },
   {
     id: 'butler', name: '고양이 집사', role: '여섯 분을 모시는 몸', map: '광장', place: '남동쪽 절벽 끝 큰 나무 위', hidden: true,
-    look: { hat: 'npc_butler', outfit: 'npc_butler', face: 'sparkle' }, items: { head: '머리 위 낮잠 고양이', body: '집사 연미복' }, title: '고양이님의 집사',
+    grade: 'legend', look: { hat: 'npcf_butler', outfit: 'npcf_butler', face: 'sparkle' }, items: { head: '머리 위 낮잠 고양이', body: '집사 연미복' }, title: '고양이님의 집사',
     idle: '목소리를 낮춰 주십시오. 위에서 주무십니다.',
     hello: ['쉿. 머리 위 이분이 방금 잠드셨습니다.', '잔치에 가고 싶지만, 여섯 분의 식사가 먼저입니다.', '손이 모자라니 도와주시겠습니까?'],
     quests: [
@@ -74,7 +74,7 @@ export const NPCS = [
   },
   {
     id: 'penguin', name: '가짜 펭귄', role: '얼음 클럽의 열한 번째 펭귄', map: '마을', place: '얼음 클럽 펭귄들 사이', hidden: true,
-    look: { hat: 'npc_penguin', outfit: 'npc_penguin', face: 'sweat' }, items: { head: '펭귄 두건', body: '지퍼 펭귄 잠옷' }, title: '진짜 펭귄 아님',
+    grade: 'rare', look: { hat: 'npcf_penguin', outfit: 'npcf_penguin', face: 'sweat' }, items: { head: '펭귄 두건', body: '지퍼 펭귄 잠옷' }, title: '진짜 펭귄 아님',
     idle: '꽥? …아니, 펭귄은 뭐라고 울더라.',
     hello: ['꽥꽥. 저는 평범한 펭귄입니다.', '…지퍼 봤어요? 제발 조용히 해 주세요. 여기 노래가 너무 좋단 말이에요.', '의심 안 받게 옆에서 같이 좀 놀아 줘요.'],
     quests: [
@@ -87,7 +87,7 @@ export const NPCS = [
   },
   {
     id: 'snowkid', name: '눈사람 아이', role: '숨바꼭질 사흘째', map: '마을', place: '동쪽 바닷가 숲 나무 사이', hidden: true, size: 0.76,
-    look: { hat: 'npc_snowkid', outfit: 'npc_snowkid', face: 'blush' }, items: { head: '빨간 양동이', body: '퐁신 눈사람 옷' }, title: '숨바꼭질 챔피언',
+    grade: 'legend', look: { hat: 'npcf_snowkid', outfit: 'npcf_snowkid', face: 'blush' }, items: { head: '빨간 양동이', body: '퐁신 눈사람 옷' }, title: '숨바꼭질 챔피언',
     idle: '…….', idle2: '에취!',
     hello: ['…….', '……에취!', '아 들켰다! 사흘이나 버텼는데! 술래가 너예요?', '들켰으니까 이제 나랑 놀아야 돼요. 규칙이에요.'],
     quests: [
@@ -100,7 +100,7 @@ export const NPCS = [
   },
   {
     id: 'star', name: '별 보는 사람', role: '전망대의 밤 손님', map: '마을', place: '꼭대기 전망대 바람막이 뒤', hidden: true,
-    look: { hat: 'npc_star', outfit: 'npc_star', face: 'dots' }, items: { head: '작은 천문대', body: '별자리 망토' }, title: '별을 세는 사람',
+    grade: 'legend', look: { hat: 'npcf_star', outfit: 'npcf_star', face: 'dots' }, items: { head: '작은 천문대', body: '별자리 망토' }, title: '별을 세는 사람',
     idle: '만 삼백이십… 아, 어디까지 셌더라.',
     hello: ['여기까지 올라온 사람은 오랜만이에요.', '별을 세다 몇 조각 떨어뜨렸어요. 광장까지 굴러간 것 같은데.', '잔치에는 별을 가져가고 싶어요. 도와줄래요?'],
     quests: [

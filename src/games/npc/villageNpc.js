@@ -9,6 +9,7 @@ import { SHOPS, walkY } from '../village/map.js';
 import { slopeAt } from '../village/sledRide.js';
 import { npcDid, waiting, wants } from './did.js';
 import { npcDoneToast } from './done.js';
+import { warmFine } from './fine/index.js';
 import { createNpc } from './people.js';
 import { isNeighbor, nextSay } from './neighbor.js';
 import { createStars } from './stars.js';
@@ -68,7 +69,7 @@ export function createVillageNpc(o) {
   }
   // 🚂 기차 부탁: 내가 낀 기차가 지금까지보다 길어지면 알림 (나까지 셈, 맨 앞이든 뒤든)
   function crew() { const M = wants('train'); if (!M) return; const v = min(M.goal, o.crew?.() || 1); if (v > 1 && v > M.n && !waiting('train', v)) npcDid('train', v); }
-  let goals = []; // 🏒 최근 1분 안에 내가 넣은 때
+  let warmed = false, goals = []; // 🏒 최근 1분 안에 내가 넣은 때
 
   return {
     get talking() { return !!here(); }, get noWalk() { return !!here() || !!T.bookNow(); }, people, stars, get bird() { return bird; }, walk, walkers: () => walk.walkers(), get near() { return near; },
@@ -80,6 +81,7 @@ export function createVillageNpc(o) {
     dodge() { if (!bird || !people.penguin?.n.root.visible) return []; const L = [{ x: bird.x, z: bird.z, r: 0.42 }]; if (here()?.id === 'penguin' && shot) for (const q of [0.35, 0.65, 0.95]) L.push({ x: bird.x + (shot.pos.x - bird.x) * q, z: bird.z + (shot.pos.z - bird.z) * q, r: 0.65 }); return L; },
     tick(t, dt) {
       T.ask(); const off = T.off(), ids = T.opened(), now = here(); near = '';
+      if (!warmed && !off && ids.length) { warmed = true; warmFine(ids.filter((id) => P[id])); } // 👗 들어오는 로딩 창 뒤에서 옷을 한 벌씩 미리 만듦
       for (const id of Object.keys(P)) {
         if (off || !ids.includes(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; }
         if (walk.on(id)) { if (people[id]) people[id].n.root.visible = people[id].shade.visible = false; continue; } // 🚶 산책 중이면 stroll.js가 그림

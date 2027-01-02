@@ -3,15 +3,15 @@
 import { makeOutfit } from '../../outfits.js';
 import { makeHat } from '../../hats.js';
 import { makeFace } from '../../faces.js';
-import { beard } from '../npc/looks.js';
+import { fineBeard } from '../npc/fine/index.js';
 
 export const BOSSES = [
   { id: 'a', name: '🍣 스시 장인', desc: '흰 조리복 · 꽈배기 머리띠', outfit: 'boss_sushi', hat: 'boss_hachi', hand: '#f6f5f1' },
   { id: 'b', name: '🐟 수산시장 사장님', desc: '주황 고무 앞치마 · 노란 장화 · 파란 고무장갑 · 수건 머리띠', outfit: 'boss_market', hat: 'boss_towel', hand: '#3d7fd6' },
   { id: 'c', name: '🍶 동네 횟집 아저씨', desc: '런닝 + 남색 앞치마 · 검정 장화 · 물결 두건', outfit: 'boss_uncle', hat: 'boss_bandana', hand: '#f6f5f1' },
 ];
-// 🎣 낚시 영감 (혼자 출항하기 배의 왼쪽 칸 — 🧭 숨은 단골과 같은 모습 npc/looks.js, bigfish.md 9장)
-export const ANGLER = { id: 'angler', name: '낚시 영감', title: '물때를 아는 사람', outfit: 'npc_angler', hat: 'npc_angler', face: 'happy', hand: '#f6f5f1' };
+// 🎣 낚시 영감 (혼자 출항하기 배의 왼쪽 칸 — 🧭 숨은 단골과 같은 모습 npc/fine, bigfish.md 9장)
+export const ANGLER = { id: 'angler', name: '낚시 영감', title: '물때를 아는 사람', outfit: 'npcf_angler', hat: 'npcf_angler', face: 'happy', hand: '#f6f5f1' };
 export const bossOf = (id) => (id === 'angler' ? ANGLER : BOSSES.find((b) => b.id === id) || BOSSES[0]);
 // 영감 한마디 (자리·부탁 이야기는 안 함). 판정과 상관없는 말풍선이라 아무거나
 export const ANGLER_SAY = {
@@ -30,7 +30,7 @@ export function dressBoss(ch, id) {
   ch.setHat(makeHat(b.hat, ch));
   ch.setFace(makeFace(b.face || 'mustache'));
   undressBeard(ch);
-  if (id === 'angler') ch.beard = beard(ch.body);
+  if (id === 'angler') ch.beard = fineBeard(ch.body);
   for (const h of [ch.hands.paddle, ch.hands.off]) h.material.color.set(b.hand);
   return b;
 }
