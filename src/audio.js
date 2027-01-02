@@ -9,8 +9,9 @@ import hornUrl from './sounds/ship-horn.mp3?url';
 import boHitUrl from './sounds/blackout-hit.mp3?url';
 import boCutUrl from './sounds/blackout-cut.mp3?url';
 import gunUrl from './sounds/gun.mp3?url';
-import gloveUrl from './sounds/glove.mp3?url';
-import gripUrl from './sounds/glove-grip.mp3?url';
+import rockUrl from './sounds/glove-rock.mp3?url';
+import crackUrl from './sounds/glove-crack.mp3?url';
+import beamUrl from './sounds/glove-beam.mp3?url';
 import keytarUrl from './sounds/keytar-song.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
@@ -211,9 +212,10 @@ function at(when) {
   return when == null ? ctx.currentTime : Math.max(ctx.currentTime, when);
 }
 
-// 라켓 타구음. grade: perfect | hard(팡!) | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 스핀 세기 (0~1)
+// 라켓 타구음. grade: perfect | smash(스매시, 건틀렛만 따로 · 나머지는 perfect와 같음) | hard(팡!) | good | bad | block. skin: 탁구채마다 다른 소리 (items.js의 sound, 없으면 기본). curve: 스핀 세기 (0~1)
 export function playHit(grade, pos, when, skin = null, curve = 0) {
   if (!ctx) return;
+  const smash = grade === 'smash'; if (smash) grade = 'perfect';
   const t = at(when);
   const p = jitter(0.04);
   const v = jitter(0.04);
@@ -223,9 +225,9 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
     const low = skin === 'gauntlet' ? 0.22 : 1; // 건틀렛은 바람 소리도 낮게 '붕'
     burst(out, t, { type: 'bandpass', f: 1500 * p * low, f2: 3600 * p * low, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }
-  const file = { revolver: 'gun', gauntlet: 'glove' }[skin]; // 소리 파일이 있는 신화 탁구채
-  if (file && playShot(file, out, t, { perfect: 'big', hard: 'big', block: 'block', bad: 'block' }[grade] || 'small')) return;
-  const thud = { gauntlet_click: 'big', gauntlet_wake: 'wake' }[skin]; if (thud && playShot('grip', out, t, thud)) return;
+  if (skin === 'revolver' && playShot('gun', out, t, { perfect: 'big', hard: 'big', block: 'block', bad: 'block' }[grade] || 'small')) return;
+  const glove = skin === 'gauntlet' ? (smash ? 'smash' : { hard: 'pang', block: 'block', bad: 'bad' }[grade] || (curve >= 0.3 ? 'spin' : grade === 'perfect' ? 'perfect' : 'tok')) : { gauntlet_click: 'point', gauntlet_wake: gloveLevel > 1 ? 'wake2' : 'wake1' }[skin];
+  if (glove && gloveSet(glove, out, t)) return;
   if (skin && HIT_SKINS[skin]) {
     // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
     const isHard = grade === 'hard';
@@ -572,7 +574,7 @@ const HIT_SKINS = {
   revolver_click(o, t, { k }) { // 후~
     burst(o, t, { f: 900, f2: 1700, q: 0.9, amp: 0.3 * k, a: 0.07, d: 0.16, sweep: 0.2 });
   },
-  // 신화 황금 건틀렛(paddle-myth.md): 소리 파일(GLOVE_MODE)을 아직 못 받았을 때만 쓰는 합성음. 모두 둔탁한 '쿵'
+  // 신화 황금 건틀렛(paddle-myth.md): 소리 파일(GLOVE)을 아직 못 받았을 때만 쓰는 합성음. 모두 둔탁한 '쿵'
   gauntlet(o, t, { k, p }) {
     burst(o, t, { type: 'lowpass', f: 700, f2: 180, q: 0.7, amp: 0.6 * k, a: 0.002, d: 0.05, sweep: 0.08 });
     mode(o, t, 72 * p, 0.6 * k, 0.11, 0.8); mode(o, t, 148 * p, 0.35 * k, 0.05, 0.6);
@@ -846,12 +848,38 @@ const GUN_MODE = { // 길이 · 크기 · 빠르기(낮을수록 낮은 소리) 
   small: { len: 0.34, gain: 0.4, rate: 1.12, cut: 7000, hold: 0.05, fade: 0.075 },
   block: { len: 0.3, gain: 0.46, rate: 0.92, cut: 1900, hold: 0.035, fade: 0.05 },
 };
-const GLOVE_MODE = {
-  big: { gain: 0.95, rate: 0.94, cut: 2600 },
-  small: { len: 0.45, gain: 0.66, rate: 1.16, cut: 1500, hold: 0.07, fade: 0.09 },
-  block: { len: 0.45, gain: 0.66, rate: 0.98, cut: 950, hold: 0.07, fade: 0.09 },
+// ☄️ 건틀렛: 바위 = 주먹의 무게, 레이저 = 보석의 힘. 평소엔 하나만 짧게, 스매시·컷신·승리 포즈에서만 둘을 겹침 (1/2 사용자 확정). at = 파일의 몇 초부터, wob = 칠 때마다 달라지는 높이
+const ROCK_MODE = { // 바위 '쿵' + 데구루루
+  tok: { len: 0.45, gain: 0.42, rate: 1.1, cut: 2600, hold: 0.06, fade: 0.06, wob: 0.07 },
+  spin: { len: 0.4, gain: 0.4, rate: 1.28, cut: 3000, hold: 0.05, fade: 0.05, wob: 0.07 },
+  perfect: { len: 0.6, gain: 0.52, rate: 1, cut: 5000, hold: 0.1, fade: 0.09, wob: 0.06 },
+  bad: { len: 0.4, gain: 0.42, rate: 0.95, cut: 800, hold: 0.05, fade: 0.05 },
+  big: { gain: 0.85, rate: 0.92, cut: 8000, hold: 0.4, fade: 0.2 },
+  roll: { at: 0.3, gain: 0.95, rate: 0.95, cut: 9000, hold: 0.5, fade: 0.15 },
 };
-const shots = { gun: { url: gunUrl, modes: GUN_MODE }, glove: { url: gloveUrl, modes: GLOVE_MODE }, grip: { url: gripUrl, modes: { big: { gain: 0.95, rate: 1, cut: 2600 }, wake: { gain: 0.8, rate: 0.72, cut: 1200 } } } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
+const CRACK_MODE = { // 바위 깨짐 '콰지직'
+  pang: { len: 0.7, gain: 0.5, rate: 1.08, cut: 8000, hold: 0.2, fade: 0.07, wob: 0.07 },
+  smash: { gain: 0.62, rate: 1, cut: 12000, hold: 0.5, fade: 0.2 },
+  big: { gain: 0.66, rate: 0.92, cut: 14000, hold: 0.7, fade: 0.25 },
+};
+const BEAM_MODE = { // 레이저
+  block: { len: 0.6, gain: 0.62, rate: 0.85, cut: 800, hold: 0.14, fade: 0.07, wob: 0.05 },
+  smash: { gain: 0.5, rate: 1, cut: 9000, hold: 0.3, fade: 0.14 },
+  hold: { gain: 0.5, rate: 0.68, cut: 7000, hold: 0.7, fade: 0.04 },
+  wake1: { gain: 0.5, rate: 0.62, cut: 700, hold: 0.35, fade: 0.16 },
+  wake2: { gain: 0.6, rate: 0.8, cut: 4000, hold: 0.45, fade: 0.2 },
+  show: { gain: 0.26, rate: 1.15, cut: 4000, hold: 0.22, fade: 0.12 },
+};
+// 장면마다 [파일, 세기, 몇 초 뒤]
+const GLOVE = {
+  tok: [['rock', 'tok']], spin: [['rock', 'spin']], perfect: [['rock', 'perfect']], bad: [['rock', 'bad']], pang: [['crack', 'pang']], block: [['beam', 'block']],
+  smash: [['crack', 'smash'], ['beam', 'smash']], wake1: [['beam', 'wake1']], wake2: [['beam', 'wake2'], ['rock', 'roll', 0.1]], point: [['rock', 'big'], ['beam', 'show', 0.5]],
+  beam: [['beam', 'hold']], shatter: [['crack', 'big']], debris: [['rock', 'roll']], judge: [['crack', 'big'], ['beam', 'smash'], ['rock', 'perfect']], land: [['rock', 'big']], crush: [['crack', 'big'], ['beam', 'smash']],
+};
+let gloveLevel = 1;
+export const gloveRally = (level) => { gloveLevel = level; };
+const gloveSet = (kind, out, t, gain = 1) => GLOVE[kind].map(([k, m, d = 0]) => playShot(k, out, t + d, m, gain)).every(Boolean);
+const shots = { gun: { url: gunUrl, modes: GUN_MODE }, rock: { url: rockUrl, modes: ROCK_MODE }, crack: { url: crackUrl, modes: CRACK_MODE }, beam: { url: beamUrl, modes: BEAM_MODE } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
 function loadShot(k) {
   const S = shots[k]; S.want = true; if (!ctx || S.got) return;
   S.got = fetch(S.url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {
@@ -863,16 +891,16 @@ function playShot(k, out, t, mode, gain = 1) { // 파일이 아직 없으면 fal
   const S = shots[k], got = S.got;
   if (!got?.buf) { if (S.want) loadShot(k); return false; }
   const m = S.modes[mode], s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
-  s.buffer = got.buf; s.playbackRate.value = jitter(0.035) * m.rate;
+  s.buffer = got.buf; s.playbackRate.value = jitter(m.wob || 0.035) * m.rate;
   lp.type = 'lowpass'; lp.frequency.value = m.cut;
   g.gain.setValueAtTime(gain * m.gain, t); if (m.fade) g.gain.setTargetAtTime(0, t + m.hold, m.fade);
-  s.connect(lp).connect(g).connect(out); s.start(t, got.from, m.len || got.buf.duration);
+  s.connect(lp).connect(g).connect(out); s.start(t, got.from + (m.at || 0), m.len || got.buf.duration);
   return true;
 }
 const gunshot = (out, t, mode, gain) => playShot('gun', out, t, mode, gain);
 export const loadGunshots = () => loadShot('gun');
-export const loadGlove = () => { loadShot('glove'); loadShot('grip'); };
-export function playGlove(kind = 'big', pos = null, gain = 1) { if (!ctx) return; const t = ctx.currentTime, out = chain(t, pos, 0.9, true); kind === 'grip' ? playShot('grip', out, t, 'big', gain) : playShot('glove', out, t, kind, gain); } // 컷신·승리 포즈
+export const loadGlove = () => { loadShot('rock'); loadShot('crack'); loadShot('beam'); };
+export function playGlove(kind, pos = null, gain = 1) { if (!ctx) return; const t = ctx.currentTime; gloveSet(kind, chain(t, pos, 0.9, true), t, gain); } // 컷신·승리 포즈 (kind = GLOVE의 이름)
 export function playGunshot(pos = null) { if (!ctx) return false; const t = ctx.currentTime; return gunshot(chain(t, pos, 0.9, true), t, 'big'); }
 function playSample(key, out, when, gain = 1, offset = 0) {
   const buf = meowBuf[key];
@@ -1200,33 +1228,37 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3, paired = false) { // pair
     sweep(0.15, 180, 720, 0.24, 0.13, 'triangle');
     { const t = at2(0.24); if (t != null) { mode(out, t, 1480, 0.14, 0.35); mode(out, t + 0.03, 2217, 0.09, 0.32); } }
     // 0.48~1.38 압도적 초저음 우주 드론(34Hz+52Hz) + 보라 광선 조사 + 행성 균열 지진
-    { const t = at2(0.48); if (t != null) { mode(out, t, 34, 0.92, 0.95, 0.25); mode(out, t + 0.14, 52, 0.72, 0.8, 0.3); } }
-    sweep(0.62, 82, 320, 0.74, 0.18, 'sawtooth');
+    { const t = at2(0.48); if (t != null) { const q = paired ? 0.4 : 1; mode(out, t, 34, 0.92 * q, 0.95, 0.25); mode(out, t + 0.14, 52, 0.72 * q, 0.8, 0.3); } }
+    if (!paired) sweep(0.62, 82, 320, 0.74, 0.18, 'sawtooth'); // paired = 황금 건틀렛: 진짜 레이저·바위 소리가 나옴(mythGlove.js gloveCut)
     [0.86, 1.04, 1.22].forEach((e, i) => {
       const t = at2(e);
-      if (t != null) { tick(out, t, 1600 + i * 450, 3, 0.46, 0.014); crackle(out, t, 16, 0.18, 1200, 4800, 0.28, 'bandpass'); }
+      if (t != null && !paired) { tick(out, t, 1600 + i * 450, 3, 0.46, 0.014); crackle(out, t, 16, 0.18, 1200, 4800, 0.28, 'bandpass'); }
     });
     // 1.38 💥 행성 겉면 산산조각 '콰과과광!!' (이중 초저음 + 거대 암석 파쇄)
     {
       const t = at2(1.38);
       if (t != null) {
-        mode(out, t, 30, 1.05, 0.55, 0.35);
+        mode(out, t, 30, paired ? 0.6 : 1.05, 0.55, 0.35);
+        if (!paired) {
         mode(out, t + 0.02, 46, 0.85, 0.42, 0.4);
         burst(out, t, { type: 'lowpass', f: 950, q: 0.5, amp: 0.86, a: 0.002, d: 0.38 });
         crackle(out, t + 0.03, 42, 0.52, 1000, 6200, 0.38, 'bandpass');
+        }
       }
     }
     // 1.88 ☄️ 끌어내려 투척 — 대기권 화염 돌입 '화아아악—!'
-    sweep(1.88, 780, 130, 0.36, 0.17, 'sawtooth');
-    noise(1.88, 1800, 320, 0.4, 0.28);
+    if (!paired) sweep(1.88, 780, 130, 0.36, 0.17, 'sawtooth');
+    noise(1.88, 1800, 320, paired ? 0.3 : 0.4, paired ? 0.14 : 0.28);
     // 2.18 '☄️ 심판!!' 핵심 운석 폭발 점화
     {
       const t = at2(2.18);
       if (t != null) {
-        mode(out, t, 32, 1.02, 0.45, 0.4);
+        mode(out, t, 32, paired ? 0.55 : 1.02, 0.45, 0.4);
+        if (!paired) {
         mode(out, t + 0.01, 52, 0.78, 0.36, 0.45);
         burst(out, t, { type: 'lowpass', f: 1200, q: 0.55, amp: 0.82, a: 0.002, d: 0.28 });
         mode(out, t + 0.01, 440, 0.16, 0.48); mode(out, t + 0.01, 659.3, 0.12, 0.44);
+        }
       }
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴

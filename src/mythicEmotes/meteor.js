@@ -744,7 +744,7 @@ export const meteor = {
               filterFreq: 1450,
               wet: 0.55,
             });
-            ctx.audio.crackle({
+            if (ctx.winner.paddleModel?.userData.pair !== 'meteor') ctx.audio.crackle({ // 건틀렛이면 진짜 바위 소리가 나옴
               count: 22,
               span: 0.58,
               fMin: 900,

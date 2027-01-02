@@ -572,7 +572,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (kind === 'bakery') { bak.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'fishing') { fish.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'neon') { neon.start(cur, label); sfx?.(kind, from, now - t, t0 - t, char?.paddleModel?.userData.pair === kind); return; }
-      if (kind === 'meteor') { meteor.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      if (kind === 'meteor') { meteor.start(cur, label); sfx?.(kind, from, now - t, t0 - t, char?.paddleModel?.userData.pair === kind); return; }
       if (kind === 'triangle') { tri.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'blackout') { bo.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'incursion') { inc.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
