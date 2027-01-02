@@ -304,7 +304,8 @@ function mesh(geo, m, x = 0, y = 0, z = 0, parent) {
 let thumbR = null;
 const thumbs = {};
 // 3D 물체 하나를 투명 배경 그림(data URL)으로. lookY/dist: 몸처럼 세로로 긴 것은 가운데·거리를 정해 준다
-export function snap(obj, px, lookY, dist, near = 1) { // 감정표현 그림(src/emoteThumb.js)도 씀
+//   view { y 볼 높이, h 보이는 높이(m), x 옆, up 내려다보기(도), lit 뒤·옆 빛 } = 아이템마다 맞춘 자리 (SERIES_VIEW)
+export function snap(obj, px, lookY, dist, near = 1, view = null) { // 감정표현 그림(src/emoteThumb.js)도 씀
   if (!thumbR) {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -314,13 +315,19 @@ export function snap(obj, px, lookY, dist, near = 1) { // 감정표현 그림(sr
     const sun = new THREE.DirectionalLight('#ffffff', 1.4);
     sun.position.set(1, 2, 3);
     scene.add(sun);
-    thumbR = { renderer, scene, camera: new THREE.PerspectiveCamera(30, 1, 0.01, 10) };
+    const rims = [-1, 1].map((sx) => { const l = new THREE.DirectionalLight(sx < 0 ? '#dfe6ff' : '#ffe9d2', 0); l.position.set(sx * 3, 1.2, -1); scene.add(l); return l; }); // 어두운 옷의 가장자리 (view.lit일 때만)
+    thumbR = { renderer, scene, rims, camera: new THREE.PerspectiveCamera(30, 1, 0.01, 10) };
   }
-  const { renderer, scene, camera } = thumbR;
+  const { renderer, scene, camera, rims } = thumbR;
+  for (const l of rims) l.intensity = view?.lit || 0;
   renderer.setSize(px, px, false);
   scene.add(obj);
   obj.updateMatrixWorld(true);
-  if (lookY != null) {
+  if (view) {
+    const d = view.h / 2 / Math.tan(Math.PI / 12), a = (view.up || 0) * Math.PI / 180, x = view.x || 0;
+    camera.position.set(x, view.y + Math.sin(a) * d, Math.cos(a) * d);
+    camera.lookAt(x, view.y, 0);
+  } else if (lookY != null) {
     camera.position.set(0, lookY + 0.2, dist * 1.9);
     camera.lookAt(0, lookY, 0);
   } else {
@@ -361,6 +368,30 @@ export function paddleImage(it, px = 128) {
   return thumbs[key];
 }
 
+// ❄️△⚔️🤠🎣🌃☄️ 시리즈 꾸미기의 목록 그림 자리 (cosmetics-series.md 7장 ①): turn = 정면에서 돌린 정도, 나머지는 snap의 view
+const SERIES_VIEW = {
+  body_myth_winter: { turn: 0.4, y: 0.62, h: 1.34, up: 6, lit: 1 },
+  body_myth_triangle: { turn: 0.3, y: 0.62, h: 1.34, up: 6, lit: 3 },
+  body_series_samurai: { turn: 0.4, y: 0.62, h: 1.34, up: 6, lit: 4 },
+  body_series_western: { turn: 0.35, y: 0.62, h: 1.34, up: 6, lit: 1.5 },
+  body_series_fishing: { turn: 0.35, y: 0.62, h: 1.34, up: 6, lit: 0.6 },
+  body_series_neon: { turn: 0.35, y: 0.62, h: 1.34, up: 6, lit: 3.5 },
+  body_series_meteor: { turn: 0.35, y: 0.62, h: 1.34, up: 6, lit: 2.5 },
+  head_series_winter: { turn: 0.35, y: 0.09, h: 0.56, up: 8, lit: 0.8 },
+  head_series_triangle: { turn: 0.35, y: 0.09, h: 0.56, up: 8, lit: 2 },
+  head_series_samurai: { turn: 0.4, y: 0.03, h: 0.72, up: 16, lit: 3 },
+  head_series_western: { turn: 0.5, y: 0.03, h: 0.68, up: 14, lit: 1.5 },
+  head_series_fishing: { turn: 0.4, y: 0.05, h: 0.56, up: 8, lit: 0.6 },
+  head_series_neon: { turn: 0.5, y: 0.03, h: 0.52, up: 8, lit: 2.5 },
+  head_series_meteor: { turn: 0.35, y: 0.1, h: 0.6, up: 8, lit: 2 },
+  acc_series_winter: { turn: 0.45, y: 0, h: 0.36, up: 4, lit: 0.5 },
+  acc_series_triangle: { turn: 0.3, y: 0, h: 0.36, up: 4, lit: 1 },
+  acc_series_samurai: { turn: 2.5, y: 0.82, h: 1, up: 8, lit: 1 },
+  acc_series_western: { turn: 0.35, y: -0.03, h: 0.4, up: 4, lit: 0.6 },
+  acc_series_fishing: { turn: 0.25, y: 1.1, h: 0.56, x: 0.13, up: 6, lit: 0.6 },
+  acc_series_neon: { turn: 0.35, y: 0, h: 0.4, up: 4, lit: 1 },
+  acc_series_meteor: { turn: 2.7, y: 0.8, h: 1.05, x: -0.07, up: 8, lit: 1.5, fx: true },
+};
 // 몸은 옷 입은 몸통 + 흰 머리를 비스듬히 찍는다
 export function outfitImage(it, px = 128) {
   const key = it.id + '/' + px;
@@ -372,8 +403,9 @@ export function outfitImage(it, px = 128) {
     else mesh(new THREE.CapsuleGeometry(0.18, 0.62, 6, 16), lam('#f6f5f1'), 0, 0.5, 0, g);
     if (!o?.hideHead) mesh(new THREE.SphereGeometry(0.16, 20, 14), lam('#f6f5f1'), 0, 1.17, 0, g);
     if (!o?.ownArms) for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(HAND_R, 16, 12), lam('#f6f5f1'), sx * 0.27, 0.8, -0.1, g); // 떠 있는 손 (hands.md, 팔 있는 옷은 없음)
-    g.rotation.y = Math.PI + 0.45; // 앞(-z)이 카메라 쪽으로, 살짝 비스듬히
-    thumbs[key] = snap(g, px, 0.66, 1.2);
+    const v = SERIES_VIEW[it.id];
+    g.rotation.y = Math.PI + (v ? v.turn : 0.45); // 앞(-z)이 카메라 쪽으로, 살짝 비스듬히
+    thumbs[key] = snap(g, px, 0.66, 1.2, 1, v);
   } catch {
     thumbs[key] = '';
   }
@@ -393,8 +425,9 @@ export function headImage(it, px = 128) {
     g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
     // 불꽃 머리는 불꽃이 곧 모양이라 보이게 둔다
     if (it.hat === 'flame') g.traverse((o) => { if (o.isMesh && o.userData.fx) o.visible = true; });
-    g.rotation.set(0.18, Math.PI + 0.45, 0);
-    thumbs[key] = snap(g, px);
+    const v = SERIES_VIEW[it.id];
+    g.rotation.set(v ? 0 : 0.18, Math.PI + (v ? v.turn : 0.45), 0);
+    thumbs[key] = snap(g, px, null, 0, 1, v);
   } catch {
     thumbs[key] = '';
   }
@@ -422,22 +455,22 @@ export function accImage(it, px = 128) {
   if (thumbs[key] != null) return thumbs[key];
   try {
     const g = new THREE.Group();
-    const a = it.acc ? makeAcc(it.acc, { swingT: -1 }) : null;
+    const a = it.acc ? makeAcc(it.acc, { swingT: -1 }) : null, v = SERIES_VIEW[it.id];
     if (a?.attach === 'body') {
       mesh(new THREE.CapsuleGeometry(0.18, 0.62, 6, 16), lam('#f6f5f1'), 0, 0.5, 0, g);
       if (!a.hideHead) mesh(new THREE.SphereGeometry(0.16, 20, 14), lam('#f6f5f1'), 0, 1.17, 0, g);
       g.add(a.group);
       if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30);
-      g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
-      g.rotation.y = Math.PI + 0.45;
-      thumbs[key] = snap(g, px, 0.66, 1.2);
+      if (!v?.fx) g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; }); // 운석 궤도는 효과가 곧 모양
+      g.rotation.y = Math.PI + (v ? v.turn : 0.45);
+      thumbs[key] = snap(g, px, 0.66, 1.2, 1, v);
       return thumbs[key];
     }
     if (!a?.hideHead) headBall(g);
     if (a) { g.add(a.group); if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30); }
     g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
-    g.rotation.set(0.1, Math.PI + 0.32, 0);
-    thumbs[key] = snap(g, px);
+    g.rotation.set(v ? 0 : 0.1, Math.PI + (v ? v.turn : 0.32), 0);
+    thumbs[key] = snap(g, px, null, 0, 1, v);
   } catch {
     thumbs[key] = '';
   }
