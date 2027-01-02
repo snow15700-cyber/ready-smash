@@ -2663,15 +2663,26 @@ export const OUTFITS = [
   ['xmas_tree', '인간 트리', 'legend', 'xmas'],
 ].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
-// 옷 만들기: { group, update(t, dt) | null }
+// 옷 만들기: { group, update(t, dt) | null, react | null, setRally | null, setFirstPerson | null }
 export function makeOutfit(id, char) {
   const group = new THREE.Group();
-  let update = null;
-  if (BUILD[id]) update = BUILD[id](group, char) || null;
+  let r = null;
+  if (BUILD[id]) r = BUILD[id](group, char) || null;
   else if (PAINT[id]) skin(group, PAINT[id]);
   else return null;
+  const update = typeof r === 'function' ? r : r?.update || null;
   group.traverse((o) => { if (o.isMesh && o.userData.fx) o.castShadow = false; });
-  return { group, update, ownArms: OWN_ARMS.has(id), hideHead: HIDE_HEAD.has(id), hatAt: HAT_AT[id] || null, hatHide: group.userData.hatHide || [] };
+  return {
+    group,
+    update,
+    react: r?.react || null,
+    setRally: r?.setRally || null,
+    setFirstPerson: r?.setFirstPerson || null,
+    ownArms: OWN_ARMS.has(id),
+    hideHead: HIDE_HEAD.has(id),
+    hatAt: HAT_AT[id] || null,
+    hatHide: group.userData.hatHide || [],
+  };
 }
 
 /* ═════════════ 🐋 대어잡이 횟집 사장님(CPU) 전용 — 상점 목록(OUTFITS)엔 없음 (bigfish.md 2d, 후보 3개) ═════════════ */

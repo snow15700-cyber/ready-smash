@@ -168,6 +168,8 @@ export class Game {
       const solid = !isMe && mode !== '2v2'; // 1대1 상대: 늘 진하게만 보임
       if (!solid && bakedFree(c)) applyLook(c, {}); // 전에 상대로 쓰여 끝까지 합친 꾸미기는 새로 만든다 (반투명일 때 색이 달라지지 않게)
       applyLook(c, looks?.[side]?.[slot]);
+      c.setFirstPerson?.(isMe && !spectator);
+      c.setRally?.(0);
       if (c.group.visible) dressMatchChar(c, solid); // 조각 합쳐 가볍게 (준비물 가방이 이미 했으면 건너뜀)
       world.smashCut?.preload?.(this.fxOf(side, slot)); // 🎬 전설 컷신 그림 미리 받기
       c.group.position.z = sideSign(side) * CHAR_Z;
@@ -231,7 +233,7 @@ export class Game {
     this.w.tossLook = false;
     this.w.serveCam = null;
     this.serveShow.hush();
-    for (const side of [0, 1]) for (const slot of [0, 1]) { this.w.team[side][slot].setTag(null); restPose(this.w.team[side][slot]); }
+    for (const side of [0, 1]) for (const slot of [0, 1]) { const c = this.w.team[side][slot]; c.setTag(null); c.setRally?.(0); c.setFirstPerson?.(false); restPose(c); }
     this.endSmash();
     this.smashFly = null;
     this.w.smashLook.clear();
@@ -626,6 +628,7 @@ export class Game {
         this.stats.rally = 0;
         this.speedLv = 0;
         this.net.rally = 0;
+        for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].setRally?.(0);
         this.rallyTierShown = 0;
         this.net.incoming = null;
         this.focusRally = 0;
@@ -693,7 +696,7 @@ export class Game {
         const hitter = this.charOf(ev.side, ev.slot ?? 0);
         if (ev.kind === 'smash') hitter.react?.('smash');
         else if (ev.grade === 'perfect') hitter.react?.('perfect');
-        for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].react?.('rally', ev.rally);
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const ch = this.w.team[sd][sl]; ch.react?.('rally', ev.rally); ch.setRally?.(ev.rally); }
         const next = findIdealHit(this.segs, 1 - ev.side, MAX_X);
         if (this.hatched) { this.w.clearHatch(); this.hatched = null; } // 알이 깨진 뒤에 받아쳤다는 결과가 옴 → 되돌림
         this.smashWatch = ev.kind === 'smash' && next ? { segs: this.segs, t: next.t } : null;
@@ -763,6 +766,7 @@ export class Game {
       case 'rallyEnd': {
         // 🌨️ 배경 득점 연출 (혼자 하기는 점수 대신 랠리 끝): 마지막으로 친 사람이 득점한 것으로
         if (this.lastShot) this.arenaScore(this.lastShot.side, false);
+        for (const sd of [0, 1]) for (const sl of [0, 1]) this.w.team[sd][sl].setRally?.(0);
         const r = this.stats.rally;
         this.onRally?.(r);
         if (r > this.stats.best) {
@@ -783,7 +787,7 @@ export class Game {
         this.w.tableRally = 0;
         { const [a, b] = ev.score; this.arenaScore(ev.winner, (a >= WIN_SCORE || b >= WIN_SCORE) && Math.abs(a - b) >= 2); }
         // 전설 머리·얼굴 반응: 득점한 쪽 'score', 잃은 쪽 'miss', 그리고 랠리 끝
-        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.react?.(sd === ev.winner ? 'score' : 'miss'); c.react?.('end'); }
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.react?.(sd === ev.winner ? 'score' : 'miss'); c.react?.('end'); c.setRally?.(0); }
         this.score = ev.score;
         this.hud.score(this.score, ev.deuce);
         A.playUI(this.spectator || ev.winner === me ? 'point' : 'lose');
@@ -793,6 +797,7 @@ export class Game {
         this.chatGap = false;
         this.focusRally = 0;
         this.phase = 'over';
+        for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.setRally?.(0); c.setFirstPerson?.(false); }
         this.vic = startVictory(this, ev.winner, ev.score, Finale.ok(ev.best));
         this.fin = this.vic.held ? new Finale(this, ev.best) : null; // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }

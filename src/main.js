@@ -177,7 +177,7 @@ function dressCam(now) {
   camBlend.f += Math.sign(fTarget - camBlend.f) * Math.min(Math.abs(fTarget - camBlend.f), dt / PV_FRONT.turn);
   const fk = ease(camBlend.f), th = fk * Math.PI;
   const R = PV.back + (PV_FRONT.dist - PV.back) * fk;
-  const side = innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk; // 패널을 피해 캐릭터를 화면 왼쪽으로
+  const side = preview?.center ? 0 : innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk; // 패널을 피해 캐릭터를 화면 왼쪽으로 (신화 컷신은 중앙)
   const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
   const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
   world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);

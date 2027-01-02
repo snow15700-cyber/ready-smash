@@ -1069,6 +1069,7 @@ export function makeCharacter(paddleColor) {
   const torso = add(new THREE.CapsuleGeometry(0.18, 0.62, 6, 16), white, 0, 0.5, 0);
   // 몸 꾸미기 (outfits.js의 makeOutfit): 옷을 입으면 흰 몸통을 숨기고 옷이 몸을 새로 만든다
   let outfit = null;
+  let curRally = 0, curFirstPerson = false;
   const setOutfit = (o) => {
     if (outfit) {
       body.remove(outfit.group);
@@ -1076,7 +1077,7 @@ export function makeCharacter(paddleColor) {
         if (m.isInstancedMesh) m.dispose();
         if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
         // 옷이 만든 그림(map·normalMap·emissiveMap·alphaMap)은 버린다. 반사 그림(envMap)은 옷끼리 같이 쓰므로 남긴다
-        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) if (!isShared(mt[k])) mt[k]?.dispose(); mt.dispose(); }
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) if (!isShared(mt[k])) mt[k]?.dispose(); if (!isShared(mt)) mt.dispose(); }
       });
     }
     outfit = o;
@@ -1089,6 +1090,8 @@ export function makeCharacter(paddleColor) {
     if (o) {
       o.group.traverse((m) => { if (m.isMesh && !m.userData.fx) m.castShadow = true; });
       body.add(o.group);
+      o.setFirstPerson?.(curFirstPerson);
+      o.setRally?.(curRally);
     }
     syncHat();
     hands?.setOwnArms(!!o?.ownArms); // 팔·날개가 있는 옷이면 떠 있는 손을 숨김 (hands.md)
@@ -1107,21 +1110,24 @@ export function makeCharacter(paddleColor) {
     for (const m of outfit?.hatHide || []) m.visible = !hat;
     const hideFace = !!(outfit?.hideHead || hat?.hideFace);
     if (face) face.group.visible = !hideFace && !acc?.hideFace; // 얼굴을 가리는 악세사리(지금은 없음 — 🦸 영웅 가면은 12/16부터 얼굴 위에 얹기만)
-    if (acc) acc.group.visible = !hideFace;
-    head.visible = !outfit?.hideHead && !(acc?.hideHead && !hideFace); // 스스로 머리 모양인 악세사리(반죽 얼굴)면 흰 머리를 숨김
+    if (acc) acc.group.visible = acc.attach === 'body' ? true : !hideFace; // 어깨·등 파츠(attach: 'body')는 얼굴 가림과 무관
+    head.visible = !outfit?.hideHead && !(acc?.hideHead && (acc.attach === 'body' || !hideFace)); // 스스로 머리 모양인 악세사리(반죽 얼굴)면 흰 머리를 숨김
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)
   const faceAt = new THREE.Group();
   faceAt.position.copy(head.position);
   body.add(faceAt);
   let face = null;
-  // 악세사리 꾸미기 (accs.js의 makeAcc): 모자·표정과 동시에 착용하는 얼굴 앞/볼 3D 파츠
+  // 악세사리 꾸미기 (accs.js의 makeAcc): 기본은 머리 중심(accAt), attach: 'body'면 몸 루트(body)에 부착
   const accAt = new THREE.Group();
   accAt.position.copy(head.position);
   body.add(accAt);
   let acc = null;
-  // 전설 머리·얼굴·악세사리의 경기 반응 ('perfect' · 'score' · 'miss' · 'smash' · 'rally' n · 'end') — 보기만
-  const react = (kind, n) => { hat?.react?.(kind, n); face?.react?.(kind, n); acc?.react?.(kind, n); };
+  // 전설·신화 옷·머리·얼굴·악세사리의 경기 반응 ('perfect' · 'score' · 'miss' · 'smash' · 'rally' n · 'end') — 보기만
+  const react = (kind, n) => { outfit?.react?.(kind, n); hat?.react?.(kind, n); face?.react?.(kind, n); acc?.react?.(kind, n); };
+  // 신화 몸 각성(랠리 10·20) 및 1인칭 시야 반투명 훅
+  const setRally = (n) => { curRally = n || 0; outfit?.setRally?.(curRally); hat?.setRally?.(curRally); acc?.setRally?.(curRally); };
+  const setFirstPerson = (isMe) => { curFirstPerson = !!isMe; outfit?.setFirstPerson?.(curFirstPerson); hat?.setFirstPerson?.(curFirstPerson); acc?.setFirstPerson?.(curFirstPerson); };
   const setFace = (f) => {
     if (face) {
       faceAt.remove(face.group);
@@ -1135,14 +1141,19 @@ export function makeCharacter(paddleColor) {
   };
   const setAcc = (a) => {
     if (acc) {
-      accAt.remove(acc.group);
+      acc.group.parent?.remove(acc.group);
       acc.group.traverse((m) => {
-        if (m.geometry) m.geometry.dispose();
-        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
+        if (m.isInstancedMesh) m.dispose();
+        if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap', 'normalMap', 'emissiveMap']) if (!isShared(mt[k])) mt[k]?.dispose(); if (!isShared(mt)) mt.dispose(); }
       });
     }
     acc = a || null;
-    if (acc) accAt.add(acc.group);
+    if (acc) {
+      (acc.attach === 'body' ? body : accAt).add(acc.group);
+      acc.setFirstPerson?.(curFirstPerson);
+      acc.setRally?.(curRally);
+    }
     syncHat();
     if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
   };
@@ -1152,12 +1163,14 @@ export function makeCharacter(paddleColor) {
       hat.group.traverse((m) => {
         if (m.isInstancedMesh) m.dispose();
         if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
-        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) if (!isShared(mt[k])) mt[k]?.dispose(); mt.dispose(); }
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap', 'normalMap', 'emissiveMap']) if (!isShared(mt[k])) mt[k]?.dispose(); if (!isShared(mt)) mt.dispose(); }
       });
     }
     hat = h || null;
     if (hat) {
       hatAt.add(hat.group);
+      hat.setFirstPerson?.(curFirstPerson);
+      hat.setRally?.(curRally);
       // 효과 부품은 setOpacity를 안 받으므로, 그릴 때만 밝기 배수를 곱했다가 되돌린다 (매 프레임 바꾸는 값과 안 섞이게)
       hat.group.traverse((o) => {
         if (!(o.isSprite || (o.isMesh && o.userData.fx))) return;
@@ -1303,7 +1316,7 @@ export function makeCharacter(paddleColor) {
     glow.visible = true;
   };
   const parts = () => ({ outfit, hat, face, acc }); // 지금 입은 옷·모자·얼굴 (charBake.js가 안 움직이는 조각 합치기)
-  const api = { parts, opacity: () => lastOp, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, accAt, setAcc, react };
+  const api = { parts, opacity: () => lastOp, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, accAt, setAcc, react, setRally, setFirstPerson };
   // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
   const hands = makeHands(api);
   api.hands = hands;

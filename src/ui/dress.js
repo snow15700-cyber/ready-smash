@@ -121,6 +121,27 @@ async function mythCut(it, hide) {
     });
     return;
   }
+  if (it?.cat === 'body' && it.grade === 'myth') {
+    const old = preview;
+    setPreview({ look: { ...myEquip(), body: it.id }, front: true, arena: true, center: true });
+    world.rewarm?.();
+    const t0 = performance.now();
+    await new Promise((ok) => { const w = () => (world.isWarm !== false || performance.now() - t0 > 1200 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
+    const me = world.team?.[0]?.[0];
+    me?.setFirstPerson?.(false);
+    me?.setRally?.(0);
+    hide();
+    await new Promise((ok) => setTimeout(ok, 700));
+    me?.setRally?.(10);
+    playUI('point');
+    await new Promise((ok) => setTimeout(ok, 850));
+    me?.setRally?.(20);
+    playHit('perfect', null, null, null);
+    await new Promise((ok) => setTimeout(ok, 950));
+    me?.setRally?.(0);
+    setPreview(old);
+    return;
+  }
   if (!it?.fx || !dressHooks.smashDemo) return;
   const old = preview;
   setPreview({ look: { ...myEquip(), smash: it.id }, arena: true });
@@ -433,6 +454,12 @@ function setInfo(it) {
   return setsWith(it.id).map((st) => {
     const on = (id) => look[ITEM[id].cat] === id;
     const piece = (id) => `<b class="${on(id) ? 'on' : ''}">${on(id) ? '✓ ' : ''}${esc(ITEM[id].name)}</b>`;
+    if (st.noBonus) {
+      if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, 전용 칭호 해금 (★) <i>더 보기</i>`
+        + `<p>${piece(st.third)}까지 입으면 상위 전용 칭호 해금 (★★)</p></div>`;
+      return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → 전용 칭호 해금 (★)`
+        + `<br>완전 세트: + ${piece(st.third)} → 상위 전용 칭호 해금 (★★)</div>`;
+    }
     if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, ${setBonusText(st)} <i>더 보기</i>` // 📱 한 줄만, 누르면 완전 세트까지
       + `<p>${piece(st.third)}까지 입으면 ${setBonusText(st, true)}, 칭호도 받아요</p></div>`;
     return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → ${setBonusText(st)}`

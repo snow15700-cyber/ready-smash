@@ -216,7 +216,7 @@ function create() {
       }, E.lin); if (dead()) return;
     }
     hint('');
-    if (g === 'myth' && (r.it.cat === 'smash' || r.it.cat === 'emote' || r.it.cat === 'paddle') && cfg.onMyth) { await cutScene(r, dead); if (dead()) return; }
+    if (g === 'myth' && (r.it.cat === 'smash' || r.it.cat === 'emote' || r.it.cat === 'paddle' || r.it.cat === 'body') && cfg.onMyth) { await cutScene(r, dead); if (dead()) return; }
     A.playGacha('capPop'); A.playGacha(hi ? 'shine' : 'pop');
     const m = newPic(r, pos, SZ); P.roll.visible = false;
     let halo = null;

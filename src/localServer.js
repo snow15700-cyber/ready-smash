@@ -879,7 +879,7 @@ function localServerCore(fn, a) {
   // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
   db.saleOff ||= [];
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
-  const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화는 모든 통 (SQL 126)
+  const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화 통 분리 (SQL 204)
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 4000까지 (supabase/147 pingpong__bf_pay와 같게)
   // 140 📸 그 배에 탄 사람 모두의 지금 모습을 (아직 없으면) 적어 둠 — 손님은 '손님'
@@ -1281,7 +1281,7 @@ function localServerCore(fn, a) {
       const base = items.reduce((s, i) => s + i.coins, 0);
       const st = setOf(p.equip);
       let brkPct = 50;
-      if (st && !coinsOnly) { // 86: 타임아웃·분쟁 판은 세트 보너스도 없음
+      if (st && !st.set.noBonus && !coinsOnly) { // 86: 타임아웃·분쟁 판은 세트 보너스도 없음 · 204: 전용 칭호 세트는 코인 보너스 없음
         const k = st.set.kind, amt = setAmount(st.set, st.full), sum = items.reduce((s, i) => s + i.coins, 0);
         const pctOf = (n) => Math.ceil((n * amt) / 100);
         let sb = 0;
