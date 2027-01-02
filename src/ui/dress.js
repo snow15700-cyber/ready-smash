@@ -268,14 +268,14 @@ function renderChips() {
     ).join('') + '</div>';
   enableWheelX($('cat-chips').querySelector('.chip-row'));
 }
-// 🎖️ 획득 전용(뽑기에서 안 나옴)도 같은 방법으로 따로 모음 (사용자 확정 1/2)
+// 🎖️ 획득 전용(뽑기에서 안 나옴)은 맨 아래에 따로 모음 (사용자 확정 1/2)
 // 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
 function withXmasTop(list, card) {
   const x = list.filter((i) => i.pool === 'xmas'), e = list.filter((i) => i.pool === 'earn');
   if (!x.length && !e.length) return list.map(card).join('');
   return (x.length ? `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('') : '')
-    + (e.length ? '<li class="grid-sep">획득 전용 · 뽑기에서 나오지 않아요</li>' + e.map(card).join('') : '')
-    + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas' && i.pool !== 'earn').map(card).join('');
+    + (x.length ? '<li class="grid-sep">기본 아이템</li>' : '') + list.filter((i) => i.pool !== 'xmas' && i.pool !== 'earn').map(card).join('')
+    + (e.length ? '<li class="grid-sep">획득 전용 · 뽑기에서 나오지 않아요</li>' + e.map(card).join('') : '');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
