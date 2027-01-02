@@ -7,7 +7,7 @@ import './ui/keyGuard.js'; // ⌨️ 창이 열린 동안 글쇠가 광장으로
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
-import { PERF_ON, pevent, pnow, plap, probe, hold as perfHold } from './perfProbe.js';
+import { PERF_ON, estep, pevent, pnow, plap, probe, hold as perfHold } from './perfProbe.js';
 import { qualPicked } from './plazaLook.js';
 import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_WINTER } from './xmas/flag.js';
@@ -217,7 +217,7 @@ function prepPlaza() {
   plazaPrep = { stop() { plazaPrep.off = true; } };
   (world.plaza.ready || Promise.resolve()).finally(() => {
     entrySplash.setPlazaReady();
-    if (entrySplash.active && !plazaPrep.off) carupPrep(); // 🚗 섬 전시대도 같이 (걷다가 처음 지으면 0.2초 멈칫)
+    if (entrySplash.active && !plazaPrep.off) (carupPrep(), estep('차 전시대 지음')); // 🚗 섬 전시대도 같이 (걷다가 처음 지으면 0.2초 멈칫)
     if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
   });
 }

@@ -166,7 +166,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
     if (!rep && !invOf.has(anchor)) invOf.set(anchor, new THREE.Matrix4().copy(anchor.matrixWorld).invert());
     const inv = rep ? new THREE.Matrix4().copy(rep.matrixWorld).invert() : invOf.get(anchor);
     const geos = list.map((o) => {
-      const g = o.geometry.clone();
+      const g = new THREE.BufferGeometry().copy(o.geometry); // clone()보다 빠름 (arena-bake.js prepGeo)
       g.morphAttributes = {};
       for (const n of Object.keys(g.attributes)) if (!/^(position|normal|uv\d*|color|tangent)$/.test(n) || (tint && n === 'color')) g.deleteAttribute(n);
       if (multi) {

@@ -17,12 +17,14 @@ import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO, ownMats, pxRatio, shadowSize } from './plazaLook.js';
+import { SOLO } from './solo/flag.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade, setGrade } from './plazaGrade.js';
 import { dimTable, dressTable, roomLook, tableDim, tableU } from './look/build.js';
 import { room as gymRoom } from './look/rooms/gym/parts.js';
 import gymLight from './look/rooms/gym/light.webp';
 import { warmPlaza } from './plazaWarm.js';
+import { estep } from './perfProbe.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
 import { QUIET, drawQuietTag, watchTagFonts } from './quietTag.js';
@@ -310,7 +312,7 @@ export function createWorld(canvas) {
     if (on === plazaOn) return;
     plazaOn = on;
     if (on && !plaza) {
-      plaza = buildPlaza();
+      estep('광장 짓기 시작'); plaza = buildPlaza(); estep('광장 모양 만듦');
       ownMats(plaza.root);
       plaza.root.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = true; });
       plazaCasters(plaza.root); // 건물·나무·소품이 그림자를 드리움 (합치기 전에 — 합칠 때 그림자 여부로 나눔)
@@ -320,7 +322,7 @@ export function createWorld(canvas) {
         // 그림자 전용 모형 (src/plazaShadow.js): 0.5초마다 다시 그리는 그림자를 가볍게. ?shadowproxy=0이면 예전처럼 (비교용)
         if (plaza.bake && !/[?&]shadowproxy=0/.test(location.search)) try { plaza.root.userData.shadow = plaza.bake.shadow = addShadowProxies(plaza.root, sun); } catch (e) { console.warn('[그림자 전용 모형 실패, 그대로 씀]', e); }
       }
-      plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
+      estep('광장 합치기'); plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
       // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
       const ao = () => { ownMats(plaza.root); plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); }); };
       ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); renderer.shadowMap.needsUpdate = true; });
@@ -1026,7 +1028,7 @@ export function createWorld(canvas) {
     get arenaId() { return arenaId; },
     get arena() { return arena; },
   };
-  setArena(null);
+  setArena(SOLO ? 'bakery' : null); // 🏓 탁구 입구는 첫 화면이 빵집이라 체육관을 먼저 짓지 않음 (체육관은 경기가 잡힐 때)
   return world;
 }
 

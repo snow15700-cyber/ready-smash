@@ -8,7 +8,7 @@
 //  🏠 내 집·마을·가구점 (graphics.md 5-5장): 그 화면은 그림판이 따로라 homeView.js가 매 프레임 use()로 알려 주면 그쪽을 잼 · [📍 같은 자리에서 재기] = 마을의 정해 둔 자리(lookSpots.js)를 돌며 평균
 //  📋 복사 = 위 내용을 글로 복사 → 대화창에 붙여 주면 원인을 찾는다
 // 끄기는 '그리는 순간에만' 숨겼다가 바로 되돌림 → 게임 상태는 그대로 (보이기만 잠깐 다름)
-import { lap, events, hold, marks, pmark } from '../perfProbe.js';
+import { lap, events, hold, marks, pmark, entryLog } from '../perfProbe.js';
 import { look, lite, pxRatio, shadowSize } from '../plazaLook.js';
 import { SHADOW_MODE } from '../scene.js';
 import { prepBusy, prepLeft } from '../matchPrep.js';
@@ -474,6 +474,7 @@ export function createPerfPanel(world) {
       lines.push('', `📊 껐다 켜기 결과 [${PLACE[results.where] || '광장'}] (${results.at}) — 켜 둔 그대로 ${results.base.fps.toFixed(0)}fps / ${results.base.ms.toFixed(1)}ms / 카드 ${f1(results.base.gpu)}ms`);
       for (const r of results.rows.slice().sort((a, b) => b.gain - a.gain)) lines.push(`  ${r.label}: ${r.fps.toFixed(0)}fps (프레임 ${r.gain >= 0 ? '−' : '+'}${Math.abs(r.gain).toFixed(1)}ms${r.gpuGain != null ? `, 카드 −${r.gpuGain.toFixed(1)}ms` : ''})`);
     }
+    if (entryLog.length) { lines.push('', '🚪 접속 기록 (주소를 연 뒤 초 · 앞 단계부터 걸린 초)'); entryLog.forEach((e, i) => lines.push(`  ${(e.t / 1000).toFixed(1)}  +${((e.t - (i ? entryLog[i - 1].t : 0)) / 1000).toFixed(1)}  ${e.name}`)); }
     if (spikes.length) { lines.push('', `⚡ 끊김 최근 ${Math.min(15, spikes.length)}개`); for (const s of spikes.slice(-15)) lines.push(spikeLine(s)); }
     if (marks.length) { lines.push('', '🕒 있었던 일 (최근 20개)'); for (const m of marks.slice(-20)) { const d = new Date(Date.now() - (performance.now() - m.t)); lines.push(`  ${d.toTimeString().slice(0, 8)}  ${m.name}`); } }
     const txt = lines.join('\n');

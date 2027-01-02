@@ -19,28 +19,9 @@ import { createNeonSky, NEON_SKY } from './plazaNeon.js';
 import { SEASON_WINTER } from './xmas/flag.js';
 import { createXmasSnow } from './xmas/plazaDecor.js';
 
-export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
-const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
+import { PLACE, kstMinutes, phaseAt, sunTimes } from './skyTime.js';
+export { PLACE, kstMinutes, phaseAt, sunTimes };
 const Q = new URLSearchParams(location.search);
-
-// ───── 해 뜨고 지는 시각 (NOAA 간단식, 분 단위 한국 시간) ─────
-export function sunTimes(date, lat = PLACE.lat, lon = PLACE.lon) {
-  const rad = Math.PI / 180;
-  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-  const doy = Math.floor((date.getTime() + KST * 60e3 - start) / 864e5);
-  const g = ((2 * Math.PI) / 365) * (doy - 1);
-  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
-  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
-  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl)) / rad;
-  const noon = 720 - 4 * lon - eqt + KST;
-  return { rise: noon - 4 * ha, set: noon + 4 * ha, noon };
-}
-// 지금 한국 시각 (자정부터 분). ?clock=HH:MM 이면 그 시각
-export function kstMinutes(now = new Date()) {
-  const c = Q.get('clock');
-  if (c && /^\d{1,2}:\d{2}$/.test(c)) { const [h, m] = c.split(':').map(Number); return h * 60 + m; }
-  return ((now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60 + KST) % 1440 + 1440) % 1440;
-}
 
 // ───── 시간대별 모습 ─────
 // top·hor: 하늘 위·지평선 색, hs·hg·hi: 하늘빛(위·아래 색, 세기), sc·si: 햇빛 색·세기, el: 해 높이(도), az: 0 동쪽 ~ 1 서쪽,
@@ -112,16 +93,6 @@ function keys() {
     [set - 120, P.afternoon], [set - 10, P.sunset], [set + 40, P.evening], [set + 90, P.night],
     [rise - 60 + 1440, P.night],
   ];
-}
-// 시간대 이름 (화면 표시용)
-export function phaseAt(m) {
-  const { rise, set, noon } = sunTimes(new Date());
-  if (m < rise - 30 || m >= set + 75) return 'night';
-  if (m < rise + 150) return 'morning';
-  if (m < noon + 90) return 'noon';
-  if (m < set - 60) return 'afternoon';
-  if (m < set + 20) return 'sunset';
-  return 'evening';
 }
 // 📦 쉿, 낚시 금지의 밤 (하는 사람 화면만, games/stealth/night.js): 어두운 달빛 + 창문·간판·줄전구도 어둡게. 가로등 절반 끄기는 island/ops.js
 //   달빛을 줄여야 어두워짐(노출 exk만 낮추면 '눈 편하게'가 어두운 곳을 되살림)
