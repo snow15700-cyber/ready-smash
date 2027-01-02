@@ -1,6 +1,6 @@
 // 📦 쉿, 낚시 금지 — 진행·보상 (docs/dev/stealth-fishing.md 5장). 로그인 = 서버(supabase/191)가 기준, 손님 = 이 브라우저에만(코인 없음)
 import { account, stealthCall } from '../../account.js';
-import { ALL } from './flag.js';
+import { ALL, STEALTH } from './flag.js';
 import { EPISODES, FISH, ORDERS, dealOrders, nextRun, payOf, rollRun } from './rules.js';
 
 const key = () => `smash-stealth2:${account.loggedIn ? account.nick : ''}`, blank = () => ({ stars: [], orders: [], fish: {}, jobs: 0, best: 0, gold: false });
@@ -8,8 +8,9 @@ let at = null, st = null;
 export function prog() { if (at !== key()) { at = key(); try { st = { ...blank(), ...JSON.parse(localStorage.getItem(at) || '{}') }; } catch { st = blank(); } } if (freeOpen() && (st.orders.length !== 3 || !st.orders.every((k) => ORDERS[k]))) st.orders = dealOrders(); return st; }
 export const fishKinds = () => Object.keys(FISH).filter((k) => prog().fish[k] > 0).length; // 모은 종류 (도감)
 const save = () => { try { localStorage.setItem(at, JSON.stringify(st)); } catch { /* 이번만 */ } };
-export const open = (i) => ALL || i <= prog().stars.length;
-export const freeOpen = () => ALL || (st?.stars.length || 0) >= EPISODES.length;
+const all = () => ALL || (STEALTH && account.loggedIn && account.nick === '테스트'); // 🧪 '테스트' 계정은 모두 열림 (?stealth=all과 같음: 안 깬 편은 보상·저장 없음)
+export const open = (i) => all() || i <= prog().stars.length;
+export const freeOpen = () => all() || (st?.stars.length || 0) >= EPISODES.length;
 function take(r, who) { if (r.status !== 'ok' || who !== key()) return r; prog(); const { stars, orders, fish, jobs, best, gold } = r; st = { stars, orders, fish, jobs, best, gold }; save(); return r; }
 
 export async function sync() { if (account.loggedIn) { const who = key(); take(await stealthCall('me'), who); } }
