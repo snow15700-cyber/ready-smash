@@ -27,6 +27,7 @@ import './ui/missions.js';
 import './ui/anniv.js'; // 🎂 오픈 한 달 기념 도장판 (docs/dev/anniversary.md)
 import './ui/freeGacha.js';
 import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회원, E-07)
+import { boardsPrep } from './ui/plazaBoards.js';
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
 import { SOLO } from './solo/flag.js';
@@ -218,6 +219,7 @@ function prepPlaza() {
   (world.plaza.ready || Promise.resolve()).finally(() => {
     entrySplash.setPlazaReady();
     if (entrySplash.active && !plazaPrep.off) (carupPrep(), estep('차 전시대 지음')); // 🚗 섬 전시대도 같이 (걷다가 처음 지으면 0.2초 멈칫)
+    if (entrySplash.active && !plazaPrep.off) boardsPrep();
     if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
   });
 }

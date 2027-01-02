@@ -3344,7 +3344,7 @@ async function browserChecks() {
       must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plazaWinCam.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
       await a.evaluate(() => document.querySelector('#btn-rank-back').click());
       await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, JOIN, '랭킹 → 광장 (카메라가 내 뒤로)');
-      // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이
+      // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 시계탑 → 쉬는 시간 알림, 시계 글자, 데크 위 높이
       const spotOk = await a.evaluate(async () => {
         const { PLAZA } = await import('/src/arena-plaza.js');
         const { boardsDebug } = await import('/src/ui/plazaBoards.js');
@@ -3354,10 +3354,10 @@ async function browserChecks() {
         const toast = document.querySelector('#toast').textContent;
         await new Promise((r) => setTimeout(r, 1500));
         const k = boardsDebug.keys, o = boardsDebug.objs;
-        return { toast, faces: o.faces.length, plate: !!o.plate, board: !!o.board, keys: !!(k.clockKey && k.plateKey && k.boardKey), deckH: PLAZA.heightAt(13, 34), groundH: PLAZA.heightAt(0, 30) };
+        return { toast, faces: o.faces.length, plate: !!o.plate, keys: !!(k.clockKey && k.plateKey), deckH: PLAZA.heightAt(13, 34), groundH: PLAZA.heightAt(0, 30) };
       });
       must(/쉬는 시간|주말|다음|끝/.test(spotOk.toast), '시계탑을 눌렀는데 쉬는 시간 안내가 안 나와요: ' + spotOk.toast);
-      must(spotOk.faces === 4 && spotOk.plate && spotOk.board && spotOk.keys, '시계탑·전광판 글자판을 못 찾았거나 안 그려요: ' + JSON.stringify(spotOk));
+      must(spotOk.faces === 4 && spotOk.plate && spotOk.keys, '시계탑 글자판을 못 찾았거나 안 그려요: ' + JSON.stringify(spotOk));
       must(spotOk.deckH > 0.2 && Math.abs(spotOk.groundH) < 0.2, '전망대 데크 높이가 이상해요');
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {

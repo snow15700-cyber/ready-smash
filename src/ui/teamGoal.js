@@ -1,5 +1,5 @@
 // 🤝 다 같이 목표 (주간 협동 이벤트, accounts.md 8-2 · supabase/59_team_goal.sql)
-//  · 광장이 보이는 동안 1분마다 서버에서 숫자를 불러옴 → 전광판(plazaBoards.js)이 goal.data를 그린다
+//  · 광장이 보이는 동안 1분마다 서버에서 숫자를 불러옴 (본관 전광판은 1/2 사용자 요청으로 없앰 — 알림·보상 창만)
 //  · 목표를 채운 걸 처음 보면 '🎉 다 같이 목표 달성!' 알림 (주마다 이 기기에서 한 번)
 //  · 받을 보상(todo)이 있으면 광장에서 '🎁 보상 받기' 창 → 무료 뽑기 + 칭호 [드림팀]
 import { account, goalClaim, goalStatus, store } from '../account.js';
