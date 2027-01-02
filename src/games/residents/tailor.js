@@ -35,7 +35,7 @@ export function tailor({ size = 1024, dens = 640, seed = 3 } = {}) {
   const keep = (geo, to) => { for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k); geo = geo.index ? geo.toNonIndexed() : geo; (L[to] ||= []).push(geo); return geo; };
   const crease = (geo, a) => toCreasedNormals(geo.index ? geo.toNonIndexed() : geo, a);
   const cells = new Map(), T = {
-    g, r, dens,
+    g, r, dens, size,
     // 격자 면: pos(u, v) → [x, y, z], 그림 칸 w×h(px)에 paint(g, 칸)
     grid(nu, nv, pos, { w, h, paint, to = 'body', edge = 1.2, flip = false }) { // 바깥 면만 그림: v가 커지는 쪽을 볼 때 오른쪽이 바깥. 안쪽부터 올라가 접는 깃은 flip
       const o = room(w, h), P = [], U = [], I = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv; P.push(...pos(u, v)); U.push((o.x + u * o.w) / size, 1 - (o.y + (1 - v) * o.h) / size); }
