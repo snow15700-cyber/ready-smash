@@ -677,7 +677,7 @@ async function sqlCheck() {
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
-  must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');
+  must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '33', '68: 감정표현 33개(25 + 신화 8)가 뽑기 통에 안 들어갔어요');
   // 67 감정표현 4칸: 안 가진 것 X · 가진 것은 칸에 · 같은 것 두 번 X · 다 비우면 equip에서 빠짐
   must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', null, null, null])`).status === 'not_owned', '안 가진 감정표현이 장착돼요');
   psql(DB, `insert into public.pingpong_inventory(player_id, item_id) select id, x from public.pingpong_players, unnest(array['emote_v', 'emote_siu']) x where nick = '점검봇' on conflict do nothing;`);
