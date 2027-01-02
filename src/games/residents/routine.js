@@ -2,7 +2,7 @@
 //  한 사람 = 짧은 일과(11~14분) 여러 개. 일과 = 들르는 곳 목록, 한 곳마다 정해진 초(win) = 걸어가기 + 거기서 하는 일. 다음 일과는 바로 앞과 다르게 고름
 //  곳 = [x, z, 보는 곳 x, z, 하는 일들] · 하는 일: a·b(data.js acts) · idle 서서 구경
 import { RES, RESIDENTS } from './data.js';
-import { CHATS, LINE_S, RAIN, SOLO } from './says.js';
+import { CHATS, LINE_S, RAIN, SOLO, WALL, WALL_P } from './says.js';
 import { pol } from '../village/map.js';
 
 const { floor, hypot, atan2, sin, cos, min, max, imul } = Math;
@@ -130,7 +130,7 @@ export function createRoutine(ids, plan, stand = () => true, chats = false) {
     says(id, ms, out = ids, rain = false) {
       if (!chats) return ''; const M = meetNow(ms);
       if (M && out.includes(M.host) && out.includes(M.guest) && joined(id, ms, M)) { const s = ms / 1000 - M.t - 1, i = floor(s / LINE_S), l = s >= 0 && M.lines[i]; return l && l[0] === id && s - i * LINE_S < LINE_S - 0.3 ? l[1] : ''; }
-      const t = ms / 1000 + who(id) * 41, k = floor(t / SOLO_S), u = t - k * SOLO_S - 20; return u >= 0 && u < 4.5 && h01(who(id), k, 11) < 0.6 ? pick(rain && h01(who(id), k, 13) < 0.5 ? RAIN[id] : null, SOLO[id], h01(who(id), k, 12)) : '';
+      const t = ms / 1000 + who(id) * 41, k = floor(t / SOLO_S), u = t - k * SOLO_S - 20; return u >= 0 && u < 4.5 && h01(who(id), k, 11) < 0.6 ? h01(who(id), k, 14) < WALL_P ? WALL[id] : pick(rain && h01(who(id), k, 13) < 0.5 ? RAIN[id] : null, SOLO[id], h01(who(id), k, 12)) : '';
     },
   };
 }

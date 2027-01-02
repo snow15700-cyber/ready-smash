@@ -9,12 +9,12 @@ import { talkBubble } from '../village/kid.js';
 import { RES } from './data.js';
 import { createResident } from './people.js';
 import { createRoutine, crowd, stay } from './routine.js';
-import { HI, OK, RAIN } from './says.js';
+import { HI, OK, RAIN, WALL, WALL_P } from './says.js';
 
 const { hypot, atan2, sin, cos, min, max, exp } = Math, Q = new URLSearchParams(location.search);
 const FAR = 48, NEAR_TAG = 13, HEAR = 13, MEET = 1.8, WAIT = 6, SAY = 4.5, SLOW = 24; // 안 그리는 거리 · 이름표 · 혼잣말이 보이는 거리 · 멈춰서 나를 보는 거리 · 기다려 주는 초 · 말풍선 초 · 동작을 띄엄띄엄 하는 거리 (m)
 export const ON = !IS_MOBILE && Q.get('res') !== '0'; // ?res=0 = 끄기(렉 비교용). 휴대폰은 나중에
-export const SAYS = OK || Q.get('says') === '1'; // 혼잣말·수다·첫인사 (목록을 사용자가 확인하면 says.js OK를 켬)
+export const SAYS = OK; // 혼잣말·수다·첫인사 (끄기 = says.js OK)
 const wrap = (a) => atan2(sin(a), cos(a)), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), dist = (p, r) => hypot(p[0] - r.x, p[1] - r.z);
 function blob() { const m = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.26, depthWrite: false })); m.position.y = 0.03; return m; }
 
@@ -88,7 +88,7 @@ export function createCast(o) {
     // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). 3단계에서 AI로 바뀜
     talk(id) {
       const r = all.find((q) => q.id === id); if (!r?.m) return; const B = bubble(); for (const q of all) if (q !== r) q.say = 0; const L = RES[id].lines, h = new Date(msNow()).getHours();
-      const hi = SAYS && !r.hi && ((o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]); r.hi = true; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(hi || L[r.line++ % L.length]); playUI('click');
+      const hi = SAYS && !r.hi && ((o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]); const wall = SAYS && !hi && Math.random() < WALL_P && WALL[id]; r.hi = true; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(hi || wall || L[r.line++ % L.length]); playUI('click');
     },
     // 장면이 바뀜: 새 곳에 다시 세움 / 떠남: 몸은 남겨 두고 뺌(다시 만들지 않게)
     enter() { for (const r of all) if (r.m) seat(r); off(); first = 0; seen = false; }, leave() { clearTimeout(job); off(); for (const r of all) r.m?.root.removeFromParent(); bub?.s.removeFromParent(); },
