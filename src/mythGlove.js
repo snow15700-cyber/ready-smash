@@ -103,7 +103,7 @@ const mix3 = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 export function gloveCut(c, p, e, WT, cut) {
   const u = c.paddleModel.userData, rest = c.hands.rest, sh = 0.012 * cl((e - WT.beam) / 0.3) * (e < WT.shatter ? 1 : 0), H = [0.3 + Math.sin(e * 51) * sh, 1.12 + Math.sin(e * 43) * sh, -0.2];
   dir.set(-cut.sx * 0.9 - cut.sx * 0.14, 2.4, -cut.f * 3.85); // 손 → 행성
-  const tip = (k) => { k.s = Math.max(k.s, -0.62); return k; }, up = (ed) => tip(aim(c, H, dir, ed)), d = v.copy(dir).normalize().applyQuaternion(c.chest.getWorldQuaternion(q).invert()).toArray(), at = (k) => H.map((x, i) => x + d[i] * k);
+  const tip = (k) => { k.s = Math.max(k.s, 0.1); return k; }, up = (ed) => tip(aim(c, H, dir, ed)), d = v.copy(dir).normalize().applyQuaternion(c.chest.getWorldQuaternion(q).invert()).toArray(), at = (k) => H.map((x, i) => x + d[i] * k);
   // tip = 주먹을 조금 세움(뒤에서 보는 카메라에 손목 구멍 대신 손등의 별이 보이게)
   const low = key([0.24, 0.8, -0.3], 0.3, -1.2, 1), cock = tip(aim(c, at(-0.14), dir, 1)), punch = tip(aim(c, at(0.18), dir, 1)), back = key([0.42, 1.24, -0.06], 0, -0.7, 1), hit = key([0.14, 1.0, -0.36], 0, -2, 1), down = key([0.12, 0.92, -0.42], 0.1, -2.15, 1);
   const k = e < WT.beam ? mixKey(low, up(0.8), quick(cl((e - WT.stage + 0.06) / (WT.beam - WT.stage + 0.06))))
