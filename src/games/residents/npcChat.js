@@ -12,10 +12,10 @@ let cur = null; // 지금 말하기 창 { live(), say(글), menu(글), close() }
 const AT = { pos: () => [0, 0], ok: () => !!cur?.live(), cam: null, rain: () => false, on() {} };
 export const canChat = (id) => AI_IDS.includes(id) && !!account.loggedIn && !matchMedia('(pointer: coarse)').matches && (id === 'baker' || TRY || account.npc?.[id]?.step >= 5); // 휴대폰은 나중
 export function startChat(id, o) {
-  cur = o; let C = null, bye = false; const r = { id, x: 0, z: 0 }, say = (t) => o.say(fill(t, callOf(id)));
+  cur = o; let C = null, bye = false; const r = { id, x: 0, z: 0 }, say = (t, mood) => o.say(fill(t, callOf(id)), mood);
   return talkTo({
     get at() { return srvNow(); }, people: () => (o.live() ? [r] : []),
-    chat() { if (!o.live()) return null; const c = (C = {}); return { r, get on() { return C === c && o.live(); }, say(t) { if (C === c) say(t); }, end() { if (C !== c) return; C = null; queueMicrotask(() => { if (!bye && o.live()) o.close(); }); } }; },
+    chat() { if (!o.live()) return null; const c = (C = {}); return { r, get on() { return C === c && o.live(); }, say(t, _m, _s, mood) { if (C === c) say(t, mood); }, end() { if (C !== c) return; C = null; queueMicrotask(() => { if (!bye && o.live()) o.close(); }); } }; },
     tell(_, t) { bye = true; say(t); setTimeout(() => { if (o.live()) o.close(); }, BYE); }, // 배웅하고 창을 닫음 (그 전에 E·Esc로 닫아도 됨)
     talk() { o.menu(fill(chat(id, RES[id].lines), callOf(id))); },
   }, id, AT);

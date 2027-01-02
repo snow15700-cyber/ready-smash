@@ -130,7 +130,7 @@ async function send() {
   S.busy = false;
   if (r.status === 'ok') {
     talked(S.id, r.memos); seen.left = r.left ?? seen.left; S.hist.push({ q: text, a: r.say }); S.last = r.practice ? null : { ticket: r.ticket, q: text, a: r.say }; if (r.tips?.length) S.tips = r.tips; help(r.serious);
-    S.talk.say(r.say, r.move); $('.rc-live').textContent = fill(r.say, callOf(S.id)); sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 키를 넣으면 진짜로 대답해요.' : r.kept ? '이 이야기를 기억해 둘게요.' : ''); $('form input').focus(); return;
+    S.talk.say(r.say, r.move, undefined, r.serious ? 'sad' : r.mood); $('.rc-live').textContent = fill(r.say, callOf(S.id)); sync(seen.left <= 0 ? OVER : r.practice ? '연습용 대답이에요. 이 PC에 키를 넣으면 진짜로 대답해요.' : r.kept ? '이 이야기를 기억해 둘게요.' : ''); $('form input').focus(); return;
   }
   const line = r.status === 'fail' || r.status === 'bad' ? L.fail : ['ban', 'info', 'hard'].includes(r.status) ? L[r.status] : L.tired; help(r.status === 'hard'); S.talk.say(line, 'talk'); $('.rc-live').textContent = fill(line, callOf(S.id));
   if (r.status === 'agree') { seen.agreed = false; return paintAgree(); }

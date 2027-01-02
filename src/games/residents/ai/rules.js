@@ -1,4 +1,5 @@
 // 💬 AI 대화 공통 규칙 (docs/dev/residents.md 7-5) — 브라우저(chat.js)·서버 함수(api/resident.js)·내 PC(scripts/ai-local.mjs)·가짜 서버(localServer.js)가 같이 씀. 불러오는 것 없음
+export const MOOD_IDS = ['calm', 'happy', 'warm', 'sad', 'surprise', 'whisper']; // 말소리 기분 (speech.js MOODS와 같게)
 export const AI_IDS = ['caster', 'master', 'sleuth', 'courier', 'granny', 'singer', 'reporter', 'poet', 'baker', 'late', 'angler', 'butler', 'penguin', 'snowkid', 'star']; // AI와 이야기할 수 있는 주민
 export const MAX_Q = 60, MAX_A = 80, MAX_TIP = 16, DAY_TURNS = 30, HIST = 4; // 내 글 · 대답 · 추천 말 글자 수, 하루 마디, 같이 보내는 앞 대화 수
 export const MONTH_USD = 10, EST_USD = 0.004; // 한 달 한도 · 대답 전에 미리 잡아 두는 값(끝나면 진짜 값으로 바꿈) — SQL 200과 같게

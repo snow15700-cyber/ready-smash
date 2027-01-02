@@ -12,6 +12,7 @@ import { FRIEND, callOf, chat, fill, greet, more, ready } from './friend.js';
 import { createRoutine, crowd, stay } from './routine.js';
 import { HI, OK, RAIN, WALL, WALL_P } from './says.js';
 import { SONGS, createSinger, lyricAt } from './song.js';
+import { hushVoice, moveVoice, speak } from './voice.js';
 
 const { hypot, atan2, sin, cos, min, max, exp } = Math, Q = new URLSearchParams(location.search);
 const FAR = 48, NEAR_TAG = 13, HEAR = 13, MEET = 1.8, WAIT = 6, SAY = 4.5, SLOW = 24; // 안 그리는 거리 · 이름표 · 혼잣말이 보이는 거리 · 멈춰서 나를 보는 거리 · 기다려 주는 초 · 말풍선 초 · 동작을 띄엄띄엄 하는 거리 (m)
@@ -36,6 +37,8 @@ export function createCast(o) {
   function follow(r, v, dt) { // 길을 따라 걸음 → 다 왔나
     let left = v * dt; while (r.path?.length && left > 0) { const [x, z] = r.path[0], l = hypot(x - r.x, z - r.z); if (l > 0.02) r.to = atan2(x - r.x, z - r.z); if (l <= left) { r.x = x; r.z = z; left -= l; r.path.shift(); } else { r.x += ((x - r.x) / l) * left; r.z += ((z - r.z) / l) * left; left = 0; } } return !r.path?.length;
   }
+  // 🗣️ 혼잣말·수다의 말소리: 9m 안에서만 작게 (나에게 하는 말은 크게 = tell·chat)
+  const MURMUR = 9, murmur = (r, d, camera) => { side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse); return o.mute?.() ? [0, 0] : [0.5 * max(0, 1 - max(0, d - 2) / (MURMUR - 2)) ** 1.5, max(-0.7, min(0.7, side.x / max(4, d)))]; };
   const pace = (r) => max(RES[r.id].v * 1.5, 1.15); // 돌아가거나 들어갈 때 빠르기
   const at = (r, ms) => rt.at(r.id, ms, keep);
   function move(r, dt, p, want, ms) { // → 지금 동작 { move, u }
@@ -65,7 +68,7 @@ export function createCast(o) {
     if (!on || r.st !== 'sched' || now.move !== 'a') { song.rest(); return; } r.lyric = lyricAt(i, now.u); const k = 1 - max(0, d - 4) / 20; side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse);
     song.play(i, now.u, 0.34 * k * k, max(-0.7, min(0.7, side.x / max(4, d))));
   }
-  function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.chat = null; r.back = true; } if (bub) bub.s.visible = false; }
+  function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.chat = null; r.back = true; } if (bub) bub.s.visible = false; hushVoice(o); hushVoice(rt); }
   function bubble() { if (!bub) bub = talkBubble(); const root = o.root(); if (bub.s.parent !== root) root.add(bub.s); return bub; }
   // 들어오는 로딩 창 뒤에서 한 명씩 미리 만듦(한 명 50~80ms — 놀다가 만들면 툭 끊김). 그동안은 장면이 쉬므로 따로 돌림. 붐비면 안 만들고 필요할 때만
   function prep() { clearTimeout(job); const r = all.find((q) => !q.m); if (!r || !o.root() || o.full()) return; madeAt = performance.now() / 1000; r.back = true; make(r); job = setTimeout(prep, 120); }
@@ -90,18 +93,18 @@ export function createCast(o) {
       if (r.chat) talker = r; else if (r.say > 0) { if (!talker?.chat) talker = r; } else if (SAYS && !quiet && d < HEAR && r.st === 'sched' && (!voice || d < voice.d)) { const s = r.lyric || rt.says(r.id, ms, keep, o.rain?.()); /* 노래 중이면 가사 */ if (s) voice = { r, s, d }; }
     }
     // 말풍선은 하나: 나에게 하는 말이 먼저, 아니면 가장 가까운 사람의 혼잣말·수다
-    const w = talker || voice?.r; if (!w) { if (bub) bub.s.visible = false; return; } const B = bubble(); if (!talker) { const key = w.id + voice.s; if (B.key !== key || !B.s.visible) { B.key = key; B.s.visible = true; B.set(voice.s); } }
+    const w = talker || voice?.r; if (!w) { if (bub) bub.s.visible = false; hushVoice(o); hushVoice(rt); return; } const B = bubble(); if (!talker) { const key = w.id + voice.s; if (B.key !== key || !B.s.visible) { B.key = key; B.s.visible = true; B.set(voice.s); const [far, sd] = murmur(w, voice.d, camera); if (w.lyric) hushVoice(rt); else speak(rt, w.id, voice.s, { far, side: sd }); } else if (!w.lyric) moveVoice(rt, ...murmur(w, voice.d, camera)); }
     B.s.position.set(w.x, w.y + w.m.h + 0.62, w.z); B.fit(camera, dt);
   }
   // 나에게 하는 말 한 줄: 내 화면에서만 멈춰서 나를 봄
-  function tell(r, text, act = 'talk') { const B = bubble(); for (const q of all) if (q !== r) q.say = 0; r.act = act; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(fill(text, callOf(r.id))); }
+  function tell(r, text, act = 'talk') { const B = bubble(); for (const q of all) if (q !== r) q.say = 0; r.act = act; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; text = fill(text, callOf(r.id)); B.set(text); speak(o, r.id, text); }
   return {
     all, rt, dbg, made, song, figs: o.figs, prep, tick, off, people: () => all.filter((r) => r.m?.root.visible && r.size === 1), walkers: () => all.filter((r) => r.st !== 'gone' && keep.includes(r.id)),
     // 💬 AI 대화: 끝낼 때까지 내 화면에서만 멈춰서 나를 봄 (ai/chat.js) → { r, say(글, 몸짓, 초), end(), on }. 없거나 안 보이면 null
     chat(id) {
       const r = all.find((q) => q.id === id); if (!r?.m?.root.visible) return null; for (const q of all) { q.say = 0; q.chat = null; }
       const C = (r.chat = { move: 'idle', sec: 0 }), B = bubble(); r.hi = true; r.u = 0; r.near = 0; r.st = 'free';
-      return { r, get on() { return r.chat === C; }, say(text, move = 'talk', sec = 4.2) { if (r.chat !== C) return; r.u = 0; C.move = move; C.sec = sec; B.key = ''; B.s.visible = true; B.set(fill(text, callOf(id))); }, end() { if (r.chat === C) r.chat = null; } };
+      return { r, get on() { return r.chat === C; }, say(text, move = 'talk', sec = 4.2, mood = '') { if (r.chat !== C) return; r.u = 0; C.move = move; C.sec = sec; B.key = ''; B.s.visible = true; text = fill(text, callOf(id)); B.set(text); speak(o, id, text, { mood }); }, end() { if (r.chat === C) { r.chat = null; hushVoice(o); } } };
     },
     // 첫인사 (나를 알아보는 주민은 friend.js)
     hello(id) { const h = new Date(msNow()).getHours(); return (o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]; },
