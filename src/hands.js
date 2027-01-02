@@ -59,7 +59,7 @@ export function makeHands(char) {
   const upd = () => { paddle.visible = off.visible = shown && !own; };
   const api = {
     paddle, off, rest: OFF_REST.clone(), holding: null, busy: false, // busy = 다른 곳(쓰다듬기 등)이 반대 손을 움직이는 중
-    syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, char.paddleModel?.userData.gripY ?? 0.035, char.handle.position.z); }, // gripY = 자루가 긴 신화 탁구채 (mythPaddles.js)
+    syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, char.paddleModel?.userData.gripY ?? 0.035, char.paddleModel?.userData.gripZ ?? char.handle.position.z); }, // gripY = 자루가 긴 신화 탁구채 (mythPaddles.js)
     // 탁구채 손을 다른 물건에 붙이기 (낚싯대 릴 손잡이 등) — 탁구채는 부르는 쪽이 숨김
     paddleHeld: null,
     gripPaddleIn(group, x, y, z) { group.add(paddle); paddle.position.set(x, y, z); api.paddleHeld = group; },

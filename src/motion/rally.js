@@ -3,7 +3,7 @@
 // 모든 빠르기는 지난 시간(dt)으로 계산 → 컴퓨터가 빠르든 느리든 같은 동작
 import { Matrix4, Vector3 } from 'three';
 import { HOLD } from '../physics.js';
-import { SLASH, slashArm } from './slash.js';
+import { STYLES, slashArm } from './slash.js';
 
 const ARM = { x: 0.19, y: 0.98, z: 0 }; // scene.js makeCharacter의 어깨 자리
 const BLADE = new Vector3(0, 0.15, -0.4); // 어깨에서 본 채 판 가운데
@@ -102,7 +102,7 @@ export function startHit(c, { t, t0 = t + HOLD, p = null, v = null, k = 'tok', s
 const pm = new Matrix4(), v1 = new Vector3(), v2 = new Vector3();
 // 매 프레임. o = { now, dt, me, front(몸 앞 자세), ex(이 선수가 칠 공 또는 null), at·hitPos(봇이 실제로 칠 시각·그때 공 자리), ball(지금 보이는 공), serve(서브하는 중), wait(찬스볼 결과를 기다리는 중), squash(스텝으로 눌린 만큼, steps.js), lunge(뻗기·다이빙 자세, lunge.js), clear(정면에서 갈리는 톡·팡!), serveBall(서브 전 받치는 공), say(채팅 동작, sayMotion.js) }
 export function rallyPose(c, o) {
-  const { now, dt, ex } = o, rig = c.rig, blade = !!c.paddleModel?.userData.slash; // blade = 칼처럼 베는 탁구채 (slash.js)
+  const { now, dt, ex } = o, rig = c.rig, blade = STYLES[c.paddleModel?.userData.slash]; // blade = 전용 동작이 있는 신화 탁구채 (slash.js)
   const M = (c.mo ||= { cur: { ...REST }, w: 0, fore: c.fore ? 1 : 0, tgt: new Vector3(), at: new Vector3() });
   c.stance = (c.stance || 0) + ((o.front ? 1 : 0) - (c.stance || 0)) * damp(9, dt);
   if (c.stance > 0.99 && o.front) c.stance = 1; else if (c.stance < 0.01 && !o.front) c.stance = 0;
@@ -113,8 +113,8 @@ export function rallyPose(c, o) {
   const pose = (k) => (st <= 0 ? side[k] : mixPose(side[k], push(k), st));
   const m = c.group.rotation.y ? -1 : 1; // 이 선수가 보는 쪽 (0번 편은 -z를 봄)
   let h = c.hit;
-  if (h && now > h.t0 + (blade ? SLASH[h.k] : o.clear && !o.me && CLEAR[h.k] || KINDS[h.k]).back) h = c.hit = null;
-  const kind = h?.k || 'tok', clr = o.clear && !o.me ? CLEAR[kind] : null, H = blade ? SLASH[kind] : clr || KINDS[kind], end = clr ? clearEnd[kind] : finish[kind], stay = H.stay || H.time;
+  if (h && now > h.t0 + (blade ? blade.kinds[h.k] : o.clear && !o.me && CLEAR[h.k] || KINDS[h.k]).back) h = c.hit = null;
+  const kind = h?.k || 'tok', clr = o.clear && !o.me ? CLEAR[kind] : null, H = blade ? blade.kinds[kind] : clr || KINDS[kind], end = clr ? clearEnd[kind] : finish[kind], stay = H.stay || H.time;
   const remain = ex && !ex.whiffed ? (o.at ?? ex.t) - now : 9;
   let want = pose('ready'), rate = h ? 2 + 9 * cl01((now - h.t0 - stay) / 0.22) : 10, // 친 뒤엔 천천히 출발해 제자리로
     w = 0, wRate = 18, tgt = null, shake = 0, path = 1, wo = 1, mode = 'ready', su = 0; // path = 뺀 자리 → 공까지 채가 간 비율, wo = 채 면이 공 쪽을 보는 정도
@@ -125,7 +125,7 @@ export function rallyPose(c, o) {
       if (u < cut) { mode = 'up'; want = SMASH.back; rate = 9; shake = u * 0.035; } else { want = SMASH.hit; rate = 26; w = ((u - cut) / (1 - cut)) ** 2; wRate = 200; tgt = h.p; }
     } else { want = pose('hit'); rate = 45; if (h.p) { w = 1; wRate = 3 / T.snap; tgt = h.p; } }
   } else if (h && now < h.t0 + stay) { // 공이 떠난 쪽으로 밀어 주며 끝까지
-    want = h.smash ? SMASH.follow : end ? end(pose('hit'), pose('follow'), h.sd, M.fore) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;
+    want = h.smash ? (blade?.kick ? { ...SMASH.follow, ...blade.kick } : SMASH.follow) : end ? end(pose('hit'), pose('follow'), h.sd, M.fore) : pose('follow'); rate = h.k === 'pang' ? 26 : 20;
     if (h.p) { tgt = h.p; const x = cl01(((now - h.t0) / H.time - H.keep) / (1 - H.keep)); w = 1 - x * x * (3 - 2 * x); wRate = 200; }
   } else if (h && h.smash && now < h.t0 + 0.3) { want = SMASH.follow; rate = 24; }
   else if (o.wait) { mode = 'up'; want = SMASH.back; rate = 9; shake = 0.03; }
@@ -199,7 +199,7 @@ export function rallyPose(c, o) {
   const hd = c.hands;
   if (hd && !hd.holding && !hd.busy) {
     if (o.serveBall) v1.set(o.serveBall[0], o.serveBall[1] - 0.065, o.serveBall[2]).applyMatrix4(pm);
-    else if (blade && M.off != null) v1.set(0, M.off, -0.4).applyEuler(r).add(pos); // 두 손으로 쥐기·칼등 받치기
+    else if (blade && M.off != null) v1.set(...M.off).applyEuler(r).add(pos); // 두 손으로 쥐기·칼등 받치기
     else v1.set(hd.rest.x + q.ox, hd.rest.y + q.oy + Math.sin(now * 2.2) * 0.008, hd.rest.z + q.oz);
     hd.off.position.lerp(v1, damp(o.serveBall ? 12 : 16, dt));
   }

@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
+import { gunVictory } from '../mythGun.js';
+import { bladeAt } from '../motion/poses.js';
 import {
   clamp,
   lerp,
@@ -581,6 +583,9 @@ export const western = {
           armRz = lerp(0.18, 0.22, poseK);
         }
 
+        // 🤠 짝 탁구채(리볼버)면 진짜 총으로, 불꽃·탄환·탄피도 진짜 총구에서 (docs/dev/paddle-myth.md)
+        const gun = ctx.winner.paddleModel?.userData.pair === 'western' ? gunVictory(ctx.winner, t) : null;
+        if (gun) ctx.winner.arm.rotation.order = 'YXZ';
         ctx.poseChar(ctx.winner, {
           pos: [0, Math.max(0, shotSpring * 0.04), 0.25],
           rotY: wk.rotY,
@@ -593,9 +598,11 @@ export const western = {
           },
           hipRoll: wk.hipRoll - freezeSpring * 0.04,
           headRot: [wk.hRx - shotSpring * 0.1, wk.hRy, wk.hRz],
-          armRot: [armRx, armRy, armRz],
+          ...(gun || { armRot: [armRx, armRy, armRz] }),
           leftHand: [-0.34, 0.76 + 0.08 * poseK, 0.12],
         });
+        if (gun && (t < 2.42 || !ctx.muzzleAt)) ctx.muzzleAt = bladeAt(ctx.winner, ctx.muzzleAt || new THREE.Vector3());
+        const mz = gun ? ctx.muzzleAt.toArray() : [-0.34, 0.98, 0.02];
 
         // 2v2 팀원: t >= 4.0 부보안관(Deputy) 스웨거 S커브 합류
         if (ctx.teammate) {
@@ -653,7 +660,7 @@ export const western = {
         const flashAmp = spike(t, 2.42, 0.03, 0.18, 1);
         muzzle.visible = flashAmp > 0.02;
         if (muzzle.visible) {
-          muzzle.position.set(-0.34, 0.98, 0.02);
+          muzzle.position.set(...mz);
           muzzle.scale.setScalar((0.55 + flashAmp * 0.95) * (ctx.reducedMotion ? 0.65 : 1));
           muzzle.material.opacity = flashAmp * (ctx.reducedMotion ? 0.55 : 0.95);
         }
@@ -663,7 +670,7 @@ export const western = {
         tracer.visible = bulletVis;
         if (bulletVis) {
           const targetX = ctx.losers.length > 1 ? 0 : 0.05;
-          vStart.set(-0.34, 0.98, 0.05);
+          vStart.set(mz[0], mz[1], mz[2] + 0.03);
           vEnd.set(targetX, 1.42, -2.25);
           vDir.subVectors(vEnd, vStart);
           const dist = vDir.length();
@@ -677,9 +684,9 @@ export const western = {
         casing.visible = t >= 2.42 && t <= 3.35;
         if (casing.visible) {
           casing.position.set(
-            -0.34 - casK * 0.85,
-            0.98 + casK * 1.15 - casK * casK * 1.95,
-            0.12 + casK * 0.35,
+            mz[0] - casK * 0.85,
+            mz[1] + casK * 1.15 - casK * casK * 1.95,
+            mz[2] + 0.1 + casK * 0.35,
           );
           casing.rotation.set(casK * 18, casK * 11, casK * 14);
         }
