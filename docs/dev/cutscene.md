@@ -132,7 +132,7 @@
 - 자리는 화면 비율에 맞춰 정함: 가로 = 왼쪽 나·오른쪽 집, 세로(휴대폰) = 아래 나·위 집.
 - 테스트 버전에만 창 아래 [🎬 집 산 장면 보기](코인 안 씀).
 
-## 4-6. 🚪 경기장 문 (불꽃 고리 물결 대신 — 1/2 기획, 사용자 'D 문이 좋을듯' · 세부는 확인 전, 코드 아직 없음)
+## 4-6. 🚪 경기장 문 (불꽃 고리 물결 대신 — 1/2 기획, 사용자 'D 문이 좋을듯' → 문 모양 ② 확정 · 1단계 시안 `/door-mock.html` test, 사용자가 보기 전 · 게임에는 아직 안 넣음)
 **왜**: 불꽃 고리는 광장과 경기장을 한 화면에 섞어 그려 무겁고(특수 재질·잘라 그리기·두 세상 자리와 빛 맞추기) 버그가 잦았음(`optimization.md` 10번). → **문이 화면을 완전히 가린 동안 통째로 바꿈.** 섞이는 순간이 0.
 
 **경기 시작 (문 1.4초, 소개 전체 10.2초는 그대로)**
@@ -147,7 +147,11 @@
 - **관전**(걸어 들어갈 때마다 나옴): 같은 문을 0.7초로 짧게(추천안).
 - **광장 바닥의 주황 고리**(경기 중 표시·관전 테두리)는 가벼워서 그대로(추천안).
 
-**문 모양 후보 (사용자가 고름)**: ① 체육관 철문(파란 두 짝, 둥근 창, 가로 손잡이) · ② 경기장 입장 게이트(남색 큰 문, 금색 선, 가운데 탁구채 무늬) · ③ 나무 강당 문(따뜻한 나무, 놋쇠 손잡이). 나중에 경기장마다 다른 문(빵집 문·교실 미닫이)으로 늘릴 수 있음.
+**문 모양 (✅ 1/2 사용자 확정 = ② 경기장 입장 게이트)**: 남색 큰 문 두 짝, 금색 선, 가운데 동그라미에 빨간 탁구채 + 공(열리면 반으로 갈라짐). 나중에 경기장마다 다른 문(빵집 문·교실 미닫이)으로 늘릴 수 있음.
+
+**1단계 시안** = `door-mock.html`(`src/dev/doorMock.js`, 배경은 게임 사진 `public/mock/door-*.webp`). 문 자체는 `src/ui/arenaDoor.js` 한 파일(시간 `DOOR_T` · 그림 `leaf`·`emblem` · `run({ swap, t, style, on })`) — 2단계에서 게임이 그대로 씀. 소리 `audio.js playGate`.
+- 사용자가 고를 것: 닫힐 때 **여닫이 / 양옆에서 미닫이** · 빠르기(빠르게 0.75배 / 보통 / 느긋하게 1.35배) · 소리.
+- '준비 늦음' 단추 = 화면 계산을 일부러 멈춤(느린 노트북 흉내). 준비가 실패해도 문이 닫힌 채 안 갇힘.
 
 **만드는 방법(계획)**
 - 문은 3D 물건이 아니라 **화면 위에 덮는 두 짝의 그림 + CSS 움직임**(옮기기·돌리기·투명도만). 광장 카메라가 어디를 보든 똑같이 가려지고 그리기가 거의 안 늘어남. 게임 계산이 멈칫해도 문은 대체로 계속 움직임(그래픽 카드까지 바쁘면 같이 멈출 수 있음 — 노트북에서 확인).
@@ -157,12 +161,6 @@
 - 같이 고쳐짐: 지금은 경기장 재질의 '버리기'가 **경기 중에도 안 꺼짐**(`armWave`를 광장에만 부름).
 
 **순서 (단계마다 사용자 테스트)**: 1 시안 페이지(문 모양·빠르기 고르기, 일부러 늦추기 단추) → 2 경기 시작·끝 + 김제빵 → 3 관전·마을 쉼터 → 4 옛 물결 코드 지우기 + `?fps=1`로 전후 비교.
-
-**참고 그림 프롬프트** (3장 뽑아 고르기)
-- 공통 꼬리말: `, seen straight on from the front, closed double doors filling the entire frame edge to edge, warm cream light leaking through the center gap, stylized low-poly 3D game art, soft rounded chunky shapes, smooth clean materials, bright and friendly, no people, no text, no letters, no logos, no watermark, 16:9`
-- ① `Large blue painted steel school gymnasium double doors with round porthole windows and horizontal push bars`
-- ② `Grand navy blue sports arena entrance gate with thin gold trim and a simple embossed table tennis paddle emblem split across the two doors`
-- ③ `Warm honey-colored wooden auditorium double doors with simple raised panels and long brass handles`
 
 ## 5. 만드는 순서 (✅ 12/25)
 | 단계 | 넣을 곳 | 연출 | 길이 | 크기 |
@@ -203,6 +201,7 @@
 - '지각이다!' 소리는 사용자가 나중에 직접 찾아봄(지금 소리도 괜찮음).
 
 ## 안 하기로 한 것
+- 경기 시작 연출 다른 안(1/2): 탁구공 클로즈업 · 탁구채 휙 · 양쪽 판 닫힘 · 카메라 휙 · 번쩍 / 문 모양 체육관 철문·나무 강당 문.
 - 주차 빌딩과 섬 차고를 한 건물로 합치기(12/25, 하는 일이 달라 헷갈림).
 - 가게 창이 문 자리에서 커지며 나오기(12/25 사용자: 전처럼 바로 뜨는 게 나음).
 - 5분 안에 또 드나들면 짧게(12/25 사용자: 안 답답해서 필요 없음).
