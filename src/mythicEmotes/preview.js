@@ -4,6 +4,7 @@
 import { makeCharacter } from '../scene.js';
 import { applyLook } from '../items.js';
 import { makeFace } from '../faces.js';
+import { dressMatchChar } from '../motion/bend.js';
 import { playMythicVictory } from './index.js';
 
 let active = null;
@@ -13,11 +14,13 @@ let cachedDummy = null;
 function ensureChars(look) {
   if (!cachedWinner) cachedWinner = makeCharacter('#e0333c');
   if (look) applyLook(cachedWinner, look);
+  dressMatchChar(cachedWinner);
   cachedWinner.setHold(true);
 
   if (!cachedDummy) {
     cachedDummy = makeCharacter('#2f6fe0');
     cachedDummy.setFace(makeFace('surprised'));
+    dressMatchChar(cachedDummy);
   }
   cachedDummy.setHold(true);
   return { winner: cachedWinner, dummy: cachedDummy };
