@@ -1473,6 +1473,14 @@ export function playDoor(open, bell = false) {
   tick(out, t + 0.04, 520, 1.4, 0.05, 0.09); if (!bell) { mode(out, t + 0.05, 156, 0.03, 0.12); return; }
   for (const [d, a] of [[0.12, 1], [0.27, 0.7], [0.44, 0.4]]) for (const [f, k, l] of [[2349, 0.03, 0.2], [3729, 0.014, 0.12], [6100, 0.006, 0.06]]) mode(out, t + d, f * (d > 0.2 && d < 0.4 ? 1.122 : 1), k * a, l);
 }
+// 🚪 경기장 문 (cutscene.md 4-6장): shut = 다 닫히는 순간 묵직한 '쿵' · open = 걸쇠 '철컥' + 문이 밀리는 바람
+export function playGate(open) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.7);
+  if (!open) { mode(out, t, 62, 0.34, 0.11, 0.5); mode(out, t, 131, 0.13, 0.06); tick(out, t, 300, 0.9, 0.3, 0.035, 'lowpass'); tick(out, t + 0.02, 1500, 2.5, 0.05, 0.02); return; }
+  tick(out, t, 2100, 3, 0.16, 0.012); mode(out, t, 340, 0.05, 0.03); tick(out, t + 0.05, 900, 2, 0.1, 0.02); mode(out, t + 0.05, 96, 0.14, 0.09);
+  tick(out, t + 0.08, 520, 0.7, 0.07, 0.16);
+}
 // 🎁 가구 상자 (cutscene.md 4-5장): '쿵' → 리본 '사락' → 뚜껑 '뽁!' (때 = giftBox.js 숫자)
 export function playBox() {
   if (!ctx) return;
