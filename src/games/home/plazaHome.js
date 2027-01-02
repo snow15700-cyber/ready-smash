@@ -1611,7 +1611,7 @@ async function warmCold() {
   cold = false;
   if (!world.plaza) { await nextPaint(); buildPlazaNow(); } // 🚪 집에서 시작한 날: 광장을 여기(막 뒤)에서 처음 지음
   await Promise.race([world.plaza?.ready, wait(6000)]);
-  boardsPrep(); // 전광판 글자도 막 뒤에서
+  boardsPrep(); // 시계탑 글자도 막 뒤에서
   const w = world.warmPlaza({}); await Promise.race([w.done, wait(12000)]); w.stop();
 }
 // 직접 로그인한 사람도 그날 첫 접속이면 집으로 (접속 화면은 이미 지나감 → 평소 열쇠 화면으로)

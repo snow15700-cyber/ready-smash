@@ -10,11 +10,3 @@ export const GOAL_WEEKS = [
 
 // 1번으로 치는 09시 판: 끝까지 간(버리지 않은) 판 중 서버가 인정한 버틴 초가 runSecs 이상
 export const goalRunOk = (secs, runSecs = 10) => Number(secs) >= runSecs;
-
-// 마감 글자: 한국 시간 월요일 0시에 끝나면 '일요일 밤 12시까지'
-const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-export function goalDeadline(endsAt) {
-  const k = new Date(Date.parse(endsAt) + 9 * 3600e3);
-  if (k.getUTCHours() === 0 && k.getUTCMinutes() === 0) return `${DAYS[(k.getUTCDay() + 6) % 7]}요일 밤 12시까지`;
-  return `${DAYS[k.getUTCDay()]}요일 ${k.getUTCHours()}시까지`;
-}

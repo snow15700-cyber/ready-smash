@@ -1,7 +1,7 @@
 // 새 광장 섬 — 지금 게임의 진짜 건물·소품을 새 자리에 세움 (모양은 그대로, docs/dev/plaza/redesign.md)
 // 재질 가볍게(lightMat) · 작은 부품 그림자 끔 · 한 덩어리로 합치기(bakeArena) = 실제 광장과 같은 방법. 겨울이면 하늘에서 보이는 면에만 눈
 import * as THREE from 'three';
-import { addBox, canvasTex, seeded, std } from '../../arena-kit.js';
+import { seeded } from '../../arena-kit.js';
 import { bakeArena } from '../../arena-bake.js';
 import { lightMat, plazaTable } from '../../arena-plaza.js';
 import { buildMainHall } from '../../campusBuilding.js';
@@ -39,9 +39,8 @@ const MAKE = {
   parking: () => { const g = buildParkingLot(); g.position.set(0, 0, 0); g.rotation.y = 0; return g; },
   carshow: () => { const t = new THREE.Group(), F = ISLAND_SHOW.floor; buildShowPads(t); const g = at0(t, (F[0] + F[1]) / 2, 0, (F[2] + F[3]) / 2), q = new THREE.Group(); g.rotation.y = -Math.PI / 2; q.add(g); return q; }, // 앞 = +x → +z로
 };
-function mainHall(rnd) { // 본관 + 전광판 + 아래 연못 정원 (campusBuild.js와 같은 숫자)
-  const g = new THREE.Group(), hall = buildMainHall(g, rnd, { leg: true }), tx = canvasTex(1024, 384, (c, w, h) => { c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff8a3d'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#ffe08a'; c.font = 'bold 64px Jua, sans-serif'; c.textAlign = 'center'; c.fillText('1번 탁구대  김OO 7 : 5 이OO', w / 2, 130); c.fillStyle = '#9fe0ff'; c.font = 'bold 56px Jua, sans-serif'; c.fillText('오늘의 1등  박OO  12승', w / 2, 270); });
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.6), new THREE.MeshBasicMaterial({ map: tx })); s.position.set(-16, 17.2, hall.frontA + 0.42); s.name = 'scoreboard'; /* 진짜 글(다 같이 목표)은 ui/plazaBoards.js가 이 이름을 찾아 그림 */ s.userData.noBake = true; g.add(s); addBox(g, 15.5, 6.1, 0.2, std(0x15191c), -16, 17.2, hall.frontA + 0.3);
+function mainHall(rnd) { // 본관 + 아래 연못 정원 (campusBuild.js와 같은 숫자)
+  const g = new THREE.Group(); buildMainHall(g, rnd, { leg: true });
   g.add(buildUnder(() => new THREE.Group())); return g;
 }
 function pier(anim) { // 선착장·횟집·등대·고양이 쉼터: 지금 모형에서 절벽·돌계단만 빼고(새 땅이 대신함) 새 바다 높이로

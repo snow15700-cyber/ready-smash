@@ -28,7 +28,7 @@ import './ui/anniv.js'; // 🎂 오픈 한 달 기념 도장판 (docs/dev/annive
 import './ui/freeGacha.js';
 import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회원, E-07)
 import { boardsPrep } from './ui/plazaBoards.js';
-import { goalDebug, goalPrefetch } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
+import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
 import { SOLO } from './solo/flag.js';
 import { AI_LOOK } from './match.js';
@@ -240,7 +240,6 @@ entrySplash.init({ at: startAt, onOther: toPlazaStart, onEnter: (r, at) => {
   const r = await autoLogin();
   if (r === 'ok' && arenaOf(myEquip()) && arenaOf(myEquip()) !== 'gym') world.loadArenas(); // 내 경기 배경 코드를 미리 (입장 뒤가 아니라 로딩 창 뒤에서 짓게)
   if (SOLO) { entrySplash.setPlace('plaza'); entrySplash.setAuthDone(r); return; }
-  if (entrySplash.active) goalPrefetch(); // 🤝 전광판 숫자 (들어간 뒤가 아니라 지금)
   if (r === 'ok' && entrySplash.active && homeDue()) await Promise.race([loadHome().catch(() => {}), new Promise((q) => setTimeout(q, 5000))]); // 집이 있나 (집에서 시작할 차례일 때만 물어봄)
   if (!entryOther) entrySplash.setPlace(r === 'ok' && entrySplash.active && homeDue() && account.home?.house ? 'home' : 'plaza');
   entrySplash.setAuthDone(r);

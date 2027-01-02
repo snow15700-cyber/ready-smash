@@ -2,7 +2,7 @@
 // 배치는 docs/dev/plaza.md 8장(옛 20장). 위가 북쪽(−z). 좌표는 광장 좌표와 같은 m 단위.
 import { FAR_ON, hidesHill, buildFarVillage, buildFarBridge } from './games/village/farVillage.js';
 import * as THREE from 'three';
-import { addBox, canvasTex, seeded, std } from './arena-kit.js';
+import { addBox, seeded, std } from './arena-kit.js';
 import { buildMainHall } from './campusBuilding.js';
 import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
@@ -25,7 +25,6 @@ import { buildTrailDeco } from './xmas/trailDeco.js';
 import { buildPhotoSpots } from './xmas/photoSpots.js';
 import { buildPlazaExtras, buildPlazaInner } from './plazaInner.js';
 
-const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
 // 실제 광장(game = true)에서는: 탁구대·사람 표시는 광장 코드가 따로 그리고, 소품(나무·가로등·벤치…) 자리는 비워 둔다
 // (무료 모델을 한꺼번에 InstancedMesh로 채움 — src/campusModels.js). 시안 페이지는 지금 모양 → 버튼으로 모델
@@ -144,17 +143,7 @@ export function buildCampus({ game = false } = {}) {
   root.add(buildPitch()); // ⚽ 서쪽 밖 축구장 (사진 2, 줄무늬) + 골대 2개
 
   // 본관: 떠 있는 유리 막대 2개 + 검은 돌 기둥 (사진 1·2)
-  const hall = buildMainHall(root, rnd); // 다듬은 본관 (src/campusBuilding.js)
-  // 본관 앞면 전광판 (경기 점수·오늘의 1등)
-  const scr = canvasTex(1024, 384, (g, w, h) => {
-    g.fillStyle = '#0b1020'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#ff8a3d'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
-    g.fillStyle = '#ffe08a'; g.font = FONT(64); g.textAlign = 'center'; g.fillText('🔥 1번 탁구대  김OO 7 : 5 이OO', w / 2, 130);
-    g.fillStyle = '#9fe0ff'; g.font = FONT(56); g.fillText('🏆 오늘의 1등  박OO  12승', w / 2, 270);
-  });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.6), new THREE.MeshBasicMaterial({ map: scr }));
-  screen.position.set(-16, 17.2, hall.frontA + 0.42); root.add(screen); screen.name = 'scoreboard'; screen.userData.noBake = true; // 실제 광장: 경기 점수·랭킹 1등 (ui/plazaBoards.js) // 세로 핀(0.06+0.11) 앞으로
-  addBox(root, 15.5, 6.1, 0.2, std(0x15191c, { metalness: 0.4, roughness: 0.4 }), -16, 17.2, hall.frontA + 0.3); // 전광판 틀
+  buildMainHall(root, rnd); // 다듬은 본관 (src/campusBuilding.js)
 
   // 분수(연말엔 중앙 크리스마스 트리) + 가게 3개 (구역 배치는 campusLayout.js)
   const place = (g, o) => { g.position.set(o.x, 0, o.z); g.rotation.y = o.yaw || 0; root.add(g); return g; };

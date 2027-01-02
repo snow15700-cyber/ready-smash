@@ -68,12 +68,6 @@ async function real(b, sea, list) {
     const r = await p.evaluate(async ([S, mapSrc, map, W, H]) => {
       const THREE = await import('/node_modules/.vite/deps/three.js'), w = __smash.world, k = w.camera, cv = w.renderer.domElement;
       w.scene.traverse((o) => { if (o.isSprite && o.material.map?.image?.width > o.material.map?.image?.height * 1.3) o.visible = false; });
-      { // 본관 전광판: 늘 같은 예시 글 (안 그러면 서버를 기다리는 '불러오는 중…'이 그림에 남음)
-        const o = w.plaza.root.getObjectByName('scoreboard'), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 384;
-        g.fillStyle = '#0b1020'; g.fillRect(0, 0, 1024, 384); g.strokeStyle = '#ff8a3d'; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 374); g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = '#ffe08a'; g.font = 'bold 64px Jua, sans-serif'; g.fillText('1번 탁구대  김OO 7 : 5 이OO', 512, 130); g.fillStyle = '#9fe0ff'; g.font = 'bold 56px Jua, sans-serif'; g.fillText('오늘의 1등  박OO  12승', 512, 260);
-        if (o) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; o.material.map = t; if (o.material.emissiveMap) o.material.emissiveMap = t; o.material.needsUpdate = true; } else console.error('전광판을 못 찾음');
-      }
       k.position.set(...S.cam.p); k.fov = S.cam.fov; k.aspect = W / H; k.updateProjectionMatrix(); k.up.set(0, 1, 0); k.lookAt(...S.cam.l); k.updateMatrixWorld(); w.renderer.shadowMap.needsUpdate = true; w.render();
       const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(cv, 0, 0, W, H);
       return { pic: c.toDataURL('image/webp', 0.82), map: map && eval(mapSrc)(THREE, w.renderer, w.scene, k, S.spots, () => false, W, H) };

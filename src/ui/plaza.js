@@ -947,8 +947,8 @@ export function plazaFrame(now) {
   sky.update(now);
   plap('하늘·날씨·바다', pt); pt = pnow();
   gachaFrame(now);
-  boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
-  plap('뽑기·전광판', pt);
+  boardsFrame(now); // 시계탑·쉬는 시간 판 글자 (광장 20장 ②)
+  plap('뽑기·시계탑 글자', pt);
   // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
   const busyOf = (t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null;
   const busy = pz.watch ? [] : PLAZA.tables.map((_, t) => busyOf(t));

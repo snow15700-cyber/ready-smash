@@ -1,5 +1,5 @@
 // 🤝 다 같이 목표 (주간 협동 이벤트, accounts.md 8-2 · supabase/59_team_goal.sql)
-//  · 광장이 보이는 동안 1분마다 서버에서 숫자를 불러옴 → 전광판(plazaBoards.js)이 goal.data를 그린다
+//  · 광장이 보이는 동안 1분마다 서버에서 숫자를 불러옴 (본관 전광판은 1/2 사용자 요청으로 없앰 — 알림·보상 창만)
 //  · 목표를 채운 걸 처음 보면 '🎉 다 같이 목표 달성!' 알림 (주마다 이 기기에서 한 번)
 //  · 받을 보상(todo)이 있으면 광장에서 '🎁 보상 받기' 창 → 무료 뽑기 + 칭호 [드림팀]
 import { account, goalClaim, goalStatus, store } from '../account.js';
@@ -19,18 +19,6 @@ const BUSY = ['fishing-on', 'cover-on', 'gacha-on', 'intro', 'pz-bubble', 'scope
 const inPlaza = () => !$('lobby').classList.contains('hidden') && !document.hidden;
 const calm = () => inPlaza() && $('dress').classList.contains('hidden') && !BUSY.some((c) => document.body.classList.contains(c))
   && ![...document.querySelectorAll('.howto-pop, #rank, #login, #pin-change')].some((el) => !el.classList.contains('hidden')); // 업데이트 창·랭킹 등이 열려 있으면 닫은 뒤에
-
-// 🚪 접속 화면 뒤에서 숫자만 먼저 받음 → 전광판을 들어가기 전에 그려 둠 (plazaBoards.js boardsPrep). 알림·보상 창은 들어간 뒤 평소대로
-let early = false;
-const meKey = () => (account.loggedIn ? account.player?.id || account.nick : '');
-export async function goalPrefetch() {
-  if (busy || goal.data) return;
-  busy = true; const me = meKey();
-  try {
-    const r = await goalStatus();
-    if (r && me === meKey()) { goal.data = r; goal.at = performance.now(); who = me; early = true; }
-  } catch { /* 들어간 뒤 평소대로 다시 */ } finally { busy = false; }
-}
 
 async function refresh() {
   busy = true;
@@ -106,10 +94,9 @@ $('goal-gift').addEventListener('click', async (e) => {
 // 3초마다 살펴보고: 광장이 보이면 1분마다(로그인 계정이 바뀌면 바로) 불러오기 · 창 띄울 때 기다리기
 setInterval(() => {
   if (!inPlaza() || busy) return;
-  const me = meKey();
-  if (me !== who) { early = false; who = me; skipped = new Set(); refresh(); return; }
+  const me = account.loggedIn ? account.player?.id || account.nick : '';
+  if (me !== who) { who = me; skipped = new Set(); refresh(); return; }
   if (!goal.data || performance.now() - goal.at > POLL_MS) { refresh(); return; }
-  if (early) { early = false; afterLoad(); return; }
   showGift();
 }, 3000);
 
