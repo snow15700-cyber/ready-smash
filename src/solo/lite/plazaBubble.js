@@ -2,4 +2,3 @@
 export const bub = { phase: 'off', q: 0 };
 export const bubbleArena = () => false, bubbleLook = () => null, bubbleSeated = () => false, waveMoving = () => false, doorMoving = () => false, doorDraw = () => true; // 경기장 문도 없음: 늘 그림
 export const aiWaveCam = () => {}, warmWave = () => {}, waveFxObjs = () => [], waveReady = () => true, matchWaveDebug = () => ({ on: false, q: 0 });
-export const doorMoving = () => false, doorDraw = () => true; // 🚪 경기장 문도 없음
