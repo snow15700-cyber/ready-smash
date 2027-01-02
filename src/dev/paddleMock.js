@@ -1,5 +1,5 @@
 // ⚔️ 신화 탁구채 시안 (/paddle-mock.html, docs/dev/paddle-myth.md) — 진짜 경기 화면·컷신·승리 포즈 코드를 그대로 씀
-//  주소: ?v=look|rally|point|cut|win(장면) · &style=black|silver(칼 모양) · &n=1|9|19(랠리 시작) · &eye=op(상대 눈) · &slow=1 · &t=1.2(그 순간에 멈춤) · &shot=1(단추 숨김)
+//  주소: ?v=look|slash|rally|point|cut|win(장면) · &k=tok|pang|spin|block|serve|smash&hand=fore|back(베기) · &old=1(예전 밀어 치기) · &n=1|9|19(랠리 시작) · &eye=op|near(상대가 들었을 때·가까이) · &slow=1 · &t=1.2(그 순간에 멈춤) · &shot=1(단추 숨김)
 let vt = 1000; performance.now = () => vt; // 느린 동작·멈춤이 모두 같은 시계를 쓰게
 const { createWorld, CHAR_Z, PADDLE_OFFSET } = await import('../scene.js');
 const { ballPos, HIT_Z, HOLD, findIdealHit, planShot, planSmash, sideSign, simulate, TY } = await import('../physics.js');
@@ -14,7 +14,7 @@ const { MAX_X } = await import('../stroke.js');
 const A = await import('../audio.js');
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
-const st = { v: q.get('v') || 'look', style: q.get('style') || 'black', n: +(q.get('n') || 1), op: q.get('eye') === 'op', slow: q.get('slow') === '1' };
+const st = { v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
 const freeze0 = q.has('t') ? +q.get('t') : null; let freeze = freeze0;
 if (q.get('shot') === '1') document.body.classList.add('shot');
 const w = createWorld($('cv')), sec = () => vt / 1000;
@@ -30,24 +30,55 @@ function clear() {
 }
 function arm(i) { // i번 선수가 칼을 듦
   for (const c of chars) c.setPaddleModel(null);
-  const c = held = chars[i]; c.setPaddleModel(makeKatana(st.style)); c.fx = 'katana'; c.sound = 'katana'; chars[1 - i].fx = chars[1 - i].sound = null;
+  const c = held = chars[i]; c.setPaddleModel(makeKatana()); c.paddleModel.userData.slash = !st.old; c.fx = 'katana'; c.sound = 'katana'; chars[1 - i].fx = chars[1 - i].sound = null;
   for (const x of chars) { dressMatchChar(x, true); x.setOpacity(1, 1); }
   return c;
 }
 function stand(c, x, s) { c.group.visible = true; c.group.position.set(x, 0, sideSign(s) * CHAR_Z); c.group.rotation.y = s ? Math.PI : 0; c.body.position.y = 0; c.body.rotation.set(0, 0, 0); }
 const matchCam = (x, dt) => { w.camera.aspect = innerWidth / innerHeight; w.camera.up.set(0, 1, 0); w.updateCamera(0, x, Math.max(dt, 0.001), 0); };
 
+const ORDER = [['tok', '톡', '손목으로 짧게 끊기'], ['pang', '팡!', '크게 올려베기'], ['spin', '스핀', '낮게 가로베기'], ['block', '블록', '칼을 눕혀 막기'], ['serve', '서브', '비스듬히 스쳐 베기'], ['smash', '스매시', '머리 위에서 두 손으로 내려베기']];
+const shoot = (k, side, segs, t, i, dir) => computeShot({ mode: '1v1', seed: 11, shotIdx: i, rally: 2, segs, serve: false, side, t, grade: k === 'block' ? 'block' : 'good', dir, hold: HOLD, spin: k === 'spin' ? 1 : 0, power: k === 'pang' ? 1 : k === 'tok' ? 0 : 0.5 });
 const VIEW = {
   // 🔍 칼만 크게 돌려 보기: 평소 → 랠리 10 → 20 이 되풀이
-  look: { start() { arm(0); look = makeKatana(st.style); look.scale.setScalar(2.1); look.position.set(0, 1.35, 0); w.scene.add(look); w.setBall([0, -5, 0], false); w.ball.visible = false; },
+  look: { start() { arm(0); look = makeKatana(); look.scale.setScalar(2.1); look.position.set(0, 1.35, 0); w.scene.add(look); w.setBall([0, -5, 0], false); w.ball.visible = false; },
     step(e, dt) {
       const n = Math.floor(e / 4) % 3; look.userData.setRally([0, 10, 20][n]) && !freeze && snd('katana_wake'); look.userData.tick(sec());
       look.rotation.set(0.1, e * 0.7, -0.62); w.camera.aspect = innerWidth / innerHeight; w.camera.up.set(0, 1, 0); w.camera.fov = 40; w.camera.position.set(0, 1.5, 2.5); w.camera.lookAt(0, 1.3, 0); w.camera.updateProjectionMatrix();
       say(['평소', '랠리 10회', '랠리 20회'][n], '');
     }, stage: true },
+  // ⚔️ 베기: 공 종류마다 한 번씩 (k = all이면 차례로). 나 = 아래쪽, 상대 = 위쪽
+  slash: { start() {
+    const s = st.eye === 'me' ? 0 : 1, m = sideSign(s); arm(s); chars[1 - s].group.visible = false; if (!s) chars[0].setOpacity(0.38, 0.9);
+    held.paddleModel.userData.setRally(st.n >= 19 ? 20 : st.n >= 9 ? 10 : 0); S = { s, m, i: -1, next: 0 };
+  }, step(e, dt) {
+    const now = sec(), { s, m } = S, c = held;
+    if (e >= S.next) { // 다음 공
+      S.i++; const k = S.k = st.k === 'all' ? ORDER[S.i % ORDER.length][0] : st.k, fore = S.fore = k === 'smash' || k === 'serve' ? true : st.k === 'all' ? Math.floor(S.i / ORDER.length) % 2 ? !st.fore : st.fore : st.fore;
+      const x = (fore ? 0.3 : -0.25) * m, f = [-0.1 * m, 1.0, -HIT_Z * m]; S.next = e + 2.4; S.hit = false; S.out = null; c.fore = fore;
+      if (k === 'serve') { S.in = null; S.ex = { t: now + 1.1, pos: [0.16 * m, TY + 0.3, HIT_Z * m], side: s }; }
+      else { S.in = simulate(f, planShot(f, 1 - s, 'good', x < 0 ? -1 : 1, 5, false, 1), now + 0.35, 'hit', { side: 1 - s, grade: 'good' }); S.ex = { ...findIdealHit(S.in, s, MAX_X), side: s }; }
+      S.x = S.ex.pos[0] - (k === 'serve' ? PADDLE_OFFSET.right : fore ? FORE_OFF : 0) * m;
+    }
+    const k = S.k;
+    if (!S.hit && now >= S.ex.t) {
+      S.hit = true; const p = S.ex.pos;
+      if (k === 'smash') { S.t0 = S.ex.t + 0.75; const g = planSmash(p, s, 0, 7, 0.31); S.out = simulate(p, g.v, S.t0, 'hit', { side: s, grade: 'perfect', smash: true, g: g.g }); startHit(c, { t: S.ex.t, t0: S.t0, p, v: g.v, smash: true, hs: S.ex.t }); S.from = p; }
+      else if (k === 'serve') { S.t0 = S.ex.t + 0.05; const v = planShot(p, s, 'good', 0, 5, false, 1); S.out = simulate(p, v, S.t0, 'hit', { side: s, grade: 'good' }); startHit(c, { t: S.ex.t, t0: S.t0, p, v, k }); S.from = p; }
+      else { const h = shoot(k, s, S.in, S.ex.t, 1, 0); S.t0 = h.t0; S.out = h.segs; S.from = h.from; startHit(c, { t: S.ex.t, t0: h.t0, p: h.from, v: h.v, k, sd: -Math.sign(h.ax || 0) * m }); }
+      S.pop = false;
+    }
+    if (S.hit && !S.pop && now >= (k === 'smash' ? S.t0 : S.ex.t)) { S.pop = true; w.hitFx(c, S.from, k === 'smash' || k === 'pang' ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(k === 'smash' || k === 'pang' ? 'perfect' : 'good', S.from, undefined, c.sound); }
+    const toss = k === 'serve' && !S.hit, u = toss ? 1 - (S.ex.t - now) / 1.1 : 0;
+    const ball = toss ? [S.ex.pos[0], S.ex.pos[1] + Math.max(0, Math.sin(u * Math.PI) * 0.35), S.ex.pos[2]] : S.hit ? (now < S.t0 ? S.from : ballPos(S.out, now)) : ballPos(S.in, now);
+    w.setBall(ball, true, true); stand(c, S.x, s);
+    rallyPose(c, { now, dt: Math.max(dt, 0.001), me: s === 0, front: k !== 'smash' && k !== 'serve', serve: toss, ex: S.hit ? null : S.ex, hitPos: S.ex.pos, ball, clear: s === 1 });
+    if (st.eye === 'near') { w.camera.aspect = innerWidth / innerHeight; w.camera.up.set(0, 1, 0); w.camera.fov = 42; w.camera.position.set(S.x + 0.5, 1.45, -CHAR_Z + 2.3); w.camera.lookAt(S.x, 0.9, -CHAR_Z); w.camera.updateProjectionMatrix(); } else matchCam(s ? 0 : S.x, dt);
+    const o = ORDER.find((x) => x[0] === k); say(o[1], st.old ? '예전 동작 (밀어 치기)' : o[2]);
+  } },
   // 🏓 랠리: 정해진 수부터 세어 올라가 10·20에서 깨어남
   rally: { start() {
-    const me = st.op ? 1 : 0; arm(me); chars[0].setOpacity(0.38, 0.9);
+    const me = st.eye === 'me' ? 0 : 1; arm(me); chars[0].setOpacity(0.38, 0.9);
     const from = [0.1, 1.0, HIT_Z]; S = { n: st.n - 1, i: 0, me, x: [-0.19, 0.19], tx: [-0.19, 0.19], cur: null, sd: 1 };
     const segs = simulate(from, planShot(from, 0, 'good', 0, 5, false, 1), sec() + 0.5, 'hit', { side: 0, grade: 'good' }); S.segs = segs; S.ex = { ...findIdealHit(segs, 1, MAX_X), side: 1 }; aimAt();
     held.paddleModel.userData.setRally(0);
@@ -55,8 +86,8 @@ const VIEW = {
     const now = sec();
     if (now >= S.ex.t) {
       const s = S.ex.side, c = chars[s]; S.i++; S.n++;
-      const perfect = S.i % 3 === 0, pow = [0.2, 0.9, 0.5][S.i % 3], shot = computeShot({ mode: '1v1', seed: 11, shotIdx: S.i, rally: 2, segs: S.segs, serve: false, side: s, t: S.ex.t, grade: 'good', dir: [0, 1, -1, 1][S.i % 4], hold: HOLD, spin: 0, power: pow });
-      startHit(c, { t: S.ex.t, t0: shot.t0, p: shot.from, v: shot.v, k: pow > 0.8 ? 'pang' : 'tok', sd: 0 });
+      const perfect = S.i % 3 === 0, k = ['tok', 'pang', 'spin', 'block'][Math.floor(S.i / 2) % 4], shot = shoot(k, s, S.segs, S.ex.t, S.i, [0, 1, -1, 1][S.i % 4]);
+      startHit(c, { t: S.ex.t, t0: shot.t0, p: shot.from, v: shot.v, k, sd: -Math.sign(shot.ax || 0) * sideSign(s) });
       if (held.paddleModel.userData.setRally(S.n) && !freeze0) snd('katana_wake');
       w.hitFx(c, shot.from, perfect ? 'perfect' : 'good'); if (freeze0 == null) A.playHit(perfect ? 'perfect' : 'good', shot.from, undefined, c.sound);
       S.from = shot.from; S.t0 = shot.t0; S.segs = shot.segs; S.ex = { ...(shot.next || findIdealHit(shot.segs, 1 - s, MAX_X)), side: 1 - s }; aimAt();
@@ -113,17 +144,18 @@ const { Color } = await import('three'), dusk = new Color('#3a3050');
 function ui() {
   const row = (label, list, on, pick) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: label }), ...list.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.className = on(v) ? 'on' : ''; b.onclick = () => { A.initAudio(); pick(v); freeze = null; ui(); go(); }; return b; })); return d; };
   const rows = [
-    row('장면', [['look', '칼 자세히'], ['rally', '랠리'], ['point', '점수 땄을 때'], ['cut', '스매시 컷신'], ['win', '승리 포즈']], (v) => st.v === v, (v) => { st.v = v; }),
-    row('칼날', [['black', '검은 칼날'], ['silver', '은빛 칼날']], (v) => st.style === v, (v) => { st.style = v; }),
+    row('장면', [['slash', '베기'], ['look', '칼 자세히'], ['rally', '랠리'], ['point', '점수 땄을 때'], ['cut', '스매시 컷신'], ['win', '승리 포즈']], (v) => st.v === v, (v) => { st.v = v; }),
   ];
   if (st.v === 'rally' || st.v === 'point') rows.push(row('랠리', [[1, '처음부터'], [9, '10회 무렵'], [19, '20회 무렵']], (v) => st.n === v, (v) => { st.n = v; }));
-  if (st.v === 'rally') rows.push(row('보는 눈', [[false, '내가 들었을 때'], [true, '상대가 들었을 때']], (v) => st.op === v, (v) => { st.op = v; }));
+  const sl = st.v === 'slash';
+  if (sl) rows.push(row('공', [['all', '차례로'], ...ORDER], (v) => st.k === v, (v) => { st.k = v; }), row('자리', [[true, '오른쪽 공'], [false, '왼쪽 공']], (v) => st.fore === v, (v) => { st.fore = v; }));
+  if (sl || st.v === 'rally') rows.push(row('보는 눈', [['me', '내가 들었을 때'], ['op', '상대가 들었을 때'], ...(sl ? [['near', '가까이']] : [])], (v) => st.eye === v, (v) => { st.eye = v; }), row('동작', [[false, '새 베기'], [true, '예전 밀어 치기']], (v) => st.old === v, (v) => { st.old = v; }));
   rows.push(row('빠르기', [[false, '보통'], [true, '느리게']], (v) => st.slow === v, (v) => { st.slow = v; }));
   $('bar').replaceChildren(...rows);
 }
 ui(); $('load').hidden = true; go();
 function at(e, v = st.v) { st.v = v; freeze = e; go(); while (sec() - t0 < e) step(1 / 60); } // 그 순간까지 돌리고 멈춤 (촬영·점검용)
-window.__pad = { w, st, at, step, chars, get S() { return S; } };
+window.__pad = { go, w, st, at, step, chars, get S() { return S; } };
 if (freeze != null) at(freeze);
 let last = 0;
 requestAnimationFrame(function loop(ms) { requestAnimationFrame(loop); const dt = Math.min(0.05, (ms - last) / 1000); last = ms; if (freeze == null) step(dt); });
