@@ -5,7 +5,7 @@ const BASE = process.env.BASE || 'http://localhost:5199', OUT = process.env.OUT 
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('오류', e.message));
-  await p.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html');
+  await p.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html?lite=0');
   const pics = await p.evaluate(async () => {
     const THREE = await import('/node_modules/.vite/deps/three.js'), { buildWinterVillage } = await import('/src/games/village/build.js'), { makeSky } = await import('/src/games/village/sky.js'), { createClub } = await import('/src/games/village/club.js'), { LIST } = await import('/src/games/village/clubDance.js'), { farCam, FAR_PIC: [W, H] } = await import('/src/games/village/farLights.js'); // 카메라·크기 = 접속 불빛 자리와 같이 씀
     const scene = new THREE.Scene(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(2); R.setSize(W, H, false); R.setClearColor(0, 0); R.shadowMap.enabled = true;

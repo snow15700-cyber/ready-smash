@@ -601,7 +601,7 @@ export function createPlazaView(world, handlers) {
   }
 
   // ───── 입력: 왼쪽 클릭(탭) = 걷기, 왼쪽·오른쪽 버튼 끌기(휴대폰은 한 손가락 끌기) = 돌리기, 휠(두 손가락) = 가까이/멀리 ─────
-  // 끄는 방향(12/12 사용자 확정): 기본은 화면을 잡아끄는 방식(오른쪽으로 끌면 왼쪽, 아래로 끌면 위를 봄), ⚙️ 설정에서 좌우·상하 반전 (src/camPrefs.js) — 1인칭·3인칭·셀카 모두 같음
+  // 끄는 방향(1/2 사용자 확정): 기본은 좌우·상하 반전 켬(끄는 쪽을 봄), ⚙️ 설정에서 끄면 화면을 잡아끄는 방식 (src/camPrefs.js) — 1인칭·3인칭·셀카 모두 같음
   const canvas = world.renderer.domElement;
   const ptrs = new Map(); // pointerId → { x, y, x0, y0, t0, btn, moved }
   let pinch0 = 0, pinchDist0 = 0;
@@ -658,7 +658,7 @@ export function createPlazaView(world, handlers) {
   });
   function turnBy(dx, dy) {
     const fp = cam.fpK > 0.5;
-    const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
+    const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 반전 켬(기본) = 끄는 쪽을 봄, 끄면 그 축은 잡아끄는 방식(풍경이 손을 따라옴)
     cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
     const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
     cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
