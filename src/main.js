@@ -107,7 +107,7 @@ import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
-import { bubbleArena, bubbleLook, bubbleSeated, doorDraw, doorMoving, warmWave } from './ui/plazaBubble.js';
+import { bubbleArena, bubbleLook, bubbleSeated, darkFrame, doorDraw, doorMoving, warmWave } from './ui/plazaBubble.js';
 import { kc } from './games/kimch/hook.js';
 
 const lobbyDemo = createLobbyDemo();
@@ -253,6 +253,7 @@ function loop() {
   // 📁 사진 앨범·네컷 창(src/ui/photoAlbum.js, body.photo-cover)도 같이 쉼
   // ❄️ 겨울 맞이 대단장 창(src/ui/newsWin.js, body.news-cover)도 같이 쉼 — 흐린 배경 + 영상 여러 개 + 3D가 한꺼번에 돌면 약한 노트북 그래픽이 버거움(12/14)
   const bc = document.body.classList;
+  if (!window.__smashPause && darkFrame(performance.now() / 1000)) { requestAnimationFrame(loop); return; } // 💡 경기장으로 넘어가며 어두워지는 0.6초: 이전 세상만 그림 (ui/plazaBubble.js)
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
   if (!game && !match && !bc.contains('myth-cut') && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || bc.contains('star-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
   // 접속 화면(src/ui/entrySplash.js): 준비 중이거나 누르기를 기다리는 동안엔 뒤 3D를 쉬게 한다
@@ -338,7 +339,7 @@ function loop() {
   if (bc.contains('tt-join')) { /* 👀 마을 쉼터 관전에 붙는 중: 경기장만 짓고 그리진 않음 (마을 화면이 덮고 있음, village.md 31장) */ }
   else { // 📦 쉿, 낚시 금지 컷신 그림(body.st-cut)이 화면을 다 덮는 동안은 그리기만 쉼 (소리·움직임은 그대로)
     tickMythicPreview(now, curScreen === 'dress' || bc.contains('myth-cut'));
-    const draw = doorDraw() && (game || match || !bc.contains('st-cut')); // 🚪 경기장 문이 닫히는 동안은 마지막 장면 그대로
+    const draw = doorDraw() && (game || match || !bc.contains('st-cut')); // 💡 마을 쉼터에서 넘어가며 어두워지는 동안은 안 그림
     if (!perf) { if (draw) world.render(); } else { if (perf.beforeRender(now) && draw) world.render(); perf.afterRender(); }
   }
   if (entrySplash.active) {

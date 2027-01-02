@@ -1,6 +1,6 @@
-// 🏓 광장 → 경기장 넘어가기 시안 (travel-mock.html, docs/dev/cutscene.md 4-6장): ① 탁구대로 이어지기 ② 불 꺼지고 탁구대만 · 비교용 지금 문
+// 🏓 광장 → 경기장 넘어가기 시안 (travel-mock.html, docs/dev/cutscene.md 4-6장): ① 탁구대로 이어지기 ② 불 꺼지고 탁구대만
 // 두 곳 탁구대는 크기가 같으므로 카메라를 '탁구대 기준 자리'로 움직이면, 바꾸는 순간 탁구대가 화면 똑같은 곳에 있음.
-// 광장과 경기장을 같이 그리는 프레임은 없음. 점검용 주소: ?v=table|light|door &speed= &sky= &table= &late= &sound= &shot=1
+// 광장과 경기장을 같이 그리는 프레임은 없음. 점검용 주소: ?v=table|light &speed= &sky= &table= &late= &sound= &shot=1
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { PLAZA } from '../arena-plaza.js';
@@ -8,18 +8,17 @@ import { initAudio, playCrowd, playGate, playTable } from '../audio.js';
 import { HALF_L, HALF_W, TY } from '../physics.js';
 import { createPlazaSky, skyHold } from '../plazaSky.js';
 import { CHAR_Z, createWorld } from '../scene.js';
-import { createArenaDoor, DOOR_T } from '../ui/arenaDoor.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
 const OPT = {
-  v: [['table', '1. 탁구대로'], ['light', '2. 불 꺼짐'], ['door', '지금 문']],
+  v: [['table', '1. 탁구대로'], ['light', '2. 불 꺼짐']],
   speed: [['fast', '빠르게'], ['mid', '보통'], ['slow', '느긋하게']],
   sky: [['afternoon', '낮'], ['sunset', '해 질 녘'], ['night', '밤']],
   table: [['blue', '파랑'], ['wood', '원목'], ['purple', '보라']],
   late: [['0', '없음'], ['0.5', '0.5초']],
   sound: [['1', '켬'], ['0', '끔']],
 };
-const S = { v: 'table', speed: 'mid', sky: 'afternoon', table: 'blue', late: '0', sound: '1' }, K = { fast: 0.75, mid: 1, slow: 1.4 };
+const S = { v: 'light', speed: 'mid', sky: 'afternoon', table: 'blue', late: '0', sound: '1' }, K = { fast: 0.75, mid: 1, slow: 1.4 };
 
 // ───── 세상 ─────
 const canvas = $('cv'), world = createWorld(canvas), cam = world.camera, T = PLAZA.tables[0];
@@ -92,7 +91,6 @@ function aimSpot(grow, dark) {
 
 // ───── 재생 ─────
 let run = null, last = 0, tail = null;
-const door = createArenaDoor(document.body); door.prepare();
 const snd = () => S.sound === '1', cheer = (v, n) => snd() && playCrowd('roar', v, null, n, false);
 const stall = () => { const e = performance.now() + +S.late * 1000; while (performance.now() < e); }; // 일부러 멈춤 = 느린 노트북 흉내
 const clear = () => { ghost.style.opacity = spot.style.opacity = flash.style.opacity = 0; };
@@ -113,20 +111,11 @@ function finish() {
   if (r.kind === 'match') tail = { t: -0.9 }; // 소개 자리에서 잠깐 머문 뒤 치는 자리로 (시안에서만)
   r.ok(r);
 }
-async function runDoor(r) {
-  const D = DOOR_T[r.kind], t = Object.fromEntries(Object.entries(D).map(([k, v]) => [k, v * r.k])), t0 = performance.now();
-  await door.run({ t, swap: () => { stall(); show(r.to); pose = END[r.kind]; r.hold = false; }, on: (e) => {
-    if (e === 'shut') { r.hold = true; if (snd()) playGate(false); if (r.to) cheer(0.18, 6); }
-    if (e === 'open') { if (snd()) playGate(true); if (r.to) cheer(0.6, 8); }
-  } });
-  r.len = (performance.now() - t0) / 1000; finish();
-}
 // 한 프레임의 연출. 바꾸는 프레임: 마지막 광장을 이미 그린 뒤 → 바꾸고 → 같은 자리에서 경기장을 그림
 function step(r, dt, gap) {
   const was = r.t; r.t += dt;
   if (r.t < 0) return;
   if (was >= 0) r.gaps.push(gap);
-  if (r.v === 'door') { if (!r.on) { r.on = true; runDoor(r); } return; }
   const P = PLAN[r.v][r.kind], len = P.path.at(-1)[0];
   if (was < 0) r.t = 0;
   let t = r.t / r.k;
@@ -155,7 +144,6 @@ function frame(ms) {
   if (run) step(run, dt, gap);
   else if (tail) { tail.t += dt; if (tail.t > 0) pose = along([[0, POSE.vs], [0.5, [[-1.7, 0.35, 1.75], [1.6, 0, 0.95]]], [1.1, POSE.play]], tail.t); if (tail.t > 1.1) tail = null; }
   aim();
-  if (run?.hold) return; // 문이 닫힌 동안은 3D를 안 그림 (게임과 같음)
   if (!inArena) sky.update(ms / 1000);
   world.setBall([0, -5, 0], false); world.render();
   window.__travel.frames++;
@@ -172,7 +160,7 @@ for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.d
 $('fold').onclick = () => { $('fold').textContent = $('lab').classList.toggle('hide') ? '펴기' : '접기'; };
 addEventListener('keydown', (e) => {
   if (e.repeat || run || !$('load').hidden) return;
-  const n = { Digit1: 'table', Digit2: 'light', Digit3: 'door' }[e.code]; if (n) pick('v', n);
+  const n = { Digit1: 'table', Digit2: 'light' }[e.code]; if (n) pick('v', n);
   if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur?.(); go(inArena ? 'back' : 'match'); }
 });
 if (Q.get('shot') === '1') $('lab').style.display = 'none';

@@ -1,12 +1,12 @@
 // 🏓 마을 탁구 쉼터에서 사람끼리 한 판 (docs/dev/village.md 31장)
 //  자리·준비·방장·한 판 더 = 광장 탁구대 코드 그대로(ui/plaza.js, 탁구대 번호만 100 + 마을 번호) · 여기는 마을 쪽 일만:
-//  걸어가서 서기 · 자리에서 벗어나면 내려오기 · 경기 시작/끝·관전 드나들기는 🚪 경기장 문으로 마을 ↔ 경기장 (마을 화면은 치우지 않고 쉬게만 함 → 끝나면 바로 그 자리)
+//  걸어가서 서기 · 자리에서 벗어나면 내려오기 · 경기 시작/끝·관전 드나들기는 💡 불 꺼짐으로 마을 ↔ 경기장 (마을 화면은 치우지 않고 쉬게만 함 → 끝나면 바로 그 자리)
 import { isVt, tName, vtOf } from '../../tableIds.js';
-import { DOOR_T } from '../../ui/arenaDoor.js';
+import { LIGHT_T } from '../../ui/lightsOut.js';
 import { BUBBLE_IN, BUBBLE_OUT } from '../../arena-plaza.js';
 import { PARK_SEATS, PARK_TABLE, SPOTS, parkAt, parkIn } from './map.js';
 
-// h = { api(plazaApi), view(), out() → 마을에 나와 걸을 수 있나, inside() → 마을 화면이 살아 있나, n() 마을 번호, cover(), near(k) 단추 다시, isNear(), go() 마을 쉬기 시작, back() 마을 다시 켜기, done() 문이 다 열림 }
+// h = { api(plazaApi), view(), out() → 마을에 나와 걸을 수 있나, inside() → 마을 화면이 살아 있나, n() 마을 번호, cover(), near(k) 단추 다시, isNear(), go() 마을 쉬기 시작, back() 마을 다시 켜기, done() 불이 다 켜짐 }
 export function createShelterPlay(h) {
   const { api } = h;
   let playing = false, there = false, lostAt = 0, tickN = 0, panelHome = null;
@@ -67,26 +67,26 @@ export function createShelterPlay(h) {
     if (d < 0.45) { there = true; lostAt = 0; } else if (there ? d > 0.7 : !p.moving) { lostAt ||= performance.now(); if (there || performance.now() - lostAt > 900) { api.unseat(); there = false; h.near(); } } else lostAt = 0; // 다른 데로 걸어감 = 내려오기
   }
 
-  /* ── 🚪 경기장 문 (cutscene.md 4-6장, ui/plazaBubble.js runDoor): 마을 화면은 멈춘 채 닫히고, 다 가린 뒤 마을 덮개를 걷거나(경기장이 보임) 다시 덮음 */
-  const body = document.body.classList, cv = () => h.cover().querySelector('.hm-cv');
-  let turn = 0;
+  /* ── 💡 불 꺼짐 (cutscene.md 4-6장, ui/plazaBubble.js runDark): 마을 화면은 멈춘 채 어두워지고, 탁구대만 남았을 때 마을 덮개를 걷거나(경기장이 보임) 다시 덮음 */
+  const body = document.body.classList, village = () => ({ cv: h.cover().querySelector('.hm-cv'), pts: h.view()?.tablePts() });
+  let turn = 0, lastSide = -1;
   function start() { // 방장이 '시작'을 보냄 → 마을은 쉬고 경기장이 열림
-    playing = true; const no = ++turn;
+    playing = true; const no = ++turn; lastSide = mine()?.s > 1 ? 1 : -1;
     h.go();
-    api.door({ enter: true, crowd: true, other: cv(), swap: () => { if (no === turn) h.cover().classList.remove('on'); } });
+    api.dark({ enter: true, t: mine()?.t ?? 100, side: lastSide, crowd: true, other: village, swap: () => { if (no === turn) h.cover().classList.remove('on'); } });
   }
-  // 경기 채널이 끝남 (ui/plaza.js가 자리·결과를 정리한 뒤): 문이 닫히고 마을로
+  // 경기 채널이 끝남 (ui/plaza.js가 자리·결과를 정리한 뒤): 어두워졌다가 마을로
   function end(r) {
     if (!isVt(r.pt) || !playing) return;
     const no = ++turn; blocked = r.code; // 방금 내가 하던 경기는 관전으로 안 붙음
-    body.add('home-on', 'tt-back'); // 문이 닫히는 동안 광장이 나서지 않게
-    api.door({ enter: false, still: true,
+    body.add('home-on', 'tt-back'); // 어두워지는 동안 광장이 나서지 않게
+    api.dark({ enter: false, t: r.pt, side: lastSide, still: true, other: village,
       swap: () => { if (no !== turn) return; h.back(); panel(!!mine()); if (mine()) h.view().toSeat(mine().s, true); }, // 걸어가던 중에 시작했어도 끝나면 자리에
       done: () => { if (no !== turn) return; playing = false; there = !!mine(); h.done(); } });
   }
 
   /* ── 👀 관전 (2단계): 경기 중인 쉼터 탁구대에 6m 안으로 걸어오면 저절로 경기장으로, 8m 밖·벽·경기 끝이면 마을로 = 광장 거품 관전(ui/plazaBubble.js) 그대로
-     붙는 동안(join)은 마을을 계속 보여 주며 뒤에서 경기장을 짓고, 다 되면 마을을 멈추고 문으로 들어감 */
+     붙는 동안(join)은 마을을 계속 보여 주며 뒤에서 경기장을 짓고, 다 되면 마을을 멈추고 불이 꺼지며 들어감 */
   let w = null, blocked = ''; // w = { t, code, phase: 'join' | 'in' | 'on' | 'out', at } · blocked = 나온 경기 (8m 밖으로 나갈 때까지 저절로 안 들어감)
   const from = () => { const p = h.view().myPos(); return Math.hypot(p.x - PARK_TABLE[0], p.z - PARK_TABLE[1]); };
   const here = () => { const p = h.view().myPos(); return parkIn(p.x, p.z); };
@@ -122,12 +122,12 @@ export function createShelterPlay(h) {
     const me = w; me.phase = 'in';
     api.watchOn(w.t, here(), h.view().camYaw() - ROT); // 붙는 동안 걸은 만큼
     h.look();
-    api.door({ enter: true, t: DOOR_T.watch, other: cv(), swap: () => { if (w === me) h.cover().classList.remove('on'); }, done: () => { if (w === me) me.phase = 'on'; } });
+    api.dark({ enter: true, t: w.t, T: LIGHT_T.watch, other: village, swap: () => { if (w === me) h.cover().classList.remove('on'); }, done: () => { if (w === me) me.phase = 'on'; } });
   }
   function shut() {
     const me = w, { p, yaw } = api.watchAt(); me.phase = 'out'; blocked = me.code;
     body.add('tt-back');
-    api.door({ enter: false, still: true, t: DOOR_T.watch,
+    api.dark({ enter: false, t: me.t, still: true, other: village, T: LIGHT_T.watch,
       swap: () => { if (w !== me) return; h.cover().classList.add('on'); h.view().start(); h.view().putAt(parkAt(...p), yaw + ROT); api.watchOff(); }, // 걸어 나온 그 자리로
       done: () => { if (w !== me) return; w = null; h.seen(); } });
   }
