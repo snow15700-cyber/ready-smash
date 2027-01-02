@@ -1,4 +1,4 @@
-// 🏘️ AI 주민 0단계 시안 (/residents-mock.html, docs/dev/residents.md 7장) — 여덟 명의 모습·걸음걸이를 보고 이름과 옷 색을 고르는 페이지. 게임 규칙·서버·AI 없음
+// 🏘️ AI 주민 0단계 시안 (/residents-mock.html, docs/dev/residents.md 7장) — 여덟 명의 모습·걸음걸이를 보는 페이지. 게임 규칙·서버·AI 없음
 // 주소: ?view=all|one|far · ?who=caster… · ?act=walk|a|b|talk · ?place=plaza|village(멀리서) · ?t=12 (그 초에 멈춤) · ?yaw=0.6 · ?shot=1 (아래 줄 숨김)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
@@ -7,11 +7,8 @@ import { talkBubble } from '../village/kid.js';
 import { RES, RESIDENTS } from './data.js';
 import { createResident, moveNames } from './people.js';
 
-const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math, KEY = 'smash-residents-pick';
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), { sin, cos, PI, max, min } = Math;
 const pick = (v, L, d) => (L.includes(v) ? v : d), st = { view: pick(q.get('view'), ['all', 'one', 'far'], 'all'), who: RES[q.get('who')] ? q.get('who') : 'caster', act: pick(q.get('act'), ['walk', 'a', 'b', 'talk'], 'walk'), place: pick(q.get('place'), ['plaza', 'village'], 'plaza') }, STOP = q.has('t') ? +q.get('t') || 0 : null, yaw0 = +q.get('yaw') || 0;
-let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 무시 */ }
-const choice = Object.fromEntries(RESIDENTS.map((r) => [r.id, { name: min(2, max(0, saved[r.id]?.name | 0)), color: saved[r.id]?.color === 1 ? 1 : 0 }]));
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch { /* 무시 */ } };
 document.body.classList.toggle('shot', q.has('shot'));
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.setPixelRatio(min(2, devicePixelRatio));
@@ -35,25 +32,24 @@ const WORLD = {
 for (const k of Object.keys(WORLD)) { const g = (WORLD[k].g = new THREE.Group()); WORLD[k].build(g); scene.add(g); }
 function setWorld(k) { const W = WORLD[k]; for (const j of Object.keys(WORLD)) WORLD[j].g.visible = j === k; scene.background = new THREE.Color(W.bg); scene.fog = new THREE.Fog(W.fog, 16, 60); hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity = W.hemi[2]; sun.color.set(W.sun[0]); sun.intensity = W.sun[1]; }
 
-const P = Object.fromEntries(RESIDENTS.map((r) => [r.id, createResident(r.id, choice[r.id].color)])), bub = talkBubble(); scene.add(bub.s); for (const r of RESIDENTS) scene.add(P[r.id].root);
+const P = Object.fromEntries(RESIDENTS.map((r) => [r.id, createResident(r.id)])), bub = talkBubble(); scene.add(bub.s); for (const r of RESIDENTS) scene.add(P[r.id].root);
 // 둥근 길(가로 a, 세로 b)을 자기 빠르기로 걷기: s = 걸은 거리 비슷한 각
 const PATH = {}; function walk(id, dt, a, b, x0 = 0, z0 = 0) { const w = (PATH[id] ||= { u: RESIDENTS.findIndex((r) => r.id === id) * 0.9 }), dx = -a * sin(w.u), dz = b * cos(w.u); w.u += (dt * RES[id].v * P[id].speed) / Math.hypot(dx, dz); const r = P[id].root; r.position.set(x0 + a * cos(w.u), 0, z0 + b * sin(w.u)); r.rotation.y = Math.atan2(-a * sin(w.u), b * cos(w.u)); }
 const now = () => ({ here: st.view === 'all' ? RESIDENTS : st.view === 'one' ? [RES[st.who]] : RESIDENTS.filter((r) => r.place === st.place) });
 
 /* ── 아래 줄 ── */
-const tab = (k, v, t, on) => `<button type="button" data-${k}="${v}" class="${on ? 'on' : ''}">${t}</button>`, NOTE = { all: '사람을 누르면 가까이 봅니다. 끌면 돌려 볼 수 있어요.', one: '걷기와 하는 일을 눌러 보고, 마음에 드는 이름과 옷 색을 골라 주세요.', far: '게임에서 보이는 거리입니다. 움직임만 보고도 누군지 알 수 있는지 봐 주세요.' };
+const tab = (k, v, t, on) => `<button type="button" data-${k}="${v}" class="${on ? 'on' : ''}">${t}</button>`, NOTE = { all: '사람을 누르면 가까이 봅니다. 끌면 돌려 볼 수 있어요.', one: '걷기와 하는 일을 눌러 보세요.', far: '게임에서 보이는 거리입니다. 움직임만 보고도 누군지 알 수 있는지 봐 주세요.' };
 let line = 0, lineT = 0, spin = yaw0;
 function draw() {
-  const r = RES[st.who], c = choice[st.who], one = st.view === 'one'; setWorld(st.view === 'one' ? r.place : st.view === 'far' ? st.place : 'plaza');
+  const r = RES[st.who], one = st.view === 'one'; setWorld(st.view === 'one' ? r.place : st.view === 'far' ? st.place : 'plaza');
   $('note').textContent = NOTE[st.view]; $('r-view').innerHTML = `<span>보기</span>${tab('view', 'all', '모두 보기', st.view === 'all')}${tab('view', 'one', '한 명씩', one)}${tab('view', 'far', '게임 거리에서', st.view === 'far')}${st.view === 'far' ? `<span class="in">곳</span>${tab('place', 'plaza', '광장', st.place === 'plaza')}${tab('place', 'village', '마을', st.place === 'village')}` : ''}`;
-  $('r-who').hidden = $('r-act').hidden = $('r-name').hidden = !one;
-  $('r-who').innerHTML = ['plaza', 'village'].map((p, i) => `<span class="${i ? 'in' : ''}">${i ? '마을' : '광장'}</span>${RESIDENTS.filter((x) => x.place === p).map((x) => tab('who', x.id, x.job, st.who === x.id)).join('')}`).join('');
-  $('r-act').innerHTML = `<span>움직임</span>${Object.entries(moveNames(st.who)).map(([k, t]) => tab('act', k, t, st.act === k)).join('')}`; $('r-name').innerHTML = `<span>이름</span>${r.names.map((n, i) => tab('name', i, n, c.name === i)).join('')}<span class="in">옷 색</span>${['가', '나'].map((n, i) => tab('color', i, n, c.color === i)).join('')}`;
+  $('r-who').hidden = $('r-act').hidden = !one;
+  $('r-who').innerHTML = ['plaza', 'village'].map((p, i) => `<span class="${i ? 'in' : ''}">${i ? '마을' : '광장'}</span>${RESIDENTS.filter((x) => x.place === p).map((x) => tab('who', x.id, x.name, st.who === x.id)).join('')}`).join('');
+  $('r-act').innerHTML = `<span>움직임</span>${Object.entries(moveNames(st.who)).map(([k, t]) => tab('act', k, t, st.act === k)).join('')}`;
   const L = now().here; for (const x of RESIDENTS) P[x.id].root.visible = L.includes(x); if (st.view === 'all') RESIDENTS.forEach((x, i) => P[x.id].root.position.set((i - 3.5) * 1.02, 0, 0));
-  $('tags').innerHTML = st.view === 'one' ? '' : L.map((x) => `<div class="nm" data-id="${x.id}">${x.names[choice[x.id].name]}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
+  $('tags').innerHTML = st.view === 'one' ? '' : L.map((x) => `<div class="nm" data-id="${x.id}">${x.name}<small>${x.job}</small></div>`).join(''); bub.s.visible = false; line = 0; lineT = 0; if (one && st.act === 'talk') bub.set(r.lines[0]); resize();
 }
-$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.id === 'copy') return; const d = b.dataset; for (const k of ['view', 'who', 'act', 'place']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; if (d.name) choice[st.who].name = +d.name; if (d.color) { choice[st.who].color = +d.color; P[st.who].wear(+d.color); } keep(); draw(); });
-$('copy').addEventListener('click', async () => { const t = RESIDENTS.map((r) => `${r.job}: ${r.names[choice[r.id].name]}, 옷 ${'가나'[choice[r.id].color]}`).join('\n'); let ok = true; try { await navigator.clipboard.writeText(t); } catch { ok = false; } $('copy').textContent = ok ? '복사했어요' : '복사가 안 돼요'; if (!ok) window.prompt('아래 글을 복사해 주세요', t); setTimeout(() => { $('copy').textContent = '고른 것 복사하기'; }, 1600); });
+$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; for (const k of ['view', 'who', 'act', 'place']) if (d[k]) st[k] = d[k]; if (d.who) spin = yaw0; draw(); });
 let drag = null; const cv = renderer.domElement, v = new THREE.Vector3(); cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, m: 0 }; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const d = e.clientX - drag.x; drag.x = e.clientX; drag.m += Math.abs(d); spin += d * 0.008; });
 cv.addEventListener('pointerup', (e) => { if (drag?.m < 5 && st.view !== 'one') { let best = null, bd = 70; for (const r of now().here) { v.copy(P[r.id].root.position).setY(0.7).project(cam); const d = Math.abs((v.x * 0.5 + 0.5) * innerWidth - e.clientX); if (d < bd) { bd = d; best = r.id; } } if (best) { st.who = best; st.view = 'one'; spin = yaw0; draw(); } } drag = null; });
 let W = 1, Hh = 1; function resize() { W = innerWidth; Hh = innerHeight - (q.has('shot') ? 0 : $('bar').offsetHeight); renderer.setSize(W, Hh); cam.aspect = W / Hh; cam.updateProjectionMatrix(); } addEventListener('resize', resize);

@@ -1,21 +1,21 @@
-// 🏘️ AI 주민 여덟 명 (docs/dev/residents.md 2장). 이름은 후보 셋(첫째 = 추천) — 0단계 시안에서 사용자가 고르면 하나로 줄임
-// v = 걷는 빠르기(m/s) · acts = 하는 일 두 가지 · lines = 말투 보기
+// 🏘️ AI 주민 여덟 명 (docs/dev/residents.md 2장). 이름·옷 색은 사용자 확정(2027-01-02)
+// color = 옷 색(0 = 가, 1 = 나) · v = 걷는 빠르기(m/s) · acts = 하는 일 두 가지 · lines = 말투 보기
 export const RESIDENTS = [
-  { id: 'caster', place: 'plaza', job: '자칭 해설위원', names: ['한마디', '나중계', '마이크 박'], v: 0.95, acts: ['경기 중계', '혼자 환호'],
+  { id: 'caster', place: 'plaza', job: '자칭 해설위원', name: '마이크 박', color: 0, v: 0.95, acts: ['경기 중계', '혼자 환호'],
     lines: ['아~ 지금 걸어옵니다! 걸어와요!', '이 선수, 오늘 신발 끈이 아주 좋아요!', '말씀드리는 순간, 가만히 서 있습니다!'] },
-  { id: 'master', place: 'plaza', job: '탁구 도사', names: ['공도사', '허허 선생', '백핸드 옹'], v: 0.45, acts: ['떠서 명상', '허공 스윙'],
+  { id: 'master', place: 'plaza', job: '탁구 도사', name: '공도사', color: 0, v: 0.45, acts: ['떠서 명상', '허공 스윙'],
     lines: ['공은… 둥글다네. 그래서 구르지.', '이기고 싶은가? 그럼 지지 말게.', '나는 30년째 서브를 준비 중이라네.'] },
-  { id: 'sleuth', place: 'plaza', job: '어설픈 탐정', names: ['오해수', '나수상', '명탐정 허당'], v: 0.55, acts: ['돋보기 조사', '풀숲 잠복'],
+  { id: 'sleuth', place: 'plaza', job: '어설픈 탐정', name: '명탐정 허당', color: 1, v: 0.55, acts: ['돋보기 조사', '풀숲 잠복'],
     lines: ['수상하군. 신발이 두 짝이라니.', '범인은… 이 광장 어딘가에 있거나, 없어!', '쉿. 저 벤치, 아까부터 꼼짝을 안 해.'] },
-  { id: 'courier', place: 'plaza', job: '길 잃은 택배 기사', names: ['오배송', '배달호', '나급해'], v: 2.1, acts: ['주소 확인', '여기가 아니라고요?!'],
+  { id: 'courier', place: 'plaza', job: '길 잃은 택배 기사', name: '오배송', color: 0, v: 2.1, acts: ['주소 확인', '여기가 아니라고요?!'],
     lines: ['여기가 아니라고요?!', '혹시 섬마을 3번지 아세요? 산인가?', '늦었다 늦었다! 근데 어디로 늦었지?'] },
-  { id: 'granny', place: 'village', job: '핫초코 할머니', names: ['코코 할머니', '마시멜로 할머니', '순덕 할머니'], v: 0.4, acts: ['호호 불어 마시기', '불 쬐기'],
+  { id: 'granny', place: 'village', job: '핫초코 할머니', name: '코코 할머니', color: 0, v: 0.4, acts: ['호호 불어 마시기', '불 쬐기'],
     lines: ['아이고, 오늘도 애썼다.', '춥지? 이리 와서 불 좀 쬐어.', '져도 괜찮아. 밥은 먹었고?'] },
-  { id: 'singer', place: 'village', job: '무명 가수', names: ['안유명', '기타등등', '반곡'], v: 0.7, acts: ['호숫가 공연', '가사가 안 떠올라'],
+  { id: 'singer', place: 'village', job: '무명 가수', name: '기타등등', color: 0, v: 0.7, acts: ['호숫가 공연', '가사가 안 떠올라'],
     lines: ['눈이 오네~ 네가 오네~ 둘 다 미끄럽네~', '방금 그 말, 노래로 만들어도 돼요?', '제 팬이세요? 아, 길 물어보시는 거구나.'] },
-  { id: 'reporter', place: 'village', job: '소문 기자', names: ['소문난', '나특종', '왕기자'], v: 1.25, acts: ['받아 적기', '특종 사진'],
+  { id: 'reporter', place: 'village', job: '소문 기자', name: '소문난', color: 0, v: 1.25, acts: ['받아 적기', '특종 사진'],
     lines: ['특종! 눈사람, 어제와 같은 자리에서 발견!', '한 말씀만요! 방금 왜 걸으셨죠?', '제보자에 따르면… 아, 제보자가 저예요.'] },
-  { id: 'poet', place: 'village', job: '늘 졸린 시인', names: ['나른해', '이불 시인', '한숨잠'], v: 0.3, acts: ['서서 졸기', '시 읊기'],
+  { id: 'poet', place: 'village', job: '늘 졸린 시인', name: '나른해', color: 0, v: 0.3, acts: ['서서 졸기', '시 읊기'],
     lines: ['눈은… 하늘의… 쿨…', '제목, 이불. …이상입니다.', '안 잤어요. 눈꺼풀로 생각한 거예요.'] },
 ];
 export const RES = Object.fromEntries(RESIDENTS.map((r) => [r.id, r]));

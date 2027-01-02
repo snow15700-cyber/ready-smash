@@ -101,7 +101,7 @@ const MOVES = {
 };
 const STEP = { caster: 6.6, master: 1, sleuth: 6, courier: 13, granny: 6.5, singer: 5, reporter: 9.5, poet: 3.4 }, NUM = ['x', 'y', 'z', 'rx', 'rz', 'hx', 'hy', 'hz'], VEC = ['R', 'L', 'B', 'pr', 'pl', 'pb'];
 
-export function createResident(id, color = 0) {
+export function createResident(id, color = RES[id].color) {
   const c = makeCharacter('#e0333c'), root = new THREE.Group(), body = c.body, M = MOVES[id], hd = c.hands; root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(id === 'granny' ? 0.9 : id === 'master' ? 0.96 : 1); hidePaddle(c); // root의 앞 = +z
   const h = { R: new THREE.Group(), L: new THREE.Group(), B: new THREE.Group(), fx: new THREE.Group(), orbit: 0, flash: 0, body }; body.add(h.R, h.L, h.B); c.group.add(h.fx); PROPS[id](h);
   for (const k of ['reporter', 'poet', 'courier'].includes(id) ? h.L.children : []) k.position.y += 0.065; // 책·종이는 아래쪽을 쥠
