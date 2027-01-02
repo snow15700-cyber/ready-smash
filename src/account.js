@@ -376,6 +376,7 @@ export async function aiRally(hits) {
 export async function kimchCall(act, n) {
   const r = await call('pingpong_kimch', { p_token: token(), p_act: act, p_n: n });
   if (r.status === 'ok' && r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r.status === 'ok' && account.shop?.kim != null) account.shop.kim = r.stage; // 🌑 옷장의 ??? 가 바로 열리게
   return r;
 }
 
@@ -406,7 +407,7 @@ account.shop = null;
 function takeShop(r) {
   if (r.status !== 'ok') return r;
   account.player = { ...EMPTY_STATS, ...r.player };
-  account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0, gear: r.gear || null }; // gear = 🎣 낚시 아이템 해금 진행 (165, 그 전 서버면 null)
+  account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0, gear: r.gear || null, kim: r.kim ?? null }; // gear = 🎣 낚시 아이템 해금 진행 (165, 그 전 서버면 null)
   if (r.gear) account.gearProg = r.gear;
   setSaleOff(r.off); // 🏷️ 관리자 판매 중지 목록 (98)
   return r;

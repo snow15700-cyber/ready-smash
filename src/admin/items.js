@@ -16,10 +16,10 @@ let pool = 'char';
 let q = '';
 let onlyOff = false;
 
-const POOL_ORDER = ['char', 'arena', 'fish', 'xmas'];
-const POOL_NAME = { char: '🎽 캐릭터 뽑기', arena: '🏓 탁구 뽑기', fish: '🎣 낚시 (해금 뒤 구매)', xmas: '🎄 크리스마스' };
+const POOL_ORDER = ['char', 'arena', 'fish', 'earn', 'xmas'];
+const POOL_NAME = { char: '🎽 캐릭터 뽑기', arena: '🏓 탁구 뽑기', fish: '🎣 낚시 (해금 뒤 구매)', earn: '🎖️ 획득 전용', xmas: '🎄 크리스마스' };
 const GRADE_NAME = { common: '일반', rare: '고급', legend: '전설', myth: '신화' };
-const LOCK_TEXT = { xmas: '🎄 운영 탭에서 한꺼번에', ach: '🏆 업적 보상 (안 팖)' };
+const LOCK_TEXT = { xmas: '🎄 운영 탭에서 한꺼번에', ach: '🏆 업적·단골 보상 (안 팖)', kimch: '🍞 챌린지를 깬 사람만 구매' };
 const saleHtml = (on) => (on ? '<span class="adm-pill on">판매 중</span>' : '<span class="adm-pill bad">판매 중지</span>');
 
 const nameOf = (id) => G?.ITEM?.[id]?.name || id;

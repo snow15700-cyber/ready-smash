@@ -2,7 +2,7 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, npcMe, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
+import { gachaMyth, CATS, DEFAULTS, EMOTE_SLOTS, GACHA_PRICE, GRADES, MYTH_OWNED, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { xmasLeftText } from '../xmas/ending.js';
 import { IS_TEST, ONLINE } from '../net.js';
@@ -52,7 +52,9 @@ let pickSlot = -1; // 😀 감정표현: 바꿀 칸으로 고른 칸 (0~3, -1 = 
 const gradeName = (g) => (g === 'default' ? '기본' : GRADES[g].name);
 const owns = (id) => ITEM[id]?.grade === 'default' || !!account.shop?.owned.has(id);
 // 🧭 아직 못 찾은 숨은 단골의 옷·머리: 모두 똑같은 그림자 + '???', 입어 보기 X (숨은 자리의 힌트가 되니까, npc.md 4장)
-const veiled = (it) => !!it?.npc && NPC[it.npc].hidden && !owns(it.id) && !account.npc?.[it.npc];
+const kimVeil = (it) => !!it?.kimch && !owns(it.id) && (account.shop?.kim | 0) < it.kimch; // 🌑 챌린지를 아직 못 깸: 까만 윤곽 + ??? + 수수께끼 (kimch-dark.md 4장)
+const veilPic = (it) => (it.kimch ? swatch(it).replace('class="sw', 'class="sw silh') : VEIL_PIC);
+const veiled = (it) => kimVeil(it) || !!it?.npc && NPC[it.npc].hidden && !owns(it.id) && !account.npc?.[it.npc];
 const VEIL_PIC = '<svg class="sw img veil" viewBox="0 0 66 74" aria-hidden="true"><circle cx="33" cy="30" r="15"/><path d="M7 74c0-17 11-26 26-26s26 9 26 26z"/></svg>'; // 단골 수첩의 빈 그림자와 같은 모양
 export const SHOP_MSG = {
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요',
@@ -244,7 +246,7 @@ const groupOf = (cat) => Object.keys(GROUPS).find((g) => GROUPS[g].cats.includes
 const gearKind = (it) => (owns(it.id) ? 0 : !gearLocked(it) && !SALE_OFF.has(it.id) ? 1 : 2);
 const GEAR_SEP = ['가지고 있어요', '지금 살 수 있어요', '아직 잠겨 있어요'];
 const gearLocked = (it) => !!it.gear && !owns(it.id) && !gearState(it.gear, myGear()).open;
-const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
+const visibleInCloset = (it) => owns(it.id) || (it.kimch ? account.shop?.kim != null : it.pool !== 'xmas' || SEASON_XMAS); // kim이 없으면 198 전 서버
 const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
 const HOME = () => document.body.classList.contains('home-dress'); // 👕 내 집 서랍장에서 연 옷장 (plazaHome.js openCloset): 캐릭터 옷만
 const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
@@ -266,18 +268,20 @@ function renderChips() {
     ).join('') + '</div>';
   enableWheelX($('cat-chips').querySelector('.chip-row'));
 }
+// 🎖️ 획득 전용(뽑기에서 안 나옴)은 맨 아래에 따로 모음 (사용자 확정 1/2)
 // 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
 function withXmasTop(list, card) {
-  const x = list.filter((i) => i.pool === 'xmas');
-  if (!x.length) return list.map(card).join('');
-  return `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('')
-    + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas').map(card).join('');
+  const x = list.filter((i) => i.pool === 'xmas'), e = list.filter((i) => i.pool === 'earn');
+  if (!x.length && !e.length) return list.map(card).join('');
+  return (x.length ? `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('') : '')
+    + (x.length ? '<li class="grid-sep">기본 아이템</li>' : '') + list.filter((i) => i.pool !== 'xmas' && i.pool !== 'earn').map(card).join('')
+    + (e.length ? '<li class="grid-sep">획득 전용 · 뽑기에서 나오지 않아요</li>' + e.map(card).join('') : '');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 let lastGridKey = '';
 const cardRevHtml = (it, have, isOn) => {
-  const txt = isOn ? '장착 중' : have || (it.gear && gearKind(it) === 1) ? gradeName(it.grade) : gearLocked(it) ? gearNow(it.gear, myGear()) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
+  const txt = kimVeil(it) ? '???' : isOn ? '장착 중' : have || (it.gear && gearKind(it) === 1) ? gradeName(it.grade) : gearLocked(it) ? gearNow(it.gear, myGear()) : it.ach ? '업적' : it.npc ? '단골 보상' : it.price ? it.price.toLocaleString() : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
   return `<span class="card-rev">${esc(txt)}</span>`;
 };
 const skelCardsHtml = (n = 8) => Array.from({ length: n }, () => '<li class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></li>').join('');
@@ -302,10 +306,10 @@ function renderGrid() {
       const kind = closetGroup === 'fish' ? gearKind(it) : -1, open = kind === 1; // 🎣 해금은 됐고 아직 안 산 것: 자물쇠 없이 또렷하게 + 값
       const head = kind > sep ? `<li class="grid-sep">${GEAR_SEP[sep = kind]}</li>` : '';
       const price = open ? `<span class="card-price"><i class="coin-dot"></i>${GRADES[it.grade].buy.toLocaleString()}</span>` : '';
-      const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have || open ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+      const cls = ['card', `g-${kimVeil(it) ? 'default' : it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have || open ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
       const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have || open ? '' : `<span class="corner">${ic('lock')}</span>`;
-      return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${hid ? VEIL_PIC : swatch(it)}<span class="nm">${hid ? '???' : esc(it.name)}</span>${price}<i class="bar"></i></li>`;
+      return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${hid ? veilPic(it) : swatch(it)}<span class="nm">${hid ? '???' : esc(it.name)}</span>${price}<i class="bar"></i></li>`;
     }) : '<li class="empty-msg">곧 열려요!</li>';
   };
   if (anim) write();
@@ -430,7 +434,7 @@ const LEGEND_FX = {
 const TAG = {
   sound: '🔊 특별한 소리', hit: '✨ 칠 때 효과', bounce: '🏓 튈 때 효과',
   perfect: '⭐ 퍼펙트·스매시 반응', rally: '🔥 긴 랠리 반응', smash: '💥 스매시 득점 연출', glow: '🌟 늘 반짝여요',
-  special: '✨ 특별한 연출', cut: '🎬 매치 포인트·긴 랠리 땐 컷신',
+  special: '✨ 특별한 연출', hurt: '💔 점수를 잃으면 무너져요', cut: '🎬 매치 포인트·긴 랠리 땐 컷신',
 };
 const FX_TAGS = {
   paddle_pan: ['hit'], paddle_guitar: ['hit'], paddle_keyboard: ['hit'], paddle_mouse: ['hit'], paddle_phone: ['hit'],
@@ -451,6 +455,7 @@ function fxInfo(it) {
   if (it.hatch && !keys.includes('smash')) { keys.push('smash'); more.push('스매시로 득점하면 알이 깨져요'); } // 계란·드래곤 알
   if (it.cat === 'table' && it.grade === 'rare') keys.push('bounce');
   if (LEGEND_FX[it.id]) more.unshift(LEGEND_FX[it.id]);
+  if (it.effect) { keys.push(it.cat === 'acc' ? 'hurt' : it.cat === 'paddle' ? 'hit' : 'glow'); more.unshift(it.effect); } // 🌑 darkItems.js
   // 💥 스매시 연출(12/16 사용자 확정): 고급 = 특별한 연출 · 신화 = + 컷신 (조건은 match.js CUT_SCORE·CUT_RALLY)
   if (it.cat === 'smash' && (it.grade === 'rare' || it.grade === 'myth')) keys.push('special');
   if (it.cat === 'smash' && it.grade === 'myth') { keys.push('cut'); more.push(`한 팀이라도 ${CUT_SCORE}점 · 랠리 ${CUT_RALLY}회 넘으면 스매시마다 컷신`); }
@@ -473,11 +478,12 @@ function renderSpot() {
   if (!it) return;
   if (it.cat === 'emote') { renderEmoteSpot(it); return; }
   if (veiled(it)) {
-    spot.className = `spot g-${it.grade}`;
-    $('spot-pic').innerHTML = VEIL_PIC.replace('class="sw', 'class="sw big');
-    $('spot-grade').textContent = gradeName(it.grade);
+    const kv = kimVeil(it);
+    spot.className = `spot g-${kv ? 'default' : it.grade}`;
+    $('spot-pic').innerHTML = veilPic(it).replace('class="sw', 'class="sw big');
+    $('spot-grade').textContent = kv ? '' : gradeName(it.grade);
     $('spot-name').textContent = '???';
-    $('spot-desc').innerHTML = '아직 못 찾은 단골의 것이에요';
+    $('spot-desc').innerHTML = kv ? esc(it.hint) : '아직 못 찾은 단골의 것이에요';
     $('spot-acts').innerHTML = buyButtons(it);
     return;
   }
@@ -510,17 +516,18 @@ function gearInfo(it, have) {
 
 // 사기 단추 2개(코인 · 조각). 한 번 더 눌러야 삼('정말 살까요?')
 function buyButtons(it) {
-  if (it.grade === 'default') return '';
+  if (it.grade === 'default' || kimVeil(it)) return '';
   if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
   if (it.npc) return '<span class="pill ach">숨은 단골의 부탁을 들어주면 받아요</span>'; // 🧭 npc.md 6장
   if (gearLocked(it)) return ''; // 🎣 조건은 설명 칸에 (gearInfo)
-  if (SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
+  if (!it.kimch && SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
   const p = account.player || {};
   const g = GRADES[it.grade];
   const b = (pay, label, cost, has) => {
     const sure = sureId === `${it.id}/${pay}`;
     return `<button class="small${pay === 'coins' ? ' primary' : ''}${sure ? ' sure' : ''}" data-buy="${it.id}" data-pay="${pay}" ${has < cost || shopBusy ? 'disabled' : ''}>${sure ? '정말 살까요?' : `${label} ${cost.toLocaleString()}`}</button>`;
   };
+  if (it.kimch) return b('coins', '<i class="coin-dot"></i>', it.price, p.coins ?? 0); // 🌑 코인으로만
   return b('coins', '<i class="coin-dot"></i>', g.buy, p.coins ?? 0) + b('pieces', ic('puzzle'), g.pieces, p.pieces ?? 0);
 }
 
@@ -583,7 +590,7 @@ function renderGacha() {
     // 🔴 판매 중인 신화가 없으면 그 2%는 일반으로 (서버 126과 같게) → 신화 칸은 안 보임
     const hasMyth = items.some((i) => i.grade === 'myth');
     //    신화를 이미 가졌으면 0.5%, 줄어든 만큼 일반으로 (서버 131·165와 같게) — 12/27 사용자: 화면에도 알림
-    const hadMyth = hasMyth && ITEMS.some((i) => i.grade === 'myth' && i.pool !== 'fish' && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
+    const hadMyth = hasMyth && ITEMS.some((i) => gachaMyth(i) && owns(i.id)), cut = hadMyth ? GRADES.myth.rate - MYTH_OWNED : 0;
     const rate = (g) => GRADES[g].rate + (g === 'common' ? (hasMyth ? cut : GRADES.myth.rate) : g === 'myth' ? -cut : 0);
     const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 1000) / 10}%</span>`).join('');
     $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>${hasMyth ? `<div class="pity-row">첫 신화는 2%, 신화를 가진 뒤에는 0.5%예요${hadMyth ? '<small>신화를 가지고 있어서 지금은 0.5%예요</small>' : ''}</div>` : ''}`
@@ -864,7 +871,7 @@ $('item-grid').addEventListener('click', (e) => {
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
-  setMsg(owns(it.id) || it.gear ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : it.npc ? '🔒 아직 없어요. 숨은 단골의 부탁을 들어주면 받아요' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
+  setMsg(owns(it.id) || it.gear || kimVeil(it) ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : it.npc ? '🔒 아직 없어요. 숨은 단골의 부탁을 들어주면 받아요' : it.kimch ? '🔒 아직 없어요. 왼쪽 카드에서 코인으로 살 수 있어요' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
   renderDress();
 });
 // 닫힌 뽑기의 '지금 들어 있는 것' 목록: 누르면 왼쪽 '크게 보기'에 (배경이면 미리 보기)

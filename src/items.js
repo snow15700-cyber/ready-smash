@@ -12,6 +12,8 @@ import { NPCS, OPEN } from './games/npc/data.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { smashImage, smashArtImage } from './smashLook.js';
+import './games/kimch/darkLook.js'; // 🌑 밤·흑막 김제빵 차림 모양 (addHat·addAcc·addOutfit)
+import { DARK_ITEMS } from './games/kimch/darkItems.js';
 import { GEAR } from './games/fishing/gear.js'; // 🎣 낚싯대·찌 (이름·등급·해금)
 export { smashImage, smashArtImage };
 
@@ -36,7 +38,8 @@ export const MYTH_OWNED = 0.005; // 신화를 하나라도 가진 사람의 신�
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
 // 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때
-export const inPool = (it, pool) => it.pool === pool || (it.grade === 'myth' && it.pool !== 'fish' && !!POOLS[pool]); // 🎣 낚시 신화(핑퐁 고래)는 뽑기에 없음 (165)
+export const gachaMyth = (it) => it?.grade === 'myth' && it.pool !== 'fish' && it.pool !== 'earn'; // 뽑기에서 나오는 신화 (낚시·획득 전용은 빼고, 198)
+export const inPool = (it, pool) => it.pool === pool || (gachaMyth(it) && !!POOLS[pool]); // 🎣 낚시 신화(핑퐁 고래)는 뽑기에 없음 (165)
 export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
@@ -194,11 +197,15 @@ export const ITEMS = [
   // 🎣 낚시 아이템 (모양 = games/fishing/rods.js·bobs.js, 목록 그림 = thumbs/gear)
   { id: 'rod_basic', cat: 'rod', name: '기본 낚싯대', grade: 'default' },
   { id: 'bob_basic', cat: 'bob', name: '기본 찌', grade: 'default' },
+  // 🌑 밤·흑막 김제빵 차림: 챌린지 단계(kimch)를 깬 사람만 코인으로 삼 (supabase/198)
+  ...DARK_ITEMS.map((d) => ({ ...d, [{ paddle: 'model', head: 'hat', body: 'outfit', acc: 'acc' }[d.cat]]: d.id, ...(d.cat === 'paddle' ? { sound: 'pan' } : {}) })),
   ...GEAR.map((g) => ({ id: g.id, cat: g.slot, name: g.name, grade: g.grade, gear: g })),
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
-for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
+// 🎖️ 획득 전용(pool 'earn') = 뽑기에서 안 나오는 것: 업적 옷(ach)·단골 옷(npc)·김제빵 차림(kimch). 옷장에서 따로 모아 보임
+for (const it of ITEMS) if (!it.pool) it.pool = it.ach || it.npc ? 'earn' : CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
+ITEM.kd_smash = { id: 'kd_smash', name: 'kd_smash', grade: 'rare', cat: 'smash', fx: 'blackout' }; // 10단계 김제빵만 쓰는 스매시 (목록·서버에 없음)
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
 export const equipped = (equip, cat) => { const it = ITEM[equip?.[cat]]; return it && it.cat === cat ? it : ITEM[DEFAULTS[cat]]; }; // 칸이 바뀐 아이템(영웅 가면 head → acc)은 옛 칸에서 무시

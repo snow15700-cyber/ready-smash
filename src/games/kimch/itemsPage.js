@@ -14,7 +14,7 @@ import { DARK_ITEMS } from './darkItems.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), SLOT = { head: '머리', acc: '악세사리', body: '몸', paddle: '탁구채' };
 const st = { id: q.get('id') || 'kd_plate', view: q.get('view') || 'item', lost: +(q.get('lost') || 0), dark: q.get('dark') === '1', clear: +(q.get('clear') ?? 10), mix: 1 };
-const cur = () => DARK_ITEMS.find((i) => i.id === st.id) || DARK_ITEMS[0], open = (i) => st.clear >= i.stage;
+const cur = () => DARK_ITEMS.find((i) => i.id === st.id) || DARK_ITEMS[0], open = (i) => st.clear >= i.kimch;
 
 const R = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20), sky = new THREE.HemisphereLight('#ffffff', '#b98f62', 2.2), sun = new THREE.DirectionalLight('#ffffff', 1.4), fire = new THREE.PointLight('#ff4a18', 0, 6);
@@ -39,7 +39,7 @@ function dress() {
   const dk = st.dark; sky.intensity = dk ? 0.34 : 2.2; sun.intensity = dk ? 0.25 : 1.4; fire.intensity = dk ? 5 : 0; RIM.value = dk ? 0.5 : RIM_DAY;
   if (only) { solo = makeSolo(it); turn.add(solo.g); solo.part.group.userData.level?.(st.lost / 4); at = [0, 0, 0]; dist = solo.size * (it.cat === 'body' ? 2.15 : 2.5); return; }
   const look = {};
-  if (st.view === 'set') for (const o of DARK_ITEMS) { if (o.stage === it.stage) look[o.cat] = o.id; } else { if (st.view === 'mix') for (const c of ['body', 'head', 'face', 'paddle']) look[c] = pick(c); look[it.cat] = it.id; }
+  if (st.view === 'set') for (const o of DARK_ITEMS) { if (o.kimch === it.kimch) look[o.cat] = o.id; } else { if (st.view === 'mix') for (const c of ['body', 'head', 'face', 'paddle']) look[c] = pick(c); look[it.cat] = it.id; }
   applyLook(ch, look); ch.setOpacity(1, 1); faceOf(ch).level?.(st.lost / 4);
   const full = st.view !== 'wear'; at = full ? [0, 0.78, 0] : { head: [0, 1.24, 0], acc: [0, 1.16, 0], body: [0, 0.56, 0], paddle: [-0.22, 0.86, 0] }[it.cat]; dist = full ? 3.9 : { head: 1.9, acc: 1.5, body: 2.7, paddle: 1.7 }[it.cat];
 }
@@ -51,7 +51,7 @@ function draw() {
   row($('r-who'), '보는 사람', [[10, '10단계까지 깸'], [9, '9단계까지 깸'], [0, '아직 못 깸']], 'clear');
   $('grid').replaceChildren(...[9, 10].flatMap((n) => {
     const h = document.createElement('h2'), d = div(), yes = st.clear >= n; d.className = 'cards'; h.innerHTML = yes ? `${n === 9 ? '밤의 김제빵' : '흑막 김제빵'} <small>네 개 모두 ${n === 9 ? '2,000' : '4,000'}코인</small>` : '???';
-    d.append(...DARK_ITEMS.filter((i) => i.stage === n).map((i) => { const b = document.createElement('button'); b.className = `card ${yes ? i.grade : 'lock'}${i === it ? ' sel' : ''}`; b.innerHTML = `<img alt="" src="${imgOf(i)}"><b>${yes ? i.name : '???'}</b>${yes ? `<i>${i.price.toLocaleString()}</i>` : ''}`; b.onclick = () => { st.id = i.id; zoom = 1; draw(); }; return b; }));
+    d.append(...DARK_ITEMS.filter((i) => i.kimch === n).map((i) => { const b = document.createElement('button'); b.className = `card ${yes ? i.grade : 'lock'}${i === it ? ' sel' : ''}`; b.innerHTML = `<img alt="" src="${imgOf(i)}"><b>${yes ? i.name : '???'}</b>${yes ? `<i>${i.price.toLocaleString()}</i>` : ''}`; b.onclick = () => { st.id = i.id; zoom = 1; draw(); }; return b; }));
     return [h, d];
   }));
   $('info').className = it.grade; $('nm').textContent = ok ? it.name : '???'; $('meta').innerHTML = ok ? `<em>${GRADES[it.grade].name}</em>, ${SLOT[it.cat]}, <strong>${it.price.toLocaleString()}</strong>코인` : SLOT[it.cat];
@@ -60,7 +60,7 @@ function draw() {
   if (ok && (it.cat === 'acc' || st.view === 'set')) rows.push(row(div(), '잃은 점수', [0, 1, 2, 3, 4].map((n) => [n, `${n}점`]), 'lost'));
   $('rows').replaceChildren(...rows); dress();
 }
-$('hit').onclick = () => { initAudio(); playHit('perfect', null, null, 'pan'); swing = 0; if (cur().grade === 'legend') { const p = new THREE.Vector3(); (solo ? solo.g : ch.paddleModel).getWorldPosition(p); fx.hit('kd_pan10', p.toArray(), 'perfect', 1); } };
+$('hit').onclick = () => { initAudio(); playHit('perfect', null, null, 'pan'); swing = 0; { const p = new THREE.Vector3(); (solo ? solo.g : ch.paddleModel).getWorldPosition(p); fx.hit(cur().id, p.toArray(), 'perfect', 1); } };
 $('cv').onpointerdown = (e) => { drag = e.clientX; $('cv').setPointerCapture(e.pointerId); }; $('cv').onpointermove = (e) => { if (drag != null) { yaw += (e.clientX - drag) * 0.01; drag = e.clientX; } }; $('cv').onpointerup = $('cv').onpointercancel = () => { drag = null; };
 $('cv').addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.min(1.8, Math.max(0.45, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
 draw();

@@ -1,12 +1,11 @@
 // 🌑 밤의 김제빵·흑막 김제빵 새 차림 (docs/dev/kimch-dark.md 2장) — '반죽(9)이 구워져 접시(10)가 된' 같은 존재의 전과 후
 // 둘이 같은 것: 하얀 얼굴 · 속의 붉은 눈빛 · 단추 2줄×3 · 검붉은 띠 · 그을린 무쇠 팬. 다른 것: 윤곽(주저앉음 ↔ 곧음), 낡음 ↔ 새것
-// 김제빵만 입음: 상점·SQL·옷장에 없음. 불러오면 ITEM에 kd_… 이 생겨 applyLook이 그대로 입힌다 (차림 고르기 = brain.js STAGES). 시안 /kimch-mock.html
+// 여기는 모양만. 아이템 이름·값 = darkItems.js (items.js가 둘 다 불러옴), 김제빵이 입는 것 = brain.js STAGES. 시안 /kimch-mock.html · /kimch-items.html
 import * as THREE from 'three';
-import { ITEM, PADDLE_MODELS } from '../../items.js';
+import { PADDLE_MODELS } from '../../paddles.js';
 import { OUTFIT_KIT as K, addOutfit, canvasTex } from '../../outfits.js';
 import { addHat } from '../../hats.js';
 import { addAcc } from '../../accs.js';
-import { DARK_ITEMS } from './darkItems.js';
 
 const { band, FX, M, py, BY0, BY1, mesh } = K, { sin, cos, abs, max, min, exp, PI, hypot } = Math;
 const WINE = '#6b1420', IRON = '#1b191d';
@@ -197,9 +196,6 @@ const pan = (rust) => () => {
 };
 PADDLE_MODELS.kd_pan9 = pan(true); PADDLE_MODELS.kd_pan10 = pan(false);
 
-const KEY = { paddle: 'model', head: 'hat', body: 'outfit', acc: 'acc' };
-for (const o of DARK_ITEMS) ITEM[o.id] = { ...o, [KEY[o.cat]]: o.id, ...(o.cat === 'paddle' && { sound: 'pan' }) };
-ITEM.kd_smash = { id: 'kd_smash', name: 'kd_smash', grade: 'rare', cat: 'smash', fx: 'blackout' };
 // 얼굴 장치 (acc 부품): level(0~1)·eyes
 export const faceOf = (c) => c.parts().acc?.group.userData || {};
 // 머리째 기울이기 (모자·가면·얼굴이 같은 중심을 돎)

@@ -1,4 +1,5 @@
 -- 174 🛠️ 관리자 모니터링 확장 — 🎰 뽑기 기록·피드 + 🎒 회원 상세(보유 아이템·강화·집·낚시·단골) + 🌍 광장·마을 현황·이상 알림
+-- ⚠️ 현행 아님(P-06): pingpong_gacha → 198번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 162·165·173 뒤에.
 --  · 새 표 pingpong_gacha_log (RLS 잠금 · anon/authenticated 권한 회수 · 시퀀스 권한 회수)
 --    ⚠️ 뽑기 기록은 이 SQL을 실행한 때부터 쌓임 (이전 뽑기는 pingpong_inventory의 got_at으로 확인)

@@ -865,12 +865,16 @@ export class Game {
     if (this.vic && side === this.vic.winner) choosePose(this.vic, slot, id);
   }
 
+  // 🌑 덜 된 반죽·웃는 접시: 점수를 잃은 만큼 얼굴이 무너짐 (보기만, games/kimch/darkLook.js level) · 새 판이면 말끔
+  faceWear() { for (const sd of [0, 1]) for (const c of this.w.team[sd]) c.parts?.().acc?.group.userData.level?.(Math.min(4, this.score[1 - sd] || 0) / 4); }
+
   update(now) {
     const dt = Math.max(0, Math.min(0.05, now - this.lastNow));
     this.lastNow = now;
     const w = this.w;
     const me = this.mySide;
 
+    this.faceWear();
     this.decideHit(now);
     if (this.charging && (this.phase !== 'serve' || this.paused)) this.charging = null;
     if (this.phase !== 'serve') this.otherCharge = null;
