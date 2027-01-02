@@ -1,6 +1,6 @@
 // 🍞 김제빵을 이겨라 — 시작·진행·연출 (docs/dev/kimch.md). 경기 자체는 보통 1대1(match.js)이고, 김제빵 자리를 brain.js가 친다
 // 네트워크를 안 쓴다(혼자). 진 횟수·연출은 이 화면에서만, 코인·칭호는 서버(progress.js)
-import { aiStart, kimchRally, myEquip } from '../../account.js';
+import { account, aiStart, kimchRally, myEquip } from '../../account.js';
 import { audioBus, initAudio, playUI } from '../../audio.js';
 import { Game } from '../../game.js';
 import { applyLook } from '../../items.js';
@@ -176,7 +176,7 @@ async function finish(st) {
   beats = null; say('');
   if (c.win) {
     const n = st.n + 1, more = n <= LAST;
-    resultWin({ title: more ? `${st.n}단계 통과` : '김제빵을 이겼어요', say: st.win || (more ? '' : '아깝다. 반죽은 다 해 놨는데.'), got: c.got || { fail: true }, titleGot: c.got?.title ? '뒷문을 연 자' : '', dark: more && n > SHOWN,
+    resultWin({ title: more ? `${st.n}단계 통과` : '김제빵을 이겼어요', say: st.win || (more ? '' : '아깝다. 반죽은 다 해 놨는데.'), tip: st.dark && c.got?.coins && account.shop?.kim !== null ? '이 차림을 꾸미기에서 살 수 있어요' : '', got: c.got || { fail: true }, titleGot: c.got?.title ? '뒷문을 연 자' : '', dark: more && n > SHOWN,
       acts: [...(more ? [{ t: n === SHOWN + 1 ? '뒷문으로 들어가기' : `${n}단계 ${STAGES[n - 1].rank}`, main: true, fn: () => startStage(n) }] : [{ t: '광장으로', main: true, fn: exit }]), menu, ...(more ? [out] : [])], esc: exit });
   } else {
     const soft = !st.dark && c.lose >= SOFT_AFTER;

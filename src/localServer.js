@@ -2,7 +2,7 @@
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN } from './account.js';
 import * as SR from './games/stealth/rules.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS, inPool, isHigh } from './items.js';
+import { gachaMyth, BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS, inPool, isHigh } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
@@ -873,7 +873,7 @@ function localServerCore(fn, a) {
   const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, gear: gearProg(p, db), off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, gear: gearProg(p, db), kim: p.kimch?.stage || 0, off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
   // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
   db.saleOff ||= [];
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
@@ -1948,7 +1948,7 @@ function localServerCore(fn, a) {
         const r = Math.random();
         // 126: 신화 2% (일반에서) · 천장은 '전설 이상'(그때도 신화 2%) · 판매 중인 신화가 없으면 천장이면 전설, 아니면 일반
         // 131: 신화를 이미 가진 사람은 0.5% (줄어든 만큼 일반으로, 10연 도중에 나와도 다음부터)
-        const M = p.owned.some((id) => ITEM[id]?.grade === 'myth' && ITEM[id].pool !== 'fish') ? 0.005 : GRADES.myth.rate, L = GRADES.legend.rate;
+        const M = p.owned.some((id) => gachaMyth(ITEM[id])) ? 0.005 : GRADES.myth.rate, L = GRADES.legend.rate;
         let g = r < M ? 'myth' : pity + 1 >= pityMax ? 'legend' : r < M + L ? 'legend' : r < M + L + GRADES.rare.rate ? 'rare' : 'common';
         if (g === 'myth' && !onSale(a.p_pool, 'myth').length) g = pity + 1 >= pityMax ? 'legend' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
@@ -1972,6 +1972,13 @@ function localServerCore(fn, a) {
     if (p && db.shopClosed && !(db.shopTesters || []).includes(p.id)) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기 (120: 테스트 계정 db.shopTesters는 예외)
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
+    else if (it?.kimch) { // 198 🌑 김제빵 차림: 그 단계를 깬 사람만 · 코인만
+      if (a.p_pay !== 'coins') out = { status: 'bad' };
+      else if ((p.kimch?.stage || 0) < it.kimch) out = { status: 'locked' };
+      else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
+      else if ((p.coins || 0) < it.price) out = { status: 'no_coins' };
+      else { p.coins -= it.price; p.owned.push(it.id); out = shopOut(p); }
+    }
     else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
     else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
     else if (it.gear && !gearState(it.gear, gearProg(p, db)).open) out = { status: 'locked' }; // 165 🎣

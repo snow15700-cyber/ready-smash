@@ -2513,6 +2513,22 @@ async function sqlCheck() {
     must(want.length === 10 && json(`public.pingpong_kimch('', 'me', 0)`).status === 'no_session' && k('fly', 1).status === 'bad' && k('win', 11).status === 'bad' && k('lesson', 5).status === 'bad', '183: 이상한 부름을 받아요');
     let shut = true; try { q(`select count(*) from public.pingpong_kimch;`); shut = false; } catch { /* 막힘 */ }
     must(shut, '183: 브라우저가 표를 직접 읽어요');
+    // 198 🌑 김제빵 차림: 9단계 전 = 못 삼 · 깬 단계 것만 · 코인만 · 값은 darkItems.js와 같게 · 뽑기에 안 나오고 신화 확률도 그대로
+    const dark = [...fs.readFileSync(path.join(ROOT, 'src/games/kimch/darkItems.js'), 'utf8').matchAll(/id: '(kd_\w+)'.*?\.\.\.S(9|10)/g)].map((m) => [m[1], +m[2]]), cost = { 9: 500, 10: 1000 };
+    const buyK = (item, pay = 'coins') => json(`public.pingpong_buy(${t}, '${item}', '${pay}')`), purseK = (n) => psql(DB, `update public.pingpong_players set coins = ${n}, free_pulls = 0 where id = '${id}';`), stageK = (n) => psql(DB, `insert into public.pingpong_kimch(player_id, stage) values ('${id}', ${n}) on conflict (player_id) do update set stage = ${n};`);
+    must(dark.length === 8 && psql(DB, `select string_agg(item_id || stage || ':' || price, ',' order by item_id) from public.pingpong_kimch_items;`).trim() === dark.map(([i, n]) => `${i}${n}:${cost[n]}`).sort().join(), '198: 단계·값이 darkItems.js와 달라요');
+    let shutK = true; try { q(`select count(*) from public.pingpong_kimch_items;`); shutK = false; } catch { /* 막힘 */ } must(shutK, '198: 브라우저가 표를 직접 읽어요');
+    purseK(10000); must(dark.every(([i]) => buyK(i).status === 'locked') && json(`public.pingpong_shop(${t})`).kim === 0, '198: 못 깬 사람이 살 수 있어요');
+    stageK(9); must(dark.every(([i, n]) => buyK(i, 'pieces').status === 'bad' && (n === 9 || buyK(i).status === 'locked')), '198: 9단계만 깼는데 10단계 것을 사거나 조각으로 사요');
+    purseK(499); must(buyK('kd_dough').status === 'no_coins', '198: 코인이 모자란데 사져요'); purseK(10000);
+    const b9 = buyK('kd_dough'); must(b9.status === 'ok' && b9.kim === 9 && b9.player.coins === 9500 && b9.owned.includes('kd_dough') && !b9.off.some((i) => /^kd_|npc_|boss_/.test(i)) && buyK('kd_dough').status === 'owned', '198: 9단계 것 사기가 이상해요 ' + JSON.stringify(b9).slice(0, 200));
+    stageK(10); for (const [i] of dark) if (i !== 'kd_dough') must(buyK(i).status === 'ok', '198: 못 사요 ' + i);
+    must(json(`public.pingpong_shop(${t})`).player.coins === 4000 && json(`public.pingpong_equip(${t}, 'acc', 'kd_plate')`).status === 'ok', '198: 여덟 개 값이 6,000이 아니거나 장착이 안 돼요');
+    purseK(10000000); const pull = psql(DB, `select count(*) filter (where r->>'grade' = 'myth'), count(*) filter (where i.pool = 'earn') from generate_series(1, 40) s, lateral json_array_elements(public.pingpong_gacha(${t}, 'char', 10)->'results') r join public.pingpong_items i on i.id = r->>'item';`).trim().split('|');
+    must(+pull[1] === 0, '198: 뽑기에서 획득 전용이 나와요');
+    must(/m\.pool not in \('fish', 'earn'\)/.test(psql(DB, `select pg_get_functiondef('public.pingpong_gacha(text,text,int)'::regprocedure);`)), '198: 획득 전용 신화를 뽑기 신화로 세요');
+    must(psql(DB, `select count(*) from public.pingpong_items where pool = 'earn' and (on_sale or public.pingpong__item_lock(id) is null);`).trim() === '0', '198: 관리자가 획득 전용을 판매로 켤 수 있어요');
+    psql(DB, `update public.pingpong_players set coins = ${c0} where id = '${id}'; delete from public.pingpong_kimch where player_id = '${id}';`);
     must(k('start', 2).status === 'locked' && k('win', 1).status === 'not_started' && k('start', 1).status === 'ok' && k('win', 1).status === 'fast' && k('win', 2).status === 'locked', '183: 순서·시간 확인이 이상해요');
     for (let n = 1; n <= 10; n++) { k('start', n); back(); const r = k('win', n); must(r.status === 'ok' && r.got.coins === want[n - 1] && r.stage === n && (n === 10) === (r.got.title === 'kim_door'), `183: ${n}단계 보상이 이상해요 ` + JSON.stringify(r.got)); }
     k('start', 10); back(); const again = k('win', 10); must(again.status === 'ok' && again.got.coins === 0 && !again.got.title, '183: 다시 깨도 코인을 줘요');

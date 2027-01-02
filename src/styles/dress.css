@@ -54,6 +54,8 @@
 .card.g-myth { background: linear-gradient(#fff, #ffe0e3); box-shadow: inset 0 0 0 1.5px rgba(212,20,46,.55); } /* 🔴 신화 (진홍) */
 .card.g-rare { background: linear-gradient(#fff, #f8f1ff); }
 .sw.veil { fill: #8b90a0; }
+.sw.silh.silh.silh.silh { filter: brightness(0) drop-shadow(0 0 1px #b8a9b4) drop-shadow(0 0 1px #b8a9b4) !important; opacity: 1; }
+#spot-grade:empty { display: none; } /* 🌑 아직 모르는 아이템 = 까만 윤곽 */
 .card.locked .sw { filter: grayscale(.9) opacity(.45); }
 .card.locked .nm { color: #a89a86; }
 .card .corner { position: absolute; top: 5px; right: 6px; font-size: 12px; }
