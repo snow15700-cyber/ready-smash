@@ -2,7 +2,7 @@
 //  ① 3D(WebGL2)를 켤 수 없음 → 큰 안내 창 (state.js가 부름, showFatal)
 //  ② 게임 중 그래픽이 멈춤(webglcontextlost) → 새로고침 안내 · 저절로 돌아오면 사라짐 (watchGL)
 //  ③ 예상 못 한 오류(window error · unhandledrejection) → 아래 작은 알림 (1분에 한 번까지)
-//  ④ 새 버전이 올라와 화면 조각을 못 불러옴(vite:preloadError) → '새 버전이 나왔어요' 알림
+//  ④ 새 버전이 올라와 화면 조각을 못 불러옴(vite:preloadError) → 첫 화면을 다시 받아 견줘 보고 진짜일 때만 '새 버전이 나왔어요'
 //  최근 오류 20개는 localStorage 'smash-errs'에 모아 둔다 (나중에 에러 추적 서비스로 보낼 자리 = report)
 //  다른 파일을 불러오지 않는다: main.js 맨 처음에 불러와서, 다른 파일이 터져도 이 안내는 뜨게.
 const CSS = `
@@ -156,11 +156,25 @@ function showPill(text) {
   requestAnimationFrame(() => p.classList.add('show'));
   pillT = setTimeout(hide, 6000);
 }
-function newVersion(err) {
+// 화면 조각을 못 받음: 정말 새 버전이 올라왔을 수도, 잠깐 못 받은 것뿐일 수도 있음(서버의 보안 확인·인터넷) → 첫 화면을 다시 받아 지금 것과 견줘 봄 (1/2)
+//  접속 화면이 떠 있는 동안이면 안내 대신 한 번 저절로 다시 엶 (1분에 한 번, index.html의 🩹와 같은 표시 'smash-refetch')
+const entries = (html) => (html.match(/\/assets\/[^"'\s]+\.js/g) || []).sort().join();
+async function newVersion(err) {
   report('chunk', err);
   if (fatal || newVerShown) return;
   newVerShown = true;
-  showPill('✨ 새 버전이 나왔어요 · 새로고침하면 바로 적용돼요');
+  const bad = String(err?.message || '').match(/\/assets\/[^"'\s)]+/)?.[0];
+  const get = (u, cache) => fetch(u, { cache }).then((r) => (r.ok ? r.text() : null), () => null);
+  const now = [...document.querySelectorAll('script[src*="/assets/"],link[rel="modulepreload"][href*="/assets/"]')].map((e) => e.src || e.href);
+  const html = await get(location.pathname, 'no-store');
+  const main = html && entries(html).split(',').filter(Boolean), same = !!main?.length && main.every((u) => now.some((x) => x.endsWith(u)));
+  if (same && bad) await get(bad, 'reload'); // 잘못 저장된 것을 버리고 새로
+  const early = document.querySelector('.entry-splash:not(.hidden)');
+  if (html && main?.length && early) {
+    try { if (Date.now() - (sessionStorage.getItem('smash-refetch') || 0) > 60000) { sessionStorage.setItem('smash-refetch', Date.now()); location.reload(); return; } } catch { /* 표시를 못 남기면 저절로 다시 열지 않음 */ }
+  }
+  showPill(same || !html ? '게임 파일 하나를 못 받았어요 · 이상하면 새로고침해 주세요' : '✨ 새 버전이 나왔어요 · 새로고침하면 바로 적용돼요');
+  if (same || !html) newVerShown = false; // 나중에 진짜 새 버전이 나오면 알림
 }
 // 게임과 상관없거나 이미 다른 곳에서 안내하는 오류는 조용히 넘긴다
 const IGNORE = /ResizeObserver loop|AbortError|NotAllowedError|play\(\) request was interrupted|The play\(\) request|Fullscreen|fullscreen|cancelled|canceled|NetworkError when attempting|Load failed$/i;

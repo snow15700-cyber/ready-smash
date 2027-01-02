@@ -107,7 +107,7 @@ import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
-import { bubbleArena, bubbleLook, bubbleSeated, doorDraw, doorMoving, warmWave, waveMoving } from './ui/plazaBubble.js';
+import { bubbleArena, bubbleLook, bubbleSeated, doorDraw, doorMoving, warmWave } from './ui/plazaBubble.js';
 import { kc } from './games/kimch/hook.js';
 
 const lobbyDemo = createLobbyDemo();
@@ -282,9 +282,7 @@ function loop() {
   const inPlaza = plazaFrame(now);
   // 광장만 보일 때는 그림자를 카메라(그림자 칸)·해가 실제로 움직였을 때만 다시 그린다 (가만히 있을 때 0.5초마다 '툭' 끊김 제거)
   const sm = world.renderer.shadowMap;
-  // 물결이 퍼지는 2초 동안은 그림자를 아예 다시 그리지 않는다: 진하기가 0이라 안 보이는데 두 세상을 한 번 더 그리던 일 (12/13 렉 1단계)
-  if (waveMoving()) { sm.autoUpdate = false; shadowT = -1e9; }
-  else if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) {
+  if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) {
     sm.autoUpdate = false;
     const sun = shadowSun || (shadowSun = world.scene.children.find((o) => o.isDirectionalLight));
     const st = sun?.target.position, sp = sun?.position;

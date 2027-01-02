@@ -52,7 +52,7 @@ import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './st
 import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepHeavy, prepStart } from '../matchPrep.js';
-import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave, waveArm } from './plazaBubble.js';
+import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, setSeated, shelterDoor, stop as bubbleStop, warmWave } from './plazaBubble.js';
 import { SOLO } from '../solo/flag.js';
 import { openKim } from '../games/kimch/hook.js';
 
@@ -887,10 +887,10 @@ export function plazaFrame(now) {
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
   if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look, addonCam()); }
-  world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
+  world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(관전)이면 경기장 배경
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
-  if (shown && !game) { const p = pz.myW && posAt(pz.myW, Date.now()), k = PLAZA.kim.spot, near = !!p && Math.hypot(p[0] - k[0], p[1] - k[1]) < 6; if (near && !room) warmWave(); } waveArm();
+  if (shown && !game) { const p = pz.myW && posAt(pz.myW, Date.now()), k = PLAZA.kim.spot, near = !!p && Math.hypot(p[0] - k[0], p[1] - k[1]) < 6; if (near && !room) warmWave(); }
   plap('경기 배경 미리 준비(김제빵 6m)', pt); pt = pnow();
   if (shown !== pz.shown) {
     pz.shown = shown;
@@ -956,7 +956,7 @@ export function plazaFrame(now) {
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
   pt = pnow();
-  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat && !addons().some((a) => a.noBubble?.()), rememberPlazaEnv());
+  bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat && !addons().some((a) => a.noBubble?.()));
   plap('경기장 거품', pt);
   return true;
 }
@@ -989,7 +989,7 @@ Object.assign(plazaApi, {
     renderTables();
   },
   // 👀 쉼터 경기 관전 (village.md 31장): 거품 관전을 그대로 씀. 광장에선 쉼터를 탁구대 VT_AT 자리로 치고 걸음 (p = 탁구대 기준 [x, z], yaw = 보는 쪽)
-  bub, inBubble: () => bub.phase !== 'off', watching: () => pz.watch,
+  door: shelterDoor, bub, inBubble: () => bub.phase !== 'off', watching: () => pz.watch,
   watchOn: (t, p, yaw) => {
     if (!pz.watch) { pz.watchW = pz.myW; bub.block = ''; } // 돌아갈 광장 자리
     pz.watch = t; const T = PLAZA.tables[VT_AT], q = [T.x + p[0], T.z + p[1]];

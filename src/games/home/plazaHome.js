@@ -469,7 +469,7 @@ function setNear(k) {
 const shelter = createShelterPlay({
   api: plazaApi, view: () => view, cover: () => cover, n: () => spot?.n || 0,
   out: () => outNow() && !swapping && !shooting(), inside: () => inHome && !!view?.isOut(),
-  plaza: () => needPlaza(), isNear: () => nearK === 'tt', near: () => { if (nearK === 'tt') setNear('tt'); }, sound: () => playUI('rare'),
+  plaza: () => needPlaza(), isNear: () => nearK === 'tt', near: () => { if (nearK === 'tt') setNear('tt'); },
   go: () => { // 마을은 치우지 않고 쉬게만 (끝나면 바로 이 자리) · 마을 채널에서 빠짐 = 경기 중엔 마을 소식 0건
     closePhoto(); shutShop(); moving = true; cover.classList.add('tt-go'); cover.classList.remove('emo-on', 'ppl-on', 'who-on');
     villClose(true); plazaApi.chat?.setHost(null); view.stop(); document.body.classList.remove('home-on');
