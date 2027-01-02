@@ -1,8 +1,9 @@
 // 🧭 숨은 단골들 — 광장 (docs/dev/npc.md 4·5·7장). 내 화면에만 있음(네트워크 0건), 진행·보상은 서버(159·161·163)가 정함. 말하기·수첩은 talk.js(마을과 같이 씀), 별 조각·수수께끼는 stars.js
 //  · 위치 힌트 없음(12/25 사용자 확정): 소리·이름표·지도 표시·채팅 소식 X. 아주 가까이 서야만 E 글쇠가 뜸
-//  · 김제빵은 원래 서 있는 사람(plazaView.js kim)에게 말만 걸 수 있게 함 — 탁구대를 누르면 혼자 하기는 그대로
+//  · 김제빵은 원래 서 있는 사람(plazaView.js kim)에게 말만 걸 수 있게 함 — 사람을 누르거나 E = 부탁·수다(talkKim), 탁구대를 누르면 챌린지
 import * as THREE from 'three';
 import { PLAZA } from '../../arena-plaza.js';
+import { playUI } from '../../audio.js';
 import { ISLE } from '../island/flag.js';
 import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -52,6 +53,15 @@ const H = { // 말하기 무대 (talk.js)
 };
 const here = () => { const t = T.talkNow(); return t && SPOT[t.id] ? t : null; }; // 광장 사람과 말하는 중
 const open = (id) => T.open(id, H);
+// 🍞 김제빵을 누름: 가까우면 바로, 멀면 옆으로 걸어가서 말 걸기. false = 말을 걸 수 없음(서버에 아직 없음) → 부른 쪽이 챌린지 창
+function talkKim() {
+  if (T.off() || !T.opened().includes('baker')) return false;
+  const go = () => { if (free()) open('baker'); }, p = plazaApi.pos(), far = (q) => hypot(p[0] - q[0], p[1] - q[1]);
+  if (far(K) < SPOT.baker.r) { go(); return true; }
+  const to = [[K[0], K[1] + 1.3], [K[0], K[1] - 1.3], [K[0] + 1.3, K[1]]].filter(([x, z]) => !PLAZA.nav.solid(x, z)).sort((a, b) => far(a) - far(b))[0];
+  if (!to) return false;
+  playUI('click'); plazaApi.walkTo(to, { then: go }); return true;
+}
 
 /* ── 매 프레임 ── */
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
@@ -95,7 +105,7 @@ const quit = () => { plazaApi.view?.setKimTalk(false); endParty(); T.closeBook(t
 function hidden() { nearId = ''; pin?.classList.remove('on'); if (partyOn() || here() || (T.bookNow() && !document.body.classList.contains('home-on'))) quit(); } // 마을에서 연 수첩은 그대로
 
 registerAddon({
-  id: 'npc',
+  id: 'npc', talkKim,
   nearE: () => !!nearId,
   takesOver: () => !!here() || partyOn(), noWalk: () => !!T.bookNow(),
   camera: () => { if (partyOn()) return partyCam(); const S = SPOT[here()?.id]; return S ? { pos: S.cam[0], look: S.cam[1], dur: 0.6 } : null; },

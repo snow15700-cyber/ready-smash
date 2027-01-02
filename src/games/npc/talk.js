@@ -46,11 +46,11 @@ export function ask() { // 아직 안 읽었으면 한 번 (1분에 한 번까�
 }
 
 /* ── 말하기 ── */
-// 💬 수다 떨기: 같은 자리·같은 말풍선에서 대화 창으로 (residents/npcChat.js)
+// 💬 수다 떨기: 같은 자리·같은 말풍선에서 대화 창으로 (residents/npcChat.js). 김제빵은 처음부터, 숨은 단골은 다섯 번째 부탁까지 끝낸 뒤
 const chatSub = (id) => (canChat(id) ? [['chat', '수다 떨기']] : []);
 function chatOn() {
   const t = talk; if (!t || t.busy) return; playUI('click');
-  startChat(t.id, { live: () => talk === t && !book, say(line, mood) { Object.assign(t, { stage: 'chat', line, tale: null, got: null }); bub.set(line); speak('npc', t.id, line, { mood }); draw(); }, menu(line) { set({ stage: 'end', line, tale: null, btn: '또 올게요' }); }, close });
+  startChat(t.id, { live: () => talk === t && !book, say(line, mood) { Object.assign(t, { stage: 'chat', line, tale: null, got: null }); bub.set(line); speak('npc', t.id, line, { mood }); draw(); }, menu(line) { set({ stage: 'end', line, tale: null, btn: '또 올게요', subs: [...chatSub(t.id), ...(hasBook() ? [['book', '수첩 보기']] : [])] }); }, close });
 }
 export async function open(id, H) {
   if (talk || book) return; build();
@@ -75,11 +75,11 @@ function now() {
   if (host.say) { talk.tale = host.say(); talk.ti = 0; return set({ stage: 'end', line: talk.tale[0], btn: talk.tale.length > 1 ? '더 듣기' : '또 올게요', got: null, subs: [...chatSub(talk.id), ...(hasBook() ? [['book', '수첩 보기']] : [])] }); } // 🏠
   const n = NPC[talk.id], m = mine(talk.id), q = n.quests[m.step], subs = [['book', '수첩 보기']], ev = talk.id === 'baker' && host.party ? party() : null;
   if (talk.id === 'baker' && host.party && seen()) subs.push(['again', '잔치 다시 보기']);
-  if (ev && !talk.skip && !(m.on && m.n >= m.goal)) return set({ stage: 'party', ev, line: PARTIES[ev].ask, btn: '좋아요, 가요', got: ['단골 모두가 모여요', PARTIES[ev].name, ''], subs: [['later', '나중에']] });
+  if (ev && !talk.skip && !(m.on && m.n >= m.goal)) return set({ stage: 'party', ev, line: PARTIES[ev].ask, btn: '좋아요, 가요', got: ['단골 모두가 모여요', PARTIES[ev].name, ''], subs: [['later', '나중에'], ...chatSub(talk.id)] });
   if (m.step >= 5) set({ stage: 'end', line: n.idle, btn: '또 올게요', got: null, subs: [...chatSub(talk.id), ...subs] });
-  else if (!m.on) set({ stage: 'offer', line: q[3], btn: '들어줄게요', got: null, subs: [['close', '나중에'], ...subs.slice(1)] });
+  else if (!m.on) set({ stage: 'offer', line: q[3], btn: '들어줄게요', got: null, subs: [['close', '나중에'], ...chatSub(talk.id), ...subs.slice(1)] });
   else if (m.n >= m.goal) set({ stage: 'done', line: q[4], btn: '보상 받기', got: null, subs: [] });
-  else set({ stage: 'doing', line: n.idle, btn: '더 하고 올게요', got: null, subs });
+  else set({ stage: 'doing', line: n.idle, btn: '더 하고 올게요', got: null, subs: [...chatSub(talk.id), ...subs] });
 }
 function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) { bub.set(talk.line); speak('npc', talk.id, talk.line); } draw(); }
 function draw() {

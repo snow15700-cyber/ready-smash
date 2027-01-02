@@ -28,14 +28,14 @@ function openWin(html, acts, onEsc, cls = '', after = '') {
 
 // ── 고르는 창: 위 = 다음 상대와 큰 단추 하나 · 아래 = 점수 없는 연습(줄을 누르면 바로 시작) ──
 const CHECK = '<svg viewBox="0 0 24 24" aria-label="이김"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-export function menuWin({ onStage, onLesson, onRally, onClose, onTalk = null, side = false }) { // side = 광장: 창을 오른쪽에 (왼쪽에 김제빵이 보이게)
+export function menuWin({ onStage, onLesson, onRally, onClose, side = false }) { // side = 광장: 창을 오른쪽에 (왼쪽에 김제빵이 보이게)
   const p = prog(), n = shownStages(), first = !p.lessons && !p.stage;
   let cur = Math.min(p.stage + 1, n);
   const drill = (id, name, right) => `<button type="button" class="kc-drill" data-d="${id}"><b>${name}</b><em>${right}</em></button>`;
   const w = openWin(`<button type="button" class="kc-x">닫기</button><h2>김제빵을 이겨라</h2>
     <div class="kc-road" style="--n:${n}">${STAGES.slice(0, n).map((s) => `<button type="button" data-n="${s.n}" class="${s.n <= p.stage ? 'won' : s.n > p.stage + 1 ? 'lock' : ''}${RED(s.n) ? ' dark' : ''}" aria-label="${s.n}단계 ${s.rank}"><i>${s.n <= p.stage ? CHECK : s.n}</i><span>${s.rank}</span></button>`).join('')}</div>
     <div class="kc-foe"></div>`,
-  [{ t: '', main: true, fn: () => onStage(cur) }, ...(onTalk ? [{ t: '수다 떨기', fn: onTalk }] : [])], onClose, `menu${side ? ' side' : ''}`,
+  [{ t: '', main: true, fn: () => onStage(cur) }], onClose, `menu${side ? ' side' : ''}`,
   `<div class="kc-prac"><h3>점수 없이 연습하기</h3><p>${first ? '처음이라면 타이밍과 방향부터 배워 보세요.' : '누르면 바로 시작해요.'}</p>
     <div>${LESSONS.map((l, i) => drill(i + 1, l.name, p.lessons & (1 << i) ? '배웠어요' : `${LESSON_COINS}코인`)).join('')}${drill('rally', '랠리 연습', '계속 주고받기')}</div></div>`);
   const go = w.querySelector('.kc-main'), foe = w.querySelector('.kc-foe');
