@@ -3,6 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
+import { boardsPrep } from '../../ui/plazaBoards.js';
 import { CLUES, read as readClue, shut as shutClue } from '../stealth/clues.js';
 import { DECO } from '../village/snowDeco.js';
 import { account, catList, catPet, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, loadHomes, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeWin, saveHomeLayout, tankFree, tankPut } from '../../account.js';
@@ -1610,6 +1611,7 @@ async function warmCold() {
   cold = false;
   if (!world.plaza) { await nextPaint(); buildPlazaNow(); } // 🚪 집에서 시작한 날: 광장을 여기(막 뒤)에서 처음 지음
   await Promise.race([world.plaza?.ready, wait(6000)]);
+  boardsPrep(); // 전광판 글자도 막 뒤에서
   const w = world.warmPlaza({}); await Promise.race([w.done, wait(12000)]); w.stop();
 }
 // 직접 로그인한 사람도 그날 첫 접속이면 집으로 (접속 화면은 이미 지나감 → 평소 열쇠 화면으로)

@@ -3,7 +3,8 @@
 //  · 본관 전광판: 🤝 다 같이 목표만 (accounts.md 8-2, 사용자 확정 12/2 — 예전 경기 점수·랭킹 1등·월척·출근왕은 뺌)
 //    숫자는 ui/teamGoal.js가 1분마다 불러온 goal.data
 import { ACH } from '../achievements.js';
-import { canvasTex, clockTex } from '../arena-kit.js';
+import { CanvasTexture, SRGBColorSpace } from 'three';
+import { clockTex } from '../arena-kit.js';
 import { breakLines, nowMs } from '../breaks.js';
 import { goalDeadline } from '../teamGoal.js';
 import { goal } from './teamGoal.js';
@@ -24,13 +25,36 @@ function find(root) {
   });
   clockKey = plateKey = boardKey = '';
 }
-const swapMap = (mesh, tex, emissive = false) => {
+// 판 그림: 그림판·그림(텍스처)을 판마다 하나만 두고 다시 그림. 글자가 많은 판을 그래픽 카드 쪽 그림판에 그리면 되읽느라 멈칫해서 willReadFrequently
+const tex = new Map();
+function paint(mesh, w, h, draw) {
+  let t = tex.get(mesh);
+  if (!t) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true });
+    t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
+    tex.set(mesh, t);
+  }
+  const g = t.image.getContext('2d');
+  const fill = g.fillText;
+  g.fillText = (s, ...a) => { for (const c of String(s)) words.add(c); fill.call(g, s, ...a); };
+  g.save(); g.clearRect(0, 0, w, h); draw(g, w, h); g.restore();
+  delete g.fillText;
+  t.needsUpdate = true;
   const m = mesh.material, old = m.map;
-  m.map = tex;
-  if (emissive) m.emissiveMap = tex;
-  m.needsUpdate = true;
-  if (old && old !== tex) old.dispose();
-};
+  if (old === t) return;
+  m.map = t; m.needsUpdate = true;
+  old?.dispose();
+}
+
+// 🚪 접속 화면 뒤에서 미리 (main.js·plazaHome.js): 들어간 뒤 첫 판을 그리느라 0.1초 멈칫하던 것 (optimization.md 18번)
+export function boardsPrep() {
+  const now = () => { last = -1e9; boardsFrame(performance.now() / 1000); };
+  words.clear(); now();
+  // 글꼴(Jua)은 쓰는 글자만 그때그때 받음 → 아직이면 온 뒤 한 번 더 그림 (안 그러면 기본 글꼴로 남음)
+  const t = [...words].join(''), f = FONT(50);
+  if (t && document.fonts && !document.fonts.check(f, t)) document.fonts.load(f, t).then((l) => { if (l.length) { plateKey = boardKey = ''; now(); } }).catch(() => {});
+}
+const words = new Set(); // 방금 그린 글자들
 
 export function boardsFrame(now) {
   const root = world.plaza?.root;
@@ -42,21 +66,21 @@ export function boardsFrame(now) {
   const ck = `${hh}:${mm}`;
   if (ck !== clockKey && objs.faces.length) {
     clockKey = ck;
-    const tex = clockTex(hh, mm);
+    const face = clockTex(hh, mm);
     const mats = new Set(objs.faces.map((f) => f.material));
-    for (const m of mats) { const old = m.map; m.map = tex; m.emissiveMap = tex; m.needsUpdate = true; if (old && old !== tex) old.dispose(); }
+    for (const m of mats) { const old = m.map; m.map = face; m.emissiveMap = face; m.needsUpdate = true; if (old && old !== face) old.dispose(); }
   }
   // 쉬는 시간 판
   const lines = breakLines();
   const pk = lines.join('|');
   if (pk !== plateKey && objs.plate) {
     plateKey = pk;
-    swapMap(objs.plate, canvasTex(360, 160, (g, w, h) => {
+    paint(objs.plate, 360, 160, (g, w, h) => {
       g.fillStyle = '#0b1020'; g.fillRect(0, 0, w, h);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#ffe08a'; g.font = FONT(46); g.fillText(lines[0], w / 2, 50, w - 20);
       g.fillStyle = '#9fe0ff'; g.font = FONT(38); g.fillText(lines[1], w / 2, 112, w - 20);
-    }));
+    });
   }
   // 전광판: 🤝 다 같이 목표 (제목 · 🎣·🚗 게이지 두 줄 · 보상과 함께한 사람)
   if (!objs.board) return;
@@ -64,7 +88,7 @@ export function boardsFrame(now) {
   const bk = wk ? JSON.stringify([wk.id, d.fish, d.runs, d.people, d.done, d.ended, wk.approved]) : d ? 'none' : 'wait';
   if (bk === boardKey) return;
   boardKey = bk;
-  swapMap(objs.board, canvasTex(1024, 384, (g, w, h) => {
+  paint(objs.board, 1024, 384, (g, w, h) => {
     g.fillStyle = '#0b1020'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ff8a3d'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -94,7 +118,7 @@ export function boardsFrame(now) {
     g.fillStyle = '#ffd6a0'; g.font = FONT(40);
     const wait = d.done && wk.approved === false; // 60: 달성했지만 운영자 허락 전
     g.fillText(wait ? `🎁 보상은 곧 나눠 드려요 · 함께한 사람 ${d.people}명` : `🎁 무료 뽑기 ${wk.pulls}회 + 칭호 [${title}] · 함께한 사람 ${d.people}명`, w / 2, h - 52, w - 60);
-  }));
+  });
 }
 // 점검·디버그용
 export const boardsDebug = { get objs() { return objs; }, get keys() { return { clockKey, plateKey, boardKey }; } };
