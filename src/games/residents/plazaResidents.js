@@ -18,6 +18,6 @@ function frame(_, me) {
   if (inGame() || plazaApi.inBubble?.()) { cast.off(); return; } // 잠입 작전 · 경기장 거품 안
   cast.tick(addon('iride')?.at?.() || me, view.figs.size, addons().some((a) => a.takesOver?.()));
 }
-if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: cast.off, // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐
+if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: cast.off, walkers: cast.walkers, /* 찻길을 건널 때 차가 서 줌 (island/plazaRide.js) */ // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐
   things: () => (inGame() ? [] : cast.people().map((r) => ({ id: `res-${r.id}`, r: 2.1, txt: `${r.name}에게 말 걸기`, d: (p) => Math.hypot(p[0] - r.x, p[1] - r.z) + 0.3, go: () => cast.talk(r.id) }))) });
 export const residentsDebug = { all: cast.all, made: cast.made, snow: snowNpcs, frame, rt: cast.rt, dbg: cast.dbg, talk: cast.talk, cast, get out() { return cast.out; }, get at() { return cast.at; } };

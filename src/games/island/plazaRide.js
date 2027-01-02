@@ -183,7 +183,7 @@ function pinFrame() { // 세워 둔 내 차·멈춘 친구 차 옆: F 타기
 let was = 0;
 function frame() {
   const T = traffic(); if (!T || !plazaApi.view) return; const n = performance.now(), dt = Math.min(0.1, (n - was) / 1000); was = n;
-  if (obsN++ % 6 === 0) T.men = people(!inCar() && !addons().some((a) => a.noBrake?.())).map((p) => ({ x: p.x, z: p.z, half: 0.28, nose: 0.28, man: true })); // 보기용 차가 앞에서 서 줄 사람들 (0.1초마다)
+  if (obsN++ % 6 === 0) T.men = [...people(!inCar() && !addons().some((a) => a.noBrake?.())), ...(addon('residents')?.walkers?.() || [])].map((p) => ({ x: p.x, z: p.z, half: 0.28, nose: 0.28, man: true })); // 보기용 차가 앞에서 서 줄 사람들 (0.1초마다)
   link(n, dt); const b = drv?.block, L = others?.blocks() || []; T.obs = b ? [...T.men, ...L, b] : L.length ? [...T.men, ...L] : T.men; T.duo = (others?.size || 0) + (drv?.on ? 1 : 0) > 1;
   T.hush = !!cross || coming || document.body.classList.contains('trip-on'); T.hold = !!(drv?.on && drv.atGate()) || !!(others?.size && others.gate()); // 🌉 사람이 다리를 쓰는 동안 보기용 차는 비킴
   if (drv && drv.mode !== 'home') { if (islandGarage.car?.visible && !document.body.classList.contains('trip-on')) islandGarage.car.visible = false; drv.rest(dt); }
