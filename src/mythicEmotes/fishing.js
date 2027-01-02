@@ -1,9 +1,11 @@
 // 🎣 신화 감정표현 5: 고양이 떼 앙코르! (myth_fishing)
 // '고양이 토스 !'의 사랑스러운 승리 에필로그 — 햇살 가득한 파스텔 항구 부두에서
-// 황금 생선 간식을 든 승자 주위로 치즈·삼색·고등어 고양이와 아기 고등어 떼가 몰려드는 앙코르 퍼레이드!
+// 유연한 허리 바운스·인사 모션, 실제 고양이 녹음 울음(playMeow) + 항구 마림바/스틸드럼 스튜디오 사운드로
+// 치즈·삼색·고등어 고양이 떼 & 아기 고등어들과 기념 폴라로이드 앙코르!
 import * as THREE from 'three';
 import {
-  clamp, lerp, lin, smoothstep, ease, easeOut, easeIn, easeInOut, easeOutBack, spike,
+  clamp, lerp, lin, smoothstep, easeOut, easeInOut, easeOutBack, spike,
+  spring, bump, evalKeys, fovKick,
 } from './stage.js';
 import { fxTex } from '../fx.js';
 import { canvasTex, shared } from '../util.js';
@@ -27,7 +29,6 @@ function makeOceanTex() {
     g.fillStyle = gr;
     g.fillRect(0, 0, w, w);
 
-    // 반짝이는 파스텔 물결 고리
     g.lineCap = 'round';
     for (let r = 46; r < 238; r += 34) {
       g.strokeStyle = r % 68 === 12 ? 'rgba(255,255,255,0.55)' : 'rgba(210,252,255,0.36)';
@@ -36,7 +37,6 @@ function makeOceanTex() {
       g.arc(m, m, r, (r * 0.03) % 6.28, ((r * 0.03) % 6.28) + Math.PI * 1.15);
       g.stroke();
     }
-    // 수면 반짝임 점
     g.fillStyle = 'rgba(255,255,255,0.75)';
     for (let i = 0; i < 42; i++) {
       const a = i * 2.399;
@@ -105,7 +105,6 @@ function makeSighCloudTex() {
     g.arc(90, 64, 20, 0, Math.PI * 2);
     g.fill();
     g.stroke();
-    // 빗방울/한숨 줄기
     g.strokeStyle = '#5da4e8';
     g.lineWidth = 5;
     g.lineCap = 'round';
@@ -118,7 +117,6 @@ function makeSighCloudTex() {
   });
 }
 
-// 🪵 나무 부두 무대 (널빤지 + 기둥 + 밧줄 + 물 위 낚시 찌)
 function buildHarborPier() {
   const g = new THREE.Group();
   const woodTex = makeWoodTex();
@@ -126,7 +124,6 @@ function buildHarborPier() {
   const darkWoodMat = new THREE.MeshLambertMaterial({ color: '#8f5b34' });
   const ropeMat = new THREE.MeshLambertMaterial({ color: '#f4e3be' });
 
-  // 부두 받침대(가로 들보 2개)
   const beamGeo = new THREE.BoxGeometry(5.6, 0.12, 0.2);
   for (const bz of [-1.2, 1.15]) {
     const beam = new THREE.Mesh(beamGeo, darkWoodMat);
@@ -134,7 +131,6 @@ function buildHarborPier() {
     g.add(beam);
   }
 
-  // 나무 널빤지 11장 (재사용 지오메트리)
   const plankGeo = new THREE.BoxGeometry(0.46, 0.08, 3.1);
   for (let i = 0; i < 11; i++) {
     const px = -2.2 + i * 0.51;
@@ -143,7 +139,6 @@ function buildHarborPier() {
     g.add(p);
   }
 
-  // 항구 나무 말뚝(볼라드) 4개 + 밧줄 고리
   const postGeo = new THREE.CylinderGeometry(0.13, 0.15, 0.92, 12);
   const capGeo = new THREE.CylinderGeometry(0.15, 0.14, 0.08, 12);
   const ropeGeo = new THREE.TorusGeometry(0.16, 0.032, 8, 18);
@@ -162,7 +157,6 @@ function buildHarborPier() {
     }
   }
 
-  // 부두 앞 물 위에 동동 떠 있는 빨강·하양 낚시 찌
   const bobber = new THREE.Group();
   const bTop = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -184,7 +178,6 @@ function buildHarborPier() {
   return { group: g, bobber };
 }
 
-// 🐟 반짝이는 황금 생선 간식 (승자가 높이 들어 올림!)
 function buildGoldenTreat() {
   const g = new THREE.Group();
   const goldMat = new THREE.MeshStandardMaterial({
@@ -205,7 +198,6 @@ function buildGoldenTreat() {
   fin.position.set(0.02, 0.11, 0);
   fin.rotation.z = 0.3;
   g.add(fin);
-  // 귀여운 까만 눈
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#24182a' });
   const eyeGeo = new THREE.SphereGeometry(0.022, 8, 8);
   for (const sz of [-0.068, 0.068]) {
@@ -226,17 +218,31 @@ function buildGoldenTreat() {
   return { group: g, aura };
 }
 
-// ── 절차적 Web Audio: 귀여운 "냐옹~" 울음 & 물방울 팝 ──
-function playMeow(audio, pitch = 1.0, vol = 0.15) {
-  const base = 540 * pitch;
-  // 2단 포르만트 냐옹~: 올라갔다 살짝 내려오는 귀여운 멜로디
-  audio.tone({ freq: base * 0.86, freqEnd: base * 1.48, type: 'triangle', start: 0, dur: 0.14, gain: vol, attack: 0.02 });
-  audio.tone({ freq: base * 1.46, freqEnd: base * 1.02, type: 'sine', start: 0.12, dur: 0.22, gain: vol * 0.9, attack: 0.015 });
-  audio.tone({ freq: base * 2.1, freqEnd: base * 1.55, type: 'sine', start: 0.05, dur: 0.18, gain: vol * 0.28, attack: 0.02 });
-}
+// ── 유연 바디 키프레임 & 카메라 키프레임 ──
+const WINNER_KEYS = [
+  { t: 0.0, fwd: 0.25, side: 0.0, twist: -0.15, squash: 0.82, gaze: 0.85, headX: 0.05, headY: 0, headZ: 0 },
+  { t: 0.28, how: 'out', fwd: -0.18, side: 0.12, twist: 0.1, squash: 1.18, gaze: 0.9, headX: -0.12, headY: 0.08, headZ: -0.08 },
+  { t: 0.56, how: 'in', fwd: 0.22, side: -0.08, twist: 0.0, squash: 0.84, gaze: 0.95, headX: 0.06, headY: 0, headZ: 0.06 },
+  { t: 1.15, how: 'back', fwd: -0.12, side: 0.2, twist: 0.22, squash: 1.05, gaze: 1.0, headX: -0.06, headY: -0.1, headZ: -0.14 },
+  { t: 2.05, how: 'io', fwd: 0.44, side: -0.16, twist: -0.18, squash: 0.88, gaze: 0.85, headX: 0.18, headY: 0.16, headZ: 0.12 },
+  { t: 3.15, how: 'io', fwd: 0.38, side: 0.18, twist: 0.16, squash: 0.9, gaze: 0.9, headX: 0.14, headY: -0.18, headZ: -0.1 },
+  { t: 3.65, how: 'back', fwd: 0.12, side: -0.22, twist: 0.1, squash: 1.06, gaze: 1.0, headX: -0.05, headY: 0.08, headZ: -0.2 },
+  { t: 6.0, how: 'io', fwd: 0.15, side: -0.18, twist: 0.08, squash: 1.0, gaze: 1.0, headX: -0.04, headY: 0.06, headZ: -0.18 },
+];
 
-function playBubblePop(audio, pitch = 1.0, vol = 0.12) {
-  audio.tone({ freq: 320 * pitch, freqEnd: 880 * pitch, type: 'sine', start: 0, dur: 0.09, gain: vol, attack: 0.006 });
+const CAM_KEYS = [
+  { t: 0.0, pos: [2.65, 2.05, 3.85], look: [0.2, 0.8, 0.0], fov: 48, roll: 0.02 },
+  { t: 1.2, how: 'io', pos: [0.45, 1.38, 3.12], look: [0.05, 0.86, 0.1], fov: 43, roll: 0 },
+  { t: 2.35, how: 'io', pos: [-0.92, 1.22, 2.86], look: [0.18, 0.8, 0.08], fov: 41, roll: -0.02 },
+  { t: 3.55, how: 'io', pos: [-0.45, 1.28, 3.05], look: [0.2, 0.82, 0.05], fov: 42, roll: 0 },
+  { t: 4.35, how: 'back', pos: [0.32, 1.34, 3.72], look: [0.35, 0.84, 0.0], fov: 42, roll: 0 },
+  { t: 6.0, how: 'io', pos: [0.44, 1.36, 3.68], look: [0.35, 0.84, 0.0], fov: 41, roll: 0 },
+];
+
+// ── 스튜디오 오디오 헬퍼: 물방울 팝 & 항구 스틸드럼/마림바 ──
+function playBubblePop(audio, pitch = 1.0, pan = 0, vol = 0.18) {
+  audio.mode({ freq: 520 * pitch, amp: vol, decay: 0.11, glide: -0.45, pan, wet: 0.45 });
+  audio.burst({ f0: 1400 * pitch, f1: 3200 * pitch, q: 2.6, type: 'bandpass', dur: 0.07, gain: vol * 0.45, pan, wet: 0.4 });
 }
 
 export const fishing = {
@@ -345,18 +351,12 @@ export const fishing = {
     const safeTeam = ctx.teammateName ? ` &amp; ${escHtml(ctx.teammateName)}` : '';
     ctx.overlayEl.innerHTML = `
       <div class="mf-root" style="position:absolute;inset:0;font-family:'Jua','Black Han Sans',Pretendard,sans-serif;pointer-events:none;">
-        <!-- 파스텔 폴라로이드 테두리 -->
         <div class="mf-frame" style="position:absolute;inset:2.2vh 2.8vw;border:.55vh solid rgba(255,255,255,.88);border-radius:2.4vh;box-shadow:inset 0 0 4vh rgba(72,222,245,.42),0 0 0 100vmax rgba(10,56,88,.14);opacity:0;transition:none;">
-          <!-- 좌상단 발바닥 스티커 -->
           <div style="position:absolute;left:2.2vh;top:1.8vh;font-size:3.6vh;filter:drop-shadow(0 3px 6px rgba(10,52,84,.35));transform:rotate(-14deg)">🐾</div>
-          <!-- 우상단 생선 스티커 -->
           <div style="position:absolute;right:2.2vh;top:1.8vh;font-size:3.6vh;filter:drop-shadow(0 3px 6px rgba(10,52,84,.35));transform:rotate(12deg)">🐟</div>
-          <!-- 좌하단 물방울 스티커 -->
           <div style="position:absolute;left:2.4vh;bottom:1.8vh;font-size:3vh;opacity:.9">🫧✨</div>
-          <!-- 우하단 치즈 고양이 스티커 -->
           <div style="position:absolute;right:2.4vh;bottom:1.8vh;font-size:3.2vh;opacity:.92">🐱💛</div>
         </div>
-        <!-- 상단 리본 타이틀 배너 -->
         <div class="mf-banner" style="position:absolute;left:50%;top:5.2vh;transform:translate(-50%,-18px) scale(0.9);opacity:0;display:flex;flex-direction:column;align-items:center;gap:.7vh;">
           <div style="padding:.85vh 3.2vh;border-radius:999px;background:linear-gradient(135deg,#fffef6 0%,#d8fbff 55%,#92eeff 100%);border:.42vh solid #1a6c96;box-shadow:0 .7vh 2.2vh rgba(8,52,84,.34),inset 0 2px 0 #ffffff;display:flex;align-items:center;gap:1.1vh;">
             <span style="font-size:min(3.8vh,5.5vw)">🎣</span>
@@ -366,11 +366,9 @@ export const fishing = {
             ★ ${safeWinner}${safeTeam} ★
           </div>
         </div>
-        <!-- 4.35초 기념 사진 찰칵 스탬프 -->
         <div class="mf-snap" style="position:absolute;right:6vw;bottom:11vh;padding:.7vh 2vh;border-radius:1.4vh;background:linear-gradient(135deg,#fff6c8,#ffd6e8);border:.35vh solid #ff7ba9;color:#8a224d;font-size:min(2.7vh,4vw);font-weight:900;box-shadow:0 6px 18px rgba(138,34,77,.28);transform:rotate(-6deg) scale(0.5);opacity:0;">
           📸 ENCORE SNAP!
         </div>
-        <!-- 셔터 플래시 -->
         <div class="mf-flash" style="position:absolute;inset:0;background:#ffffff;opacity:0;"></div>
       </div>
     `;
@@ -386,24 +384,42 @@ export const fishing = {
         pier.bobber.position.y = -0.02 + Math.sin(t * 4.2) * 0.045;
         pier.bobber.rotation.z = Math.sin(t * 2.8) * 0.14;
 
-        // ── 2. 승자 모션 (0~0.6 점프 착지 → 0.6~3.6 황금 생선 높이 들기 & 댄스 → 3.6~6.0 앙코르 포즈) ──
-        const landK = easeOut(lin(t, 0, 0.55));
-        const landJump = Math.sin(landK * Math.PI) * 0.58;
-        const winHop = t < 0.55
-          ? landJump
-          : t < 3.6
-            ? Math.abs(Math.sin((t - 0.55) * 4.4)) * 0.085
-            : Math.abs(Math.sin((t - 3.6) * 5.2)) * 0.11;
+        // ── 2. 승자 유연 바디 모션 (점프 스쿼시&스트레치 → 고양이 인사 굽힘 → 탄성 폴라로이드 포즈!) ──
+        const wk = evalKeys(WINNER_KEYS, t);
+        const landK = easeOut(lin(t, 0, 0.56));
+        const landJump = Math.sin(landK * Math.PI) * 0.56;
+        const landSpring = spring(t, 0.56, 18, 6);
+        const popSpring = spring(t, 3.62, 16, 5.5);
+        const happyBounce = t >= 0.56 ? Math.abs(Math.sin((t - 0.56) * 4.6)) : 0;
+        const winY = t < 0.56 ? landJump : happyBounce * (t >= 3.6 ? 0.1 : 0.075);
         const winX = lerp(-0.55, -0.15, landK) + (ctx.teammate ? 0.25 * easeOut(lin(t, 3.8, 4.4)) : 0);
-        const winRotY = Math.PI + Math.sin(t * 2.4) * 0.12;
-        const raiseArm = easeOutBack(lin(t, 0.5, 1.05));
-        const wave = t >= 3.6 ? Math.sin(t * 9.5) * 0.26 : Math.sin(t * 5.0) * 0.12;
+
+        const sway = Math.sin(t * 3.4) * 0.09;
+        const sideBend = wk.side + sway;
+        const squash = clamp(wk.squash - landSpring * 0.14 + popSpring * 0.12 - happyBounce * 0.06, 0.72, 1.24);
+        const wave = t >= 3.6 ? Math.sin(t * 9.5) * 0.24 : Math.sin(t * 5.0) * 0.12;
 
         ctx.poseChar(ctx.winner, {
-          pos: [winX, winHop, 0.05],
-          rotY: winRotY,
-          bodyRot: [0.04 * Math.sin(t * 4.4), 0, Math.sin(t * 3.1) * 0.06],
-          armRot: [-1.45 * raiseArm + wave * 0.4, 0, -0.35 * raiseArm + wave],
+          pos: [winX, winY, 0.05],
+          rotY: Math.PI + Math.sin(t * 2.2) * 0.1,
+          hipRoll: -sideBend * 0.32,
+          bend: {
+            fwd: wk.fwd + popSpring * 0.08,
+            side: sideBend,
+            twist: wk.twist + Math.sin(t * 2.6) * 0.06,
+            squash,
+            gaze: wk.gaze,
+          },
+          headRot: [
+            wk.headX + Math.sin(t * 4.6) * 0.05,
+            wk.headY,
+            wk.headZ + Math.sin(t * 3.4) * 0.06,
+          ],
+          leftHand: [
+            -0.28 - (t >= 3.6 ? 0.08 : 0),
+            0.22 + (t >= 3.6 ? 0.34 + wave * 0.35 : 0.15 * Math.sin(t * 4.2)),
+            0.26,
+          ],
           hidePaddle: true,
         });
 
@@ -413,34 +429,48 @@ export const fishing = {
         treat.group.visible = treatShow > 0.02;
         treat.group.position.set(
           winX + 0.34,
-          1.34 + winHop + treatBounce,
-          0.32,
+          1.3 + winY + treatBounce - wk.fwd * 0.25,
+          0.32 + wk.fwd * 0.2,
         );
         treat.group.rotation.set(0.15, t * 2.4, Math.sin(t * 6.0) * 0.2);
         treat.group.scale.setScalar(Math.max(0.001, treatShow * (t >= 3.8 ? 0.85 : 1.05)));
         treat.aura.material.rotation = t * 1.8;
         treat.aura.scale.setScalar(0.55 + Math.sin(t * 8.0) * 0.14);
 
-        // ── 3. 2v2 팀원 합류 (t >= 4.0) ──
+        // ── 3. 2v2 팀원 유연 바운스 합류 (t >= 4.0) ──
         if (ctx.teammate) {
-          const jk = easeOut(lin(t, 4.0, 4.65));
-          const jHop = Math.sin(jk * Math.PI) * 0.45 + (t > 4.65 ? Math.abs(Math.sin((t - 4.65) * 4.8)) * 0.08 : 0);
+          const jk = easeOut(lin(t, 4.0, 4.62));
+          const jSpring = spring(t, 4.62, 18, 6);
+          const jHop = Math.sin(jk * Math.PI) * 0.48 + (t > 4.62 ? Math.abs(Math.sin((t - 4.62) * 5.0)) * 0.08 : 0);
+          const jSquash = t < 4.62
+            ? lerp(0.84, 1.16, Math.sin(jk * Math.PI))
+            : clamp(1.0 - jSpring * 0.16 - Math.abs(Math.sin((t - 4.62) * 5.0)) * 0.05, 0.78, 1.18);
+          const jSide = 0.2 + Math.sin(t * 4.2) * 0.08;
           ctx.poseChar(ctx.teammate, {
             visible: t >= 4.0,
             pos: [lerp(-2.2, -0.95, jk), jHop, lerp(0.55, 0.22, jk)],
             rotY: Math.PI + 0.22,
-            bodyRot: [0.05, 0, Math.sin(t * 4.5) * 0.07],
-            armRot: [-1.15 + Math.sin(t * 8.5) * 0.25, 0, 0.35],
+            hipRoll: -jSide * 0.3,
+            bend: {
+              fwd: 0.16 + jSpring * 0.1,
+              side: jSide,
+              twist: -0.15,
+              squash: jSquash,
+              gaze: 1.0,
+            },
+            headRot: [-0.05, -0.12, 0.16 + Math.sin(t * 4.4) * 0.06],
+            leftHand: [-0.32, 0.52 + Math.sin(t * 9.0) * 0.12, 0.25],
             hidePaddle: true,
           });
         }
 
         // ── 4. 고양이 떼 3마리 앙코르 퍼레이드! ──
-        // (a) 치즈 고양이: 0~1.1 부두 앞 기대 → 1.1~3.5 승자 주위 점프·빙글빙글 애교 → 3.5~6.0 승자 앞 정면 포즈
         const cPop = easeOutBack(lin(t, 0.1, 0.55));
+        let catLeadX = 0.58;
         if (t < 1.15) {
           const k = easeOut(lin(t, 0.35, 1.15));
-          cheeseCat.position.set(lerp(0.95, 0.58, k), Math.abs(Math.sin(t * 6.5)) * 0.12, lerp(0.95, 0.72, k));
+          catLeadX = lerp(0.95, 0.58, k);
+          cheeseCat.position.set(catLeadX, Math.abs(Math.sin(t * 6.5)) * 0.12, lerp(0.95, 0.72, k));
           cheeseCat.rotation.y = -0.55;
           cheeseCat.userData.fx.tailUp = 1;
           cheeseCat.userData.anim(t * 1.8, 'nod');
@@ -449,7 +479,8 @@ export const fishing = {
           const ang = u * Math.PI * 2.2 - 0.5;
           const r = 0.85 - 0.18 * Math.sin(u * Math.PI);
           const hop = Math.abs(Math.sin(u * Math.PI * 5)) * 0.42;
-          cheeseCat.position.set(winX + Math.cos(ang) * r, hop, 0.15 + Math.sin(ang) * r * 0.8);
+          catLeadX = winX + Math.cos(ang) * r;
+          cheeseCat.position.set(catLeadX, hop, 0.15 + Math.sin(ang) * r * 0.8);
           cheeseCat.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang));
           cheeseCat.userData.fx.tailUp = 1;
           cheeseCat.userData.anim(t * 2.4, hop > 0.15 ? 'walk' : 'nod');
@@ -459,14 +490,14 @@ export const fishing = {
           const endAng = Math.PI * 2.2 - 0.5;
           const startX = -0.15 + Math.cos(endAng) * 0.85;
           const startZ = 0.15 + Math.sin(endAng) * 0.85 * 0.8;
-          cheeseCat.position.set(lerp(startX, winX - 0.48, pk), happyHop, lerp(startZ, 0.75, pk));
+          catLeadX = lerp(startX, winX - 0.48, pk);
+          cheeseCat.position.set(catLeadX, happyHop, lerp(startZ, 0.75, pk));
           cheeseCat.rotation.y = lerp(Math.atan2(-Math.sin(endAng), Math.cos(endAng)), 0.22, pk);
           cheeseCat.userData.fx.tailUp = 1;
           cheeseCat.userData.anim(t * 2.0, t >= 4.4 ? 'pet' : 'nod');
         }
         cheeseCat.scale.setScalar(Math.max(0.001, 1.18 * cPop));
 
-        // (b) 삼색이: 1.0초부터 왼쪽에서 통통 뛰어와 승자 오른쪽에 애교 부리기!
         const calIn = easeOutBack(lin(t, 1.0, 1.55));
         calicoCat.visible = calIn > 0.01;
         if (calicoCat.visible) {
@@ -481,7 +512,6 @@ export const fishing = {
           calicoCat.userData.anim(t * 2.1, t >= 3.9 ? 'pet' : 'walk');
         }
 
-        // (c) 고등어 태비 고양이: 1.4초부터 뒤쪽에서 합류 → 그룹 사진 중앙 앞/옆에서 꼬리 흔들기!
         const tabIn = easeOutBack(lin(t, 1.35, 1.9));
         tabbyCat.visible = tabIn > 0.01;
         if (tabbyCat.visible) {
@@ -525,31 +555,39 @@ export const fishing = {
           }
         });
 
-        // ── 6. 패자 반응 (ALL ctx.losers): 부두 오른쪽 끝에서 빈손으로 고양이 떼를 부럽게 쳐다보며 시무룩! ──
+        // ── 6. 패자 반응 (ALL ctx.losers): 과장된 허리 축 처짐(fwd 0.52, squash 0.80) + 고양이 쫓는 목 빼기 + 한숨 바운스! ──
         ctx.losers.forEach((loser, i) => {
           const lx = ctx.losers.length > 1 ? (i === 0 ? 1.85 : 2.35) : 1.95;
           const lz = ctx.losers.length > 1 ? (i === 0 ? 0.05 : -0.65) : -0.15;
-          // 고양이 퍼레이드를 따라 몸을 앞으로 쭉 내밀었다가 시무룩 어깨 처짐
-          const envyLean = 0.22 + 0.1 * Math.sin(t * 2.2 + i * 1.1);
-          const slump = easeOut(lin(t, 2.2, 3.6));
-          const sighBob = Math.sin(t * 3.0 + i) * 0.03;
-          // 왼쪽(승자 쪽)을 애절하게 바라봄 (rotY ≈ Math.PI / 2 + 0.35)
-          const lookCat = Math.PI * 0.56 + Math.sin(t * 1.9 + i) * 0.18;
+          const slump = easeOut(lin(t, 1.4, 3.3));
+          const sighPulse = bump(t, 2.3 + i * 0.45, 0.55) + bump(t, 4.5 + i * 0.35, 0.6);
+          const headTrack = clamp((catLeadX - lx) * 0.22, -0.45, 0.25);
+
           ctx.poseChar(loser, {
             pos: [lx, 0, lz],
-            rotY: lookCat,
-            bodyPos: [0, -0.05 * slump + sighBob, 0],
-            bodyRot: [envyLean + 0.14 * slump, 0, -0.08 * slump],
-            // 빈손으로 간절히 뻗었다가 축 늘어뜨림
-            armRot: [lerp(-0.65, 0.22, slump) + Math.sin(t * 3.5 + i) * 0.08, 0, 0.15],
+            rotY: Math.PI * 0.58,
+            hipRoll: -0.12 * slump + Math.sin(t * 2.4 + i) * 0.05,
+            bend: {
+              fwd: lerp(0.28, 0.54, slump) + sighPulse * 0.14,
+              side: -0.14 * slump + Math.sin(t * 2.1 + i) * 0.06,
+              twist: 0.16 * (1 - slump) - 0.1 * slump,
+              squash: clamp(lerp(0.96, 0.8, slump) - sighPulse * 0.08, 0.72, 1.0),
+              gaze: 0.35,
+            },
+            headRot: [
+              lerp(-0.1, 0.24, slump) + sighPulse * 0.12,
+              headTrack + Math.sin(t * 2.3 + i) * 0.16,
+              -0.16 * slump,
+            ],
+            leftHand: [-0.18, lerp(0.28, 0.04, slump), lerp(0.38, 0.12, slump)],
             hidePaddle: true,
           });
 
           const cl = sighClouds[i];
           if (cl) {
-            const clOp = smoothstep(lin(t, 1.5, 2.3)) * (0.78 + 0.18 * Math.sin(t * 4.0 + i));
+            const clOp = smoothstep(lin(t, 1.4, 2.2)) * (0.78 + 0.18 * Math.sin(t * 4.0 + i));
             cl.material.opacity = clOp;
-            cl.position.set(lx, 1.58 + Math.sin(t * 2.6 + i) * 0.07, lz);
+            cl.position.set(lx, 1.54 + Math.sin(t * 2.6 + i) * 0.07 - slump * 0.08, lz);
           }
         });
 
@@ -575,33 +613,14 @@ export const fishing = {
           ch.sp.scale.setScalar((0.22 + 0.05 * Math.sin(t * 5 + ch.phase)) * photoBoost);
         });
 
-        // ── 8. 카메라 연출 (항구 스위프 → 고양이 퍼레이드 오빗 → 훈훈한 단체 사진 구도) ──
-        if (t < 1.25) {
-          const k = easeInOut(lin(t, 0, 1.25));
-          ctx.lerpCam([2.6, 2.05, 3.85], [0.2, 0.8, 0], [0.45, 1.38, 3.15], [0.05, 0.85, 0.1], k, 48, 43);
-        } else if (t < 3.6) {
-          const k = easeInOut(lin(t, 1.25, 3.6));
-          const orbitAng = lerp(0.14, -0.34, k) + Math.sin(k * Math.PI) * 0.22;
-          const camR = lerp(3.15, 2.95, Math.sin(k * Math.PI));
-          ctx.setCam(
-            [Math.sin(orbitAng) * camR + 0.25, 1.32 - 0.12 * Math.sin(k * Math.PI), Math.cos(orbitAng) * camR],
-            [lerp(0.05, 0.35, Math.sin(k * Math.PI)), 0.82, 0.05],
-            43 - 2 * Math.sin(k * Math.PI),
-          );
-        } else {
-          // 단체 사진 풀 샷: 승자(+팀원)+고양이 3마리+부두 끝 부러운 패자까지 한눈에!
-          const k = easeOut(lin(t, 3.6, 4.35));
-          const breathe = Math.sin((t - 4.35) * 1.4) * 0.06 * smoothstep(lin(t, 4.35, 5.0));
-          ctx.lerpCam(
-            [-0.7, 1.3, 2.95], [0.15, 0.82, 0.05],
-            [0.32 + breathe, 1.34, 3.72], [0.35, 0.84, 0.0],
-            k, 42, 42,
-          );
-        }
+        // ── 8. 시네마틱 카메라 (ctx.camKeys + 폴라로이드 fovKick + 항구 camDrift) ──
+        ctx.camKeys(CAM_KEYS, t, {
+          drift: 0.042,
+          fovOffset: fovKick(t, 4.35, -5.5, 0.32, ctx.reducedMotion),
+        });
 
         // ── 9. 2D 오버레이 애니메이션 ──
-        const frameK = easeOut(lin(t, 0.15, 0.65));
-        elFrame.style.opacity = frameK.toFixed(3);
+        elFrame.style.opacity = easeOut(lin(t, 0.15, 0.65)).toFixed(3);
 
         const banIn = easeOutBack(lin(t, 0.35, 0.9));
         elBanner.style.opacity = clamp(banIn, 0, 1).toFixed(3);
@@ -611,38 +630,57 @@ export const fishing = {
         elSnap.style.opacity = t >= 4.35 ? clamp(snapIn, 0, 1).toFixed(3) : '0';
         elSnap.style.transform = `rotate(-6deg) scale(${(0.5 + 0.5 * snapIn).toFixed(3)})`;
 
-        const flashAmp = ctx.reducedMotion ? 0.18 : 0.65;
-        elFlash.style.opacity = spike(t, 4.35, 0.03, 0.22, flashAmp).toFixed(3);
+        const flashAmp = ctx.reducedMotion ? 0.16 : 0.62;
+        elFlash.style.opacity = spike(t, 4.35, 0.025, 0.22, flashAmp).toFixed(3);
 
-        // ── 10. Web Audio: 항구 물방울 + 냐옹~ 앙코르 + 경쾌한 항구 팡파르 ──
+        // ── 10. 스튜디오 오디오: 실제 고양이 녹음 울음(meow) + 물보라 burst + 스테레오 물방울 mode + 항구 마림바 melody ──
         ctx.audio.once('harbor_open', () => {
-          ctx.audio.noise({ dur: 0.35, gain: 0.09, filterFreq: 1400, filterType: 'bandpass', q: 1.5 });
-          ctx.audio.chord([523.25, 659.25, 783.99, 1046.5], { type: 'triangle', dur: 0.55, stagger: 0.055, gain: 0.15 });
+          ctx.audio.burst({ f0: 800, f1: 3600, q: 1.2, type: 'bandpass', dur: 0.42, gain: 0.24, pan: -0.25, wet: 0.55 });
+          ctx.audio.melody(
+            [[0, 523.25, 0.22], [0.11, 659.25, 0.22], [0.22, 783.99, 0.25], [0.34, 1046.5, 0.42]],
+            { voice: 'mode', gain: 0.18, pan: 0.15, wet: 0.5 },
+          );
+          ctx.audio.synth({ freq: 261.63, type: 'triangle', detuneCents: 10, filterStart: 1600, filterEnd: 900, dur: 0.9, gain: 0.1, wet: 0.5 });
         });
-        if (t >= 0.85) ctx.audio.once('meow_1', () => playMeow(ctx.audio, 1.0, 0.14));
-        if (t >= 1.25) ctx.audio.once('pop_1', () => playBubblePop(ctx.audio, 0.95, 0.12));
-        if (t >= 1.5) ctx.audio.once('meow_2', () => playMeow(ctx.audio, 1.18, 0.13));
-        if (t >= 1.65) ctx.audio.once('pop_2', () => playBubblePop(ctx.audio, 1.15, 0.12));
-        if (t >= 2.05) {
+        if (t >= 0.82) ctx.audio.once('meow_1', () => ctx.audio.meow('hi', 1.0));
+        if (t >= 1.25) ctx.audio.once('pop_1', () => playBubblePop(ctx.audio, 0.95, -0.5, 0.18));
+        if (t >= 1.48) ctx.audio.once('meow_2', () => ctx.audio.meow('hi', 1.18));
+        if (t >= 1.65) ctx.audio.once('pop_2', () => playBubblePop(ctx.audio, 1.15, 0.45, 0.18));
+        if (t >= 2.0) {
           ctx.audio.once('harbor_melody', () => {
-            const notes = [587.33, 659.25, 783.99, 1046.5, 987.77, 1174.66];
-            notes.forEach((f, idx) => {
-              ctx.audio.tone({ freq: f, type: 'triangle', start: idx * 0.13, dur: 0.24, gain: 0.11, attack: 0.01 });
-            });
+            // 경쾌한 항구 스틸드럼/마림바 멜로디 + 따뜻한 화음
+            ctx.audio.melody(
+              [
+                [0.0, 587.33, 0.18, 0.17], [0.14, 659.25, 0.18, 0.17], [0.28, 783.99, 0.2, 0.19],
+                [0.44, 1046.5, 0.26, 0.2], [0.62, 987.77, 0.18, 0.17], [0.76, 1174.66, 0.36, 0.21],
+              ],
+              { voice: 'mode', pan: -0.1, wet: 0.52 },
+            );
+            ctx.audio.synth({ freq: 392.0, type: 'triangle', detuneCents: 12, filterStart: 1900, filterEnd: 1100, dur: 1.1, gain: 0.09, pan: 0.3, wet: 0.55 });
           });
         }
-        if (t >= 2.45) ctx.audio.once('pop_3', () => playBubblePop(ctx.audio, 1.32, 0.12));
-        if (t >= 2.85) ctx.audio.once('meow_3', () => playMeow(ctx.audio, 0.92, 0.14));
+        if (t >= 2.45) {
+          ctx.audio.once('pop_3', () => {
+            playBubblePop(ctx.audio, 1.32, -0.35, 0.18);
+            ctx.audio.burst({ f0: 1200, f1: 4200, q: 1.4, type: 'bandpass', dur: 0.22, gain: 0.16, pan: 0.4, wet: 0.45 });
+          });
+        }
+        if (t >= 2.85) ctx.audio.once('meow_3', () => ctx.audio.meow('long', 0.94));
         if (t >= 3.95) {
-          ctx.audio.once('encore_chime', () => {
-            ctx.audio.chord([523.25, 659.25, 783.99, 1046.5, 1318.5], { type: 'sine', dur: 0.9, stagger: 0.045, gain: 0.16 });
-            playMeow(ctx.audio, 1.08, 0.13);
+          ctx.audio.once('encore_fanfare', () => {
+            ctx.audio.melody(
+              [[0, 523.25, 0.25], [0.09, 659.25, 0.25], [0.18, 783.99, 0.28], [0.27, 1046.5, 0.36], [0.38, 1318.5, 0.58]],
+              { voice: 'fm', modRatio: 2.0, modIndex: 1.3, gain: 0.15, pan: 0, wet: 0.6 },
+            );
+            ctx.audio.synth({ freq: 523.25, type: 'triangle', detuneCents: 12, filterStart: 2200, filterEnd: 1200, dur: 1.2, gain: 0.11, wet: 0.55 });
+            ctx.audio.meow('hi', 1.08);
           });
         }
         if (t >= 4.35) {
           ctx.audio.once('photo_shutter', () => {
-            ctx.audio.noise({ dur: 0.06, gain: 0.14, filterFreq: 3400, filterType: 'highpass', q: 1.0 });
-            ctx.audio.tone({ freq: 1480, freqEnd: 1760, type: 'sine', start: 0.04, dur: 0.25, gain: 0.1 });
+            ctx.audio.tick({ freq: 3800, q: 3.6, dur: 0.014, gain: 0.42, wet: 0.25 });
+            ctx.audio.tick({ freq: 2400, q: 2.8, dur: 0.018, gain: 0.32, start: 0.032, wet: 0.25 });
+            ctx.audio.fm({ carrier: 1567.98, modRatio: 2.756, modIndex: 1.4, dur: 0.48, gain: 0.14, start: 0.04, pan: 0.2, wet: 0.6 });
           });
         }
       },
@@ -651,7 +689,7 @@ export const fishing = {
   },
 
   playPlaza(ctx) {
-    // 광장 제자리 연출: 발밑 아쿠아 물결 고리 + 치즈 고양이 + 아기 고등어 3마리 서클 점프 + 물방울
+    // 광장 제자리 연출: 발밑 아쿠아 물결 고리 + 치즈 고양이 + 아기 고등어 3마리 + 유연 바운스 모션 & 실제 야옹
     const waterRing = ctx.add(new THREE.Mesh(
       new THREE.RingGeometry(0.45, 1.18, 36),
       new THREE.MeshBasicMaterial({ color: '#6beeff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
@@ -693,7 +731,6 @@ export const fishing = {
         waterRing.material.opacity = 0.55 * env;
         waterRing.scale.setScalar(0.85 + 0.18 * Math.sin(t * 3.5));
 
-        // 플레이어 발밑을 도는 치즈 고양이
         const ca = t * 2.1;
         cat.position.set(Math.cos(ca) * 0.85, Math.abs(Math.sin(t * 6.0)) * 0.22, Math.sin(ca) * 0.85);
         cat.rotation.y = -ca;
@@ -701,7 +738,6 @@ export const fishing = {
         cat.userData.fx.tailUp = 1;
         cat.userData.anim(t * 2.2, 'walk');
 
-        // 아기 고등어 3마리 통통 점프 오빗
         fishes.forEach((fm, i) => {
           const fa = -t * 2.6 + (i / 3) * Math.PI * 2;
           const jump = Math.abs(Math.sin(t * 4.2 + i * 2.1)) * 0.48;
@@ -711,7 +747,6 @@ export const fishing = {
           fm.userData.anim?.(t * 2.4);
         });
 
-        // 물방울 파티클
         for (let i = 0; i < BUB_N; i++) {
           const a = (i / BUB_N) * Math.PI * 2 + t * 0.9;
           const r = 0.5 + (i % 5) * 0.16;
@@ -723,20 +758,31 @@ export const fishing = {
         bubGeo.attributes.position.needsUpdate = true;
         bubPts.material.opacity = 0.85 * env;
 
-        // 제자리 기쁜 바운스 & 손 흔들기 (group.position / rotY 건드리지 않음)
+        // 제자리 유연 바운스 & 인사 모션 (group.position / rotY 건드리지 않음)
+        const bounce = Math.abs(Math.sin(t * 5.2));
+        const side = Math.sin(t * 3.8) * 0.2 * env;
         ctx.poseChar(ctx.char, {
-          bodyPos: [0, Math.abs(Math.sin(t * 5.2)) * 0.07 * env, 0],
-          bodyRot: [0, 0, Math.sin(t * 4.0) * 0.06 * env],
-          armRot: [-1.1 * env, 0, Math.sin(t * 9.0) * 0.28 * env],
+          bodyPos: [0, bounce * 0.065 * env, 0],
+          hipRoll: -side * 0.35,
+          bend: {
+            fwd: 0.16 * env,
+            side,
+            twist: Math.sin(t * 3.8) * 0.14 * env,
+            squash: 1 - bounce * 0.09 * env,
+            gaze: 0.95,
+          },
+          headRot: [-0.04 * env, Math.sin(t * 3.8) * 0.12 * env, -side * 0.5],
+          leftHand: [-0.28, 0.45 * env + Math.sin(t * 9.0) * 0.1 * env, 0.22],
           hidePaddle: true,
         });
 
         ctx.audio.once('plaza_meow1', () => {
-          playMeow(ctx.audio, 1.05, 0.13);
-          playBubblePop(ctx.audio, 1.0, 0.1);
+          ctx.audio.meow('hi', 1.05);
+          playBubblePop(ctx.audio, 1.05, -0.25, 0.15);
+          ctx.audio.melody([[0.05, 587.33, 0.18], [0.17, 783.99, 0.2], [0.3, 1046.5, 0.32]], { voice: 'mode', gain: 0.15, wet: 0.45 });
         });
-        if (t >= 1.4) ctx.audio.once('plaza_pop', () => playBubblePop(ctx.audio, 1.25, 0.11));
-        if (t >= 2.2) ctx.audio.once('plaza_meow2', () => playMeow(ctx.audio, 1.16, 0.12));
+        if (t >= 1.45) ctx.audio.once('plaza_pop', () => playBubblePop(ctx.audio, 1.28, 0.3, 0.15));
+        if (t >= 2.25) ctx.audio.once('plaza_meow2', () => ctx.audio.meow('hi', 1.18));
       },
       clear() {},
     };

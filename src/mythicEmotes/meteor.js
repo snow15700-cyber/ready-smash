@@ -1,6 +1,6 @@
 // ☄️ 신화 감정표현 7: 별의 심판 : 낙하 후 (myth_meteor)
-// - 전설 스매시 '별의 심판' 승리 에필로그: 용암 크레이터 충격파 → 천체 강림 & 히어로 착지 →
-//   패자들이 하늘 끝까지 날아가 '띵!' 별이 되는 코믹 아크 → 미니 운석 궤도 + 웅장한 우주 풀백
+// - 전설 스매시 '별의 심판' 승리 에필로그: 용암 크레이터 충격파 → 천체 강림 & 히어로 착지(스쿼시+스프링) →
+//   패자들이 하늘 끝까지 날아가 '띵!' 별이 되는 코믹 아크 → 어깨 툭툭 & 미니 운석 궤도 + 웅장한 우주 풀백
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
@@ -14,6 +14,10 @@ import {
   easeInOut,
   easeOutBack,
   spike,
+  spring,
+  bump,
+  evalKeys,
+  fovKick,
 } from './stage.js';
 
 function escHtml(s) {
@@ -34,7 +38,6 @@ function seeded(i, salt = 1) {
 function makeCraterFloorTex() {
   return canvasTex(512, 512, (g, w) => {
     const m = w / 2;
-    // 외곽으로 투명해지는 화산암 + 용암 그라데이션
     const bg = g.createRadialGradient(m, m, 10, m, m, m);
     bg.addColorStop(0, 'rgba(255,146,56,0.96)');
     bg.addColorStop(0.18, 'rgba(232,68,24,0.9)');
@@ -45,21 +48,18 @@ function makeCraterFloorTex() {
     g.fillStyle = bg;
     g.fillRect(0, 0, w, w);
 
-    // 크레이터 내부 어두운 현무암 링
     g.strokeStyle = 'rgba(18,5,28,0.75)';
     g.lineWidth = 22;
     g.beginPath();
     g.arc(m, m, m * 0.44, 0, Math.PI * 2);
     g.stroke();
 
-    // 크레이터 테두리 주황/금빛 용암 하이라이트
     g.strokeStyle = 'rgba(255,134,54,0.7)';
     g.lineWidth = 5;
     g.beginPath();
     g.arc(m, m, m * 0.49, 0, Math.PI * 2);
     g.stroke();
 
-    // 방사형 균열선 (용암 주황 + 우주 보라 교차)
     g.lineCap = 'round';
     for (let i = 0; i < 18; i++) {
       const baseA = (i / 18) * Math.PI * 2 + seeded(i, 3) * 0.22;
@@ -77,7 +77,6 @@ function makeCraterFloorTex() {
       g.stroke();
     }
 
-    // 중심 백열 코어
     const core = g.createRadialGradient(m, m, 2, m, m, 64);
     core.addColorStop(0, 'rgba(255,244,210,0.95)');
     core.addColorStop(0.5, 'rgba(255,124,42,0.55)');
@@ -97,8 +96,8 @@ function makeMiniMeteor(scale = 1) {
   const v = new THREE.Vector3();
   for (let i = 0; i < posAttr.count; i++) {
     v.fromBufferAttribute(posAttr, i);
-    const bump = 1 + 0.16 * Math.sin(v.x * 19 + v.y * 13) * Math.cos(v.z * 17);
-    v.multiplyScalar(bump);
+    const bumpAmt = 1 + 0.16 * Math.sin(v.x * 19 + v.y * 13) * Math.cos(v.z * 17);
+    v.multiplyScalar(bumpAmt);
     posAttr.setXYZ(i, v.x, v.y, v.z);
   }
   rockGeo.computeVertexNormals();
@@ -142,6 +141,19 @@ function makeMiniMeteor(scale = 1) {
   return grp;
 }
 
+// 승자 유연 바디 키프레임: 천체 강림 → 히어로 착지 크라우치 → 어깨 툭툭 → 영웅적 우주 스탠스
+const WINNER_BEND_KEYS = [
+  { t: 0.0, fwd: -0.22, side: 0.04, twist: -0.1, squash: 1.09, gaze: 0.45, hipRoll: -0.04, headPitch: 0.16, headYaw: 0.0 },
+  { t: 1.48, how: 'io', fwd: -0.18, side: -0.04, twist: 0.05, squash: 1.08, gaze: 0.65, hipRoll: 0.03, headPitch: 0.22, headYaw: 0.0 },
+  { t: 1.6, how: 'in', fwd: 0.65, side: 0.06, twist: 0.26, squash: 0.68, gaze: 0.35, hipRoll: -0.05, headPitch: 0.28, headYaw: -0.12 },
+  { t: 2.02, how: 'out', fwd: 0.46, side: 0.04, twist: 0.18, squash: 0.84, gaze: 0.55, hipRoll: -0.03, headPitch: 0.1, headYaw: -0.06 },
+  { t: 2.38, how: 'io', fwd: 0.02, side: -0.06, twist: -0.28, squash: 1.02, gaze: 0.4, hipRoll: 0.05, headPitch: 0.08, headYaw: -0.42 },
+  { t: 2.75, how: 'io', fwd: -0.04, side: -0.08, twist: -0.22, squash: 1.01, gaze: 0.5, hipRoll: 0.06, headPitch: 0.05, headYaw: -0.35 },
+  { t: 3.15, how: 'back', fwd: -0.14, side: -0.12, twist: 0.16, squash: 1.04, gaze: 0.9, hipRoll: 0.08, headPitch: -0.06, headYaw: 0.08 },
+  { t: 4.5, how: 'io', fwd: -0.12, side: -0.1, twist: 0.12, squash: 1.02, gaze: 0.92, hipRoll: 0.07, headPitch: -0.05, headYaw: 0.04 },
+  { t: 6.0, how: 'io', fwd: -0.15, side: -0.13, twist: 0.15, squash: 1.03, gaze: 0.94, hipRoll: 0.09, headPitch: -0.06, headYaw: 0.06 },
+];
+
 export const meteor = {
   id: 'myth_meteor',
   name: '별의 심판 : 낙하 후',
@@ -165,7 +177,18 @@ export const meteor = {
     };
     ctx.setLight(lightCfg);
 
-    // ── 2. 3D 무대: 용암 크레이터 + 부유 암반 + 충격파 + 별조각 + 성간 먼지 ──
+    // ── 2. 시네마틱 카메라 키프레임 (ctx.camKeys + fovKick + camDrift) ──
+    const focusX = ctx.teammate ? 0.42 : 0.0;
+    const camTimeline = [
+      { t: 0.0, pos: [-1.45, 0.78, 4.35], look: [0, 2.35, -0.2], fov: 52, roll: -0.03 },
+      { t: 1.6, how: 'inout', pos: [0.35, 1.22, 3.62], look: [0, 0.85, -0.2], fov: 46, roll: 0.02 },
+      { t: 2.35, how: 'out', pos: [0.54, 1.32, 3.02], look: [0.1, 1.28, -0.5], fov: 44, roll: 0.01 },
+      { t: 3.95, how: 'inout', pos: [-0.38, 1.32, 3.08], look: [0.12, 1.18, -0.3], fov: 42, roll: -0.01 },
+      { t: 5.75, how: 'inout', pos: [focusX, 2.12, 5.18], look: [focusX * 0.7, 0.95, 0], fov: 48, roll: 0 },
+      { t: 6.0, how: 'io', pos: [focusX, 2.16, 5.26], look: [focusX * 0.7, 0.96, 0], fov: 48.5, roll: 0 },
+    ];
+
+    // ── 3. 3D 무대: 용암 크레이터 + 부유 암반 + 충격파 + 별조각 + 성간 먼지 ──
     const floorMat = new THREE.MeshBasicMaterial({
       map: makeCraterFloorTex(),
       transparent: true,
@@ -175,7 +198,6 @@ export const meteor = {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.01;
 
-    // 크레이터 외곽 솟은 화산암 림
     const rimGeo = new THREE.TorusGeometry(2.15, 0.19, 8, 28);
     const rimMat = new THREE.MeshStandardMaterial({
       color: '#2b1236',
@@ -189,7 +211,6 @@ export const meteor = {
     craterRim.scale.set(1, 1, 0.45);
     craterRim.position.y = 0.04;
 
-    // 크레이터 주변 부유·균열 암반 10개 (지오메트리/재질 공유)
     const slabGeo = new THREE.DodecahedronGeometry(0.42, 0);
     const slabMat = new THREE.MeshStandardMaterial({
       color: '#341540',
@@ -220,7 +241,6 @@ export const meteor = {
       });
     }
 
-    // 2겹 충격파 링 (화염 주황 + 보라 플라즈마)
     const waveOrangeMat = new THREE.MeshBasicMaterial({
       color: '#ff7b33',
       transparent: true,
@@ -245,7 +265,6 @@ export const meteor = {
     waveViolet.rotation.x = -Math.PI / 2;
     waveViolet.position.y = 0.09;
 
-    // 승자 발밑 천체 강림 오라 + 미니 운석
     const landingGlowMat = new THREE.SpriteMaterial({
       map: fxTex('glow'),
       color: '#ff8238',
@@ -260,7 +279,6 @@ export const meteor = {
 
     const miniMeteor = ctx.add(makeMiniMeteor(1.0));
 
-    // 성간 먼지 고리 (우주 후광)
     const dustRingMat = new THREE.MeshBasicMaterial({
       color: '#c978ff',
       transparent: true,
@@ -273,7 +291,6 @@ export const meteor = {
     dustRing.rotation.x = -Math.PI / 2 + 0.24;
     dustRing.position.set(0, 1.65, -0.35);
 
-    // 부유 미니 별조각 12개
     const shardGeo = new THREE.OctahedronGeometry(0.065, 0);
     const shardMat = new THREE.MeshBasicMaterial({
       color: '#ffd996',
@@ -294,7 +311,6 @@ export const meteor = {
       });
     }
 
-    // 상승 불씨 파티클 56개 (Iris Xe 경량화, 단일 Points draw call)
     const EMBER_N = 56;
     const emberPos = new Float32Array(EMBER_N * 3);
     const emberMeta = [];
@@ -320,7 +336,7 @@ export const meteor = {
     })));
     emberPts.frustumCulled = false;
 
-    // 패자 '별이 됨 (띵!)' 하늘 반짝임 스타 스프라이트 (패자 수만큼 생성)
+    // 패자 '별이 됨 (띵!)' 하늘 반짝임 스타 스프라이트
     const loserCount = Math.max(1, ctx.losers.length);
     const starGlints = [];
     for (let i = 0; i < loserCount; i++) {
@@ -369,7 +385,7 @@ export const meteor = {
     mateRing.rotation.x = -Math.PI / 2;
     mateRing.position.set(1.18, 0.06, 0.42);
 
-    // ── 3. 2D 오버레이: 성운 골드/바이올렛 별자리 프레임 + 타이틀 + '별이 됨' 띵! 큐 ──
+    // ── 4. 2D 오버레이: 성운 골드/바이올렛 별자리 프레임 + 타이틀 + '별이 됨' 띵! 큐 ──
     const scoreStr = Array.isArray(ctx.score) ? `${ctx.score[0]} : ${ctx.score[1]}` : '';
     const crestName = ctx.is2v2 && ctx.teammateName
       ? `${escHtml(ctx.winnerName)} & ${escHtml(ctx.teammateName)}`
@@ -409,14 +425,14 @@ export const meteor = {
     const headerEl = ctx.overlayEl.querySelector('.mm-header');
     const dingEl = ctx.overlayEl.querySelector('.mm-ding');
 
-    // ── 4. 프레임 업데이트 (100% t 기반 결정론적) ──
+    // ── 5. 프레임 업데이트 (100% t 기반 결정론적) ──
     return {
       tick(t) {
         const landImpact = spike(t, 1.6, 0.04, 0.55, 1);
+        const landSpring = spring(t, 1.6, 17, 5.8);
         const openWave = lin(t, 0.0, 1.15);
         const landWave = lin(t, 1.6, 2.75);
 
-        // 동적 조명 맥동 (착지 순간 화염 강렬)
         lightCfg.hi = 1.4 + 0.55 * landImpact;
         lightCfg.si = 2.4 + 1.1 * landImpact;
 
@@ -436,14 +452,12 @@ export const meteor = {
           waveVioletMat.opacity = t >= 1.66 ? (1 - lin(t, 1.66, 2.95)) * 0.85 : 0;
         }
 
-        // 바닥 용암 & 성간 먼지 고리 회전
         floor.rotation.z = t * 0.09;
         dustRing.rotation.z = -t * 0.42;
         dustRingMat.opacity = 0.22 + 0.22 * smoothstep(lin(t, 3.4, 4.6));
         landingGlow.scale.setScalar(2.4 + 1.8 * landImpact + Math.sin(t * 4.2) * 0.2);
         landingGlowMat.opacity = 0.42 + 0.45 * landImpact;
 
-        // 크레이터 주변 부유 암반 (착지 순간 들썩 + 저중력 부유)
         for (const s of slabs) {
           const jolt = landImpact * (0.45 + 0.35 * Math.sin(s.phase));
           const hover = Math.sin(t * 1.9 + s.phase) * 0.09;
@@ -456,7 +470,6 @@ export const meteor = {
           s.mesh.rotation.set(s.tiltX + Math.sin(t * 1.1 + s.phase) * 0.14, s.a + t * 0.2, s.tiltZ);
         }
 
-        // 부유 미니 별조각
         for (const sh of shards) {
           const ang = sh.a + t * sh.spd;
           sh.mesh.position.set(
@@ -467,7 +480,6 @@ export const meteor = {
           sh.mesh.rotation.set(t * 1.8 + sh.a, t * 2.3, 0);
         }
 
-        // 상승 불씨 파티클 (결정론적 루프)
         for (let i = 0; i < EMBER_N; i++) {
           const em = emberMeta[i];
           const p = (em.phase + t * em.spd) % 1;
@@ -479,10 +491,13 @@ export const meteor = {
         }
         emberGeo.attributes.position.needsUpdate = true;
 
-        // ── 승자 연기: 0~1.6 천체 강림 → 1.6 히어로 착지 → 2.35~3.05 어깨 툭툭 → 3.05~6.0 미니 운석 소환 포즈 ──
+        // ── 승자 유연 모션: evalKeys + 히어로 착지 spring 반동 + 어깨 털기 headRot ──
+        const wb = evalKeys(WINNER_BEND_KEYS, t);
+        const breath = Math.sin(t * 2.1) * 0.025;
+        const brushTwist = t >= 2.3 && t < 3.05 ? Math.sin(lin(t, 2.3, 3.05) * Math.PI * 4) * 0.14 : 0;
+
         let wY = 0;
         let wBodyY = 0;
-        let wPitch = 0;
         let wYaw = Math.PI;
         let armRot = [0, 0, 0];
         let leftHand = [-0.28, 0.72, 0.08];
@@ -490,32 +505,27 @@ export const meteor = {
         if (t < 1.6) {
           const dk = easeInOut(lin(t, 0.0, 1.6));
           wY = lerp(3.6, 0.0, dk);
-          wPitch = lerp(-0.18, 0.08, dk);
           armRot = [-0.35, 0, -0.55 + 0.2 * dk];
           leftHand = [-0.42, 0.88, 0.14];
         } else if (t < 2.25) {
-          // 히어로 착지 크라우치 → 서서히 기립
           const ck = lin(t, 1.6, 2.25);
           const crouch = Math.sin(clamp(ck * 1.15) * Math.PI);
-          wBodyY = -0.24 * (1 - smoothstep(lin(t, 1.82, 2.25)));
-          wPitch = 0.32 * (1 - smoothstep(lin(t, 1.82, 2.25)));
+          wBodyY = -0.22 * (1 - smoothstep(lin(t, 1.82, 2.25))) - landSpring * 0.05;
           armRot = [0.65 * (1 - ck), 0, -0.42 * (1 - ck)];
           leftHand = [-0.32, 0.42 + 0.32 * ck, 0.26 - 0.12 * crouch];
         } else if (t < 3.1) {
-          // 어깨 먼지 툭툭 털기 (여유 만만)
           const brushK = lin(t, 2.3, 3.05);
           const sw = Math.sin(brushK * Math.PI * 4);
-          wBodyY = Math.sin(t * 2.2) * 0.02;
-          wYaw = Math.PI + Math.sin(brushK * Math.PI) * 0.18;
+          wBodyY = breath;
+          wYaw = Math.PI + Math.sin(brushK * Math.PI) * 0.16;
           armRot = [-0.15, 0, -0.18];
           leftHand = [0.06 + sw * 0.09, 0.92 + Math.abs(sw) * 0.04, 0.24];
         } else {
-          // 오른손 높이 들고 미니 운석 공전 지휘
           const rk = easeOut(lin(t, 3.1, 3.7));
-          wBodyY = Math.sin(t * 2.1) * 0.035;
+          wBodyY = breath * 1.2;
           wYaw = Math.PI - 0.12 * rk;
           armRot = [-1.18 * rk, 0.15 * rk, -0.28 * rk];
-          leftHand = [-0.34, 0.68 + Math.sin(t * 2.1) * 0.03, 0.12];
+          leftHand = [-0.34, 0.68 + breath, 0.12];
         }
 
         ctx.poseChar(ctx.winner, {
@@ -523,68 +533,98 @@ export const meteor = {
           pos: [0, wY, 0],
           rotY: wYaw,
           bodyPos: [0, wBodyY, 0],
-          bodyRot: [wPitch, 0, 0],
+          bodyRot: [0, 0, 0],
+          hipRoll: wb.hipRoll,
+          bend: {
+            fwd: wb.fwd - landSpring * 0.16 + breath * 0.6,
+            side: wb.side + Math.sin(t * 1.6) * 0.025,
+            twist: wb.twist + brushTwist,
+            squash: clamp(wb.squash + landSpring * 0.14, 0.58, 1.24),
+            gaze: wb.gaze,
+          },
+          headRot: [wb.headPitch, wb.headYaw, -wb.hipRoll * 0.6],
           armRot,
           leftHand,
           hidePaddle: true,
         });
 
-        // 미니 운석 궤도: 강림 시 뒤따르다가 t>=2.2 승자 올린 손 주변 공전
+        // 미니 운석 궤도
         const orbitK = smoothstep(lin(t, 2.15, 3.15));
         const orbAng = t * 2.8;
-        const mPosX = lerp(0.85 * Math.cos(t * 1.4), 0.36 + Math.cos(orbAng) * 0.42, orbitK);
-        const mPosY = lerp(wY + 1.35, 1.48 + Math.sin(orbAng * 1.2) * 0.12, orbitK);
-        const mPosZ = lerp(-0.65, 0.28 + Math.sin(orbAng) * 0.42, orbitK);
-        miniMeteor.position.set(mPosX, mPosY, mPosZ);
+        miniMeteor.position.set(
+          lerp(0.85 * Math.cos(t * 1.4), 0.36 + Math.cos(orbAng) * 0.42, orbitK),
+          lerp(wY + 1.35, 1.48 + Math.sin(orbAng * 1.2) * 0.12, orbitK),
+          lerp(-0.65, 0.28 + Math.sin(orbAng) * 0.42, orbitK),
+        );
         miniMeteor.scale.setScalar(lerp(0.55, 0.92, orbitK));
         miniMeteor.userData.rock.rotation.set(t * 2.1, t * 2.8, t * 1.3);
         miniMeteor.userData.ring.rotation.z = -t * 3.5;
 
-        // ── 2v2 팀원: t >= 4.0 크레이터 옆으로 깔끔하게 강하 합류 ──
+        // ── 2v2 팀원: t >= 4.0 강하 → 매칭 히어로 착지 크라우치-스프링 반동 ──
         if (ctx.teammate) {
-          const jk = lin(t, 4.0, 4.55);
+          const jk = lin(t, 4.0, 4.52);
           const jEase = easeOut(jk);
           const mVis = t >= 4.0;
           const mY = lerp(2.8, 0.0, jEase);
-          const mDip = spike(t, 4.55, 0.06, 0.28, 0.16);
+          const mLand = bump(t, 4.46, 0.38);
+          const mSpr = spring(t, 4.52, 18, 6.2);
+          const mRise = smoothstep(lin(t, 4.72, 5.18));
           ctx.poseChar(ctx.teammate, {
             visible: mVis,
             pos: [1.18, mY, 0.42],
             rotY: Math.PI - 0.22,
-            bodyPos: [0, -mDip, 0],
-            bodyRot: [mDip * 0.9, 0, 0],
-            armRot: [-0.75 * easeOut(lin(t, 4.55, 5.1)), 0, -0.35],
+            bodyPos: [0, -0.18 * mLand - mSpr * 0.04, 0],
+            bodyRot: [0, 0, 0],
+            hipRoll: -0.07 * mRise,
+            bend: {
+              fwd: lerp(-0.18, 0.58 * mLand - 0.12 * mRise, smoothstep(lin(t, 4.35, 4.58))) - mSpr * 0.14,
+              side: 0.1 * mRise,
+              twist: -0.18 * mRise + 0.2 * mLand,
+              squash: clamp(1.06 - 0.34 * mLand + mSpr * 0.12, 0.62, 1.22),
+              gaze: lerp(0.45, 0.88, mRise),
+            },
+            headRot: [0.18 * mLand - 0.05 * mRise, 0.08 * mRise, 0.05 * mRise],
+            armRot: [-0.75 * mRise + 0.45 * mLand, 0, -0.35],
             hidePaddle: true,
           });
-          const mrk = lin(t, 4.52, 5.25);
+          const mrk = lin(t, 4.5, 5.22);
           mateRing.scale.setScalar(0.5 + easeOut(mrk) * 2.1);
-          mateRingMat.opacity = t >= 4.52 ? (1 - mrk) * 0.72 : 0;
+          mateRingMat.opacity = t >= 4.5 ? (1 - mrk) * 0.72 : 0;
         } else {
           mateRingMat.opacity = 0;
         }
 
-        // ── 패자 연기 (ALL ctx.losers): 크레이터 가장자리에서 떨다가 t=1.62 충격파로 하늘 끝까지 날아가 '별이 됨'! ──
+        // ── 패자 유연 모션 (ALL ctx.losers): 공포 스쿼시(0.72) → 발사 스트레치(1.28) + 허우적 회전 → 별이 됨! ──
         ctx.losers.forEach((loser, i) => {
           const sg = starGlints[i] || starGlints[0];
           const startX = ctx.losers.length > 1 ? (i === 0 ? -1.05 : 1.05) : 0.35;
           const startZ = -1.78;
 
           if (t < sg.launchAt) {
-            // 강림 올려다보며 부들부들 떨기
-            const shiver = ctx.reducedMotion ? 0 : Math.sin(t * 36 + i * 2) * 0.035;
+            const panic = smoothstep(lin(t, 0.25, 1.45));
+            const shiver = ctx.reducedMotion ? 0 : Math.sin(t * 38 + i * 2) * 0.04;
+            const headShake = ctx.reducedMotion ? 0 : Math.sin(t * 28 + i) * 0.22 * panic;
             ctx.poseChar(loser, {
               visible: true,
               pos: [startX + shiver, 0, startZ],
               rotY: Math.PI + (startX > 0 ? -0.25 : 0.25),
-              bodyPos: [0, 0, 0],
-              bodyRot: [-0.22 * smoothstep(lin(t, 0.3, 1.4)), 0, shiver * 1.4],
+              bodyPos: [0, -0.06 * panic, 0],
+              bodyRot: [0, 0, 0],
+              hipRoll: shiver * 2.2,
+              bend: {
+                fwd: 0.28 * panic,
+                side: shiver * 4.5,
+                twist: Math.sin(t * 18 + i) * 0.16 * panic,
+                squash: lerp(0.96, 0.72, panic),
+                gaze: 0.25,
+              },
+              headRot: [-0.42 * panic, headShake, shiver * 3.0],
               armRot: [-0.85, 0, 0.45],
               leftHand: [-0.36, 0.95, 0.2],
               scale: 1,
               hidePaddle: true,
             });
           } else if (t < sg.twinkleAt) {
-            // 로켓단식 포물선 발사! 빙글빙글 회전하며 점점 작아짐
             const fk = lin(t, sg.launchAt, sg.twinkleAt);
             const posK = easeIn(fk) * 0.35 + fk * 0.65;
             const lx = lerp(startX, sg.gx, posK);
@@ -592,28 +632,33 @@ export const meteor = {
             const lz = lerp(startZ, sg.gz, posK);
             const sc = Math.max(0.02, 1 - Math.pow(fk, 0.72));
             const spin = ctx.reducedMotion ? fk * 2.5 : fk * 18.0;
+            const flail = ctx.reducedMotion ? 2.5 : 16.0;
             ctx.poseChar(loser, {
               visible: true,
               pos: [lx, ly, lz],
               rot: [spin * 0.9, spin * 1.25 + i, spin * 1.1],
               bodyPos: [0, 0, 0],
               bodyRot: [0, 0, 0],
+              bend: {
+                fwd: Math.sin(t * flail + i) * 0.55,
+                side: Math.cos(t * flail * 1.15 + i) * 0.5,
+                twist: Math.sin(t * flail * 0.9 + 1) * 0.65,
+                squash: lerp(1.28, 1.12, fk),
+                gaze: 0,
+              },
+              headRot: [Math.sin(t * flail) * 0.4, Math.cos(t * flail) * 0.45, 0],
               armRot: [-1.4, 0, 0.9],
               scale: sc,
               hidePaddle: true,
             });
           } else {
-            // 완전히 사라져 별이 됨!
             ctx.poseChar(loser, { visible: false });
           }
         });
 
-        // 하늘 '띵!' 별 반짝임 스프라이트 업데이트
-        let maxDing = 0;
+        // 하늘 '띵!' 별 반짝임 스프라이트
         for (const sg of starGlints) {
-          const dk = spike(t, sg.twinkleAt + 0.08, 0.08, 0.55, 1);
-          const pulse = dk > 0 ? dk : 0;
-          maxDing = Math.max(maxDing, pulse);
+          const pulse = Math.max(0, spike(t, sg.twinkleAt + 0.08, 0.08, 0.55, 1));
           const sc = pulse * (1.85 + 0.45 * Math.sin((t - sg.twinkleAt) * 28));
           sg.star.scale.setScalar(Math.max(0.001, sc));
           sg.star.material.opacity = pulse;
@@ -622,28 +667,12 @@ export const meteor = {
           sg.halo.material.opacity = pulse * 0.65;
         }
 
-        // ── 카메라 연출 (4막 시네마틱) ──
-        if (t < 1.6) {
-          // 1막: 로우 앵글로 강림 올려다보기
-          const k = easeInOut(lin(t, 0, 1.6));
-          ctx.lerpCam([-1.45, 0.78, 4.35], [0, 2.35, -0.2], [0.35, 1.25, 3.65], [0, 0.85, -0.2], k, 52, 46);
-        } else if (t < 2.35) {
-          // 2막: 히어로 착지 임팩트 + 패자 발사 포착
-          const k = easeOut(lin(t, 1.6, 2.35));
-          ctx.lerpCam([0.35, 1.25, 3.65], [0, 0.85, -0.2], [0.52, 1.32, 3.05], [0.1, 1.28, -0.5], k, 46, 44);
-        } else if (t < 3.95) {
-          // 3막: 어깨 먼지 털기 & 미니 운석 + 뒤편 하늘 '띵!' 별 프레임
-          const k = easeInOut(lin(t, 2.35, 3.95));
-          ctx.lerpCam([0.52, 1.32, 3.05], [0.1, 1.28, -0.5], [-0.38, 1.32, 3.1], [0.12, 1.18, -0.3], k, 44, 42);
-        } else {
-          // 4막: 그랜드 우주 풀백 (2v2 팀원 + 용암 크레이터 + 우주 고리 전경)
-          const k = easeInOut(lin(t, 3.95, 5.7));
-          const focusX = ctx.teammate ? 0.42 : 0.0;
-          ctx.lerpCam([-0.38, 1.32, 3.1], [0.12, 1.18, -0.3], [focusX, 2.1, 5.15], [focusX * 0.7, 0.95, 0], k, 42, 48);
-        }
-
-        // 착지 카메라 흔들림 (reducedMotion 자동 준수)
-        if (landImpact > 0.01) ctx.shake(0.22 * landImpact, t);
+        // ── 시네마틱 카메라: ctx.camKeys + 히어로 착지 대폭 fovKick + 우주 camDrift ──
+        const fovOff =
+          fovKick(t, 1.6, -9.5, 0.44, ctx.reducedMotion) +
+          (ctx.teammate ? fovKick(t, 4.52, -4.0, 0.3, ctx.reducedMotion) : 0);
+        ctx.camKeys(camTimeline, t, { drift: 0.042, fovOffset: fovOff });
+        if (landImpact > 0.01) ctx.shake(0.24 * landImpact, t);
 
         // ── 2D 오버레이 업데이트 ──
         if (flashEl) {
@@ -663,60 +692,156 @@ export const meteor = {
           dingEl.style.transform = `scale(${(0.65 + 0.45 * easeOutBack(lin(t, 3.12, 3.35))).toFixed(3)})`;
         }
 
-        // ── Web Audio 절차적 사운드 (once로 스크럽 안전) ──
+        // ── 스튜디오급 Web Audio (리버브 + 스테레오 패닝 + FM/신스/임팩트/크래클) ──
         if (t >= 0.04) {
           ctx.audio.once('cosmic_open', () => {
-            ctx.audio.noise({ dur: 1.5, gain: 0.11, filterFreq: 260, filterType: 'lowpass', q: 0.9, attack: 0.12 });
-            ctx.audio.tone({ freq: 62, freqEnd: 44, type: 'sine', dur: 1.55, gain: 0.18, attack: 0.08 });
-            ctx.audio.chord([146.83, 220, 329.63], { type: 'sine', dur: 1.3, gain: 0.08, attack: 0.25 });
+            // 웅장한 우주 서브 럼블 + 성운 바람
+            ctx.audio.synth({
+              freq: 62,
+              freqEnd: 42,
+              type: 'sawtooth',
+              detuneCents: 14,
+              filterStart: 420,
+              filterEnd: 130,
+              q: 1.8,
+              dur: 1.65,
+              gain: 0.22,
+              attack: 0.14,
+              wet: 0.65,
+            });
+            ctx.audio.burst({
+              f0: 260,
+              f1: 780,
+              q: 1.2,
+              type: 'bandpass',
+              dur: 1.35,
+              gain: 0.16,
+              attack: 0.2,
+              pan: -0.22,
+              wet: 0.6,
+            });
           });
         }
         if (t >= 1.58) {
           ctx.audio.once('meteor_land', () => {
-            ctx.audio.tone({ freq: 145, freqEnd: 34, type: 'sine', dur: 0.72, gain: 0.34, attack: 0.008 });
-            ctx.audio.noise({ dur: 0.58, gain: 0.24, filterFreq: 520, filterType: 'lowpass', q: 1.1, attack: 0.006 });
-            ctx.audio.tone({ freq: 520, freqEnd: 160, type: 'sawtooth', dur: 0.32, gain: 0.08, attack: 0.005 });
+            // 대지를 울리는 히어로 착지 임팩트 + 화염 파편 크래클
+            ctx.audio.impact({
+              subFreq: 48,
+              punch: 0.74,
+              crackleCount: 16,
+              filterFreq: 1450,
+              wet: 0.55,
+            });
+            ctx.audio.crackle({
+              count: 22,
+              span: 0.58,
+              fMin: 900,
+              fMax: 5200,
+              gain: 0.24,
+              type: 'bandpass',
+              start: 0.06,
+              wet: 0.45,
+            });
+            ctx.audio.burst({
+              f0: 1200,
+              f1: 180,
+              q: 0.9,
+              type: 'lowpass',
+              dur: 0.55,
+              gain: 0.26,
+              wet: 0.5,
+            });
           });
         }
         if (t >= 1.66) {
           ctx.audio.once('loser_launch', () => {
-            // 만화 로켓단 발사 휘파람 스윕!
-            ctx.audio.tone({ freq: 340, freqEnd: 1920, type: 'sine', dur: 1.15, gain: 0.15, attack: 0.02 });
+            // 스테레오 피치 상승 만화 로켓단 발사 휘파람!
+            ctx.audio.synth({
+              freq: 320,
+              freqEnd: 2250,
+              type: 'sine',
+              detuneCents: 4,
+              filterStart: 4200,
+              filterEnd: 6500,
+              vibratoHz: 14,
+              vibratoCents: 38,
+              dur: 1.25,
+              gain: 0.16,
+              attack: 0.02,
+              pan: ctx.losers.length > 1 ? -0.45 : 0.28,
+              wet: 0.58,
+            });
             if (ctx.losers.length > 1) {
-              ctx.audio.tone({ start: 0.09, freq: 390, freqEnd: 2150, type: 'sine', dur: 1.1, gain: 0.12, attack: 0.02 });
+              ctx.audio.synth({
+                start: 0.09,
+                freq: 370,
+                freqEnd: 2480,
+                type: 'sine',
+                detuneCents: 4,
+                filterStart: 4200,
+                filterEnd: 6500,
+                vibratoHz: 15,
+                vibratoCents: 38,
+                dur: 1.18,
+                gain: 0.14,
+                attack: 0.02,
+                pan: 0.45,
+                wet: 0.58,
+              });
             }
           });
         }
         if (t >= 3.12) {
           ctx.audio.once('star_ding_0', () => {
-            // 청명한 '띵!' 별 반짝임 벨
-            ctx.audio.tone({ freq: 2093, type: 'sine', dur: 0.55, gain: 0.18, attack: 0.004 });
-            ctx.audio.tone({ freq: 3136, type: 'sine', dur: 0.42, gain: 0.11, attack: 0.004 });
-            ctx.audio.tone({ freq: 4186, type: 'triangle', dur: 0.3, gain: 0.06, attack: 0.004 });
+            // 초청명 수정 FM 별 반짝임 '띵!' 차임
+            const p0 = ctx.losers.length > 1 ? -0.42 : 0.35;
+            ctx.audio.fm({ carrier: 2093, modRatio: 2.0, modIndex: 1.8, dur: 0.85, gain: 0.2, attack: 0.003, pan: p0, wet: 0.85 });
+            ctx.audio.mode({ freq: 3136, amp: 0.14, decay: 0.38, pan: p0, wet: 0.85 });
+            ctx.audio.tick({ freq: 5800, q: 5.0, dur: 0.008, gain: 0.16, pan: p0, wet: 0.5 });
           });
         }
         if (ctx.losers.length > 1 && t >= 3.26) {
           ctx.audio.once('star_ding_1', () => {
-            ctx.audio.tone({ freq: 2349.32, type: 'sine', dur: 0.5, gain: 0.15, attack: 0.004 });
-            ctx.audio.tone({ freq: 3520, type: 'sine', dur: 0.38, gain: 0.09, attack: 0.004 });
+            ctx.audio.fm({ carrier: 2349.32, modRatio: 2.0, modIndex: 1.8, dur: 0.8, gain: 0.18, attack: 0.003, pan: 0.42, wet: 0.85 });
+            ctx.audio.mode({ freq: 3520, amp: 0.12, decay: 0.35, pan: 0.42, wet: 0.85 });
           });
         }
         if (t >= 4.0) {
           ctx.audio.once('cosmic_choir', () => {
-            ctx.audio.chord([146.83, 220, 293.66, 349.23, 440, 523.25], {
-              type: 'sine',
-              dur: 1.9,
-              gain: 0.16,
-              attack: 0.28,
-              stagger: 0.05,
-            });
-            ctx.audio.chord([293.66, 440, 659.25], {
-              type: 'triangle',
-              start: 0.15,
-              dur: 1.6,
-              gain: 0.07,
-              attack: 0.3,
-            });
+            // 웅장한 SF 디튠 합창 패드 + 성간 멜로디 팡파르
+            const padNotes = [
+              [146.83, -0.55],
+              [220.0, 0.55],
+              [293.66, -0.25],
+              [349.23, 0.25],
+              [440.0, 0.0],
+            ];
+            for (const [f, pan] of padNotes) {
+              ctx.audio.synth({
+                freq: f,
+                type: 'sawtooth',
+                detuneCents: 12,
+                filterStart: 900,
+                filterEnd: 2400,
+                q: 1.2,
+                vibratoHz: 4.5,
+                vibratoCents: 10,
+                attack: 0.35,
+                dur: 1.95,
+                gain: 0.075,
+                pan,
+                wet: 0.8,
+              });
+            }
+            ctx.audio.melody(
+              [
+                [0.08, 587.33, 0.42, 0.11],
+                [0.34, 659.25, 0.42, 0.11],
+                [0.62, 880.0, 0.55, 0.13],
+                [0.98, 1046.5, 0.95, 0.14],
+              ],
+              { voice: 'fm', modRatio: 1.5, modIndex: 1.4, wet: 0.78 },
+            );
           });
         }
       },
@@ -755,7 +880,6 @@ export const meteor = {
 
     const miniMeteor = ctx.add(makeMiniMeteor(0.68));
 
-    // 소형 부유 암석 파편 6개
     const rockGeo = new THREE.DodecahedronGeometry(0.08, 0);
     const rockMat = new THREE.MeshStandardMaterial({
       color: '#3c164a',
@@ -769,7 +893,6 @@ export const meteor = {
       rocks.push({ mesh: m, a: (i / 6) * Math.PI * 2 });
     }
 
-    // 상승 불씨 24개
     const N = 24;
     const pos = new Float32Array(N * 3);
     const geo = new THREE.BufferGeometry();
@@ -789,23 +912,34 @@ export const meteor = {
       tick(t) {
         const len = ctx.len || 4.0;
         const env = Math.sin(clamp(t / len) * Math.PI);
-        const hover = easeOut(lin(t, 0.2, 1.0)) * (1 - easeIn(lin(t, len - 0.8, len)));
+        const takeOff = bump(t, 0.0, 0.35);
+        const hover = easeOut(lin(t, 0.28, 0.95)) * (1 - easeIn(lin(t, len - 0.85, len - 0.22)));
+        const landDip = bump(t, len - 0.42, 0.35);
+        const landSpr = spring(t, len - 0.32, 18, 7.0);
 
         craterRing.rotation.z = -t * 1.4;
         craterRing.scale.setScalar(0.65 + 0.45 * env);
         outerRing.rotation.z = t * 2.1;
         outerRing.position.y = 0.07 + hover * 0.22;
 
-        // 캐릭터 천체 부양 히어로 포즈
+        // 유연한 천체 부양 → 히어로 착지 반동 포즈
         ctx.poseChar(ctx.char, {
-          bodyPos: [0, hover * 0.36, 0],
-          bodyRot: [-0.08 * hover, 0, 0],
+          bodyPos: [0, hover * 0.38 - 0.1 * takeOff - 0.12 * landDip, 0],
+          bodyRot: [0, 0, 0],
+          hipRoll: 0.08 * hover * Math.sin(t * 1.8),
+          bend: {
+            fwd: -0.2 * hover + 0.34 * takeOff + 0.45 * landDip - landSpr * 0.12,
+            side: -0.1 * hover * Math.sin(t * 1.8),
+            twist: 0.18 * hover,
+            squash: clamp(1 + 0.09 * hover - 0.18 * takeOff - 0.22 * landDip + landSpr * 0.1, 0.68, 1.2),
+            gaze: 0.85,
+          },
+          headRot: [-0.1 * hover + 0.14 * landDip, Math.sin(t * 1.4) * 0.14 * hover, 0],
           armRot: [-1.1 * hover, 0, -0.35 * hover],
           leftHand: [-0.34, 0.72 + hover * 0.22, 0.14],
           hidePaddle: true,
         });
 
-        // 미니 운석 공전
         const a = t * 3.4;
         miniMeteor.position.set(Math.cos(a) * 0.62, 1.25 + hover * 0.36 + Math.sin(a * 1.5) * 0.1, Math.sin(a) * 0.62);
         miniMeteor.scale.setScalar(0.85 * Math.max(0.01, env));
@@ -829,14 +963,19 @@ export const meteor = {
 
         if (t >= 0.05) {
           ctx.audio.once('plaza_meteor_open', () => {
-            ctx.audio.tone({ freq: 88, freqEnd: 52, type: 'sine', dur: 0.75, gain: 0.14, attack: 0.04 });
-            ctx.audio.noise({ dur: 0.65, gain: 0.08, filterFreq: 340, filterType: 'lowpass', q: 1.0 });
+            ctx.audio.synth({ freq: 88, freqEnd: 52, type: 'sawtooth', filterStart: 480, filterEnd: 160, dur: 0.78, gain: 0.14, attack: 0.04, wet: 0.5 });
+            ctx.audio.burst({ f0: 280, f1: 720, dur: 0.55, gain: 0.1, wet: 0.45 });
           });
         }
         if (t >= 1.1) {
           ctx.audio.once('plaza_meteor_chime', () => {
-            ctx.audio.tone({ freq: 1760, type: 'sine', dur: 0.4, gain: 0.11, attack: 0.005 });
-            ctx.audio.tone({ freq: 2637, type: 'sine', start: 0.06, dur: 0.36, gain: 0.08, attack: 0.005 });
+            ctx.audio.fm({ carrier: 1760, modRatio: 2.0, modIndex: 1.6, dur: 0.6, gain: 0.13, wet: 0.75 });
+            ctx.audio.mode({ freq: 2637, amp: 0.09, decay: 0.3, start: 0.06, wet: 0.75 });
+          });
+        }
+        if (t >= len - 0.35) {
+          ctx.audio.once('plaza_meteor_land', () => {
+            ctx.audio.impact({ subFreq: 56, punch: 0.34, crackleCount: 6, filterFreq: 1100, wet: 0.35 });
           });
         }
       },

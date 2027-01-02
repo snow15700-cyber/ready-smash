@@ -1,7 +1,7 @@
 // △ 신화 감정표현 8: 삼위일체 : 봉인 (myth_triangle)
 // - 전설 스매시 '결계 : 삼위일체' 승리 에필로그: 보라 아공간 정삼각 마법진 + 3꼭짓점 빛 기둥 →
-//   3인(1v1=승자+분신2 / 2v2=승자+실제 팀원+분신1) 보라 광선 집중 → t=2.6 삼각 프리즘 '봉인 완료!'
-//   패자들은 중앙 삼각 프리즘 안에 갇혀 공중에 둥둥 떠서 코믹하게 허우적거림 → t=4.0 3인 동시 승리 포즈
+//   3인(1v1=승자+분신2 / 2v2=승자+실제 팀원+분신1) 유연한 기 모으기 & 보라 광선 집중 → t=2.6 삼각 프리즘 '봉인 완료!'(스프링 해방)
+//   패자들은 중앙 삼각 프리즘 안에 갇혀 무중력으로 공중에 둥둥 떠서 온몸으로 코믹하게 허우적거림 → t=4.0 3인 동시 승리 포즈
 import * as THREE from 'three';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
@@ -12,9 +12,12 @@ import {
   smoothstep,
   easeOut,
   easeIn,
-  easeInOut,
   easeOutBack,
   spike,
+  spring,
+  bump,
+  evalKeys,
+  fovKick,
 } from './stage.js';
 
 function escHtml(s) {
@@ -45,7 +48,6 @@ function makeTriSealTex() {
     g.lineCap = 'round';
     g.lineJoin = 'round';
 
-    // 외곽 이중 기하학 원 + 눈금
     g.strokeStyle = 'rgba(226,196,255,0.92)';
     g.lineWidth = 4.5;
     g.beginPath();
@@ -62,7 +64,6 @@ function makeTriSealTex() {
     g.arc(m, m, m * 0.43, 0, Math.PI * 2);
     g.stroke();
 
-    // 기하학 눈금 24개
     g.strokeStyle = 'rgba(226,196,255,0.55)';
     g.lineWidth = 2;
     for (let i = 0; i < 24; i++) {
@@ -87,12 +88,10 @@ function makeTriSealTex() {
       g.stroke();
     };
 
-    // 메인 정삼각형 + 내접 역삼각형
     drawTri(m * 0.82, 0, 'rgba(155,77,255,0.9)', 13);
     drawTri(m * 0.82, 0, '#ffffff', 4.5);
     drawTri(m * 0.43, Math.PI, 'rgba(226,196,255,0.88)', 3.2);
 
-    // 3꼭짓점 봉인 룬 노드
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
       const vx = m + Math.cos(a) * (m * 0.82);
@@ -131,6 +130,7 @@ function makeEnergyClone(scale = 1) {
     side: THREE.DoubleSide,
   });
 
+  const body = new THREE.Group();
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, 0.58, 10), bodyMat);
   torso.position.y = 0.62;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), bodyMat);
@@ -148,16 +148,17 @@ function makeEnergyClone(scale = 1) {
   handL.position.set(-0.04, 0.04, -0.24);
   armL.add(handL);
 
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 3), rimMat);
+  halo.position.set(0, 1.45, 0);
+  body.add(torso, head, armR, armL, halo);
+
   const aura = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.37, 3), rimMat);
   aura.rotation.x = -Math.PI / 2;
   aura.position.y = 0.03;
 
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 3), rimMat);
-  halo.position.set(0, 1.45, 0);
-
-  g.add(torso, head, armR, armL, aura, halo);
+  g.add(body, aura);
   g.scale.setScalar(scale);
-  g.userData = { armR, armL, aura, halo, bodyMat, rimMat };
+  g.userData = { body, armR, armL, aura, halo, bodyMat, rimMat };
   return g;
 }
 
@@ -178,6 +179,28 @@ function placeBeam(mesh, a, b, radius = 1) {
   mesh.quaternion.setFromUnitVectors(_bUp, _bDir.normalize());
   mesh.scale.set(radius, dist, radius);
 }
+
+// 3인 동기화 유연 바디 키프레임: 집중 채널링(전경+비틀기+압축) → t=2.6 봉인 해방 스냅 → 기하학 승리 포즈
+const CASTER_BEND_KEYS = [
+  { t: 0.0, fwd: 0.08, side: 0.0, twist: 0.0, squash: 0.96, gaze: 0.5, hipRoll: 0.0, headPitch: 0.05 },
+  { t: 0.72, how: 'out', fwd: 0.26, side: 0.04, twist: 0.28, squash: 0.9, gaze: 0.65, hipRoll: -0.03, headPitch: 0.06 },
+  { t: 2.52, how: 'in', fwd: 0.36, side: 0.08, twist: 0.42, squash: 0.86, gaze: 0.78, hipRoll: -0.06, headPitch: -0.04 },
+  { t: 2.64, how: 'back', fwd: -0.28, side: -0.1, twist: -0.24, squash: 1.14, gaze: 0.9, hipRoll: 0.08, headPitch: -0.14 },
+  { t: 3.35, how: 'io', fwd: -0.12, side: -0.08, twist: -0.1, squash: 1.02, gaze: 0.86, hipRoll: 0.06, headPitch: -0.04 },
+  { t: 4.15, how: 'back', fwd: -0.12, side: -0.14, twist: 0.16, squash: 1.04, gaze: 0.94, hipRoll: 0.09, headPitch: -0.05 },
+  { t: 6.0, how: 'io', fwd: -0.1, side: -0.12, twist: 0.14, squash: 1.02, gaze: 0.94, hipRoll: 0.08, headPitch: -0.04 },
+];
+
+// 시네마틱 카메라 키프레임: 하이앵글 오프닝 → 정삼각 오빗 → 봉인 완료 펀치인 → 3인 대칭 히어로 샷
+const CAM_TIMELINE = [
+  { t: 0.0, pos: [0.0, 4.45, 3.6], look: [0, 0.75, 0], fov: 48, roll: 0 },
+  { t: 1.0, how: 'inout', pos: [2.25, 2.35, 3.75], look: [0, 1.02, 0], fov: 45, roll: 0.02 },
+  { t: 1.85, how: 'io', pos: [0.15, 1.98, 4.12], look: [0, 1.12, 0], fov: 43, roll: -0.015 },
+  { t: 2.6, how: 'in', pos: [-2.05, 1.65, 3.32], look: [0, 1.15, 0], fov: 41, roll: -0.025 },
+  { t: 3.85, how: 'out', pos: [0.42, 1.52, 3.02], look: [0, 1.18, 0], fov: 38.5, roll: 0.01 },
+  { t: 5.5, how: 'inout', pos: [0.0, 1.82, 4.86], look: [0, 1.08, 0], fov: 44, roll: 0 },
+  { t: 6.0, how: 'io', pos: [0.0, 1.86, 4.94], look: [0, 1.09, 0], fov: 44.5, roll: 0 },
+];
 
 export const triangle = {
   id: 'myth_triangle',
@@ -237,11 +260,10 @@ export const triangle = {
 
     // ── 3. 정삼각형 3꼭짓점 빛 기둥 3개 + 수렴 보라 광선 3줄 ──
     const R = 1.92;
-    // 꼭짓점 0: 앞왼쪽(승자), 꼭짓점 1: 앞오른쪽(2v2 팀원 또는 분신0), 꼭짓점 2: 뒤중앙(분신1)
     const vertexAngles = [
-      (5 * Math.PI) / 6, // front-left  (-1.66, +0.96)
-      Math.PI / 6,       // front-right (+1.66, +0.96)
-      (3 * Math.PI) / 2, // back-center ( 0.00, -1.92)
+      (5 * Math.PI) / 6, // front-left  (승자)
+      Math.PI / 6,       // front-right (2v2 팀원 또는 분신0)
+      (3 * Math.PI) / 2, // back-center (분신1)
     ];
     const vertices = vertexAngles.map((a) => new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R));
 
@@ -272,13 +294,12 @@ export const triangle = {
     });
     const beams = [0, 1, 2].map(() => ctx.add(new THREE.Mesh(beamGeo, beamMat)));
 
-    // 에너지 분신 2명 (2v2이면 clone0 숨기고 ctx.teammate 사용, 1v1이면 둘 다 표시)
     const clone0 = ctx.add(makeEnergyClone(1.0));
     const clone1 = ctx.add(makeEnergyClone(1.0));
     clone0.visible = !ctx.teammate;
     clone1.visible = true;
 
-    // ── 4. 중앙 삼위일체 봉인 프리즘 (반투명 보라 삼각기둥 + 백광 와이어프레임 + 상하 봉인 캡) ──
+    // ── 4. 중앙 삼위일체 봉인 프리즘 ──
     const prismRad = ctx.losers.length > 1 ? 1.12 : 0.88;
     const prismH = 2.05;
     const prismGrp = ctx.add(new THREE.Group());
@@ -307,7 +328,6 @@ export const triangle = {
     const prismEdges = new THREE.LineSegments(new THREE.EdgesGeometry(prismGeo), prismEdgeMat);
     prismGrp.add(prismEdges);
 
-    // 상단·하단 삼각 봉인 뚜껑 (t=2.6 딱 닫힘!)
     const capGeo = new THREE.CircleGeometry(prismRad * 1.05, 3);
     const capMat = new THREE.MeshBasicMaterial({
       color: '#d9a4ff',
@@ -323,7 +343,6 @@ export const triangle = {
     botCap.rotation.x = Math.PI / 2;
     prismGrp.add(topCap, botCap);
 
-    // 봉인 완료 삼각 충격파 + 코어 글로우
     const shockMat = new THREE.MeshBasicMaterial({
       color: '#f0d4ff',
       transparent: true,
@@ -348,7 +367,6 @@ export const triangle = {
     coreGlow.position.set(0, 1.1, 0);
     coreGlow.scale.setScalar(2.6);
 
-    // 부유 기하학 에너지 룬 9개
     const runeGeo = new THREE.RingGeometry(0.11, 0.16, 3);
     const runeMat = new THREE.MeshBasicMaterial({
       color: '#e6c8ff',
@@ -370,7 +388,6 @@ export const triangle = {
       });
     }
 
-    // 기하학 별빛 입자 56개
     const PART_N = 56;
     const partPos = new Float32Array(PART_N * 3);
     const partMeta = [];
@@ -395,7 +412,7 @@ export const triangle = {
     })));
     partPts.frustumCulled = false;
 
-    // ── 5. 2D 오버레이: 날카로운 기하학 신성 삼각 HUD (메테오와 완전히 다른 디자인) ──
+    // ── 5. 2D 오버레이: 날카로운 기하학 신성 삼각 HUD ──
     const scoreStr = Array.isArray(ctx.score) ? `${ctx.score[0]} - ${ctx.score[1]}` : '';
     const whoStr = ctx.is2v2 && ctx.teammateName
       ? `${escHtml(ctx.winnerName)} + ${escHtml(ctx.teammateName)}`
@@ -404,13 +421,11 @@ export const triangle = {
     ctx.overlayEl.innerHTML = `
       <div class="tr-flash" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(240,218,255,0.88),rgba(155,77,255,0.4) 55%,rgba(20,7,43,0) 82%);opacity:0;"></div>
       <div class="tr-hud" style="position:absolute;inset:18px;opacity:0;">
-        <!-- 보라 스캔 코너 브래킷 4개 -->
         <div style="position:absolute;left:0;top:0;width:36px;height:36px;border-top:2.5px solid #e2c4ff;border-left:2.5px solid #e2c4ff;box-shadow:0 0 12px rgba(155,77,255,0.9);"></div>
         <div style="position:absolute;right:0;top:0;width:36px;height:36px;border-top:2.5px solid #e2c4ff;border-right:2.5px solid #e2c4ff;box-shadow:0 0 12px rgba(155,77,255,0.9);"></div>
         <div style="position:absolute;left:0;bottom:0;width:36px;height:36px;border-bottom:2.5px solid #9b4dff;border-left:2.5px solid #9b4dff;box-shadow:0 0 12px rgba(155,77,255,0.9);"></div>
         <div style="position:absolute;right:0;bottom:0;width:36px;height:36px;border-bottom:2.5px solid #9b4dff;border-right:2.5px solid #9b4dff;box-shadow:0 0 12px rgba(155,77,255,0.9);"></div>
 
-        <!-- 상단 좌측 회전 SVG 신성 삼각 문양 + 타이틀 -->
         <div style="position:absolute;left:18px;top:14px;display:flex;align-items:center;gap:14px;">
           <svg class="tr-crest" width="54" height="54" viewBox="0 0 64 64" style="filter:drop-shadow(0 0 10px rgba(178,102,255,0.95));">
             <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(226,196,255,0.45)" stroke-width="1.5" stroke-dasharray="6 4" />
@@ -424,13 +439,11 @@ export const triangle = {
           </div>
         </div>
 
-        <!-- 상단 우측 스코어 / 차원 코드 -->
         <div style="position:absolute;right:18px;top:16px;text-align:right;font:800 12px/1.35 'JetBrains Mono',Pretendard,monospace;color:#e2c4ff;text-shadow:0 0 10px rgba(155,77,255,0.85);">
           <div style="letter-spacing:.16em;opacity:.85;">DIM-SEAL // 03</div>
           ${scoreStr ? `<div style="font-size:16px;color:#ffffff;letter-spacing:.1em;margin-top:2px;">SCORE ${scoreStr}</div>` : ''}
         </div>
 
-        <!-- 봉인 완료 스탬프 배지 (t >= 2.6 팝업) -->
         <div class="tr-seal-badge" style="position:absolute;left:50%;bottom:13%;transform:translateX(-50%) scale(0.75);padding:6px 22px;background:linear-gradient(90deg,rgba(20,7,43,0.15),rgba(98,28,185,0.82) 25%,rgba(98,28,185,0.82) 75%,rgba(20,7,43,0.15));border-top:1.5px solid #e2c4ff;border-bottom:1.5px solid #e2c4ff;font:900 15px/1.2 Pretendard,sans-serif;color:#ffffff;letter-spacing:.22em;text-shadow:0 0 12px #c880ff;opacity:0;white-space:nowrap;">△ 봉인 완료 · SEAL COMPLETE // ${whoStr}</div>
       </div>
     `;
@@ -451,14 +464,13 @@ export const triangle = {
         const chargeK = smoothstep(lin(t, 0.75, 2.58));
         const sealed = t >= 2.6;
         const sealPop = spike(t, 2.6, 0.035, 0.45, 1);
+        const sealSpring = spring(t, 2.6, 20, 6.2);
         const sealAfter = smoothstep(lin(t, 2.6, 3.6));
         const poseK = easeOut(lin(t, 3.9, 4.5));
 
-        // 동적 조명 맥동
         lightCfg.hi = 1.45 + 0.65 * sealPop;
         lightCfg.si = 2.4 + 1.15 * sealPop;
 
-        // 바닥 마법진 + 공중 삼각 링 2겹
         floor.scale.setScalar(0.25 + 0.75 * easeOutBack(lin(t, 0, 0.65)));
         floor.rotation.z = t * (0.45 + 0.85 * chargeK * (1 - 0.55 * sealAfter));
 
@@ -470,7 +482,6 @@ export const triangle = {
         triRing2.rotation.z = t * 1.65 + Math.PI;
         triRing2.scale.setScalar(1.0 - 0.18 * chargeK);
 
-        // 3꼭짓점 빛 기둥
         pillarMat.opacity = (0.2 + 0.36 * openK + 0.28 * chargeK) * (1 - 0.25 * sealAfter) + 0.32 * sealPop;
         for (let i = 0; i < 3; i++) {
           const ps = 0.55 + 0.45 * openK + 0.45 * sealPop;
@@ -478,22 +489,19 @@ export const triangle = {
           pillars[i].rotation.y = t * 0.8 + i * 2.094;
         }
 
-        // 중앙 봉인 프리즘: t<2.6 개방 충전 → t=2.6 딱 닫힘 → 부양 회전
         const prismY = 1.02 + 0.32 * sealAfter + Math.sin(t * 2.2) * 0.07 * sealAfter;
         prismGrp.position.set(0, prismY, 0);
         prismGrp.rotation.y = t * (sealed ? 0.65 : 0.35 + 1.2 * chargeK);
-        const prismOpenScale = sealed ? 1.0 + 0.08 * sealPop : lerp(1.38, 1.04, chargeK);
+        const prismOpenScale = sealed ? 1.0 + 0.08 * sealPop + sealSpring * 0.04 : lerp(1.38, 1.04, chargeK);
         prismGrp.scale.set(prismOpenScale, lerp(0.15, 1.0, smoothstep(lin(t, 0.35, 1.2))), prismOpenScale);
         prismMat.opacity = sealed ? 0.28 + 0.24 * sealPop : 0.08 + 0.18 * chargeK;
         prismEdgeMat.opacity = sealed ? 0.96 : 0.25 + 0.65 * chargeK;
 
-        // 상/하단 삼각 봉인 뚜껑 닫힘 애니메이션
         const capGap = sealed ? 0 : lerp(1.15, 0.18, chargeK);
         topCap.position.y = prismH * 0.5 + capGap;
         botCap.position.y = -prismH * 0.5 - capGap;
         capMat.opacity = sealed ? 0.55 + 0.35 * sealPop : 0.18 + 0.35 * chargeK;
 
-        // 봉인 완료 삼각 충격파
         const shk = lin(t, 2.6, 3.55);
         shockTri.scale.setScalar(0.8 + easeOut(shk) * 4.4);
         shockTri.rotation.z = t * 1.4;
@@ -503,7 +511,6 @@ export const triangle = {
         coreGlow.scale.setScalar(2.1 + 2.2 * sealPop + 0.4 * chargeK);
         coreGlowMat.opacity = 0.28 + 0.32 * chargeK + 0.4 * sealPop;
 
-        // 부유 기하학 에너지 룬
         for (const r of runes) {
           const ang = r.a + t * r.spd;
           const rr = r.r + (sealed ? 0.22 * sealAfter : -0.18 * chargeK);
@@ -511,7 +518,6 @@ export const triangle = {
           r.mesh.rotation.set(t * 0.9 + r.a, ang, t * 1.4);
         }
 
-        // 상승 기하학 별빛 파티클
         for (let i = 0; i < PART_N; i++) {
           const pm = partMeta[i];
           const p = (pm.phase + t * pm.spd) % 1;
@@ -523,8 +529,12 @@ export const triangle = {
         }
         partGeo.attributes.position.needsUpdate = true;
 
-        // ── 3인 정삼각형 포메이션 배치 (승자 + 팀원/분신0 + 분신1) ──
-        // 중앙(0,0) 바라보기 각도 → t>=3.9 카메라(+Z) 쪽으로 동시 턴 & 승리 포즈!
+        // ── 3인 정삼각형 유연 모션 (채널링 집중 → t=2.6 스프링 해방 → 기하학 대칭 스탠스) ──
+        const cb = evalKeys(CASTER_BEND_KEYS, t);
+        const snapFwd = cb.fwd - sealSpring * 0.15;
+        const snapSq = clamp(cb.squash + sealSpring * 0.12, 0.72, 1.24);
+        const tenseVib = !sealed && t > 1.2 && !ctx.reducedMotion ? Math.sin(t * 32) * 0.03 * chargeK : 0;
+
         const faceCenter0 = Math.atan2(-vertices[0].x, -vertices[0].z) + Math.PI;
         const faceCenter1 = Math.atan2(-vertices[1].x, -vertices[1].z) + Math.PI;
         const faceCenter2 = Math.atan2(-vertices[2].x, -vertices[2].z) + Math.PI;
@@ -532,7 +542,6 @@ export const triangle = {
         const wRotY = lerp(faceCenter0, Math.PI + 0.18, poseK);
         const mRotY = lerp(faceCenter1, Math.PI - 0.18, poseK);
 
-        // 채널링 시 양손 앞으로 집중, 승리 포즈 시 한 팔 높이 삼각 경례!
         const chArm = [-1.15 * chargeK, 0, -0.15];
         const winArm = [-1.28, 0.18, -0.42];
         const curArm = [
@@ -546,47 +555,72 @@ export const triangle = {
           pos: [vertices[0].x, Math.sin(t * 2.2) * 0.03 * sealAfter, vertices[0].z],
           rotY: wRotY,
           bodyPos: [0, 0, 0],
-          bodyRot: [-0.06 * poseK, 0, 0],
+          bodyRot: [0, 0, 0],
+          hipRoll: cb.hipRoll,
+          bend: {
+            fwd: snapFwd,
+            side: cb.side + tenseVib,
+            twist: cb.twist,
+            squash: snapSq,
+            gaze: cb.gaze,
+          },
+          headRot: [cb.headPitch, -0.06 * poseK, -cb.hipRoll * 0.5],
           armRot: curArm,
           leftHand: [-0.28, lerp(0.86, 0.72, poseK), lerp(0.28, 0.12, poseK)],
           hidePaddle: true,
         });
 
         if (ctx.teammate) {
-          // 2v2: 실제 팀원이 꼭짓점 1에서 처음부터 함께 삼위일체 봉인!
+          // 2v2: 실제 팀원이 꼭짓점 1에서 좌우 대칭(mirror twist/side/hipRoll)으로 동기화!
           clone0.visible = false;
           const mateIn = easeOut(lin(t, 0.0, 0.55));
           ctx.poseChar(ctx.teammate, {
             visible: true,
-            pos: [lerp(vertices[1].x * 1.25, vertices[1].x, mateIn), Math.sin(t * 2.2 + 0.6) * 0.03 * sealAfter, lerp(vertices[1].z * 1.25, vertices[1].z, mateIn)],
+            pos: [
+              lerp(vertices[1].x * 1.25, vertices[1].x, mateIn),
+              Math.sin(t * 2.2 + 0.6) * 0.03 * sealAfter,
+              lerp(vertices[1].z * 1.25, vertices[1].z, mateIn),
+            ],
             rotY: mRotY,
             bodyPos: [0, 0, 0],
-            bodyRot: [-0.06 * poseK, 0, 0],
+            bodyRot: [0, 0, 0],
+            hipRoll: -cb.hipRoll,
+            bend: {
+              fwd: snapFwd,
+              side: -cb.side - tenseVib,
+              twist: -cb.twist,
+              squash: snapSq,
+              gaze: cb.gaze,
+            },
+            headRot: [cb.headPitch, 0.06 * poseK, cb.hipRoll * 0.5],
             armRot: curArm,
             leftHand: [-0.28, lerp(0.86, 0.72, poseK), lerp(0.28, 0.12, poseK)],
             hidePaddle: true,
           });
         } else {
-          // 1v1 / 프리뷰: 보라 에너지 분신 0이 꼭짓점 1 담당
           clone0.visible = true;
           clone0.position.set(vertices[1].x, Math.sin(t * 2.4 + 1) * 0.04, vertices[1].z);
           clone0.rotation.y = mRotY;
+          clone0.userData.body.rotation.x = -snapFwd * 0.42;
+          clone0.userData.body.scale.set(1 / Math.sqrt(snapSq), snapSq, 1 / Math.sqrt(snapSq));
           clone0.userData.armR.rotation.x = lerp(0.35 * chargeK, 0.85, poseK);
           clone0.userData.armL.rotation.x = lerp(0.35 * chargeK, 0.25, poseK);
           clone0.userData.aura.rotation.z = t * 2.2;
           clone0.userData.halo.rotation.z = -t * 1.8;
         }
 
-        // 꼭짓점 2(뒤중앙): 보라 에너지 분신 1
+        // 꼭짓점 2(뒤중앙): 보라 에너지 분신 1도 동일 타이밍으로 유연 틸트/스냅!
         clone1.visible = true;
         clone1.position.set(vertices[2].x, Math.sin(t * 2.4 + 2) * 0.04, vertices[2].z);
         clone1.rotation.y = faceCenter2;
+        clone1.userData.body.rotation.x = -snapFwd * 0.42;
+        clone1.userData.body.scale.set(1 / Math.sqrt(snapSq), snapSq, 1 / Math.sqrt(snapSq));
         clone1.userData.armR.rotation.x = lerp(0.35 * chargeK, 0.9, poseK);
         clone1.userData.armL.rotation.x = lerp(0.35 * chargeK, 0.9, poseK);
         clone1.userData.aura.rotation.z = -t * 2.2;
         clone1.userData.halo.rotation.z = t * 1.8;
 
-        // 3갈래 보라 에너지 광선 (t=0.7~2.72 프리즘 중심으로 집중)
+        // 3갈래 보라 에너지 광선
         const beamEnv = smoothstep(lin(t, 0.65, 1.05)) * (1 - smoothstep(lin(t, 2.62, 2.9)));
         beamMat.opacity = beamEnv * (0.72 + 0.22 * Math.sin(t * 26));
         beamTo.set(0, prismY, 0);
@@ -599,31 +633,46 @@ export const triangle = {
           }
         }
 
-        // ── 패자 연기 (ALL ctx.losers): 중앙 삼각 프리즘 안에 갇혀 공중에 둥둥 + 코믹 허우적거림! ──
+        // ── 패자 유연 모션 (ALL ctx.losers): 프리즘 안에서 무중력 다축 허우적거림! ──
         ctx.losers.forEach((loser, i) => {
           const liftK = smoothstep(lin(t, 0.85, 2.55));
           const floatBase = lerp(0.0, 0.72, liftK) + 0.28 * sealAfter;
           const bob = liftK * Math.sin(t * 2.7 + i * 2.1) * 0.13;
 
-          // 2v2면 프리즘 안에서 나란히 천천히 공전, 1v1이면 중앙에서 둥둥
           const orbitA = t * 0.75 + i * Math.PI;
           const offR = ctx.losers.length > 1 ? 0.36 : 0;
           const lx = Math.cos(orbitA) * offR;
           const lz = Math.sin(orbitA) * offR;
 
-          // 허우적거림 모션 (reducedMotion일 땐 부드럽게 완화)
           const flailSpd = ctx.reducedMotion ? 3.2 : 11.5;
-          const flailAmp = liftK * (ctx.reducedMotion ? 0.3 : 1.0);
-          const tiltZ = Math.sin(t * 2.3 + i * 1.7) * 0.34 * liftK;
-          const tiltX = Math.cos(t * 1.9 + i * 1.3) * 0.26 * liftK;
+          const flailAmp = liftK * (ctx.reducedMotion ? 0.32 : 1.0);
+          const writheK = liftK * (ctx.reducedMotion ? 0.35 : 1.0);
+
           const spinY = Math.PI + (liftK > 0.05 ? Math.sin(t * 1.6 + i) * 0.85 + t * 0.55 * sealAfter : Math.sin(t * 4.5 + i) * 0.45);
+          const lookAround = (1 - liftK) * Math.sin(t * 5.2 + i * 2) * 0.55;
 
           ctx.poseChar(loser, {
             visible: true,
             pos: [lx, floatBase + bob, lz],
             rotY: spinY,
             bodyPos: [0, 0, 0],
-            bodyRot: [tiltX, 0, tiltZ],
+            bodyRot: [
+              Math.cos(t * 1.9 + i * 1.3) * 0.24 * writheK,
+              0,
+              Math.sin(t * 2.3 + i * 1.7) * 0.32 * writheK,
+            ],
+            bend: {
+              fwd: lerp(0.22, Math.sin(t * 4.1 + i * 1.7) * 0.44 * writheK, liftK),
+              side: Math.cos(t * 3.3 + i * 2.1) * 0.4 * writheK,
+              twist: Math.sin(t * 2.9 + i * 1.4) * 0.54 * writheK,
+              squash: clamp(0.94 + Math.sin(t * 5.2 + i) * 0.1 * writheK - sealPop * 0.12, 0.78, 1.15),
+              gaze: 0.15,
+            },
+            headRot: [
+              Math.cos(t * 4.6 + i) * 0.34 * writheK,
+              lookAround + Math.sin(t * 3.8 + i) * 0.46 * writheK,
+              Math.sin(t * 5.1 + i) * 0.3 * writheK,
+            ],
             armRot: [
               -1.15 + Math.sin(t * flailSpd + i) * 0.85 * flailAmp,
               Math.cos(t * flailSpd * 0.7) * 0.35 * flailAmp,
@@ -639,28 +688,10 @@ export const triangle = {
           });
         });
 
-        // ── 카메라 연출: 하이앵글 오프닝 → 역동적 오빗 → 봉인 완료 펀치인 → 3인 대칭 히어로 샷 ──
-        if (t < 1.0) {
-          const k = easeInOut(lin(t, 0, 1.0));
-          ctx.lerpCam([0.0, 4.45, 3.6], [0, 0.75, 0], [2.25, 2.35, 3.75], [0, 1.0, 0], k, 48, 45);
-        } else if (t < 2.6) {
-          // 3인 포메이션 주위를 동적으로 공전하며 3갈래 광선 집중 포착
-          const k = easeInOut(lin(t, 1.0, 2.6));
-          const ang = lerp(0.54, -0.58, k);
-          const camR = lerp(4.35, 3.85, k);
-          const camY = lerp(2.35, 1.65, k);
-          ctx.setCam([Math.sin(ang) * camR, camY, Math.cos(ang) * camR], [0, 1.15, 0], lerp(45, 41, k));
-        } else if (t < 3.9) {
-          // 봉인 완료 펀치인! 프리즘 안에서 허우적대는 패자 클로즈업
-          const k = easeOut(lin(t, 2.6, 3.9));
-          ctx.lerpCam([-1.9, 1.65, 3.25], [0, 1.15, 0], [0.42, 1.52, 3.05], [0, 1.18, 0], k, 40, 38);
-        } else {
-          // 3인 동시 승리 포즈 + 중앙 봉인 프리즘 대칭 웅장 구도
-          const k = easeInOut(lin(t, 3.9, 5.5));
-          ctx.lerpCam([0.42, 1.52, 3.05], [0, 1.18, 0], [0.0, 1.82, 4.85], [0, 1.08, 0], k, 38, 44);
-        }
-
-        if (sealPop > 0.01) ctx.shake(0.18 * sealPop, t);
+        // ── 시네마틱 카메라: ctx.camKeys + 봉인 잠금 fovKick + 신성기하학 camDrift ──
+        const fovOff = fovKick(t, 2.6, -8.5, 0.36, ctx.reducedMotion);
+        ctx.camKeys(CAM_TIMELINE, t, { drift: 0.036, fovOffset: fovOff });
+        if (sealPop > 0.01) ctx.shake(0.2 * sealPop, t);
 
         // ── 2D 오버레이 업데이트 ──
         if (flashEl) {
@@ -687,47 +718,108 @@ export const triangle = {
           badgeEl.style.transform = `translateX(-50%) scale(${(0.72 + 0.28 * bk).toFixed(3)})`;
         }
 
-        // ── Web Audio 절차적 사운드 (3옥타브 삼각파 공명 → 크리스탈 봉인 스냅 → 차원 화음) ──
+        // ── 스튜디오급 Web Audio (3꼭짓점 스테레오 3옥타브 빌드 → 크리스탈 봉인 스냅 → 차원 팡파르) ──
         if (t >= 0.04) {
           ctx.audio.once('tri_open', () => {
-            ctx.audio.chord([146.83, 220], { type: 'triangle', dur: 1.0, gain: 0.12, attack: 0.14 });
+            ctx.audio.fm({ carrier: 293.66, modRatio: 1.5, modIndex: 1.4, dur: 1.05, gain: 0.13, attack: 0.08, wet: 0.7 });
+            ctx.audio.burst({ f0: 360, f1: 1400, q: 1.4, dur: 0.75, gain: 0.12, wet: 0.55 });
           });
         }
-        if (t >= 0.85) {
+        if (t >= 0.82) {
           ctx.audio.once('tri_charge_octaves', () => {
-            // 3옥타브 누적 삼각파 공명 (220 → 440 → 880 Hz)
-            ctx.audio.tone({ start: 0.0, freq: 220, freqEnd: 293.66, type: 'triangle', dur: 1.65, gain: 0.11, attack: 0.18 });
-            ctx.audio.tone({ start: 0.35, freq: 440, freqEnd: 587.33, type: 'triangle', dur: 1.35, gain: 0.09, attack: 0.15 });
-            ctx.audio.tone({ start: 0.7, freq: 880, freqEnd: 1174.66, type: 'triangle', dur: 1.0, gain: 0.07, attack: 0.12 });
+            // 3꼭짓점 스테레오 패닝(좌/우/중앙) 3옥타브 누적 신스 빌드 + 상승 필터 스윕
+            ctx.audio.synth({
+              start: 0.0,
+              freq: 220,
+              freqEnd: 293.66,
+              type: 'triangle',
+              detuneCents: 8,
+              filterStart: 420,
+              filterEnd: 3200,
+              q: 2.2,
+              dur: 1.72,
+              gain: 0.13,
+              attack: 0.2,
+              pan: -0.65,
+              wet: 0.65,
+            });
+            ctx.audio.synth({
+              start: 0.34,
+              freq: 440,
+              freqEnd: 587.33,
+              type: 'triangle',
+              detuneCents: 9,
+              filterStart: 620,
+              filterEnd: 4200,
+              q: 2.2,
+              dur: 1.4,
+              gain: 0.11,
+              attack: 0.16,
+              pan: 0.65,
+              wet: 0.68,
+            });
+            ctx.audio.synth({
+              start: 0.68,
+              freq: 880,
+              freqEnd: 1174.66,
+              type: 'triangle',
+              detuneCents: 10,
+              filterStart: 900,
+              filterEnd: 5800,
+              q: 2.0,
+              dur: 1.06,
+              gain: 0.09,
+              attack: 0.12,
+              pan: 0.0,
+              wet: 0.72,
+            });
+            // 반짝이는 기하학 룬 FM 펄스 3연타
+            ctx.audio.fm({ start: 0.15, carrier: 1174.66, modRatio: 2.5, modIndex: 1.6, dur: 0.45, gain: 0.08, pan: -0.5, wet: 0.7 });
+            ctx.audio.fm({ start: 0.65, carrier: 1479.98, modRatio: 2.5, modIndex: 1.6, dur: 0.45, gain: 0.08, pan: 0.5, wet: 0.7 });
+            ctx.audio.fm({ start: 1.15, carrier: 1760.0, modRatio: 2.5, modIndex: 1.8, dur: 0.5, gain: 0.09, pan: 0.0, wet: 0.75 });
           });
         }
         if (t >= 2.58) {
           ctx.audio.once('tri_seal_snap', () => {
-            // 날카로운 크리스탈 프리즘 잠금 스냅!
-            ctx.audio.tone({ freq: 1760, freqEnd: 880, type: 'triangle', dur: 0.38, gain: 0.2, attack: 0.004 });
-            ctx.audio.tone({ freq: 2637, type: 'sine', dur: 0.45, gain: 0.12, attack: 0.004 });
-            ctx.audio.noise({ dur: 0.14, gain: 0.15, filterFreq: 3400, filterType: 'bandpass', q: 3.5, attack: 0.003 });
-            ctx.audio.tone({ freq: 115, freqEnd: 52, type: 'sine', dur: 0.42, gain: 0.22, attack: 0.006 });
+            // 날카로운 크리스탈 프리즘 잠금 스냅! (tick + impact + crackle + FM 차임)
+            ctx.audio.tick({ freq: 4400, q: 5.5, dur: 0.014, gain: 0.44, wet: 0.45 });
+            ctx.audio.impact({ subFreq: 58, punch: 0.66, crackleCount: 14, filterFreq: 2600, wet: 0.55 });
+            ctx.audio.crackle({ count: 16, span: 0.26, fMin: 3200, fMax: 9500, gain: 0.24, type: 'highpass', start: 0.02, wet: 0.65 });
+            ctx.audio.fm({ carrier: 1760, modRatio: 2.756, modIndex: 2.4, dur: 0.78, gain: 0.17, attack: 0.003, wet: 0.78 });
           });
         }
         if (t >= 3.92) {
           ctx.audio.once('tri_fanfare', () => {
-            // 영롱한 차원 3화음 팡파르
-            ctx.audio.chord([293.66, 440, 587.33, 739.99, 880, 1174.66], {
-              type: 'triangle',
-              dur: 1.85,
-              gain: 0.16,
-              attack: 0.08,
-              stagger: 0.055,
-            });
-            ctx.audio.chord([587.33, 880, 1318.5], {
-              type: 'sine',
-              start: 0.18,
-              dur: 1.5,
-              gain: 0.09,
-              attack: 0.12,
-              stagger: 0.06,
-            });
+            // 영롱한 차원 3화음 멜로디 + 풍성한 신스 패드
+            ctx.audio.melody(
+              [
+                [0.0, 587.33, 0.42, 0.12],
+                [0.14, 739.99, 0.42, 0.12],
+                [0.28, 880.0, 0.48, 0.13],
+                [0.44, 1174.66, 0.95, 0.15],
+                [0.62, 1479.98, 0.85, 0.11],
+              ],
+              { voice: 'fm', modRatio: 2.0, modIndex: 1.5, wet: 0.75 },
+            );
+            const chordNotes = [
+              [293.66, -0.5],
+              [440.0, 0.0],
+              [587.33, 0.5],
+            ];
+            for (const [f, pan] of chordNotes) {
+              ctx.audio.synth({
+                freq: f,
+                type: 'triangle',
+                detuneCents: 11,
+                filterStart: 2200,
+                filterEnd: 1100,
+                attack: 0.18,
+                dur: 1.85,
+                gain: 0.1,
+                pan,
+                wet: 0.78,
+              });
+            }
           });
         }
       },
@@ -750,7 +842,6 @@ export const triangle = {
     seal.rotation.x = -Math.PI / 2;
     seal.position.y = 0.03;
 
-    // 양옆 반투명 미니 분신 2체 + 소형 빛 기둥 2개
     const echoL = ctx.add(makeEnergyClone(0.58));
     const echoR = ctx.add(makeEnergyClone(0.58));
     echoL.position.set(-0.78, 0, -0.35);
@@ -771,7 +862,6 @@ export const triangle = {
     const pillarR = ctx.add(new THREE.Mesh(pGeo, pMat));
     pillarR.position.set(0.78, 0, -0.35);
 
-    // 머리 위 소형 회전 삼각 프리즘
     const miniPrismGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.44, 3);
     const miniPrism = ctx.add(new THREE.LineSegments(
       new THREE.EdgesGeometry(miniPrismGeo),
@@ -785,7 +875,6 @@ export const triangle = {
     ));
     miniPrismGeo.dispose();
 
-    // 상승 보라 별빛 입자 20개
     const N = 20;
     const pos = new Float32Array(N * 3);
     const geo = new THREE.BufferGeometry();
@@ -806,6 +895,9 @@ export const triangle = {
         const len = ctx.len || 4.0;
         const env = Math.sin(clamp(t / len) * Math.PI);
         const hold = easeOut(lin(t, 0.15, 0.85)) * (1 - easeIn(lin(t, len - 0.75, len)));
+        const charge = bump(t, 0.2, 1.05);
+        const snapSpr = spring(t, 1.2, 20, 6.5);
+        const poised = smoothstep(lin(t, 1.2, 1.65)) * (1 - easeIn(lin(t, len - 0.75, len)));
 
         seal.rotation.z = t * 1.45;
         seal.scale.setScalar(0.45 + 0.65 * env);
@@ -822,12 +914,21 @@ export const triangle = {
 
         miniPrism.position.set(0, 1.72 + Math.sin(t * 3.0) * 0.08, 0);
         miniPrism.rotation.set(0.25, t * 2.4, 0);
-        miniPrism.scale.setScalar(Math.max(0.01, hold));
+        miniPrism.scale.setScalar(Math.max(0.01, hold) * (1 + snapSpr * 0.15));
 
-        // 플레이어 동기화 삼위일체 봉인 포즈
+        // 유연한 기 모으기 → t=1.2 스프링 봉인 스냅 포즈
         ctx.poseChar(ctx.char, {
-          bodyPos: [0, hold * 0.12 + Math.sin(t * 2.6) * 0.025 * hold, 0],
-          bodyRot: [-0.06 * hold, 0, 0],
+          bodyPos: [0, poised * 0.12 + Math.sin(t * 2.6) * 0.025 * poised, 0],
+          bodyRot: [0, 0, 0],
+          hipRoll: 0.08 * poised,
+          bend: {
+            fwd: 0.34 * charge - 0.2 * poised - snapSpr * 0.14,
+            side: -0.11 * poised,
+            twist: 0.34 * charge - 0.15 * poised,
+            squash: clamp(1 - 0.14 * charge + 0.08 * poised + snapSpr * 0.12, 0.78, 1.22),
+            gaze: 0.9,
+          },
+          headRot: [0.1 * charge - 0.06 * poised, 0, -0.05 * poised],
           armRot: [-1.25 * hold, 0.15 * hold, -0.35 * hold],
           leftHand: [-0.32, 0.78 + hold * 0.18, 0.18],
           hidePaddle: true,
@@ -844,12 +945,14 @@ export const triangle = {
 
         if (t >= 0.05) {
           ctx.audio.once('plaza_tri_chord', () => {
-            ctx.audio.chord([293.66, 440, 587.33], { type: 'triangle', dur: 0.75, gain: 0.13, attack: 0.04, stagger: 0.05 });
+            ctx.audio.synth({ freq: 293.66, freqEnd: 440, type: 'triangle', filterStart: 600, filterEnd: 2600, dur: 0.95, gain: 0.12, pan: -0.4, wet: 0.6 });
+            ctx.audio.synth({ freq: 587.33, freqEnd: 880, type: 'triangle', filterStart: 800, filterEnd: 3400, dur: 0.95, gain: 0.1, pan: 0.4, wet: 0.65 });
           });
         }
         if (t >= 1.2) {
           ctx.audio.once('plaza_tri_snap', () => {
-            ctx.audio.tone({ freq: 1174.66, freqEnd: 1760, type: 'triangle', dur: 0.28, gain: 0.1, attack: 0.006 });
+            ctx.audio.tick({ freq: 4200, q: 5.0, dur: 0.012, gain: 0.34, wet: 0.4 });
+            ctx.audio.fm({ carrier: 1174.66, modRatio: 2.5, modIndex: 1.8, dur: 0.65, gain: 0.13, wet: 0.72 });
           });
         }
       },

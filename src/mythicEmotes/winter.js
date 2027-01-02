@@ -1,8 +1,9 @@
 // ❄️ 신화 감정표현 1: 빙결의 왕좌 (myth_winter)
-// - 이터널 블리자드 승리 에필로그: 6각 얼음 마법진 · 수정 빙결 왕좌 융기 · 패자 빙결(부들부들 + 입김) · 여왕/군주 대관식
+// - 이터널 블리자드 승리 에필로그: 유연 허리·스쿼시 대관식 모션 · 6각 얼음 마법진 · 수정 왕좌 융기 · 패자 빙결(부들부들 + 입김) · 스튜디오 리버브 사운드
 import * as THREE from 'three';
 import {
-  clamp, lerp, lin, ease, easeOut, easeInOut, easeOutBack, spike,
+  clamp, lerp, lin, ease, easeOut, easeOutBack, spike,
+  spring, evalKeys, camDrift, fovKick,
 } from './stage.js';
 import { canvasTex } from '../util.js';
 
@@ -18,6 +19,28 @@ const hash = (i) => {
   const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+
+/* ───────────── 키프레임 테이블 (승자 유연 모션 & 시네마틱 카메라) ───────────── */
+const WINNER_KEYS = [
+  { t: 0.0,  fwd: 0.04,  side: 0.0,  twist: -0.08, squash: 1.0,  gaze: 0.85, hy: 0.0,  hz: 0.86, headX: 0.04,  headY: 0.05, headZ: 0.0 },
+  { t: 1.10, fwd: 0.08,  side: -0.03, twist: -0.10, squash: 0.96, gaze: 0.85, hy: 0.0,  hz: 0.86, headX: 0.08,  headY: 0.0,  headZ: 0.0,  how: 'io' },
+  // 예비동작 웅크림 (anticipation crouch)
+  { t: 1.48, fwd: 0.35,  side: -0.06, twist: 0.12,  squash: 0.78, gaze: 0.80, hy: -0.04, hz: 0.82, headX: -0.18, headY: 0.0,  headZ: 0.04, how: 'in' },
+  // 탄성 도약 (elastic leap)
+  { t: 1.92, fwd: -0.25, side: 0.08,  twist: -0.14, squash: 1.18, gaze: 0.85, hy: 0.92, hz: 0.30, headX: 0.12,  headY: -0.06, headZ: -0.05, how: 'out' },
+  // 왕좌 착지 쿠션
+  { t: 2.30, fwd: 0.18,  side: 0.10,  twist: 0.06,  squash: 0.86, gaze: 0.85, hy: 0.44, hz: -0.16, headX: 0.06, headY: 0.06, headZ: -0.04, how: 'in' },
+  // 위엄 있는 왕좌 착석 (S-커브 + 젖힌 허리 + 오만한 고개 각도)
+  { t: 2.85, fwd: -0.18, side: 0.18,  twist: -0.14, squash: 1.03, gaze: 0.85, hy: 0.46, hz: -0.16, headX: -0.08, headY: 0.12, headZ: -0.09, how: 'back' },
+  { t: 6.00, fwd: -0.18, side: 0.18,  twist: -0.14, squash: 1.02, gaze: 0.85, hy: 0.46, hz: -0.16, headX: -0.07, headY: 0.10, headZ: -0.08, how: 'io' },
+];
+
+const CAM_KEYS = [
+  { t: 0.0,  pos: [-2.65, 0.56, 3.70], look: [0.25, 0.65, -0.40], fov: 48, roll: -0.04 },
+  { t: 1.25, pos: [-0.82, 0.96, 3.18], look: [0.0,  0.84, -0.22], fov: 43, roll: -0.01, how: 'inout' },
+  { t: 2.55, pos: [0.42,  1.52, 2.68], look: [0.0,  1.16, -0.20], fov: 38, roll: 0.015, how: 'inout' },
+  { t: 4.00, pos: [0.0,   1.38, 2.48], look: [0.0,  1.20, -0.20], fov: 36, roll: 0.0,   how: 'io' },
+];
 
 /* ───────────── 절차적 텍스처 ───────────── */
 function makeIceRuneTex() {
@@ -111,7 +134,6 @@ function makeAuroraTex() {
     gr.addColorStop(1, 'rgba(165,190,255,0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, w, h);
-    // 세로 빛줄기
     const hor = g.createLinearGradient(0, 0, w, 0);
     hor.addColorStop(0, 'rgba(0,0,0,1)');
     hor.addColorStop(0.3, 'rgba(0,0,0,0)');
@@ -236,14 +258,12 @@ export const winter = {
     const throne = ctx.add(new THREE.Group());
     throne.position.set(0, 0, -0.25);
 
-    // 6각 계단 받침
     const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.38, 0.16, 6), iceMain);
     dais1.position.y = 0.08;
     const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.98, 0.16, 6), iceBright);
     dais2.position.y = 0.22;
     throne.add(dais1, dais2);
 
-    // 좌석 & 팔걸이
     const seatGroup = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.22, 6), iceMain);
     seat.position.set(0, 0.39, 0.05);
@@ -257,7 +277,6 @@ export const winter = {
     seatGroup.add(seat, armL, armR);
     throne.add(seatGroup);
 
-    // 등받이 거대 크리스탈 첨탑 9개 (부채꼴 왕관 형태)
     const shardGeo = new THREE.ConeGeometry(0.18, 1.0, 6);
     shardGeo.translate(0, 0.5, 0);
     const subShardGeo = new THREE.ConeGeometry(0.11, 0.72, 5);
@@ -282,7 +301,6 @@ export const winter = {
       return { mesh: m, ...s };
     });
 
-    // 양옆 보조 빙산 군집 4개
     const sideClusters = [
       { x: -2.05, z: -0.8, h: 1.15, rz: 0.25, delay: 0.18 },
       { x: 2.05, z: -0.8, h: 1.15, rz: -0.25, delay: 0.18 },
@@ -335,7 +353,7 @@ export const winter = {
     const crown = ctx.add(buildCrown(iceBright));
     crown.visible = false;
 
-    // 6) 패자 빙결 블록 + 입김(breath puffs) — 모든 ctx.losers 지원 (1명 또는 2명)
+    // 6) 패자 빙결 블록 + 입김(breath puffs)
     const blockBodyGeo = new THREE.CylinderGeometry(0.46, 0.56, 1.52, 6);
     blockBodyGeo.translate(0, 0.76, 0);
     const blockCapGeo = new THREE.ConeGeometry(0.46, 0.34, 6);
@@ -366,7 +384,6 @@ export const winter = {
       rim2.scale.setScalar(0.62);
       block.add(shell, cap, rim, rim2);
 
-      // 입김 2개 (주기적으로 뿜어져 나옴)
       const puffs = [0, 1].map(() => {
         const p = ctx.add(new THREE.Mesh(puffGeo, puffMat.clone()));
         p.visible = false;
@@ -451,39 +468,84 @@ export const winter = {
       tick(t) {
         const rm = ctx.reducedMotion;
 
-        // ── 사운드 큐 (once 기반 스크럽 안전) ──
+        // ── 스튜디오 사운드 큐 (리버브·스테레오·FM 차임·임팩트·신스 팡파르) ──
         if (t >= 0.04) {
           ctx.audio.once('w_open', () => {
-            ctx.audio.noise({ dur: 1.2, gain: 0.11, filterFreq: 1600, filterType: 'bandpass', q: 1.8, attack: 0.18 });
-            ctx.audio.chord([1046.5, 1318.5, 1568.0, 2093.0], { type: 'sine', dur: 0.75, gain: 0.12, stagger: 0.07 });
+            // 스테레오 눈보라 바람 스윕
+            ctx.audio.burst({ f0: 620, f1: 2800, q: 2.0, type: 'bandpass', dur: 1.15, gain: 0.24, attack: 0.16, pan: -0.58, wet: 0.68 });
+            ctx.audio.burst({ f0: 2400, f1: 780, q: 1.7, type: 'bandpass', dur: 1.25, gain: 0.20, attack: 0.22, start: 0.14, pan: 0.58, wet: 0.68 });
+            // 영롱한 FM 얼음 차임 아르페지오
+            ctx.audio.melody(
+              [[0.06, 1174.66, 0.72, 0.11], [0.16, 1479.98, 0.78, 0.11], [0.28, 1760.0, 0.85, 0.12], [0.42, 2349.32, 0.95, 0.11]],
+              { voice: 'fm', modRatio: 2.75, modIndex: 1.9, wet: 0.78, pan: 0.22 },
+            );
           });
         }
         if (t >= 0.92) {
           ctx.audio.once('w_freeze', () => {
-            // 패자 빙결 '쨍!' 유리 얼음 균열음
-            ctx.audio.noise({ dur: 0.18, gain: 0.16, filterFreq: 3800, filterType: 'highpass', q: 2.2, attack: 0.004 });
-            ctx.audio.tone({ freq: 2480, freqEnd: 1120, type: 'triangle', dur: 0.24, gain: 0.14, attack: 0.004 });
-            ctx.audio.tone({ freq: 1860, freqEnd: 880, type: 'sine', start: 0.04, dur: 0.28, gain: 0.11 });
+            // 패자 빙결 '쨍!' — 충격 + 크리스탈 파쇄음 + 유리 빙결 FM 핑
+            ctx.audio.impact({ subFreq: 64, punch: 0.52, crackleCount: 16, filterFreq: 3200, pan: 0.35, wet: 0.55 });
+            ctx.audio.crackle({ count: 22, span: 0.32, fMin: 3200, fMax: 9600, gain: 0.26, pan: -0.35, wet: 0.58 });
+            ctx.audio.fm({ carrier: 2480, modRatio: 2.75, modIndex: 2.8, dur: 0.48, gain: 0.14, pan: 0.42, wet: 0.75 });
+            ctx.audio.fm({ carrier: 1860, modRatio: 2.75, modIndex: 2.2, dur: 0.55, gain: 0.12, start: 0.06, pan: -0.42, wet: 0.75 });
           });
         }
         if (t >= 1.42) {
           ctx.audio.once('w_throne', () => {
-            // 왕좌 크리스탈 융기
-            ctx.audio.tone({ freq: 110, freqEnd: 58, type: 'sine', dur: 0.65, gain: 0.18, attack: 0.03 });
-            ctx.audio.chord([587.33, 880, 1174.66, 1760], { type: 'triangle', dur: 0.9, gain: 0.13, stagger: 0.06 });
+            // 수정 왕좌 대융기: 묵직한 빙하 충격 + 얼음 균열 + 상승 FM 차임
+            ctx.audio.impact({ subFreq: 48, punch: 0.78, crackleCount: 20, filterFreq: 2200, wet: 0.62 });
+            ctx.audio.crackle({ count: 18, span: 0.48, fMin: 2400, fMax: 8400, gain: 0.22, start: 0.12, pan: 0.15, wet: 0.6 });
+            ctx.audio.melody(
+              [[0.08, 587.33, 0.75, 0.12], [0.18, 880.0, 0.8, 0.13], [0.28, 1174.66, 0.9, 0.13], [0.40, 1760.0, 1.0, 0.12]],
+              { voice: 'fm', modRatio: 2.75, modIndex: 2.1, wet: 0.76, pan: -0.18 },
+            );
           });
         }
         if (t >= 2.62) {
           ctx.audio.once('w_crown', () => {
-            // 대관식 청아한 종소리
-            ctx.audio.chord([1568.0, 2093.0, 2637.0], { type: 'sine', dur: 1.1, gain: 0.14, stagger: 0.05 });
+            // 서리 왕관 대관식 — 천상의 FM 크리스탈 종소리 + 부드러운 서리 숨결
+            ctx.audio.burst({ f0: 3600, f1: 1400, q: 1.5, type: 'bandpass', dur: 0.55, gain: 0.14, attack: 0.05, wet: 0.75 });
+            ctx.audio.fm({ carrier: 1760.0, modRatio: 2.75, modIndex: 1.6, dur: 1.25, gain: 0.13, pan: -0.28, wet: 0.84 });
+            ctx.audio.fm({ carrier: 2349.32, modRatio: 2.75, modIndex: 1.5, dur: 1.35, gain: 0.13, start: 0.08, pan: 0.28, wet: 0.84 });
+            ctx.audio.mode({ freq: 1174.66, amp: 0.15, decay: 1.15, start: 0.04, wet: 0.8 });
           });
         }
         if (t >= 4.0) {
           ctx.audio.once('w_fanfare', () => {
-            // 장엄한 빙결 신스 코드 팡파르 (Dmaj9 / icy pad)
-            ctx.audio.chord([293.66, 440.0, 554.37, 659.25, 880.0], { type: 'triangle', dur: 1.85, gain: 0.16, attack: 0.12 });
-            ctx.audio.chord([1174.66, 1479.98, 1760.0], { type: 'sine', start: 0.14, dur: 1.35, gain: 0.11, stagger: 0.09 });
+            // 장엄한 왕실 빙결 신스 브라스/패드 팡파르 (Dmaj9 스테레오) + 영롱한 FM 멜로디
+            const padNotes = [
+              [146.83, -0.35, 0.13],
+              [293.66, -0.55, 0.14],
+              [440.0,  0.55,  0.14],
+              [554.37, -0.25, 0.12],
+              [659.25, 0.30,  0.12],
+            ];
+            for (const [f, pan, gain] of padNotes) {
+              ctx.audio.synth({
+                freq: f,
+                type: 'sawtooth',
+                detuneCents: 14,
+                filterStart: 780,
+                filterEnd: 3100,
+                q: 1.4,
+                vibratoHz: 4.2,
+                vibratoCents: 9,
+                attack: 0.14,
+                dur: 1.85,
+                gain,
+                pan,
+                wet: 0.68,
+              });
+            }
+            ctx.audio.melody(
+              [
+                [0.04, 880.0,   0.38, 0.13],
+                [0.24, 1174.66, 0.38, 0.14],
+                [0.44, 1479.98, 0.45, 0.14],
+                [0.68, 1760.0,  1.20, 0.15],
+              ],
+              { voice: 'fm', modRatio: 2.75, modIndex: 1.5, wet: 0.78, pan: 0.08 },
+            );
           });
         }
 
@@ -526,53 +588,74 @@ export const winter = {
         halo1.scale.setScalar(0.6 + 0.4 * haloK);
         halo2.scale.setScalar(0.5 + 0.5 * haloK);
 
-        // ── 승자 모션: 빙하 위 대기 → 우아하게 도약해 왕좌 착석 → 왕홀(탁구채) 위엄 포즈 ──
-        const leapK = easeInOut(lin(t, 1.45, 2.35));
-        const settleK = easeOut(lin(t, 2.35, 2.9));
-        const wy = lerp(0.0, 0.46, leapK) + Math.sin(leapK * Math.PI) * 0.42;
-        const wz = lerp(0.85, -0.16, leapK);
-        const wRotY = Math.PI + Math.sin(t * 0.9) * 0.04 * settleK;
+        // ── 승자 유연 모션: 예비 웅크림 → 탄성 도약 → 왕좌 착석 S-커브 + 오만한 고개 + 느린 호흡 ──
+        const wk = evalKeys(WINNER_KEYS, t);
+        const landSpring = spring(t, 2.30, 16, 6.2);
+        const settleK = easeOut(lin(t, 2.35, 2.95));
+        const breath = Math.sin(t * 2.1) * 0.032 * settleK;
 
-        // 오른팔: 탁구채를 왕홀(scepter)처럼 수직으로 들고, 왼손: 턱/가슴 쪽으로 우아하게 올림
-        const armRx = lerp(0.15, -0.35, leapK);
-        const armRz = lerp(-0.1, 0.22, settleK);
+        const wFwd = wk.fwd + landSpring * 0.12 - breath * 0.9;
+        const wSide = wk.side + Math.sin(t * 1.3) * 0.025 * settleK;
+        const wSquash = clamp(wk.squash - landSpring * 0.08 + breath * 0.6, 0.68, 1.24);
+        // S-커브: 허리 side와 반대 방향의 hipRoll
+        const wHipRoll = -wSide * 0.58;
+        const wRotY = Math.PI + Math.sin(t * 0.85) * 0.04 * settleK;
+
+        const leapArm = easeOut(lin(t, 1.48, 2.4));
         ctx.poseChar(ctx.winner, {
-          pos: [0, wy, wz],
+          pos: [0, wk.hy, wk.hz],
           rotY: wRotY,
-          bodyRot: [lerp(0.06, -0.05, settleK), 0, 0],
-          armPos: [lerp(0.28, 0.34, settleK), lerp(0.68, 0.82, settleK), lerp(-0.08, -0.22, settleK)],
-          armRot: [armRx, 0.12, armRz],
-          leftHand: [lerp(-0.24, -0.12, settleK), lerp(0.62, 0.86, settleK), lerp(-0.12, -0.24, settleK)],
+          hipRoll: wHipRoll,
+          bend: {
+            fwd: wFwd,
+            side: wSide,
+            twist: wk.twist,
+            squash: wSquash,
+            gaze: wk.gaze,
+          },
+          headRot: [wk.headX + breath * 0.4, wk.headY, wk.headZ],
+          armPos: [lerp(0.28, 0.34, settleK), lerp(0.68, 0.84, settleK), lerp(-0.08, -0.22, settleK)],
+          armRot: [lerp(0.18, -0.38, leapArm) - breath * 0.4, 0.14, lerp(-0.1, 0.24, settleK)],
+          leftHand: [lerp(-0.24, -0.11, settleK), lerp(0.62, 0.88, settleK), lerp(-0.12, -0.25, settleK)],
         });
 
         // 서리 왕관 강림
         const crownK = easeOut(lin(t, 2.55, 3.15));
         crown.visible = crownK > 0.01;
-        crown.position.set(0, wy + 1.46 + (1 - crownK) * 0.45 + Math.sin(t * 2.4) * 0.025, wz);
+        crown.position.set(0, wk.hy + 1.46 + (1 - crownK) * 0.45 + Math.sin(t * 2.4) * 0.025, wk.hz);
         crown.rotation.y = t * 0.9;
         crown.scale.setScalar(0.4 + 0.6 * crownK);
 
-        // ── 2v2 팀원: t >= 4.0 왕좌 옆 근위병(Royal Guard) 포즈 합류 ──
+        // ── 2v2 팀원: t >= 4.0 근위병(Royal Guard) 도약 착지 + spring 경례 스냅 ──
         if (ctx.teammate) {
-          const jk = easeOut(lin(t, 4.0, 4.55));
-          const tx = lerp(-1.85, -1.08, jk);
-          const ty = Math.sin(jk * Math.PI) * 0.35;
-          const tz = lerp(-0.4, 0.15, jk);
+          const jk = easeOut(lin(t, 4.0, 4.46));
+          const sp = spring(t, 4.42, 22, 6.8);
+          const tx = lerp(-1.90, -1.08, jk);
+          const ty = Math.sin(jk * Math.PI) * 0.38;
+          const tz = lerp(-0.45, 0.16, jk);
           ctx.poseChar(ctx.teammate, {
             visible: jk > 0.01,
             pos: [tx, ty, tz],
-            rotY: Math.PI + 0.22,
-            bodyRot: [-0.04, 0, 0],
-            armPos: [0.28, 0.84, -0.24],
-            armRot: [-0.55, 0.18, 0.12],
+            rotY: Math.PI + 0.24,
+            hipRoll: 0.08 * jk,
+            bend: {
+              fwd: lerp(0.32, -0.14, jk) + sp * 0.18,
+              side: -0.12 * jk,
+              twist: 0.16 * jk + sp * 0.14,
+              squash: clamp(lerp(0.84, 1.03, jk) - sp * 0.09, 0.75, 1.18),
+              gaze: 0.9,
+            },
+            headRot: [-0.05 * jk, -0.12 * jk, 0.04 * jk],
+            armPos: [0.28, 0.86, -0.24],
+            armRot: [-0.58 + sp * 0.22, 0.20, 0.14],
             leftHand: [-0.22, 0.62, -0.14],
           });
         }
 
-        // ── 패자들: 얼음 블록에 갇혀 부들부들 떨며 입김 뿜기 ──
+        // ── 패자들: 얼음 블록 속 깊게 웅크리고(fwd: 0.45, squash: 0.84) 고주파 허리·고개 부들부들 + 입김 ──
         const freezeK = easeOutBack(lin(t, 0.88, 1.32));
-        const shiverAmp = rm ? 0.008 : 0.026;
-        const frozenOn = lin(t, 1.15, 1.35);
+        const frozenOn = lin(t, 1.05, 1.32);
+        const startle = spike(t, 0.92, 0.15, 0.28, 1);
 
         loserSlots.forEach((slot, i) => {
           slot.block.visible = freezeK > 0.01;
@@ -582,29 +665,41 @@ export const winter = {
             0.7 + 0.3 * freezeK,
           );
 
-          const chatter = frozenOn * Math.sin(t * 44 + i * 2.1);
-          const shX = chatter * shiverAmp;
-          const shRotZ = chatter * (rm ? 0.015 : 0.055);
-          const faceYaw = Math.PI + (slot.sx > 0 ? -0.25 : 0.25);
+          const chatter = frozenOn * Math.sin(t * 46 + i * 2.1);
+          const chatterHead = frozenOn * Math.cos(t * 53 + i * 1.4);
+          const shAmp = rm ? 0.25 : 1.0;
+          const faceYaw = Math.PI + (slot.sx > 0 ? -0.26 : 0.26);
 
           ctx.poseChar(slot.char, {
-            pos: [slot.sx + shX, 0.04, slot.sz],
+            pos: [slot.sx + chatter * 0.018 * shAmp, 0.03, slot.sz],
             rotY: faceYaw,
-            bodyRot: [0.14 * frozenOn, 0, shRotZ],
-            armPos: [0.18, 0.62, -0.18],
-            armRot: [0.45, -0.4, 0.35],
-            leftHand: [-0.16, 0.62, -0.20],
+            hipRoll: chatter * 0.04 * shAmp,
+            bend: {
+              fwd: lerp(-0.18 * startle, 0.45, frozenOn),
+              side: chatter * 0.12 * shAmp,
+              twist: chatter * 0.08 * shAmp,
+              squash: lerp(1.0 + 0.08 * startle, 0.84, frozenOn),
+              gaze: 0.65,
+            },
+            headRot: [
+              0.22 * frozenOn + chatterHead * 0.05 * shAmp,
+              chatter * 0.14 * shAmp,
+              chatterHead * 0.09 * shAmp,
+            ],
+            armPos: [0.16, 0.60, -0.18],
+            armRot: [0.52, -0.45, 0.40],
+            leftHand: [-0.15, 0.60, -0.20],
           });
 
           // 입김 퍼프 (1.3초 주기 결정적 루프)
           slot.puffs.forEach((p, pi) => {
-            if (t < 1.55) { p.visible = false; return; }
-            const cyc = ((t - 1.55 + pi * 0.65 + i * 0.3) % 1.3) / 1.3;
+            if (t < 1.50) { p.visible = false; return; }
+            const cyc = ((t - 1.50 + pi * 0.65 + i * 0.3) % 1.3) / 1.3;
             p.visible = cyc < 0.72;
             const pk = cyc / 0.72;
             p.position.set(
               slot.sx + Math.sin(pk * 4 + i) * 0.04,
-              1.06 + pk * 0.26,
+              1.02 + pk * 0.26,
               slot.sz + 0.24 + pk * 0.28,
             );
             p.scale.setScalar(0.45 + pk * 1.35);
@@ -624,30 +719,24 @@ export const winter = {
         }
         snowGeo.attributes.position.needsUpdate = true;
 
-        // ── 카메라 워크: 로우 서리 스윕 → 왕좌 융기 상승 → 대관식 클로즈업 → 장엄한 궤도 줌아웃 ──
-        if (t < 1.3) {
-          const k = easeInOut(lin(t, 0, 1.3));
-          ctx.lerpCam([-2.55, 0.58, 3.65], [0.25, 0.65, -0.4], [-0.75, 0.98, 3.15], [0, 0.85, -0.2], k, 48, 42, -0.04 * (1 - k));
-        } else if (t < 2.6) {
-          const k = easeInOut(lin(t, 1.3, 2.6));
-          ctx.lerpCam([-0.75, 0.98, 3.15], [0, 0.85, -0.2], [0.38, 1.48, 2.7], [0, 1.15, -0.2], k, 42, 38);
-        } else if (t < 4.0) {
-          const k = ease(lin(t, 2.6, 4.0));
-          ctx.lerpCam([0.38, 1.48, 2.7], [0, 1.15, -0.2], [0.0, 1.38, 2.48], [0, 1.18, -0.2], k, 38, 36);
+        // ── 시네마틱 카메라: camKeys + fovKick(빙결/왕좌융기) + 4.0s~6.0s 왕실 궤도 줌아웃 + camDrift ──
+        const kick = fovKick(t, 0.94, -5.0, 0.30, rm) + fovKick(t, 1.46, -6.5, 0.38, rm);
+        if (t < 4.0) {
+          ctx.camKeys(CAM_KEYS, t, { drift: 0.03, fovOffset: kick });
         } else {
           const k = easeOut(lin(t, 4.0, 6.0));
           const ang = lerp(0.0, 0.38, k);
           const rad = lerp(2.48, 3.95, k);
           const cy = lerp(1.38, 1.78, k);
+          const dr = camDrift(t, 0.032, rm);
           ctx.setCam(
-            [Math.sin(ang) * rad, cy, Math.cos(ang) * rad - 0.15],
-            [0, lerp(1.18, 1.05, k), -0.35],
-            lerp(36, 44, k),
+            [Math.sin(ang) * rad + dr[0], cy + dr[1], Math.cos(ang) * rad - 0.15 + dr[2]],
+            [0, lerp(1.20, 1.05, k), -0.35],
+            lerp(36, 44, k) + kick,
           );
         }
 
-        // 왕좌 융기 & 빙결 미세 진동
-        const shk = spike(t, 1.0, 0.05, 0.18, 0.05) + spike(t, 1.5, 0.08, 0.28, 0.06);
+        const shk = spike(t, 0.96, 0.04, 0.18, 0.05) + spike(t, 1.48, 0.07, 0.28, 0.065);
         if (shk > 0.002) ctx.shake(shk, t);
 
         // ── 2D 오버레이 애니메이션 ──
@@ -685,7 +774,6 @@ export const winter = {
     rune.rotation.x = -Math.PI / 2;
     rune.position.y = 0.03;
 
-    // 미니 얼음 왕좌 첨탑 5개 (캐릭터 뒤쪽 +z 방향 — 캐릭터 정면은 -z)
     const shardGeo = new THREE.ConeGeometry(0.11, 0.85, 5);
     shardGeo.translate(0, 0.425, 0);
     const miniSpires = [
@@ -717,9 +805,17 @@ export const winter = {
     })));
     snowPts.frustumCulled = false;
 
+    const PLAZA_KEYS = [
+      { t: 0.0,  fwd: 0.0,   side: 0.0,  twist: 0.0,   squash: 1.0,  hy: 0.0 },
+      { t: 0.35, fwd: 0.26,  side: -0.05, twist: 0.08, squash: 0.84, hy: -0.02, how: 'in' },
+      { t: 0.85, fwd: -0.18, side: 0.16, twist: -0.12, squash: 1.06, hy: 0.20,  how: 'back' },
+      { t: 3.35, fwd: -0.16, side: 0.15, twist: -0.10, squash: 1.03, hy: 0.18,  how: 'io' },
+      { t: 4.0,  fwd: 0.0,   side: 0.0,  twist: 0.0,   squash: 1.0,  hy: 0.0,   how: 'io' },
+    ];
+
     return {
       tick(t) {
-        const intro = easeOut(lin(t, 0, 0.6));
+        const intro = easeOut(lin(t, 0, 0.55));
         const outro = 1 - ease(lin(t, ctx.len - 0.55, ctx.len));
         const env = intro * outro;
 
@@ -728,19 +824,27 @@ export const winter = {
         runeMat.opacity = 0.9 * env;
 
         miniSpires.forEach((s, i) => {
-          const sk = easeOutBack(lin(t, 0.12 + i * 0.04, 0.65 + i * 0.04)) * outro;
+          const sk = easeOutBack(lin(t, 0.14 + i * 0.04, 0.68 + i * 0.04)) * outro;
           s.mesh.visible = sk > 0.01;
           s.mesh.scale.set(0.85, Math.max(0.001, sk * s.h), 0.85);
         });
 
-        const hoverY = 0.16 * env + Math.sin(t * 2.8) * 0.03 * env;
-        if (ctx.char?.body) {
-          ctx.char.body.position.y = hoverY;
-          ctx.char.body.rotation.x = -0.05 * env;
-        }
-        if (ctx.char?.arm) {
-          ctx.char.arm.rotation.set(-0.35 * env, 0.12 * env, 0.2 * env);
-        }
+        const pk = evalKeys(PLAZA_KEYS, t);
+        const breath = Math.sin(t * 2.6) * 0.025 * env;
+        const hoverY = pk.hy + breath;
+        ctx.poseChar(ctx.char, {
+          bodyPos: [0, hoverY, 0],
+          hipRoll: -pk.side * 0.55,
+          bend: {
+            fwd: pk.fwd - breath * 0.8,
+            side: pk.side,
+            twist: pk.twist,
+            squash: pk.squash,
+            gaze: 0.85,
+          },
+          headRot: [-0.08 * env, 0.1 * env, -0.08 * env],
+          armRot: [-0.36 * env, 0.14 * env, 0.22 * env],
+        });
 
         crown.visible = env > 0.05;
         crown.position.set(0, 1.44 + hoverY, 0);
@@ -760,13 +864,17 @@ export const winter = {
 
         if (t >= 0.05) {
           ctx.audio.once('pw_open', () => {
-            ctx.audio.noise({ dur: 0.55, gain: 0.09, filterFreq: 1800, filterType: 'bandpass', q: 1.6 });
-            ctx.audio.chord([1046.5, 1318.5, 1568.0, 2093.0], { type: 'sine', dur: 0.65, gain: 0.11, stagger: 0.06 });
+            ctx.audio.burst({ f0: 900, f1: 2600, q: 1.8, type: 'bandpass', dur: 0.65, gain: 0.18, wet: 0.62 });
+            ctx.audio.crackle({ count: 12, span: 0.25, fMin: 3200, fMax: 8500, gain: 0.16, start: 0.15, wet: 0.55 });
+            ctx.audio.melody(
+              [[0.08, 1174.66, 0.6, 0.10], [0.18, 1479.98, 0.65, 0.11], [0.30, 1760.0, 0.85, 0.11]],
+              { voice: 'fm', modRatio: 2.75, modIndex: 1.8, wet: 0.72 },
+            );
           });
         }
-        if (t >= 1.2) {
+        if (t >= 1.3) {
           ctx.audio.once('pw_chime', () => {
-            ctx.audio.chord([1568.0, 2093.0], { type: 'triangle', dur: 0.7, gain: 0.09, stagger: 0.08 });
+            ctx.audio.fm({ carrier: 2093.0, modRatio: 2.75, modIndex: 1.5, dur: 0.9, gain: 0.10, wet: 0.78 });
           });
         }
       },

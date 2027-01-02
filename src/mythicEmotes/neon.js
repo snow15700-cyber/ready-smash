@@ -1,9 +1,10 @@
 // 🌃 신화 감정표현 6: 네온 피날레 (myth_neon)
-// '네온 러시'의 일렉트릭 사이버펑크 승리 에필로그 — 네온 그리드 위를 분홍/시안 잔상을 남기며 드리프트 →
-// t=2.8 비트 드롭 180° 스포트라이트 스핀 & 카메라 지목 포즈 → t=4.0 네온 링 폭발 & 2v2 듀오 백투백 피날레!
+// '네온 러시'의 일렉트릭 사이버펑크 승리 에필로그 — 극적인 S-커브 린인 드리프트 +
+// 132 BPM 스튜디오 신스웨이브 미니 트랙 + t=2.8 비트 드롭 180° 스핀 & 카메라 지목 + t=4.0 네온 피날레!
 import * as THREE from 'three';
 import {
-  clamp, lerp, lin, smoothstep, ease, easeOut, easeIn, easeInOut, easeOutBack, spike,
+  clamp, lerp, lin, smoothstep, easeOut, easeInOut, easeOutBack, spike,
+  spring, bump, evalKeys, fovKick,
 } from './stage.js';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
@@ -22,7 +23,6 @@ function makeNeonGridTex() {
     g.fillStyle = bg;
     g.fillRect(0, 0, w, w);
 
-    // 사이버 격자선
     g.strokeStyle = 'rgba(66,240,255,0.42)';
     g.lineWidth = 2;
     const step = 32;
@@ -31,7 +31,6 @@ function makeNeonGridTex() {
       g.beginPath(); g.moveTo(0, p); g.lineTo(w, p); g.stroke();
     }
 
-    // 동심원 네온 링 (분홍 / 시안 교차)
     for (const [r, col, lw] of [[78, '#ff38b8', 4], [148, '#42f0ff', 4.5], [218, '#ff38b8', 5]]) {
       g.strokeStyle = col;
       g.lineWidth = lw;
@@ -39,7 +38,6 @@ function makeNeonGridTex() {
       g.arc(m, m, r, 0, Math.PI * 2);
       g.stroke();
     }
-    // 십자 레티클 악센트
     g.strokeStyle = 'rgba(255,255,255,0.65)';
     g.lineWidth = 2.5;
     g.beginPath();
@@ -60,21 +58,57 @@ function winnerDriftPos(t) {
   return [0, 0];
 }
 
-// ── 절차적 Web Audio: 신스웨이브 베이스 · 라이저 · EDM 비트 드롭 · 아르페지오 ──
-function playBassHit(audio, freq = 82.41, vol = 0.14) {
-  audio.tone({ freq, freqEnd: freq * 0.96, type: 'sawtooth', start: 0, dur: 0.18, gain: vol, attack: 0.008 });
-  audio.tone({ freq: freq * 0.5, type: 'sine', start: 0, dur: 0.22, gain: vol * 0.9, attack: 0.005 });
+// ── 시네마틱 뮤직비디오 카메라 키프레임 ──
+const NEON_CAM_KEYS = [
+  { t: 0.0, pos: [-2.55, 1.08, 3.5], look: [-0.75, 0.86, 0.1], fov: 56, roll: -0.06 },
+  { t: 1.25, how: 'io', pos: [0.35, 1.18, 3.1], look: [0.45, 0.86, 0.0], fov: 52, roll: 0.06 },
+  { t: 2.55, how: 'io', pos: [1.85, 1.32, 2.45], look: [0.05, 0.9, 0.0], fov: 50, roll: -0.05 },
+  { t: 2.82, how: 'out', pos: [-1.55, 1.26, 2.3], look: [0.0, 0.94, 0.0], fov: 46, roll: 0.08 },
+  { t: 3.18, how: 'back', pos: [0.18, 1.12, 2.52], look: [0.0, 0.95, 0.0], fov: 40, roll: 0 },
+  { t: 3.95, how: 'io', pos: [0.12, 1.14, 2.58], look: [0.0, 0.94, 0.0], fov: 41, roll: 0 },
+  { t: 4.55, how: 'back', pos: [-0.24, 1.3, 3.42], look: [0.08, 0.88, -0.2], fov: 44, roll: 0 },
+  { t: 6.0, how: 'io', pos: [0.28, 1.34, 3.48], look: [0.08, 0.88, -0.2], fov: 43, roll: 0 },
+];
+
+// ── 스튜디오 신스웨이브 오디오 헬퍼 ──
+function playKick(audio, start = 0, vol = 0.32) {
+  audio.mode({ freq: 138, amp: vol, decay: 0.22, glide: 0.42, start, pan: 0, wet: 0.14 });
+  audio.tick({ freq: 1900, q: 1.8, dur: 0.009, gain: 0.16, start, wet: 0.1 });
 }
 
-function playBeatDrop(audio) {
-  // 펀치 킥 + 서브 드롭
-  audio.tone({ freq: 155, freqEnd: 38, type: 'sine', start: 0, dur: 0.34, gain: 0.26, attack: 0.004 });
-  audio.noise({ start: 0, dur: 0.22, gain: 0.14, filterFreq: 2400, filterType: 'bandpass', q: 0.9 });
-  // Em9 신스 코드 + 반짝 아르페지오
-  audio.chord([164.81, 246.94, 329.63, 392.0, 493.88, 587.33], { type: 'sawtooth', start: 0.02, dur: 0.72, stagger: 0.022, gain: 0.15 });
-  const arp = [329.63, 392.0, 493.88, 659.25, 783.99, 987.77, 1318.5];
-  arp.forEach((f, i) => {
-    audio.tone({ freq: f, type: 'triangle', start: 0.08 + i * 0.065, dur: 0.24, gain: 0.1, attack: 0.008 });
+function playSupersawChord(audio, freqs, dur = 0.95, gain = 0.13) {
+  freqs.forEach((f, idx) => {
+    const pan = freqs.length > 1 ? lerp(-0.55, 0.55, idx / (freqs.length - 1)) : 0;
+    audio.synth({
+      freq: f,
+      type: 'sawtooth',
+      detuneCents: 14,
+      filterStart: 3600,
+      filterEnd: 950,
+      q: 1.8,
+      attack: 0.015,
+      dur,
+      gain: gain / Math.sqrt(freqs.length),
+      pan,
+      wet: 0.65,
+    });
+  });
+}
+
+function playCyberArp(audio, start = 0) {
+  const notes = [329.63, 392.0, 493.88, 659.25, 783.99, 987.77, 1318.5, 987.77, 783.99, 659.25];
+  notes.forEach((f, i) => {
+    const pan = (i % 2 === 0 ? -1 : 1) * 0.48;
+    audio.fm({
+      carrier: f,
+      modRatio: 2.0,
+      modIndex: 1.6,
+      dur: 0.18,
+      gain: 0.11,
+      start: start + i * 0.075,
+      pan,
+      wet: 0.55,
+    });
   });
 }
 
@@ -100,7 +134,7 @@ export const neon = {
       sunAt: new THREE.Vector3(0, 0.85, 0),
     });
 
-    // 2) 네온 퍼스펙티브 그리드 바닥 + 외곽 글로우 링
+    // 2) 네온 퍼스펙티브 그리드 바닥
     const gridTex = makeNeonGridTex();
     const floor = ctx.add(new THREE.Mesh(
       new THREE.CircleGeometry(6.4, 48),
@@ -109,7 +143,7 @@ export const neon = {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.004;
 
-    // 3) 홀로그래픽 네온 링 3개 (비트 드롭 & 피날레 폭발)
+    // 3) 홀로그래픽 네온 링 3개 + 폭발 충격파 링
     const holoMatC = new THREE.MeshBasicMaterial({ color: '#42f0ff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     const holoMatM = new THREE.MeshBasicMaterial({ color: '#ff38b8', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     const floorRing = ctx.add(new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.04, 10, 48), holoMatC));
@@ -122,7 +156,6 @@ export const neon = {
     const tiltRing2 = ctx.add(new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.025, 10, 48), holoMatC.clone()));
     tiltRing2.position.y = 0.95;
 
-    // 충격파 확장 링 (t=2.8, t=4.0 폭발용)
     const burstRing = ctx.add(new THREE.Mesh(
       new THREE.TorusGeometry(1.0, 0.055, 8, 44),
       new THREE.MeshBasicMaterial({ color: '#ff66d8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -130,7 +163,7 @@ export const neon = {
     burstRing.rotation.x = Math.PI / 2;
     burstRing.position.y = 0.08;
 
-    // 4) 반원형 3D 이퀄라이저 바 16개 (재사용 지오메트리)
+    // 4) 반원형 3D 이퀄라이저 바 16개
     const eqGeo = new THREE.BoxGeometry(0.18, 1.0, 0.18);
     eqGeo.translate(0, 0.5, 0);
     const eqMatM = new THREE.MeshBasicMaterial({ color: '#ff38b8', transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -167,23 +200,20 @@ export const neon = {
       return m;
     });
 
-    // 6) 승자 드리프트 잔상 빛기둥/리본 6개 (마젠타/시안 교차)
+    // 6) 승자 드리프트 잔상 빛기둥 6개
     const ghostGeo = new THREE.CylinderGeometry(0.22, 0.32, 1.25, 10, 1, true);
     ghostGeo.translate(0, 0.625, 0);
-    const ghosts = Array.from({ length: 6 }, (_, i) => {
-      const m = ctx.add(new THREE.Mesh(
-        ghostGeo,
-        new THREE.MeshBasicMaterial({
-          color: i % 2 === 0 ? '#ff38b8' : '#42f0ff',
-          transparent: true,
-          opacity: 0,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      ));
-      return m;
-    });
+    const ghosts = Array.from({ length: 6 }, (_, i) => ctx.add(new THREE.Mesh(
+      ghostGeo,
+      new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? '#ff38b8' : '#42f0ff',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )));
 
     // 7) 2v2 팀원 슬라이드용 시안 네온 레일
     const rail = ctx.add(new THREE.Mesh(
@@ -193,7 +223,7 @@ export const neon = {
     rail.position.set(-2.1, 0.18, -0.2);
     rail.rotation.z = -0.14;
 
-    // 8) 패자용 네온 소용돌이(슬립스트림 볼텍스) + 머리 위 어지럼 네온 별
+    // 8) 패자용 네온 소용돌이 + 머리 위 어지럼 네온 별
     const vortexGroup = ctx.add(new THREE.Group());
     const vortexRings = [0, 1, 2].map((i) => {
       const r = new THREE.Mesh(
@@ -226,7 +256,7 @@ export const neon = {
       return { g, stars };
     });
 
-    // 9) 사이버 디지털 스파크 파티클 (60개, t 기반 결정적)
+    // 9) 사이버 디지털 스파크 파티클 (60개)
     const SPARK_N = 60;
     const sparkSeeds = Array.from({ length: SPARK_N }, (_, i) => ({
       a: (i / SPARK_N) * Math.PI * 2,
@@ -262,18 +292,13 @@ export const neon = {
 
     ctx.overlayEl.innerHTML = `
       <div class="mn-root" style="position:absolute;inset:0;font-family:'Black Han Sans','Pretendard',monospace,sans-serif;pointer-events:none;color:#ffffff;">
-        <!-- 은은한 네온 스캔라인 -->
         <div style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0px,rgba(255,255,255,.03) 1px,transparent 1px,transparent 4px);opacity:.65;"></div>
-        <!-- 상하 네온 HUD 프레임 라인 -->
         <div class="mn-hud" style="position:absolute;inset:0;opacity:0;">
           <div style="position:absolute;left:2.8vw;right:2.8vw;top:2.4vh;height:2px;background:linear-gradient(90deg,#42f0ff,transparent 35%,transparent 65%,#ff38b8);box-shadow:0 0 12px #42f0ff;"></div>
           <div style="position:absolute;left:2.8vw;right:2.8vw;bottom:2.4vh;height:2px;background:linear-gradient(90deg,#ff38b8,transparent 35%,transparent 65%,#42f0ff);box-shadow:0 0 12px #ff38b8;"></div>
-          <!-- 좌상단 코너 이퀄라이저 -->
           <div class="mn-eq-l" style="position:absolute;left:3.4vw;top:4.2vh;height:6.5vh;display:flex;align-items:flex-end;gap:.5vh;">${eqBarsHtml}</div>
-          <!-- 우상단 코너 이퀄라이저 -->
           <div class="mn-eq-r" style="position:absolute;right:3.4vw;top:4.2vh;height:6.5vh;display:flex;align-items:flex-end;gap:.5vh;">${eqBarsHtml}</div>
         </div>
-        <!-- 상단 크로매틱 글로우 타이틀 -->
         <div class="mn-title" style="position:absolute;left:50%;top:4.2vh;transform:translateX(-50%) scale(0.9);opacity:0;text-align:center;">
           <div style="font-size:min(4.6vh,6.6vw);font-weight:900;letter-spacing:.12em;line-height:1;color:#ffffff;text-shadow:-3px 0 0 #ff38b8,3px 0 0 #42f0ff,0 0 22px rgba(255,56,184,.85);white-space:nowrap;">
             🌃 NEON FINALE
@@ -282,7 +307,6 @@ export const neon = {
             네온 피날레 // SYNC 132 BPM
           </div>
         </div>
-        <!-- 좌하단 WINNER // SCORE 아케이드 배지 -->
         <div class="mn-card" style="position:absolute;left:3.6vw;bottom:4.8vh;padding:1vh 2.2vh;background:linear-gradient(135deg,rgba(22,7,48,.86),rgba(58,14,96,.76));border-left:.5vh solid #42f0ff;border-right:.3vh solid #ff38b8;box-shadow:0 0 24px rgba(66,240,255,.32);transform:translateX(-24px);opacity:0;">
           <div style="font-size:min(2.5vh,3.8vw);font-weight:900;letter-spacing:.08em;color:#ffffff;text-shadow:0 0 10px #ff38b8;white-space:nowrap;">
             WINNER // ${safeWinner}
@@ -291,7 +315,6 @@ export const neon = {
             SCORE ${sc}${safeTeam ? ` &nbsp;|&nbsp; DUO // ${safeTeam}` : ''}
           </div>
         </div>
-        <!-- 비트 드롭 크로매틱 플래시 -->
         <div class="mn-flash" style="position:absolute;inset:0;background:radial-gradient(circle,rgba(66,240,255,.85),rgba(255,56,184,.72));opacity:0;"></div>
       </div>
     `;
@@ -311,33 +334,56 @@ export const neon = {
         const dropSpike = spike(t, 2.8, 0.03, 0.35, 1);
         const finSpike = spike(t, 4.0, 0.03, 0.38, 1);
 
-        // ── 1. 승자 연출: 0~2.7 네온 그리드 고속 드리프트 → 2.8 스핀 스톱 & 카메라 지목 포즈 → 4.0 리듬 바운스 ──
+        // ── 1. 승자 유연 바디 모션: 극적인 S-커브 드리프트 린 → 2.8초 탄성 180° 스핀 & 쿨 백아치 지목 + 132BPM 바운스! ──
         if (t < 2.7) {
           const [wx, wz] = winnerDriftPos(t);
           const [nx, nz] = winnerDriftPos(Math.min(2.65, t + 0.05));
           const dx = nx - wx;
           const dz = nz - wz;
           const heading = Math.atan2(-dx, -dz);
-          const bank = clamp(-dx * 4.2, -0.32, 0.32);
+          const lean = clamp(dx * 5.8, -0.55, 0.55);
           ctx.poseChar(ctx.winner, {
             pos: [wx, 0.06 + Math.abs(Math.sin(t * 14)) * 0.04, wz],
             rotY: heading,
-            bodyRot: [0.22, 0, bank],
-            armRot: [-0.85, 0, -0.4],
+            hipRoll: -lean * 0.42,
+            bend: {
+              fwd: 0.36,
+              side: lean,
+              twist: -lean * 0.55,
+              squash: 0.91 - beatKick * 0.04,
+              gaze: 0.75,
+            },
+            headRot: [-0.12, lean * 0.4, -lean * 0.25],
+            leftHand: [-0.34, 0.25, 0.24],
             hidePaddle: true,
           });
         } else {
-          // 2.7~3.1 180° 스핀 스톱 → 카메라 정면 지목 포즈!
           const spinK = easeOut(lin(t, 2.7, 3.08));
+          const dropSpring = spring(t, 2.82, 22, 6.2);
+          const finSpring = spring(t, 4.0, 18, 6.0);
           const duoShift = ctx.teammate ? 0.42 * easeOut(lin(t, 3.95, 4.45)) : 0;
-          const duoAngle = ctx.teammate ? -0.32 * easeOut(lin(t, 3.95, 4.45)) : 0;
+          const duoAngle = ctx.teammate ? -0.34 * easeOut(lin(t, 3.95, 4.45)) : 0;
           const groove = beatKick * 0.065;
+          const sideSway = 0.16 + Math.sin(t * 4.4) * 0.06;
+
           ctx.poseChar(ctx.winner, {
             pos: [duoShift, groove, 0],
             rotY: Math.PI + (1 - spinK) * Math.PI * 2 + duoAngle,
-            bodyRot: [-0.05 + groove * 0.6, 0.16, -0.06],
-            // 카메라를 향해 멋지게 지목!
-            armRot: [-1.42 - groove * 1.1, 0.12, -0.18],
+            hipRoll: -sideSway * 0.4,
+            bend: {
+              fwd: -0.22 - dropSpring * 0.18 - finSpring * 0.1,
+              side: sideSway,
+              twist: -0.35 + dropSpring * 0.25,
+              squash: clamp(1.02 - beatKick * 0.09 + dropSpring * 0.14, 0.84, 1.18),
+              gaze: 0.95,
+            },
+            headRot: [
+              -0.08 + beatKick * 0.14,
+              0.24 - duoAngle * 0.5,
+              -0.14 + Math.sin(t * 4.4) * 0.05,
+            ],
+            // 쿨하게 카메라를 지목하는 왼손 포즈
+            leftHand: [-0.18, 0.44 + groove * 0.8, 0.48],
             hidePaddle: true,
           });
         }
@@ -358,25 +404,34 @@ export const neon = {
           gm.material.opacity = (0.42 - i * 0.055) * trailFade;
         });
 
-        // ── 3. 2v2 팀원 시안 네온 레일 슬라이드 합류 (t >= 4.0) ──
+        // ── 3. 2v2 팀원 시안 네온 레일 슬라이드 합류 → 백투백 듀오 스탠스 (t >= 4.0) ──
         if (ctx.teammate) {
           const jk = easeOut(lin(t, 4.0, 4.55));
+          const lockSpring = spring(t, 4.52, 20, 6.2);
           const railVis = smoothstep(lin(t, 3.85, 4.05)) * (1 - smoothstep(lin(t, 4.65, 5.15)));
           rail.material.opacity = 0.85 * railVis;
+          const slideLean = lerp(-0.46, -0.16, jk);
           ctx.poseChar(ctx.teammate, {
             visible: t >= 3.98,
             pos: [lerp(-3.3, -0.52, jk), lerp(0.45, 0, jk) + beatKick * 0.05, lerp(-0.35, -0.12, jk)],
-            // 승자와 백투백 듀오 포즈!
             rotY: Math.PI + 0.48,
-            bodyRot: [-0.04, -0.18, 0.08 * (1 - jk) + 0.05],
-            armRot: [-1.25 - beatKick * 0.08, -0.15, 0.35],
+            hipRoll: -slideLean * 0.38,
+            bend: {
+              fwd: lerp(0.32, -0.18, jk) - lockSpring * 0.14,
+              side: slideLean,
+              twist: lerp(-0.3, 0.32, jk) + lockSpring * 0.18,
+              squash: clamp(lerp(0.86, 1.0, jk) - beatKick * 0.08 + lockSpring * 0.1, 0.8, 1.15),
+              gaze: 0.95,
+            },
+            headRot: [-0.06 + beatKick * 0.12, -0.26, 0.14],
+            leftHand: [-0.28, 0.42 + beatKick * 0.08, 0.42],
             hidePaddle: true,
           });
         } else {
           rail.material.opacity = 0;
         }
 
-        // ── 4. 패자 반응 (ALL ctx.losers): 네온 슬립스트림 볼텍스에 휘말려 빙글빙글 → 어지럼 별 동동! ──
+        // ── 4. 패자 반응 (ALL ctx.losers): 네온 볼텍스 허리 꺾임 회전 → 튕겨나와 비틀비틀 어지럼 스웨이! ──
         const vortexOn = smoothstep(lin(t, 0.35, 0.7)) * (1 - smoothstep(lin(t, 2.75, 3.1)));
         vortexGroup.position.set(0, 0, -1.35);
         vortexGroup.rotation.y = t * 5.8;
@@ -391,7 +446,6 @@ export const neon = {
           const endZ = -1.48;
 
           if (t < 2.8) {
-            // 소용돌이 속 빙글빙글 회전!
             const pull = easeInOut(lin(t, 0.25, 0.9));
             const orbAng = t * 5.6 + i * Math.PI;
             const orbR = lerp(0.85, 0.48, pull);
@@ -401,28 +455,47 @@ export const neon = {
             ctx.poseChar(loser, {
               pos: [lx, ly, lz],
               rotY: t * 14.5 + i * 2.1,
-              bodyRot: [0.24 * Math.sin(t * 11), 0, 0.28 * Math.cos(t * 11)],
-              armRot: [-1.8 + Math.sin(t * 16 + i) * 0.5, 0, 0.9],
+              bend: {
+                fwd: Math.sin(t * 12 + i) * 0.35 * pull,
+                side: Math.cos(t * 11 + i) * 0.52 * pull,
+                twist: Math.sin(t * 14 + i) * 0.4 * pull,
+                squash: 1 + 0.18 * pull,
+                gaze: 0.1,
+              },
+              headRot: [Math.sin(t * 15) * 0.3, 0, Math.cos(t * 13) * 0.35],
+              leftHand: [-0.42, 0.55 + Math.sin(t * 16 + i) * 0.18, 0.2],
               hidePaddle: true,
             });
             dizzyRings[i].g.visible = false;
           } else {
-            // 비트 드롭에 튕겨 나와 비틀비틀 어지럼 + 머리 위 네온 별!
             const eject = easeOut(lin(t, 2.8, 3.25));
+            const thudSpring = spring(t, 3.25, 16, 5.5);
             const hop = Math.sin(eject * Math.PI) * 0.55;
-            const wobX = Math.sin(t * 3.8 + i * 1.7) * 0.18;
-            const wobZ = Math.cos(t * 3.8 + i * 1.7) * 0.16;
+            const wobSide = Math.sin(t * 3.8 + i * 1.7) * 0.38;
+            const wobFwd = 0.18 + Math.cos(t * 3.2 + i * 1.7) * 0.22;
             const lx = lerp(sideSign * 0.35, endX, eject);
             ctx.poseChar(loser, {
               pos: [lx, hop, endZ],
-              rotY: Math.PI - sideSign * 0.25 + Math.sin(t * 2.9 + i) * 0.35,
-              bodyRot: [wobZ, 0, wobX],
-              armRot: [-0.35 + Math.sin(t * 5.2 + i) * 0.25, 0, 0.35],
+              rotY: Math.PI - sideSign * 0.25 + Math.sin(t * 2.6 + i) * 0.32,
+              hipRoll: -wobSide * 0.35,
+              bend: {
+                fwd: wobFwd + thudSpring * 0.16,
+                side: wobSide,
+                twist: Math.sin(t * 2.9 + i) * 0.25,
+                squash: clamp(0.92 - thudSpring * 0.16 + Math.sin(t * 3.8) * 0.05, 0.75, 1.1),
+                gaze: 0.2,
+              },
+              headRot: [
+                0.15 + Math.sin(t * 4.2 + i) * 0.22,
+                Math.sin(t * 3.4 + i) * 0.35,
+                Math.cos(t * 3.8 + i) * 0.28,
+              ],
+              leftHand: [-0.3, 0.22 + Math.sin(t * 5.2 + i) * 0.15, 0.25],
               hidePaddle: true,
             });
             const dz = dizzyRings[i];
             dz.g.visible = t >= 3.05;
-            dz.g.position.set(lx, 1.48 + hop * 0.5 + Math.sin(t * 4.5) * 0.04, endZ);
+            dz.g.position.set(lx, 1.46 + hop * 0.5 + Math.sin(t * 4.5) * 0.04, endZ);
             dz.stars.forEach((st, k) => {
               const sa = t * 4.8 + (k / 3) * Math.PI * 2 + i;
               st.position.set(Math.cos(sa) * 0.34, Math.sin(sa * 2) * 0.05, Math.sin(sa) * 0.34);
@@ -440,7 +513,6 @@ export const neon = {
         tiltRing2.rotation.set(-0.55 - t * 0.7, -t * 1.2, -0.4);
         tiltRing2.scale.setScalar(0.75 + 0.45 * easeOut(lin(t, 3.8, 4.4)) + beatKick * 0.1);
 
-        // 폭발 충격파 링 (2.8초 / 4.0초)
         const b1 = lin(t, 2.8, 3.45);
         const b2 = lin(t, 4.0, 4.75);
         const bActive = b2 > 0 && b2 < 1 ? b2 : (b1 > 0 && b1 < 1 ? b1 : 0);
@@ -450,15 +522,12 @@ export const neon = {
           burstRing.material.opacity = (1 - bActive) * 0.9;
         }
 
-        // 3D 이퀄라이저 바 16개 박동
         const eqEnergy = t >= 2.8 ? 1.35 : 0.75;
         eqBars.forEach((bar, i) => {
           const wave = 0.5 + 0.5 * Math.sin(t * 7.5 + i * 0.65);
-          const h = (0.35 + (wave * 1.35 + beatKick * 0.95) * eqEnergy);
-          bar.scale.y = h;
+          bar.scale.y = 0.35 + (wave * 1.35 + beatKick * 0.95) * eqEnergy;
         });
 
-        // 스포트라이트 빔: 드롭 전에는 좌우 스윕, 2.8초에 승자에게 락온!
         beams.forEach((bm, i) => {
           const s = i % 2 === 0 ? 1 : -1;
           const sweep = (1 - dropK) * Math.sin(t * 2.8 + i * 1.4) * 0.45;
@@ -466,7 +535,6 @@ export const neon = {
           bm.material.opacity = 0.13 + beatKick * 0.08 + dropSpike * 0.18;
         });
 
-        // 사이버 스파크 파티클 (60개)
         const speedMul = t >= 2.8 ? 1.65 : 1.0;
         for (let i = 0; i < SPARK_N; i++) {
           const s = sparkSeeds[i];
@@ -478,43 +546,14 @@ export const neon = {
         }
         sparkGeo.attributes.position.needsUpdate = true;
 
-        // ── 6. 뮤직비디오 카메라 연출 ──
-        if (t < 2.6) {
-          // 고속 트래킹 샷: 승자 드리프트를 따라 로우앵글로 역동적으로 추적!
-          const [wx, wz] = winnerDriftPos(t);
-          const k = easeInOut(lin(t, 0, 2.6));
-          const roll = ctx.reducedMotion ? 0 : Math.sin(t * 2.8) * 0.065;
-          ctx.setCam(
-            [lerp(-2.5, 1.35, k) + wx * 0.4, lerp(1.12, 1.28, k), lerp(3.45, 2.75, k)],
-            [wx * 0.75, 0.85, wz * 0.5],
-            lerp(56, 48, k),
-            roll,
-          );
-        } else if (t < 3.95) {
-          // 2.6~3.15 샤프 180° 비트 드롭 스핀 → 히어로 프론트 지목 클로즈업!
-          const sp = easeOut(lin(t, 2.6, 3.15));
-          const ang = lerp(Math.PI * 0.82, 0.06, sp);
-          const r = lerp(2.85, 2.55, sp);
-          const fovBounce = ctx.reducedMotion ? 0 : -beatKick * 2.2;
-          ctx.setCam(
-            [Math.sin(ang) * r, lerp(1.38, 1.12, sp), Math.cos(ang) * r],
-            [0, 0.94, 0],
-            lerp(50, 40, sp) + fovBounce,
-            ctx.reducedMotion ? 0 : (1 - sp) * 0.1,
-          );
-          if (dropSpike > 0.02) ctx.shake(dropSpike * 0.14, t);
-        } else {
-          // 4.0~6.0 리듬 줌 바운스 + 네온 피날레 와이드 샷 (듀오 & 어지러운 패자까지!)
-          const k = easeOut(lin(t, 3.95, 4.55));
-          const drift = Math.sin((t - 4.55) * 1.1) * 0.35 * smoothstep(lin(t, 4.55, 5.2));
-          const fovBounce = ctx.reducedMotion ? 0 : -beatKick * 2.6;
-          ctx.lerpCam(
-            [0.15, 1.12, 2.55], [0, 0.94, 0],
-            [-0.2 + drift, 1.32, 3.45], [0.1, 0.88, -0.2],
-            k, 40, 44 + fovBounce,
-          );
-          if (finSpike > 0.02) ctx.shake(finSpike * 0.1, t);
-        }
+        // ── 6. 뮤직비디오 카메라 (ctx.camKeys + 강렬한 fovKick + 리듬 바운스) ──
+        const beatFov = (!ctx.reducedMotion && t >= 2.8) ? -beatKick * 2.1 : 0;
+        const kFov = fovKick(t, 2.8, -9.5, 0.36, ctx.reducedMotion)
+          + fovKick(t, 4.0, -7.5, 0.34, ctx.reducedMotion)
+          + beatFov;
+        ctx.camKeys(NEON_CAM_KEYS, t, { drift: 0.05, fovOffset: kFov });
+        if (dropSpike > 0.02) ctx.shake(dropSpike * 0.15, t);
+        if (finSpike > 0.02) ctx.shake(finSpike * 0.1, t);
 
         // ── 7. 2D 신스웨이브 HUD 애니메이션 ──
         elHud.style.opacity = easeOut(lin(t, 0.1, 0.45)).toFixed(3);
@@ -526,7 +565,6 @@ export const neon = {
         elCard.style.opacity = cardIn.toFixed(3);
         elCard.style.transform = `translateX(${((1 - cardIn) * -24).toFixed(1)}px)`;
 
-        // 코너 이퀄라이저 바 (결정적)
         for (let i = 0; i < 8; i++) {
           const hL = Math.round(clamp(18 + 62 * (0.5 + 0.5 * Math.sin(t * 9.2 + i * 0.8)) + beatKick * 22, 14, 100));
           const hR = Math.round(clamp(18 + 62 * (0.5 + 0.5 * Math.cos(t * 8.8 + i * 0.75)) + beatKick * 22, 14, 100));
@@ -540,31 +578,52 @@ export const neon = {
           spike(t, 4.0, 0.02, 0.2, flAmp * 0.8),
         ).toFixed(3);
 
-        // ── 8. Web Audio: 신스웨이브 베이스 펄스 + 라이저 + 2.8초 EDM 비트 드롭 + 4.0초 피날레 아르페지오 ──
-        ctx.audio.once('neon_b0', () => {
-          playBassHit(ctx.audio, 82.41, 0.14);
-          ctx.audio.noise({ dur: 0.22, gain: 0.09, filterFreq: 1800, filterType: 'bandpass', q: 1.5 });
+        // ── 8. 스튜디오 신스웨이브 미니 트랙 (132 BPM 베이스 + 킥 + 라이저 + 2.8초 MASSIVE 비트 드롭 + 아르페지오!) ──
+        ctx.audio.once('neon_intro', () => {
+          // 132 BPM 드라이빙 8비트 신스 베이스라인 (0~1.8초)
+          ctx.audio.melody(
+            [
+              [0.0, 82.41, 0.19], [0.227, 82.41, 0.19], [0.454, 82.41, 0.19], [0.681, 98.0, 0.19],
+              [0.909, 98.0, 0.19], [1.136, 110.0, 0.19], [1.363, 110.0, 0.19], [1.59, 123.47, 0.19],
+            ],
+            { voice: 'synth', type: 'sawtooth', detuneCents: 10, filterStart: 1500, filterEnd: 360, gain: 0.14, wet: 0.35 },
+          );
+          playKick(ctx.audio, 0.0, 0.28);
+          playKick(ctx.audio, 0.454, 0.28);
+          playKick(ctx.audio, 0.909, 0.28);
+          playKick(ctx.audio, 1.363, 0.3);
+          ctx.audio.burst({ f0: 500, f1: 2800, q: 1.4, type: 'bandpass', dur: 0.32, gain: 0.2, pan: -0.35, wet: 0.45 });
         });
-        if (t >= 0.45) ctx.audio.once('neon_b1', () => playBassHit(ctx.audio, 82.41, 0.13));
-        if (t >= 0.91) ctx.audio.once('neon_b2', () => playBassHit(ctx.audio, 98.0, 0.13));
-        if (t >= 1.36) ctx.audio.once('neon_b3', () => playBassHit(ctx.audio, 110.0, 0.14));
         if (t >= 1.65) {
           ctx.audio.once('neon_riser', () => {
-            ctx.audio.tone({ freq: 220, freqEnd: 1180, type: 'sawtooth', start: 0, dur: 1.1, gain: 0.09, attack: 0.08 });
-            ctx.audio.noise({ start: 0.2, dur: 0.9, gain: 0.1, filterFreq: 2800, filterType: 'bandpass', q: 2.2 });
+            // 스네어 롤 + 필터 라이저 스윕 → 2.8초 드롭 빌드업!
+            ctx.audio.synth({
+              freq: 164.81, freqEnd: 987.77, type: 'sawtooth', detuneCents: 14,
+              filterStart: 600, filterEnd: 4600, q: 2.4, dur: 1.12, gain: 0.12, attack: 0.08, wet: 0.6,
+            });
+            ctx.audio.burst({ f0: 360, f1: 5800, q: 2.0, type: 'bandpass', dur: 1.08, gain: 0.26, start: 0.04, wet: 0.5 });
+            for (let i = 0; i < 6; i++) {
+              ctx.audio.tick({ freq: 2400 + i * 320, q: 2.6, dur: 0.014, gain: 0.24, start: 0.2 + i * 0.14, pan: (i % 2 ? 0.3 : -0.3) });
+            }
           });
         }
-        if (t >= 2.8) ctx.audio.once('neon_drop', () => playBeatDrop(ctx.audio));
-        if (t >= 3.45) ctx.audio.once('neon_b4', () => playBassHit(ctx.audio, 65.41, 0.15));
+        if (t >= 2.8) {
+          ctx.audio.once('neon_drop', () => {
+            // MASSIVE EDM 비트 드롭!
+            ctx.audio.impact({ subFreq: 46, punch: 0.85, crackleCount: 14, filterFreq: 2600, wet: 0.52 });
+            playSupersawChord(ctx.audio, [164.81, 246.94, 329.63, 392.0, 493.88], 1.15, 0.18);
+            playCyberArp(ctx.audio, 0.06);
+            playKick(ctx.audio, 0.454, 0.32);
+            playKick(ctx.audio, 0.909, 0.32);
+          });
+        }
         if (t >= 4.0) {
           ctx.audio.once('neon_finale', () => {
-            ctx.audio.tone({ freq: 145, freqEnd: 40, type: 'sine', start: 0, dur: 0.3, gain: 0.22, attack: 0.004 });
-            ctx.audio.chord([329.63, 493.88, 659.25, 783.99, 987.77], { type: 'triangle', start: 0.02, dur: 1.05, stagger: 0.035, gain: 0.16 });
-          });
-        }
-        if (t >= 4.9) {
-          ctx.audio.once('neon_outro', () => {
-            ctx.audio.tone({ freq: 987.77, freqEnd: 1318.5, type: 'sine', start: 0, dur: 0.45, gain: 0.09, attack: 0.02 });
+            ctx.audio.impact({ subFreq: 52, punch: 0.72, crackleCount: 10, filterFreq: 2400, wet: 0.55 });
+            playSupersawChord(ctx.audio, [130.81, 196.0, 246.94, 329.63, 493.88], 1.55, 0.19);
+            playCyberArp(ctx.audio, 0.08);
+            playKick(ctx.audio, 0.454, 0.3);
+            playKick(ctx.audio, 0.909, 0.3);
           });
         }
       },
@@ -573,7 +632,7 @@ export const neon = {
   },
 
   playPlaza(ctx) {
-    // 광장 제자리 연출: 발밑 네온 그리드 링 + 솟아오르는 이퀄라이저 바 12개 + 시안/마젠타 스핀 트레일
+    // 광장 제자리 연출: 발밑 네온 그리드 + 이퀄라이저 바 12개 + 132BPM 유연 바운스 & 스튜디오 신스 드롭
     const gridTex = makeNeonGridTex();
     const pad = ctx.add(new THREE.Mesh(
       new THREE.CircleGeometry(1.18, 36),
@@ -627,20 +686,37 @@ export const neon = {
           b.scale.set(1, Math.max(0.01, (w + beat * 0.55) * env), 1);
         });
 
-        // 제자리 신스 리듬 바운스 & 지목 포즈 (group.position / rotY 건드리지 않음)
+        // 제자리 132BPM 유연 신스 바운스 & 쿨 지목 포즈 (group.position / rotY 건드리지 않음)
+        const side = Math.sin(t * 4.4) * 0.22 * env;
         ctx.poseChar(ctx.char, {
-          bodyPos: [0, beat * 0.075 * env, 0],
-          bodyRot: [-0.05 * env, 0.12 * Math.sin(t * 4.4) * env, 0],
-          armRot: [-1.35 * env - beat * 0.15 * env, 0, -0.2 * env],
+          bodyPos: [0, beat * 0.07 * env, 0],
+          hipRoll: -side * 0.4,
+          bend: {
+            fwd: -0.16 * env,
+            side,
+            twist: -0.24 * env + Math.sin(t * 4.4) * 0.12 * env,
+            squash: 1 - beat * 0.1 * env,
+            gaze: 0.95,
+          },
+          headRot: [(-0.06 + beat * 0.15) * env, 0.16 * env, -side * 0.45],
+          leftHand: [-0.2, 0.42 * env + beat * 0.08 * env, 0.44 * env],
           hidePaddle: true,
         });
 
         ctx.audio.once('plaza_neon_open', () => {
-          playBassHit(ctx.audio, 82.41, 0.14);
-          ctx.audio.chord([329.63, 493.88, 659.25, 783.99], { type: 'triangle', start: 0.08, dur: 0.65, stagger: 0.04, gain: 0.14 });
+          playKick(ctx.audio, 0, 0.26);
+          ctx.audio.melody(
+            [[0, 82.41, 0.2], [0.227, 82.41, 0.2], [0.454, 98.0, 0.2], [0.681, 110.0, 0.2]],
+            { voice: 'synth', type: 'sawtooth', detuneCents: 10, filterStart: 1400, filterEnd: 400, gain: 0.12, wet: 0.35 },
+          );
+          ctx.audio.burst({ f0: 500, f1: 3600, q: 1.8, type: 'bandpass', dur: 0.55, gain: 0.18, start: 0.75, wet: 0.45 });
         });
         if (t >= 1.35) {
-          ctx.audio.once('plaza_neon_drop', () => playBeatDrop(ctx.audio));
+          ctx.audio.once('plaza_neon_drop', () => {
+            ctx.audio.impact({ subFreq: 48, punch: 0.68, crackleCount: 10, filterFreq: 2400, wet: 0.5 });
+            playSupersawChord(ctx.audio, [164.81, 246.94, 329.63, 493.88], 1.1, 0.16);
+            playCyberArp(ctx.audio, 0.05);
+          });
         }
       },
       clear() {},

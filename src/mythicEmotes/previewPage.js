@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { initAudio } from '../audio.js';
 import { makeCharacter } from '../scene.js';
 import { makeFace } from '../faces.js';
+import { dressMatchChar } from '../motion/bend.js';
 import { MYTHIC_EMOTE_LIST, playMythicPlaza, playMythicVictory } from './index.js';
 
 const stageWrap = document.getElementById('stage-wrap');
@@ -70,6 +71,7 @@ loser2Char.setFace(makeFace('teary'));
 loser2Char.setHold(true);
 
 for (const c of [winnerChar, mateChar, loser1Char, loser2Char]) {
+  dressMatchChar(c);
   scene.add(c.group);
 }
 
