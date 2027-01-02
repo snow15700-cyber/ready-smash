@@ -20,6 +20,7 @@
 | 🏓 충전 서브(꾹 눌러 높이 띄우기·줌 연출) | `docs/dev/serve.md` |
 | 🍞 김제빵을 이겨라(수업 4 + 10단계 챌린지, 9·10단계는 비밀) | `docs/dev/kimch.md` · 🌑 9·10단계 새 차림(시안 `/kimch-mock.html`)·그림 프롬프트 `kimch-dark.md` |
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
+| 🏓 탁구 단독 공개(09시보다 먼저)·휴대폰 조작 고치기 | `docs/dev/pingpong-solo.md` · 숏폼·강좌 영상 `shorts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 📮 건의·버그 제보(게임 메뉴 창·관리자 탭) | `docs/dev/feedback.md` |
@@ -95,7 +96,7 @@
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). 사용자는 **자기 PC로 받아서**(GitHub Desktop → `게임 켜기.bat`, `docs/dev/local.md`) 테스트.
 - **`main`에는 사용자가 그 대화에서 직접 요청할 때만 Claude가 올린다**(12/23 사용자 확정). 요청이 없으면 `test`까지만. 문서에 적힌 'main에 올림(사용자 요청)'은 지난 기록일 뿐 허락이 아님.
 - 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
-- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`의 웹 링크 올리기는 꺼 둠**(1/2 사용자, 한도 절약 — 사용자가 '다시 켜라' 하기 전엔 켜지 않기. 켜기 = `vercel.json`의 `test: true`, 링크 `https://ready-smash-git-test-jh-e376.vercel.app`). `main`은 그대로 올라감.
+- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`의 웹 링크 올리기는 잠시 켜 둠**(1/2 사용자, 휴대폰 탁구 테스트용 — 평소엔 한도 절약으로 끔. 끄기 = `vercel.json`의 `test: false`, 링크 `https://ready-smash-git-test-jh-e376.vercel.app`). `main`은 그대로 올라감.
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령

@@ -22,7 +22,7 @@ create table if not exists public.pingpong_items (
   id      text primary key,
   pool    text not null check (pool in ('char', 'arena')),
   cat     text not null,
-  grade   text not null check (grade in ('common', 'rare', 'legend')),
+  grade   text not null check (grade in ('common', 'rare', 'legend', 'myth')),
   on_sale boolean not null default true
 );
 create table if not exists public.pingpong_inventory (
@@ -44,7 +44,16 @@ insert into public.pingpong_items(id, pool, cat, grade) values
   ('paddle_black',  'char', 'paddle', 'common'),
   ('paddle_pink',   'char', 'paddle', 'common'),
   ('paddle_gold',   'char', 'paddle', 'rare'),
-  ('paddle_neon',   'char', 'paddle', 'rare')
+  ('paddle_neon',   'char', 'paddle', 'rare'),
+  -- 🔴 신화 감정표현 8종 (공식 신화 스매시 8종의 승리 에필로그 컷신, 모든 뽑기 통 2% / 보유 시 0.5%, 10,000코인 / 1,000조각)
+  ('emote_myth_winter',   'char', 'emote', 'myth'),
+  ('emote_myth_samurai',  'char', 'emote', 'myth'),
+  ('emote_myth_western',  'char', 'emote', 'myth'),
+  ('emote_myth_bakery',   'char', 'emote', 'myth'),
+  ('emote_myth_fishing',  'char', 'emote', 'myth'),
+  ('emote_myth_neon',     'char', 'emote', 'myth'),
+  ('emote_myth_meteor',   'char', 'emote', 'myth'),
+  ('emote_myth_triangle', 'char', 'emote', 'myth')
 on conflict (id) do update set pool = excluded.pool, cat = excluded.cat, grade = excluded.grade;
 
 -- 화면에 보내는 내 정보 (04의 항목 + 조각·장착)
