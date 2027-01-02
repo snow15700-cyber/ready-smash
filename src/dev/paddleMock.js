@@ -77,7 +77,7 @@ const VIEW = {
     const k = S.k;
     if (!S.hit && now >= S.ex.t) {
       S.hit = true; const p = S.ex.pos;
-      if (k === 'smash') { S.t0 = S.ex.t + 0.75; const g = planSmash(p, s, 0, 7, 0.31); S.out = simulate(p, g.v, S.t0, 'hit', { side: s, grade: 'perfect', smash: true, g: g.g }); startHit(c, { t: S.ex.t, t0: S.t0, p, v: g.v, smash: true, hs: S.ex.t }); S.from = p; }
+      if (k === 'smash') { S.t0 = S.ex.t + 0.75; const g = planSmash(p, s, 0, 7, 0.31); S.out = simulate(p, g.v, S.t0, 'hit', { side: s, grade: 'perfect', smash: true, g: g.g }); startHit(c, { t: S.ex.t, t0: S.t0, p, v: g.v, smash: true, hs: S.ex.t }); S.from = p; if (c.sound === 'gauntlet' && freeze0 == null) A.playGloveLaser(S.t0 - now, p); }
       else if (k === 'serve') { S.t0 = S.ex.t + 0.05; const v = planShot(p, s, 'good', 0, 5, false, 1); S.out = simulate(p, v, S.t0, 'hit', { side: s, grade: 'good' }); startHit(c, { t: S.ex.t, t0: S.t0, p, v, k }); S.from = p; }
       else { const h = shoot(k, s, S.in, S.ex.t, 1, 0); S.t0 = h.t0; S.out = h.segs; S.from = h.from; startHit(c, { t: S.ex.t, t0: h.t0, p: h.from, v: h.v, k, sd: -Math.sign(h.ax || 0) * m }); }
       S.pop = false;
