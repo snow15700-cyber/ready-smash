@@ -51,6 +51,8 @@
 .entry-title b { display: block; font: 700 calc(62px * var(--es))/1.15 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; letter-spacing: -.01em; word-break: keep-all; }
 .entry-title p { margin: calc(14px * var(--es)) 0 0; font: 400 max(15px, calc(22px * var(--es)))/1.4 var(--font-ui); color: #eadfca; min-height: 1.4em; }
 .entry-title p.go { color: #efe0c2; font-weight: 600; }
+.entry-title #entry-fun { position: absolute; left: 0; top: 100%; margin: calc(6px * var(--es)) 0 0; min-height: 0; white-space: nowrap; font-size: max(13px, calc(17px * var(--es))); color: #c9bda9; } /* 사소한 문구 (funLines.js): 제목 자리는 그대로 두고 그 밑에 */
+.v2 .entry-title #entry-fun { right: 0; }
 .v2 .entry-shade { display: none; }
 .v2 .entry-title { left: 0; right: 0; bottom: 13%; text-align: center; }
 #entry-other {

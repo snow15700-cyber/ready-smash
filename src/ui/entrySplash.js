@@ -12,6 +12,7 @@ import { ISLE } from '../games/island/flag.js';
 import SPOT from '../../scripts/entry-spots.json';
 import { createShow, GO, N } from './entryShow.js';
 import { drawTitleBg } from './entryDraw.js';
+import { funLine } from './funLines.js';
 import { homePic } from './entryPics.js';
 import { QUIET } from './quietHud.js';
 import { QUIET_M } from './state.js';
@@ -182,7 +183,9 @@ export const entrySplash = {
     S.active = true;
     root.classList.toggle('old', S.old); root.classList.toggle('at-home', at === 'home' && S.mode === 'full');
     if (S.old) buildOld();
-    else { // 제목은 글꼴이 온 뒤에 (다른 글꼴로 잠깐 보이지 않게, 늦으면 그냥)
+    else {
+      $('entry-fun').textContent = funLine('entry'); // 준비 글 밑 사소한 문구 한 줄 (funLines.js)
+      // 제목은 글꼴이 온 뒤에 (다른 글꼴로 잠깐 보이지 않게, 늦으면 그냥)
       const f = async () => { for (let i = 0; i < 12; i++) { const l = await document.fonts?.load("700 62px 'Gowun Batang'", '준비하시고, 스매시!').catch(() => []); if (l?.length) return; await new Promise((r) => setTimeout(r, 90)); } };
       Promise.race([f(), new Promise((r) => setTimeout(r, 1100))]).then(() => root.classList.add('titled'));
     }

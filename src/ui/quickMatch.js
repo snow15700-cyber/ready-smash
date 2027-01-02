@@ -17,7 +17,8 @@ import { playUI } from '../audio.js';
 import { joinMemo } from '../net.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
-import { FUN, rmBusy, rmQuick } from './randomMatch.js';
+import { funLine } from './funLines.js';
+import { rmBusy, rmQuick } from './randomMatch.js';
 import { IS_MOBILE, game, myNick } from './state.js';
 
 export const QM_ON = !IS_MOBILE; // 휴대폰은 아예 안 보임 (사용자 12/8)
@@ -30,9 +31,7 @@ const MAX_REC = 3; // 한 번에 모집 최대 3개 (사용자 12/8 — 화면�
 const AFK_MS = 120000; // 2분 동안 클릭·키보드가 없으면 모집 닫힘 / 참가 빠짐
 const crewAd = () => addon('bigfishCrew');
 const ASK_MS = 10000; // 복식·대어잡이 2명이 이만큼 그대로면 방장에게 '단식으로?' / '2명이서?' (사용자 12/8)
-let funOrder = []; // 재밌는 문구 순서 (모집마다 섞음 — 옛 랜덤 매칭 FUN 그대로)
-function shuffleFun() { funOrder = FUN.map((_, i) => i); for (let i = funOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [funOrder[i], funOrder[j]] = [funOrder[j], funOrder[i]]; } }
-shuffleFun();
+let funKey = '', funTxt = ''; // 모집 중 재밌는 문구 (funLines.js), 5초마다 다음 것
 
 // mine: 내 모집 { k, at } · join: 참가 { h: 방장 id, at, nick, k } · menu: 세 종류 펼침
 // prompt: 방장 안내 'ask' | 'wait3' | null · sig/sigAt: 지금 사람들·그때부터 · declined: '더 기다릴게요' · spot: 'table' | 'boat' = 빈 자리 기다림
@@ -196,7 +195,7 @@ function seats(r, named) {
 }
 const cnt = (r) => `<span class="qm-cnt">${r.people.length}/${KINDS[r.k].max}</span>`;
 const names = (r) => r.people.map((p, i) => (i === 0 ? '👑 ' : '') + (p.me ? '나' : esc(p.nick))).join(' · ');
-const funAt = (at) => FUN[funOrder[Math.floor(ago(at) / 5) % FUN.length]];
+function funAt(at) { const k = `${at}:${Math.floor(ago(at) / 5)}`; if (k !== funKey) { funKey = k; funTxt = funLine('match'); } return funTxt; }
 
 function menuHtml(list) {
   const full = list.length >= MAX_REC;
@@ -324,7 +323,7 @@ function startRecruit(k) {
   if (aboard()) crewAd()?.leave?.(); // 배 위에서 누르면 내려서 모집
   if (atTable()) plazaApi.stepOff?.(); // 탁구대에 서서 누르면 2.5m 걸어 나와서 모집 (옛 랜덤 매칭과 같음)
   qm.mine = { k, at: Math.round(srvNow()) };
-  qm.sig = ''; qm.prompt = null; qm.declined = false; qm.spot = null; shuffleFun();
+  qm.sig = ''; qm.prompt = null; qm.declined = false; qm.spot = null;
   qm.menu = false; qm.lastAct = Date.now();
   playUI('click');
   send();
