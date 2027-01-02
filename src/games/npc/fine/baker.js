@@ -5,6 +5,7 @@ import { addOutfit } from '../../../outfits.js';
 import { addHat } from '../../../hats.js';
 import { CLOTH, R0, ss, tailor, turn } from '../../residents/tailor.js';
 import { BACK, ball, belt, both, folds, layer, legs, mir, swatch } from '../../residents/fine/kit.js';
+import { along } from './parts.js';
 const { sin, cos, PI, max, min, abs } = Math;
 const C = { coat: '#fbf8f0', line: '#d8a032', gold: '#f0bd48', red: '#d5353c', redD: '#a8222c', apron: '#7c2639', apronD: '#591827', wheat: '#e9bb58', towel: '#f4ead4' }, THREAD = 'rgba(150,126,92,.55)';
 
@@ -31,7 +32,7 @@ function buildBody() {
   const spots = (c, px, py) => { c.fillStyle = 'rgba(70,45,20,.3)'; for (let i = 0; i < 4; i++) both((s) => { c.beginPath(); c.arc(px(s * (0.074 - i * 0.0055)), py(0.831 - i * 0.085), 11, 0, 7); c.fill(); }); }; // 단추 밑 그늘
   const F = [[-0.108, 0.93], [0.108, 0.93], [0.118, 0.845], [0.098, 0.68], [0.084, 0.47], [-0.084, 0.47], [-0.098, 0.68], [-0.118, 0.845]], inn = (k) => F.map(([x, y]) => [x - Math.sign(x) * k, y]);
   Q(F, { th: 0.006, out: 0.003, stitch: 0, shade: 0.55, cut: 0.08, draw(c, px, py) { spots(c, px, py); const I = inn(0.0045); piping([I[1], I[2], I[3], I[4]])(c, px, py); piping([I[0], I[7], I[6], I[5]])(c, px, py); c.setLineDash([4, 2.6]); c.lineWidth = 1.2; c.strokeStyle = THREAD; const S = inn(0.014); for (const K of [[1, 2, 3, 4], [0, 7, 6, 5]]) { c.beginPath(); K.forEach((k, i) => c[i ? 'lineTo' : 'moveTo'](px(S[k][0]), py(S[k][1]))); c.stroke(); } c.setLineDash([]); c.strokeStyle = 'rgba(90,76,60,.13)'; c.lineWidth = 5; for (const [y, d] of [[0.79, 1], [0.66, -1], [0.56, 1]]) { c.beginPath(); c.moveTo(px(-0.05 * d), py(y)); c.quadraticCurveTo(px(0), py(y - 0.016), px(0.045 * d), py(y - 0.004)); c.stroke(); } } });
-  for (let i = 0; i < 4; i++) both((s) => { const x = s * (0.074 - i * 0.0055), y = 0.835 - i * 0.085, a = x / R0; T.solid(new THREE.SphereGeometry(0.0145, 12, 5, 0, 2 * PI, 0, PI / 2).rotateX(-PI / 2), C.gold, { p: turn(a, J.surf(a, y) + 0.011, y), r: [0, -a, 0], s: [1, 1, 0.62], gloss: 0.65, edge: 2 }); });
+  for (let i = 0; i < 4; i++) both((s) => { const x = s * (0.074 - i * 0.0055), y = 0.835 - i * 0.085, a = x / R0; T.solid(new THREE.SphereGeometry(0.0145, 10, 4, 0, 2 * PI, 0, PI / 2).rotateX(-PI / 2), C.gold, { p: turn(a, J.surf(a, y) + 0.011, y), r: [0, -a, 0], s: [1, 1, 0.62], gloss: 1, edge: 2 }); });
   // 왼쪽 가슴 주머니(나무 주걱·온도계) · 오른쪽 가슴 빵 자수
   const wood = '#b9824a', at = (x, y, q) => turn(x / R0, J.surf(x / R0, y) + q, y);
   T.solid(new THREE.CylinderGeometry(0.0055, 0.0055, 0.1, 7), wood, { p: at(-0.168, 0.78, 0.009), r: [0, 0, 0.05] }); T.solid(ball(0.0135, 10, 8), wood, { p: at(-0.172, 0.828, 0.01), s: [0.9, 1.35, 0.45], r: [0, 0.9, 0.05] });
@@ -43,7 +44,7 @@ function buildBody() {
   T.after(() => both((s) => J.shadow(mir([[0.014, 0.93], [0.12, 0.95], [0.125, 0.89], [0.05, 0.866]], s).map(([x, y]) => [x / R0, y]), 0.3)));
   // 허리 앞치마: 뒤가 벌어진 긴 한 장 + 허리띠 + 뒤 리본
   const fo = (a, y) => ss(0.46, 0.22, y) * (sin(a * 8 + 0.9) * 0.6 + sin(a * 13 + 2) * 0.4), aS = (a, y) => 0.2035 + 0.012 * ss(0.48, 0.2, y) + fo(a, y) * 0.0065, W = 0.415, B = 0.172;
-  T.panel([[-W, 0.492], [W, 0.492], [W + 0.008, B + 0.02], [W - 0.03, B], [-W + 0.03, B], [-W - 0.008, B + 0.02]], aS, { color: C.apron, cloth: 'twill', th: 0.006, out: 0.001, round: 0.012, stitch: 0.009, thread: 'rgba(240,190,110,.5)', cut: 0.07, dens: 600, under: { shadow(pts, k) { J.shadow(pts, k); P.shadow(pts, k); } }, shade: 0.6, draw(c, px, py, o) {
+  T.panel([[-W, 0.492], [W, 0.492], [W + 0.008, B + 0.02], ...along([W - 0.03, B], [-W + 0.03, B], 12), [-W - 0.008, B + 0.02]], aS, { color: C.apron, cloth: 'twill', th: 0.006, out: 0.001, round: 0.004, stitch: 0.009, thread: 'rgba(240,190,110,.5)', cut: 0.07, dens: 600, under: { shadow(pts, k) { J.shadow(pts, k); P.shadow(pts, k); } }, shade: 0.6, draw(c, px, py, o) {
     for (let i = 0; i < 160; i++) for (let j = 0; j < 24; j++) { const x = -W + (2 * W * (i + 0.5)) / 160, y = B + (0.32 * (j + 0.5)) / 24, q = fo(x / R0, y); c.fillStyle = q < 0 ? `rgba(20,4,20,${-q * 0.38})` : `rgba(255,205,190,${q * 0.16})`; c.fillRect(px(x) - 1.7, py(y) - 4.2, 3.6, 8.6); } // 주름 그늘(모양과 같은 식)
     for (const [y, w] of [[B + 0.032, 5], [B + 0.021, 2]]) { c.fillStyle = C.wheat; c.fillRect(o.x, py(y), o.w, w); }
     wheat(c, px(0) - 7, py(0.222), 1.02, -0.44); wheat(c, px(0) + 7, py(0.222), 1.02, 0.44); wheat(c, px(0), py(0.226), 1.1, 0); c.strokeStyle = '#fff0cf'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(px(0) - 8, py(0.243)); c.lineTo(px(0) + 8, py(0.243)); c.stroke(); // 이삭 묶음
