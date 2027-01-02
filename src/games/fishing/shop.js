@@ -10,6 +10,7 @@ import { account, fishBagLoad, fishNews, fishSell, fishSellOne, marketNow } from
 import { liveWx } from '../../plazaSky.js';
 import { CATCH, SPECIES, scoreOfCm, sizeTier } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
+import { SELLING, SLOW_LINE, trySell } from './selling.js';
 import { modelImage } from './dex.js';
 import { playUI } from '../../audio.js';
 import { countUp, enableWheelX } from '../../util.js';
@@ -21,6 +22,7 @@ const css = `
 #fshop button { font: 700 14px 'Pretendard Variable', sans-serif; border: 0; border-radius: 99px; cursor: pointer; color: #fff; transition: transform .14s var(--ease-out), opacity .14s var(--ease-out); }
 #fshop button:active:not(:disabled) { transform: scale(var(--press-scale)); }
 #fshop button:disabled { opacity: .45; cursor: default; }
+#fshop button.wait:disabled { opacity: 1; }
 #fshop .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; }
 #fshop h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
 #fshop h3 small { font: 600 14px 'Pretendard Variable', sans-serif; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); margin-left: 8px; }
@@ -86,7 +88,7 @@ const css = `
   #fshop .foot { flex-wrap: wrap; } #fshop .all { flex: 1; }
 }
 `;
-let el = null, busy = false, selId = null, selMine = false, picked = false, bossLine = '어서 와요! 팔 물고기를 골라 주세요.';
+let el = null, busy = '', /* 지금 파는 단추 = 'one:번호' · 'unk:종류:별' · 'kind:종류' · 'all' */ selId = null, selMine = false, picked = false, bossLine = '어서 와요! 팔 물고기를 골라 주세요.';
 const name = (id) => CATCH[id]?.name || id;
 const coin = (p10) => (p10 / 10).toFixed(1).replace(/\.0$/, '');
 const cmTxt = (cm) => `${(+cm).toFixed(1).replace(/\.0$/, '')}cm`;
@@ -154,6 +156,7 @@ function bagFish(bag) {
   }
   return { fish, unk };
 }
+const wait = (k) => (busy === k ? ' wait' : ''), label = (k, t) => (busy === k ? SELLING : t);
 let lastSelId = null, lastShopCoins = null, lastShopNick = '';
 function render() {
   const ms = marketNow(), mv = marketView(ms), cur = mv.cur, bag = account.loggedIn ? account.fishBag || [] : [], n = bagCount(bag);
@@ -209,30 +212,39 @@ function render() {
     const stCls = animOne ? ' stagger-in' : '';
     ones.innerHTML = `${ttl}<div class="hd"><span>내 ${name(id)} ${total}마리</span><span>별이 많을수록 비싸요</span></div>`
       + fish.map((f) => { const t = tierOf(f.id, f.cm);
-        return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}" type="button" data-one="${f.i}" ${dis}>팔기</button></div>`; }).join('')
-      + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>1마리 팔기</button></div>`).join('')
-      + (total > 1 ? `<button class="kind" type="button" data-sell="${id}" ${dis}>${name(id)} ${total}마리 모두 팔기 · 약 ${plan.coins}코인</button>` : '');
+        return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}${wait(`one:${f.i}`)}" type="button" data-one="${f.i}" ${dis}>${label(`one:${f.i}`, '팔기')}</button></div>`; }).join('')
+      + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}${wait(`unk:${u.id}:${u.q ?? 1}`)}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>${label(`unk:${u.id}:${u.q ?? 1}`, '1마리 팔기')}</button></div>`).join('')
+      + (total > 1 ? `<button class="kind${wait(`kind:${id}`)}" type="button" data-sell="${id}" ${dis}>${label(`kind:${id}`, `${name(id)} ${total}마리 모두 팔기 · 약 ${plan.coins}코인`)}</button>` : '');
   }
 
   // 🍣 모두 팔기 (비싼 것부터, market.js sellPlan = 서버)
   const all = el.querySelector('.all'), plan = sellPlan(bag.map((b) => [b.id, b.n, b.q]), ms);
-  all.dataset.sell = ''; all.disabled = busy || !n;
-  all.textContent = !n ? '모두 팔기' : `가방에 있는 것 모두 팔기 · 약 ${plan.coins}코인`;
+  all.dataset.sell = ''; all.disabled = !!busy || !n; all.classList.toggle('wait', busy === 'all');
+  all.textContent = busy === 'all' ? SELLING : !n ? '모두 팔기' : `가방에 있는 것 모두 팔기 · 약 ${plan.coins}코인`;
   el.querySelector('.say').textContent = bossLine;
   selMine = mine.has(selId);
 }
-const failLine = (st) => (st === 'capped' ? '그 물고기는 지금 못 사요 😅' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
+const failLine = (st) => (st === 'unsold' ? '연결이 끊겨서 안 팔렸어요. 다시 눌러 주세요' : st === 'unknown' ? '인터넷 연결이 불안해요. 잠시 뒤 창을 다시 열어 확인해 주세요' : st === 'capped' ? '그 물고기는 지금 못 사요 😅' : st === 'no_fish' || st === 'empty' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요');
 const foodTxt = (r) => (r.food_coins ? `(${FOOD_LABEL[r.food] || '간식'} +${r.food_coins}) ` : ''); // 49 🐟 붕어빵·🥫 캔 효과
 function afterSold(r) {
   playUI('coin'); // 🪙 띠링
   onSold?.(r);
   import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
 }
+// 누른 단추를 '파는 중…'으로 바꾸고 보내기. 답을 놓쳤는데 팔려 있었으면 여기서 마무리하고 null
+async function send(key, fn) {
+  busy = key; render();
+  const r = await trySell(fn, () => { bossLine = SLOW_LINE; render(); });
+  busy = '';
+  if (r.status !== 'late') return r;
+  bossLine = '늦었지만 잘 팔렸어요. 코인도 들어왔어요';
+  afterSold(r); render();
+  return null;
+}
 // 🍣 한 마리만 (138): one = 그 물고기 번호 · 없으면 그 칸의 크기 모름 1마리
 async function sellOne(one, id = null, q = null) {
-  busy = true; render();
-  const r = await fishSellOne(one, id, q);
-  busy = false;
+  const r = await send(one != null ? `one:${one}` : `unk:${id}:${q}`, () => fishSellOne(one, id, q));
+  if (!r) return;
   if (r.status === 'ok') {
     const s = r.sold?.[0], t = s?.cm != null ? tierOf(s.id, s.cm) : null;
     bossLine = `🪙 +${r.coins}코인! ${foodTxt(r)}` + (t ? `${cmTxt(s.cm)}짜리 ${name(s.id)}라니… ${t.label}이네요! 😮` : s?.cm != null ? `${cmTxt(s.cm)} ${name(s.id)}, 잘 손질해 둘게요!` : '고마워요, 또 와요~');
@@ -241,9 +253,8 @@ async function sellOne(one, id = null, q = null) {
   render();
 }
 async function sell(id) {
-  busy = true; render();
-  const r = await fishSell(id);
-  busy = false;
+  const r = await send(id ? `kind:${id}` : 'all', () => fishSell(id));
+  if (!r) return;
   if (r.status === 'ok') {
     const big = (r.sold || []).find((s) => CATCH[s.id]?.grade !== 'common');
     const hot = (r.sold || []).find((s) => s.id === history(marketNow(), 1)[0].jackpot);
