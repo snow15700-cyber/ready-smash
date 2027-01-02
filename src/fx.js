@@ -238,6 +238,11 @@ const HITS = {
     emit({ tex: 'star4', n: [1, 2, 4][lv], color: ['#ffffff', '#d3b4ff', '#ffe09a'], size: [0.04, 0.055, 0.075][lv], grow: 0.4, life: 0.34, speed: 1.1, up: 0.3, add: true, spin: 6 });
     if (lv === 2) emit({ tex: 'ring', n: 1, color: '#a86bff', size: 0.07, grow: 4.6, life: 0.3, speed: 0, up: 0, add: true });
   },
+  keytar(emit, lv) { // 신화 네온 키타: 분홍·하늘 음표 + 네온 조각
+    emit({ tex: ['note1', 'note2'], n: [2, 3, 6][lv], color: ['#ff3fb4', '#19c9ff', '#b06bff'], size: [0.05, 0.06, 0.07][lv], grow: 1.2, life: 0.85, speed: 0.75, up: 0.8, g: -0.3, drag: 2.2, wob: 0.22, spin: 0.6 });
+    emit({ tex: 'dot', n: [3, 6, 12][lv], color: ['#ffffff', '#ff5cc0', '#4fe3ff'], size: 0.012, life: 0.36, speed: 2.4, up: 0.5, g: 3.5, add: true });
+    if (lv === 2) { emit({ tex: 'ring', n: 1, color: '#ff3fb4', size: 0.07, grow: 4.4, life: 0.28, speed: 0, up: 0, add: true }); emit({ tex: 'ring', n: 1, color: '#22dcff', size: 0.07, grow: 5.6, life: 0.36, speed: 0, up: 0, add: true, wait: 0.05 }); }
+  },
   katana(emit, lv) { // 신화 칼: 붉은 불티 + 칼빛
     emit({ tex: 'dot', n: [5, 9, 16][lv], color: ['#ffffff', '#ff4050', '#ff9a86'], size: 0.012, life: 0.42, speed: 2.3, up: 0.7, g: 4, add: true });
     emit({ tex: 'star4', n: [1, 1, 3][lv], color: ['#ffffff', '#ffb8b0'], size: [0.05, 0.075, 0.1][lv], grow: 0.4, life: 0.24, speed: 0.5, up: 0.1, add: true, spin: 5 });

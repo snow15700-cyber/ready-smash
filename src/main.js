@@ -14,6 +14,8 @@ import { SEASON_WINTER } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const q = new URLSearchParams(location.search); const u = parseFloat(q.get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); if (q.get('cta') === 'tactile') document.documentElement.classList.add('cta-tactile'); } // 🔍 ?ui=1 예전 크기 · ?cta=tactile 입체 눌림감 비교
 if (SEASON_WINTER) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
+import { startFloor } from './campusFloor.js';
+import { preloadModels } from './campusModels.js';
 import './ui/login.js';
 import './ui/mobileWin.js'; // 📱 휴대폰 창: 올라온 키보드만큼 비켜 주기 (quiet-mobile.md 5장)
 import { dressHooks } from './ui/dress.js';
@@ -202,6 +204,7 @@ function dressCam(now) {
 }
 // 처음 열면: 접속 화면(entrySplash) 뒤에서 자동 로그인·광장(또는 내 집) 준비를 끝낸 뒤 입장
 let plazaPrep = null, entryPlazaHooked = false; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
+let entryHome = false; // 🏠 집에서 시작할 것 같아 광장을 안 짓고 집만 준비하는 중 (광장은 처음 나갈 때 막 뒤에서 — plazaHome.js needPlaza)
 let entryOther = false; // [광장에서 시작하기]를 누름
 function toPlazaStart() { // 집 대신 광장에서 시작 (누름 · 집 준비가 안 됨)
   if (entryOther) return;
@@ -218,11 +221,14 @@ function prepPlaza() {
     if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
   });
 }
-async function prepHome() { // 🏠 집에서 시작 (docs/dev/entry.md): 광장은 짓기만 해 두고 집을 준비
+async function prepHome() { // 🏠 집에서 시작 (docs/dev/entry.md): 집만 준비 (광장은 아직 안 지음)
   const ok = await addon('home')?.prepare((k) => entrySplash.setHome(k));
   if (ok) entrySplash.setHome(1); else toPlazaStart();
 }
-entrySplash.init({ at: SOLO ? 'plaza' : guessStart(), onOther: toPlazaStart, onEnter: (r, at) => {
+const startAt = SOLO ? 'plaza' : guessStart();
+if (startAt === 'home') import('./games/home/homeView.js').catch(() => {}); // 로그인을 기다리는 동안 집 코드를 미리 받음
+else if (!SOLO) { startFloor(); preloadModels(); } // 광장을 짓는 동안 바닥 무늬(일꾼)·소품 모델을 나란히
+entrySplash.init({ at: startAt, onOther: toPlazaStart, onEnter: (r, at) => {
   plazaPrep?.stop(); // 아주 느려서 다 못 끝낸 채 들어가면 그만 (작은 칸에 그리는 게 화면에 보이지 않게)
   if (SOLO) { enterSolo(r); if (r === 'ok') checkDaily(); return; }
   if (r === 'ok') { showLobby(); if (at === 'home') addon('home').arrive(); checkDaily(); noteStart(); }
@@ -248,7 +254,13 @@ function loop() {
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
   if (!game && !match && !bc.contains('myth-cut') && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || bc.contains('star-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
   // 접속 화면(src/ui/entrySplash.js): 준비 중이거나 누르기를 기다리는 동안엔 뒤 3D를 쉬게 한다
-  if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
+  // 집에서 시작하는 화면이면 광장은 짓지 않음. 어디서 시작할지가 광장으로 바뀌면(집 없음·[광장에서 시작하기]) 그때 아래로 내려가 지음
+  if (!SOLO && entrySplash.active && !world.plaza && !entrySplash.booting) {
+    if (entrySplash.at === 'home') {
+      if (!entryHome) { entryHome = true; prepAudio(); entrySplash.start(); entrySplash.placed.then((at) => { if (at === 'home' && !entryOther) prepHome(); }); }
+      requestAnimationFrame(loop); return;
+    }
+  } else if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
@@ -334,7 +346,7 @@ function loop() {
     if (!entryPlazaHooked && (SOLO ? world.arenaId === 'bakery' && !world.arenaBusy : world.plaza)) {
       entryPlazaHooked = true;
       prepAudio(); // 로딩 그림은 일꾼이 따로 그려서 여기서 멈춰도 안 보임
-      entrySplash.placed.then((at) => (at === 'home' && !entryOther ? prepHome() : prepPlaza()));
+      entrySplash.placed.then((at) => (at === 'home' && !entryOther ? entryHome || prepHome() : prepPlaza()));
     }
     entrySplash.start();
     if (world.isWarm && !world.arenaBusy) entrySplash.markWarmFrame(); // 내 경기 배경까지 지어진 뒤부터 셈

@@ -16,12 +16,29 @@ function grade(x, z, y) {
 /* 섬 모양: near(x, z) = 물가까지 거리(안쪽 +) · 높이 */
 export function makeLand(L) {
   const C = spline(L.coast, true, 9), n = C.length;
+  // 물가 조각을 8개씩 묶어 네모를 씌움 → 지금까지 찾은 것보다 먼 묶음은 건너뜀 (셈 결과는 하나씩 다 볼 때와 똑같음)
+  const G = [];
+  for (let i0 = 0; i0 < n; i0 += 8) {
+    const q = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = i0; i < Math.min(n, i0 + 8); i++) {
+      const A = C[(i + n - 1) % n], B = C[i], dx = B[0] - A[0], dz = B[1] - A[1]; q.push([A, B, dx, dz, dx * dx + dz * dz || 1]);
+      x0 = Math.min(x0, A[0], B[0]); x1 = Math.max(x1, A[0], B[0]); z0 = Math.min(z0, A[1], B[1]); z1 = Math.max(z1, A[1], B[1]);
+    }
+    G.push({ q, x0, x1, z0, z1 });
+  }
   const near = (x, z) => {
     let best = 1e9, bx = 0, bz = 0, w = 0, ins = false;
-    for (let i = 0, j = n - 1; i < n; j = i++) {
-      const A = C[j], B = C[i], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))), px = A[0] + dx * t, pz = A[1] + dz * t, q = (x - px) ** 2 + (z - pz) ** 2;
-      if (q < best) { best = q; bx = px; bz = pz; w = A[2] + (B[2] - A[2]) * t; }
-      if ((B[1] > z) !== (A[1] > z) && x < ((A[0] - B[0]) * (z - B[1])) / (A[1] - B[1]) + B[0]) ins = !ins;
+    for (let k = 0; k < G.length; k++) {
+      const g = G[k], ox = x < g.x0 ? g.x0 - x : x > g.x1 ? x - g.x1 : 0, oz = z < g.z0 ? g.z0 - z : z > g.z1 ? z - g.z1 : 0;
+      const far = ox * ox + oz * oz > best + 1e-6, side = z >= g.z0 && z <= g.z1;
+      if (far && !side) continue;
+      for (const [A, B, dx, dz, l2] of g.q) {
+        if (!far) {
+          const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / l2)), px = A[0] + dx * t, pz = A[1] + dz * t, q = (x - px) ** 2 + (z - pz) ** 2;
+          if (q < best) { best = q; bx = px; bz = pz; w = A[2] + (B[2] - A[2]) * t; }
+        }
+        if (side && (B[1] > z) !== (A[1] > z) && x < ((A[0] - B[0]) * (z - B[1])) / (A[1] - B[1]) + B[0]) ins = !ins;
+      }
     }
     return { d: Math.sqrt(best) * (ins ? 1 : -1), x: bx, z: bz, w };
   };

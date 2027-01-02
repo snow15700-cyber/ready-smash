@@ -107,7 +107,7 @@ export function buildXmasTree(anim) {
   root.name = 'xmas-tree';
 
   // 1) 바닥 원형 포장 (기존 분수와 동일: 반지름 5.2m, 경로 Z-파이팅 방지 polygonOffset)
-  const ringTex = fountainPaveTex(5.2);
+  const ringTex = fountainPaveTex();
   const pave = new THREE.Mesh(
     new THREE.CircleGeometry(5.2, 64),
     new THREE.MeshLambertMaterial({ map: ringTex.map, bumpMap: ringTex.bump, bumpScale: 1.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),

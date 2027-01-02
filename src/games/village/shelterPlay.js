@@ -34,6 +34,7 @@ export function createShelterPlay(h) {
   function sit(s = null) {
     const v = h.view(), n = h.n(), p = v?.myPos();
     if (!n || !p || !h.out() || api.busy?.()) return;
+    h.plaza(); // 광장·경기장 준비가 안 됐으면 지금 (경기 시작 때 멈칫하지 않게)
     const had = mine()?.at;
     if (s == null) api.sitNear(vtOf(n), [p.x, p.z]); else api.sitAt(vtOf(n), s);
     const m = mine(); if (!m || m.at === had) return;
@@ -121,6 +122,7 @@ export function createShelterPlay(h) {
     if (from() < BUBBLE_IN - 0.2) join(st.busy); else h.view().walkTo(...parkAt(0, 2.6));
   }
   function join(r) {
+    if (h.plaza()) return; // 집에서 시작한 날 처음: 짓고 나면 다시 불림 (tick)
     w = { t: r.pt, code: r.code, phase: 'join', at: performance.now() };
     api.watchOn(r.pt, here(), h.view().camYaw() - ROT);
     body.add('tt-join'); h.near();

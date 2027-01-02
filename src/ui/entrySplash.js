@@ -4,6 +4,7 @@
 // - 그림은 일꾼(entryWorker.js → entryShow.js)이 따로 그림 → 본 화면이 광장을 짓느라 멈춰도 안 끊김. 못 쓰는 브라우저는 여기서 직접
 // - 휴대폰: 세워 들면 세로로 찍은 그림(xp-·np-), 눕히면 PC 그림. ?hud=old는 예전 파란 화면
 // - 시험: ?intro=0(건너뛰기) | 1(처음 접속) | short(새로고침) · ?entry=1|2(그림 고르기) · ?start=home|plaza · ?sky=evening 등 · ?introworker=0
+import { pmark } from '../perfProbe.js';
 import { initAudio, playDoor, playHit, playUI } from '../audio.js';
 import { lastNick } from '../account.js';
 import { kstMinutes, phaseAt } from '../plazaSky.js';
@@ -130,6 +131,7 @@ function tick(now) {
   if (ok && S.showReady && !S.canClick) arrive();
 }
 function arrive() {
+  pmark(`🚪 입장 준비 끝 — 주소를 연 뒤 ${(performance.now() / 1000).toFixed(1)}초 (${S.at === 'home' ? '집' : '광장'})`); // ?fps=1 렉 판 기록
   if (S.mode === 'short' || (S.authResult !== 'ok' && !SOLO)) { enter(false); return; }
   S.canClick = true; text(READY, true); $('entry-splash').classList.add('can-enter');
 }
@@ -175,6 +177,8 @@ function enter(sound) {
 export const entrySplash = {
   get active() { return S.active; },
   get mode() { return S.mode; },
+  get at() { return S.at; }, // 지금 준비하는 곳 (로그인 전에는 짐작)
+  get booting() { return S.boot; }, // 접속 그림 첫 장면이 나오기 전
   placed, // 어디서 시작할지 정해지면 'plaza' | 'home'
 
   // onEnter(로그인 결과, 곳) · onOther = [광장에서 시작하기]를 누름 (또는 집이 너무 늦음)

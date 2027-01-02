@@ -325,7 +325,10 @@ export function createWorld(canvas) {
       const ao = () => { ownMats(plaza.root); plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); }); };
       ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); renderer.shadowMap.needsUpdate = true; });
       scene.add(plaza.root);
-      if (plaza.after) { plaza.after(renderer); plaza.ready?.then(() => plaza.after(renderer)); } // 🏗️ 새 섬: 지붕 눈 (소품이 온 뒤 한 번 더)
+      if (plaza.after) { // 🏗️ 새 섬: 지붕 눈·섬 지도 굽기 — 소품까지 온 뒤 한 번만 (소품이 늦으면 먼저 한 번, 온 뒤 다시)
+        const a = plaza; let late = setTimeout(() => { late = 0; a.after(renderer); }, 400);
+        a.ready = Promise.resolve(a.ready).then(() => { clearTimeout(late); a.after(renderer); });
+      }
     }
     if (plaza) plaza.root.visible = on;
     if (arena) arena.root.visible = !on;

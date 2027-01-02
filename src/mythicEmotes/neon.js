@@ -8,6 +8,7 @@ import {
 } from './stage.js';
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
+import { keytarVictory } from '../mythKeytar.js';
 
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -325,6 +326,17 @@ export const neon = {
     const eqDomL = Array.from(ctx.overlayEl.querySelectorAll('.mn-eq-l .mn-eqb'));
     const eqDomR = Array.from(ctx.overlayEl.querySelectorAll('.mn-eq-r .mn-eqb'));
 
+    // 🌃 짝 탁구채(네온 키타)면 진짜로 메고 연주, 비트 드롭마다 음표가 뿜어져 나옴 (docs/dev/paddle-myth.md)
+    const keytar = ctx.winner.paddleModel?.userData.pair === 'neon';
+    let notes = null; const NOTE_N = 22, notePos = new Float32Array(NOTE_N * 3), noteAt = new THREE.Vector3(); let noteDrop = -1;
+    if (keytar) { const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(notePos, 3)); notes = ctx.add(new THREE.Points(ng, new THREE.PointsMaterial({ map: fxTex('note2'), color: '#ff7ad0', size: 0.2, transparent: true, depthWrite: false }))); notes.visible = false; notes.frustumCulled = false; }
+    const playKt = (t) => { const k = keytarVictory(ctx.winner, t); ctx.winner.arm.rotation.order = 'YXZ'; return { armPos: k.armPos, armRot: k.armRot, leftHand: k.left, hidePaddle: false }; };
+    const tickNotes = (t) => {
+      const i = t >= 4 ? 1 : t >= 2.8 ? 0 : -1, s = i < 0 ? 1 : (t - [2.8, 4][i]) / 1.15; notes.visible = s < 1; if (i !== noteDrop) { noteDrop = i; ctx.winner.group.updateMatrixWorld(true); ctx.winner.paddleModel.getWorldPosition(noteAt); } if (s >= 1) return;
+      for (let n = 0; n < NOTE_N; n++) { const a = n * 2.4, r = (0.25 + 0.95 * easeOut(s)) * (0.5 + 0.5 * ((n * 7) % 11) / 10); notePos[n * 3] = noteAt.x + Math.cos(a) * r; notePos[n * 3 + 1] = noteAt.y + 0.1 + 0.8 * s * (0.4 + ((n * 5) % 7) / 7) + 0.04 * Math.sin(t * 9 + n); notePos[n * 3 + 2] = noteAt.z + Math.sin(a) * r * 0.6; }
+      notes.geometry.attributes.position.needsUpdate = true; notes.material.opacity = 1 - s * s; notes.material.color.set(i ? '#5fe6ff' : '#ff7ad0');
+    };
+
     return {
       tick(t) {
         // 132 BPM 비트 펄스 (2.2 beats/sec)
@@ -356,6 +368,7 @@ export const neon = {
             headRot: [-0.12, lean * 0.4, -lean * 0.25],
             leftHand: [-0.34, 0.25, 0.24],
             hidePaddle: true,
+            ...(keytar && playKt(t)),
           });
         } else {
           const spinK = easeOut(lin(t, 2.7, 3.08));
@@ -385,8 +398,10 @@ export const neon = {
             // 쿨하게 카메라를 지목하는 왼손 포즈
             leftHand: [-0.18, 0.44 + groove * 0.8, 0.48],
             hidePaddle: true,
+            ...(keytar && playKt(t)),
           });
         }
+        if (keytar) tickNotes(t);
 
         // ── 2. 드리프트 잔상 트레일 (0~2.85s) ──
         const trailFade = 1 - smoothstep(lin(t, 2.55, 2.95));
