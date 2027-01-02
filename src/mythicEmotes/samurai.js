@@ -6,6 +6,7 @@ import {
   spring, evalKeys, fovKick,
 } from './stage.js';
 import { canvasTex } from '../util.js';
+import { katanaVictory } from '../mythPaddles.js';
 
 const LEAF_COUNT = 56;
 const PLAZA_LEAVES = 32;
@@ -60,6 +61,14 @@ const CAM_KEYS = [
   { t: 4.00,           pos: [0.0,   1.18, 3.28], look: [-0.04, 0.90, -0.40], fov: 42, roll: 0.0,   how: 'out' },
   // 컷 4: 고요한 달밤 와이드 풀백
   { t: 6.00,           pos: [0.28,  1.38, 4.15], look: [-0.08, 0.95, -0.35], fov: 46, roll: 0.0,   how: 'out' },
+];
+
+// ⚔️ 짝 탁구채(칼)일 때: 컷 2에서 물러나 앞모습·칼날 전체·훑는 손이 다 보이게
+const CAM_KEYS_KATANA = [
+  ...CAM_KEYS.slice(0, 2),
+  { t: 1.10,           pos: [1.62,  0.98, 1.72], look: [0.10,  0.84,  0.30], fov: 38, roll: 0.03,  how: 'lin' },
+  { t: CLICK_T + 0.245, pos: [1.34, 0.95, 1.52], look: [0.10,  0.84,  0.30], fov: 33, roll: 0.03,  how: 'io' },
+  ...CAM_KEYS.slice(4),
 ];
 
 /* ───────────── 절차적 텍스처 (수묵·단풍·검기·어지럼) ───────────── */
@@ -192,13 +201,14 @@ export const samurai = {
 
   playVictory(ctx) {
     // 1) 수묵·핏빛 달밤 황혼 조명 (역광 림라이트)
+    const withKatana = ctx.winner?.paddleModel?.userData.pair === 'samurai';
     ctx.setLight({
       sky: new THREE.Color('#7a2232'),
       ground: new THREE.Color('#14050b'),
       hi: 1.28,
       sun: new THREE.Color('#ffa28c'),
       si: 1.95,
-      sunPos: new THREE.Vector3(-1.8, 5.2, -5.0),
+      sunPos: withKatana ? new THREE.Vector3(2.6, 3.4, 4.0) : new THREE.Vector3(-1.8, 5.2, -5.0), // 칼은 앞에서 비춰야 보임
       sunAt: new THREE.Vector3(0, 0.9, 0),
     });
 
@@ -493,29 +503,32 @@ export const samurai = {
         const sheatheK = easeInOut(lin(t, 1.35, CLICK_T - 0.04));
         const snapK = easeOut(lin(t, CLICK_T - 0.04, CLICK_T + 0.08));
 
+        // ⚔️ 짝 탁구채(칼)면 칼날을 손으로 훑어 끄는 납도 (docs/dev/paddle-myth.md)
+        const kat = withKatana ? katanaVictory(ctx.winner.paddleModel, t, CLICK_T) : null;
+        if (kat) ctx.winner.arm.rotation.order = 'YXZ';
         ctx.poseChar(ctx.winner, {
           pos: [0.18, 0, 0.35],
-          rotY: wk.rotY,
+          rotY: kat ? kat.rotY : wk.rotY,
           hipRoll: -wk.side * 0.45,
           bend: {
             fwd: wk.fwd + tenseSway * 0.7 - snapSpring * 0.14,
             side: wk.side + tenseSway,
-            twist: wk.twist + snapSpring * 0.24,
+            twist: wk.twist * (kat ? 0.3 : 1) + snapSpring * 0.24,
             squash: clamp(wk.squash + snapSpring * 0.06, 0.75, 1.15),
             gaze: wk.gaze,
           },
           headRot: [wk.headX, wk.headY - snapSpring * 0.08, wk.headZ],
-          armPos: [
+          armPos: kat ? kat.armPos : [
             lerp(0.36, -0.14, sheatheK),
             lerp(0.76, 0.56, sheatheK),
             lerp(-0.28, -0.12, sheatheK),
           ],
-          armRot: [
+          armRot: kat ? kat.armRot : [
             lerp(-0.25, 0.72, sheatheK) + snapK * 0.14,
             lerp(-0.4, 0.85, sheatheK),
             lerp(-0.6, 0.42, sheatheK),
           ],
-          leftHand: [lerp(-0.22, -0.20, sheatheK), lerp(0.56, 0.54, sheatheK), -0.16],
+          leftHand: kat?.leftHand || [lerp(-0.22, -0.20, sheatheK), lerp(0.56, 0.54, sheatheK), -0.16],
         });
 
         // ── 2v2 팀원: t >= 4.0 공중 강하 → 깊은 사무라이 무릎 꿇기 대기 자세 (fwd: 0.5, squash: 0.75 + spring) ──
@@ -609,7 +622,7 @@ export const samurai = {
 
         // ── 시네마틱 카메라: camKeys (하드 컷) + '찰칵!' 날카로운 fovKick + 긴장된 미세 camDrift ──
         const kick = fovKick(t, CLICK_T, -7.5, 0.28, rm);
-        ctx.camKeys(CAM_KEYS, t, { drift: 0.024, fovOffset: kick });
+        ctx.camKeys(kat ? CAM_KEYS_KATANA : CAM_KEYS, t, { drift: 0.024, fovOffset: kick });
 
         const shk = spike(t, CLICK_T + 0.02, 0.02, 0.22, 0.11);
         if (shk > 0.002) ctx.shake(shk, t);

@@ -325,7 +325,7 @@ const GUITAR_CHORDS = [
 let chordIdx = 0;
 
 // 소리마다 음량 맞추기 (기본 타구음과 비슷하게 들리게. 수세미는 일부러 작게)
-const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05 };
+const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1 };
 
 const HIT_SKINS = {
   // 식빵·바게트·도넛·와플·피자: 빵 '푸석'
@@ -487,6 +487,25 @@ const HIT_SKINS = {
     lfo.stop(t + len + 0.05);
     burst(o, t, { f: 2200, q: 1, amp: 0.04 * k, a: 0.01, d: len * 0.4 }); // 바람 새는 소리
     mode(o, t, 260, 0.16 * k, 0.014); // 고무 '퐁'
+  },
+  // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
+  katana(o, t, { k, p, grade }) {
+    const long = grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3;
+    burst(o, t, { f: 2600, f2: 5200, q: 1.4, amp: 0.16 * k, a: 0.002, d: 0.02, sweep: 0.04 });
+    mode(o, t, 1480 * p, 0.3 * k, 0.05 + 0.1 * long);
+    mode(o, t, 2390 * p, 0.17 * k, 0.04 + 0.12 * long);
+    mode(o, t, 3920 * p, 0.09 * k, 0.03 + 0.08 * long);
+    mode(o, t, 210 * p, 0.3 * k, 0.016);
+  },
+  katana_wake(o, t, { k }) { // 깨어남: 지직 → 우르릉
+    crackle(o, t, 16, 0.3, 1800, 6000, 0.3 * k);
+    burst(o, t, { type: 'lowpass', f: 900, f2: 120, q: 0.8, amp: 0.55 * k, a: 0.01, d: 0.16, sweep: 0.3 });
+    mode(o, t, 74, 0.5 * k, 0.22, 0.6);
+    mode(o, t + 0.03, 1480, 0.14 * k, 0.3);
+  },
+  katana_click(o, t, { k }) { // 납도 '찰칵'
+    tick(o, t, 4200, 5, 0.5 * k, 0.01); tick(o, t + 0.045, 3000, 4, 0.6 * k, 0.012);
+    mode(o, t + 0.045, 3100, 0.13 * k, 0.12); mode(o, t + 0.045, 190, 0.3 * k, 0.02);
   },
   // 뿅망치: '뿅!' (음이 위로 미끄러짐) + 주름 '퍽'
   hammer(o, t, { k, grade }) {

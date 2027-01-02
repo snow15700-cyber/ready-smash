@@ -1198,6 +1198,7 @@ export function makeCharacter(paddleColor) {
       custom.add(model);
     }
     api.paddleModel = model || null;
+    api.hands?.syncPaddle(); // 모양마다 쥐는 자리
     handle.visible = blade.visible = !model;
     if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
   };

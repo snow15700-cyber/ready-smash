@@ -229,6 +229,11 @@ const HITS = {
     emit({ tex: 'drop', n: [5, 8, 13][lv], color: ['#8fdcff', '#c9f0ff', '#5cc4f5'], size: 0.026, life: 0.6, speed: 1.2, up: 1.8, g: 7, rot: 0 });
     emit({ tex: 'bubble', n: [2, 3, 6][lv], color: ['#ffffff', '#d5f3ff'], size: 0.035, grow: 1.5, life: 1.2, speed: 0.4, up: 0.5, g: -0.35, drag: 2, wob: 0.3, rot: 0 });
   },
+  katana(emit, lv) { // 신화 칼: 붉은 불티 + 칼빛
+    emit({ tex: 'dot', n: [5, 9, 16][lv], color: ['#ffffff', '#ff4050', '#ff9a86'], size: 0.012, life: 0.42, speed: 2.3, up: 0.7, g: 4, add: true });
+    emit({ tex: 'star4', n: [1, 1, 3][lv], color: ['#ffffff', '#ffb8b0'], size: [0.05, 0.075, 0.1][lv], grow: 0.4, life: 0.24, speed: 0.5, up: 0.1, add: true, spin: 5 });
+    if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ff3344', size: 0.07, grow: 4.6, life: 0.3, speed: 0, up: 0, add: true });
+  },
   hammer(emit, lv) { // 별이 팡 + '뿅!'
     emit({ tex: 'star5', n: [3, 5, 8][lv], color: ['#ffd23d', '#ffe680', '#ff8fa3'], size: 0.055, grow: 0.7, life: 0.65, speed: 1.4, up: 0.9, g: 2.5, drag: 2.2, spin: 7 });
     if (lv >= 1) emit({ tex: 'ppyong', n: 1, color: '#ffffff', size: lv === 2 ? 0.115 : 0.085, grow: 1.25, life: 0.6, speed: 0, up: 0.5, drag: 3, rot: rnd(-0.25, 0.25), pop: true });

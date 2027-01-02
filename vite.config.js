@@ -99,6 +99,7 @@ const devMockInputs = {
   songMock: page('song-mock.html'), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
   splashMock: page('splash-mock.html'), // 🌊 낚시 물보라 예전 vs 지금 게임 (docs/dev/fishing/catch.md 4-7)
   bounceMock: page('bounce-mock.html'), // 🏓 탁구 바운드·기본 스매시 예전 vs 지금 게임 (docs/dev/smash.md 6장)
+  paddleMock: page('paddle-mock.html'), // ⚔️ 신화 탁구채 시안 (docs/dev/paddle-myth.md)
   smashMock: page('smash-mock.html'), // 🎬 전설 스매시 컷신 모아 보기 (docs/dev/smash.md 4장)
   swordMock: page('sword-mock.html'), // ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md)
   carupMock: page('carup-mock.html'), // 🚗 자동차 강화 1단계 시안 (docs/dev/carup.md)
