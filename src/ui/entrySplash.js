@@ -57,7 +57,7 @@ let placeOk; const placed = new Promise((r) => { placeOk = r; });
 
 // 이번 그림의 재료: 어디·어느 안·사진 주소·카메라와 공 자리
 function sceneOf() {
-  const pick = SOLO ? 2 : +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null, m: QUIET_M }, tall = QUIET_M && innerHeight > innerWidth;
+  const pick = SOLO ? 2 : +Q.get('entry') || (Math.random() < 0.5 ? 1 : 2), home = S.at === 'home', o = { v: pick, at: S.at, short: SOLO || S.mode === 'short', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, pics: null, scene: null, m: QUIET_M }, tall = QUIET_M && innerHeight > innerWidth;
   S.plazaMsgs = MSG.plaza; S.msgs = MSG[S.at];
   if (pick !== 1) return o;
   if (home) { // 내 집 사진 (지난번 집에 있을 때 찍어 둔 것, entryPics.js). 없으면 2안
@@ -223,7 +223,7 @@ export const entrySplash = {
     if (S.boot) return true;
     if (!S.started) return false;
     if (!S.placed || S.at === 'home') return true;
-    if (!S.prepDone && S.waited < MAX_WAIT) return true;
+    if (!S.prepDone && S.waited < MAX_WAIT) return !SOLO; // 🏓 탁구 입구는 여기서 쉬면 안 됨: 빵집이 이 루프에서 지어져야 준비가 끝남 (쉬면 서로 기다리다 12초)
     return S.warmFrames >= WARM_FRAMES && S.authDone && S.plazaReady;
   },
 };
