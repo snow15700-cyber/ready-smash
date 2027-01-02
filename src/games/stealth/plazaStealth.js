@@ -178,7 +178,7 @@ function focus(on, dt = 0) { if (!S || !V()) return; const cam = V().cam; if (on
 function reelFrame(nowS, dt, me) {
   const t = S.tackle; if (!t) return; S.atSpot = !!S.spot && !S.down && hypot(me[0] - S.spot[0], me[1] - S.spot[1]) < REACH && S.fish.length < most(); const at = S.atSpot && !S.on && !S.paused && !S.over;
   if (S.spot) S.shade.tick(nowS, dt, S.atSpot && !S.over, bigNow(), S.spot, S.spotYaw, hold && at); focus(at && hold, dt); spin(at && !S.down);
-  if (!at || (S.step && !hold && !S.reel)) { t.show(false); if (!S.atSpot && S.reel) S.reel = Math.max(0, S.reel - dt * REEL.slip); return; }
+  if (!at || (S.step && !hold && !S.reel)) { t.show(false); if (S.reel && (!S.atSpot || (S.on && !S.paused && !S.over))) S.reel = Math.max(0, S.reel - dt * (S.atSpot ? REEL.box : REEL.slip)); return; } // 상자 안에서도 천천히 풀림 (1/2 사용자)
   grip(false); t.show(true, me); const pull = hold; S.reel = Math.max(0, Math.min(1, S.reel + (pull ? dt / (REEL.sec * (bigNow() && S.reel >= WHEEL.stop ? (GREED.bigSec - WHEEL.stop) / (1 - WHEEL.stop) : 1)) : -dt * REEL.slip))); S.c.group.rotation.y = t.yaw; t.tick(nowS, S.reel, pull ? 1 : 0, me); // 몸은 물을 보고, 고개(화면)만 돎
   if (!known() && S.reel >= WHEEL.stop) { S.shown = S.fish.length + 1; if (!E().sunja) { saw(S.fish.length); S.peek = sawAt(); } sfx('grade', S.big > 0); draw(true); }
   if (S.reel >= 1) caught1(t, me);
