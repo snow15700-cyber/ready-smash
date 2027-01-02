@@ -996,7 +996,7 @@ export function createWorld(canvas) {
       const stg = world.cutStage || smashCut.stage;
       if (stg) { world.postOn = false; renderStage(stg); }
       else if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
-      else { if (!plaza?.root.visible) world.gradeArena(); renderer.render(scene, camera); clearGrade(); } // 물결 중(광장도 보임)에는 plazaBubble.js가 두 색감을 섞음
+      else { if (!plaza?.root.visible) world.gradeArena(); renderer.render(scene, camera); clearGrade(); }
     },
     gradeArena() { if (arena?.grade && arena.root.visible) setGrade(renderer, arena.grade); }, // 이번 그리기에 배경 색감 켜기 (색감 grade가 있는 배경만)
     setArena,

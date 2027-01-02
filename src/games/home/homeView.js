@@ -1459,7 +1459,6 @@ export function createHomeView(canvas, o) {
     // 👀 쉼터 관전 (31장): 지금 카메라 쪽 · 경기장에서 돌아온 자리에 서기
     camYaw: () => cam.yaw,
     putAt([x, z], yaw) { const p = out && rules.nearest(x, z); if (!p) return; [st.x, st.z] = p; st.path = []; st.pathId++; st.moving = false; st.yaw = cam.yaw = yaw; out.y = walkY(...p); mark.visible = false; cam.init = false; lookNear(); },
-    tableXY() { const v = new THREE.Vector3(PARK_TABLE[0], walkY(...PARK_TABLE) + 0.8, PARK_TABLE[1]).project(camera); return v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 ? [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] : null; },
     furn: () => furn, light: () => lit, nearAt, toDoor, atShop, toSled, sled: () => sled, snow: () => snow, npc: () => resi || npc, resident: () => resi, folk: () => folk, frontAt: (lot) => village?.world.fronts[lot] || null, puck: () => puck, train: () => train, party: () => party, fight: () => fight, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },
     // 👥 친구 차로 같이 오고 감 (village.md 26-13의 4-2): rideIn 다리에서 운전자를 기다림 → fogIn 앉은 뒤 안개 속에서 시작 → fogGo(-1 걷힘 · 1 짙어짐)
     rideIn(id, s) { const p = rules.nearest(LANE, 81) || [st.x, st.z]; [st.x, st.z] = p; st.path = []; st.yaw = cam.yaw = 0; pals?.come(id, s); cam.init = false; },
