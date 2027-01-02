@@ -91,6 +91,10 @@ export function initAudio() {
   loadMeows();
   pmark(`소리 켜기 ${(performance.now() - t0).toFixed(0)}ms${early ? '' : ' (미리 준비 못 함)'}`);
 }
+export function getAudio() {
+  initAudio();
+  return { ctx, master, dryBus, revSend, noiseBuf };
+}
 
 function makeIR(ac, seconds, predelay) {
   const rate = ac.sampleRate;

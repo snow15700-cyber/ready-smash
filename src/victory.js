@@ -11,7 +11,7 @@
 // 보기만 다름 (판정·경기 메시지 그대로)
 import * as THREE from 'three';
 import { EMOTES, TIME, emoteCurve, emoteSfx, playEmote } from './emotes.js';
-import { EMOTES_NEW, playNewEmote } from './emotesNew.js';
+import { getMythicEmote, isMythicEmote, playMythicVictory } from './mythicEmotes/index.js';
 import { ITEM, emoteSlots } from './items.js';
 import { BENDY } from './motion/emotePoses.js';
 import { playEmoteSfx } from './audio.js';
@@ -42,7 +42,7 @@ function hash(s) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-const hasPose = (k) => !!(EMOTES[k] || EMOTES_NEW[k]);
+const hasPose = (k) => !!(EMOTES[k] || isMythicEmote(k));
 // 그 사람이 고른 4칸 (동작 키, 빈칸 뺌)
 export const poseKeys = (look) => emoteSlots(look).filter((id) => id && hasPose(ITEM[id]?.emote)).map((id) => ITEM[id].emote);
 // 그 사람이 고른 4칸 중 하나 (없으면 null)
@@ -63,9 +63,11 @@ export function startVictory(game, winner, score, held = false) {
   for (const slot of two ? [0, 1] : [0]) {
     const keys = poseKeys(looks[winner]?.[slot]);
     const mine = !game.spectator && game.mySide === winner && game.mySlot === slot;
-    list.push({ slot, keys, mine, id: keys.length ? undefined : null, at: null, fallback: pickPose(looks[winner]?.[slot], `${seed}|${slot}`), c: game.charOf(winner, slot), play: null, a: 0, from: null, newPlay: null });
+    list.push({ slot, keys, mine, id: keys.length ? undefined : null, at: null, fallback: pickPose(looks[winner]?.[slot], `${seed}|${slot}`), c: game.charOf(winner, slot), play: null, a: 0, from: null, mythPlay: null });
   }
-  const v = { winner, list, seed, score: [score[0], score[1]], rallyMax: game.ach?.rallyMax || 0, t0: null, cam: two ? CAM.two : CAM.one, run: 0, line: null, dur: null, t: 0, mythMain: null, held, line0: held ? LINE_CUT : LINE, off: 0, hideResult: false, resultShowAt: null };
+  const loserSide = 1 - winner;
+  const losers = (two ? [0, 1] : [0]).map((slot) => game.charOf(loserSide, slot)).filter(Boolean);
+  const v = { winner, loserSide, list, losers, seed, score: [score[0], score[1]], rallyMax: game.ach?.rallyMax || 0, t0: null, cam: two ? CAM.two : CAM.one, run: 0, line: null, dur: null, t: 0, mythMain: null, held, line0: held ? LINE_CUT : LINE, off: 0, hideResult: false, resultShowAt: null };
   settle(v);
   return v;
 }
@@ -97,26 +99,26 @@ function settle(v) {
   if (v.dur != null || v.list.some((p) => p.id === undefined)) return;
   const posing = v.list.filter((p) => p.id);
   if (!posing.length) { v.dur = v.held ? NO_POSE_FIN : NO_POSE; v.line = v.held ? LINE_CUT : null; return; }
-  // 2v2 신화 충돌 규칙: 1명 신화 → 단독 컷신(+팀원 피니시 합류) / 2명 모두 신화 → 랜덤 1명 메인(+다른 1명 피니시 합류)
-  const myths = posing.filter((p) => EMOTES_NEW[p.id]?.hasCutscene);
+  // 2v2 신화 충돌 규칙: 1명 신화 → 단독 메인(+팀원 피니시 합류) / 2명 모두 신화 → 랜덤 1명 메인(+다른 1명 피니시 합류)
+  const myths = posing.filter((p) => isMythicEmote(p.id));
   if (myths.length) {
     const main = myths.length > 1 ? myths[hash(`${v.seed}|myth`) % myths.length] : myths[0];
-    const def = EMOTES_NEW[main.id];
+    const def = getMythicEmote(main.id);
+    const len = def?.len ?? 6.0;
     v.mythMain = main;
     v.line = main.at;
-    v.dur = main.at + def.len;
+    v.dur = main.at + len;
     v.hideResult = true;
-    v.resultShowAt = main.at + Math.max(0, def.len - 2.0);
+    v.resultShowAt = main.at + Math.max(0, len - 2.0);
     return;
   }
-  const maxLen = Math.max(...posing.map((p) => EMOTES_NEW[p.id]?.len ?? POSE));
   v.line = Math.min(...posing.map((p) => p.at)); // 결과 띠가 위로 올라가는 시각
-  v.dur = Math.max(...posing.map((p) => p.at)) + maxLen;
+  v.dur = Math.max(...posing.map((p) => p.at)) + POSE;
   if (v.list.length === 1 && v.list[0].id === 'angler') v.cam = CAM.angler;
 }
 
 // 이 캐릭터는 승리 화면이 움직임 (game.update의 경기 움직임에서 뺌)
-export const victoryOwns = (v, c) => !!v && !v.held && v.list.some((p) => p.c === c);
+export const victoryOwns = (v, c) => !!v && !v.held && (v.list.some((p) => p.c === c) || (!!v.mythMain && v.losers.includes(c)));
 
 // 매 프레임 (game.update에서 캐릭터 움직임 다음에)
 export function tickVictory(game, v, now) {
@@ -131,6 +133,43 @@ export function tickVictory(game, v, now) {
   }
   const names = game.playerNames, titles = game.playerTitles;
   const myth = v.mythMain;
+  // 🔴 신화 감정표현 전용 컷신 진행 중에는 메인 컷신이 승자·팀원·패자(1~2명)와 카메라를 모두 제어
+  if (myth && t >= myth.at) {
+    for (const p of v.list) {
+      if (!p.from) {
+        p.from = p.c.group.position.clone();
+        p.rotY = p.c.group.rotation.y;
+        p.c.setOpacity(1, 1);
+        p.c.fade = null;
+        p.c.setHold(true);
+      }
+      p.c.setTag(null);
+    }
+    if (!myth.mythPlay) {
+      const mate = v.list.find((x) => x !== myth) || null;
+      const loserSlots = two ? [0, 1] : [0];
+      myth.mythPlay = playMythicVictory(myth.id, {
+        world: game.w,
+        winner: myth.c,
+        teammate: mate?.c || null,
+        losers: v.losers,
+        sound: true,
+        mode: 'victory',
+        meta: {
+          winnerName: names?.[v.winner]?.[myth.slot] || game.names?.[v.winner] || 'WINNER',
+          teammateName: mate ? (names?.[v.winner]?.[mate.slot] || '') : '',
+          loserNames: loserSlots.map((sl) => names?.[v.loserSide]?.[sl] || game.names?.[v.loserSide] || ''),
+          score: [v.score[v.winner], v.score[v.loserSide]],
+          rallyMax: v.rallyMax,
+          is2v2: two,
+          isPreview: false,
+        },
+      });
+    }
+    myth.mythPlay?.tick(Math.max(0, t - myth.at));
+    return;
+  }
+
   for (const [i, p] of v.list.entries()) {
     const c = p.c;
     if (!p.from) { // 처음: 경기 자리·방향 기억, 또렷하게, 탁구채는 몸 옆
@@ -140,21 +179,6 @@ export function tickVictory(game, v, now) {
       c.fade = null;
       c.setHold(true);
     }
-    // 신화급 메인 컷신 중 팀원은 마지막 피니시(joinAt)에 합류
-    if (myth && p !== myth) {
-      const mDef = EMOTES_NEW[myth.id];
-      const elapsed = t - myth.at;
-      const joined = elapsed >= (mDef.joinAt ?? mDef.len - 2.2);
-      c.group.visible = !myth || t < myth.at || joined;
-      if (joined) {
-        const jk = ease(Math.min(1, (elapsed - (mDef.joinAt ?? mDef.len - 2.2)) / 0.45));
-        c.group.position.set(1.15 * m * (1 - jk) + 0.9 * m * jk, Math.sin(jk * Math.PI) * 0.14, m * (CHAR_Z + 0.3));
-        c.group.rotation.y = p.rotY + Math.PI;
-        holdPose(c, now, i);
-        continue;
-      }
-      if (t >= myth.at) continue;
-    }
     // ① 도열: 시작 연출과 같은 자리(1대1 가운데, 2대2 좌우 0.45m)로 걸어가며 카메라 쪽으로 돌아섬
     const k = v.off ? 1 : ease(Math.min(1, t / MOVE));
     const x = two && !myth ? (p.slot === 0 ? -0.45 : 0.45) * m : 0;
@@ -163,23 +187,7 @@ export function tickVictory(game, v, now) {
     const posing = p.id && t >= p.at;
     c.setTag(posing ? null : names?.[v.winner]?.[p.slot] || null, false, titles?.[v.winner]?.[p.slot] || '');
     if (!posing) { c.body.rotation.set(0, 0, 0); c.body.position.y = Math.sin(now * 2.6 + i) * 0.008; holdPose(c, now, i); continue; }
-    // ②-A 신작 전설·신화급 (src/emotesNew.js)
-    if (EMOTES_NEW[p.id]) {
-      const def = EMOTES_NEW[p.id];
-      if (!p.newPlay) {
-        p.newPlay = playNewEmote(c, p.id, {
-          viewMode: two ? 'victory2v2' : 'victory',
-          camera: game.w?.camera || null,
-          renderer: game.w?.renderer || null,
-          sound: true,
-          match: { score: v.score[v.winner], rallyMax: v.rallyMax },
-          useOverlay: !game.spectator || def.hasCutscene,
-        });
-      }
-      p.newPlay.tick(Math.min(def.len, Math.max(0, t - p.at)));
-      continue;
-    }
-    // ②-B 기존 감정표현 (src/emotes.js)
+    // ② 기존 감정표현 (src/emotes.js)
     if (!p.play) {
       v.run = v.cam.r + SIU_BEHIND;
       if (p.id === 'siu') c.group.rotation.y = p.rotY; // SIUUUUUU는 카메라 뒤로 빠졌다가 탁구대 쪽으로 달려옴
@@ -198,10 +206,10 @@ export function tickVictory(game, v, now) {
 
 // 결과 화면 동안인지 (관전 거품은 경기 채널이 늦게 닫히면 그 뒤엔 원래 카메라로)
 export const victoryCamOn = (v, now) => !!v && !v.held && (v.t0 == null || v.dur == null || now - v.t0 < v.dur);
-// 카메라(모든 화면): 이긴 팀 탁구대 뒤쪽으로 부드럽게 (신작 전설·신화급은 playNewEmote가 카메라를 직접 제어)
+// 카메라(모든 화면): 이긴 팀 탁구대 뒤쪽으로 부드럽게 (신화 감정표현 컷신 중엔 컷신이 직접 제어)
 const tp = new THREE.Vector3(), tl = new THREE.Vector3();
 export function victoryCam(game, v, dt) {
-  if (v.list.some((p) => p.newPlay)) return;
+  if (v.mythMain?.mythPlay) return;
   const w = game.w, cam = w.camera, m = sideSign(v.winner), C = v.cam;
   const x = 0, z = m * CHAR_Z; // 도열 자리 가운데
   // 뒤 = 탁구대에서 먼 쪽(+m). 옆으로 조금 비켜서 비스듬히
@@ -224,9 +232,9 @@ export function victoryCam(game, v, dt) {
 // 끝 (경기 화면을 닫을 때): 손·탁구채·방향을 원래대로 (캐릭터는 다음 경기에 다시 씀)
 export function endVictory(v) {
   for (const p of v?.list || []) {
-    if (!p.from) continue;
     p.play?.clear();
-    p.newPlay?.clear();
+    p.mythPlay?.clear();
+    if (!p.from) continue;
     p.c.group.visible = true;
     p.c.group.rotation.y = p.rotY;
     p.c.setHold(false);

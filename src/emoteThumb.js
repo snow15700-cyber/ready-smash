@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeCharacter } from './scene.js';
 import { makeFace } from './faces.js';
 import { EMOTES, playEmote } from './emotes.js';
+import { isMythicEmote, mythicEmoteImage } from './mythicEmotes/index.js';
 import { snap } from './items.js';
 
 // 고급·전설: 동작 시작부터 몇 초째 모습을 찍을지 (가장 그 동작다운 순간)
@@ -15,6 +16,7 @@ const FACE = { doze: 'sleepy', slump: 'teary', siu: 'glare', charge: 'glare', he
 const FIT = 1.12; // 테두리 여백 (1 = 꽉 차게)
 
 export async function emoteImage(it, px = 128) { // Promise (깃발 그림 등이 다 불러와진 뒤 찍음)
+  if (isMythicEmote(it?.emote)) return mythicEmoteImage(it, px);
   const c = makeCharacter('#e0333c');
   c.setHold(true);
   c.setFace(makeFace(FACE[it.emote] || 'happy'));

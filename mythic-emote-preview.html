@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>신화 감정표현 프리뷰 (Mythic Emotes)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #090c14; color: #eef2ff;
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #stage-wrap {
+      position: fixed; inset: 0; overflow: hidden;
+    }
+    #stage-wrap canvas { display: block; width: 100%; height: 100%; }
+    #ui {
+      position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 60;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 12px 14px; border-radius: 14px;
+      background: rgba(11, 14, 24, 0.82); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .emotes { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e8ecff; font: 600 12px/1.2 inherit;
+      padding: 7px 11px; border-radius: 9px; cursor: pointer;
+      transition: background .15s, border-color .15s, transform .1s;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.14); }
+    button:active { transform: translateY(1px); }
+    button.on {
+      background: linear-gradient(135deg, #c7254e, #ff6b6b);
+      border-color: #ffd6a5; color: #fff;
+      box-shadow: 0 0 14px rgba(255, 107, 107, 0.4);
+    }
+    button.mode.on {
+      background: linear-gradient(135deg, #2563eb, #38bdf8);
+      border-color: #bae6fd;
+    }
+    .sep { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.15); margin: 0 4px; }
+    .scrub-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
+    #scrub { flex: 1; accent-color: #ff6b6b; cursor: pointer; }
+    #time-label { font: 700 12px/1 monospace; min-width: 86px; text-align: right; color: #cbd5f5; }
+    label.chk {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; color: #cbd5f5; cursor: pointer; user-select: none;
+    }
+    #hud-info {
+      position: fixed; top: 12px; left: 14px; z-index: 60;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(11, 14, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px; font-weight: 700; color: #f1f5f9;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap"></div>
+  <div id="hud-info">Mythic Emote Preview</div>
+
+  <div id="ui">
+    <div class="emotes" id="emote-btns"></div>
+    <div class="row">
+      <button type="button" class="mode on" data-mode="1v1">1v1 승리</button>
+      <button type="button" class="mode" data-mode="2v2">2v2 승리</button>
+      <button type="button" class="mode" data-mode="plaza">광장 (Plaza)</button>
+      <button type="button" class="mode" data-mode="preview">옷장/상점 프리뷰</button>
+      <span class="sep"></span>
+      <button type="button" id="btn-play">⏸ 일시정지</button>
+      <button type="button" id="btn-restart">↺ 처음부터</button>
+      <div class="scrub-wrap">
+        <input id="scrub" type="range" min="0" max="6" step="0.01" value="0" />
+        <span id="time-label">0.00 / 6.00s</span>
+      </div>
+      <span class="sep"></span>
+      <label class="chk"><input type="checkbox" id="chk-sound" checked /> 사운드</label>
+      <label class="chk"><input type="checkbox" id="chk-reduced" /> 모션 줄이기</label>
+    </div>
+  </div>
+
+  <script type="module" src="/src/mythicEmotes/previewPage.js"></script>
+</body>
+</html>
