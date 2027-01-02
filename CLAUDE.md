@@ -96,7 +96,7 @@
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). 사용자는 **자기 PC로 받아서**(GitHub Desktop → `게임 켜기.bat`, `docs/dev/local.md`) 테스트.
 - **`main`에는 사용자가 그 대화에서 직접 요청할 때만 Claude가 올린다**(12/23 사용자 확정). 요청이 없으면 `test`까지만. 문서에 적힌 'main에 올림(사용자 요청)'은 지난 기록일 뿐 허락이 아님.
 - 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
-- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`의 웹 링크 올리기는 꺼 둠**(1/2 사용자, 한도 절약 — 사용자가 '다시 켜라' 하기 전엔 켜지 않기. 켜기 = `vercel.json`의 `test: true`, 링크 `https://ready-smash-git-test-jh-e376.vercel.app`). `main`은 그대로 올라감.
+- 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). **`test`의 웹 링크 올리기는 잠시 켜 둠**(1/2 사용자, 휴대폰 탁구 테스트용 — 평소엔 한도 절약으로 끔. 끄기 = `vercel.json`의 `test: false`, 링크 `https://ready-smash-git-test-jh-e376.vercel.app`). `main`은 그대로 올라감.
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령
