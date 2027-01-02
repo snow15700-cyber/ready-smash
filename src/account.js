@@ -561,6 +561,11 @@ export async function buyFurn(id) {
   } else if (r.status === 'off' && account.furn && !account.furn.off.includes(id)) account.furn.off.push(id);
   return r;
 }
+// 🧪 시리즈 칭호 모두 받기 (로컬 가짜 서버에서만, 색 확인용 — 코인 없음)
+export async function testTitles() {
+  if (ONLINE || !account.loggedIn) return { status: 'bad' };
+  return takeAch(await call('local_test_titles', { p_token: token() }));
+}
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
 export async function testEmotes() {
   if (ONLINE || !account.loggedIn) return { status: 'bad' };

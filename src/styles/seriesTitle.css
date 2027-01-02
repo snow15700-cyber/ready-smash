@@ -5,3 +5,9 @@
   filter: drop-shadow(0 1px 1.5px #120e20b0) drop-shadow(0 0 5px var(--tg)); animation: srSweep 3.2s ease-in-out infinite; }
 @keyframes srSweep { 0%, 30% { background-position: 100% 0, 0 0; } 75%, 100% { background-position: 0 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .tpill.sr.s3:not(#q):not(#q):not(#q) { animation: none; } }
+/* 시리즈 완성 ★★★ 줄의 아이템 작은 그림 (ui/titles.js) */
+.t-list .a-series { display: flex; gap: 5px; margin: 5px 0 2px; }
+.t-list .a-series span { display: block; width: 34px; height: 34px; border-radius: 4px; background: #efe0c212; overflow: hidden; opacity: .42; }
+.t-list .a-series span.have { opacity: 1; box-shadow: inset 0 0 0 1px #efe0c25c; }
+.t-list .a-series span .myth-shine { display: block; width: 100%; height: 100%; }
+.t-list .a-series span img { display: block; width: 100%; height: 100%; object-fit: contain; margin: 0; }

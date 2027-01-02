@@ -1,4 +1,5 @@
 -- 204 ❄️·△ 스매시·감정표현 시리즈 꾸미기 1차 (docs/dev/cosmetics-series.md)
+-- ⚠️ 현행 아님(P-06): pingpong__set_of → 207번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 198·114를 실행해 둔 상태여야 함.
 --  · 1차 6종 등록 (char 통):
 --    - 이터널 블리자드: body_myth_winter(신화), head_series_winter(전설), acc_series_winter(고급)

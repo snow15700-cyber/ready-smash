@@ -10,7 +10,7 @@ import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, curScreen, show } from './screen.js';
 import { $, QUIET_M, esc, preview, setPreview, world } from './state.js';
-import { setOf, setsWith, setBonusText } from '../sets.js';
+import { SERIES_NEED, seriesHave, seriesOf, setOf, setsWith, setBonusText } from '../sets.js';
 import { arrange, closetTools, emptyNote, splitOwned } from './closetTools.js';
 import { poolList, poolPeek } from './poolList.js';
 import { renderTitles, runAchCheck } from './titles.js';
@@ -461,16 +461,21 @@ function setInfo(it) {
     const on = (id) => look[ITEM[id].cat] === id;
     const piece = (id) => `<b class="${on(id) ? 'on' : ''}">${on(id) ? '✓ ' : ''}${esc(ITEM[id].name)}</b>`;
     if (st.noBonus) {
-      if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, 전용 칭호 해금 (★) <i>더 보기</i>`
-        + `<p>${piece(st.third)}까지 입으면 상위 전용 칭호 해금 (★★)</p></div>`;
-      return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → 전용 칭호 해금 (★)`
-        + `<br>완전 세트: + ${piece(st.third)} → 상위 전용 칭호 해금 (★★)</div>`;
+      if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, 전용 칭호 해금 <i>더 보기</i>`
+        + `<p>${piece(st.third)}까지 입으면 상위 전용 칭호 해금</p></div>`;
+      return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → 전용 칭호 해금`
+        + `<br>완전 세트: + ${piece(st.third)} → 상위 전용 칭호 해금</div>`;
     }
     if (QUIET_M) return `<div class="spot-set">세트 「${esc(st.name)}」 ${piece(st.head)} + ${piece(st.body)}, ${setBonusText(st)} <i>더 보기</i>` // 📱 한 줄만, 누르면 완전 세트까지
       + `<p>${piece(st.third)}까지 입으면 ${setBonusText(st, true)}, 칭호도 받아요</p></div>`;
     return `<div class="spot-set">${ic('sparkle')} 세트 「${esc(st.name)}」: ${piece(st.head)} + ${piece(st.body)} → ${setBonusText(st)}`
       + `<br>완전 세트: + ${piece(st.third)} → ${setBonusText(st, true)} · 칭호도 받아요</div>`;
-  }).join('');
+  }).join('') + seriesInfo(it);
+}
+// 🧩 시리즈 완성 ★★★ 안내 (sets.js SERIES): 아무거나 5개 모으기, 지금 몇 개
+function seriesInfo(it) {
+  const x = seriesOf(it.id);
+  return x ? `<div class="spot-set">「${esc(x.name)}」 시리즈 ${SERIES_NEED}개 모으기: <b class="on">${Math.min(seriesHave(x, account.shop?.owned), SERIES_NEED)} / ${SERIES_NEED}</b> → 전용 칭호</div>` : '';
 }
 
 // ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)

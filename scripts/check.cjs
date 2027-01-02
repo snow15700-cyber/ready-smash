@@ -2541,6 +2541,22 @@ async function sqlCheck() {
       const b4 = buyK(P4[1]); must(b4.status === 'ok' && b4.player.coins === 0 && json(`public.pingpong_equip(${t}, 'paddle', '${P4[1]}')`).status === 'ok', '206: 10,000코인에 사거나 낄 수 없어요');
       json(`public.pingpong_equip(${t}, 'paddle', null)`);
     }
+    // 207 🧩 시리즈 칭호: ★ 머리 + 몸 · ★★ + 악세사리 · ★★★ 아무거나 5개 모으기(4개는 안 됨). 화면 sets.js의 시리즈 표와 서버 표가 같은지도
+    {
+      const S = (await import(path.join(ROOT, 'src', 'sets.js'))), ach = () => { const r = json(`public.pingpong_achievements(${t})`); return new Set(r.got.map((g) => g.id)); };
+      const have = (l) => psql(DB, `delete from public.pingpong_inventory where player_id = '${id}' and item_id = any(array[${S.SERIES.flatMap((x) => x.items).map((i) => `'${i}'`).join()}]); insert into public.pingpong_inventory(player_id, item_id) select '${id}', unnest(array[${l.map((i) => `'${i}'`).join()}]);`);
+      psql(DB, `delete from public.pingpong_ach_got where player_id = '${id}' and ach_id ~ 'series|chef';`);
+      for (const x of S.SERIES) {
+        const st = S.SETS.find((q) => q.id === x.set), wear = (i) => must(json(`public.pingpong_equip(${t}, '${i.split('_')[0]}', '${i}')`).status === 'ok', '207: 못 입어요 ' + i);
+        have(x.items.slice(0, 4)); must(!ach().has('done_series_' + x.k), `207: ${x.k} 4개로 시리즈 완성이 됐어요`);
+        have(x.items.slice(-5)); let g = ach(); must(g.has('done_series_' + x.k), `207: ${x.k} 5개인데 시리즈 완성이 안 돼요`);
+        must(!g.has('set_' + x.set), `207: ${x.k} 안 입었는데 세트 칭호가 나와요`);
+        have(x.items); wear(st.head); wear(st.body); g = ach(); must(g.has('set_' + x.set) && !g.has('setfull_' + x.set), `207: ${x.k} ★이 이상해요`);
+        wear(st.third); must(ach().has('setfull_' + x.set), `207: ${x.k} ★★이 안 나와요`);
+        for (const c of ['head', 'body', st.third.split('_')[0]]) json(`public.pingpong_equip(${t}, '${c}', null)`);
+      }
+      must(json(`public.pingpong_set_title(${t}, 'done_series_winter')`).status === 'ok', '207: ★★★ 칭호를 못 달아요');
+    }
     // 204 🔴 신화는 자기 통에서만: 탁구 = 스매시 · 캐릭터 = 감정표현·몸·머리·악세사리 (둘 다 실제로 나올 만큼 뽑아 봄 — s를 안 쓰면 DB가 한 번만 부름)
     for (const [pool, want] of [['char', 'acc|body|emote|head'], ['arena', 'paddle|smash']]) {
       purseK(100000000); const on = psql(DB, `update public.pingpong_items set on_sale = true where grade = 'myth' and cat in ('smash', 'emote') and not on_sale returning id;`).split('\n').map((x) => x.trim()).filter((x) => /^(smash|emote)_/.test(x));

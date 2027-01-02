@@ -1,10 +1,13 @@
 import { ic } from '../icons.js';
 import { SOLO } from '../solo/flag.js';
-import { account, checkAch, myTitle, setTitle } from '../account.js';
+import { account, checkAch, myTitle, setTitle, testTitles } from '../account.js';
+import { ONLINE } from '../net.js';
+import { seriesTitle } from '../titleColors.js';
 import { ACH, ACHS, ACH_CATS, ACH_GROUPS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
 import { GEAR, gearOfAch, gearState, GEAR_SLOT } from '../games/fishing/gear.js';
-import { GRADES } from '../items.js';
+import { GRADES, ITEM, swatch } from '../items.js';
+import { SERIES, SERIES_NEED, seriesHave } from '../sets.js';
 import { SHOP_MSG, renderDress, setMsg } from './dress.js';
 import { myGear } from './gearText.js';
 import { renderMe } from './login.js';
@@ -106,9 +109,18 @@ function showGear(btn) {
   document.addEventListener('scroll', () => { if (gearOn && Math.abs(gearOn.getBoundingClientRect().top - gearTop) > 2) hideGear(); }, true); // 그림이 진짜로 밀려났을 때만
 }
 
+// 🧩 시리즈 완성 ★★★ (sets.js SERIES): 시리즈 아이템 작은 그림 — 가진 것은 밝게, 없는 것은 흐리게
+const seriesDone = (achId) => (achId.startsWith('done_series_') ? SERIES.find((x) => achId === 'done_series_' + x.k) : null);
+const seriesPics = (achId) => {
+  const x = seriesDone(achId);
+  return x ? `<div class="a-series">${x.items.map((i) => `<span class="${account.shop?.owned.has(i) ? 'have' : ''}" title="${esc(ITEM[i].name)}">${swatch(ITEM[i])}</span>`).join('')}</div>` : '';
+};
+
 // 꾸미기 '🏅 칭호' 탭: 지금 단 칭호 + 분류별 업적 목록 (깬 것은 '달기'. 칭호 글자는 깨기 전에 '???')
 // 지금 몇까지 했는지 [지금, 목표, 단위] — 이 PC가 이미 받아 둔 숫자로 아는 업적만 (나머지는 조건만 보임)
 function progOf(id) {
+  const sr = seriesDone(id);
+  if (sr) return account.shop ? [seriesHave(sr, account.shop.owned), SERIES_NEED, '개'] : null;
   const p = account.player || {}, W = (p.wins_1v1 || 0) + (p.wins_2v2 || 0), L = (p.losses_1v1 || 0) + (p.losses_2v2 || 0);
   return { win30: [W, 30, '승'], win100: [W, 100, '승'], games50: [W + L, 50, '경기'], streak5: [p.win_streak || 0, 5, '연승'], streak10: [p.win_streak || 0, 10, '연승'], rally15: [p.best_rally || 0, 15, '회'], rally30: [p.best_rally || 0, 30, '회'] }[id] || null;
 }
@@ -131,11 +143,11 @@ export function renderTitles() {
   html += '</div><p class="t-hint">업적을 깨면 코인과 칭호를 받아요. 어떤 칭호인지는 깨면 보여요.</p><div class="seg sub t-groups">' + GROUPS.map(([g, name, cats]) => {
     const all = ACHS.filter((a) => cats.includes(a.cat)), k = all.filter((a) => got.has(a.id)).length;
     return `<button class="${g === grp[0] ? 'on' : ''}" data-tgroup="${g}">${name}<small>${k}/${all.length}</small></button>`;
-  }).join('') + '</div><div class="t-list">';
+  }).join('') + '</div>' + (ONLINE || ACHS.every((a) => got.has(a.id) || !seriesTitle(a.title)) ? '' : '<button id="btn-test-titles" class="small">🧪 시리즈 칭호 모두 받기 (이 브라우저에서만)</button>') + '<div class="t-list">';
   for (const [cat, catName] of ACH_CATS.filter(([c]) => grp[2].includes(c))) {
     html += `<h4>${catName}</h4><ul>`;
     const near = (a) => { const q = !got.has(a.id) && progOf(a.id); return q && q[0] / q[1] >= 0.5 ? 1 : 0; };
-    for (const a of ACHS.filter((x) => x.cat === cat).sort((a, b) => near(b) - near(a))) { // 반 넘게 한 것을 위로
+    for (const a of ACHS.filter((x) => x.cat === cat).sort((a, b) => (cat === 'series' ? 0 : near(b) - near(a)))) { // 반 넘게 한 것을 위로 (시리즈는 ★ · ★★ · ★★★ 순서 그대로)
       const have = got.has(a.id), q = !have && progOf(a.id);
 
       const on = cur === a.id;
@@ -146,7 +158,7 @@ export function renderTitles() {
         : `<span class="t-lock">깨면 <i class="coin-dot"></i> ${REWARD[a.grade]}${a.prize ? ` <span class="t-gift">+ 🎁 ${esc(a.prize)}</span>` : ''}${a.live ? '' : '<small>준비 중</small>'}</span>`; // prize = 코인과 같이 주는 옷 (대어잡이)
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
-        + `<div class="a-cond">${esc(a.cond)}${q ? `<b>지금 ${Math.min(q[0], q[1])} / ${q[1]}${q[2]}</b>` : ''}</div>${q ? `<div class="a-bar"><i style="width:${Math.min(100, (q[0] / q[1]) * 100)}%"></i></div>` : ''}`
+        + `<div class="a-cond">${esc(a.cond)}${q ? `<b>지금 ${Math.min(q[0], q[1])} / ${q[1]}${q[2]}</b>` : ''}</div>${q ? `<div class="a-bar"><i style="width:${Math.min(100, (q[0] / q[1]) * 100)}%"></i></div>` : ''}${seriesPics(a.id)}`
         + `${have ? pillHtml(a.id, titleText(a.id, myNemesis())) : ''}</div>${SOLO ? '' : gearBtns(a.id)}${right}</li>`;
     }
     html += '</ul>';
@@ -158,6 +170,11 @@ export function renderTitles() {
 $('pane-title').addEventListener('click', async (e) => {
   const gb = e.target.closest('button[data-tgroup]');
   if (gb) { if (gb.dataset.tgroup !== titleGroup) { playUI('click'); titleGroup = gb.dataset.tgroup; renderTitles(); } return; }
+  if (e.target.closest('#btn-test-titles')) { // 🧪 받은 뒤 꾸미기 묶음의 시리즈 칭호 자리로
+    playUI('coin'); await testTitles(); titleGroup = 'deco'; renderTitles();
+    $('pane-title').querySelector('.tpill.sr')?.closest('li')?.scrollIntoView({ block: 'start' });
+    setMsg('🧪 시리즈 칭호를 모두 받았어요 (이 브라우저에서만)', true); return;
+  }
   const b = e.target.closest('button[data-title]');
   if (!b || b.disabled || titleBusy) return;
   playUI('click');

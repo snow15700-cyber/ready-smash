@@ -26,11 +26,11 @@ export const SETS = [
   // ❄️·△·⚔️·🤠·🎣·🌃·☄️ 스매시·감정표현 시리즈 전용 칭호 세트 (코인 보너스 없음)
   { id: 'series_winter', name: '이터널 블리자드', head: 'head_series_winter', body: 'body_myth_winter', third: 'acc_series_winter', kind: 'title', noBonus: true },
   { id: 'series_triangle', name: '결계 : 삼위일체', head: 'head_series_triangle', body: 'body_myth_triangle', third: 'acc_series_triangle', kind: 'title', noBonus: true },
-  { id: 'series_samurai', name: '천뢰 검호', head: 'head_series_samurai', body: 'body_series_samurai', third: 'acc_series_samurai', kind: 'title', noBonus: true },
-  { id: 'series_western', name: '황혼의 총잡이', head: 'head_series_western', body: 'body_series_western', third: 'acc_series_western', kind: 'title', noBonus: true },
-  { id: 'series_fishing', name: '선착장 냥집사', head: 'head_series_fishing', body: 'body_series_fishing', third: 'acc_series_fishing', kind: 'title', noBonus: true },
-  { id: 'series_neon', name: '네온 러너', head: 'head_series_neon', body: 'body_series_neon', third: 'acc_series_neon', kind: 'title', noBonus: true },
-  { id: 'series_meteor', name: '별의 심판자', head: 'head_series_meteor', body: 'body_series_meteor', third: 'acc_series_meteor', kind: 'title', noBonus: true },
+  { id: 'series_samurai', name: '천뢰일섬', head: 'head_series_samurai', body: 'body_series_samurai', third: 'acc_series_samurai', kind: 'title', noBonus: true },
+  { id: 'series_western', name: '하이눈 매그넘', head: 'head_series_western', body: 'body_series_western', third: 'acc_series_western', kind: 'title', noBonus: true },
+  { id: 'series_fishing', name: '고양이 토스 !', head: 'head_series_fishing', body: 'body_series_fishing', third: 'acc_series_fishing', kind: 'title', noBonus: true },
+  { id: 'series_neon', name: '네온 러시', head: 'head_series_neon', body: 'body_series_neon', third: 'acc_series_neon', kind: 'title', noBonus: true },
+  { id: 'series_meteor', name: '별의 심판', head: 'head_series_meteor', body: 'body_series_meteor', third: 'acc_series_meteor', kind: 'title', noBonus: true },
 ];
 
 // 장착 정보로 세트 찾기: { set, full } 또는 null (머리와 몸이 둘 다 맞아야 세트)
@@ -67,3 +67,19 @@ export const setsWith = (itemId) => SETS.filter((s) => s.head === itemId || s.bo
 
 // 코인 내역 글자 (서버와 같게)
 export const setLabel = (s, full) => `✨ 세트 「${s.name}」${full ? ' 완전' : ''}`;
+
+// 🧩 신화 시리즈 8개 (docs/dev/cosmetics-series.md 6장): 이 중 아무거나 SERIES_NEED개를 가지면(안 입어도 됨) ★★★ '시리즈 완성' 업적 done_series_<k>
+// set = ★·★★ 칭호를 주는 위의 세트. ⚠️ 서버 supabase/207의 pingpong__series_done과 같게. 새 아이템은 여기 한 줄 + SQL
+export const SERIES_NEED = 5;
+export const SERIES = [
+  { k: 'winter', name: '이터널 블리자드', set: 'series_winter', items: ['smash_winter', 'emote_myth_winter', 'body_myth_winter', 'head_series_winter', 'acc_series_winter'] },
+  { k: 'triangle', name: '결계 : 삼위일체', set: 'series_triangle', items: ['smash_triangle', 'emote_myth_triangle', 'body_myth_triangle', 'head_series_triangle', 'acc_series_triangle'] },
+  { k: 'samurai', name: '천뢰일섬', set: 'series_samurai', items: ['smash_samurai', 'paddle_katana', 'emote_myth_samurai', 'body_series_samurai', 'head_series_samurai', 'acc_series_samurai'] },
+  { k: 'western', name: '하이눈 매그넘', set: 'series_western', items: ['smash_western', 'paddle_revolver', 'emote_myth_western', 'body_series_western', 'head_series_western', 'acc_series_western'] },
+  { k: 'bakery', name: '반숙 후라이', set: 'chef', items: ['smash_bakery', 'paddle_pan', 'emote_myth_bakery', 'body_apron', 'head_chef'] },
+  { k: 'fishing', name: '고양이 토스 !', set: 'series_fishing', items: ['smash_fishing', 'emote_myth_fishing', 'body_series_fishing', 'head_series_fishing', 'acc_series_fishing'] },
+  { k: 'neon', name: '네온 러시', set: 'series_neon', items: ['smash_neon', 'paddle_keytar', 'emote_myth_neon', 'body_series_neon', 'head_series_neon', 'acc_series_neon'] },
+  { k: 'meteor', name: '별의 심판', set: 'series_meteor', items: ['smash_meteor', 'paddle_gauntlet', 'emote_myth_meteor', 'body_series_meteor', 'head_series_meteor', 'acc_series_meteor'] },
+];
+export const seriesOf = (itemId) => SERIES.find((x) => x.items.includes(itemId)) || null;
+export const seriesHave = (x, owned) => x.items.filter((i) => owned?.has(i)).length; // owned = 가진 아이템 Set

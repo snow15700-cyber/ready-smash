@@ -16,7 +16,8 @@ import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { BEST_DAYS, DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD, editMemos, kstDay, showMemos } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
 import { studyLocal } from './games/study/rules.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
-import { setOf, setAmount, setLabel } from './sets.js';
+import { SERIES, SERIES_NEED, seriesHave, setOf, setAmount, setLabel } from './sets.js';
+import { seriesTitle } from './titleColors.js';
 import { SET_CATS, SET_ICONS, lookOf } from './outfitSets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
@@ -1911,6 +1912,10 @@ function localServerCore(fn, a) {
   } else if (fn === 'local_test_sale') { // 시험용: 아이템 하나 판매 켜기/끄기 (진짜 서버는 관리자 화면 🏷️ 아이템 탭, 98)
     db.saleOff = a.p_on ? db.saleOff.filter((x) => x !== a.p_item) : [...new Set([...db.saleOff, a.p_item])];
     out = { status: 'ok', off: db.saleOff };
+  } else if (fn === 'local_test_titles') { // 시험용: 🎨 시리즈 칭호 모두 (코인 없음)
+    const p = me();
+    if (p) { p.ach ||= {}; for (const x of Object.values(ACH)) if (seriesTitle(x.title)) p.ach[x.id] ||= new Date().toISOString(); }
+    out = p ? { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([id, at]) => ({ id, at })), new: [] } : { status: 'no_session' };
   } else if (fn === 'local_test_emotes') { // 시험용: 감정표현 모두 (진짜 서버는 운영자 SQL, 67 맨 아래)
     const p = me();
     if (p) { p.owned ||= []; for (const it of ITEMS) if (it.cat === 'emote' && !p.owned.includes(it.id)) p.owned.push(it.id); }
@@ -2257,6 +2262,7 @@ function localServerCore(fn, a) {
         // 24: 세트 칭호 (지금 입은 세트 / 완전 세트)
         const st = setOf(p.equip);
         if (st) grant(['set_' + st.set.id, ...(st.full ? ['setfull_' + st.set.id] : [])]);
+        grant(SERIES.filter((x) => seriesHave(x, new Set(owned)) >= SERIES_NEED).map((x) => 'done_series_' + x.k)); // 207: 시리즈 완성 ★★★
         out = { status: 'ok' };
       } else if (a.p_ach != null && !p.ach[a.p_ach]) out = { status: 'not_owned' };
       else { p.title = a.p_ach; out = { status: 'ok' }; }
