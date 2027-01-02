@@ -9,6 +9,7 @@ import {
 import { fxTex } from '../fx.js';
 import { canvasTex } from '../util.js';
 import { keytarVictory } from '../mythKeytar.js';
+import { stopKeytar } from '../audio.js';
 
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -595,24 +596,26 @@ export const neon = {
 
         // ── 8. 스튜디오 신스웨이브 미니 트랙 (132 BPM 베이스 + 킥 + 라이저 + 2.8초 MASSIVE 비트 드롭 + 아르페지오!) ──
         ctx.audio.once('neon_intro', () => {
-          // 132 BPM 드라이빙 8비트 신스 베이스라인 (0~1.8초)
-          ctx.audio.melody(
-            [
-              [0.0, 82.41, 0.19], [0.227, 82.41, 0.19], [0.454, 82.41, 0.19], [0.681, 98.0, 0.19],
-              [0.909, 98.0, 0.19], [1.136, 110.0, 0.19], [1.363, 110.0, 0.19], [1.59, 123.47, 0.19],
-            ],
-            { voice: 'synth', type: 'sawtooth', detuneCents: 10, filterStart: 1500, filterEnd: 360, gain: 0.14, wet: 0.35 },
-          );
-          playKick(ctx.audio, 0.0, 0.28);
-          playKick(ctx.audio, 0.454, 0.28);
-          playKick(ctx.audio, 0.909, 0.28);
-          playKick(ctx.audio, 1.363, 0.3);
+          if (!keytar) { // 키타를 들었으면 진짜 곡이 나옴(mythKeytar.js keytarVictory)
+            // 132 BPM 드라이빙 8비트 신스 베이스라인 (0~1.8초)
+            ctx.audio.melody(
+              [
+                [0.0, 82.41, 0.19], [0.227, 82.41, 0.19], [0.454, 82.41, 0.19], [0.681, 98.0, 0.19],
+                [0.909, 98.0, 0.19], [1.136, 110.0, 0.19], [1.363, 110.0, 0.19], [1.59, 123.47, 0.19],
+              ],
+              { voice: 'synth', type: 'sawtooth', detuneCents: 10, filterStart: 1500, filterEnd: 360, gain: 0.14, wet: 0.35 },
+            );
+            playKick(ctx.audio, 0.0, 0.28);
+            playKick(ctx.audio, 0.454, 0.28);
+            playKick(ctx.audio, 0.909, 0.28);
+            playKick(ctx.audio, 1.363, 0.3);
+          }
           ctx.audio.burst({ f0: 500, f1: 2800, q: 1.4, type: 'bandpass', dur: 0.32, gain: 0.2, pan: -0.35, wet: 0.45 });
         });
         if (t >= 1.65) {
           ctx.audio.once('neon_riser', () => {
             // 스네어 롤 + 필터 라이저 스윕 → 2.8초 드롭 빌드업!
-            ctx.audio.synth({
+            if (!keytar) ctx.audio.synth({
               freq: 164.81, freqEnd: 987.77, type: 'sawtooth', detuneCents: 14,
               filterStart: 600, filterEnd: 4600, q: 2.4, dur: 1.12, gain: 0.12, attack: 0.08, wet: 0.6,
             });
@@ -626,23 +629,23 @@ export const neon = {
           ctx.audio.once('neon_drop', () => {
             // MASSIVE EDM 비트 드롭!
             ctx.audio.impact({ subFreq: 46, punch: 0.85, crackleCount: 14, filterFreq: 2600, wet: 0.52 });
-            playSupersawChord(ctx.audio, [164.81, 246.94, 329.63, 392.0, 493.88], 1.15, 0.18);
-            playCyberArp(ctx.audio, 0.06);
-            playKick(ctx.audio, 0.454, 0.32);
-            playKick(ctx.audio, 0.909, 0.32);
+            if (!keytar) playSupersawChord(ctx.audio, [164.81, 246.94, 329.63, 392.0, 493.88], 1.15, 0.18);
+            if (!keytar) playCyberArp(ctx.audio, 0.06);
+            if (!keytar) playKick(ctx.audio, 0.454, 0.32);
+            if (!keytar) playKick(ctx.audio, 0.909, 0.32);
           });
         }
         if (t >= 4.0) {
           ctx.audio.once('neon_finale', () => {
             ctx.audio.impact({ subFreq: 52, punch: 0.72, crackleCount: 10, filterFreq: 2400, wet: 0.55 });
-            playSupersawChord(ctx.audio, [130.81, 196.0, 246.94, 329.63, 493.88], 1.55, 0.19);
-            playCyberArp(ctx.audio, 0.08);
-            playKick(ctx.audio, 0.454, 0.3);
-            playKick(ctx.audio, 0.909, 0.3);
+            if (!keytar) playSupersawChord(ctx.audio, [130.81, 196.0, 246.94, 329.63, 493.88], 1.55, 0.19);
+            if (!keytar) playCyberArp(ctx.audio, 0.08);
+            if (!keytar) playKick(ctx.audio, 0.454, 0.3);
+            if (!keytar) playKick(ctx.audio, 0.909, 0.3);
           });
         }
       },
-      clear() {},
+      clear() { if (keytar) stopKeytar(0.15); },
     };
   },
 

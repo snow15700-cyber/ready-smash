@@ -1,4 +1,5 @@
 import { joinLobby } from '../net.js';
+import { SOLO } from '../solo/flag.js';
 import { room } from './room.js';
 import { curScreen } from './screen.js';
 import { myNick } from './state.js';
@@ -13,7 +14,7 @@ let lobbySent = ''; // 마지막으로 올린 내 방 정보
    방장은 '내 경기' 정보를 상태가 바뀔 때만 올린다(사람 수·경기 시작/끝·점수) — 예전 방 목록과 같은 양.
    광장은 이걸로 '경기 중인 탁구대'(점수판·관전)를 안다 (광장 채널에서는 경기 중인 선수가 빠져 있어서). */
 export function syncLobby() {
-  const need = curScreen === 'lobby' || !!room?.host;
+  const need = (!SOLO && curScreen === 'lobby') || !!room?.host; // 🏓 탁구 입구는 상태판을 안 봄 → 내가 방장일 때만 (서버 자리·메시지 아끼기)
   if (need && !lobbyLink) {
     lobbySent = '';
     lobbyLink = joinLobby((list) => { lobbyRooms = cleanRooms(list); });

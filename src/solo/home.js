@@ -7,6 +7,7 @@ import { openKim } from '../games/kimch/hook.js';
 import { learned, prog, sync } from '../games/kimch/progress.js';
 import { startAI } from '../ui/ai.js';
 import { dressHooks, openDress } from '../ui/dress.js';
+import gymLight from '../look/rooms/gym/light.webp';
 import { duoCode, duoInvite, duoOn } from '../ui/duo.js';
 import { soloQm } from '../ui/quickMatch.js';
 import { rmBusy } from '../ui/randomMatch.js';
@@ -33,6 +34,11 @@ function next() {
   return { t: `${n}단계 도전하기`, s: `이번 상대는 ${STAGES[n - 1].rank}`, go: () => openKim(host, { stage: n }) };
 }
 
+// 카톡·인스타 안 브라우저 → 바깥 브라우저로 (로그인이 남고 화면이 넓음). 되는 길이 있을 때만: 카톡 = 카톡이 주는 주소, 안드로이드 = intent (09시 share.js와 같음)
+const UA = navigator.userAgent, IOS = /iP(hone|ad|od)/.test(UA);
+const outside = /KAKAOTALK/i.test(UA) ? () => `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`
+  : /Android/.test(UA) && /Instagram|FBAN|FBAV|Barcelona|NAVER\(|Line\/|DaumApps|; wv\)/i.test(UA) ? () => `intent://${location.href.replace(/^https?:\/\//, '').replace(/#.*/, '')}#Intent;scheme=https;action=android.intent.action.VIEW;end` : null;
+
 let wait = null;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 // [빠른 매치] 단추: 평소 · 기다리는 사람이 있음 · 찾는 중(시간, 누르면 그만)
@@ -55,7 +61,7 @@ async function carry() {
 
 function build() {
   el = Object.assign(document.createElement('div'), { id: 'solo', hidden: true });
-  el.innerHTML = `<div class="so-top"><div class="so-me"></div><button type="button" class="snd-btn"></button></div>
+  el.innerHTML = `<div class="so-top">${outside ? `<button type="button" class="so-out" data-a="out">${IOS ? '사파리' : '크롬'}로 열기</button>` : ''}<div class="so-me"></div><button type="button" class="snd-btn"></button></div>
     <div class="so-main"><h1>준비하시고, <span>스매시!</span></h1><p class="so-sub"></p>
       <div class="so-acts"><button type="button" class="so-go" data-a="go"></button>
         <div class="so-two"><button type="button" class="so-rim so-qm" data-a="quick"></button><button type="button" class="so-rim" data-a="friend">친구와 하기</button></div><button type="button" class="so-rim" data-a="pick">단계와 연습 고르기</button>
@@ -71,6 +77,7 @@ function build() {
   el.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     initAudio(); if (!['plaza', 'closet', 'gacha', 'quick'].includes(a)) playUI('click'); // 옷장·뽑기는 openDress가 소리를 냄
+    if (a === 'out') { location.href = outside(); return; }
     if (a === 'quick') { if (soloQm.state().on) soloQm.stop(); else soloQm.start(); paintQm(); return; }
     if (a === 'friend') { if (rmBusy()) return; if (soloQm.state().on) soloQm.stop(); duoInvite(); return; }
     if (a === 'go') next().go(); else if (a === 'pick') openKim(host); else if (a === 'closet' || a === 'gacha') openDress(a); else if (a === 'login') showLogin(); else if (a === 'out') $('btn-logout').click();
@@ -126,6 +133,7 @@ export function enterSolo(r) {
   if (r !== 'ok') { account.guest = true; account.nick = ''; }
   if (r === 'error') { showLogin('서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 처음 화면으로 가 주세요'); return; }
   showLobby();
+  setTimeout(() => { new Image().src = gymLight; }, 2500); // 경기 기본 배경(체육관)의 그늘 그림을 미리
   import('../games/kimch/run.js').catch(() => {}); // 누르면 바로 시작하게 미리 받기
   const code = duoCode(); // 친구 초대 링크로 옴 → 바로 그 방 (첫 수업은 다음에)
   if (code) { duoInvite(code); return; }
