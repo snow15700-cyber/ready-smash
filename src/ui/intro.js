@@ -255,6 +255,7 @@ export function introFrame(now) {
   for (const side of world.team) for (const c of side) if (!used.has(c)) c.group.visible = false;
   serveRoutine(t, now);
 
+  const tall = world.camera.aspect < 0.8; // 📱 세워 든 휴대폰: 옆에서 찍으면 두 사람이 화면 밖 → 악수는 물러나서, 그 뒤는 우리 쪽 뒤에서 비스듬히
   // 카메라: 1) 상대 팀 앞에서 천천히 다가가기 2) 우리 팀 3) 옆에서 크게 (우리 팀이 왼쪽)
   let pos, look;
   if (ph < 3) {
@@ -264,11 +265,14 @@ export function introFrame(now) {
     const d = I.far + (I.near - I.far) * k;
     pos = [(0.3 - 0.6 * k) * m, I.y, m * (CHAR_Z - d)];
     look = [0, I.lookY, m * CHAR_Z];
-  } else if (shaking) ({ pos, look } = greetCam(u, sx, intro.mode === '2v2'));
-  else {
+  } else if (shaking) {
+    ({ pos, look } = greetCam(u, sx, intro.mode === '2v2'));
+    if (tall) pos = lerp3(look, pos, 1.45);
+  } else {
     const k = ease(Math.min(1, (t - I.p3) / (I.smash - I.p3))); // 카운트다운 내내 천천히 다가감
     pos = [sx * (I.wide - 0.5 * k), I.wideY - 0.2 * k, 0];
     look = [0, I.wideLook, 0];
+    if (tall) { const m = sideSign(intro.mySide); pos = [sx * (1.5 - 0.2 * k), 2.3 - 0.2 * k, m * (CHAR_Z + 2.4 - 0.3 * k)]; look = [0, 0.85, -m * 0.4]; }
     // 카운트다운: 첫 서브하는 사람(A팀 1번) 어깨 너머로 옮겨 가서 공 튀기기를 가까이
     const kc = ease(Math.min(1, Math.max(0, (t - I.cd) / I.serveCam.move)));
     if (kc > 0) {
@@ -277,7 +281,7 @@ export function introFrame(now) {
       look = lerp3(look, [x0 * 0.5, C.lookY, m * C.lookZ], kc);
     }
   }
-  let fov = I.fov;
+  let fov = tall && shaking ? 58 : I.fov;
   // 경기 시작 물결: 광장 카메라 자리 → VS 소개 첫 자리 (살짝 위로 떠오르며)
   const wc = intro.wave ? introHooks.waveFrame?.(t, now) : null;
   if (wc) {

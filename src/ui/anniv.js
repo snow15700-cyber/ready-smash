@@ -13,7 +13,6 @@ import { meHooks, renderMe, updAutoIsDone } from './login.js';
 import { newsOpen } from '../xmas/news.js';
 import { news3Open } from './news3.js';
 import { renderFreeGacha } from './freeGacha.js';
-import { mobileBlocked } from './mobileWhy.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { QM_ON, qmFor, qmGo } from './quickMatch.js';
 import { $, esc } from './state.js';
@@ -321,8 +320,8 @@ function popHtml(st, d) {
 function goHtml(t) {
   if (!t.qm) return `<br><button type="button" class="go" data-a="go">${t.gotxt} ›</button>`;
   const pp = t.qm[0] !== 'bf';
-  if (!QM_ON) { // 휴대폰: 탁구 = 이유 창 · 대어잡이 = 배로 가기
-    return pp ? '<br><button type="button" class="go" data-a="mob">🔒 사람 대결은 PC에서만 해요</button>'
+  if (!QM_ON) { // 휴대폰: 탁구 = 탁구대로 · 대어잡이 = 배로 가기
+    return pp ? '<br><button type="button" class="go" data-a="mob">탁구대에 서기 ›</button>'
       : '<br><button type="button" class="go" data-a="boat">🐋 대어잡이 배로 가기 ›</button>';
   }
   const f = qmFor(t.qm);
@@ -352,7 +351,7 @@ function placePop() {
 function go(sid) {
   const t = TXT[sid];
   if (t.qm) {
-    if (!QM_ON) { if (t.qm[0] === 'bf') { closeAnniv(); plazaApi.spot?.('bfboat'); } else mobileBlocked(); return; }
+    if (!QM_ON) { if (t.qm[0] === 'bf') { closeAnniv(); plazaApi.spot?.('bfboat'); } else { closeAnniv(); hud.toast('광장 탁구대 자리를 눌러 서 보세요', 2400); } return; }
     const why = qmGo(t.qm);
     if (why) { say(why); return; }
     closeAnniv();

@@ -89,8 +89,9 @@ export class Finale {
     me.group.position.set(0, 0, m * CHAR_Z);
     if (me.rig) applyPose(me, me.rig, poseAt(HERO, t));
     const k = 1 - Math.exp(-t * 1.6); // 천천히 다가감. 이름이 왼쪽 아래라 주인공은 조금 오른쪽
-    const at = new Vector3(m * 0.6, 1.18, m * (CHAR_Z - 2.25 + 0.4 * k));
-    cam.position.copy(at); cam.lookAt(m * 0.4, 1.02, m * CHAR_Z);
+    const tall = cam.aspect < 0.8; // 📱 세워 든 휴대폰은 주인공을 가운데에 (이름은 아래)
+    const at = new Vector3(m * (tall ? 0.15 : 0.6), 1.18, m * (CHAR_Z - 2.25 + 0.4 * k));
+    cam.position.copy(at); cam.lookAt(m * (tall ? 0 : 0.4), tall ? 0.9 : 1.02, m * CHAR_Z);
     if (cam.fov !== 45) { cam.fov = 45; cam.updateProjectionMatrix(); }
     w.setBall([0, -1, 0], false); w.setFocus(0); setEcho(0);
     setListener(at.toArray(), [-m, 0, 0]);

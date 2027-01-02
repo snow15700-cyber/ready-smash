@@ -37,7 +37,6 @@ export const IS_MOBILE = new URLSearchParams(location.search).has('mobile')
   || /Android|iPhone|iPad|iPod|Mobile|SamsungBrowser|KAKAOTALK|NAVER/i.test(UA)
   || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) // 아이패드(데스크톱 모드)
   || (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches);
-export const MOBILE_MSG = '🔒 사람 대결은 PC에서만 해요'; // 처음 한 번은 이유 창 (ui/mobileWhy.js, HANDOVER E-15)
 export const QUIET_M = IS_MOBILE && new URLSearchParams(location.search).get('hud') !== 'old'; // 🌙 휴대폰 조용한 모양 (?hud=old = 예전 모양)
 if (IS_MOBILE) {
   document.body.classList.add('mobile');

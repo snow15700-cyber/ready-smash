@@ -143,8 +143,20 @@ html.quiet-m:not(#q) {
   &.qh-on #food-pill { zoom: 1; left: auto !important; right: calc(var(--sa-r) + var(--edge)); top: calc(var(--sa-t) + 74px * var(--m)) !important; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; color: var(--qh-c2); text-shadow: var(--qh-sh); font: 400 var(--t2)/1.4 var(--font-ui); } #food-pill img { display: none; }
   &:is(.qh-menu-on, .qc-open) :is(#food-pill, .npc-pin, #fish-ui .fish-start, .pz-callpop, .hm-near, .hm-dance, .hm-car, .hm-help, .break-banner, .pz-bub) { visibility: hidden; }
 
+  /* ── 탁구대 자리 판 (사람 대결 1대1) ── */
+  :is(#lobby, .home-cover) .pz-table { zoom: calc(1 / var(--ui-scale)); left: 12px; right: 12px; width: auto; max-width: 440px; margin: 0 auto; transform: none; box-sizing: border-box; padding: 12px 14px; gap: 9px; border: 0; border-radius: 6px; background: var(--qw-pop); box-shadow: 0 8px 24px #0006; backdrop-filter: none; color: var(--qh-c); text-shadow: none; }
+  .home-cover .pz-table { zoom: 1; }
+  .pzt-head { justify-content: space-between; } .pzt-head b { font: 600 var(--tx)/1.3 var(--font-ui); } .pzt-head b > .ic { display: none; } .pzt-mode { display: none; }
+  .pzt-side em { font-size: var(--t3); font-weight: 500; } .pzt-side em.t0, .pzt-seat.t0 { --tc: #e8a062; } .pzt-side em.t1, .pzt-seat.t1 { --tc: #8fa8d8; }
+  .pzt-seat { min-height: 28px; padding: 3px 6px; border-left: 0; border-bottom: 2px solid var(--tc); border-radius: 0; background: none; font-size: var(--tx); font-weight: 500; }
+  .pzt-seat.me { background: #efe0c212; } .pzt-seat.empty { background: none; color: #948a94; border-bottom-color: #efe0c233; } .pzt-seat.rdy { box-shadow: none; } .pzt-seat small { padding: 0; background: none; color: var(--qw-dim); font-size: var(--t2); } .pzt-seat .ic { color: var(--qh-gold); }
+  .pzt-vs { font: 700 var(--tx) var(--qw-serif); color: var(--qw-dim); } .pzt-result { font: 700 20px/1.3 var(--qw-serif); } .pz-table .coins-got b { color: var(--qh-gold); }
+  #pz-table#pz-table button { border: 0; border-radius: 5px; text-shadow: none; min-height: 44px; background: none; color: var(--qh-c); box-shadow: inset 0 0 0 1px var(--qw-rim); font: 500 var(--t2)/1.3 var(--font-ui); }
+  #pz-table#pz-table button.big { height: 52px; font: 700 18px var(--font-ui); } #pz-table#pz-table button.big:not(.on) { background: var(--qh-c); color: var(--qw-ink); box-shadow: none; } #pz-table#pz-table button.big.on { color: var(--qh-gold); box-shadow: inset 0 0 0 1px var(--qh-gold); } #pz-table button.big > .ic { display: none; }
+  .pzt-tip, .pzt-kimtip { font-size: var(--t2); color: var(--qw-dim); }
+
   /* ── 아래 줄과 겹치던 것들: 줄 위로 ── */
-  &.qh-on #lobby .pz-table { bottom: calc((var(--row) + 10px) / var(--ui-scale)); }
+  &.qh-on #lobby .pz-table { bottom: calc(var(--row) + 10px); }
   &.qh-on .home-cover.outside .hm-tt .pz-table { bottom: calc(var(--row) + var(--sa-b) + 10px); }
   .home-cover.outside .hm-help { zoom: 1; left: 50%; top: auto; bottom: calc(var(--row) + var(--sa-b) + 12px); width: max-content; max-width: min(84vw, 460px); padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; font: 400 var(--t2)/1.45 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); text-align: center; white-space: normal; text-wrap: balance; word-break: keep-all; transition: opacity .8s; }
   .home-cover.outside .hm-help .ic { display: none; } .home-cover.outside .hm-help.qh-old { opacity: 0; }

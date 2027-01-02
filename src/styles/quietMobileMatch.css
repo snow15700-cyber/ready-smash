@@ -1,5 +1,5 @@
 /* 📱 휴대폰 경기(김제빵)·관전 (docs/dev/quiet-mobile.md 7장) — html.quiet-m일 때만. 크기·색 변수는 quietMobile.css
-   PC 경기 화면(quietMatch.css)과 같은 글꼴·색, 자리만 다름: 랠리는 공을 보는 눈길 바로 위(가운데), 눕히면 오른쪽 위. 사람 대결은 휴대폰에서 막혀 있어 점수판·VS·결과 띠는 여기 없음 */
+   PC 경기 화면(quietMatch.css)과 같은 글꼴·색, 자리만 다름: 랠리는 공을 보는 눈길 바로 위(가운데), 눕히면 오른쪽 위. 사람 대결(1대1)은 점수판이 가운데 위로 오고 랠리는 그 아래 작은 한 줄 */
 html.quiet-m:not(#q) {
   #hud { color: var(--qh-c); }
   #hud > :is(#stats, #hint, #exit, #hud-snd) { zoom: 1; }
@@ -25,6 +25,31 @@ html.quiet-m:not(#q) {
   #judge.perfect { --j: #a9e08f; font-size: 52px; } #judge.good { --j: #ffd48a; } #judge.bad { --j: #ffab6b; } #judge.block { --j: #a7c8f0; } #judge.miss { --j: #ff8a84; }
   body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 128px); }
 
+  /* ── 사람 대결: 점수판(가운데 위) · 랠리(그 아래 한 줄) · 연결 표시(나가기 아래) ── */
+  #hud > :is(#scoreboard, #net-pill, #net-diag, #crowd-pill) { zoom: 1; }
+  #scoreboard { top: 8px; filter: none; --sb-board: none; --sb-line: transparent; --sb-card: #efe0c2; --sb-card-fold: #cdbfa3; --sb-num: #2b2033; --sb-name: var(--qh-c); --sb-colon: var(--qh-c); }
+  .sbA { gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; } .sb-ring { display: none; }
+  #scoreboard .fc { width: 46px; height: 52px; font: 700 40px/52px var(--font-ui); border-radius: 4px; box-shadow: 0 4px 12px #0006; } #scoreboard .fc.two { font-size: 30px; }
+  #scoreboard .fc .fh span { height: 52px; } #scoreboard .fc .dn span { margin-top: -26px; } #scoreboard .fc .up { border-radius: 4px 4px 0 0; } #scoreboard .fc .dn { border-radius: 0 0 4px 4px; } #scoreboard .fc::after { height: 1px; background: #2b203352; }
+  .sb-colon { font-weight: 500; font-size: 24px; line-height: 48px; text-shadow: var(--qh-sh); }
+  .sb-col { gap: 5px; width: 84px; } .sb-name { position: relative; justify-content: center; max-width: 100%; padding-bottom: 4px; font-size: var(--t2); font-weight: 500; text-shadow: var(--qh-sh); } .sb-name i { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; border-radius: 0; }
+  .sb-deuce { top: 9px; padding: 0; background: none; box-shadow: none; color: var(--qh-gold); font: 700 19px/1.5 var(--qw-serif); text-shadow: var(--qh-sh); } .sbA:has(.sb-deuce:not(.hidden)) .sb-colon { visibility: hidden; }
+  #scoreboard:not(:empty) ~ #stats { top: 92px; } #scoreboard:not(:empty) ~ #stats .st-rally { flex-direction: row; align-items: baseline; gap: 8px; } #scoreboard:not(:empty) ~ #stats .st-rally b { font-size: 30px; }
+  .net-pill, .net-pill:is(.on, .part) { top: 54px; left: var(--edge); min-height: 32px; padding: 0; border: 0; background: none; backdrop-filter: none; color: var(--qh-c2); font: 400 var(--t3)/32px var(--font-ui); text-shadow: var(--qh-sh); } .net-pill.on { color: #a8d8a0; } .net-pill.part { color: var(--qh-gold); }
+  .net-diag { top: 90px; left: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; white-space: pre-wrap; border: 0; border-radius: 6px; background: var(--qw-pop); color: var(--qh-c2); }
+  .crowd-pill { top: auto; bottom: calc(60px * var(--m)); padding: 0; background: none; color: var(--qh-c2); font-size: var(--t2); text-shadow: var(--qh-sh); }
+  #turn { font: 700 34px/1.2 var(--qw-serif); color: var(--qh-gold); -webkit-text-stroke: 0; filter: none; text-shadow: 0 3px 0 #1b1220d9, 0 0 18px #120e2099; }
+  #serve-cd b { font: 300 64px/1 var(--font-ui); color: #f7efdf; -webkit-text-stroke: 0; filter: none; text-shadow: 0 2px 4px #1b1220cc, 0 0 20px #120e2099; } #serve-cd.mine b { color: var(--qh-gold); filter: none; }
+  #serve-cd small { padding: 0; background: none; color: var(--qh-c); font: 500 var(--tx)/1.4 var(--font-ui); text-shadow: var(--qh-sh); white-space: nowrap; }
+  #qc-match { display: none; } /* 숫자 채팅은 키보드용이라 휴대폰 경기에서는 뺌 */
+
+  /* ── 결과 ── */
+  #result, #result.win, #result.lose { padding: 18px 12px 20px; gap: 4px; background: linear-gradient(90deg, #1e182dd9, #1e182df2 50%, #1e182dd9); color: var(--qh-c); text-align: center; }
+  #result > b { font: 700 38px/1.2 var(--qw-serif); text-shadow: none; } #result.win > b { color: var(--qh-gold); } #result > b .ic { display: none; } #result > b span { font: inherit; opacity: 1; }
+  #result > span { font-size: 24px; font-weight: 500; opacity: 1; }
+  .result-coins { margin-top: 4px; gap: 3px; } #result .result-coins b { display: flex; align-items: center; justify-content: center; gap: 6px; font: 500 18px/1.3 var(--font-ui); color: var(--qh-gold); text-shadow: none; animation: none; }
+  #result .result-coins :is(.c-num, small, .rc-mission) { font: inherit; } #result .result-coins small { font-size: var(--t2); color: var(--qh-c2); } #result .result-coins .rc-mission { padding: 0; background: none; font-size: var(--t2); color: var(--qh-c); }
+
   /* ── 관전: 위 = 두 사람과 점수(이름을 누르면 응원), 아래 줄 위 = 앉아서 보기·응원 ── */
   #lobby #pz-bub { position: fixed; z-index: 1; inset: 0; bottom: 0; width: auto; max-width: none; margin: 0; padding: 0; transform: none; display: block; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; pointer-events: none; zoom: calc(1 / var(--ui-scale)); color: var(--qh-c); font: 400 var(--tx)/1.35 var(--font-ui); text-align: center; } #lobby #pz-bub.hidden { display: none; }
   body.pz-bubble #qhm :is(.qh-place, .qh-todo, .qh-me, .qh-get) { visibility: hidden; }
@@ -43,9 +68,29 @@ html.quiet-m:not(#q) {
   body.tt-watch .wb-row { bottom: calc(var(--sa-b) + 10px); flex-wrap: wrap; } /* 쉼터: 광장 아래 줄이 없음 → 위 = 앉기·마을로·채팅, 아래 = 응원 */
   body.tt-watch #lobby #pz-bub { background: linear-gradient(#17142abf, #17142a80 10%, #17142a00 24%, #17142a00 74%, #17142ab3); }
   #lobby #pz-bub .wb-row.vt button { flex: 1 0 18%; } #lobby #pz-bub .wb-row.vt button.wb-t { flex: 1 0 30%; }
+
+  #fin-skip { right: var(--edge); bottom: auto; top: calc(var(--sa-t) + 58px); } /* 소리 단추 아래 */
+  /* ── 시작 연출 (VS 소개 → 3·2·1): 상대 = 오른쪽 위, 나 = 왼쪽 아래 ── */
+  .vs-intro { color: var(--qh-c); }
+  .vi-side { gap: 6px; } .vi-card { gap: 2px; max-width: 74vw; } .vi-team { font: 400 var(--t2)/1.3 var(--font-ui); letter-spacing: 0; color: var(--qh-c2); text-shadow: var(--qh-sh); }
+  .vi-card .nm, .vi-card .nm:is(.t0, .t1) { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 0 5px; border-radius: 0; background: none; box-shadow: 0 3px 0 -1px var(--tc); color: #f7efdf; font: 700 calc(32px * max(var(--m), .8))/1.2 var(--font-ui); text-shadow: 0 2px 4px #1b1220cc, 0 0 20px #120e2099; }
+  .vi-card .nm.t0 { --tc: var(--tt-red-hi, #ff6b62); } .vi-card .nm.t1 { --tc: #6f9be0; } .vi-card .nm small { padding: 0; background: none; font-size: .45em; font-weight: 500; color: var(--qh-gold); vertical-align: .3em; }
+  .vi-card .tpill:not(.gold, .last, .snow, .stars) { padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c2); font-size: var(--t2); font-weight: 400; text-shadow: var(--qh-sh); }
+  .vi-streak { margin-top: 4px; padding: 0; background: none; box-shadow: none; color: var(--qh-gold); font-size: var(--tx); font-weight: 500; text-shadow: var(--qh-sh); }
+  .vi-vs { font: 700 calc(84px * max(var(--m), .75))/1 var(--qw-serif); letter-spacing: .02em; color: #f7efdf; text-shadow: 0 3px 6px #1b1220cc, 0 0 40px #120e20b3; }
+  .vi-num span { color: #f7efdf; text-shadow: 0 3px 8px #1b1220cc, 0 0 50px #120e20b3; }
+  .vi-go { font-family: var(--qw-serif); font-weight: 700; color: #f7efdf; text-shadow: 0 3px 5px #1b1220d9, 0 0 24px #120e2099; } .vi-go b { font-weight: 700; color: #ff6b62; text-shadow: 0 4px 0 #1b1220e6, 0 0 24px #120e2099; }
+  .vs-intro .vi-us, .vs-intro.p3 .vi-us { left: var(--edge); bottom: calc(var(--sa-b) + 92px * var(--m)); } .vs-intro .vi-opp, .vs-intro.p3 .vi-opp { right: var(--edge); bottom: calc(var(--sa-b) + 250px * var(--m)); }
+  .vi-stake { left: var(--edge); right: var(--edge); bottom: auto; top: calc(var(--sa-t) + 190px * var(--m)); width: auto; transform: none; gap: 2px 18px; }
+  .vs-chip { padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c); font-size: var(--tx); font-weight: 500; text-shadow: var(--qh-sh); } .vs-chip b { font: inherit; color: var(--qh-gold); } .vs-chip .ic { color: var(--qh-gold); }
+  .vi-skip { right: calc(var(--sa-r) + var(--edge)); bottom: calc(var(--sa-b) + 16px); gap: 6px; } .vi-skip button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 5px; background: #1e182db3; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 var(--tx)/1.3 var(--font-ui); }
+  .vi-wait { padding: 0; background: none; color: var(--qh-c2); font: 400 var(--t2)/1.4 var(--font-ui); text-shadow: var(--qh-sh); } .vi-skip .dots { padding: 0; background: none; } .vi-skip .dots i.on { background: var(--qh-gold); border-color: var(--qh-gold); box-shadow: none; }
 }
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 480px) {
   html.quiet-m:not(#q) {
+    #scoreboard .fc { width: 36px; height: 40px; font: 700 31px/40px var(--font-ui); } #scoreboard .fc.two { font-size: 23px; } #scoreboard .fc .fh span { height: 40px; } #scoreboard .fc .dn span { margin-top: -20px; } .sb-colon { line-height: 36px; }
+    #scoreboard:not(:empty) ~ #stats { top: 6px; } .vs-intro .vi-opp, .vs-intro.p3 .vi-opp { bottom: calc(var(--sa-b) + 84px); } .vi-stake { top: auto; bottom: calc(var(--sa-b) + 12px); left: 25%; right: 25%; }
+    .net-pill, .net-pill:is(.on, .part) { top: 46px; } #result > b { font-size: 30px; } #result { padding-block: 10px; }
     #stats { left: auto; right: calc(var(--edge) * 2 + 30px); top: 6px; align-items: flex-end; } .st-rally, .st-rally:is(.hot, .lv1, .lv2, .lv3) { flex-direction: row; align-items: baseline; gap: 8px; } .st-rally b { font-size: 38px; } .st-sub { justify-content: flex-end; max-width: 210px; }
     #judge { font-size: 38px; top: 26%; } #judge.perfect { font-size: 42px; } 
     body:has(#hud:not(.hidden)) #toast { top: calc(var(--sa-t) + 12px); max-width: 44vw; }

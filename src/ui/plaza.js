@@ -50,7 +50,6 @@ import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHook
 import { closeWindow, curScreen } from './screen.js';
 import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
-import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 안내 (HANDOVER E-15)
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepBusy, prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave, waveArm } from './plazaBubble.js';
@@ -297,7 +296,7 @@ function rebuild() {
     byId.set(m.id, {
       id: m.id, nick: str(m.nick, 10) || '플레이어', title: titleText(str(m.title, 40) || null, str(m.titleX, 10)), look: m.look && typeof m.look === 'object' ? m.look : {}, at, mob, guest: m.g === 1,
       w: m.id === myId ? null : cleanWalk(m.w, now),
-      seat: mob ? null : cleanSeat(m.seat), rdy: !!m.rdy, code: typeof m.code === 'string' && /^[A-Z0-9]{4}$/.test(m.code) ? m.code : null,
+      seat: cleanSeat(m.seat), rdy: !!m.rdy, code: typeof m.code === 'string' && /^[A-Z0-9]{4}$/.test(m.code) ? m.code : null,
       pid: (typeof m.pid === 'string' && m.pid.length <= 64) || Number.isInteger(m.pid) ? m.pid : null,
       kim: m0.kim === true, called: cleanKim(m.kc), ...addonCleans(m),
       hid: isHidden(str(m.nick, 10)), // 🙈 내가 숨긴 사람 (E-14)
@@ -453,7 +452,7 @@ function rsvOf(p) { for (const a of addons()) { const r = a.reserve?.(p); if (r)
 function tableState(t) {
   const all = [];
   const myR = pz.seat ? null : rsvOf(null);
-  if (pz.seat?.t === t) all.push({ id: myId, nick: myNick(), seat: pz.seat, rdy: pz.rdy, code: pz.code, pid: myPid(), me: true });
+  if (pz.seat?.t === t) all.push({ id: myId, nick: myNick(), seat: pz.seat, rdy: pz.rdy, code: pz.code, pid: myPid(), me: true, mob: IS_MOBILE });
   else if (myR?.t === t) all.push({ id: myId, nick: myNick(), seat: myR, rdy: false, code: pz.code, pid: myPid(), me: true, rsv: true });
   for (const p of pz.people.values()) {
     if (p.seat?.t === t) all.push(p);
@@ -479,6 +478,7 @@ function tableState(t) {
     host, // 처음 선 사람 = 방장
     rsv: owners.some((p) => p.rsv), // 🔀 랜덤 매칭 예약됨
     kim: seats.some((p) => p?.kim),
+    mob: owners.some((p) => p.mob), // 📱 휴대폰이 낀 탁구대 = 1대1만 (modes.md 3장)
     ready: owners.length > 0 && owners.every((p) => p.rdy),
     nReady: owners.filter((p) => p.rdy).length,
     busy: live.find((r) => r.play) || null, // 경기 중 (방장이 로비 채널에 올림)
@@ -495,12 +495,12 @@ function onSeat(t, s) {
   if (room) return; // 경기 채널로 가는 중
   initAudio();
   playUI('click');
-  if (IS_MOBILE) { mobileBlocked(); return; }
   for (const a of addons()) { const why = a.beforeSit?.(t, s); if (why) { hud.toast(why, 2000); return; } } // 🔀 랜덤 매칭: 곧 이동하는 중이면 못 섬 · 기다리는 중이면 매칭 끄기
   const st = tableState(t);
   if (st.busy) { hud.toast(isVt(t) ? '지금 경기 중이에요 · 끝나면 칠 수 있어요' : `${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }
   const owner = st.seats[s];
   if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '⚡ 빠른 매치로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
+  if ((IS_MOBILE || st.mob) && st.owners.filter((p) => !p.me).length >= 2) { hud.toast(IS_MOBILE ? '휴대폰은 1대1만 돼요 · 다른 탁구대에 서 주세요' : '휴대폰으로 온 사람이 있어서 1대1만 돼요', 2200); return; }
   if (!(pz.seat?.t === t && pz.seat.s === s)) {
     pz.seat = { t, s, at: Date.now() };
     pz.rdy = false;
@@ -658,7 +658,7 @@ function renderPanel(st) {
   let tip;
   if (pz.going || room) tip = '🏓 곧 시작해요! 경기장으로 가는 중…';
   else if (st.busy) tip = '이 탁구대에서 다른 경기가 끝나기를 기다리는 중…';
-  else if (!st.mode) tip = st.n === 1 ? '맞은편에 1명이 서면 1대1, 4명이 서면 2대2' : st.n === 3 ? '1명 더 오면 2대2!' : st.n0 !== st.n1 ? '양쪽에 똑같이 나눠 서야 해요' : '사람을 기다리는 중…';
+  else if (!st.mode) tip = st.n === 1 ? (st.mob ? '맞은편에 1명이 서면 1대1' : '맞은편에 1명이 서면 1대1, 4명이 서면 2대2') : st.n === 3 ? '1명 더 오면 2대2!' : st.n0 !== st.n1 ? '양쪽에 똑같이 나눠 서야 해요' : '사람을 기다리는 중…';
   else if (!st.ready) tip = `모두 준비를 누르면 바로 시작해요 (준비 ${st.nReady}/${st.n})`;
   else tip = '모두 준비 완료!';
   if (!room && afkLeft * 1000 <= AFK_WARN) tip = `⏰ ${Math.max(0, afkLeft)}초 뒤 자리 비움으로 내려가요 · 아무 곳이나 눌러 주세요`;
@@ -677,7 +677,7 @@ function renderPanel(st) {
   const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (⚡ 다시 빠른 매치, ui/quickMatch.js)
   // ⑤ 사람 구하기 · 김제빵 부르기
   let extra = '';
-  if (!busyNow && !st.busy && st.n < 4) {
+  if (!busyNow && !st.busy && st.n < (st.mob ? 2 : 4)) {
     const left = Math.ceil((CALL_GAP - (Date.now() - (pz.callT[st.t] || 0))) / 1000);
     extra += left > 0 ? `<button class="small" data-pzt="call" disabled>📣 ${left}초 뒤 다시 알릴 수 있어요</button>` : `<button class="small" data-pzt="call">📣 ${needText(st)} 구해요 알리기</button>`;
     const ks = kimCan(st);

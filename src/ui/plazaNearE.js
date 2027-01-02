@@ -52,7 +52,7 @@ function build() {
     }
   }
   at('kim', PLAZA.kim.spot, 1.7, '김제빵과 탁구 치기', () => plazaApi.kim());
-  if (!IS_MOBILE) PLAZA.tables.forEach((T, t) => { // 사람 대결은 PC만
+  PLAZA.tables.forEach((T, t) => {
     const R = T.rect;
     list.push({ id: `table${t}`, r: 1.8, txt: `${t + 1}번 탁구대에 서기`, ok: () => { const s = plazaApi.table(t); return !s.busy && !s.rsv && s.seats.some((x) => !x); }, d: (p) => hypot(max(R.x0 - p[0], 0, p[0] - R.x1), max(R.z0 - p[1], 0, p[1] - R.z1)), go: () => plazaApi.onTable(t) });
   });

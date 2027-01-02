@@ -36,7 +36,7 @@ export function onCall(m) {
   if (Date.now() - (pz.callT[m.t] || 0) < CALL_GAP * 0.9) return; // 같은 탁구대는 15초에 한 번
   pz.callT[m.t] = Date.now();
   const st = tableState(m.t);
-  if (IS_MOBILE || pz.seat?.t === m.t || st.busy || st.n >= 4) return;
+  if (pz.seat?.t === m.t || st.busy || st.n >= (st.mob || IS_MOBILE ? 2 : 4)) return;
   if (addons().find((a) => a.id === 'home')?.hearCall?.(m.t, needText(st))) return; // 🏓 집·마을에 있으면 광장 띠 대신 알림 글
   const el = $('pz-call');
   el.innerHTML = `🏓 <b>${tName(m.t)}</b> ${needText(st)} 구해요! <button type="button" data-go="${m.t}">가기</button>`;
@@ -57,9 +57,9 @@ function inviteWhy(p) {
   const st = pz.seat && tableState(pz.seat.t);
   if (!st) return '탁구대에 먼저 서야 초대할 수 있어요';
   if (st.busy || room) return '경기를 시작하는 중이에요';
-  if (st.n >= 4) return '탁구대 자리가 다 찼어요';
+  if (st.n >= (st.mob ? 2 : 4)) return '탁구대 자리가 다 찼어요';
   if (p.seat?.t === st.t) return '이미 같은 탁구대에 있어요';
-  if (p.mob) return '휴대폰은 사람 대결을 못 해요';
+  if (p.mob && st.n >= 2) return '휴대폰은 1대1만 돼요';
   if (p.seat && tableState(p.seat.t)?.busy) return '경기 중이에요';
   if (Date.now() - (pz.invT.get(p.id) || 0) < INV_GAP) return '방금 초대했어요 (15초에 한 번)';
   return '';
@@ -70,11 +70,11 @@ export function onPerson(id) {
   playUI('click');
   pz.popFor = id;
   const st = pz.seat && tableState(pz.seat.t);
-  // 📱 휴대폰은 탁구대에 못 서서 초대가 늘 막힘 → 사람 목록과 같은 단추(가기·숨기기·신고)를 줄로 (onWho가 받음)
+  // 📱 휴대폰은 사람 목록과 같은 단추(가기·숨기기·신고)를 줄로 (onWho가 받음) · 초대는 탁구대에 서 있고 부를 수 있을 때만
   if (QUIET_M) {
     const ad = !p.kim && adRow(p), line = (d, t) => `<button type="button" ${d}>${esc(t)}</button>`;
     $('pz-pop').innerHTML = `${popX}<b>${esc(p.nick)}</b><small>${esc([p.title, ad ? ad.where : whereText(p)].filter(Boolean).join(' · '))}</small>`
-      + (ad ? (ad.btn ? line(`data-ad="${esc(ad.ad)}" data-pid="${esc(id)}"`, ad.btn) : '') : p.kim ? '' : line(`data-go="${esc(id)}"`, '이 사람에게 가기'))
+      + (ad ? (ad.btn ? line(`data-ad="${esc(ad.ad)}" data-pid="${esc(id)}"`, ad.btn) : '') : p.kim ? '' : (inviteWhy(p) ? '' : line('data-inv', '탁구 치자고 초대하기')) + line(`data-go="${esc(id)}"`, '이 사람에게 가기'))
       + line(`data-hide="${esc(id)}"`, '이 사람 숨기기') + (account.loggedIn ? line(`data-rep="${esc(p.nick)}"`, '신고하기') : '');
     $('pz-pop').classList.remove('hidden');
     return;
@@ -167,9 +167,8 @@ function waGwa(name) {
 const adRow = (p) => { for (const a of addons()) { const r = a.whoRow?.(p); if (r) return { ...r, ad: a.id }; } return null; };
 function whereText(p) {
   if (p.kim) return '🥖 김제빵과 대결 중';
-  if (p.mob) return '📱 휴대폰';
   if (p.seat) return `🏓 ${tName(p.seat.t)}${tableState(p.seat.t)?.busy ? ' · 경기 중' : ''}`;
-  return '광장';
+  return p.mob ? '📱 휴대폰' : '광장';
 }
 // 🚩 신고 버튼 (95): 회원만 보임 · 대상은 닉네임 (손님도 신고 대상)
 const repBtn = (nick) => (account.loggedIn ? `<button type="button" class="rep" data-rep="${esc(nick)}" title="신고하기" aria-label="${esc(nick)}님 신고하기">🚩</button>` : '');
@@ -242,7 +241,7 @@ export function renderWho() {
   const mainRows = `${me}${shown.map(row).join('')}${playing.map(playRow).join('')}${kimPpl.map(row).join('')}`;
   const html = (mainRows ? `<ul>${mainRows}</ul>` : (q && !hid.length ? `<p>'${esc(whoQ.trim())}'에 맞는 사람이 없어요</p>` : ''))
     + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')
-    + (st || QUIET_M ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>') // 📱 휴대폰은 탁구대에 못 섬
+    + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>')
     + '<p>숨기면 내 화면에서만 캐릭터·이름표·말풍선·채팅이 안 보여요</p>'
     + (account.loggedIn && !QUIET_M ? '<p>🚩 = 운영자에게 신고 (욕설·도배·사칭 등)</p>' : '');
   if (html !== pz.whoHtml) body.innerHTML = html;
@@ -301,7 +300,7 @@ let invTimer = 0;
 export function onInvite(m) {
   if (m.to !== myId) return;
   const p = pz.people.get(m.id);
-  if (!p || p.hid || !Number.isInteger(m.t) || p.seat?.t !== m.t || IS_MOBILE) return; // 🙈 숨긴 사람의 초대는 안 받음
+  if (!p || p.hid || !Number.isInteger(m.t) || p.seat?.t !== m.t) return; // 🙈 숨긴 사람의 초대는 안 받음
   if (Date.now() - (pz.invGotT.get(m.id) || 0) < INV_GAP * 0.9) return; // 같은 사람 15초에 한 번
   pz.invGotT.set(m.id, Date.now());
   const el = $('pz-invite');
