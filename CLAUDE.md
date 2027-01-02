@@ -24,7 +24,7 @@
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 📮 건의·버그 제보(게임 메뉴 창·관리자 탭) | `docs/dev/feedback.md` |
-| 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` · 🎰 뽑기 화면(가챠샵, 연습 `/gacha-mock.html`) `gacha-shop.md` |
+| 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` · 🔴 신화 시리즈 탁구채(칼·리볼버…) `paddle-myth.md` · 🎰 뽑기 화면(가챠샵, 연습 `/gacha-mock.html`) `gacha-shop.md` |
 | 탁구공 / 탁구대 / 배경(경기장) | `balls.md` / `tables.md` / `arenas.md` |
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
 | 🗺️ 지도(M, 조감도에서 골라 걸어가기). 건물 모양·자리를 바꾸면 그림 다시 찍기 = `scripts/map-pics.cjs` | `docs/dev/map.md` |
