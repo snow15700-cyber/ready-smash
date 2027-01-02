@@ -14,7 +14,7 @@ let speeds = {};
 try { speeds = JSON.parse(localStorage.getItem(SPEED_KEY) || '{}') || {}; } catch {}
 const saveSpeeds = () => { try { localStorage.setItem(SPEED_KEY, JSON.stringify(speeds)); } catch {} };
 export function mySpeed(touch = false) {
-  const k = touch ? 'touch' : 'mouse', o = speeds[k];
+  const k = touch ? 'touch-' + touch : 'mouse', o = speeds[k]; // 휴대폰은 치는 방법마다 따로 배움 (touchHand.js)
   if (!o || !Array.isArray(o.v) || !(o.at > 0)) speeds[k] = { v: [], at: touch ? 1.8 : 11, known: false };
   return speeds[k];
 }
@@ -48,7 +48,8 @@ export const blockGrade = (dt, w) => (Math.abs(dt) <= w.perfect ? 'perfect' : Ma
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // 궤적 점들(시간순)과 친 순간 t → 이번 스윙의 점들(시작~끝). 스윙이 없으면 null
 // 되돌아온 곳(뒤로 뺀 준비 동작·치고 나서 되돌리기)과 멈춘 곳에서 자른다. restMax초 넘게 멈췄다 누르면 스윙이 아님
-export function findStroke(all, t, min = 18, restMax = 0.2) {
+// touch = 손가락: 옆으로 긋다 조금 처진 것은 준비 동작이 아님 (가파르게 내린 것만)
+export function findStroke(all, t, min = 18, restMax = 0.2, touch = false) {
   if (all.length < 2) return null;
   let c = 0;
   while (c < all.length - 1 && all[c + 1].t <= t) c++;
@@ -68,7 +69,7 @@ export function findStroke(all, t, min = 18, restMax = 0.2) {
   // 아래로 빼는 중이었으면 준비 동작 → 누른 뒤의 움직임을 본다
   if (Math.hypot(dx, dy) < min || dy > Math.abs(dx) * 0.6) {
     a = e;
-    for (let i = e; i < all.length; i++) if (all[i].y > all[a].y) a = i;
+    for (let i = e; i < all.length; i++) if (all[i].y > all[a].y && (!touch || all[i].y - all[a].y > Math.abs(all[i].x - all[a].x))) a = i;
     if (dist(all[a], all[e]) < 4) a = e;
   }
   let end = Math.max(a, e);
@@ -92,14 +93,14 @@ export function strokeSpeed(pts, win = 0.05) {
 
 // 스윙 → { dir: -1|0|1, up: 스윙인가, spin: 9시 -1 · 3시 1 · 나머지 0, power: 0(느리게)·1(빠르게, 내 평소보다)·0.5(스핀), vel: 잰 속도(1초에 화면 높이의 몇 배), mx·my: 민 방향(위가 +) }
 // dir·spin은 공이 가는 쪽. 9시·3시(스핀)는 민 쪽의 반대로 휜다(실제 탁구처럼)
-// touch = 휴대폰: 떼기 직전 TOUCH.win초만 재고(그어 놓고 기다리면 약한 공), 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
+// touch = 휴대폰(치는 방법 이름 'down'·'swipe', touchHand.js): 친 순간 TOUCH.win초 앞부터만 재고, 옆으로 그은 것이 조금 처져도(135도까지) 스핀, 손가락은 마우스보다 느려서 TOUCH.k배로 맞춘다. 화면 방향과 상관없게 800px 기준
 const TOUCH = { win: 0.15, px: 800, k: 2.4 };
-export function readFive(all, t, height, touch = false) {
-  const st = findStroke(all, t, 18, touch ? 1 : undefined);
+export function readFive(all, t, height, touch = false, min = 18) {
+  const st = findStroke(all, t, min, touch ? 1 : undefined, !!touch);
   if (!st) return { dir: 0, up: false, spin: 0, power: 0.5 };
   const dx = st[st.length - 1].x - st[0].x, dy = st[st.length - 1].y - st[0].y;
   const ang = (Math.atan2(Math.abs(dx), -dy) * 180) / Math.PI; // 0 = 12시, 90 = 3시·9시
-  if (ang > 110) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
+  if (ang > (touch ? 135 : 110)) return { dir: 0, up: false, spin: 0, power: 0.5 }; // 아래로 그음 = 블록
   const side = Math.sign(dx);
   const vel = touch ? (strokeSpeed(st.filter((q) => q.t >= t - TOUCH.win)) / TOUCH.px) * TOUCH.k : strokeSpeed(st) / height;
   const L = Math.hypot(dx, dy), isSpin = ang >= SHOT_CFG.spinAng;

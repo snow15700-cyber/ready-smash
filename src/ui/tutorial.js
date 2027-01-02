@@ -61,13 +61,13 @@ const TABS = [
     title: '🏓 치는 방법은 딱 하나!',
     pic: 'swing', book: 'table',
     items: M ? [
-      '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>위로 쓱 밀면서 떼요</b> → Perfect!',
-      '손가락은 미리 대고 있어도 돼요. <b>떼는 순간</b>이 치는 순간이에요',
+      '공이 오면 나타나는 <b>링이 작아져서 안쪽 원과 겹칠 때</b>, 손가락을 <b>위로 쓱 그어요</b> → Perfect!',
+      '톡 누르기만 해도 가운데로 느린 공이 나가요. 치는 방법 두 가지는 <b>경기 화면 왼쪽 위</b>에서 바꿔요',
       '서브: 화면을 <b>꾹 눌러 모았다가 떼면</b> 공이 떠요 → 떨어질 때 <b>한 번 더</b>, 똑같이 쳐요',
       '<b>옆으로(← →) 밀면 스핀</b>이에요. 낮고 느리게 가다가 <b>민 쪽의 반대로</b> 크게 휘어요',
       '위로 밀면 그 방향(↖ ↑ ↗)으로 곧게 가요. 평소보다 <b>빠르게</b> 밀면 빠른 공 <b>팡!</b>, 아니면 느린 공 <b>톡</b>',
       '서브는 <b>오래 모을수록 높이 뜨고 빨라요</b>(1초면 가득). 대신 딱 맞추기가 어려워져요',
-      '캐릭터는 자동으로 움직여요. 밀지 않고 톡만 하면 <b>블록</b> — Perfect로 막아야 하고, 어긋나면 상대 찬스볼이 돼요',
+      '캐릭터는 자동으로 움직여요. <b>아래로 그으면 블록</b> — Perfect로 막아야 하고, 어긋나면 상대 찬스볼이 돼요',
       '랠리가 길어지면 <b>찬스볼</b>이 와요. ‘똑똑똑띵’의 <b>띵</b>에 Perfect로 치면 스매시!',
       '휴대폰은 🍞 김제빵이랑 칠 수 있어요 (사람 대결은 PC에서)',
     ] : [
@@ -164,10 +164,10 @@ const TABS = [
 // 탁구 탭 그림: 마우스(휴대폰은 손가락)가 아래에서 위로 올라가는 중에 딸깍 → 지나간 자리가 글자 고르듯 파랗게 (CSS만, tu-sw-*)
 const SWING = `<div class="tu-sw">
   <div class="tu-sw-stage" aria-hidden="true">
-    <i class="tu-sw-sel"></i><i class="tu-sw-dot"></i><span class="tu-sw-pop">${M ? '떼기!' : '딸깍!'}</span>
+    <i class="tu-sw-sel"></i><i class="tu-sw-dot"></i><span class="tu-sw-pop">${M ? '쓱!' : '딸깍!'}</span>
     <div class="tu-sw-ptr">${M ? '<span class="tu-sw-finger">☝️</span>' : '<svg viewBox="0 0 24 34" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="31" rx="10.5" fill="#fff" stroke="#2b2a33" stroke-width="2"/><path class="tu-sw-btn" d="M12 2.5v11H2.5v-1.5A9.5 9.5 0 0 1 12 2.5z" fill="#cfd6e0"/><path d="M2.5 13.5h19M12 2.5v11" stroke="#2b2a33" stroke-width="1.6"/></svg>'}</div>
   </div>
-  <p><b>타이밍에 맞춰<br />위로 밀면서 ${M ? '떼기' : '누르기'}</b><small>${M ? '떼는 순간이 치는 순간' : '글자 복사할 때 아래→위로 드래그하듯'}</small></p>
+  <p><b>타이밍에 맞춰<br />위로 ${M ? '쓱 긋기' : '밀면서 누르기'}</b><small>${M ? '톡 누르기만 해도 쳐져요' : '글자 복사할 때 아래→위로 드래그하듯'}</small></p>
 </div>
 <div class="dirs"><span>←<small>스핀</small></span><span>↖<small>왼쪽</small></span><span>↑<small>가운데</small></span><span>↗<small>오른쪽</small></span><span>→<small>스핀</small></span></div>`;
 

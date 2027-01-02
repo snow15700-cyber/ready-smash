@@ -14,6 +14,7 @@ import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { blockGrade, learnSpeed, readFive, MAX_X } from './stroke.js';
+import { createHand, readTouch } from './touchHand.js';
 import { chargeOf, cleanCharge } from './serveCharge.js';
 import { SERVE_SHOW, ServeShow } from './serveShow.js';
 import { walkX, walkZ, followX } from './matchWalk.js';
@@ -25,7 +26,7 @@ import { hurryLunge, lungeNow, planLunge } from './motion/lunge.js';
 import { IS_MOBILE } from './ui/state.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
-// PC 스윙 동작은 클릭 전 PRE초 ~ 클릭 후 HOLD초 동안의 마우스 궤적으로, 모바일은 터치 대고-그리고-떼기 궤적으로 판단한다.
+// PC 스윙 동작은 클릭 전 PRE초 ~ 클릭 후 HOLD초 동안의 마우스 궤적으로, 휴대폰도 같은 길이고 '언제 쳤나'만 다르다(touchHand.js).
 // 읽는 법은 stroke.js readFive: 11~1시로 밀면 직선(빠르면 팡!, 아니면 톡), 9시·3시로 밀면 스핀, 거의 안 움직이면 블록.
 const PRE = 0.6; // 넉넉히 보고, 스윙이 시작된 곳은 findStroke가 찾는다
 // 판정 글자: 공 이름 한 단어(색 = 판정) + 작은 타이밍 안내 (gameplay-spin.md 4장)
@@ -155,7 +156,7 @@ export class Game {
     this.smash = null; // 💥 스매시 멈춤 연출 중 { t, t0, side, slot, from, segs, launched }
     this.smashDark = 0;
     this.wait = null; // 찬스볼 결과를 기다리며 공을 세워 둔 중 { segs, at, side, slot }
-    this.touchStroke = null; // 모바일 터치 대고-그리고-떼기 궤적 { id, pts }
+    this.hand = createHand(); // 📱 휴대폰 손가락 (touchHand.js)
     // 내 캐릭터는 반투명 (공과 상대가 가려지지 않게). 채 색: 나 빨강, 팀원, 상대 파랑
     for (const side of [0, 1]) for (const slot of [0, 1]) {
       const c = world.team[side][slot];
@@ -176,74 +177,41 @@ export class Game {
     if (mode === 'ai') world.team[1][0].setTag(names[1]); // AI 이름표
 
     this.onMove = (e) => {
-      const t = e.timeStamp / 1000 + this.offset;
+      const t = e.timeStamp / 1000 + this.offset, touch = this.isTouch(e);
+      if (touch && !this.hand.owns(e.pointerId)) return; // 모으는 손가락·두 번째 손가락
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.mouse.hist.push({ t, x: e.clientX, y: e.clientY });
       while (this.mouse.hist.length && this.mouse.hist[0].t < t - 0.75) this.mouse.hist.shift();
-      if (this.touchStroke && e.pointerId === this.touchStroke.id) {
-        const pts = this.touchStroke.pts;
-        pts.push({ t, x: e.clientX, y: e.clientY });
-        while (pts.length > 2 && pts[0].t < t - 0.45) pts.shift();
+      if (touch && !this.paused && !this.spectator) {
+        const r = this.hand.move(t, e.clientX, e.clientY);
+        if (r === 'hit' || (r === 'block' && this.canHit(t))) this.handHit(t, e.clientX, e.clientY);
       }
     };
     this.onDown = (e) => {
       if (e.button !== 0 || this.paused || this.spectator) return; // paused: 경기 시작 전 VS 소개 중
       if (e.target.closest && e.target.closest('button, input, .panel')) return;
       const t = e.timeStamp / 1000 + this.offset;
-      const isTouch = e.pointerType === 'touch' || IS_MOBILE;
-      if (isTouch) {
-        if (this.phase === 'serve') {
-          this.click(t, e.clientX, e.clientY, e.pointerId);
-          return;
-        }
-        if (this.expect && this.isMe(this.expect.side, this.expect.slot) && !this.expect.whiffed && (this.phase === 'toss' || this.phase === 'rally')) {
-          if (this.touchStroke && this.touchStroke.id !== e.pointerId) return;
-          this.touchStroke = { id: e.pointerId, pts: [{ t, x: e.clientX, y: e.clientY }] };
-          A.initAudio();
-          return;
-        }
-        this.click(t, e.clientX, e.clientY);
+      if (this.isTouch(e)) { // 📱 대는 순간 치기 / 긋기 시작하면 치기 (touchHand.js)
+        const who = this.order[this.turn];
+        if (this.charging || this.pendingHit) return; // 다른 손가락이 모으는 중 · 방금 친 공의 방향을 보는 중
+        this.touching = true;
+        this.mouse.x = e.clientX; this.mouse.y = e.clientY;
+        this.mouse.hist = [{ t, x: e.clientX, y: e.clientY }]; // 지난번 손가락 자리에서 이어진 움직임으로 읽지 않게
+        if (this.phase === 'serve' && this.isMe(who.side, who.slot)) { this.click(t, e.clientX, e.clientY, e.pointerId); return; }
+        A.initAudio();
+        if (this.hand.down(e.pointerId, t, e.clientX, e.clientY) === 'hit') this.click(t, e.clientX, e.clientY, e.pointerId);
         return;
       }
+      this.touching = false;
       this.click(t, e.clientX, e.clientY, e.pointerId);
     };
     this.onUp = (e) => {
-      if (this.charging && e.pointerId === this.charging.id) { this.chargeEnd(e.timeStamp / 1000 + this.offset, e.type === 'pointercancel'); return; }
-      if (!this.touchStroke || e.pointerId !== this.touchStroke.id) return;
-      const st = this.touchStroke;
-      this.touchStroke = null;
-      if (e.type === 'pointercancel' || this.paused || this.spectator) return;
-      const t = e.timeStamp / 1000 + this.offset;
-      st.pts.push({ t, x: e.clientX, y: e.clientY });
-      let activePts = st.pts.filter((p) => p.t >= t - 0.45);
-      if (activePts.length < 2) activePts = st.pts.slice(-2);
-      const { dir, up, spin, power } = (this.lastRead = readFive(activePts, t, innerHeight, true));
-      const me = this.mySide;
-      const ex = this.expect;
-      const char = this.charOf(me, this.mySlot);
-      if (!ex || !this.isMe(ex.side, ex.slot) || ex.whiffed || (this.phase !== 'toss' && this.phase !== 'rally')) {
-        this.startSwing(char, t);
-        return;
-      }
-      const grade = judge(t - ex.t, up, this.tier(), ex.charge);
-      if (grade === 'early') {
-        this.startSwing(char, t);
-        return;
-      }
-      if (grade === 'miss') {
-        this.startSwing(char, t);
-        if (t < ex.t) {
-          ex.whiffed = true;
-          A.playWhoosh(ex.pos);
-          this.hud.judge('miss', '헛스윙');
-          this.stats.perfectStreak = 0;
-          this.hud.stats(this.stats);
-          this.send.swing(me, t, 0, true, this.mySlot, 0);
-        }
-        return;
-      }
-      this.commitHit(t, dir, up, spin, { immediate: true, power });
+      const t = e.timeStamp / 1000 + this.offset, off = e.type === 'pointercancel';
+      if (this.charging && e.pointerId === this.charging.id) { this.chargeEnd(t, off); return; }
+      if (!this.hand.owns(e.pointerId)) return;
+      if (off || this.paused || this.spectator) this.hand.clear();
+      else { const at = this.hand.up(t); if (at != null) this.handHit(at, e.clientX, e.clientY); }
     };
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerdown', this.onDown);
@@ -256,7 +224,7 @@ export class Game {
 
   destroy() {
     this.serveCdStop();
-    this.touchStroke = null;
+    this.hand.clear();
     this.borderSt = '';
     { const el = document.getElementById('turn-border'); if (el) el.dataset.st = ''; }
     if (!this.spectator) matchCatStop();
@@ -298,12 +266,23 @@ export class Game {
     return a.side === side ? a.slot : this.order[(this.turn + 1) % n].slot;
   }
 
+  isTouch(e) { return e.pointerType === 'touch' || IS_MOBILE; }
+
+  // 📱 손가락이 움직이다(또는 떼며) 친 순간
+  handHit(t, x, y) { this.hand.fired(); this.click(t, x, y); }
+
+  // 지금 누르면 내 공이 맞는 때인가 (너무 이르거나 늦으면 false)
+  canHit(t) {
+    const ex = this.expect;
+    return !!ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally') && !['early', 'miss'].includes(judge(t - ex.t, true, this.tier(), ex.charge));
+  }
+
   // PC 마우스 클릭 전 PRE ~ 클릭 후 HOLD초 궤적 → { dir, up, spin, power }
   readStroke(t, x, y) {
     const pts = this.mouse.hist.filter((s) => s.t >= t - PRE && s.t <= t + HOLD + 0.01);
     if (!pts.some((s) => s.t === t && s.x === x && s.y === y)) pts.push({ t, x, y });
     pts.sort((a, b) => a.t - b.t);
-    return (this.lastRead = readFive(pts, t, innerHeight));
+    return (this.lastRead = IS_MOBILE || this.touching ? readTouch(pts, t, innerHeight) : readFive(pts, t, innerHeight));
   }
 
   // 충전을 끝냄: 놓으면 그만큼 높이 토스, cancel이면 없던 일로
@@ -392,8 +371,8 @@ export class Game {
     this.commitHit(h.t, dir, up, spin, { deferHit: h.cand, power });
   }
 
-  // PC(decideHit) · 모바일(onUp) 공통 타격 확정: 판정·HUD·통계·타구음·예측·전송을 100% 동일하게 처리
-  commitHit(t, dir, up, spin, { immediate = false, deferHit = false, power } = {}) {
+  // 타격 확정: 판정·HUD·통계·타구음·예측·전송 (PC·휴대폰 같은 길)
+  commitHit(t, dir, up, spin, { deferHit = false, power } = {}) {
     const me = this.mySide;
     const ex = this.expect;
     if (!ex) return;
@@ -406,18 +385,7 @@ export class Game {
     const rally = this.phase === 'rally' && up && this.net.incoming !== 'chance';
     const hard = rally && !sp && power === 1 && clean; // 팡! = 내 평소보다 빠른 직선
     const isSpinShot = !smash && !!sp && clean;
-    if (immediate) {
-      this.localHitT = t;
-      if (smash) A.playCue(undefined, false);
-      else {
-        const bp = ballPos(this.segs, t);
-        this.startSwing(char, t, !up);
-        A.playHit(hard ? 'hard' : grade, bp, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
-        this.w.hitFx(char, bp, grade);
-        this.w.kick(grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
-        if (this.phase === 'toss') this.serveShow.hit(this.w, ex.charge, grade);
-      }
-    } else if (deferHit && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
+    if (deferHit && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
       const p = ballPos(this.segs, t);
       this.startSwing(char, t, !up);
       A.playHit(grade, p, undefined, char.sound, isSpinShot ? Math.abs(sp) : 0);
@@ -521,7 +489,7 @@ export class Game {
     const ex = this.expect, mine = ex && this.segs && this.isMe(ex.side, ex.slot) && !ex.whiffed && !['early', 'miss'].includes(judge(t - ex.t, true, this.tier()));
     startHit(char, { t, p: mine ? ballPos(this.segs, t) : null, k: block ? 'block' : this.phase === 'toss' ? 'serve' : 'tok' });
     // 누르는 순간까지의 방향으로 먼저 움직이고, 확정되면(commitHit) 고친다
-    if (char === this.charOf(this.mySide, this.mySlot) && !this.touchStroke) char.swipe = this.readStroke(t, this.mouse.x, this.mouse.y);
+    if (char === this.charOf(this.mySide, this.mySlot)) char.swipe = this.readStroke(t, this.mouse.x, this.mouse.y);
   }
 
   // ⏱️ 자동 서브 카운트다운: 마지막 SERVE_CD초에 3·2·1 (모든 화면, match.js SERVE_AUTO)
@@ -665,7 +633,6 @@ export class Game {
         this.smashFly = null;
         this.w.smashLook.clear();
         this.wait = null;
-        this.touchStroke = null;
         this.server = ev.server;
         if (ev.order || ev.score) this.order = orderOf(ev, this.mode); // 방장이 보낸 순서 그대로 (2v2는 1점마다 받는 짝이 바뀜)
         this.turn = ev.turn ?? 0;
@@ -709,7 +676,7 @@ export class Game {
           const mineAuto = this.isMe(ev.side, slot);
           if (mineAuto) { this.expect = null; this.hud.hint(''); }
           if (!this.spectator) this.hud.toast(mineAuto ? `⏱️ ${SERVE_AUTO}초가 지나서 자동으로 서브했어요` : '⏱️ 자동 서브!', 2200);
-        } else if (this.isMe(ev.side, slot)) this.hud.hint(IS_MOBILE ? '공이 떨어질 때 맞춰 위로 쓱 긋고 떼기 · 옆으로 그으면 스핀' : '공이 떨어질 때 위로 밀면서 클릭 · 옆으로 밀면 스핀');
+        } else if (this.isMe(ev.side, slot)) this.hud.hint(IS_MOBILE ? '공이 떨어질 때 맞춰 위로 쓱 긋기 · 옆으로 그으면 스핀' : '공이 떨어질 때 위로 밀면서 클릭 · 옆으로 밀면 스핀');
         break;
       }
       case 'shot': {
@@ -787,7 +754,6 @@ export class Game {
         }
         this.holdPos = null;
         this.pendingHit = null;
-        this.touchStroke = null;
         this.expect = null;
         // 💫 전설 스매시를 못 받음: 그 사람에게 마무리 장면 (다음 서브 전까지, 보기만)
         if (this.lastSmashFx) this.w.smashFinish.start(this.lastSmashFx, { char: this.charOf(ev.side, ev.slot ?? 0), me: this.isMe(ev.side, ev.slot ?? 0), now: performance.now() / 1000 });
@@ -800,7 +766,6 @@ export class Game {
       case 'let': { // 네트워크 렛: 연결이 늦어 못 본 공 → 점수 없이 다시 서브
         this.expect = null;
         this.pendingHit = null;
-        this.touchStroke = null;
         this.holdPos = null;
         this.focusRally = 0;
         const who = this.isMe(ev.side, ev.slot ?? 0) ? '내 연결' : this.spectator ? '연결' : ev.side === me ? '팀원 연결' : '상대 연결';
@@ -809,7 +774,6 @@ export class Game {
       }
       case 'serveMiss':
         this.expect = null;
-        this.touchStroke = null;
         if (this.isMe(ev.side, ev.slot ?? 0)) this.hud.hint('괜찮아요! 다시 토스해 보세요');
         break;
       case 'rallyEnd': {
@@ -844,7 +808,6 @@ export class Game {
       case 'gameOver':
         this.chatGap = false;
         this.focusRally = 0;
-        this.touchStroke = null;
         this.phase = 'over';
         this.vic = startVictory(this, ev.winner, ev.score, Finale.ok(ev.best));
         this.fin = this.vic.held ? new Finale(this, ev.best) : null; // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
