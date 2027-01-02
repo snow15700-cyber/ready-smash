@@ -1,23 +1,36 @@
 // 📦 쉿, 낚시 금지 — 들고 다니는 것과 놓인 것의 모양 (docs/dev/stealth-fishing.md): 물고기 양동이 · 회 보자기 · 물가에서 쓰는 낚싯대
 import * as THREE from 'three';
-import { shoreAt } from '../island/ground.js';
 import { dropGeo, makeBobber, makeLine, makeRod, seaHeight } from '../fishing/world.js';
-import { makeModel } from '../fishing/models.js';
+import { give, take } from './fishPool.js';
 import { REEL } from './rules.js';
+import { waterYaw } from './sight.js';
 
 const { PI, sin, cos, hypot, atan2 } = Math, mat = (color) => new THREE.MeshLambertMaterial({ color });
 const put = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
 
-/* 두 손으로 드는 짐. fish = 낚은 물고기가 담긴 양동이(fill) · dish = 보자기에 싼 회 */
+const swing = new THREE.Quaternion(), eul = new THREE.Euler(), CRATE = 3; // CRATE = 이 마릿수부터 생선 상자
+/* 드는 짐. fish = 낚은 물고기가 담긴 양동이(fill) · dish = 보자기에 싼 회 */
 export function makeCargo(kind) {
   const g = new THREE.Group();
-  if (kind !== 'dish') {
-    const tin = mat('#8fa3b5'), dark = mat('#5f7385');
-    put(g, new THREE.CylinderGeometry(0.15, 0.115, 0.22, 20, 1, true), tin, 0, 0, 0).material.side = THREE.DoubleSide; put(g, new THREE.CylinderGeometry(0.115, 0.115, 0.01, 20), dark, 0, -0.105, 0); put(g, new THREE.TorusGeometry(0.15, 0.011, 6, 24), dark, 0, 0.11, 0, PI / 2);
-    put(g, new THREE.CircleGeometry(0.143, 20), new THREE.MeshLambertMaterial({ color: '#4db4d8' }), 0, 0.07, 0, -PI / 2);
-const slots = [[0.01, 0], [-0.075, 0.035], [0.085, 0.03], [-0.03, -0.075], [0.045, 0.08]]; let held = [];
-    g.userData.fill = (kinds) => { // 낚은 물고기가 머리부터 들어가 꼬리가 나옴
-      for (const m of held) { m.removeFromParent(); dropGeo(m); } held = kinds.map((k, i) => { const [x, z] = slots[i], m = makeModel(k); m.userData.anim?.(0.7); m.scale.setScalar(kinds.length > 2 ? 0.27 : kinds.length > 1 ? 0.3 : 0.37); m.position.set(x, kinds.length > 2 ? 0.115 : 0.13, z); m.rotation.set(0, i * 1.3, -PI / 2 + (x > 0 ? -1 : 1) * 0.16); g.add(m); return m; });
+  if (kind !== 'dish') { // 1~2마리 = 몸 옆에 든 양동이 · CRATE마리부터 = 몸보다 넓은 생선 상자 (등 뒤에서도 보이게)
+    const lit = (color) => Object.assign(mat(color), { emissive: new THREE.Color(color), emissiveIntensity: 0.22 }), pail = new THREE.Group(), crate = new THREE.Group(), tin = lit('#a3b6c7'), dark = lit('#5f7385'), water = lit('#4db4d8'); g.add(pail, crate); pail.scale.setScalar(1.25); pail.position.y = -0.03;
+    put(pail, new THREE.CylinderGeometry(0.15, 0.115, 0.22, 20, 1, true), tin, 0, 0, 0).material.side = THREE.DoubleSide; put(pail, new THREE.CylinderGeometry(0.115, 0.115, 0.01, 20), dark, 0, -0.105, 0); put(pail, new THREE.TorusGeometry(0.15, 0.011, 6, 24), dark, 0, 0.11, 0, PI / 2);
+    put(pail, new THREE.TorusGeometry(0.15, 0.008, 6, 20, PI), dark, 0, 0.11, 0, 0, PI / 2).scale.y = 1.3; // 손잡이
+    const top = put(pail, new THREE.CircleGeometry(0.143, 20), water, 0, 0.07, 0, -PI / 2);
+    const foam = lit('#e9eef2'), rim = lit('#4f86b8'), ice = lit('#cfeaf5'), W = 0.74, D = 0.36; put(crate, new THREE.BoxGeometry(W, 0.02, D), foam, 0, -0.1, 0); for (const q of [-1, 1]) { put(crate, new THREE.BoxGeometry(W, 0.2, 0.025), foam, 0, 0, (q * D) / 2); put(crate, new THREE.BoxGeometry(0.025, 0.2, D), foam, (q * W) / 2, 0, 0); put(crate, new THREE.BoxGeometry(W + 0.03, 0.035, 0.04), rim, 0, 0.1, (q * D) / 2); put(crate, new THREE.BoxGeometry(0.04, 0.035, D + 0.03), rim, (q * W) / 2, 0.1, 0); }
+    put(crate, new THREE.BoxGeometry(W - 0.03, 0.02, D - 0.03), ice, 0, 0.05, 0); // 둘 다 보이는 채로 둠: 미리 준비(warm.js)에서 그려 보게. 드는 순간 fill이 하나만 남김
+    const slots = [[-0.03, 0], [0.06, 0.03]]; let held = [];
+    g.userData.fill = (kinds) => {
+      held.forEach(give); const big = g.userData.crate = kinds.length >= CRATE; pail.visible = !big; crate.visible = big;
+      held = kinds.map((k, i) => { const m = take(k); m.userData.anim?.(0.7);
+        if (big) { const q = i % 2 ? 1 : -1, row = (i >> 1) - 0.8; m.scale.setScalar(0.42); m.position.set(q * 0.3, 0.13 + (i >> 1) * 0.02, row * 0.1); m.rotation.set(0, q > 0 ? PI : 0, 0); m.userData.out = q; crate.add(m); } // 꼬리가 양옆으로
+        else { const [x, z] = slots[i]; m.scale.setScalar(kinds.length > 1 ? 0.3 : 0.37); m.position.set(x, 0.13, z); m.rotation.set(0, i * 1.3, -PI / 2 + (x > 0 ? -1 : 1) * 0.16); pail.add(m); } // 머리부터 들어가 꼬리가 나옴
+        m.userData.r0 = m.rotation.clone(); return m; });
+    };
+    /* 걸으면 흔들리고 물이 찰랑, 꼬리는 가끔 파닥. q = 몸이 숙어도 짐은 똑바로 서 있게 하는 돌림 */
+    g.userData.tick = (now, ph, go, q) => {
+      const k = go ? 1 : 0.15, big = g.userData.crate; g.quaternion.copy(q).multiply(swing.setFromEuler(eul.set(big ? 0 : sin(ph) * 0.24 * k, 0, big ? -sin(ph) * 0.07 * k : Math.abs(sin(ph)) * 0.1 * k))); top.rotation.y = sin(ph * 2 + 0.6) * 0.16 * k;
+      held.forEach((m, i) => { const flap = Math.max(0, sin(now * 1.3 + i * 2.1)) ** 6, r = m.userData.r0, w = sin(now * 26 + i) * 0.3 * flap; m.userData.anim?.(now * (1 + k) + i); m.rotation.set(r.x, r.y + (big ? w : 0), r.z + (big ? 0 : w * 0.6)); });
     };
   } else {
     const cloth = mat('#b8323a'), fold = mat('#d6525a'), rim = mat('#f3dfb4');
@@ -27,7 +40,14 @@ const slots = [[0.01, 0], [-0.075, 0.035], [0.085, 0.03], [-0.03, -0.075], [0.04
   return g;
 }
 
-export const waterYaw = (at) => { let best = 9, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * PI, d = shoreAt(at[0] - sin(a) * 3, at[1] - cos(a) * 3).d; if (d < best) { best = d; yaw = a; } } return yaw; }; // 물이 가장 가까운 쪽
+/* 📦 종이 상자를 쓰면 물고기 꼬리가 상자 뒤와 옆으로 삐져나옴 */
+export function makeTails(w, d) {
+  const g = new THREE.Group(), at = [[-0.1, 0], [0.16, 0], [0, 1], [0, -1], [0.03, 0]]; let held = [];
+  return { group: g, fill(kinds) { held.forEach(give); held = kinds.map((k, i) => { const [x, s] = at[i], m = take(k), y = s ? (s > 0 ? PI : 0) : PI / 2; m.scale.setScalar(0.42); m.position.set(s ? s * (w / 2 - 0.05) : x, i === 4 ? 0.36 : 0.17, s ? 0.06 : d / 2 - 0.05); m.rotation.y = y; m.userData.y0 = y; g.add(m); return m; }); },
+    tick(now, go) { held.forEach((m, i) => { const f = go ? 0.5 : Math.max(0, sin(now * 1.1 + i * 2.3)) ** 8; m.rotation.y = m.userData.y0 + sin(now * 22 + i) * 0.3 * f; m.userData.anim?.(now + i); }); } };
+}
+
+export { waterYaw };
 /* 다음에 물 물고기의 그림자 (물 위에서 어른거림). big = 큰 놈 */
 export function makeShade() {
   const m = new THREE.MeshBasicMaterial({ color: '#06202e', transparent: true, opacity: 0.62, depthWrite: false, depthTest: true, side: THREE.DoubleSide }), s = new THREE.Shape(); s.ellipse(0, 0, 0.42, 0.15, 0, PI * 2); const t = new THREE.Shape(); t.moveTo(-0.34, 0); t.lineTo(-0.68, 0.19); t.lineTo(-0.58, 0); t.lineTo(-0.68, -0.19);
@@ -56,3 +76,5 @@ export function makeTackle(c, root) {
 }
 export const lookAt = (a, b) => atan2(-(b[0] - a[0]), -(b[1] - a[1]));
 export const far = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+/* 🟢 와사비 한 덩이 (던지는 것) */
+export function makeWasabi() { const g = new THREE.Group(), m = mat('#9cc65a'); for (const [x, y, z, r] of [[0, 0, 0, 0.09], [0.06, 0.03, 0.02, 0.06], [-0.05, 0.04, -0.03, 0.06], [0, 0.09, 0, 0.045]]) put(g, new THREE.SphereGeometry(r, 12, 9), m, x, y, z); return g; }

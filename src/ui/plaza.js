@@ -30,6 +30,7 @@ import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needTe
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
+import { RUN } from '../games/home/homeWalk.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
@@ -367,6 +368,7 @@ const keys = initKeys({
 function walkMul() {
   let m = 1, n = 5;
   for (const a of addons()) { const v = a.walkMul?.(); if (v != null) { m = Math.min(m, v); if (a.walkFine) n = 10; } }
+  if (m === 1 && keys.shift && !addons().some((a) => a.noRun?.())) return RUN; // 🏃 Shift 달리기
   if (m <= 0.16) return 0.15; // 꽉 찬 큰 눈덩이 = 15% (12/14)
   return Math.max(0.2, Math.min(1, Math.round(m * n) / n));
 }
@@ -395,7 +397,7 @@ function walkTo(pt, { then = null, keepSeat = false } = {}) {
 }
 function stepWalk(from, to, nowMs) {
   const v = walkMul();
-  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) };
+  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v !== 1 ? { v } : {}) };
   view.put(myFig());
   sendInfo();
 }
@@ -875,7 +877,7 @@ export function plazaFrame(now) {
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
-  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look); }
+  if (pz.aiT && !inAI()) { const look = pz.aiLook || myEquip(); pz.aiT = false; if (shown) matchWaveOut('kim', look, addonCam()); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();

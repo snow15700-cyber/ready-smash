@@ -20,7 +20,7 @@ export const SEA2 = new URLSearchParams(location.search).get('sea2') !== '0'; //
 // plazaSky.js가 매 프레임 채움
 export const SEA_U = {
   uSkyTop: { value: new THREE.Color('#4b8fd8') }, uSkyHor: { value: new THREE.Color('#cfe8ff') },
-  uSunDir: { value: new THREE.Vector3(0.3, 0.6, 0.5).normalize() }, uSunCol: { value: new THREE.Color('#fff4e0') }, uSunK: { value: 1 },
+  uSunDir: { value: new THREE.Vector3(0.3, 0.6, 0.5).normalize() }, uSunCol: { value: new THREE.Color('#fff4e0') }, uSunK: { value: 1 }, uSeaDark: { value: 0 }, // uSeaDark = 📦 잠입 놀이의 밤 0~1
   uRipple: { value: null },
   // ③ 기슭 네모들 (x0, z0, x1, z1): 섬(광장 땅) · 선착장 앞 판 · 양쪽 팔 · 등대 받침 2 · 대어잡이 방파제 2
   uShore: { value: [[CLIFF.x0, -31, 34, 39], [PIER.x0, PIER.z0, PIER.x1, PIER.z1], ...ARMS.map((A) => [A.x0, A.z0, A.x1, A.z1]), ...LH_BASES.map((B) => [B.x0, B.z0, B.x1, B.z1]),
@@ -77,7 +77,7 @@ function shoreMapTex(rects) {
   return t;
 }
 const SEA2_PARS = `
-  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple, uShoreMap; uniform mat4 uPlz;
+  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK, uSeaDark; uniform sampler2D uRipple, uShoreMap; uniform mat4 uPlz;
   varying vec3 vSeaW, vSeaN;` + SEA_SKIN_PARS;
 if (SKIN) linkSky(SEA_U);
 const SEA2_FRAG = `
@@ -97,10 +97,10 @@ const SEA2_FRAG = `
       ? texture2D(uShoreMap, suv).r * ${SHORE_RANGE.toFixed(1)} + (${SHORE_MIN.toFixed(1)})
       : ${(SHORE_MIN + SHORE_RANGE).toFixed(1)};
     // 물 색: 발밑은 맑은 청록(조금 밝게), 기슭 가까이는 옥색
-    vec3 body = outgoingLight;
-    body = mix(body, body * vec3(0.82, 1.08, 1.04) + vec3(0.0, 0.035, 0.04), NdV * 0.6);
+    vec3 body = outgoingLight; float glowS = 1.0 - 0.93 * uSeaDark; // 스스로 밝은 색(옥색·거품)의 세기
+    body = mix(body, body * vec3(0.82, 1.08, 1.04) + vec3(0.0, 0.035, 0.04) * glowS, NdV * 0.6);
     float shallow = 1.0 - smoothstep(0.0, 7.0, d);
-    body = mix(body, body * 0.6 + vec3(0.16, 0.42, 0.42) * (0.5 + 0.5 * uSunK), shallow * 0.55);
+    body = mix(body, body * 0.6 + vec3(0.16, 0.42, 0.42) * (0.5 + 0.5 * uSunK) * glowS, shallow * 0.55);
     // ① 하늘 비춤 (비스듬할수록 많이)
     vec3 R = reflect(-V, N);
     vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.6));
@@ -115,7 +115,7 @@ const SEA2_FRAG = `
       float wob = sin(uTime * 1.4 + d * 2.5) * 0.25 + (r1.b - 0.5) * 0.9;
       float foam = (1.0 - smoothstep(0.05, 0.55, d + wob)) * step(-0.5, d);
       foam += (1.0 - smoothstep(0.0, 0.12, abs(d - 1.6 - sin(uTime * 0.9) * 0.4 + (r2.b - 0.5) * 0.8))) * 0.5 * (1.0 - smoothstep(1.0, 3.0, d));
-      col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK), clamp(foam, 0.0, 1.0) * 0.75);
+      col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK) * glowS, clamp(foam, 0.0, 1.0) * 0.75);
     }
     ${SEA_SKIN([11, -4])}
     outgoingLight = col;

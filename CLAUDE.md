@@ -17,7 +17,8 @@
 |---|---|
 | **게임 만들기 대원칙**(기획·디자인 전에 읽기) | `docs/dev/principles.md` · 재미 장치 20가지(참고) `game-mechanics.md` |
 | 경기 규칙·조작·판정·찬스볼·동기화·WebRTC/TURN | `docs/dev/gameplay.md` · 🌀 조작·공 종류(스핀·톡·팡!·블록) `gameplay-spin.md` |
-| 🍞 김제빵을 이겨라(수업 4 + 10단계 챌린지, 9·10단계는 비밀) | `docs/dev/kimch.md` |
+| 🏓 충전 서브(꾹 눌러 높이 띄우기·줌 연출) | `docs/dev/serve.md` |
+| 🍞 김제빵을 이겨라(수업 4 + 10단계 챌린지, 9·10단계는 비밀) | `docs/dev/kimch.md` · 🌑 9·10단계 새 차림(시안 `/kimch-mock.html`)·그림 프롬프트 `kimch-dark.md` |
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
@@ -27,7 +28,7 @@
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
 | 🗺️ 지도(M, 조감도에서 골라 걸어가기). 건물 모양·자리를 바꾸면 그림 다시 찍기 = `scripts/map-pics.cjs` | `docs/dev/map.md` |
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
-| 📦 '쉿, 낚시 금지'(회 배달 잠입, 스토리 10편) | `docs/dev/stealth-fishing.md` · 그림 프롬프트 `stealth-prompts.md` |
+| 📦 '쉿, 낚시 금지'(회 배달 잠입, 스토리 10편) | `docs/dev/stealth-fishing.md` · 그림 프롬프트 `stealth-prompts.md` · 👮 광장 경비원 3명·차 한마디 `guards.md` |
 | 🐋 다 같이 대어잡이(2~3인 협동 리듬 낚시) | `docs/dev/bigfish.md` |
 | ⚽ 몸 축구(로켓 리그식, 1대1~4대4) | `docs/dev/soccer.md` |
 | 🚗 '강화하시고, 출발!' 자동차 강화(13강·피파온라인 확률, 옛 검 강화를 바꾼 것) | `docs/dev/carup.md` · 그림 프롬프트 `carup-prompts.md` · 옛 검 강화 기획·코드 설명 `docs/dev/sword.md` |
@@ -35,6 +36,8 @@
 | 📖 '집중하시고, 스터디!' 독서실(본관 위층, 열품타식 같이 공부하기 + 나중에 키우기 — 12/28 기획) | `docs/dev/study.md`(코드 `src/games/study/`, 시안 `/study-mock.html`) · 그림 프롬프트 `study-prompts.md` |
 | 고양이 친구 | `docs/dev/cats.md` · 그림 프롬프트 `cats-prompts.md` |
 | 🧭 숨은 단골들(숨은 NPC·5단계 부탁·보상, **위치 힌트는 절대 안 줌**, 시안 `/npc-mock.html`) | `docs/dev/npc.md` · 그림 프롬프트 `npc-prompts.md` |
+| 🏘️ AI 주민(광장·마을에 사는 주민 8명 + NPC와 AI 자유 대화, 시안 `/residents-mock.html`) | `docs/dev/residents.md` · 그림 프롬프트 `residents-prompts.md` |
+| 👩‍🍳 일하는 사장님들(김제빵·횟집·푸드트럭) | `docs/dev/shopkeepers.md` · 그림 프롬프트 `shopkeepers-prompts.md` |
 | 🏛️ 역사관(09시부터 지금까지 시대별 방 + 옛 버전 직접 켜 보기, 광장 시계탑 뒤, 코드 `src/games/museum/`) | `docs/dev/museum.md` · 그림 프롬프트 `museum-prompts.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
@@ -62,6 +65,7 @@
 | 코드 정리 / 최적화 순서표 | `cleanup.md` / `optimization.md` |
 | 🎂 오픈 한 달 기념 도장판(12/16~12/25) | `docs/dev/anniversary.md` |
 | 🎄 연말(크리스마스) 업데이트(`src/xmas/flag.js`, 끝내는 순서는 `sql-to-run.md`) | `docs/dev/xmas.md` |
+| 🌟 소원 별자리(트리 소원을 밤하늘 별로, 시안 `/star-mock.html`) | `docs/dev/stars.md` |
 | 🚀 공개 출시 준비(보안·법무·운영 점검·할 일 ID표, 공개 범위는 아직 미정) | `docs/public-launch/HANDOVER.md`(세부 = 같은 폴더 감사 3종) |
 | 🖥️ 사용자 PC에서 게임 켜기(`게임 켜기.bat`, 로컬 확인·렉 재기) | `docs/dev/local.md` |
 | **진행 상황**(무엇이 test/main에 있고 무엇이 테스트 전인지, 주제별 칸) | `docs/dev/status.md` |

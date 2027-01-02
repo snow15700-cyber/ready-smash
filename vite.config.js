@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import museum from './scripts/museum-count.cjs'; // 🏛️ 역사관 6번 방 종이 더미 숫자
 
 // 여러 페이지: 게임(index.html) + 대어잡이(bigfish.html) + 썸네일 생성용(outfits.html) + 낚시 점검용(fishing.html)
 // '09시까지 출근하세요'(public/until09/, docs/dev/commute.md): 개발 서버에서도 /until09 · /until09/ 가 그 게임의 index.html을 열게
@@ -30,7 +31,7 @@ const until09Pack = {
   closeBundle() {
     const dir = until09Pack.out;
     if (!existsSync(dir + 'index.html')) return;
-    let html = readFileSync(dir + 'index.html', 'utf8');
+    let html = readFileSync(dir + 'index.html', 'utf8').replace(/\r\n/g, '\n'); // 윈도우에서 받으면 줄 끝이 CRLF라 아래 찾기가 안 맞음
     const put = (name, ext, text) => { const f = `${ext}/${name}-${createHash('sha256').update(text).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(dir + f, text); return f; };
     const pack = (re, make) => { // 이어진 줄들을 첫 줄 자리의 하나로
       const files = [...html.matchAll(re)].map((m) => m[1]);
@@ -74,6 +75,7 @@ const devMockInputs = {
   outfits: page('outfits.html'), // scripts/make-thumbs.cjs 썸네일 생성용
   fishing: page('fishing.html'), // scripts/check.cjs 낚시·횟집 점검용
   wishmap: page('wishmap.html'), // 🕸️ 소원 마인드맵 시안 (docs/dev/xmas.md)
+  starMock: page('star-mock.html'), // 🌟 소원 별자리 관측대 3안 시안 (docs/dev/stars.md)
   entryMock: page('entry-mock.html'), // 🚪 접속 화면 새 디자인 시안: 광장용·집용 (docs/dev/entry.md)
   gachaMock: page('gacha-mock.html'), // 뽑기 화면 연습 페이지: 가챠샵 (docs/dev/gacha-shop.md)
   villageMock: page('village-mock.html'), // ❄️ 겨울 마을 1단계 시안 (docs/dev/village.md)
@@ -102,15 +104,19 @@ const devMockInputs = {
   carfxMock: page('carfx-mock.html'), // ❄️ 달릴 때 효과 지금 vs 바꾼 것 (docs/dev/carup.md 3-3)
   carupForgeMock: page('carup-forge-mock.html'), // 🏝️ 자동차 강화 2단계 전시대·연출 시안 (docs/dev/carup.md)
   mapMock: page('map-mock.html'), // 🗺️ 지도 조감도 시안 (docs/dev/map.md)
+  kimchMock: page('kimch-mock.html'), // 🌑 9·10단계 김제빵 새 차림 시안 (docs/dev/kimch-dark.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
+  residentsMock: page('residents-mock.html'), // 🏘️ AI 주민 0단계 시안 (docs/dev/residents.md)
+  shopkeepersMock: page('shopkeepers-mock.html'), // 👩‍🍳 일하는 사장님들 1단계 시안 (docs/dev/shopkeepers.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
   emotesNewMock: page('emotes-new-mock.html'), // 🏆 신규 전설·신화 감정표현 시안 (docs/dev/emotes-new-spec.md)
+  sightMock: page('sight-mock.html'), // 🔦 경비 시야 빛 시안 (docs/dev/stealth-fishing.md)
   horrorMock: page('horror-mock.html'), // 🕯️ 심야 아파트 공포 로그라이크 1단계 시안 (docs/dev/horror.md)
 };
 
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(buildName()) },
+  define: { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) },
   plugins: [until09Dev, until09Pack],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)

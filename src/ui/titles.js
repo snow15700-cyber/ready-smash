@@ -106,6 +106,11 @@ function showGear(btn) {
 }
 
 // 꾸미기 '🏅 칭호' 탭: 지금 단 칭호 + 분류별 업적 목록 (깬 것은 '달기'. 칭호 글자는 깨기 전에 '???')
+// 지금 몇까지 했는지 [지금, 목표, 단위] — 이 PC가 이미 받아 둔 숫자로 아는 업적만 (나머지는 조건만 보임)
+function progOf(id) {
+  const p = account.player || {}, W = (p.wins_1v1 || 0) + (p.wins_2v2 || 0), L = (p.losses_1v1 || 0) + (p.losses_2v2 || 0);
+  return { win30: [W, 30, '승'], win100: [W, 100, '승'], games50: [W + L, 50, '경기'], streak5: [p.win_streak || 0, 5, '연승'], streak10: [p.win_streak || 0, 10, '연승'], rally15: [p.best_rally || 0, 15, '회'], rally30: [p.best_rally || 0, 30, '회'] }[id] || null;
+}
 let titleBusy = false;
 let titleGroup = 'pong'; // 🏅 칭호 큰 탭 (ACH_GROUPS)
 export function renderTitles() {
@@ -118,27 +123,28 @@ export function renderTitles() {
   const n = ACHS.filter((a) => got.has(a.id)).length;
   let html = `<div class="t-now"><span>지금 단 칭호</span>${cur ? tpill(cur, myNemesis()) : '<em>없음</em>'}`
     + (cur ? `<button class="small ghost" data-title="" ${titleBusy ? 'disabled' : ''}>떼기</button>` : '')
-    + `<span class="t-count">업적 ${n} / ${ACHS.length}</span>`;
+    + `<span class="t-count">깬 업적 ${n} / ${ACHS.length}</span>`;
   const grp = ACH_GROUPS.find((g) => g[0] === titleGroup) || ACH_GROUPS[0];
-  html += '</div><div class="seg sub t-groups">' + ACH_GROUPS.map(([g, name, cats]) => {
+  html += '</div><p class="t-hint">업적을 깨면 코인과 칭호를 받아요. 어떤 칭호인지는 깨면 보여요.</p><div class="seg sub t-groups">' + ACH_GROUPS.map(([g, name, cats]) => {
     const all = ACHS.filter((a) => cats.includes(a.cat)), k = all.filter((a) => got.has(a.id)).length;
     return `<button class="${g === grp[0] ? 'on' : ''}" data-tgroup="${g}">${name}<small>${k}/${all.length}</small></button>`;
   }).join('') + '</div><div class="t-list">';
   for (const [cat, catName] of ACH_CATS.filter(([c]) => grp[2].includes(c))) {
     html += `<h4>${catName}</h4><ul>`;
-    for (const a of ACHS.filter((x) => x.cat === cat)) {
-      const have = got.has(a.id);
+    const near = (a) => { const q = !got.has(a.id) && progOf(a.id); return q && q[0] / q[1] >= 0.5 ? 1 : 0; };
+    for (const a of ACHS.filter((x) => x.cat === cat).sort((a, b) => near(b) - near(a))) { // 반 넘게 한 것을 위로
+      const have = got.has(a.id), q = !have && progOf(a.id);
 
       const on = cur === a.id;
       let right;
       if (on) right = `<span class="t-on">${ic('check')} 달고 있음</span>`;
       else if (have) right = `<button class="small primary" data-title="${a.id}" ${titleBusy ? 'disabled' : ''}>달기</button>`;
-      else right = a.gift ? `<span class="t-lock">${ic('lock')} <span class="t-gift">🎁 ${esc(a.gift)}</span></span>` // 이벤트 칭호: 코인 대신 선물
-        : `<span class="t-lock">${ic('lock')} <i class="coin-dot"></i> ${REWARD[a.grade]}${a.prize ? ` <span class="t-gift">+ 🎁 ${esc(a.prize)}</span>` : ''}${a.live ? '' : '<small>준비 중</small>'}</span>`; // prize = 코인과 같이 주는 옷 (대어잡이)
+      else right = a.gift ? `<span class="t-lock">깨면 <span class="t-gift">🎁 ${esc(a.gift)}</span></span>` // 이벤트 칭호: 코인 대신 선물
+        : `<span class="t-lock">깨면 <i class="coin-dot"></i> ${REWARD[a.grade]}${a.prize ? ` <span class="t-gift">+ 🎁 ${esc(a.prize)}</span>` : ''}${a.live ? '' : '<small>준비 중</small>'}</span>`; // prize = 코인과 같이 주는 옷 (대어잡이)
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
-        + `<div class="a-cond">${esc(a.cond)}</div>`
-        + `${pillHtml(a.id, have ? titleText(a.id, myNemesis()) : '칭호 ???', !have)}</div>${gearBtns(a.id)}${right}</li>`;
+        + `<div class="a-cond">${esc(a.cond)}${q ? `<b>지금 ${Math.min(q[0], q[1])} / ${q[1]}${q[2]}</b>` : ''}</div>${q ? `<div class="a-bar"><i style="width:${Math.min(100, (q[0] / q[1]) * 100)}%"></i></div>` : ''}`
+        + `${have ? pillHtml(a.id, titleText(a.id, myNemesis())) : ''}</div>${gearBtns(a.id)}${right}</li>`;
     }
     html += '</ul>';
   }

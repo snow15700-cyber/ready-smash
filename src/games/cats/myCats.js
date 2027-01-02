@@ -67,16 +67,15 @@ css.textContent = `
 #mycats .dots button { width: 10px; height: 10px; padding: 0; background: rgba(255,255,255,.3); box-shadow: none; border: 0; transform: none; }
 #mycats .dots button.on { width: 22px; background: #ff8fb0; }
 #mycats .pg { font-size: 12px; color: rgba(255,255,255,.6); min-width: 34px; }
-#mycats .tip { padding: 2px 16px 14px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.6); text-align: center; }
-@media (max-height: 899px) { #mycats .tip { display: none; } } /* 낮은 화면은 하트마다 하는 일이 한눈에 다 보이게 */
+#mycats .how { padding: 0 16px 4px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.72); }
+#mycats .duty .soon .h, #mycats .duty .soon .d { opacity: 1; }
 #mycats .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 @media (max-height: 800px) and (min-width: 700px) { #mycats .box { width: min(740px, calc(100vw - 36px)); } #mycats .card { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } } /* 낮은 노트북·가로 휴대폰 = 두 칸 */
 `;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'mycats';
-el.innerHTML = `<div class="box"><div class="top"><h3>🐱 내 고양이</h3><button class="x">닫기</button></div><div class="sum"></div><div class="page"></div>
-<div class="nav"><button class="ar prev" aria-label="이전 고양이">◀</button><div class="dots"></div><span class="pg"></span><button class="ar next" aria-label="다음 고양이">▶</button></div>
-<div class="tip">🐟 밥은 고양이마다 1시간에 한 마리 · 선착장 고양이를 눌러서 줘요 · 하트는 줄지 않아요</div></div>`;
+el.innerHTML = `<div class="box"><div class="top"><h3>🐱 내 고양이</h3><button class="x">닫기</button></div><div class="how"><b>선착장 고양이를 눌러 생선을 주면 하트가 차요.</b> 한 마리에 1시간마다 한 번, 하트는 줄지 않아요.</div><div class="sum"></div><div class="page"></div>
+<div class="nav"><button class="ar prev" aria-label="이전 고양이">◀</button><div class="dots"></div><span class="pg"></span><button class="ar next" aria-label="다음 고양이">▶</button></div></div>`;
 document.body.appendChild(el); watchIcons(el);
 for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
 el.addEventListener('click', (e) => { if (e.target === el) closeMyCats(); });
@@ -144,8 +143,8 @@ function render() {
   el.querySelector('.page').innerHTML = [CAT_IDS[page]].map((id) => {
     const me = mine[id], pts = me?.pts || 0, [a, b] = heartProgress(pts), out = me?.outfit || {};
     const left = me ? Math.ceil((me.readyAt - Date.now()) / 60000) : 0;
-    const meal = !me ? '선착장에서 생선을 줘 보세요' : `${heartOf(pts) >= HOME_CAT_HEART ? '하트를 다 채웠어요' : `다음 하트까지 ${b - a}점`} · ${left > 0 ? `밥은 ${left}분 뒤에` : '밥 줄 수 있어요'}`;
-    const more = (heart) => `🔒 ${heart * PER_HEART - pts}점 더`;
+    const meal = !me ? '생선 <b>10마리</b>를 주면 하트 1개' : `${heartOf(pts) >= HOME_CAT_HEART ? '하트를 다 채웠어요' : `하트까지 생선 <b>${b - a}마리</b>`} · ${left > 0 ? `밥은 ${left}분 뒤에` : '지금 줄 수 있어요'}`;
+    const more = (heart) => `하트 ${heart}개면 입어요`, next = DUTIES.find((d) => heartOf(pts) < d.heart);
     const wear = OUTFITS.filter((o) => !o.later).map((o) => {
       if (!canWear(pts, o.slot)) return `<button disabled>${esc(o.name)}<small>${more(o.heart)}</small></button>`;
       return `<button role="switch" aria-checked="${!!out[o.slot]}" data-cat="${id}" data-slot="${o.slot}">${esc(o.name)}<span class="sw"></span></button>`;
@@ -157,19 +156,19 @@ function render() {
     // 하트마다 하는 일: 🔒 n점 더 · 지금 있는 곳에서 못 하면 그 까닭 · 하는 중 · 끄고 켜는 스위치
     const cheer = cheerCat();
     const duty = DUTIES.map((d) => {
-      const no = h < d.heart ? more(d.heart)
+      const no = h < d.heart ? (d === next ? '다음 차례' : ' ')
         : d.k === 'rub' && at === 'plaza' ? '이미 옆에 있어요'
           : (d.k === 'follow' || d.k === 'greet') && at !== 'plaza' ? '광장에서만'
             : d.k === 'cheer' && at === 'home' ? '집에선 쉬어요'
               : d.k === 'live' && at !== 'home' ? (house ? '우리 집에서만' : '집이 필요해요') : '';
       const desc = d.k === 'cheer' && !no && does(id, 'cheer') && cheer && cheer !== id ? `한 마리만 와요 · 지금은 ${CAT_NAME[cheer]} 차례` : d.desc;
       const t = `<span class="h">♥ ${d.heart}</span><span class="d"><b>${d.name}</b><small>${desc}</small></span>`;
-      return no ? `<div class="rest">${t}<em>${no}</em></div>` : d.sw ? `<button role="switch" aria-checked="${does(id, d.k)}" data-cat="${id}" data-duty="${d.k}">${t}<span class="sw"></span></button>` : `<div>${t}<em class="now">하는 중</em></div>`;
+      return no ? `<div class="rest${d === next ? ' soon' : ''}">${t}<em>${no}</em></div>` : d.sw ? `<button role="switch" aria-checked="${does(id, d.k)}" data-cat="${id}" data-duty="${d.k}">${t}<span class="sw"></span></button>` : `<div>${t}<em class="now">하는 중</em></div>`;
     }).join('');
     return `<div class="card${me ? '' : ' new'}"><div class="col"><div class="hd"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
       <div><div class="nm">${esc(CAT_NAME[id])}<small>${esc(COATS[id].note)}</small></div><div class="ht">${heartsText(pts)}</div><div class="bar"><i style="width:${(a / b) * 100}%"></i></div><div class="meal">${meal}</div></div></div>
-      ${go}<div class="tt">옷<i>${h >= 1 ? '누르면 입고, 또 누르면 벗어요' : '하트가 오르면 생겨요'}</i></div><div class="wear">${wear}</div></div>
-      <div class="col"><div class="tt">하트마다 하는 일<i>${duty.includes('role="switch"') ? '끄고 켤 수 있어요' : ''}</i></div><div class="duty">${duty}</div></div></div>`;
+      ${go}<div class="tt">옷<i>${h >= 1 ? '누르면 입고, 또 누르면 벗어요' : ''}</i></div><div class="wear">${wear}</div></div>
+      <div class="col"><div class="tt">하트가 차면 하는 일<i>${duty.includes('role="switch"') ? '끄고 켤 수 있어요' : ''}</i></div><div class="duty">${duty}</div></div></div>`;
   }).join('');
   el.querySelectorAll('.dots button').forEach((d, i) => d.classList.toggle('on', i === page));
   el.querySelector('.pg').textContent = `${page + 1} / ${CAT_IDS.length}`;

@@ -93,9 +93,12 @@ export function addPaddle(id) { if (!paddles.includes(id)) { paddles.push(id); s
 // ── 작은 그림 (처음 한 번 찍어 둠). sil = 검은 그림자
 let snapR = null;
 const cache = {};
-export function modelImage(id, sil = false, px = 180) {
-  const key = `${id}/${sil}/${px}`;
-  if (cache[key]) return cache[key];
+// 📦 쉿, 낚시 금지 물고기는 미리 찍어 둔 그림(stealth/fishpics, 놀이 중에 찍으면 한 장에 0.06초 멈칫). 모양을 바꾸면 node scripts/stealth-fish-pics.cjs
+const BAKED = Object.fromEntries(Object.entries(import.meta.glob('../stealth/fishpics/*.webp', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.slice(20, -5), v]));
+export function modelImage(id, sil = false, px = 180, fresh = false) { // fresh = 그림 파일을 안 쓰고 새로 찍음
+  const key = `${id}/${sil}/${px}`, baked = !fresh && px === 180 && BAKED[sil ? `${id}-dark` : id];
+  if (cache[key] && !fresh) return cache[key];
+  if (baked) { const im = new Image(); im.src = baked; return (cache[key] = im); }
   if (!snapR) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -115,7 +118,7 @@ export function modelImage(id, sil = false, px = 180) {
   scene.overrideMaterial = sil ? silMat : null;
   renderer.setClearColor(0, 0); renderer.render(scene, cam);
   scene.overrideMaterial = null; scene.remove(holder);
-  const img = new Image(); img.src = renderer.domElement.toDataURL();
+  const img = new Image(); img.src = renderer.domElement.toDataURL(); if (fresh) return img;
   cache[key] = img;
   return img;
 }

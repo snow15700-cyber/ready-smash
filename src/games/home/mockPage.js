@@ -10,6 +10,7 @@ import { BUILDING_VIEWS } from './buildingsMock.js';
 import { SURF_VIEWS } from './surfacesMock.js';
 import { NEW_FURN_VIEWS } from './newFurnMock.js';
 import { USE_VIEWS } from './furnUseMock.js';
+import { NEIGHBOR_VIEWS } from '../npc/neighborFurnMock.js';
 
 const REFS = {
   '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
@@ -27,8 +28,8 @@ const REFS = {
   'E-2': ['전시 — 🐟 수조 (작은·큰)', new URL('../../../docs/dev/ref/home/E-2-big-tank.jpg', import.meta.url).href],
   'E-3': ['전시 — 🐋 대어잡이 폴라로이드', new URL('../../../docs/dev/ref/home/E-3-polaroid.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시', U: '쓰는 가구' };
-const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS, ...USE_VIEWS];
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시', U: '쓰는 가구', K: '이웃의 가구' };
+const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS, ...USE_VIEWS, ...NEIGHBOR_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -47,7 +48,7 @@ Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, n
 sun.position.set(-6, 14, 9); scene.add(sun); scene.add(sun.target);
 const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 600);
 const orbit = new OrbitControls(cam, canvas);
-orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 3; orbit.maxDistance = 300;
+orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 1.5; orbit.maxDistance = 300;
 
 const char = makeCharacter('#e0333c');
 let house = null, kit = null, cur = null, grid = q.get('grid') === '1', eye = q.get('cam') === 'eye', spin = false;
@@ -104,7 +105,7 @@ function show(id) {
   if (q.get('fov')) { cam.fov = +q.get('fov'); cam.updateProjectionMatrix(); }
   char.group.visible = !info.noChar;
   setView();
-  if (plan.size === 'U' || plan.size === 'M' || plan.size === 'W' || plan.size === 'L' || plan.size === 'S') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
+  if (plan.size === 'K' || plan.size === 'U' || plan.size === 'M' || plan.size === 'W' || plan.size === 'L' || plan.size === 'S') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
   if (!q.get('ct')) history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
 }
@@ -122,7 +123,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'N', 'E', 'U', 'B', 'M', 'W', 'L', 'S']) {
+for (const s of [1, 2, 3, 'F', 'N', 'E', 'U', 'K', 'B', 'M', 'W', 'L', 'S']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);
@@ -132,6 +133,17 @@ document.getElementById('bGrid').onclick = () => { grid = !grid; setGrid(kit, gr
 document.getElementById('bEye').onclick = () => { eye = !eye; setView(); };
 document.getElementById('bSpin').onclick = (e) => { spin = !spin; orbit.autoRotate = spin; e.target.classList.toggle('on', spin); };
 orbit.autoRotateSpeed = 1.2;
+
+// 누르면 움직이는 가구 (g.userData.tap) — 끌어서 돌린 것은 빼고
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const b = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), cam);
+  // 숨긴 캐릭터는 빼고
+  const shown = (q) => { for (; q; q = q.parent) if (!q.visible) return false; return true; }; let o = ray.intersectObject(house, true).find((h) => shown(h.object))?.object;
+  while (o && !o.userData.tap) o = o.parent; o?.userData.tap();
+});
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;

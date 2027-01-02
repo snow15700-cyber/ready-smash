@@ -16,9 +16,9 @@ export const shownStages = () => (prog().stage >= SHOWN ? LAST : SHOWN); // 8단
 let closeFn = null;
 export function closeWin() { const w = $('kc-win'); if (w) { w.hidden = true; w.innerHTML = ''; } setKeyGuard(null); closeFn = null; }
 // acts = [{ t, main, fn }] — 첫 단추에 초점(Enter). onEsc = Esc·✕
-function openWin(html, acts, onEsc, cls = '') {
+function openWin(html, acts, onEsc, cls = '', after = '') {
   const w = el('kc-win'); w.className = cls; w.hidden = false;
-  w.innerHTML = `<div class="kc-box" role="dialog" aria-modal="true">${html}<div class="kc-acts">${acts.map((a, i) => `<button type="button" data-i="${i}" class="${a.main ? 'kc-main' : a.text ? 'kc-text' : 'kc-rim'}">${a.t}</button>`).join('')}</div></div>`;
+  w.innerHTML = `<div class="kc-box" role="dialog" aria-modal="true">${html}<div class="kc-acts">${acts.map((a, i) => `<button type="button" data-i="${i}" class="${a.main ? 'kc-main' : a.text ? 'kc-text' : 'kc-rim'}">${a.t}</button>`).join('')}</div>${after}</div>`;
   w.querySelectorAll('.kc-acts [data-i]').forEach((b) => b.addEventListener('click', () => { playUI('click'); acts[+b.dataset.i].fn(); }));
   closeFn = onEsc;
   setKeyGuard((e) => { if (e.key === 'Escape') { e.preventDefault(); closeFn?.(); } });
@@ -26,25 +26,32 @@ function openWin(html, acts, onEsc, cls = '') {
   return w;
 }
 
-// ── 고르는 창: 챌린지(수업 4 + 단계) · 랠리 연습 ──
-export function menuWin({ onStage, onLesson, onRally, onClose, sel = null }) {
-  const p = prog(), n = shownStages(), next = Math.min(p.stage + 1, n), all = p.stage >= n;
-  const first = !p.lessons && !p.stage;
-  let cur = sel || (first ? 'L1' : next);
-  const row = (id, no, name, sub, right, lock) => `<button type="button" class="kc-row${typeof id === 'number' && RED(id) ? ' dark' : ''}" data-id="${id}" ${lock ? 'disabled' : ''}><i>${no}</i><b>${name}</b><small>${sub}</small><em>${right}</em></button>`;
-  const w = openWin(`<h2>김제빵을 이겨라</h2>
-    <p class="kc-sub">5점을 먼저 따면 다음 단계로 가요. 단계마다 약한 기술이 있어요.</p>
-    <div class="kc-cols"><section><h3>수업</h3>${LESSONS.map((l, i) => row('L' + (i + 1), i + 1, l.name, '', p.lessons & (1 << i) ? '들음' : `+${LESSON_COINS}`)).join('')}
-      <p class="kc-note">점수 없이 천천히 배워요. 안 듣고 바로 겨뤄도 돼요.</p></section>
-    <section><h3>5점 내기</h3>${STAGES.slice(0, n).map((s) => row(s.n, s.n, s.rank, s.n <= p.stage + 1 ? (RED(s.n) ? '' : `약점: ${s.weak}`) : '', s.n <= p.stage ? '통과' : s.n === p.stage + 1 ? `+${s.coins}` : '', s.n > p.stage + 1)).join('')}</section></div>`,
-  [{ t: '', main: true, fn: () => (typeof cur === 'number' ? onStage(cur) : onLesson(+cur.slice(1))) }, { t: '랠리 연습', fn: onRally }, { t: '닫기', text: true, fn: onClose }], onClose, 'menu');
-  const go = w.querySelector('.kc-main');
-  const paint = () => { w.querySelectorAll('.kc-row').forEach((b) => b.classList.toggle('on', b.dataset.id === String(cur))); go.textContent = typeof cur === 'number' ? `${cur}단계 ${cur <= p.stage ? '다시 ' : ''}도전` : `수업 ${cur.slice(1)} 듣기`; };
-  w.querySelectorAll('.kc-row').forEach((b) => b.addEventListener('click', () => { playUI('click'); const id = b.dataset.id, was = cur; cur = id[0] === 'L' ? id : +id; paint(); if (was === cur && !IS_MOBILE) go.focus(); }));
-  if (all && !sel) cur = n;
-  paint();
-  w.querySelector('.kc-row.on')?.scrollIntoView({ block: 'nearest' });
-  return { busy: (t) => { go.disabled = true; go.textContent = t; } };
+// ── 고르는 창: 위 = 다음 상대와 큰 단추 하나 · 아래 = 점수 없는 연습(줄을 누르면 바로 시작) ──
+const CHECK = '<svg viewBox="0 0 24 24" aria-label="이김"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+export function menuWin({ onStage, onLesson, onRally, onClose, side = false }) { // side = 광장: 창을 오른쪽에 (왼쪽에 김제빵이 보이게)
+  const p = prog(), n = shownStages(), first = !p.lessons && !p.stage;
+  let cur = Math.min(p.stage + 1, n);
+  const drill = (id, name, right) => `<button type="button" class="kc-drill" data-d="${id}"><b>${name}</b><em>${right}</em></button>`;
+  const w = openWin(`<button type="button" class="kc-x">닫기</button><h2>김제빵을 이겨라</h2>
+    <div class="kc-road" style="--n:${n}">${STAGES.slice(0, n).map((s) => `<button type="button" data-n="${s.n}" class="${s.n <= p.stage ? 'won' : s.n > p.stage + 1 ? 'lock' : ''}${RED(s.n) ? ' dark' : ''}" aria-label="${s.n}단계 ${s.rank}"><i>${s.n <= p.stage ? CHECK : s.n}</i><span>${s.rank}</span></button>`).join('')}</div>
+    <div class="kc-foe"></div>`,
+  [{ t: '', main: true, fn: () => onStage(cur) }], onClose, `menu${side ? ' side' : ''}`,
+  `<div class="kc-prac"><h3>점수 없이 연습하기</h3><p>${first ? '처음이라면 타이밍과 방향부터 배워 보세요.' : '누르면 바로 시작해요.'}</p>
+    <div>${LESSONS.map((l, i) => drill(i + 1, l.name, p.lessons & (1 << i) ? '배웠어요' : `${LESSON_COINS}코인`)).join('')}${drill('rally', '랠리 연습', '계속 주고받기')}</div></div>`);
+  const go = w.querySelector('.kc-main'), foe = w.querySelector('.kc-foe');
+  const paint = () => {
+    const s = STAGES[cur - 1], won = cur <= p.stage, lock = cur > p.stage + 1;
+    w.querySelectorAll('[data-n]').forEach((b) => { const on = +b.dataset.n === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    foe.className = `kc-foe${RED(cur) ? ' dark' : ''}`;
+    foe.innerHTML = `<small>${won ? '이긴 상대' : lock ? '아직 못 만나는 상대' : '이번 상대'}</small><b>${cur}단계 ${s.rank}</b>
+      <dl><dt>이기려면</dt><dd>5점을 먼저 따세요</dd>${RED(cur) ? '' : `<dt>잘 통하는 기술</dt><dd>${s.weak}</dd>`}<dt>상금</dt><dd>${won ? '이미 받았어요' : `<u>${s.coins}</u>코인`}</dd></dl>`;
+    go.disabled = lock; go.textContent = lock ? `${cur - 1}단계를 이기면 열려요` : won ? '다시 겨루기' : '도전하기';
+  };
+  w.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { playUI('click'); cur = +b.dataset.n; paint(); }));
+  w.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => { playUI('click'); const d = b.dataset.d; if (d === 'rally') onRally(); else onLesson(+d); }));
+  w.querySelector('.kc-x').addEventListener('click', () => { playUI('click'); onClose(); });
+  paint(); go.focus({ preventScroll: true });
+  return true;
 }
 
 export const coinLine = (r) => (!r ? '' : r.guest ? '<p class="kc-note">로그인하면 처음 통과할 때 코인을 받아요</p>' : r.fail ? '<p class="kc-note">서버에 저장하지 못했어요. 코인은 다시 이기면 받을 수 있어요</p>' : r.coins ? `<p class="kc-coin">코인 <b>+${r.coins}</b></p>` : '');
@@ -54,7 +61,7 @@ export function resultWin(o) { return openWin(`<h2>${o.title}</h2>${o.say ? `<p 
 let subT = 0;
 export function say(text, { sec = 0, big = '', small = '', red = false } = {}) {
   const e = el('kc-sub'); clearTimeout(subT);
-  if (!text && !big) { e.hidden = true; return; }
+  if (!text && !big && !small) { e.hidden = true; return; }
   e.className = red ? 'red' : ''; e.innerHTML = `${big ? `<b>${esc(big)}</b>` : ''}${text ? `<p>${esc(text)}</p>` : ''}${small ? `<small>${esc(small)}</small>` : ''}`;
   e.hidden = false; void e.offsetWidth; e.classList.add('in');
   if (sec) subT = setTimeout(() => { e.hidden = true; }, sec * 1000);

@@ -7,15 +7,17 @@ import { applyLook } from '../../items.js';
 import { dressMatchChar } from '../../motion/bend.js';
 import { AI_LOOK, AI_NAME, Match } from '../../match.js';
 import { WIN } from '../../physics.js';
+import { botCharge } from '../../serveCharge.js';
 import { hud } from '../../ui/hud.js';
 import { waveMoving } from '../../ui/plazaBubble.js';
-import { show, stopGame } from '../../ui/screen.js';
+import { curScreen, show, stopGame } from '../../ui/screen.js';
 import { game, match, myNick, setGame, setMatch, world } from '../../ui/state.js';
 import { runAchCheck } from '../../ui/titles.js';
 import { markStep } from '../../ui/firstSteps.js';
 import { npcDoneToast } from '../npc/done.js';
 import { LAST, SHOWN, STAGES, lessonBrain, stageBrain } from './brain.js';
 import { SHELF_MAX, SHOT, createBackroom } from './backroom.js';
+import { kimBack, kimMenu, kimOff, kimTake } from './cutPlaza.js';
 import { kc } from './hook.js';
 import './look.js';
 import { LESSONS } from './lessons.js';
@@ -26,6 +28,7 @@ const SOFT_AFTER = 3; // 이만큼 지면 '조금 살살'
 let room = null; // 빵집 장치 (backroom.js)
 let host = null; // 광장 쪽 { go(시작 함수, 배경 꾸미기), rally(), look }
 let cur = null; // 지금 판 { kind: 'stage'|'lesson', n, easy, tok, over }
+let near = false; // 광장의 김제빵 앞에서 바로 이어지는 시작
 let menuOn = false, gate = false, tok = 0, last = 0, step = 0; // gate = 빵집을 짓는 중 (창을 열어만 뒀을 땐 내 배경 그대로)
 const bakery = () => ({ ...myEquip(), bg: 'bg_bakery' });
 kc.look = () => (gate || cur ? bakery() : null); // 배경은 늘 빵집, 탁구대·공은 내 것
@@ -38,26 +41,30 @@ addEventListener('pointerdown', next, true);
 const scene = (f) => f().catch((e) => { if (e !== 'stop') console.warn('[kimch]', e); });
 
 // ───── 메뉴 ─────
-export function openMenu(h, sel = null, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
+export function openMenu(h, auto = false) { // auto = 바로 수업 1 (탁구 안내 창)
   if (h) host = h;
   menuOn = true;
   let win = null;
   const close = () => { menuOn = gate = false; closeWin(); };
   const launch = async (fn) => {
     if (cur) { fn(); return; } // 이미 경기 화면
-    win.busy('가게 문 여는 중'); gate = true;
-    for (let i = 0; i < 100 && (world.arenaId !== 'bakery' || world.arenaBusy); i++) { await new Promise((r) => setTimeout(r, 100)); if (!menuOn) return; }
-    closeWin(); host.go(fn, bakery()); menuOn = gate = false;
+    closeWin(); win = null; gate = true; // 🎬 반죽을 내려놓고 프라이팬을 집는 동안 가게를 지음 (cutPlaza.js)
+    if (!await kimTake()) return;
+    for (let i = 0; i < 100 && (world.arenaId !== 'bakery' || world.arenaBusy); i++) { if (i === 6) say('', { small: '가게 문 여는 중' }); await new Promise((r) => setTimeout(r, 100)); if (!menuOn) return; }
+    say(''); near = true; host.go(fn, bakery()); near = false; kimOff(); menuOn = gate = false;
   };
-  const draw = () => { win = menuWin({ sel, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: () => { const inGame = !!cur; close(); leave(); host.rally(inGame); }, onClose: () => { close(); if (cur) exit(); } }); };
-  draw();
-  if (auto) launch(() => startLesson(1));
+  const rally = async () => { if (cur) { close(); leave(); host.rally(true); return; } closeWin(); win = null; if (await kimTake()) { host.rally(false); kimOff(); menuOn = false; } };
+  const draw = () => { win = menuWin({ side: !cur, onStage: (n) => launch(() => startStage(n)), onLesson: (k) => launch(() => startLesson(k)), onRally: rally, onClose: () => { close(); if (cur) exit(); else kimOff(); } }); };
+  if (!cur) kimMenu(close);
+  if (auto) launch(() => startLesson(1)); else draw();
   const s0 = prog().stage, l0 = prog().lessons;
-  sync().then(() => { if (menuOn && win && (prog().stage !== s0 || prog().lessons !== l0) && !document.querySelector('#kc-win .kc-main:disabled')) draw(); });
+  sync().then(() => { if (menuOn && win && !document.getElementById('kc-win')?.hidden && (prog().stage !== s0 || prog().lessons !== l0)) draw(); });
 }
 // 장치·글 치우기 (경기 화면은 그대로)
 function leave() { tok++; beats?.done(); cur = null; hideAll(); room?.show(false); document.documentElement.classList.remove('kc-on'); }
-function exit() { leave(); menuOn = false; stopGame(); show('lobby'); }
+// 판을 끝낸 뒤 광장으로: 김제빵이 한마디 (중간에 나가면 말없이)
+function bye() { const c = cur; if (c?.ended) kimBack({ kind: c.kind, n: c.n, win: c.win, dark: c.kind === 'stage' && !!STAGES[c.n - 1].dark }); }
+function exit() { bye(); leave(); menuOn = false; stopGame(); show('lobby'); }
 
 // ───── 경기 만들기 ─────
 function build(mode, names, look, brain, extra = {}) {
@@ -67,7 +74,7 @@ function build(mode, names, look, brain, extra = {}) {
   const g = new Game(world, {
     mySide: 0, mode, names, looks: [[me], [look]], best: 0, code: `kimch${id}`, humans: ['me'], myId: 'me',
     hud: { ...hud, resultTime(d, up, o) { const left = hud.resultTime(d, up, o); clearTimeout(afterT); afterT = setTimeout(() => { if (tok === id) extra.after?.(); }, left * 1000); } },
-    send: { toss: (s, t, x, slot) => match?.toss(s, t, x, slot), swing: (s, t, dir, sw, slot, spin, power) => match?.swing(s, t, dir, sw, slot, null, spin, power) },
+    send: { toss: (s, t, x, slot, charge) => match?.toss(s, t, x, slot, false, charge), swing: (s, t, dir, sw, slot, spin, power) => match?.swing(s, t, dir, sw, slot, null, spin, power) },
   });
   g.solo = 'kimch'; g.paused = true; document.documentElement.classList.add('kc-on');
   setGame(g);
@@ -78,7 +85,7 @@ function build(mode, names, look, brain, extra = {}) {
     if (ev.type !== 'point' && ev.type !== 'rallyEnd') return;
     kimchRally(hits).then(() => { if (tok === id && !extra.noPose) npcDoneToast(); }); hits = 0; // 9·10단계는 알림을 안 띄움 (광장에서 뜸)
   };
-  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { if (ev.type === 'gameOver' && !extra.noPose) ev.best = game?.rec.pickBest(); /* 🎬 명장면 (9·10단계는 자기 결말) */ game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
+  setMatch(new Match({ mode, bots: [{ side: 1, slot: 0 }], brain, botServe: extra.botServe, chanceFrom: extra.chanceFrom, fxOf: (s, slot) => game?.fxOf(s, slot) || 'basic', emit: (ev) => { if (ev.type === 'gameOver' && !extra.noPose) ev.best = game?.rec.pickBest(); /* 🎬 명장면 (9·10단계는 자기 결말) */ game?.onEvent(ev); count(ev); if (tok === id) extra.on?.(ev); } }));
   hud.stats(g.stats);
   room ||= createBackroom(world);
   menuOn = false;
@@ -91,7 +98,7 @@ const settled = async (id) => { while (waveMoving() || !game) await beat(0.1, id
 function startStage(n, easy = false) {
   const st = STAGES[n - 1], p = prog(), dark = st.dark || 0;
   const id = build('1v1', [myNick(), st.rank], st.look, stageBrain(st, { easy }), {
-    noPose: !!dark, on: (ev) => onStageEvent(ev, st), after: () => finish(st),
+    noPose: !!dark, botServe: () => botCharge(Math.min(1, 0.3 + 0.1 * n)), /* 높은 단계일수록 빠른 서브 */ on: (ev) => onStageEvent(ev, st), after: () => finish(st),
   });
   cur = { kind: 'stage', n, easy, id, got: null, win: false };
   world.team[1][0].setTag(dark ? st.rank : `${st.rank} 김제빵`);
@@ -100,10 +107,11 @@ function startStage(n, easy = false) {
   room.door(p.stage >= SHOWN); room.peek(false); room.plate(dark === 2, myNick());
   const breads = Math.min(SHELF_MAX, dark ? Math.max(9, p.breads + 1) : p.breads + 1);
   room.setBreads(breads, !!dark);
+  if (near && !dark) room.shot(SHOT.kim, true); // 광장에서 보던 김제빵 → 불꽃 고리 → 빵집의 김제빵
   scene(async () => {
     await settled(id);
     if (!dark) {
-      room.shot(SHOT.kim); say(st.line, { big: `${n}단계 ${st.rank}`, small: easy ? '이번엔 조금 살살 할게요' : `약점: ${st.weak}` });
+      room.shot(SHOT.kim); say(st.line, { big: `${n}단계 ${st.rank}`, small: easy ? '이번엔 조금 살살 할게요' : `잘 통하는 기술: ${st.weak}` });
       await beat(3.4, id); go(); return;
     }
     const again = p.seen[n]; p.seen[n] = 1; save();
@@ -140,7 +148,7 @@ function onStageEvent(ev, st) {
     if (!done && k % 2 === 1) say((st.dark === 1 ? NIGHT : DEEP)[((k - 1) / 2) % 5], { sec: 2.3, red: true });
   }
   if (ev.type === 'gameOver') {
-    const w = ev.winner === 0; cur.win = w;
+    const w = ev.winner === 0; cur.win = w; cur.ended = true;
     if (w) { cur.done = won(st.n).then((r) => { cur && (cur.got = r); if (r.title) runAchCheck(); }); cur.first = !cur.got; } else { cur.lose = lost(st.n); if (!st.dark) room.setBreads(Math.min(SHELF_MAX, prog().breads + 1)); }
     if (st.dark === 2) cur.show = scene(() => (w ? ending(tok) : eaten(tok)));
     else if (st.dark) say(w ? '아침이 오네요. 오늘은.' : '문은 잠가 뒀습니다.', { sec: 2.6, red: true });
@@ -169,7 +177,7 @@ async function finish(st) {
       acts: [...(more ? [{ t: n === SHOWN + 1 ? '뒷문으로 들어가기' : `${n}단계 ${STAGES[n - 1].rank}`, main: true, fn: () => startStage(n) }] : [{ t: '광장으로', main: true, fn: exit }]), menu, ...(more ? [out] : [])], esc: exit });
   } else {
     const soft = !st.dark && c.lose >= SOFT_AFTER;
-    resultWin({ title: '아쉬워요', say: st.lose || '', tip: st.dark ? '' : `약점: ${st.weak}`, dark: !!st.dark,
+    resultWin({ title: '아쉬워요', say: st.lose || '', tip: st.dark ? '' : `잘 통하는 기술: ${st.weak}`, dark: !!st.dark,
       acts: [{ t: '다시 도전', main: true, fn: () => startStage(st.n, c.easy) }, ...(soft && !c.easy ? [{ t: '살살 해 주세요', fn: () => startStage(st.n, true) }] : []), menu, out], esc: exit });
   }
 }
@@ -205,7 +213,7 @@ function startLesson(k) {
   room.show(true); room.setBreads(0); room.door(false); room.plate(false); room.light(0, true);
   const nextWin = (title, got) => {
     const more = k < LESSONS.length;
-    hideGuide(); game.paused = true; setMatch(null);
+    hideGuide(); game.paused = true; setMatch(null); cur.ended = true;
     resultWin({ title, got, acts: [more ? { t: `수업 ${k + 1} ${LESSONS[k].name}`, main: true, fn: () => startLesson(k + 1) } : { t: `${Math.min(prog().stage + 1, SHOWN)}단계 도전`, main: true, fn: () => startStage(Math.min(prog().stage + 1, SHOWN)) }, { t: '단계 고르기', fn: () => { closeWin(); openMenu(null); } }, { t: '광장으로', text: true, fn: exit }], esc: exit });
   };
   const skip = () => { if (tok === id) nextWin(`수업 ${k} 건너뜀`, null); };
@@ -226,10 +234,10 @@ kc.before = () => room?.camReset(); // 경기 카메라 계산 전
 kc.cam = () => { if (cur) room?.cam(step); }; // step = 이번 프레임 길이 (frame이 먼저 돌아 적어 둠)
 kc.frame = (now) => {
   const dt = step = Math.min(0.05, now - last); last = now;
-  if (cur && game?.solo !== 'kimch') leave(); // 나가기 단추·Esc로 끝남
+  if (cur && game?.solo !== 'kimch') { if (!game && curScreen === 'lobby') bye(); leave(); } // 나가기 단추·Esc로 끝남
   if (beats && (beats.t -= dt) <= 0) beats.done();
   if (!cur || !room) return;
   room.root.visible = room.st.on && !waveMoving() && world.arenaId === 'bakery';
   room.tick(dt, now);
 };
-if (import.meta.env.DEV) window.__kc = { startStage, startLesson, openMenu, get room() { return room; }, get cur() { return cur; }, prog, save, host: (h) => { host = h; } };
+if (import.meta.env.DEV) window.__kc = { exit, startStage, startLesson, openMenu, get room() { return room; }, get cur() { return cur; }, prog, save, host: (h) => { host = h; } };

@@ -145,6 +145,7 @@ export function rideCar(id, lk = 0, ren = null, fx = undefined) { // fx = 견주
       for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) if (m !== room?.g) m.visible = (m === low) === on; beam.visible = false; X?.show(!on);
     },
     night(k, off = false) { nightK = k; X?.night(k, this.alpha); lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
+    glare(k) { lm.size = 0.9 + 1.3 * k; lm.color.setScalar(1 + 1.6 * k); beamM.color.set(0xffdc9a).multiplyScalar(1 + 2.2 * k); }, // 📦 잠입 놀이의 아주 어두운 밤(island/ops.js): 불빛을 더 세게 0~1
     alpha: 1, get nightK() { return nightK; },
     fade(a) { // 스르륵 (남의 차). night()은 그 뒤에
       if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = B.glassA * a; X?.night(nightK, a);

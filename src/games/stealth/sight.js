@@ -32,12 +32,17 @@ function hit(o, ax, az, dx, dz) {
   let t0 = 0, t1 = 1; for (const [p, v, lo, hi] of [[lx, vx, o.x0, o.x1], [lz, vz, o.z0, o.z1]]) { if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) return 1; continue; } let u = (lo - p) / v, w = (hi - p) / v; if (u > w) [u, w] = [w, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, w); if (t0 > t1) return 1; }
   return t0 > 0 ? t0 : 1;
 }
+/* 땅 높이·물가 거리를 처음 물어본 칸부터 적어 둠 (안 변하는 값). 칸 가운데에서 잼 */
+const Q = 4, N = 640, O = -80, yT = new Float32Array(N * N).fill(NaN), dT = new Float32Array(N * N).fill(NaN), shoreD = (x, z) => shoreAt(x, z).d;
+const memo = (T, f) => (x, z) => { const i = ((x - O) * Q) | 0, j = ((z - O) * Q) | 0; if (i < 0 || j < 0 || i >= N || j >= N) return f(x, z); const k = j * N + i, v = T[k]; return v === v ? v : (T[k] = f(O + (i + 0.5) / Q, O + (j + 0.5) / Q)); };
+const landY = memo(yT, (x, z) => PLAZA.heightAt(x, z)), landD = memo(dT, shoreD);
 /* a에서 yaw 쪽으로 R까지 보이는 거리 (m). top = 거기 있는 것의 키: 낮은 것도 따질지, 땅에 가리는지 */
-export function reach(near, a, yaw, R, isLow = false) {
+export function reach(near, a, yaw, R, isLow = false, quick = false) { // quick = 바닥 빛 그리기용: 땅은 0.25m 칸에 적어 둔 값으로 (들키는 판정은 늘 정확한 값)
+  const H = quick ? landY : PLAZA.heightAt, D = quick ? landD : shoreD;
   const dx = -Math.sin(yaw) * R, dz = -Math.cos(yaw) * R; let t = 1;
   for (const o of near.full) t = Math.min(t, hit(o, a[0], a[1], dx, dz)); if (isLow) for (const o of near.low) t = Math.min(t, hit(o, a[0], a[1], dx, dz));
   const y0 = PLAZA.heightAt(a[0], a[1]), n = Math.ceil((R * t) / STEP);
-  for (let i = 1; i <= n; i++) { const f = Math.min(t, (i * STEP) / R), x = a[0] + dx * f, z = a[1] + dz * f, y = PLAZA.heightAt(x, z); if (near.calm && z > near.calm || y > y0 + EYE || y < y0 - 1.7 && !arch(x, z) || (z > 39) !== (a[1] > 39) && !stairs(x, z) || z < 38.5 && shoreAt(x, z).d < 0.2 && !arch(x, z)) return Math.max(0, f * R - STEP / 2); }
+  for (let i = 1; i <= n; i++) { const f = Math.min(t, (i * STEP) / R), x = a[0] + dx * f, z = a[1] + dz * f, y = H(x, z); if (near.calm && z > near.calm || y > y0 + EYE || y < y0 - 1.7 && !arch(x, z) || (z > 39) !== (a[1] > 39) && !stairs(x, z) || z < 38.5 && D(x, z) < 0.2 && !arch(x, z)) return Math.max(0, f * R - STEP / 2); }
   return R * t;
 }
 /* 벽·나무·의자·탁구대 옆인가 (m 안) = 상자가 있어도 이상하지 않은 자리. 가로등처럼 가는 것은 안 침 */
@@ -47,4 +52,6 @@ export function beside(x, z, m) {
 }
 /* 카메라와 나 사이에서 화면을 가리는 나무·눈사람 (plazaView setLock의 obs) */
 export const camBlocks = () => { if (!full) build(); return full.filter((o) => o.r != null).map((o) => ({ x: o.x, z: o.z, r: o.r, y1: PLAZA.heightAt(o.x, o.z) + (o.h || 3) })); };
+/* 물이 가장 가까운 쪽 */
+export const waterYaw = (at) => { let best = 9, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * Math.PI, d = shoreAt(at[0] - Math.sin(a) * 3, at[1] - Math.cos(a) * 3).d; if (d < best) { best = d; yaw = a; } } return yaw; };
 const stairs = (x, z) => PLAZA.stairs.some((s) => x > s.x0 && x < s.x1 && z > s.z0 - 0.5 && z < s.z1 + 1), arch = (x, z) => Math.abs(x - 46) < 2.8 && z > -15.5 && z < 4;

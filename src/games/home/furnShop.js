@@ -10,7 +10,10 @@ import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playBox, playUI } from '../../audio.js';
 import { FURNITURE } from './furniture.js';
-import { FURN_MAX, FURN_PRICE, STARTER, SETS, SURF_PRICE } from './rules.js';
+import { isNeighbor } from '../npc/neighbor.js';
+import { NPC } from '../npc/data.js';
+import { ask as askNpc } from '../npc/talk.js';
+import { FURN_MAX, FURN_NPC, FURN_PRICE, STARTER, SETS, SURF_PRICE } from './rules.js';
 import { FURN_CATS, furnThumb } from './furnCats.js';
 import { WALLPAPERS, FLOORS } from './surfaces.js';
 import { createGift } from './giftBox.js';
@@ -53,6 +56,8 @@ const css = `
 #furnshop .card b { font-weight: 700; color: var(--tt-ball, #ffb02e); font-size: 11.5px; }
 #furnshop .card .own { position: absolute; right: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: var(--tt-blue, #2f6fd6); font-size: 10.5px; font-weight: 700; }
 #furnshop .card.off img { filter: grayscale(.8) opacity(.6); }
+#furnshop .card .veil { width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; background: rgba(0,0,0,.28); display: grid; place-items: center; font-size: 26px; color: rgba(255,255,255,.35); }
+#furnshop .card.lock img { filter: grayscale(.6) brightness(.75); }
 #furnshop .card.on { box-shadow: inset 0 0 0 2px #fff; background: rgba(255,255,255,.16); }
 #furnshop .card.pack { width: 100%; flex-direction: row; gap: 10px; padding: 6px 10px 6px 6px; margin-bottom: 8px; text-align: left; background: linear-gradient(135deg, rgba(255,154,82,.22), rgba(240,106,31,.12)); box-shadow: inset 0 0 0 1px rgba(255,176,100,.45); }
 #furnshop .card.pack.on { box-shadow: inset 0 0 0 2px #ffcf8a; }
@@ -111,6 +116,8 @@ const surfById = Object.fromEntries([...WALLPAPERS.map((w) => [w.id, { ...w, kin
 const isSurf = (id) => !!surfById[id];
 const isLim = (id) => (isPack(id) ? !!PACKS[id].lim : byId[id]?.set === 'winter'); // ❄️ 겨울 한정 상품 (12/21 사용자)
 const priceOf = (id) => (isPack(id) ? PACKS[id].price : isSurf(id) ? SURF_PRICE : FURN_PRICE[id]);
+// 🏠 이웃의 가구 (npc.md 12장): 못 만난 단골 것 = '???' · 만났지만 부탁이 남음 = 보이기만 함
+const lockedFurn = (id) => !!FURN_NPC[id] && !isNeighbor(FURN_NPC[id]), veiled = (id) => lockedFurn(id) && !account.npc?.[FURN_NPC[id]];
 const packSum = (id) => PACKS[id].items.reduce((a, f) => a + (FURN_PRICE[f] || 0), 0); // 따로 사면 (스타터 4,400 · 🏓 6,200 · ❄️ 7,750)
 const packHad = (id, F) => (id === PACK ? !!F?.starter : !!F?.sets?.includes(id));
 const nameOf = (id) => (isPack(id) ? PACKS[id].name : isSurf(id) ? `${surfById[id].kind === 'w' ? '🎨' : '🪵'} ${surfById[id].name}` : `${byId[id].icon} ${byId[id].name}`);
@@ -124,6 +131,7 @@ const TABS = [
   { ...cat('pong'), ids: ['set_pong', ...cat('pong').ids], tip: '🏓 세트로 사면 싸요.' },
   { ...cat('winter'), lim: true, ids: ['set_winter', ...cat('winter').ids], tip: '❄️ <b>겨울 한정 상품</b>이에요 — 겨울 동안만 팔아요. 세트로 사면 싸요.' },
   { ...cat('show'), tip: '🏆 집에 놓으면 내 기록이 저절로 채워져요.' },
+  { ...cat('npc'), tip: '숨은 단골의 마지막 부탁까지 들어주면 그 단골의 가구를 살 수 있어요.' },
   { k: 'wall', name: '🎨 벽지', ids: WALLPAPERS.map((w) => w.id), tip: '🎨 한 번 사면 모든 방에 몇 번이든 붙여요.' },
   { k: 'floor', name: '🪵 바닥', ids: FLOORS.map((f) => f.id), tip: '🪵 한 번 사면 모든 방에 몇 번이든 깔아요.' },
 ];
@@ -199,6 +207,7 @@ function cardHtml(id) {
     const P = PACKS[id];
     return `<button class="card pack ${id}" type="button" data-id="${id}"><img alt=""><div class="pt"><div class="pn">${P.name}${P.lim ? '<span class="lim">한정</span>' : ''}</div><div class="ps">${P.sub}</div><b>🪙 ${fmt(P.price)}<s>${fmt(packSum(id))}</s></b></div></button>`;
   }
+  if (veiled(id)) return `<button class="card" type="button" data-id="${id}"><span class="veil">?</span><span>???</span></button>`;
   const nm = isSurf(id) ? surfById[id].name : byId[id].name.replace(' · ', ' ');
   return `<button class="card" type="button" data-id="${id}"><img alt=""><span>${nm}</span><b>🪙 ${fmt(priceOf(id))}</b>${isLim(id) ? '<span class="lim-c">한정</span>' : ''}</button>`;
 }
@@ -229,7 +238,7 @@ function build() {
     const tb = e.target.closest('.tab');
     if (tb) { if (tb.dataset.tab !== tab) { playUI('click'); tab = tb.dataset.tab; fillList(); render(); tb.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
     const c = e.target.closest('.card');
-    if (c) { pick(c.dataset.id); return; }
+    if (c) { if (veiled(c.dataset.id)) hud.toast('아직 만나지 못한 단골의 가구예요', 2000); else pick(c.dataset.id); return; }
     if (e.target.closest('.no')) { sure = false; playUI('click'); render(); return; }
     if (e.target.closest('.go')) onBuy();
   });
@@ -257,24 +266,25 @@ function render() {
   el.querySelector('.pr').innerHTML = `🪙 ${fmt(price)}${pack ? `<s>${fmt(packSum(cur))}</s>` : ''}${account.loggedIn ? `<small>내 코인 ${fmt(coins)}</small>` : ''}`;
   el.querySelector('.ask').textContent = `${nameOf(cur)} — 🪙 ${fmt(price)}코인으로 살까요?`;
   const F = account.furn, have = F?.furn || {}, n = pack ? 0 : have[cur] || 0;
-  const had = (pack && packHad(cur, F)) || (sf && n > 0), off = !!F?.off?.includes(cur), full = !pack && !sf && n >= FURN_MAX;
+  const had = (pack && packHad(cur, F)) || (sf && n > 0), off = !!F?.off?.includes(cur), full = !pack && !sf && n >= FURN_MAX, lock = lockedFurn(cur);
   const wait = account.loggedIn && fSt !== 'ok';
   const total = Object.entries(have).reduce((a, [k, v]) => a + (isSurf(k) ? 0 : v), 0), surfN = Object.keys(have).filter((k) => isSurf(k) && have[k] > 0).length;
   if (account.loggedIn) el.querySelector('.now').textContent = fSt === 'load' ? '가진 가구 확인 중…' : fSt === 'err' ? '서버 준비 중이에요' : `가진 가구 ${total}개${surfN ? ` · 벽지·바닥 ${surfN}개` : ''}`;
   const go = el.querySelector('.go');
-  if (sure && (!account.loggedIn || wait || busy || had || off || full || coins < price)) sure = false;
+  if (sure && (!account.loggedIn || wait || busy || lock || had || off || full || coins < price)) sure = false;
   el.querySelector('.bar').classList.toggle('sure', sure);
-  go.disabled = !account.loggedIn || wait || busy || had || off || full || coins < price;
+  go.disabled = !account.loggedIn || wait || busy || lock || had || off || full || coins < price;
   go.textContent = !account.loggedIn ? '🔒 로그인하면 살 수 있어요' : fSt === 'load' ? '확인 중…' : fSt === 'err' ? '🚧 서버 준비 중' : busy ? '사는 중…'
-    : had ? (sf ? '✔ 가지고 있어요' : '✔ 이미 샀어요') : off ? '판매 중지' : full ? `${FURN_MAX}개까지` : coins < price ? '🪙 코인이 모자라요'
+    : had ? (sf ? '✔ 가지고 있어요' : '✔ 이미 샀어요') : off ? '판매 중지' : lock ? '아직 살 수 없어요' : full ? `${FURN_MAX}개까지` : coins < price ? '🪙 코인이 모자라요'
     : sure ? '✔ 살래요' : again === cur ? '➕ 하나 더 사기' : '🪙 사기';
   el.querySelector('.warn').textContent = had && sf ? `🎨 이미 가지고 있어요 — 집 ✏️ 꾸미기에서 어느 방에든 ${sf.kind === 'w' ? '붙여요' : '깔아요'}.`
     : had ? `${P.name}은 한 사람 한 번만 살 수 있어요. 더 필요한 가구는 하나씩 사요.`
+    : lock ? `${NPC[FURN_NPC[cur]].name}의 마지막 부탁까지 들어주면 살 수 있어요.`
     : n ? `🛋️ 지금 ${n}개 가지고 있어요.` : '';
   for (const c of el.querySelectorAll('.card')) {
     const id = c.dataset.id;
     c.classList.toggle('on', id === cur);
-    c.classList.toggle('off', !!F?.off?.includes(id));
+    c.classList.toggle('off', !!F?.off?.includes(id)); c.classList.toggle('lock', lockedFurn(id));
     const tag = isPack(id) ? (packHad(id, F) ? '✔ 샀어요' : '') : isSurf(id) ? (have[id] ? '✔' : '') : have[id] ? `×${have[id]}` : '';
     let t = c.querySelector('.own');
     if (tag && !t) { t = document.createElement('span'); t.className = 'own'; c.appendChild(t); }
@@ -294,6 +304,8 @@ async function onBuy() {
   else if (r.status === 'had' && isSurf(id)) { hud.toast('🎨 이미 가지고 있어요', 2000); if (account.furn) account.furn.furn[id] = 1; }
   else if (r.status === 'had') { hud.toast(`${PACKS[id]?.name || '묶음'}은 이미 샀어요`, 2000); if (account.furn) { if (id === PACK) account.furn.starter = true; else (account.furn.sets ||= []).push(id); } }
   else if (r.status === 'max') hud.toast(`${FURN_MAX}개까지 가질 수 있어요`, 2000);
+  else if (r.status === 'locked') hud.toast('마지막 부탁까지 들어준 단골의 가구만 살 수 있어요', 2400);
+  else if (r.status === 'bad' && FURN_NPC[id]) hud.toast('아직 준비 중이에요. 조금만 기다려 주세요', 2400); // SQL 192 실행 전
   else if (r.status === 'off') hud.toast('지금은 판매 중지된 가구예요', 2000);
   else if (r.status === 'shop_closed') hud.toast('🚨 지금은 상점이 잠시 닫혀 있어요', 2400);
   else if (r.status === 'no_session') hud.toast('🔒 로그인이 풀렸어요. 다시 로그인해 주세요', 2400);
@@ -324,6 +336,8 @@ export function openFurnShop(id, { onClose = null } = {}) {
   onShut = onClose;
   if (el.classList.contains('open')) { if (id) { if (tabOf(id) !== tab) { tab = tabOf(id); fillList(); } pick(id); } return; } // 이미 열려 있으면 고르기만
   if (id && (isPack(id) || byId[id] || isSurf(id))) cur = id;
+  if (veiled(cur)) cur = PACK;
+  askNpc();
   tab = tabOf(cur);
   sure = false; again = null;
   el.classList.add('open');

@@ -1,4 +1,5 @@
 // Three.js 로우폴리 카툰 체육관, 탁구대, 캐릭터
+import { createChargeRing } from './chargeRing.js';
 import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
@@ -621,6 +622,7 @@ export function createWorld(canvas) {
   ring.add(ringTarget, ringMove);
   ring.visible = false;
   scene.add(ring);
+  const chargeRing = createChargeRing(scene); // 🏓 충전 서브 표시 (serve.md)
 
   // 노리는 방향 표시 (상대 테이블 위)
   const aim = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.09, 28), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.55, depthWrite: false }));
@@ -718,7 +720,7 @@ export function createWorld(canvas) {
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
   const world = {
-    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
+    renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, chargeRing, aim, crowd,
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
@@ -739,6 +741,9 @@ export function createWorld(canvas) {
       return slow.t;
     },
     smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
+    tossLook: false, // 🏓 충전 서브로 뜬 공이 화면 위로 나가면 그만큼 올려다봄 (serve.md)
+    tossTilt: 0,
+    serveCam: null, // 🏓 충전 서브 줌인 { fov, look, push } (serveShow.js)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     // rally = 랠리로 어두워진 정도만 (탁구대용): 💥 스매시 순간의 잠깐 어두워짐에는 탁구대가 밝은 채로 (smash.md)
@@ -813,13 +818,22 @@ export function createWorld(canvas) {
       }
       this.shake *= Math.exp(-dt * 12);
       // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
-      const z = this.smashZoom, r = this.smashRecv;
+      const z = this.smashZoom, r = this.smashRecv || this.serveCam;
       const fov = P.fov - SMASH_CAM.fov * z - (r ? r.fov : 0);
       const lk = Math.max(SMASH_CAM.look * z, r ? r.look : 0);
       if (r && r.push > 0.001) camera.position.add(camLookZ.subVectors(ball.position, camera.position).normalize().multiplyScalar(r.push));
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       if (lk > 0.001) camLookZ.copy(camLook).lerp(ball.position, lk);
       camera.lookAt(lk > 0.001 ? camLookZ : camLook);
+      // 🏓 높이 뜬 서브 공: 화면 위쪽 85% 선을 넘는 만큼만 고개를 듦 → 떨어져서 칠 때쯤엔 저절로 원래 화면
+      let up = 0;
+      if (this.tossLook) {
+        camera.updateMatrixWorld();
+        const q = camera.worldToLocal(camLookZ.copy(ball.position));
+        up = Math.max(0, Math.atan2(q.y, -q.z) - Math.atan(Math.tan((camera.fov * Math.PI) / 360) * 0.85));
+      }
+      this.tossTilt += (up - this.tossTilt) * (1 - Math.exp(-dt * 24));
+      if (this.tossTilt > 0.0005) camera.rotateX(this.tossTilt);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
@@ -836,12 +850,13 @@ export function createWorld(canvas) {
       // 세로로 긴 화면(휴대폰)은 양쪽 선수가 들어오게 화각을 넓힌다
       const dist = Math.abs(sx) + 0.5;
       const need = (Math.atan(halfW / (camera.aspect * dist)) * 360) / Math.PI;
-      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom; // 💥 스매시 멈춤: 살짝 당김
+      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom - (this.serveCam ? this.serveCam.fov : 0); // 💥 스매시 멈춤: 살짝 당김
       camera.position.copy(camPos);
       if (this.shake > 0.001) camera.position.y += (Math.random() - 0.5) * this.shake * CAM.shake * 0.4;
       this.shake *= Math.exp(-dt * 12);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      camera.lookAt(camLook);
+      if (this.serveCam) camLookZ.copy(camLook).lerp(ball.position, this.serveCam.look); // 🏓 서브를 모으는 동안 그 공 쪽으로
+      camera.lookAt(this.serveCam ? camLookZ : camLook);
     },
     // smash: 지금 공이 스매시인가 (전설 공의 스매시 꼬리 등), spinAx: 좌우 스핀 가속도, fast: 팡!(빠른 직선)
     setBall(p, visible = true, smash = false, spinAx = 0, fast = false) {
@@ -1090,6 +1105,7 @@ export function makeCharacter(paddleColor) {
     const hideFace = !!(outfit?.hideHead || hat?.hideFace);
     if (face) face.group.visible = !hideFace && !acc?.hideFace; // 얼굴을 가리는 악세사리(지금은 없음 — 🦸 영웅 가면은 12/16부터 얼굴 위에 얹기만)
     if (acc) acc.group.visible = !hideFace;
+    head.visible = !outfit?.hideHead && !(acc?.hideHead && !hideFace); // 스스로 머리 모양인 악세사리(반죽 얼굴)면 흰 머리를 숨김
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)
   const faceAt = new THREE.Group();

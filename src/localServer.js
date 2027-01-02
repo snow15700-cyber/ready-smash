@@ -22,7 +22,7 @@ import { GEAR, gearState } from './games/fishing/gear.js'; // 165
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_NPC as HOME_FURN_NPC, FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { bfHomeCoins, bfLostPay, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -1850,17 +1850,17 @@ function localServerCore(fn, a) {
       let c = 0, title = null, item = null, bad = ''; if (K.stars.length >= 10 && K.orders.length !== 3) K.orders = SR.dealOrders();
       if (act !== 'me') {
         if (!ep && !o) bad = 'bad'; else if (ep ? ep > K.stars.length + 1 : K.stars.length < 10 || !K.orders.includes(key)) bad = 'locked';
-        else if (act === 'start') Object.assign(K, { cur: key, at: now, run: need ? SR.rollRun(ep === 9) : [] });
+        else if (act === 'start') { K.pend = SR.nextRun(K.pend, K.run.length === 5 && K.at ? Math.min(Math.max(n || 0, 0), 5, Math.floor((now - K.at) / 5000)) : 0); Object.assign(K, { cur: key, at: now, run: ep === 9 ? SR.rollRun(true) : need ? [...K.pend] : [] }); } // 196
         else if (!(star >= 1 && star <= 3) || !(n >= need && n <= K.run.length)) bad = 'bad'; else if (K.cur !== key || !K.at) bad = 'not_started'; else if (now < K.at + (8 + 5 * n) * 1000) bad = 'fast';
         else {
           const got = K.run.slice(0, n); for (const k of got) K.fish[k] = (K.fish[k] || 0) + 1;
           if (ep && ep === K.stars.length + 1) { c = SR.STORY_COINS[ep - 1]; K.stars.push(star); if (ep === 5 || ep === 10) (p.ach ||= {})[title = 'stealth' + ep] ||= new Date(now).toISOString(); if (ep === 10) { item = 'head_stealth_box'; p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); K.orders = SR.dealOrders(); } }
           else if (ep) K.stars[ep - 1] = Math.max(K.stars[ep - 1], star); else { c = SR.payOf(o, got.map((k) => SR.FISH[k].big || 0), star); K.orders = SR.dealOrders(K.orders, key); K.jobs++; K.best = Math.max(K.best, c); }
-          K.cur = null; K.run = []; K.at = 0;
+          if (K.run.length === 5) K.pend = SR.nextRun(K.pend, n); K.cur = null; K.run = []; K.at = 0;
         }
       }
       if (c) p.coins = (p.coins || 0) + c;
-      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, got: { coins: c, title, item }, player: pj(p) };
+      out = bad ? { status: bad } : { status: 'ok', stars: K.stars, orders: K.orders, fish: K.fish, jobs: K.jobs, best: K.best, gold: K.stars.reduce((x, y) => x + y, 0) === 30, run: act === 'start' ? K.run : null, keep: true, got: { coins: c, title, item }, player: pj(p) };
     }
   } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
@@ -2130,6 +2130,7 @@ function localServerCore(fn, a) {
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
+    else if (HOME_FURN_NPC[a.p_id] && !(p.npc?.[HOME_FURN_NPC[a.p_id]]?.step >= 5) && !new URLSearchParams(location.search).has('npchome')) out = { status: 'locked' }; // 192 🏠 이웃의 가구 (?npchome=1 = 시험, neighbor.js)
     else if (pack && hadPack()) out = { status: 'had' };
     else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
     else if (!pack && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
@@ -2258,12 +2259,14 @@ function localServerCore(fn, a) {
     const likes = (db.xmasWishLikes ||= {});
     const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
     const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
-      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 300); // 103: 단 순서 = 단 때
+      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 1000); // 103: 단 순서 = 단 때
+    const no = new Map([...list].sort((x, y) => (x.created_at || 0) - (y.created_at || 0)).map((w, i) => [w.id, i + 1])); // 197: 처음부터 센 번호 (숨긴 것까지)
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
         id: w.id,
-        nick: w.anonymous ? '익명의 산타' : w.nickname,
+        no: no.get(w.id),
+        nick: w.anonymous ? '익명' : w.nickname,
         anonymous: !!w.anonymous,
         ornament: w.ornament,
         text: w.text,
@@ -2289,14 +2292,13 @@ function localServerCore(fn, a) {
     } : null;
     const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), today = kday(now);
     const last = mineRow ? mineRow.created_at || 0 : 0;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now),
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: false, // 197: 크리스마스 뒤에도 계속
       my_today: myRows.filter((w) => kday(w.created_at || 0) === today).length, my_max: wishDailyMax(db),
       my_wait: last && now - last < 30e3 ? Math.ceil((last + 30e3 - now) / 1000) : 0,
       my_hidden: myRows.filter((w) => w.hidden).length, my_count: myRows.length };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
       if (text.length < 1) out = { status: 'empty' };
@@ -2307,14 +2309,14 @@ function localServerCore(fn, a) {
         const anon = !!a.p_anonymous;
         const list = (db.xmasWishes ||= []);
         const likes = (db.xmasWishLikes ||= {});
-        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 · 첫 선물은 처음 한 번
+        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 (첫 소원 선물은 197에서 끝)
         const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
         const mine = list.filter((w) => w.player_id === p.id);
         const nToday = mine.filter((w) => kday(w.created_at || 0) === kday(now)).length, max = wishDailyMax(db);
         const last = Math.max(0, ...mine.map((w) => w.created_at || 0));
         if (nToday >= max) { out = { status: 'limit', max, today: nToday }; return out; }
         if (last && now - last < 30e3) { out = { status: 'wait', wait: Math.ceil((last + 30e3 - now) / 1000) }; return out; }
-        const isNew = true, first = !mine.some((w) => w.rewarded);
+        const isNew = true;
         const row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
         list.push(row);
         row.nickname = p.nick;
@@ -2322,29 +2324,20 @@ function localServerCore(fn, a) {
         row.ornament = orn;
         row.text = text;
         row.updated_at = now;
-        // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
-        let reward = null, rOwned = false, rCoins = 0;
-        const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
-        if (first && rcfg && ITEM[rcfg]) {
-          p.owned ||= [];
-          rOwned = p.owned.includes(rcfg);
-          if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
-          row.rewarded = true;
-          reward = rcfg;
-        }
         const lk = likes[row.id] || [];
         out = {
           status: 'ok',
           is_new: isNew,
-          reward,
-          reward_owned: rOwned,
-          reward_coins: rCoins,
+          reward: null,
+          reward_owned: false,
+          reward_coins: 0,
           today: nToday + 1,
           max,
           player: pj(p),
           wish: {
             id: row.id,
-            nick: row.anonymous ? '익명의 산타' : row.nickname,
+            no: list.length,
+            nick: row.anonymous ? '익명' : row.nickname,
             anonymous: row.anonymous,
             ornament: row.ornament,
             text: row.text,
@@ -2360,7 +2353,6 @@ function localServerCore(fn, a) {
     const p = me(), photos = (db.xmasWishPhotos ||= {}), ph = String(a.p_photo || '');
     const row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' };
     else if (ph.length > 160000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(ph)) out = { status: 'bad_photo' };
     else if (!row || row.player_id !== p.id) out = { status: 'not_found' };
     else if (now - (row.created_at || 0) > 10 * 60e3) out = { status: 'too_late' };
@@ -2463,11 +2455,10 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };
-    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const list = (db.xmasWishes ||= []);
       const row = list.find((w) => w.id === a.p_wish_id);
-      if (!row) out = { status: 'not_found' };
+      if (!row || row.hidden) out = { status: 'not_found' };
       else {
         const likes = (db.xmasWishLikes ||= {});
         const arr = (likes[row.id] ||= []);

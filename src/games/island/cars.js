@@ -32,6 +32,7 @@ export function makeRingCars(Y) {
     all = N.car?.B ? [...T.list, N.car] : [...T.list];
   };
   const api = {
+    glare(k) { for (const b of bodies) b.car.glare(k); },
     group, get list() { return all; }, tick, push: (c, ...a) => (c === N.car ? N.push(...a) : T.push(c, ...a)), obs: [], duo: false, rush: 1, // rush = 고리를 도는 빠르기 배수 (📦 쉿, 낚시 금지 3편)
     hold: false, hush: false, // 🌉 내가(남이) 다리를 쓰려 함 → 새로 안 오감 · 다리를 건너는 장면 → 다리의 차는 사라짐
     solid: () => all.filter((c) => c.a > 0.6), gate: () => N.gate() && N.car.a > 0.3, debug: { T, N, idle },

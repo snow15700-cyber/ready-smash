@@ -11,7 +11,7 @@
 //   msgKind       이 콘텐츠의 광장 메시지 종류 ('fish') → onMsg(m, 보낸 사람). 광장에 있는 사람이 보낸 것만 옴
 //   onSay(사람, 글)  정해진 채팅이 왔을 때
 //   spots         { 눌린 곳 id: (sp, at) => ... } 광장 3D에서 그곳을 눌렀을 때
-//   camera()      잠깐 카메라를 맡을 때 { pos, look, rate, dur } (광장 좌표, view.setFocus와 같은 모양) 또는 null — 그동안 걷기 입력도 멈춤 (🎬 소원 달기 컷씬)
+//   camera()      잠깐 카메라를 맡을 때 { pos, look, rate, dur, now(true = 날아가지 않고 바로) } (광장 좌표, view.setFocus와 같은 모양) 또는 null — 그동안 걷기 입력도 멈춤 (🎬 소원 달기 컷씬)
 //   ground([x, z])  광장 바닥(바다 포함)을 눌렀을 때 — true를 돌려주면 그쪽으로 걷지 않음 (🎣 바다 톡 = 낚시하러 가기) · hot([x, z]) = 거기서 손가락 커서
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음) · showMe() = 그래도 내 캐릭터는 보이게 (🎣 걸어서 자리 옮기는 중)
 //   noWalk()      true면 ⌨️ WASD 걷기만 막음 (화면·캐릭터는 그대로) — 매칭 성공 ~ 경기·출항 끝날 때까지 (클릭 막기 덮개와 같은 동안)
@@ -20,6 +20,8 @@
 //   noKeys()      true면 숫자 키로 빠른 채팅을 안 엶 (그 콘텐츠가 숫자 키를 씀)
 //   noBubble()    true면 경기 중인 탁구대 원 안을 지나가도 관전으로 안 들어감 (📦 잠입 낚시)
 //   nearE()       true면 이 콘텐츠의 'E ~하기' 안내가 떠 있음 → 광장 공용 E 안내(ui/plazaNearE.js)가 비킴 · seated() = 앉아 있음(안내 안 띄움)
+//   things()      공용 E 안내(ui/plazaNearE.js)에 끼울 것 [{ id, txt, r(뜨는 거리 m), d(내 자리) = 떨어진 m, go() }] (🕵️ 예고 물건·경비원)
+//   noRun()       true면 🏃 Shift 달리기 안 됨 (❄️ 눈싸움)
 //   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)

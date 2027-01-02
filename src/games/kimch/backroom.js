@@ -100,7 +100,7 @@ export function createBackroom(world) {
     // 0 = 불 켜짐 ~ 1 = 화덕 불빛만. now = 한 번에
     light(k, now = false) { st.want = k; if (now) { st.dark = k; apply(); } },
     flicker(sec = 0.5) { st.flick = sec; },
-    shot(s) { st.shot = s ? { ...s } : null; }, // 카메라 연출 (null = 경기 카메라로)
+    shot(s, now = false) { st.shot = s ? { ...s } : null; if (now) { st.k = 1; st.pos = st.look = null; } }, // 카메라 연출 (null = 경기 카메라로, now = 처음부터 그 자리)
     get dark() { return st.dark; },
     tick(dt, now) {
       if (!st.on) return;
