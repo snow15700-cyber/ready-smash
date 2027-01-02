@@ -8,6 +8,7 @@ import { playUI } from '../../audio.js';
 import { CATCH, SPECIES } from './rules.js';
 import { BAG_MAX, bagCount, stars, wsPlan, wsPrice } from './market.js';
 import { modelImage } from './dex.js';
+import { funLine } from '../../ui/funLines.js';
 import { SELLING, SLOW_LINE, trySell } from './selling.js';
 
 const css = `
@@ -36,6 +37,7 @@ const css = `
 #fbag .row .p { font-size: 12.5px; color: rgba(255,255,255,.65); font-variant-numeric: tabular-nums; }
 #fbag .row .p i { font-style: normal; color: #ffd23a; letter-spacing: -1px; }
 #fbag .row button { height: 36px; padding: 0 13px; background: rgba(255,255,255,.15); font-variant-numeric: tabular-nums; }
+#fbag .empty .fun { display: block; margin-top: 8px; font-size: .88em; opacity: .75; }
 #fbag .empty { padding: 26px 6px; text-align: center; color: rgba(255,255,255,.65); font-size: 14px; border-radius: 12px; background: rgba(255,255,255,.04); }
 #fbag .foot { padding: 9px 16px 13px; border-top: 1px solid rgba(255,255,255,.1); display: flex; gap: 10px; align-items: center; }
 #fbag .say { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: rgba(255,255,255,.8); }
@@ -83,7 +85,7 @@ function render() {
     return `<div class="row"><span class="im" data-im="${id}"></span><div><div class="n">${CATCH[id]?.name || id}<small>×${cnt}</small></div><div class="p">한 마리 ${coin(wsPrice(id))}코인${top >= 2 ? ` · <i>${stars(top)}</i>` : ''}</div></div>`
       + (cnt > 1 ? `<button type="button" data-id="${id}" data-n="1" ${wait(`${id}:1`)} ${off}>${busy === `${id}:1` ? SELLING : '1마리 팔기'}</button>` : '<span></span>')
       + `<button type="button" data-id="${id}" ${wait(`${id}:`)} ${off}>${busy === `${id}:` ? SELLING : `${cnt > 1 ? `${cnt}마리 모두` : '팔기'} +${wsPlan(bag, { id }).coins}`}</button></div>`;
-  }).join('') : '<div class="empty">가방이 비었어요 · 물고기를 낚아 오세요 🎣</div>';
+  }).join('') : '<div class="empty">가방이 비었어요 · 물고기를 낚아 오세요 🎣' + `<small class="fun">${fun ||= funLine('bag')}</small></div>`;
   for (const s of body.querySelectorAll('[data-im]')) { const i = modelImage(s.dataset.im).cloneNode(); i.alt = ''; i.removeAttribute('style'); s.replaceWith(i); }
   const plan = wsPlan(bag), all = el.querySelector('.all');
   all.disabled = !!busy || !plan.sold.length; all.classList.toggle('sure', !!sure); all.classList.toggle('wait', busy === 'all');
@@ -104,7 +106,9 @@ async function sell(id, n) {
   render();
 }
 // opt = { onSold(r), onWalk() = 횟집까지 걸어가기 }
+let fun = ''; // 빈 가방의 사소한 문구 (열 때마다 하나)
 export function openBag(o = {}) {
+  fun = '';
   opt = o; line = '';
   if (!el) build();
   el.classList.add('open'); render();

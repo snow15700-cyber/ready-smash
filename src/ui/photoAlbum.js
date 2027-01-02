@@ -5,6 +5,7 @@
 import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
 import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
+import { funLine } from './funLines.js';
 import { hud } from './hud.js';
 import { closeLightbox, lightboxOpen, openLightbox } from './lightbox.js';
 import { QUIET_M } from './state.js';
@@ -141,7 +142,7 @@ async function renderGrid() {
   q('.pa-n').textContent = `${al.shots.length}/${ALBUM_MAX}`;
   gridEl.innerHTML = al.shots.length
     ? al.shots.map((s) => `<button type="button" class="pa-th" data-id="${s.id}"><img src="${urlOf(s)}" alt=""><b class="pa-ord"></b></button>`).join('')
-    : '<p class="pa-empty">아직 찍은 사진이 없어요 · 셔터를 눌러 찍어 보세요</p>';
+    : `<p class="pa-empty">아직 찍은 사진이 없어요 · 셔터를 눌러 찍어 보세요<small>${funLine('album')}</small></p>`;
   gridEl.classList.remove('hidden'); viewEl.classList.add('hidden');
   if (al.pick) al.pick = al.pick.filter((id) => al.shots.some((s) => s.id === id));
   syncPick();

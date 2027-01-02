@@ -10,6 +10,7 @@
 .tp .tp-tabs button { min-height: 44px; padding: 0 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 18px; font-weight: 600; color: #c9bda9; } .tp .tp-tabs button:hover { color: #fff3d8; } .tp .tp-tabs .on { color: #ffd48a; border-color: #ffd48a; }
 .tp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .tp-list li { display: grid; grid-template-columns: 132px 1fr; gap: 26px; align-items: center; padding: 17px 0; border-bottom: 1px solid #efe0c226; } .tp-list li:last-child { border: 0; }
+.tp-list li.fun { display: block; padding: 12px 0; color: #c9bda9; font-size: 15px; } /* 마지막 장 가짜 팁 (ui/funLines.js) */
 .tp-list svg { display: block; width: 100%; } .tp-list b { display: block; font-size: 19px; font-weight: 700; } .tp-list p { margin: 3px 0 0; color: #d9ccb6; }
 .tp svg .g { fill: #ffd48a; stroke: #ffd48a; } .tp svg .gl { stroke: #ffd48a; } .tp svg .r { fill: #d8665a; } .tp svg .r2 { stroke: #e8856f; } .tp svg .f { fill: #6fa3b855; } .tp svg .w { stroke: #8fc3d4; } .tp svg .d { stroke: #c9bda999; }
 .tp .tp-go { flex: none; align-self: flex-end; min-width: 150px; min-height: 48px; margin-top: 12px; padding: 0 24px; border-radius: 5px; background: #efe0c2; color: #3a2c3f; font-size: 17px; font-weight: 700; } .tp .tp-go:hover { background: #fff3d8; }

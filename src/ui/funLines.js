@@ -1,5 +1,5 @@
-// 💬 사소한 문구 126개 (docs/dev/modes.md 6장 '사소한 문구') — 기다리거나 잠깐 멈추는 화면 곳곳에 한 줄씩
-//  쓰는 법: funLine('match' | 'entry' | 'vs' | 'menu'). 본 문구는 이 브라우저에 적어 두고 모든 자리가 같이 봄 → 그 자리 문구를 다 볼 때까지 같은 것이 안 나옴
+// 💬 사소한 문구 130개 (docs/dev/modes.md 6장 '사소한 문구') — 기다리거나 잠깐 멈추는 화면 곳곳에 한 줄씩
+//  쓰는 법: funLine(자리 이름 = 아래 PLACES). 본 문구는 이 브라우저에 적어 두고 모든 자리가 같이 봄 → 그 자리 문구를 다 볼 때까지 같은 것이 안 나옴
 //  접속 화면이 맨 먼저 불러오므로 다른 파일은 불러오지 않기
 const LINES = {
   world: [ // 세계관
@@ -92,15 +92,35 @@ const LINES = {
     '팁: 탁구공은 먹으면 안 됩니다.',
     '팁: 공이 안 보이면 공을 찾아보세요.',
   ],
-  tipAny: [ // 가짜 팁 (그 밖)
+  fish: [ // 가짜 팁 (낚시)
     '팁: 물고기는 물에 삽니다.',
     '팁: 가방이 꽉 차면 더 들어가지 않습니다.',
+  ],
+  coin: [ // 가짜 팁 (코인)
     '팁: 코인이 없으면 아무것도 살 수 없습니다.',
+  ],
+  late: [ // 가짜 팁 (09시)
     '팁: 09시가 지나서 도착하면 지각입니다.',
-    '팁: 김제빵은 빵을 굽습니다. 아마도요.',
+  ],
+  cat: [ // 가짜 팁 (고양이)
     '팁: 고양이는 쓰다듬으면 좋아합니다. 대부분은요.',
+  ],
+  life: [ // 가짜 팁 (그 밖)
+    '팁: 김제빵은 빵을 굽습니다. 아마도요.',
     '팁: 쉬는 시간이 끝나면 수업이 시작됩니다.',
     '팁: 인터넷이 끊기면 연결이 끊깁니다.',
+  ],
+  snow: [ // 가짜 팁 (눈싸움 (1/2에 새로))
+    '팁: 눈싸움은 눈으로 합니다. 그 눈 말고요.',
+  ],
+  ice: [ // 가짜 팁 (얼음 호수 (1/2에 새로))
+    '팁: 얼음은 미끄럽습니다. 얼음이거든요.',
+  ],
+  sled: [ // 가짜 팁 (눈썰매 (1/2에 새로))
+    '팁: 눈썰매는 내려갈 때가 더 빠릅니다.',
+  ],
+  snowman: [ // 가짜 팁 (눈사람 (1/2에 새로))
+    '팁: 눈사람은 사람이 아닙니다.',
   ],
   match: [ // 빠른 매치에서만 말이 되는 것
     '매칭 코드가 \'아마 될 거야\' 하며 돌아가는 중...',
@@ -147,7 +167,14 @@ const PLACES = {
   match: Object.keys(LINES), // ⚡ 빠른 매치 모집 중 (ui/quickMatch.js)
   entry: ['world', 'dev'], // 🚪 접속 화면 (ui/entrySplash.js)
   vs: ['tip'], // 경기 직전 '상대 준비 중…' (ui/intro.js)
-  menu: ['world', 'dev', 'tip', 'tipAny', 'kim'], // 메뉴 첫 쪽 맨 아래 (ui/quietHud.js)
+  menu: ['world', 'dev', 'tip', 'fish', 'coin', 'late', 'cat', 'life', 'kim'], // 메뉴 첫 쪽 맨 아래 (ui/quietHud.js)
+  bakery: ['kim'], // 🥖 빵집 말풍선, 아주 가끔 (games/props/clockBakery.js)
+  bag: ['fish'], // 빈 낚시 가방 (games/fishing/bag.js)
+  album: ['world', 'dev'], // 빈 사진 앨범 (ui/photoAlbum.js)
+  updates: ['dev'], // 업데이트 내역 맨 아래 (ui/updWin.js)
+  // 📖 길잡이 책 마지막 장 (games/tips/tipsWin.js) — 'book:' + 책 이름
+  'book:table': ['tip'], 'book:shelter': ['tip'], 'book:fishing': ['fish'], 'book:bigfish': ['fish'], 'book:cats': ['cat'], 'book:commute': ['late'], 'book:carup': ['coin'],
+  'book:snow': ['snow'], 'book:ice': ['ice'], 'book:sled': ['sled'], 'book:snowman': ['snowman'],
 };
 const KEY = 'smash-fun-seen';
 const JAN_END = Date.parse('2027-02-01T00:00:00+09:00'); // '1월 말까지' 문구는 2월부터 안 나옴

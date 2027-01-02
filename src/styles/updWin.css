@@ -32,6 +32,7 @@
 #updates#updates button.un-it.open::after { margin-top: 11px; transform: rotate(225deg); }
 #updates#updates .un-it :is(.s, .d) { grid-area: 1 / 2; } #updates#updates .un-it .s { color: var(--qw-dim); }
 #updates#updates .un-it.open .s, #updates#updates .un-it:not(.open) .d { display: none; }
+#updates#updates .un-fun { margin: 26px 0 0; font-size: calc(var(--t) - 1px); color: var(--qw-dim); } /* 사소한 문구 (ui/funLines.js) */
 #updates#updates .un-small { margin: 0; padding: 14px 0 0; color: var(--qh-c2); font-size: inherit; }
 #updates#updates .un-small summary { padding: 4px 0; color: var(--qw-dim); cursor: pointer; }
 #updates#updates .un-small ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.7; }

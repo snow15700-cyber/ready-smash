@@ -8,6 +8,7 @@ import { PLAZA } from '../../arena-plaza.js';
 import { playBell, playUI } from '../../audio.js';
 import { nowMs } from '../../breaks.js';
 import { BREADS, breadLine, KIM_FUNNY } from '../../breads.js';
+import { funLine } from '../../ui/funLines.js';
 import { SPOTS, toWorld } from '../../campusLayout.js';
 import { SHOP_D } from '../../campusShops.js';
 import { applyLook } from '../../items.js';
@@ -89,7 +90,9 @@ const GIFT = { chance: 0.35, every: 90e3 }; // 빵 건네줄 확률 · 최소 �
 const canGift = () => !gift && !holding() && Date.now() - lastGift > GIFT.every && Math.random() < GIFT.chance;
 let went = false, lastLine = '', lastGift = 0, gift = null; // gift = { c, t0(초), said }
 const bakerySpot = { id: 'bakery', x: B.x, z: B.z };
+const EERIE = 0.06; // 아주 가끔: 김제빵이 아닌 누군가의 섬뜩한 한마디 (그래서 앞에 👨‍🍳 없음)
 function kimLine() {
+  if (Math.random() < EERIE) { lastLine = ''; plazaApi.view.spotSay(bakerySpot, funLine('bakery'), 7.9); return; }
   let line;
   do line = Math.random() < 0.1 ? KIM_FUNNY[(Math.random() * KIM_FUNNY.length) | 0] : breadLine((Math.random() * BREADS.length) | 0);
   while (line === lastLine);
@@ -163,5 +166,6 @@ export const townDebug = {
   gift() { lastGift = 0; plazaApi.walkNear(BAKERY_FRONT, startGift); },
   get ring() { return ring; },
   get kim() { return gift; },
+  say: kimLine,
   BELL, GIFT, G,
 };
