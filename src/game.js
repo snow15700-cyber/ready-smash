@@ -35,6 +35,7 @@ const shotTip = (grade, dt) => (grade === 'good' || grade === 'bad' ? `타이밍
 // 가운데 흰 링의 SAFE배 크기가 화면 안에 다 들어오도록 가장자리에서 띄운다
 const RING_K = 1.35; // 타이밍 원 크기 배수 (보기만, 12/29 사용자 확정)
 const RING_LATE = 0.52; // 공이 날아가는 시간의 이만큼이 지나면 타이밍 원이 뜬다 (네트를 넘은 뒤)
+const RING_MIN = 0.36; // 원을 보는 시간은 적어도 이만큼(초): 빠른 팡!은 그만큼 일찍 뜬다 (톡과 같게, 1/2 사용자 확정)
 const RING = { minDist: 1.1, safe: 3, pad: 0.03 };
 // 찬스볼 신호음 간격(초): 칠 타이밍 3박 전부터 똑·똑·똑, 그 타이밍에 높은 '띵'
 const CUE_GAP = 0.3;
@@ -1040,7 +1041,7 @@ export class Game {
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
     // 💥 받는 스매시: 출발 뒤에야 원이 생기고 날아오는 시간 동안 줄어듦.
-    // 🌀 일반 랠리: 공이 네트를 넘은 뒤(RING_LATE) 원이 떠서 남은 비행 시간 동안 줄어듦
+    // 🌀 일반 랠리: 공이 네트를 넘은 뒤(RING_LATE, 빠른 공은 RING_MIN만큼 먼저) 원이 떠서 남은 비행 시간 동안 줄어듦
     const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
     let ringSpan = 0.95, ringReady = true;
     if (sm0 != null && ex) {
@@ -1049,9 +1050,8 @@ export class Game {
     } else if (this.phase === 'rally' && this.segs && ex) {
       const tLaunch = this.segs[0].t0;
       const totalFly = Math.max(0.30, ex.t - tLaunch);
-      const minSpan = 0.24;
-      const tAppear = Math.min(ex.t - minSpan, tLaunch + totalFly * RING_LATE);
-      ringSpan = Math.max(minSpan, Math.min(1.10, ex.t - tAppear));
+      const tAppear = Math.min(ex.t - RING_MIN, tLaunch + totalFly * RING_LATE);
+      ringSpan = Math.max(RING_MIN, Math.min(1.10, ex.t - tAppear));
       ringReady = now >= tAppear;
     }
     if (showRing && remain <= ringSpan + 1e-4 && remain > -winFor(1, this.tier()).bad && ringReady) {
