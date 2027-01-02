@@ -27,6 +27,7 @@ import { warmPlaza } from './plazaWarm.js';
 import { estep } from './perfProbe.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
+import { seriesTitle } from './titleColors.js';
 import { QUIET, drawQuietTag, watchTagFonts } from './quietTag.js';
 
 // 머리 위 이름표 그리기 (칭호 알약 + 이름 알약). fx 'gold' = 금빛 반짝 칭호 (plaza.css .tpill.gold와 같은 모양·움직임, t = 초)
@@ -1281,7 +1282,8 @@ export function makeCharacter(paddleColor) {
     const gold = (title && TITLE_FX_TEXT.get(title)) || ''; // 특별 칭호: 'gold' | 'last' | 'snow' | 'stars'
     tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000, guest);
     tag.userData.gold = gold;
-    tag.onBeforeRender = gold ? (r, s, cam) => {
+    tag.onBeforeRender = gold || (QUIET() && seriesTitle(title)?.n === 3) ? // 시리즈 ★★★도 빛이 지나감 (★·★★은 한 번만 그림)
+       (r, s, cam) => {
       const t = performance.now();
       const gap = tag.getWorldPosition(goldV).distanceToSquared(cam.position) < 64 ? 200 : 500;
       if (t - (tag.userData.drawnAt || 0) < gap) return;

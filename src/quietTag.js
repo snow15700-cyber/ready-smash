@@ -2,6 +2,7 @@
 //  · 이름 = 상자 없이 크림색 글자 + 짙은 테두리, 나 = 금색 밑줄, 다음에 칠 사람(2대2) = 금색 글자 + 밑줄 · 칭호 = 고운바탕 + 양옆 작은 마름모 · 말 = 크림색 판
 import * as THREE from 'three';
 import { pxRatio } from './plazaLook.js';
+import { seriesTitle } from './titleColors.js';
 
 const root = document.documentElement.classList;
 export const QUIET = () => root.contains('quiet-hud') || root.contains('quiet-m'); // 3D 위 글자·이름표·문 열기 안내
@@ -70,9 +71,19 @@ const NPC_FX = {
     P.forEach(([X, Y], i) => { const k = 0.6 + 0.4 * Math.sin(t * 2.6 + i * 1.7), r = 5 + 4 * k; g.shadowColor = '#ffe9a8'; g.shadowBlur = 9 * k; g.fillStyle = '#fff3c9'; g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 - Math.PI / 2, z = j % 2 ? r * 0.3 : r; g.lineTo(X + Math.cos(a) * z, Y + Math.sin(a) * z); } g.fill(); }); g.restore();
   },
 };
+const mixA = new THREE.Color(), mixB = new THREE.Color(), WHITE = new THREE.Color('#ffffff');
+// 🎨 시리즈 칭호 (titleColors.js): 왼쪽 → 오른쪽 색 글자 + 같은 색 마름모. ★★★만 번짐 + 지나가는 빛
+function series(g, text, s, x, y, w, t) {
+  const x0 = x - w / 2, q = g.createLinearGradient(x0, 0, x0 + w, 0), n = s.c.length - 1, T = 3.2, at = -0.25 + Math.min(1, Math.max(0, ((t % T) / T - 0.3) / 0.45)) * 1.5;
+  for (let i = 0; i <= 20; i++) { const u = i / 20, j = Math.min(n - 1, Math.floor(u * n)); mixA.set(s.c[j]).lerp(mixB.set(s.c[j + 1]), u * n - j); if (s.n === 3) mixA.lerp(WHITE, 0.9 * Math.max(0, 1 - Math.abs(u - at) / 0.13)); q.addColorStop(u, `#${mixA.getHexString()}`); }
+  if (s.n === 3) { g.save(); g.shadowColor = s.glow; g.shadowBlur = 20; g.globalAlpha = 0.75; g.strokeStyle = s.glow; g.lineWidth = 5; g.strokeText(text, x, y); g.restore(); }
+  ink(g, text, x, y, q); g.save(); g.shadowColor = '#120e20'; g.shadowBlur = 4;
+  for (const [d, c] of [[-1, s.c[0]], [1, s.c[n]]]) { g.save(); g.fillStyle = c; g.translate(x + d * (w / 2 + 15), y + 1); g.rotate(Math.PI / 4); g.fillRect(-3.5, -3.5, 7, 7); g.restore(); } g.restore();
+}
 // 특별 칭호는 글자 자체가 빛남: 'gold' = 금빛 글자 + 빛줄기 + 별 · 'last' = 밤하늘→전조등 빛 글자 + 눈
 function title(g, text, fx, x, y, w, t) {
-  g.font = TITLE; if (NPC_FX[fx]) { NPC_FX[fx](g, text, x, y, w, t); return; }
+  g.font = TITLE; const sr = seriesTitle(text); if (sr) { series(g, text, sr, x, y, w, t); return; }
+  if (NPC_FX[fx]) { NPC_FX[fx](g, text, x, y, w, t); return; }
   const x0 = x - w / 2, q = g.createLinearGradient(x0, 0, x0 + w, 0);
   if (!fx) { // 보통 칭호: 양옆 작은 마름모
     ink(g, text, x, y, INK2); g.save(); g.shadowColor = '#120e20'; g.shadowBlur = 4; g.fillStyle = '#efe0c2cc';

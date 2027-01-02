@@ -1,5 +1,6 @@
 import { account } from '../account.js';
 import { TITLE_FX, titleText } from '../achievements.js';
+import { seriesTitle } from '../titleColors.js';
 import { createWorld } from '../scene.js';
 import { SOLO } from '../solo/flag.js';
 import { canWebGL2, showFatal, watchGL } from './crash.js';
@@ -22,7 +23,9 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 // 칭호 알약 (이름표 위. 보통 칭호는 모두 같은 남색 — 2v2 '다음에 칠 사람' 노란 강조와 겹치지 않게). id = 업적 id
 // 금빛 칭호(GOLD_TITLES, 🤝 [드림팀])는 금색 + 반짝이 별 (style.css .tpill.gold)
 // ❄️ 'last' = '퇴근 완료했습니다' (plaza.css .tpill.last)
+const srPill = (s, text) => `<span class="tpill sr s${s.n}" style="--tc:${s.c.join(',')};--tg:${s.glow}">${esc(text)}</span>`; // 🎨 시리즈 칭호 = 색 글자
 export const pillHtml = (id, text, off = false) => (off ? `<span class="tpill off">${esc(text)}</span>`
+  : seriesTitle(text) ? srPill(seriesTitle(text), text)
   : TITLE_FX[id] === 'last' ? `<span class="tpill last"><i class="sn"></i><i class="cap"></i><span class="tx">${esc(text)}</span></span>`
   : ['snow', 'stars'].includes(TITLE_FX[id]) ? `<span class="tpill ${TITLE_FX[id]}">${esc(text)}</span>` // 🧭 숨은 단골들의 두 칭호
   : TITLE_FX[id] === 'gold'
