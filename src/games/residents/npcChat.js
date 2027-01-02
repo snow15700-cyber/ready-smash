@@ -2,6 +2,7 @@
 //  대화 창·기억·하루 30마디는 주민과 같음(ai/chat.js). 정말 끝냈는지는 서버도 확인(SQL 203 pingpong__res_ok). 내 화면에만
 import { account, srvNow } from '../../account.js';
 import { chatting, closeChat, talkTo, tickChat } from './ai/chat.js';
+import { TRY } from '../npc/neighbor.js';
 import { AI_IDS } from './ai/rules.js';
 import { RES } from './data.js';
 import { callOf, chat, fill } from './friend.js';
@@ -9,7 +10,7 @@ import { callOf, chat, fill } from './friend.js';
 const BYE = 2400; // 배웅 말이 떠 있는 시간(ms)
 let cur = null; // 지금 말하기 창 { live(), say(글), menu(글), close() }
 const AT = { pos: () => [0, 0], ok: () => !!cur?.live(), cam: null, rain: () => false, on() {} };
-export const canChat = (id) => AI_IDS.includes(id) && !!account.loggedIn && !matchMedia('(pointer: coarse)').matches && (id === 'baker' || account.npc?.[id]?.step >= 5); // 휴대폰은 나중
+export const canChat = (id) => AI_IDS.includes(id) && !!account.loggedIn && !matchMedia('(pointer: coarse)').matches && (id === 'baker' || TRY || account.npc?.[id]?.step >= 5); // 휴대폰은 나중
 export function startChat(id, o) {
   cur = o; let C = null, bye = false; const r = { id, x: 0, z: 0 }, say = (t) => o.say(fill(t, callOf(id)));
   return talkTo({
