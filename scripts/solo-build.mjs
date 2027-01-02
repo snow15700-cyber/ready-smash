@@ -8,7 +8,7 @@ import { build, parseAst } from 'vite';
 
 const LITE = ['ui/plaza', 'ui/plazaBubble', 'arena-plaza', 'ui/quietHud']; // src/solo/lite/<이름>.js 로
 const EMPTY = [
-  'ui/perfPanel', 'campusFloor', 'campusModels', 'plazaWarm', 'plazaSky', 'games/cats/matchCat', 'games/stealth/night', 'games/residents/friend', 'games/residents/kimChat', 'games/npc/done',
+  'ui/perfPanel', 'campusFloor', 'campusModels', 'plazaWarm', 'plazaSky', 'games/cats/matchCat', 'games/stealth/night', 'games/residents/friend', 'games/npc/done',
   'ui/breakPill', 'ui/anniv', 'ui/freeGacha', 'ui/firstSteps', 'ui/teamGoal', 'ui/cmdPalette', 'ui/startPlace', 'ui/install', 'ui/myPortrait', 'ui/glow', 'ui/plazaNearE',
   'ui/fishing', 'ui/news3', 'ui/photoCam', 'ui/photoAlbum', 'ui/photoPhone', 'ui/fourcutMaker', 'field/plazaField', 'field/villageField',
   'xmas/wishes', 'xmas/snowball', 'xmas/advent', 'xmas/missionsWatch', 'xmas/teaser', 'xmas/news', 'xmas/carol',
