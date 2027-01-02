@@ -389,6 +389,17 @@ export function joinPlaza(onList, onMsg, onBack) {
   return ONLINE ? lobbySupabase(PLAZA_CH, onList, onMsg, onBack) : lobbyLocal(PLAZA_CH, onList, onMsg);
 }
 
+// ⚡ 빠른 매치 모집 채널 (ui/quickNet.js): 광장 사람과 탁구 입구 사람이 같이 봄. 모집·참가 중인 사람만 명단에 올림
+export function joinQuick(onList, onMsg) {
+  const ch = IS_TEST ? 'pingpong-test-quick' : 'pingpong-quick';
+  return ONLINE ? lobbySupabase(ch, onList, onMsg) : lobbyLocal(ch, onList, onMsg);
+}
+// 🏓 가상 탁구대 대기 채널 (ui/duo.js): 그 판 사람만. onBack = 끊겼다가 다시 붙음
+export function joinDuo(code, onList, onMsg, onBack) {
+  const ch = (IS_TEST ? 'pingpong-test-duo-' : 'pingpong-duo-') + code;
+  return ONLINE ? lobbySupabase(ch, onList, onMsg, onBack) : lobbyLocal(ch, onList, onMsg);
+}
+
 // 🪑 중복 접속 알림 채널 (ui/seat.js): 같은 계정 화면끼리만. onReady = 채널에 붙었을 때(다시 붙을 때도), 명단은 안 씀
 export function joinSeat(pid, onReady, onMsg) {
   const name = (IS_TEST ? 'pingpong-test-seat-' : 'pingpong-seat-') + pid;

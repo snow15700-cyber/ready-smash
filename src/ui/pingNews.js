@@ -5,7 +5,7 @@ import { ballPos, TY } from '../physics.js';
 import { playUI } from '../audio.js';
 import { account } from '../account.js';
 import { prog, sync } from '../games/kimch/progress.js';
-import { addon, plazaApi } from './plazaAddons.js';
+import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { openByUrl } from './newsWin.js';
 import { IS_MOBILE } from './state.js';
 
@@ -141,6 +141,7 @@ export async function openPingNews() {
   frame();
 }
 function close() { el.classList.add('hidden'); document.body.classList.remove('news-cover'); cancelAnimationFrame(raf); markPingSeen(); }
+registerAddon({ id: 'pingNews', yieldTo: () => { if (el && !el.classList.contains('hidden')) close(); } }); // ⚡ 읽는 중에 매칭되면 닫힘
 // 수업 1로 바로. 집·마을이면 광장으로 나간 뒤
 async function learn() {
   if (document.body.classList.contains('home-on')) { await addon('home')?.leave?.(); if (document.body.classList.contains('home-on')) return; }

@@ -232,7 +232,7 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
     const vol = ctx.createGain();
     vol.gain.value = SKIN_GAIN[skin] ?? 1;
     soft.connect(vol).connect(out);
-    HIT_SKINS[skin](soft, t, { grade: sg, k, bright, p, v });
+    HIT_SKINS[skin](soft, t, { grade: sg, k, bright, p, v, curve });
     return;
   }
   if (grade === 'hard') {
@@ -333,7 +333,36 @@ const GUITAR_CHORDS = [
 let chordIdx = 0;
 
 // 소리마다 음량 맞추기 (기본 타구음과 비슷하게 들리게. 수세미는 일부러 작게)
-const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1, gauntlet: 1, gauntlet_wake: 1, gauntlet_click: 1 };
+const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1, gauntlet: 1, gauntlet_wake: 1, gauntlet_click: 1, keytar: 1.25, keytar_wake: 1, keytar_click: 1 };
+
+// 🌃 네온 키타(paddle-myth.md 11장): 칠 때마다 우리가 지은 노래(마단조, 32음)의 다음 음. 랠리 10회부터 베이스, 20회부터 화음·박자가 붙어 곡이 완성돼 감
+//  키타를 든 두 사람은 한 노래를 이어서 침 · 5초 넘게 안 치면(점수가 나면) 처음부터
+const KT_SONG = [76, 79, 83, 81, 79, 76, 74, 76, 79, 76, 72, 76, 79, 84, 83, 79, 74, 79, 83, 79, 81, 83, 84, 83, 81, 78, 74, 78, 81, 79, 78, 74];
+const KT_CHORD = [[64, 67, 71], [60, 64, 67], [62, 67, 71], [62, 66, 69]], KT_BASS = [40, 36, 43, 38]; // Em · C · G · D
+const kt = { i: -1, at: -1e9, level: 0 }, midi = (n) => 440 * 2 ** ((n - 69) / 12);
+export const keytarRally = (level) => { kt.level = level; };
+// 모형(누를 건반)과 소리가 같은 음을 쓰게: 한 번 칠 때 누가 먼저 부르든 0.09초 안이면 같은 음
+export function keytarStep() {
+  const n = performance.now(); if (n - kt.at > 5000) kt.i = -1; if (n - kt.at > 90) { kt.i = (kt.i + 1) % KT_SONG.length; kt.at = n; }
+  const c = kt.i >> 3; return { note: KT_SONG[kt.i], key: KT_SONG[kt.i] - 60, chord: KT_CHORD[c].map((x) => x - 60), c, i: kt.i };
+}
+// 아날로그 신스 한 음: 살짝 어긋난 톱니파 셋 + 한 옥타브 아래 네모파, 밝았다가 어두워지는 거름망
+function keytarNote(dest, when, freq, { amp = 0.2, len = 0.3, top = 5200, low = 900, bend = 0, sub = 0.35, wide = 9 } = {}) {
+  const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(top, when); f.frequency.setTargetAtTime(low, when + 0.012, len * 0.4);
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(amp, when + 0.004); g.gain.setTargetAtTime(amp * 0.5, when + 0.01, 0.05); g.gain.setTargetAtTime(0, when + len * 0.55, len * 0.3);
+  for (const [type, mul, cents, a] of [['sawtooth', 1, -wide, 0.4], ['sawtooth', 1, 0, 0.4], ['sawtooth', 1, wide, 0.4], ['square', 0.5, 0, sub]]) {
+    const o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.detune.value = cents; v.gain.value = a;
+    if (bend) { o.frequency.setValueAtTime(freq * mul * 2 ** (bend / 12), when); o.frequency.exponentialRampToValueAtTime(freq * mul, when + 0.11); } else o.frequency.setValueAtTime(freq * mul, when);
+    o.connect(v).connect(f); o.start(when); o.stop(when + len * 2.4 + 0.05);
+  }
+  f.connect(g).connect(dest);
+}
+const keyTap = (o, t, k) => { mode(o, t, 185, 0.34 * k, 0.014, 0.4); tick(o, t, 1700, 1.2, 0.3 * k, 0.003); }; // 건반에 공이 '톡' 닿는 소리
+export function playKeytar(kind, note = 64, gain = 1, pos = null) { // 컷신·점수·승리 포즈
+  if (!ctx) return; const t = ctx.currentTime, out = chain(t, pos, 0.9, true);
+  if (kind === 'note') keytarNote(out, t, midi(note), { amp: 0.2 * gain, len: 0.24 });
+  else { [0, note % 12 ? 7 : 4, 12, note % 12 ? 15 : 16, 19].forEach((n, i) => keytarNote(out, t + i * 0.008, midi(note - 12 + n), { amp: 0.13 * gain, len: 0.85, top: 6500, low: 1300, sub: i ? 0 : 0.5, wide: 12 })); mode(out, t, 52, 0.5 * gain, 0.12, 1.2); }
+}
 
 const HIT_SKINS = {
   // 식빵·바게트·도넛·와플·피자: 빵 '푸석'
@@ -519,6 +548,21 @@ const HIT_SKINS = {
   },
   gauntlet_wake(o, t, { k }) { for (const [d, a] of [[0, 0.6], [0.2, 1]]) { mode(o, t + d, 58, 0.6 * k * a, 0.16, 0.7); burst(o, t + d, { type: 'lowpass', f: 420, f2: 120, q: 0.7, amp: 0.45 * k * a, a: 0.003, d: 0.07, sweep: 0.1 }); } },
   gauntlet_click(o, t, { k }) { for (const [d, a] of [[0, 1], [0.11, 0.5]]) { mode(o, t + d, 68, 0.6 * k * a, 0.12, 0.7); burst(o, t + d, { type: 'lowpass', f: 600, f2: 150, q: 0.7, amp: 0.5 * k * a, a: 0.002, d: 0.05, sweep: 0.08 }); } },
+  // 신화 네온 키타: 공이 닿는 '톡' + 노래의 다음 음. 스핀 = 음이 미끄러져 올라감, 블록 = 같은 음을 손으로 눌러 막은 듯 먹먹하게
+  keytar(o, t, { k, grade, curve }) {
+    const s = keytarStep(), f = midi(s.note), big = grade === 'perfect', mute = grade === 'block', bad = grade === 'bad'; keyTap(o, t, k);
+    if (mute || bad) { keytarNote(o, t, f / 2, { amp: 0.34 * k, len: 0.13, top: mute ? 1100 : 1700, low: 350, bend: bad ? 1 : 0 }); return; }
+    keytarNote(o, t, f, { amp: 0.25 * k, len: big ? 0.5 : 0.3, top: big ? 6800 : 4600, bend: curve >= 0.3 ? -3 : 0 });
+    if (big) for (const n of KT_CHORD[s.c]) keytarNote(o, t + 0.006, midi(n - 12), { amp: 0.1 * k, len: 0.55, top: 3600, low: 800, sub: 0 });
+    if (kt.level > 0) keytarNote(o, t, midi(KT_BASS[s.c] + (s.i % 2 ? 12 : 0)), { amp: 0.26 * k, len: 0.3, top: 1500, low: 260, sub: 0.6 });
+    if (kt.level > 1) { if (!big) for (const n of KT_CHORD[s.c]) keytarNote(o, t + 0.01, midi(n), { amp: 0.055 * k, len: 0.5, top: 2800, low: 900, sub: 0 }); if (s.i % 2) burst(o, t, { f: 1900, q: 0.7, amp: 0.26 * k, a: 0.001, d: 0.05 }); else mode(o, t, 50, 0.34 * k, 0.09, 1.6); }
+  },
+  keytar_wake(o, t, { k }) { // 깨어남: 건반을 쭉 훑어 올라감 + 낮은 '붕'
+    [52, 55, 59, 62, 64, 67, 71, 74, 76, 79].forEach((n, i) => keytarNote(o, t + i * 0.045, midi(n), { amp: 0.11 * k, len: 0.22, sub: 0 })); keytarNote(o, t, midi(40), { amp: 0.3 * k, len: 0.7, top: 900, low: 250 });
+  },
+  keytar_click(o, t, { k }) { // 점수: '쟈앙!'
+    [40, 52, 59, 64, 67, 71, 76].forEach((n, i) => keytarNote(o, t + i * 0.007, midi(n), { amp: 0.13 * k, len: 1, top: 6500, low: 1400, sub: i ? 0 : 0.6, wide: 12 })); mode(o, t, 52, 0.5 * k, 0.12, 1.2);
+  },
   // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
   katana(o, t, { k, p, grade }) {
     const long = grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3;

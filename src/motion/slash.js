@@ -1,4 +1,4 @@
-// ⚔️🤠☄️ 신화 탁구채 전용 치는 동작 (docs/dev/paddle-myth.md 7·8·10장): 탁구채 모델에 userData.slash('katana' | 'gun' | 'glove')가 있을 때만 rally.js가 팔 자세를 여기서 받아 씀. 보기만 다름
+// ⚔️🤠☄️🌃 신화 탁구채 전용 치는 동작 (docs/dev/paddle-myth.md 7·8·10·11장): 탁구채 모델에 userData.slash('katana' | 'gun' | 'glove' | 'keytar')가 있을 때만 rally.js가 팔 자세를 여기서 받아 씀. 보기만 다름
 // 자세 = 손 자리 H(가슴 기준 m) + 베는 면. phi = 베는 면의 기울기(0 = 위→아래, ±90° = 가로, ±180° = 아래→위), s = 그 면을 따라 돈 각도(0 = 칼끝이 위, -90° = 앞).
 // s가 줄어드는 쪽으로만 베면 늘 칼날이 앞서 감. ed = 칼 몸통을 돌린 각(EDGE = 칼날이 앞, FLAT = 칼 면이 보임)
 // **공이 떠나기(t0) 전까지는 모든 공 종류가 똑같음** — 무엇을 칠지 미리 보이면 난이도가 바뀜 (motion.md 5장)
@@ -85,7 +85,33 @@ const GLOVE = {
   },
   shine: { tok: 0.3, pang: 1.2, spin: 0.95, block: 0, serve: 0.6, smash: 1.6 }, // 별빛 꼬리 세기. 1부터 = 공이 떠날 때 주먹에서 별빛이 터짐
 };
-export const STYLES = { katana: KATANA, gun: GUN, glove: GLOVE };
+
+// 🌃 네온 키타: 평소엔 메고 연주(왼손이 건반 위), 칠 땐 넥을 쥐고 건반 면으로 침. s = 앞뒤 기울기(- = 앞으로), phi = 옆 기울기(+ = 몸통이 왼쪽으로), ed = 긴 축으로 굴림(0 = 건반이 상대 쪽, LAP = 메고 연주, -180° = 건반이 내 쪽)
+const LAP = -1, N = (pos, phi, s, ed = 0, psi = 0) => K(pos, phi, s, ed, psi);
+const ktBite = (f, u) => N([0.2 - 0.02 * f, 0.68, -0.34], 0.28 - 0.5 * f, -0.18 - 0.22 * u), ktSmash = N([0.14, 0.84, -0.36], 0.05, -0.8), ktPlay = N([0.3, 0.74, -0.28], 1.3, -0.12, LAP);
+const KEYTAR = {
+  ready: ktPlay, wind: { 1: N([0.38, 0.74, -0.1], -0.5, 0.3, -0.45), '-1': N([0.12, 0.74, -0.24], 0.95, 0.15, -0.45) }, up: N([0.16, 1.08, -0.06], 0.1, 0.7), upMe: N([0, 0.94, -0.46], -0.2, 0.1), bite: ktBite, smashBite: ktSmash,
+  cuts: {
+    tok: (f) => [[0.06, N([0.2 - 0.02 * f, 0.78, -0.34], 0.28 - 0.5 * f, -0.6)], [0.17, N([0.24, 0.78, -0.3], 0.4 - 0.5 * f, -0.3, -0.3)]], // 건반 하나를 톡: 짧게 까딱하고 바로 거둠
+    pang: (f, sd, me) => [[0.03, ktBite(f, 1)], [0.13, N([f > 0 ? 0.02 : 0.36, me ? 0.9 : 1.0, -0.36], 0.75 * f, 0.1, -Math.PI * 0.6)], [0.38, N([f > 0 ? 0 : 0.38, me ? 0.92 : 1.04, -0.3], 1.0 * f, 0.3, -Math.PI)]], // 크게 올려 휘둘러 반대 어깨로 넘김. 돌아간 건반이 나에게 보임
+    spin: (f, sd, me, y = me ? 0.98 : 0.94, x = me ? 0.3 : 0.1, w = me ? 0.06 : 0.16) => [[0.05, N([0.18, 0.7, -0.36], 0.3 - 0.4 * sd, -0.4, -0.4)], [0.18, N([x + w * sd, y, -0.34], (me ? -0.7 : -1.1) * sd, -0.35, -TAU * 0.6)], [0.36, N([x + (w + 0.04) * sd, y + 0.03, -0.32], (me ? -0.75 : -1.3) * sd, -0.25, -TAU)]], // 거는 쪽으로 쓸면서 긴 축으로 한 바퀴
+    block: () => [[0.07, N([0.34, 0.94, -0.42], 1.52, -0.05)]], // 가로로 눕혀 두 손으로 받침 (커다란 홀로그램 건반이 펼쳐짐)
+    serve: () => [[0.05, N([0.22, 0.72, -0.36], 0.35, -0.55)], [0.14, N([0.26, 0.86, -0.38], 0.7, -0.1, -0.5)], [0.26, N([0.3, 0.84, -0.32], 1.0, -0.1, LAP)]], // 퉁겨 올리고 그대로 메며 건반을 훑음
+    smash: (f, sd, me) => [[0.06, N([0.14, 1.06, -0.4], 0.05, -1.1)], [0.22, N([0.15, 1.1, -0.38], 0.05, -1.0)], [0.44, N([0.32, me ? 0.94 : 1.06, -0.3], 0.95, -0.1, LAP)]], // 두 손으로 기타 내려치듯 → 튕겨 올려 다시 멤
+  },
+  two: (U) => [0, U.gripY + 0.085, U.gripZ], guard: (U) => [0.06, 0.36, U.gripZ], fan: (U, now) => U.keyAt(0.5 + 0.4 * Math.sin(now * 11), 0.03), idle: (U, now) => U.keyAt(0.5 + 0.22 * Math.sin(now * 1.7), 0.03 + 0.035 * Math.abs(Math.sin(now * 5.2))), // idle = 메고 있을 때 왼손은 건반 위
+  kinds: {
+    tok: { dist: 0.05, time: 0.1, stay: 0.18, back: 0.48, keep: 0 },
+    pang: { dist: 0.16, time: 0.11, stay: 0.42, back: 0.84, keep: 0 },
+    spin: { dist: 0.05, time: 0.13, stay: 0.4, back: 0.8, keep: 0, sweep: 0.18 },
+    block: { dist: -0.04, time: 0.3, back: 0.62, keep: 0.7 },
+    serve: { dist: 0.04, time: 0.1, stay: 0.28, back: 0.66, keep: 0 },
+    smash: { dist: 0.12, time: 0.1, stay: 0.52, back: 0.88, keep: 0 },
+  },
+  shine: { tok: 0.45, pang: 1.3, spin: 0.95, block: 0, serve: 0.6, smash: 1.7 }, // 오선 꼬리 세기. 1부터 = 공이 떠날 때 소리 물결
+  spins: true,
+};
+export const STYLES = { katana: KATANA, gun: GUN, glove: GLOVE, keytar: KEYTAR };
 
 const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0), q3 = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), v = new Vector3(), hv = new Vector3();
 const toQuat = (k, out) => out.setFromAxisAngle(Y, k.psi).multiply(q3.setFromAxisAngle(Z, k.phi)).multiply(q2.setFromAxisAngle(X, k.s));
@@ -113,9 +139,10 @@ export function slashArm(c, M, i) {
   } else if (h && now < h.t0 + (A.kinds[h.k].stay || A.kinds[h.k].time)) {
     if (h.cuts !== h.k) { h.cuts = h.k; h.keys = [[0, h.smash ? (i.me && A.smashMe) || A.smashBite : A.bite(f, 1, i.me)], ...A.cuts[h.k](f, h.sd || 1, i.me)]; }
     key = along(h.keys, now - h.t0); fast = true; U.power = A.shine[h.k];
-    M.off = h.k === 'smash' ? (A.spins && now > h.t0 + 0.18 ? null : A.two(U)) : h.k === 'block' ? A.guard(U) : h.k === 'serve' && A.fan ? A.fan(U) : null;
+    M.off = h.k === 'smash' ? (A.spins && now > h.t0 + 0.18 ? null : A.two(U)) : h.k === 'block' ? A.guard(U) : h.k === 'serve' && A.fan ? A.fan(U, now) : null;
   } else if (i.mode === 'up') { key = (i.me && A.upMe) || A.up; M.off = A.two(U); }
   else if (i.mode === 'wind') key = A.wind[f];
+  else if (A.idle && !(i.old > 0 || i.oldH > 0)) M.off = A.idle(U, now);
   toQuat(key, q1); hv.set(...key.H);
   if (i.mode === 'strike' && !h) { // 상대: 치켜든 자리 → 공 (닿는 순간이 가장 빠르게)
     if (!L.on) { L.on = true; L.q0.copy(L.q); L.H0.copy(L.H); L.e0 = L.ed; }

@@ -7,6 +7,10 @@ import { openKim } from '../games/kimch/hook.js';
 import { learned, prog, sync } from '../games/kimch/progress.js';
 import { startAI } from '../ui/ai.js';
 import { dressHooks, openDress } from '../ui/dress.js';
+import { duoCode, duoInvite, duoOn } from '../ui/duo.js';
+import { soloQm } from '../ui/quickMatch.js';
+import { rmBusy } from '../ui/randomMatch.js';
+import { room } from '../ui/room.js';
 import { meHooks, showLobby, showLogin } from '../ui/login.js';
 import { arenaPreview } from '../ui/plaza.js';
 import { closeWindow, curScreen } from '../ui/screen.js';
@@ -29,6 +33,14 @@ function next() {
   return { t: `${n}단계 도전하기`, s: `이번 상대는 ${STAGES[n - 1].rank}`, go: () => openKim(host, { stage: n }) };
 }
 
+let wait = null;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+// [빠른 매치] 단추: 평소 · 기다리는 사람이 있음 · 찾는 중(시간, 누르면 그만)
+function paintQm() {
+  const q = soloQm.state(), b = el.querySelector('.so-qm'), h = q.on ? `<b>상대 찾는 중 ${mmss(q.sec)}</b><small>누르면 그만 찾기</small>` : `<b>빠른 매치</b>${q.who ? `<small>${esc(q.who)}님이 기다려요</small>` : ''}`;
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.classList.toggle('on', q.on); }
+}
+
 let el = null, key = '', was = '';
 // 손님으로 배운 수업을 방금 로그인한 계정으로 (코인은 서버가 처음 한 번만). 옮긴 뒤 손님 것은 지움
 async function carry() {
@@ -45,15 +57,22 @@ function build() {
   el = Object.assign(document.createElement('div'), { id: 'solo', hidden: true });
   el.innerHTML = `<div class="so-top"><div class="so-me"></div><button type="button" class="snd-btn"></button></div>
     <div class="so-main"><h1>준비하시고, <span>스매시!</span></h1><p class="so-sub"></p>
-      <div class="so-acts"><button type="button" class="so-go" data-a="go"></button><button type="button" class="so-rim" data-a="pick">단계와 연습 고르기</button>
+      <div class="so-acts"><button type="button" class="so-go" data-a="go"></button>
+        <div class="so-two"><button type="button" class="so-rim so-qm" data-a="quick"></button><button type="button" class="so-rim" data-a="friend">친구와 하기</button></div><button type="button" class="so-rim" data-a="pick">단계와 연습 고르기</button>
         <div class="so-two"><button type="button" class="so-rim" data-a="closet">옷장 · 상점</button><button type="button" class="so-rim" data-a="gacha">뽑기<em></em></button></div></div>
       <div class="so-join"></div></div>
     <div class="so-foot"><a data-a="plaza">광장 구경 가기</a><span></span><a href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a><a href="/terms.html" target="_blank" rel="noopener">이용약관</a></div>`;
   document.body.append(el);
+  wait = Object.assign(document.createElement('div'), { id: 'so-wait', hidden: true, innerHTML: '<span></span><button type="button">그만 찾기</button>' }); // 김제빵과 치면서 기다리는 동안
+  wait.lastChild.addEventListener('click', () => soloQm.stop());
+  for (const t of ['pointerdown', 'mousedown', 'touchstart']) wait.addEventListener(t, (e) => e.stopPropagation(), { passive: true }); // 눌러도 스윙이 안 되게
+  document.body.append(wait);
   el.querySelector('[data-a=plaza]').href = plaza();
   el.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    initAudio(); if (!['plaza', 'closet', 'gacha'].includes(a)) playUI('click'); // 옷장·뽑기는 openDress가 소리를 냄
+    initAudio(); if (!['plaza', 'closet', 'gacha', 'quick'].includes(a)) playUI('click'); // 옷장·뽑기는 openDress가 소리를 냄
+    if (a === 'quick') { if (soloQm.state().on) soloQm.stop(); else soloQm.start(); paintQm(); return; }
+    if (a === 'friend') { if (rmBusy()) return; if (soloQm.state().on) soloQm.stop(); duoInvite(); return; }
     if (a === 'go') next().go(); else if (a === 'pick') openKim(host); else if (a === 'closet' || a === 'gacha') openDress(a); else if (a === 'login') showLogin(); else if (a === 'out') $('btn-logout').click();
   });
   const back = Object.assign(document.createElement('button'), { type: 'button', className: 'small ghost link-btn', textContent: '처음 화면으로' });
@@ -76,9 +95,10 @@ function paint() {
   el.querySelector('.so-join').innerHTML = g ? '<p>가입하면 코인과 기록이 남아요</p><button type="button" data-a="login">로그인 · 가입하기</button>' : '';
 }
 function tick() {
-  const on = curScreen === 'lobby' && !game;
-  if (on === !el.hidden) { if (on) paint(); return; }
-  if (on) paint();
+  const q = game && !room && !rmBusy() && soloQm.state(), on = curScreen === 'lobby' && !game && !duoOn();
+  wait.hidden = !q?.on; if (q?.on) wait.firstChild.textContent = `상대 찾는 중 ${mmss(q.sec)}`;
+  if (on) { paint(); paintQm(); }
+  if (on === !el.hidden) return;
   el.hidden = !on;
 }
 
@@ -107,6 +127,8 @@ export function enterSolo(r) {
   if (r === 'error') { showLogin('서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 처음 화면으로 가 주세요'); return; }
   showLobby();
   import('../games/kimch/run.js').catch(() => {}); // 누르면 바로 시작하게 미리 받기
+  const code = duoCode(); // 친구 초대 링크로 옴 → 바로 그 방 (첫 수업은 다음에)
+  if (code) { duoInvite(code); return; }
   if (r === 'ok' || met() || prog().lessons || prog().stage) return;
   try { localStorage.setItem(MET, '1'); } catch { /* 저장 못 하면 다음에도 */ }
   openKim(host, true); // 처음 온 사람은 바로 첫 수업

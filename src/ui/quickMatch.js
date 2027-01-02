@@ -13,9 +13,14 @@
 // 상태 칸 qm (⚠️ 이름 바꾸지 않기): 방장 { k: 'single'|'double'|'bf', at: 모집 시작(서버 시계) } · 참가자 { j: 방장 id, at: 참가한 때(서버 시계) }
 //  · 모집 순서·사람 순서는 모두 at(같으면 id) — 모든 PC가 같은 규칙으로 줄을 세움 (방장 PC가 기준 — 3단계에서 짝 메시지)
 //  · 4번째 모집·두 번째 대어잡이 모집이 겹쳐 생기면 늦은 쪽 PC가 스스로 닫음 · 정원보다 늦게 참가한 사람은 스스로 빠짐
-import { account, rmSkill, srvNow, syncServerClock } from '../account.js';
+import { account, myEquip, rmSkill, srvNow, syncServerClock } from '../account.js';
 import { playUI } from '../audio.js';
-import { joinMemo } from '../net.js';
+import { joinMemo, makeCode } from '../net.js';
+import { SOLO } from '../solo/flag.js';
+import { duoOn } from './duo.js';
+import { quickMsg, quickPeople, quickSend, quickSync } from './quickNet.js';
+import { room } from './room.js';
+import { curScreen } from './screen.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { funLine } from './funLines.js';
@@ -36,7 +41,7 @@ const ASK_MS = 10000; // 복식·대어잡이 2명이 이만큼 그대로면 방
 let funKey = '', funTxt = ''; // 모집 중 재밌는 문구 (funLines.js), 5초마다 다음 것
 
 // mine: 내 모집 { k, at } · join: 참가 { h: 방장 id, at, nick, k } · menu: 세 종류 펼침
-// prompt: 방장 안내 'ask' | 'wait3' | null · sig/sigAt: 지금 사람들·그때부터 · declined: '더 기다릴게요' · spot: 'table' | 'boat' = 빈 자리 기다림
+// prompt: 방장 안내 'ask' | 'wait3' | null · sig/sigAt: 지금 사람들·그때부터 · declined: '더 기다릴게요' · spot: 'boat' = 배를 기다림
 // sentAt: 짝 메시지 보낸 때 (겹쳐 보내지 않게) · snap: 매칭 직전 모집/참가 (겹쳐서 깨지면 되살림) · missAt: 참가한 모집이 안 보이기 시작한 때
 export const qm = { mine: null, join: null, menu: false, lastAct: Date.now(), fake: [], prompt: null, sig: '', sigAt: 0, declined: false, spot: null, sentAt: 0, snap: null, missAt: 0 };
 
@@ -147,28 +152,29 @@ const tm = (at) => `<span data-at="${at}">${mmss(ago(at))}</span>`; // 1초마�
 // 돌려줌: [{ id: 방장 id, nick, k, at, me, people: [{ id, nick, at, me }] (방장 먼저, 참가 순, 정원까지), over: [정원 넘은 사람 id] }]
 function recruits() {
   const myId = plazaApi.myId?.() || 'me';
-  const ppl = [...(plazaApi.people?.().values() ?? []), ...qm.fake];
+  const ppl = [...quickPeople(), ...qm.fake];
   const hosts = [], joins = [];
   const myPid = account.loggedIn ? account.player?.id ?? null : null;
-  if (qm.mine) hosts.push({ id: myId, nick: myNick(), k: qm.mine.k, at: qm.mine.at, me: true, pid: myPid });
-  if (qm.join) joins.push({ id: myId, nick: myNick(), h: qm.join.h, at: qm.join.at, me: true, pid: myPid });
+  if (qm.mine) hosts.push({ id: myId, nick: myNick(), k: qm.mine.k, at: qm.mine.at, me: true, pid: myPid, mob: IS_MOBILE, solo: SOLO, look: myEquip() });
+  if (qm.join) joins.push({ id: myId, nick: myNick(), h: qm.join.h, at: qm.join.at, me: true, pid: myPid, mob: IS_MOBILE, solo: SOLO, look: myEquip() });
   for (const p of ppl) {
     const v = p.qm;
     if (!v || (p.mob && v.k === 'double')) continue; // 휴대폰은 1대1만
-    if (v.k) hosts.push({ id: p.id, nick: p.nick, k: v.k, at: v.at, pid: p.pid });
-    else if (v.j) joins.push({ id: p.id, nick: p.nick, h: v.j, at: v.at, pid: p.pid, mob: p.mob });
+    if (v.k) hosts.push({ id: p.id, nick: p.nick, k: v.k, at: v.at, pid: p.pid, solo: p.solo, look: p.look });
+    else if (v.j) joins.push({ id: p.id, nick: p.nick, h: v.j, at: v.at, pid: p.pid, mob: p.mob, solo: p.solo, look: p.look });
   }
   hosts.sort(byAt);
   return hosts.map((h) => {
     const js = joins.filter((j) => j.h === h.id && !(j.mob && h.k === 'double')).sort(byAt), max = KINDS[h.k].max;
-    return { ...h, people: [{ id: h.id, nick: h.nick, at: h.at, me: h.me, pid: h.pid }, ...js.slice(0, max - 1)], over: js.slice(max - 1).map((j) => j.id) };
+    return { ...h, people: [{ id: h.id, nick: h.nick, at: h.at, me: h.me, pid: h.pid, solo: h.solo, look: h.look }, ...js.slice(0, max - 1)], over: js.slice(max - 1).map((j) => j.id) };
   });
 }
-// 보이는 모집 = 먼저 생긴 3개, 대어잡이는 하나만 (배가 한 척)
+// 보이는 모집 = 먼저 생긴 3개, 대어잡이는 하나만 (배가 한 척) · 🏓 탁구 입구 사람의 모집은 3개에 안 넣음 (거기선 광장 모집이 꽉 찬 것을 모름)
 function shown(all = recruits()) {
-  let bf = false;
-  return all.filter((r) => (r.k === 'bf' ? !bf && (bf = true) : true)).slice(0, MAX_REC);
+  let bf = false, n = 0;
+  return all.filter((r) => (r.k === 'bf' ? !bf && (bf = true) : true)).filter((r) => r.solo || n++ < MAX_REC);
 }
+const isFull = (list) => list.filter((r) => !r.solo).length >= MAX_REC;
 const boatBusy = () => { const b = crewAd()?.rmBoat?.(); return !!b && (b.n > 0 || !b.open); }; // 누가 배에 타 있음·출항 준비·바다
 const atTable = () => !!plazaApi.seat?.();
 const aboard = () => !!crewAd()?.aboard?.();
@@ -201,7 +207,7 @@ const names = (r) => r.people.map((p, i) => (i === 0 ? '👑 ' : '') + (p.me ? '
 function funAt(at) { const k = `${at}:${Math.floor(ago(at) / 5)}`; if (k !== funKey) { funKey = k; funTxt = funLine('match'); } return funTxt; }
 
 function menuHtml(list) {
-  const full = list.length >= MAX_REC;
+  const full = isFull(list);
   const b = (key) => {
     const k = KINDS[key];
     let tip = '';
@@ -231,7 +237,7 @@ function mineHtml(r) {
     + `<div class="qm-sub2"><div class="qm-fun">${funAt(r.at)}</div></div></div>`;
 }
 function askHtml(r) {
-  if (qm.spot && r.people.length < KINDS[r.k].max) return `<div class="qm-ask"><span class="qm-wait">${qm.spot === 'boat' ? '🐋 배가 돌아오길 기다리는 중…' : '🏓 빈 탁구대를 기다리는 중…'}</span></div>`;
+  if (qm.spot && r.people.length < KINDS[r.k].max) return `<div class="qm-ask"><span class="qm-wait">🐋 배가 돌아오길 기다리는 중…</span></div>`;
   if (qm.prompt === 'ask') {
     const bf = r.k === 'bf';
     return `<div class="qm-ask"><b>${bf ? '2명이서 출항할까요?' : '단식으로 그냥 진행할까요?'}</b>`
@@ -243,8 +249,7 @@ function askHtml(r) {
 // 다 찼는데 갈 곳이 없을 때 글 (모두 같은 규칙으로 봄)
 function spotTxt(r) {
   if (r.people.length < KINDS[r.k].max) return '';
-  if (r.k === 'bf') return boatFree() ? '' : '🐋 배가 돌아오길 기다리는 중…';
-  return freeTable() == null ? '🏓 빈 탁구대를 기다리는 중…' : '';
+  return r.k !== 'bf' || boatFree() ? '' : '🐋 배가 돌아오길 기다리는 중…'; // 탁구대가 꽉 차면 🏓 가상 탁구대에서 바로
 }
 function rowHtml(r) {
   const k = KINDS[r.k], me = qm.join?.h === r.id && r.people.some((p) => p.me);
@@ -270,7 +275,7 @@ function syncMemo() {
 }
 let lastHtml = '', seen = null;
 function render() {
-  if (!QM_ON) return;
+  if (!QM_ON || SOLO) return; // 🏓 탁구 입구는 첫 화면 단추로 (solo/home.js)
   syncMemo();
   const list = shown();
   const mine = list.find((r) => r.me);
@@ -318,10 +323,17 @@ function noticeNew(list) {
 }
 
 // ── 하기 ──
-function send() { plazaApi.sendInfo?.(); render(); }
+function send() { net(); render(); }
+// 모집 채널(quickNet.js): 광장에선 광장 채널에 있는 동안, 탁구 입구에선 사람 대결 중이 아닐 때
+const BUSY = /gacha-on|pz-gacha|myth-cut/; // 탁구 입구에서 뽑기 연출을 보는 동안은 모집을 잠깐 가림
+function net() {
+  const on = SOLO ? !!curScreen && !room && !duoOn() : !!plazaApi.connected?.();
+  const q = qm.mine ? { k: qm.mine.k, at: qm.mine.at } : qm.join ? { j: qm.join.h, at: qm.join.at } : null;
+  quickSync(on, q && !(SOLO && BUSY.test(document.body.className)) ? { nick: myNick(), pid: account.loggedIn ? account.player?.id ?? null : null, mob: IS_MOBILE, solo: SOLO, look: myEquip(), q } : null);
+}
 function startRecruit(k) {
   const list = shown();
-  if (list.length >= MAX_REC || (k === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf')))) return;
+  if ((!SOLO && isFull(list)) || (k === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf')))) return;
   if (qm.join) qm.join = null;
   if (aboard()) crewAd()?.leave?.(); // 배 위에서 누르면 내려서 모집
   if (atTable()) plazaApi.stepOff?.(); // 탁구대에 서서 누르면 2.5m 걸어 나와서 모집 (옛 랜덤 매칭과 같음)
@@ -354,15 +366,34 @@ function leave(msg = '') {
   send();
 }
 
+// ── 🏓 탁구 입구의 [빠른 매치] (solo/home.js): 단추 하나 — 기다리는 단식 모집이 있으면 참가, 없으면 모집 ──
+// 혼자 모집 중일 때 다른 단식 모집이 보이면 그리로 옮김 (탁구 입구 사람끼리는 늦게 시작한 쪽만 → 서로 엇갈리지 않게)
+const openSingle = (list) => list.find((r) => !r.me && r.k === 'single' && r.people.length < 2 && (!r.solo || !qm.mine || r.at < qm.mine.at || (r.at === qm.mine.at && r.id < plazaApi.myId()))) || null;
+function soloPick(list = shown()) {
+  const r = openSingle(list); if (!r) return false;
+  const since = qm.mine?.at ?? Math.round(srvNow());
+  qm.mine = null; qm.prompt = null; qm.spot = null; qm.missAt = 0;
+  qm.join = { h: r.id, at: Math.round(srvNow()), nick: r.nick, k: r.k, hostAt: r.at, since };
+  send();
+  return true;
+}
+function rewait() { const at = qm.join.since; qm.join = null; qm.missAt = 0; qm.sig = ''; qm.mine = { k: 'single', at }; send(); } // 참가하려던 모집이 없어짐 → 기다리던 시각 그대로 다시 모집
+export const soloQm = {
+  state: () => { const w = qm.mine || qm.join; return { on: !!w, sec: w ? Math.floor(ago(w.since ?? w.at)) : 0, who: w ? '' : openSingle(shown())?.nick || '' }; },
+  start: () => { qm.lastAct = Date.now(); if (!qm.mine && !qm.join && !rmBusy() && !soloPick()) startRecruit('single'); },
+  stop: () => { if (qm.mine) stopRecruit(); else leave(); },
+};
+
 // ── 저절로 닫힘·빠짐 (0.5초마다) ──
 function check() {
   if (!QM_ON) return;
-  const all = recruits(), list = shown(all);
+  net();
+  const all = recruits(), list = shown(all), playing = game && !(SOLO && !room); // 🏓 탁구 입구: 김제빵과 치면서 기다릴 수 있음 (1/2 사용자)
   if (document.body.classList.contains('cover-on')) qm.lastAct = Date.now(); // 09시 덮개 안 입력은 안 잡혀서 (옛 랜덤 매칭과 같음)
   const afk = Date.now() - qm.lastAct > AFK_MS;
   if (qm.mine) {
     const r = all.find((x) => x.me);
-    if (game) stopRecruit('경기를 시작해서 빠른 매치 모집을 닫았어요');
+    if (playing) stopRecruit('경기를 시작해서 빠른 매치 모집을 닫았어요');
     else if (atTable()) stopRecruit('탁구대에 직접 서서 빠른 매치 모집을 닫았어요');
     else if (aboard()) stopRecruit('배에 타서 빠른 매치 모집을 닫았어요');
     else if (afk) stopRecruit('2분 동안 움직임이 없어서 빠른 매치 모집을 닫았어요');
@@ -370,18 +401,18 @@ function check() {
   }
   if (qm.join) {
     const r = list.find((x) => x.id === qm.join.h && x.at === qm.join.hostAt);
-    if (game) leave('경기를 시작해서 빠른 매치 참가를 철회했어요');
+    if (playing) leave('경기를 시작해서 빠른 매치 참가를 철회했어요');
     else if (atTable()) leave('탁구대에 직접 서서 빠른 매치 참가를 철회했어요');
     else if (aboard()) leave('배에 타서 빠른 매치 참가를 철회했어요');
     else if (afk) leave('2분 동안 움직임이 없어서 빠른 매치 참가를 철회했어요');
     else if (!r) { // 방장이 취소·광장을 떠남 (사용자 12/8) — 1.5초 기다려 봄 (짝 메시지보다 상태가 먼저 오는 때)
       if (!qm.missAt) qm.missAt = Date.now();
-      else if (Date.now() - qm.missAt > 1500) leave(`${qm.join.nick}님이 ${KINDS[qm.join.k].t} 모집을 닫았어요`);
+      else if (Date.now() - qm.missAt > 1500) SOLO ? rewait() : leave(`${qm.join.nick}님이 ${KINDS[qm.join.k].t} 모집을 닫았어요`);
     }
-    else if (r.over.includes(plazaApi.myId?.() || 'me')) leave('아쉽게도 한발 늦어서 자리가 다 찼어요'); // 동시에 눌러 정원을 넘음 → 늦은 쪽이 빠짐
+    else if (r.over.includes(plazaApi.myId?.() || 'me')) SOLO ? rewait() : leave('아쉽게도 한발 늦어서 자리가 다 찼어요'); // 동시에 눌러 정원을 넘음 → 늦은 쪽이 빠짐
     if (r) qm.missAt = 0;
   }
-  if (qm.mine) { const r = list.find((x) => x.me); if (r) hostDecide(r); }
+  if (qm.mine) { const r = list.find((x) => x.me); if (r && !(SOLO && r.people.length < 2 && soloPick(list))) hostDecide(r); }
   noticeNew(list);
   render();
 }
@@ -396,7 +427,7 @@ function vis() {
   const homeOk = home && !['key-shut', 'editing', 'tanking', 'picking'].some((c) => home.classList.contains(c)) && (home.classList.contains('outside') || qm.mine || qm.join);
   // ❄️ 09시 '마지막 퇴근길'(이야기)을 보는 동안엔 모집·참가 중일 때만 (commute/lastride.md 11장)
   const quietly = document.body.classList.contains('story-on') || (QUIET_M && ['fishing-on', 'cover-on'].some((c) => document.body.classList.contains(c)));
-  const on = QM_ON && !(quietly && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
+  const on = QM_ON && !SOLO && !duoOn() && !(quietly && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   if (QUIET_M) { if (!on && qm.menu) { qm.menu = false; render(); } return; } // 자리는 styles/quietMobileQm.css
   fishOffset(on);
@@ -462,7 +493,7 @@ if (IS_MOBILE && QM_ON) document.addEventListener('visibilitychange', () => {
   } else if (away) {
     const a = away; away = null;
     if (Date.now() - a.t > AFK_MS) { hud.toast(`자리를 비워서 빠른 매치 ${a.mine ? '모집을 닫았어요' : '참가를 철회했어요'}`, 2800); return; }
-    if (rmBusy() || game || atTable() || aboard()) return;
+    if (rmBusy() || (game && !(SOLO && !room)) || atTable() || aboard()) return;
     qm.lastAct = Date.now(); qm.sig = ''; qm.declined = false;
     if (a.mine) qm.mine = a.mine; else qm.join = { ...a.join, at: Math.round(srvNow()) }; // 참가는 맨 뒤에 다시 줄 섬
     send();
@@ -541,23 +572,24 @@ function go(r, two) {
     if (!boatFree()) { qm.spot = 'boat'; return; }
     m = { k: 'qmm', b: 1, p: [ps[1]?.id ?? null, ps[0].id, ps[2]?.id ?? null], at }; // 방장 = 👑 선장(1칸) → 0칸 → 2칸
   } else {
-    const t = freeTable();
-    if (t == null) { qm.spot = 'table'; return; }
+    const t = ps.some((p) => p.solo) ? null : freeTable(); // 🏓 탁구 입구 사람이 끼었거나 탁구대가 꽉 참 = 가상 탁구대 (ui/duo.js)
     if (r.k === 'single' || two) m = { k: 'qmm', t, p: [ps[0].id, null, ps[1].id, null], at }; // 1대1 = 0칸 vs 2칸
     else { // 복식: (가장 센 + 가장 약한) vs (중간 둘), 가장 약한 사람이 0칸 = 방장 (옛 랜덤 매칭과 같음)
       const s = [...ps].sort((a, b) => skillOf(a) - skillOf(b) || (a.at - b.at));
       m = { k: 'qmm', t, p: [s[0].id, s[3].id, s[1].id, s[2].id], at };
     }
   }
+  if (!m.b && m.t == null) { delete m.t; m.v = 1; m.c = makeCode(); }
   qm.spot = null; qm.prompt = null; qm.sentAt = at;
-  plazaApi.send?.(m);
+  quickSend(m);
   matched(m);
 }
 function matched(m) {
+  const who = m.v && new Map([...recruits().flatMap((r) => r.people), ...quickPeople()].map((p) => [p.id, p]));
   qm.snap = { mine: qm.mine, join: qm.join };
   qm.lastKind = qm.mine?.k || qm.join?.k || qm.lastKind; // 경기 뒤 '⚡ 다시 빠른 매치'
   qm.mine = null; qm.join = null; qm.menu = false; qm.prompt = null; qm.spot = null; qm.missAt = 0;
-  const ok = rmQuick(m.b ? { b: 1, p: m.p, at: m.at } : { t: m.t, p: m.p, at: m.at });
+  const ok = rmQuick(m.b ? { b: 1, p: m.p, at: m.at } : m.v ? { v: 1, c: m.c, p: m.p, at: m.at, who } : { t: m.t, p: m.p, at: m.at });
   if (!ok) { qm.mine = qm.snap.mine; qm.join = qm.snap.join; qm.snap = null; }
   send();
 }
@@ -569,6 +601,7 @@ function matchFail(msg) { // 이동 전 확인이 깨짐 (다른 매칭과 같�
   hud.toast(msg, 2800);
   send();
 }
+quickMsg((m) => { if (m.k === 'qmm') onMatchMsg(m, m); });
 function onMatchMsg(m, from) {
   const me = plazaApi.myId?.();
   if (!qm.join || from?.id !== qm.join.h || !Array.isArray(m.p) || !m.p.includes(me) || !fin(m.at)) return;
@@ -576,35 +609,25 @@ function onMatchMsg(m, from) {
   const ids = m.p.filter(Boolean);
   if (ids.length < 2 || new Set(ids).size !== ids.length) return;
   if (m.b === 1) { if (m.p.length !== 3 || m.p[1] !== from.id) return; }
-  else if (m.p.length !== 4 || !Number.isInteger(m.t) || m.t < 0 || m.t >= (plazaApi.tables?.().length ?? 0) || (ids.length !== 2 && ids.length !== 4) || !ids.includes(from.id)) return;
+  else if (m.p.length !== 4 || (m.v === 1 ? !/^[A-Z0-9]{4}$/.test(m.c) : SOLO || !Number.isInteger(m.t) || m.t < 0 || m.t >= (plazaApi.tables?.().length ?? 0)) || (ids.length !== 2 && ids.length !== 4) || !ids.includes(from.id)) return;
   matched(m);
 }
 
-function cleanQm(v) {
-  if (!v || typeof v !== 'object' || !fin(v.at)) return null;
-  if (typeof v.k === 'string' && KINDS[v.k]) return { k: v.k, at: v.at };
-  if (typeof v.j === 'string' && v.j.length <= 16) return { j: v.j, at: v.at };
-  return null;
-}
 registerAddon({
   id: 'quickMatch',
-  beat: true,
-  key: 'qm', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
-  state: () => (!QM_ON ? null : qm.mine ? { k: qm.mine.k, at: qm.mine.at } : qm.join ? { j: qm.join.h, at: qm.join.at } : null),
-  clean: cleanQm,
-  msgKind: 'qmm',
-  onMsg: onMatchMsg,
   matchFail, // 이동 쪽(ui/randomMatch.js)에서 이동 전 확인이 깨지면
   // 경기 끝 자리 판: '🔁 한 판 더' 옆에 '⚡ 다시 빠른 매치' → 탁구대에서 내려와 같은 종류로 내가 방장인 모집 (사용자 12/8)
   afterBtn: (st, after) => (after && QM_ON && qm.lastKind && KINDS[qm.lastKind] && !qm.mine && !qm.join && !rmBusy() ? '<button class="big rm-again" data-pzt="ad:quickMatch:again">⚡ 다시 빠른 매치</button>' : ''),
-  panelClick: (k) => {
-    if (k !== 'again' || qm.mine || !qm.lastKind) return;
-    const list = shown(), k2 = qm.lastKind;
-    if (list.length >= MAX_REC) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 떠 있는 모집에 참가해 보세요', 2800); return; }
+  panelClick: (k) => { if (k === 'again' && qm.lastKind) again(qm.lastKind); },
+  again, // 🏓 가상 탁구대의 [다시 빠른 매치] (ui/duo.js)
+});
+function again(k2) {
+    if (SOLO) { soloQm.start(); return; }
+    const list = shown(); if (qm.mine) return;
+    if (isFull(list)) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 떠 있는 모집에 참가해 보세요', 2800); return; }
     if (k2 === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf'))) { hud.toast(boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요', 2600); return; }
     startRecruit(k2);
-  },
-});
+}
 
 // 🎂 한 달 도장판 (ui/anniv.js, docs/dev/anniversary.md 6-1) — 빠른 매치 규칙은 그대로, '여는 쪽'만
 // kinds = 이 칸에 맞는 모집 종류(앞쪽 = 새로 만들 종류). 돌려줌: { mine, joined: 내가 참가한 모집, rec: 참가할 수 있는 남의 모집(먼저 생긴 것), full, bfBusy }
@@ -614,7 +637,7 @@ export function qmFor(kinds) {
   const joined = qm.join && kinds.includes(qm.join.k) ? list.find((r) => r.id === qm.join.h) || null : null;
   const rec = list.find((r) => !r.me && kinds.includes(r.k) && r !== joined && !cantJoin(r)) || null;
   const view = (r) => r && { id: r.id, nick: r.nick, k: r.k, t: KINDS[r.k].t, n: r.people.length, max: KINDS[r.k].max };
-  return { on: QM_ON, mine: view(mine), joined: view(joined), rec: view(rec), full: list.length >= MAX_REC, bfBusy: boatBusy() || list.some((r) => r.k === 'bf' && !r.me), kindName: KINDS[kinds[0]].t };
+  return { on: QM_ON, mine: view(mine), joined: view(joined), rec: view(rec), full: isFull(list), bfBusy: boatBusy() || list.some((r) => r.k === 'bf' && !r.me), kindName: KINDS[kinds[0]].t };
 }
 // 누르면: 이미 모집·참가 중 → 그 줄 깜박 · 남의 모집 → 참가 · 없으면 내가 방장인 모집. 돌려줌 = 안 된 이유('' = 됨)
 export function qmGo(kinds) {
