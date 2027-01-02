@@ -19,10 +19,10 @@ const q = new URLSearchParams(location.search), $ = (id) => document.getElementB
 const GEAR = {
   katana: { name: '적뢰도', make: makeKatana, point: katanaPoint, len: POINT_LEN, click: 0.95, cut: 'samurai', emo: 'myth_samurai', tilt: [0.1, -0.62], look: [0, 1.35, 0], size: 2.1,
     how: { tok: '손목으로 짧게 끊기', pang: '크게 올려베기', spin: '낮게 가로베기', block: '칼을 눕혀 막기', serve: '비스듬히 스쳐 베기', smash: '머리 위에서 두 손으로 내려베기' }, wake: ['칼날에 번개가 돎', '완전히 깨어남'] },
-  revolver: { name: '선다운 .45', make: makeRevolver, point: gunPoint, len: GUN_POINT, click: 0.95, cut: 'western', emo: 'myth_western', tilt: [0.12, 0], look: [0, 1.38, 0], size: 3.2, mid: [0, 0.05, -0.2],
+  revolver: { name: '선다운 .45', make: makeRevolver, point: gunPoint, len: GUN_POINT, click: 0.95, cut: 'western', emo: 'myth_western', tilt: [0.12, 0], look: [0, 1.3, 0], size: 4.4, mid: [0, 0.05, -0.2],
     how: { tok: '툭 쏘고 다시 겨누기', pang: '크게 쏴서 총이 튀어 오름', spin: '옆으로 흘리며 총 돌리기', block: '총열로 막기 (안 쏨)', serve: '허리춤에서 연달아 튕기기', smash: '두 손으로 쏘고 젖혀졌다 한 바퀴' }, wake: ['무늬가 노을빛으로 달아오름', '총구에 불씨가 남음'] },
 }, gear = () => GEAR[st.w];
-const st = { w: q.get('w') || 'revolver', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
+const st = { snd: 'a', w: q.get('w') || 'revolver', v: q.get('v') || 'slash', n: +(q.get('n') || 1), eye: q.get('eye') || 'me', k: q.get('k') || 'all', fore: q.get('hand') !== 'back', old: q.get('old') === '1', slow: q.get('slow') === '1' };
 const freeze0 = q.has('t') ? +q.get('t') : null; let freeze = freeze0;
 if (q.get('shot') === '1') document.body.classList.add('shot');
 const w = createWorld($('cv')), sec = () => vt / 1000;
@@ -153,6 +153,7 @@ function ui() {
   const row = (label, list, on, pick) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: label }), ...list.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.className = on(v) ? 'on' : ''; b.onclick = () => { A.initAudio(); pick(v); freeze = null; ui(); go(); }; return b; })); return d; };
   const rows = [
     row('탁구채', Object.entries(GEAR).map(([k, g]) => [k, g.name]), (v) => st.w === v, (v) => { st.w = v; }),
+    ...(st.w === 'revolver' ? [row('총소리', [['a', '묵직'], ['b', '날카로움'], ['c', '짧고 둔탁']], (v) => st.snd === v, (v) => { st.snd = v; A.setGunshot(v); A.loadGunshots(); A.playGunshot(); })] : []),
     row('장면', [['slash', '치는 동작'], ['look', '자세히'], ['rally', '랠리'], ['point', '점수 땄을 때'], ['cut', '스매시 컷신'], ['win', '승리 포즈']], (v) => st.v === v, (v) => { st.v = v; }),
   ];
   if (st.v === 'rally' || st.v === 'point') rows.push(row('랠리', [[1, '처음부터'], [9, '10회 무렵'], [19, '20회 무렵']], (v) => st.n === v, (v) => { st.n = v; }));

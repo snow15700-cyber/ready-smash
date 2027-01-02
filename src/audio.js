@@ -7,6 +7,9 @@ import siuUrl from './sounds/siu.mp3?url';
 import hornUrl from './sounds/ship-horn.mp3?url';
 import boHitUrl from './sounds/blackout-hit.mp3?url';
 import boCutUrl from './sounds/blackout-cut.mp3?url';
+import gunAUrl from './sounds/gun-a.mp3?url';
+import gunBUrl from './sounds/gun-b.mp3?url';
+import gunCUrl from './sounds/gun-c.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -89,6 +92,7 @@ export function initAudio() {
   ctx = ready;
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   loadMeows();
+  if (gunWant) loadGunshots();
   pmark(`소리 켜기 ${(performance.now() - t0).toFixed(0)}ms${early ? '' : ' (미리 준비 못 함)'}`);
 }
 export function getAudio() {
@@ -211,6 +215,7 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
     const ck = Math.min(1, curve);
     burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }
+  if (skin === 'revolver' && grade !== 'block' && grade !== 'bad' && gunshot(out, t, grade === 'perfect' || grade === 'hard')) return;
   if (skin && HIT_SKINS[skin]) {
     // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
     const isHard = grade === 'hard';
@@ -748,6 +753,30 @@ function loadMeows() {
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }
 }
+// 🤠 총소리 파일 (paddle-myth.md 8장): 총을 든 사람이 있을 때만 받음. 녹음 파일로 바꾸려면 mp3만 갈아 끼우면 됨
+//  파일마다 앞의 빈 곳을 재어 건너뜀(치는 순간과 딱 맞게) · 톡·스핀은 짧고 작게, 팡!·스매시·컷신은 끝까지 크게
+const GUN_URL = { a: gunAUrl, b: gunBUrl, c: gunCUrl }, gunBuf = {};
+let gunKind = 'a', gunWant = false;
+export const setGunshot = (k) => { gunKind = k; };
+export function loadGunshots() {
+  gunWant = true; if (!ctx) return;
+  for (const [k, url] of Object.entries(GUN_URL)) if (!gunBuf[k]) {
+    gunBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {
+      const d = buf.getChannelData(0); let top = 0, i = 0; for (const v of d) top = Math.max(top, Math.abs(v)); while (i < d.length && Math.abs(d[i]) < top * 0.12) i++;
+      gunBuf[k] = { buf, from: Math.max(0, i / buf.sampleRate - 0.0006) };
+    }).catch((e) => { console.warn('[총소리]', e); gunBuf[k] = null; });
+  }
+}
+function gunshot(out, t, big, gain = 1) { // 파일이 아직 없으면 false (부르는 쪽이 옛 합성음)
+  const f = gunBuf[gunKind]; if (!f?.buf) { if (gunWant) loadGunshots(); return false; }
+  const s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), len = big ? f.buf.duration : 0.34;
+  s.buffer = f.buf; s.playbackRate.value = jitter(0.035) * (big ? 1 : 1.12);
+  lp.type = 'lowpass'; lp.frequency.value = big ? 16000 : 7000;
+  g.gain.setValueAtTime(gain * (big ? 0.85 : 0.4), t); if (!big) g.gain.setTargetAtTime(0, t + 0.05, 0.075);
+  s.connect(lp).connect(g).connect(out); s.start(t, f.from, len);
+  return true;
+}
+export function playGunshot(pos = null) { if (!ctx) return false; const t = ctx.currentTime; return gunshot(chain(t, pos, 0.9, true), t, true); }
 function playSample(key, out, when, gain = 1, offset = 0) {
   const buf = meowBuf[key];
   if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return false; }
@@ -1026,7 +1055,7 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     [[0.65, 880, 920, 0.24], [0.92, 1175, 1140, 0.24], [1.18, 1046, 988, 0.34]].forEach(([e, f0, f1, l]) => sweep(e, f0, f1, l, 0.075, 'sine'));
     { const t = at2(1.55); if (t != null) { mode(out, t, 293.7, 0.32, 0.9, 0.2); mode(out, t, 587.3, 0.18, 0.75); mode(out, t, 880, 0.1, 0.5); } } // 정오의 종 '뎅~'
     [1.68, 1.76, 1.84].forEach((e, i) => { const t = at2(e); if (t != null) tick(out, t, 3400 + i * 400, 4, 0.35, 0.008); }); // 건스핀 찰칵찰칵
-    { const t = at2(1.95); if (t != null) { burst(out, t, { type: 'bandpass', f: 1500, q: 0.55, amp: 0.75, a: 0.002, d: 0.16 }); mode(out, t, 52, 0.85, 0.28, 0.4); burst(out, t + 0.02, { type: 'highpass', f: 3200, q: 0.7, amp: 0.45, a: 0.002, d: 0.08 }); } } // '탕!!'
+    { const t = at2(1.95); if (t != null && !gunshot(out, t, true, 1.15)) { burst(out, t, { type: 'bandpass', f: 1500, q: 0.55, amp: 0.75, a: 0.002, d: 0.16 }); mode(out, t, 52, 0.85, 0.28, 0.4); burst(out, t + 0.02, { type: 'highpass', f: 3200, q: 0.7, amp: 0.45, a: 0.002, d: 0.08 }); } } // '탕!!'
     sweep(2.0, 3000, 880, 0.32, 0.11, 'sine'); // 도탄음 '삐융~'
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
