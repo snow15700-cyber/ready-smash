@@ -44,6 +44,7 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith('--')); // 아이
       const BIG = ['body', 'head', 'face', 'acc', 'ball', 'table', 'emote', 'paddle']; // 탁구채는 3D가 꺼졌을 때 대신 보여 줄 그림
       for (const it of I.ITEMS) {
         if (!make[it.cat] || (only.length && !only.includes(it.id))) continue;
+        if (it.cat === 'emote' && it.grade === 'myth') continue; // 🔴 신화 감정표현 = scripts/emote-pics.cjs로 따로 찍음 (덮어쓰지 않게)
         if (it.cat === 'smash' && it.grade === 'myth') { // 👑 신화 스매시 = 컷신 AI 배경을 잘라서 (목록 = 그림+상징, 큰 그림 = 그림만)
           if (!bigOnly) out.push([it.id, await toWebp(await I.smashArtImage(it, 128, true), 0.85)]);
           out.push(['big/' + it.id, await toWebp(await I.smashArtImage(it, 512, false), 0.8)]);
