@@ -79,6 +79,8 @@ body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* �
 #qh .qh-list button.gold { color: var(--qh-gold); }
 #qh .qh-list .qh-back { margin-bottom: 14px; font: 700 30px/1.4 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; }
 #qh .qh-back::before { content: ''; display: inline-block; width: 11px; height: 11px; margin: 0 14px 4px 0; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
+#qh .qh-fun { margin: 26px 0 0; font-size: 17px; line-height: 1.5; color: var(--qw-dim, #c9bda9); text-shadow: var(--qh-sh); word-break: keep-all; } /* 사소한 문구 (ui/funLines.js): 첫 쪽 맨 아래 */
+:is(#qh, #qhm):not([data-page='main']) .qh-fun { display: none; }
 #qh .qh-row { margin: 0; font-size: 22px; line-height: 42px; text-shadow: var(--qh-sh); }
 #qh .qh-row.done { opacity: .6; }
 #qh .qh-note { margin: 12px 0 0 auto; max-width: 400px; font-size: 18px; line-height: 1.5; color: var(--qh-c2); text-shadow: var(--qh-sh); }
@@ -137,7 +139,7 @@ html.qh-on.qh-menu-on #qm { visibility: hidden; }
 html:is(.quiet-hud, .quiet-m):not(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm { visibility: hidden; } /* 옷장 등을 여는 순간: 조용한 모양이 먼저 꺼져 옛 유리 판이 왼쪽 위에 잠깐 보이던 것 (12/27) */
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm.pz-glow .qm-board::after { display: none; }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-board { width: auto; gap: 10px; padding: 0; align-items: flex-end; background: none !important; border: 0; box-shadow: none !important; backdrop-filter: none !important; text-shadow: var(--qh-sh); }
-html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-head, .qm-close, .qm-seats, .qm-spin, .qm-beta, .qm-sub2, .qm-k b, .qm-li .ico) { display: none; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-head, .qm-close, .qm-seats, .qm-spin, .qm-beta, .qm-k b, .qm-li .ico) { display: none; }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-menu { flex-direction: column; align-items: flex-end; gap: 0; order: 2; }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-k, .qm-k:hover) { flex: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; color: var(--qh-c); font-weight: 400; font-size: 25px; line-height: 46px; text-shadow: var(--qh-sh); }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-k span { flex-direction: row; gap: 12px; line-height: inherit; }
@@ -159,5 +161,9 @@ html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-names, .qm-done, .qm-
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-ask { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; padding: 0; border: 0; background: none !important; font-size: 20px; }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-ask b { font-weight: 400; }
 html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm [data-tip]:hover::after { left: auto; right: 0; top: auto; bottom: 100%; padding: 0; border: 0; background: none; font-size: 17px; line-height: 1.4; font-weight: 400; color: var(--qh-c2); }
+html:is(.qh-fish, .qh-cover) #qm .qm-sub2 { display: none; } /* 낚시·09시 중에는 집중하게 문구 숨김 */
+html:is(.qh-on, .qh-home) #qm .qm-sub2 { flex-basis: 100%; padding: 0; text-align: right; }
+html:is(.qh-on, .qh-home) #qm .qm-fun { font-size: 17px; line-height: 1.5; font-weight: 400; font-style: normal; opacity: 1; color: var(--qh-c2); word-break: keep-all; }
+html.qh-on:has(#qm .qm-li:is(.mine, .joined)) :is(#lobby .pz-help, .home-cover.outside .hm-help) { visibility: hidden; } /* 모집 줄이 떠 있는 동안 조작 안내는 비켜 줌 (같은 높이라 겹침) */
 
 @media (prefers-reduced-motion: reduce) { #qh *, #qh *::after { animation: none !important; transition: none !important; } #qh .qh-play.glow u::after { opacity: .8; } }

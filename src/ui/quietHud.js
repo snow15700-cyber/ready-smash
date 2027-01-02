@@ -7,6 +7,7 @@
 import { playUI } from '../audio.js';
 import { account, carupMe } from '../account.js';
 import { VOL_LEVELS, setVolLevel, volLevel } from '../volume.js';
+import { funLine } from './funLines.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { X, qIcon } from './quietIcons.js';
 import { plazaPlace } from './placeNames.js';
@@ -52,10 +53,10 @@ function build() {
     <div class="qh-leave" hidden><button type="button" data-m="house"></button><button type="button" data-m="plaza"></button></div>
     <div class="qh-act">${[...ACTS, ['deco', '꾸미기']].map(([k, t]) => `<button type="button" data-k="${k}">${qIcon(k, 36)}<em>${t}</em></button>`).join('')}<button type="button" class="qh-bars" aria-expanded="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 14h46v5H7zM7 27.5h46v5H7zM7 41h46v5H7z"/></svg><em>메뉴</em></button></div>
     <div class="qh-dim"></div>
-    <div class="qh-menu" role="dialog" aria-label="메뉴"><b class="qh-t">메뉴</b><button type="button" class="qh-x" aria-label="닫기">${X}</button><div class="qh-list"></div><div class="qh-set"></div></div>` : `${defs}
+    <div class="qh-menu" role="dialog" aria-label="메뉴"><b class="qh-t">메뉴</b><button type="button" class="qh-x" aria-label="닫기">${X}</button><div class="qh-list"></div><div class="qh-set"></div><p class="qh-fun"></p></div>` : `${defs}
     <div class="qh-shade"></div>
     <button type="button" class="qh-place" title="지금 있는 사람 보기"><b></b><span></span></button>
-    <div class="qh-menu" role="dialog" aria-label="메뉴"><div class="qh-list"></div><div class="qh-set"></div></div>
+    <div class="qh-menu" role="dialog" aria-label="메뉴"><div class="qh-list"></div><div class="qh-set"></div><p class="qh-fun"></p></div>
     <div class="qh-me"><div class="qh-wal"><button type="button" class="qh-coins"></button><dl class="qh-more"></dl></div><button type="button" class="qh-bars" aria-label="메뉴" aria-expanded="false">${BARS}</button></div>
     <button type="button" class="qh-get"></button>
     <div class="qh-act">${ACTS.map(([k, t, key]) => `<button type="button" data-k="${k}" aria-label="${t}">${qIcon(k, 46)}<em>${t}${key ? ` <i>${key}</i>` : ''}</em></button>`).join('')}</div>
@@ -221,6 +222,7 @@ function openPage(p) {
   if (p && qm.menu) toggleQm(false);
   if (p) { cover()?.classList.remove('who-on', 'ppl-on', 'emo-on'); $('pz-who').classList.add('hidden'); }
   if (page === p) { if (p) paintPage(); return; }
+  if (p && !page) q('.qh-fun').textContent = funLine('menu'); // 메뉴를 열 때마다 사소한 문구 하나 (첫 쪽에만 보임)
   page = p;
   el.dataset.page = p;
   root.classList.toggle('qh-menu-on', !!p);

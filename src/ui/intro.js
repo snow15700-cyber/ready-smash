@@ -3,6 +3,7 @@ import { equipped } from '../items.js';
 import { G, HALF_L, R, TY, sideSign } from '../physics.js';
 import { KIM_ID } from '../match.js';
 import { CHAR_Z, PADDLE_OFFSET } from '../scene.js';
+import { funLine } from './funLines.js';
 import { crowd } from './cheer.js';
 import { hud } from './hud.js';
 import { account } from '../account.js';
@@ -151,7 +152,8 @@ function gate(now) {
     return;
   }
   intro.t0 = now - GATE_T; // 그대로 멈춤
-  $('vi-wait').classList.toggle('hidden', held < 0.3); // 잠깐이면 안 보임
+  const w = $('vi-wait');
+  if (held >= 0.3 && w.classList.contains('hidden')) { $('vi-fun').textContent = funLine('vs'); w.classList.remove('hidden'); } // 잠깐이면 안 보임
   if (now >= intro.holdBeat) { playUI('heart'); intro.holdBeat = now + INTRO.beat; } // 심장 소리는 계속
 }
 

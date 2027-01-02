@@ -66,6 +66,7 @@ html.quiet-m.qh-on :is(#lobby, .home-cover) .pz-chat:not(.fish-chat):has(.pz-qba
 #qhm .qh-list i { flex: none; font-size: .94em; }
 #qhm .qh-list button.gold { color: var(--qh-gold); } #qhm .qh-list button.red { color: #ff9a86; } #qhm .qh-list button.dim { color: var(--qw-dim); }
 #qhm .qh-row.done { opacity: .6; }
+#qhm .qh-fun { margin: 14px 0 4px; font-size: var(--t2); line-height: 1.5; color: var(--qw-dim); word-break: keep-all; }
 #qhm .qh-list .qh-back { width: calc(100% - 52px); border: 0; }
 #qhm .qh-back::before { content: ''; display: inline-block; width: 9px; height: 9px; margin: 0 12px 2px 2px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 #qhm .qh-back + * { border-top: 0; }
