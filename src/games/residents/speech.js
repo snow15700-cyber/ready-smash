@@ -22,6 +22,8 @@ export const WHO = {
   snowkid: { hz: 318, size: 1.26, rate: 7.2, tune: 1.35, air: 0.06, shake: 0, rough: 0, soft: 0.2 }, // 어린아이
   star: { hz: 178, size: 1.08, rate: 5, tune: 0.7, air: 0.18, shake: 0, rough: 0, soft: 0.4 }, // 조용히 읊조림
 };
+// 모두에게: FAST 빠르기 배 · BLUR 입 모양을 흐리는 만큼(0 또박또박 ~ 1 '어어어') · SHORT 첫소리를 줄이는 만큼 (1/2 사용자: 더 빠르게, 발음은 덜 들리게)
+const FAST = 1.5, BLUR = 0.55, SHORT = 0.5, MID = [500, 1450, 2500, 3500, 4300];
 // 기분: up 반음 올림 · tune 억양 배 · rate 빠르기 배 · air 숨 더하기 · vol 크기 · hush 속삭임(성대 소리를 줄임) · soft 웅얼 더하기
 export const MOODS = {
   calm: { name: '평소', up: 0, tune: 1, rate: 1, air: 0, vol: 1, hush: 0, soft: 0 },
@@ -59,7 +61,7 @@ export function sounds(text) { // → [{ c 글자 | p 쉼 종류, w 낱말의 �
 // → { L: [{ c, t 모음이 시작하는 초, d 길이, m 반음, v 크기, stop 말이 끊기는 글자 }], len }
 export function score(id, text, mood) {
   const P = WHO[id], M = MOODS[mood] || MOODS.calm, S = sounds(text), n = S.filter((x) => x.c).length, L = []; if (!n) return { L, len: 0 };
-  const rate = P.rate * M.rate * min(1.3, max(1, n / (P.rate * M.rate) / 5.6)); let t = 0.07, from = 0; // 긴 말은 조금 빠르게
+  const r0 = P.rate * M.rate * FAST, rate = r0 * min(1.25, max(1, n / r0 / 4.5)); let t = 0.07, from = 0; // 긴 말은 조금 빠르게
   const tune = P.tune * M.tune;
   const close = (q) => { // 한 문장의 억양: 낱말마다 낮게 시작해 오르고, 문장은 뒤로 갈수록 내려감. 끝 = 부호대로
     const k = L.length - from; if (!k) return; for (let i = from; i < L.length; i++) { const x = L[i], u = (i - from) / max(1, k - 1); x.m = (1.6 - 3 * u + [-1, 0.9, 0.5, 0][min(3, x.w)] + (x.end && u < 0.95 ? 0.7 : 0)) * tune + (q === '!' ? 1.4 * (1 - u) : 0); if (q === '!') x.v *= 1.12; }
@@ -67,8 +69,8 @@ export function score(id, text, mood) {
     from = L.length;
   };
   for (let i = 0; i < S.length; i++) {
-    const x = S[i]; if (x.p) { const q = S[i + 1]?.p && x.p !== '~' ? S[i + 1].p : x.p; if (L.length && !L.at(-1).stop) { const z = L.at(-1), d0 = z.d; close(x.p === '.' ? '.' : x.p); z.stop = true; t += z.d - d0; } t += ({ ',': 0.1, '…': 0.34, '~': 0.05 }[q] ?? 0.2) / M.rate; continue; }
-    const tail = x.end ? 1.18 : 1, d = ((x.c && syl(x.c).nasal ? 1.12 : 1) * tail) / rate, pre = lead(x.c); if (L.at(-1)?.stop) t += pre; L.push({ c: x.c, w: x.w, end: x.end, t, d, m: 0, v: 1 }); t += d;
+    const x = S[i]; if (x.p) { const q = S[i + 1]?.p && x.p !== '~' ? S[i + 1].p : x.p; if (L.length && !L.at(-1).stop) { const z = L.at(-1), d0 = z.d; close(x.p === '.' ? '.' : x.p); z.stop = true; t += z.d - d0; } t += ({ ',': 0.1, '…': 0.34, '~': 0.05 }[q] ?? 0.2) / M.rate / 1.3; continue; }
+    const tail = x.end ? 1.18 : 1, d = ((x.c && syl(x.c).nasal ? 1.12 : 1) * tail) / rate, pre = lead(x.c) * SHORT; if (L.at(-1)?.stop) t += pre; L.push({ c: x.c, w: x.w, end: x.end, t, d, m: 0, v: 1 }); t += d;
   }
   if (!L.at(-1).stop) { close('.'); L.at(-1).stop = true; } const z = L.at(-1); return { L, len: z.t + z.d + 0.12 };
 }
@@ -77,7 +79,7 @@ const LAX = [0, 3, 7, 12]; // ㄱㄷㅂㅈ: 말 가운데서는 울림소리로 
 export function* bake(id, text, mood = moodOf(text)) {
   const P = WHO[id], M = MOODS[mood] || MOODS.calm, { L, len } = score(id, text, mood); if (!L.length) return new Float32Array(1);
   let sd = 7; for (const c of id + text) sd = (Math.imul(sd, 31) + c.charCodeAt(0)) >>> 0; const rnd = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
-  const out = new Float32Array(floor(len * SR)), Q = L.map((x) => ({ ...syl(x.c), i: split(x.c)[0], pre: lead(x.c) })), F = new Float64Array(5), W = new Float64Array(5), c1 = new Float64Array(5), c2 = new Float64Array(5), g = new Float64Array(5), z1 = new Float64Array(5), z2 = new Float64Array(5);
+  const out = new Float32Array(floor(len * SR)), Q = L.map((x) => ({ ...syl(x.c), i: split(x.c)[0], pre: lead(x.c) * SHORT })), F = new Float64Array(5), W = new Float64Array(5), c1 = new Float64Array(5), c2 = new Float64Array(5), g = new Float64Array(5), z1 = new Float64Array(5), z2 = new Float64Array(5);
   const air = P.air + M.air, voiced = 1 - M.hush, pitch = (m) => P.hz * pow(2, (m + M.up) / 12); let k = 0, ph = 0, amp = 0, semi = L[0].m, aim = 0, near = 0, f0 = P.hz, rough = 1, flip = 0; for (let q = 0; q < 5; q++) { F[q] = [500, 1500, 2500, 3500, 4300][q] * P.size; W[q] = 120; }
   for (let j = 0; j < out.length; j++) {
     if (j % 48 === 0) { // 입 모양은 2ms마다
@@ -86,10 +88,10 @@ export function* bake(id, text, mood = moodOf(text)) {
       const gl = x.med.length > 1 ? ease((u - 0.015) / 0.075) : 1, hum = max(nose ? 1 - ease((u + 0.012) / 0.02) : 0, x.nasal ? ease((0.075 - left) / 0.035) : 0), go = locus ? ease((u + 0.01) / 0.045) : 1;
       for (let q = 0; q < 5; q++) {
         let f = q < 3 ? A[q] + (C[q] - A[q]) * gl : [0, 0, 0, 3500, 4300][q], bw = [80, 100, 150, 230, 310][q] + 60 * M.hush; if (q === 1 && locus) f = locus + (f - locus) * (0.35 + 0.65 * go); if (q === 0) f *= 0.64 + 0.36 * go;
-        if (x.el) f += ([360, 1500, 2800, 3500, 4300][q] - f) * ease((0.07 - left) / 0.04); if (hum) { f += ([260, 1150, 2300, 3300, 4200][q] - f) * hum; bw += [30, 260, 300, 400, 500][q] * hum; }
+        f += (MID[q] - f) * BLUR; if (x.el) f += ([360, 1500, 2800, 3500, 4300][q] - f) * ease((0.07 - left) / 0.04); if (hum) { f += ([260, 1150, 2300, 3300, 4200][q] - f) * hum; bw += [30, 260, 300, 400, 500][q] * hum; }
         F[q] += (f * P.size - F[q]) * 0.2; W[q] += (bw - W[q]) * 0.25; const e = exp((-PI * W[q]) / SR); c2[q] = -e * e; c1[q] = 2 * e * cos((2 * PI * min(F[q], SR * 0.46)) / SR); g[q] = 1 - c1[q] - c2[q];
       }
-      const shut = u < 0 && !nose ? (x.r ? 0.4 : link && LAX.includes(x.i) ? 0.22 : link && x.i === 18 ? 0.25 : gap ? 0 : 1) : 1, tail = n.stop ? ease(left / 0.07) : x.stop ? ease((left - 0.018) / 0.014) : 1;
+      const shut = u < 0 && !nose ? (x.r ? 0.4 : link && LAX.includes(x.i) ? 0.45 : link && x.i === 18 ? 0.45 : gap ? (link ? 0.15 : 0) : 1) : 1, tail = n.stop ? ease(left / 0.07) : x.stop ? ease((left - 0.018) / 0.014) : 1;
       aim = (u < 0 && !link && !nose && !x.r ? 0 : 1) * (left < -0.01 && n.stop ? 0 : 1) * shut * tail * (1 - 0.4 * hum) * n.v; amp += (aim - amp) * 0.28;
       semi += (n.m + (u > n.d * 0.5 && n.stop ? (n.m > 5 ? 1.5 : -0.8) : 0) - semi) * 0.06; near += (rnd() - 0.5 - near) * 0.06; f0 = pitch(semi + near * 0.9 + P.shake * 1.1 * sin(s * 2 * PI * 5.6));
     }
@@ -99,11 +101,11 @@ export function* bake(id, text, mood = moodOf(text)) {
   }
   // 첫소리의 바람: 모음 바로 앞
   for (let i = 0; i < L.length; i++) {
-    const [, a, v, tone] = Q[i].k; if (!a || (LAX.includes(Q[i].i) && i && !L[i - 1].stop)) continue; let y = 0, y2 = 0; const q = 2 * sin(PI * min(0.3, (tone * P.size) / SR)), N = floor(a * SR), t0 = floor((L[i].t - a) * SR);
-    for (let j = 0; j < N && t0 + j < out.length; j++) { const u = j / N; y += q * y2; y2 += q * (rnd() * 2 - 1 - y - 0.55 * y2); if (t0 + j >= 0) out[t0 + j] += y2 * v * 0.11 * (a < 0.03 ? exp(-u * 2.2) : sin(PI * min(1, 0.12 + u * 0.88))) * min(1, j / 20); } if (i % 8 === 7) yield;
+    const [, a, v, tone] = Q[i].k; if (!a || (LAX.includes(Q[i].i) && i && !L[i - 1].stop)) continue; let y = 0, y2 = 0; const q = 2 * sin(PI * min(0.3, (tone * P.size) / SR)), N = floor(a * SHORT * SR), t0 = floor((L[i].t - a * SHORT) * SR);
+    for (let j = 0; j < N && t0 + j < out.length; j++) { const u = j / N; y += q * y2; y2 += q * (rnd() * 2 - 1 - y - 0.55 * y2); if (t0 + j >= 0) out[t0 + j] += y2 * v * 0.05 * (a < 0.03 ? exp(-u * 2.2) : sin(PI * min(1, 0.12 + u * 0.88))) * min(1, j / 20); } if (i % 8 === 7) yield;
   }
   // 웅얼거림 = 높은 소리를 덜어 냄 · 크기 고르게 · 기분만큼
-  const soft = min(1, max(0, P.soft + M.soft)), c = 1 - exp((-2 * PI * (5200 - 3900 * pow(soft, 0.7))) / SR); let a = 0, b = 0, h = 0, e = 0, pk = 0.001;
+  const soft = min(1, max(0, P.soft + M.soft)), c = 1 - exp((-2 * PI * (3000 - 1900 * pow(soft, 0.7))) / SR); let a = 0, b = 0, h = 0, e = 0, pk = 0.001;
   for (let j = 0; j < out.length; j++) { const x = out[j]; h += 0.03 * (x - h); a += c * (x - 0.5 * h - a); b += c * (a - b); const y = 0.72 * b + 0.28 * a; e = max(abs(y), e * 0.99985); out[j] = y / pow(e + 0.004, 0.45); pk = max(pk, abs(out[j])); if (j % 24000 === 0) yield; }
   for (let j = 0; j < out.length; j++) out[j] = tanh((out[j] / pk) * 1.5) * 0.72 * M.vol * min(1, (out.length - j) / 600); return out;
 }

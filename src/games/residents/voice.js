@@ -2,7 +2,7 @@
 import { audioBus, initAudio } from '../../audio.js';
 import { createSpeaker } from './speech.js';
 
-const VOL = 0.42, S = createSpeaker(audioBus); let who = ''; // who = 지금 말하는 자리 (남의 말을 안 끊게)
+const VOL = 0.38, S = createSpeaker(audioBus); let who = ''; // who = 지금 말하는 자리 (남의 말을 안 끊게)
 // where = 부르는 곳 이름 · far = 혼잣말 크기 0~1 · side = 왼쪽 −1 ~ 오른쪽 1
 export function speak(where, id, text, { mood, far = 1, side = 0 } = {}) { if (far < 1) { if ((S.on && who !== where) || audioBus()?.ctx.state !== 'running') return; } /* 혼잣말은 나에게 하는 말을 안 끊음 */ else initAudio(); who = where; S.say(id, text, { mood, vol: VOL * far, side }); }
 export const moveVoice = (where, far, side) => { if (who === where) S.at(VOL * far, side); };
