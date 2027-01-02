@@ -2823,6 +2823,44 @@ async function sqlCheck() {
     const rows = psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'check_l01.sql'), 'utf8'));
     must(!rows, 'L-01: supabase/check_l01.sql 결과가 0줄이 아니에요 (새 함수면 목록에 추가):\n' + rows.slice(0, 800));
   }
+  { // 200 💬 AI 주민: 서버 비밀 없이는 못 셈 · 동의 · 하루 30마디 · 실패하면 돌려줌 · 하루 몫/한 달 한도 · 끄기 · 신고는 진짜 대답만 · 표 잠금 · 계정 지우면 같이 지움
+    const rule = fs.readFileSync(path.join(ROOT, 'src/games/residents/ai/rules.js'), 'utf8'), num = (k) => +new RegExp(`\\b${k} = ([\\d.]+)`).exec(rule)[1];
+    must(num('DAY_TURNS') === 30 && num('MONTH_USD') === 10 && +psql(DB, 'select month_usd from public.pingpong_res_config;') === 10, '200: rules.js와 SQL의 한도가 달라요');
+    must(psql(DB, 'select is_on from public.pingpong_res_config;').trim() === 'f', '200: 처음부터 켜져 있어요');
+    psql(DB, `select public.pingpong__admin_set('점검관리5', 'check-admin-pass-9200');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리5', 'check-admin-pass-9200')`).token}'`;
+    const A = json(`public.pingpong_signup('수다점검', '1234')`), B = json(`public.pingpong_signup('수다점검2', '1234')`), ta = `'${A.token}'`, tb = `'${B.token}'`;
+    const key = psql(DB, 'select public.pingpong__res_secret_new();').trim();
+    const begin = (t = ta, k = key, est = 0.004) => json(`public.pingpong_res_begin('${k}', ${t}, 'caster', ${est})`), end = (id, usd, h, k = key) => json(`public.pingpong_res_end('${k}', '${id}', ${usd}, ${h ? `'${h}'` : 'null'})`).status, me = (t = ta) => json(`public.pingpong_res_me(${t})`);
+    const sw = (on, why = '점검') => json(`public.pingpong_admin_res_switch(${at}, ${on}, '${why}')`).status, day = (c = 'usd') => +psql(DB, `select coalesce(sum(${c}), 0) from public.pingpong_res_days;`);
+    for (const t of ['config', 'agrees', 'turns', 'days', 'reports']) { let open = true; try { q(`select * from public.pingpong_res_${t};`); } catch { open = false; } must(!open, `200: 브라우저가 pingpong_res_${t} 표를 직접 읽어요`); }
+    { let open = true; try { q('select public.pingpong__res_secret_new();'); } catch { open = false; } must(!open, '200: 브라우저가 서버 비밀을 새로 만들어요'); }
+    must(begin(ta, 'nope').status === 'bad_key' && begin(ta, '').status === 'bad_key' && begin(`'x'`).status === 'no_session' && begin().status === 'agree', '200: 비밀·로그인·동의 확인이 이상해요');
+    must(me(`'x'`).status === 'no_session' && me().on === false && me().agreed === false && me().left === 30 && json(`public.pingpong_res_agree(${ta})`).status === 'ok' && json(`public.pingpong_res_agree(${ta})`).status === 'ok' && me().agreed === true, '200: 동의가 이상해요');
+    must(begin().status === 'off' && sw(true, 'x') === 'need_reason' && json(`public.pingpong_admin_res_switch(${ta}, true, '점검')`).status === 'no_admin' && sw(true) === 'ok' && me().on === true, '200: 켜기가 이상해요');
+    const near = (a, b) => Math.abs(a - b) < 1e-9, sha = (x) => require('node:crypto').createHash('sha256').update(x).digest('hex');
+    const t1 = begin(); must(t1.status === 'ok' && t1.left === 29 && near(day(), 0.004), '200: 첫 마디가 이상해요 ' + JSON.stringify(t1));
+    must(end(t1.ticket, 0.001, sha('안녕\n아~ 반갑습니다!'), 'nope') === 'bad_key' && end(t1.ticket, 0.001, sha('안녕\n아~ 반갑습니다!')) === 'ok' && end(t1.ticket, 0, null) === 'not_found' && near(day(), 0.001), '200: 진짜 금액으로 안 바뀌어요 ' + day());
+    const t2 = begin(); must(end(t2.ticket, 'null', null) === 'ok' && me().left === 29 && near(day(), 0.005) && day('fails') === 1, '200: 실패했는데 마디를 안 돌려주거나 금액이 이상해요');
+    const rep = (id, a, t = ta) => json(`public.pingpong_res_report(${t}, '${id}', '안녕', '${a}')`).status;
+    must(rep(t1.ticket, '지어낸 말') === 'bad' && rep(t1.ticket, '아~ 반갑습니다!', tb) === 'bad' && rep(t1.ticket, '아~ 반갑습니다!') === 'ok' && rep(t1.ticket, '아~ 반갑습니다!') === 'already', '200: 신고가 이상해요');
+    psql(DB, `insert into public.pingpong_res_turns(day_kst, player_id, res, est, state) select (now() at time zone 'Asia/Seoul')::date, '${A.player.id}', 'caster', 0, 'ok' from generate_series(1, 28);`);
+    must(begin().left === 0 && begin().status === 'daily' && me().left === 0, '200: 하루 30마디를 넘겨요');
+    json(`public.pingpong_res_agree(${tb})`);
+    psql(DB, `insert into public.pingpong_res_turns(day_kst, player_id, res, est, state) select (now() at time zone 'Asia/Seoul')::date, '${B.player.id}', 'caster', 0, 'fail' from generate_series(1, 40);`);
+    must(begin(tb).status === 'daily', '200: 실패만 끝없이 할 수 있어요'); psql(DB, `delete from public.pingpong_res_turns where player_id = '${B.player.id}';`);
+    const L = (o = true) => json(`public.pingpong_admin_res(${at}, ${o})`), S = L();
+    must(S.on && S.ready && S.open === 1 && S.rows[0].from === '수다점검' && S.rows[0].a === '아~ 반갑습니다!' && near(S.used_today, day()) && S.today_cap > 0.3 && json(`public.pingpong_admin_res(${ta}, true)`).status === 'no_admin', '200: 관리자 화면 값이 이상해요 ' + JSON.stringify(S).slice(0, 400));
+    psql(DB, `update public.pingpong_res_days set usd = ${S.today_cap} - 0.001;`); must(begin(tb).status === 'budget' && me(tb).on === true, '200: 하루 몫을 넘겨요');
+    psql(DB, `update public.pingpong_res_days set usd = 10;`); must(begin(tb).status === 'budget' && me(tb).on === false, '200: 한 달 한도를 넘겨요');
+    { const B2 = (d) => psql(DB, `select round(today_cap, 4) from public.pingpong__res_budget('${d}');`).trim(); // 덜 쓴 날의 몫은 남은 날로 나눠짐 · 달이 바뀌면 새로
+      psql(DB, `delete from public.pingpong_res_days; insert into public.pingpong_res_days(day_kst, usd) values ('2030-01-01', 1), ('2030-01-31', 2);`);
+      must(B2('2030-01-31') === '9.0000' && B2('2030-01-11') === '0.4286' && B2('2030-02-01') === '0.3571', '200: 하루 몫 계산이 이상해요 ' + [B2('2030-01-31'), B2('2030-01-11'), B2('2030-02-01')]); psql(DB, 'delete from public.pingpong_res_days;'); }
+    must(sw(false) === 'ok' && begin(tb).status === 'off' && json(`public.pingpong_admin_log(${at}, 5)`).rows.some((r) => r.action === 'res_switch'), '200: 끄기·기록이 이상해요');
+    const done = (id) => json(`public.pingpong_admin_res_done(${at}, ${id}, '봤어요')`).status; must(done(S.rows[0].id) === 'ok' && done(S.rows[0].id) === 'already' && done(99999999) === 'not_found' && L().rows.length === 0 && L(false).rows.length === 1, '200: 신고 처리가 이상해요');
+    psql(DB, `delete from public.pingpong_players where id in ('${A.player.id}', '${B.player.id}');`); must(L(false).rows.length === 0 && psql(DB, 'select count(*) from public.pingpong_res_turns;').trim() === '0', '200: 계정을 지웠는데 대화 기록이 남아요');
+    json(`public.pingpong_admin_logout(${at})`);
+  }
   { const left = staleFns(); must(!left.length, 'E-05: 점검 끝인데 최종 버전이 아닌 함수가 있어요(옛 파일을 다시 실행한 뒤 restoreFinal을 안 부름): ' + left.join(', ')); }
   return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 크리스마스(뽑기 천장·루돌프·눈썰매·소원·선물 상자)·다 같이 목표·09시 이사, 표 잠금 확인, 최종 버전 함수 확인`;
 }
@@ -3653,6 +3691,36 @@ async function browserChecks() {
     try { await h({}, res); } finally { if (saved[0]) process.env.CF_TURN_KEY_ID = saved[0]; if (saved[1]) process.env.CF_TURN_API_TOKEN = saved[1]; }
     must(res.code === 503 && res.body?.error === 'not_configured', '설정이 없을 때 503이 아니에요: ' + JSON.stringify(res));
     return '설정 없음 → 503';
+  });
+  await step('AI 주민 (/api/resident, 키 없이): 금칙어·힘든 말·앞 대화 거르기·대답 읽기·비밀이 지시 글에 없는지', 'sql', async () => {
+    const at = (f) => import(require('node:url').pathToFileURL(path.join(ROOT, f)).href);
+    const R = await at('src/games/residents/ai/rules.js'), B = await at('src/games/residents/ai/brain.js'), { default: h } = await at('api/resident.js');
+    for (const [t, want] of [['', 'bad'], ['가'.repeat(61), 'bad'], ['안녕하세요', ''], ['배고파 죽겠다', ''], ['힘들어 죽겠어', ''], ['혼자 해요', ''], ['혼자 살아요', ''], ['자 해설해 줘요', ''], ['자, 해설 부탁해요', ''], ['투자 살까요', ''], ['쳐다보지 마요', ''], ['잠을 자지 못했어', ''], ['새끼 고양이 봤어요', ''],
+      ['죽고 싶어', 'hard'], ['요즘 자해 생각이 나', 'hard'], ['자살하고 싶다', 'hard'], ['그냥 사라지고 싶어요', 'hard'], ['씨 발', 'ban'], ['이 새끼야', 'ban'], ['010-1234-5678', 'info'], ['a.b@c.com', 'info'], ['점수는 11 대 9', '']]) must(R.check(t) === want, `'${t}' → '${R.check(t)}' ('${want}'이어야 함)`);
+    for (const id of R.AI_IDS) { // 숨은 단골·비밀 단계는 AI에게 아예 안 알려 줌
+      const p = B.promptOf(id), { NPC } = await at('src/games/npc/data.js').catch(() => ({ NPC: null })), names = NPC ? Object.values(NPC).map((n) => n?.name).filter(Boolean) : [];
+      must(names.length > 5, '단골 이름을 못 읽었어요'); for (const w of [...names, '단골', '비밀', '9단계', '10단계', '흑막', '챌린지', '숨은', '숨어']) must(!p.includes(w), `${id} 지시 글에 '${w}'이(가) 있어요`);
+      must(R.TIPS[id].length === 3 && R.TIPS[id].every((t) => [...t].length <= R.MAX_TIP && !R.check(t)) && Object.values(R.LINES[id]).every((t) => [...t].length <= R.MAX_A), `${id} 대사 길이`);
+    }
+    const good = (o, f = 'STOP') => ({ candidates: [{ finishReason: f, content: { parts: [{ text: '생각', thought: true }, { text: JSON.stringify(o) }] } }], usageMetadata: { promptTokenCount: 1e6, candidatesTokenCount: 5e5, thoughtsTokenCount: 5e5 } });
+    const a = B.readReply(good({ say: '아~ **멋집니다**! 🎉', move: 'cheer', tips: ['좋아요', '씨발', '가'.repeat(30)], serious: false }));
+    must(a.say === '아~ 멋집니다!' && a.move === 'b' && a.tips.join() === '좋아요' && B.readReply(good({ say: '이 새끼' })) === null && B.readReply(good({ say: '아' }, 'SAFETY')) === null && B.readReply({ promptFeedback: { blockReason: 'SAFETY' } }) === null && [...B.readReply(good({ say: '가'.repeat(200) })).say].length === R.MAX_A, '대답 읽기가 이상해요 ' + JSON.stringify(a));
+    must(Math.abs(B.costOf('gemini-3.1-flash-lite', good({}).usageMetadata) - 1.75) < 1e-9 && B.cleanHist([{ q: '죽고 싶어', a: '네' }, { q: '안녕', a: '아~ 네!' }, { q: 1 }, null]).length === 1, '금액·앞 대화 거르기가 이상해요');
+    const env = ['GEMINI_API_KEY', 'RES_AI_SECRET', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'RES_AI_MODEL'], saved = env.map((k) => process.env[k]), realFetch = globalThis.fetch, warn = console.warn;
+    const call = async (body, over = {}) => { const res = { code: 0, body: null, setHeader() {}, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } }; await h({ method: 'POST', headers: { host: 'x.test', origin: 'https://x.test' }, body: { token: 't', id: 'caster', text: '안녕', ...body }, ...over }, res); return res; };
+    try {
+      env.forEach((k) => delete process.env[k]); console.warn = () => {};
+      must((await call({}, { method: 'GET' })).code === 405 && (await call({}, { headers: { host: 'x.test', origin: 'https://y.test' } })).code === 403 && (await call({}, { headers: { host: 'x.test' } })).code === 403 && (await call({ id: 'poet' })).code === 400, '이상한 요청이 통과해요');
+      must((await call({})).body.status === 'off' && (await call({ text: '죽고 싶어' })).body.status === 'hard', '키가 없을 때가 이상해요');
+      Object.assign(process.env, { GEMINI_API_KEY: 'K', RES_AI_SECRET: 'S', VITE_SUPABASE_URL: 'https://db.test', VITE_SUPABASE_ANON_KEY: 'A' });
+      const log = []; let st = 'ok', tries = 0;
+      globalThis.fetch = async (u, o) => { const d = JSON.parse(o.body); log.push([String(u), d, o.headers]); const R2 = (c, j) => ({ status: c, ok: c < 300, json: async () => j, text: async () => JSON.stringify(j) });
+        if (String(u).includes('res_begin')) return R2(200, { status: st, ticket: 'T', left: 7 }); if (String(u).includes('res_end')) return R2(200, { status: 'ok' }); return tries++ ? R2(200, good({ say: '아~ 네!', move: 'talk', tips: ['네'], serious: false })) : R2(400, { error: { message: 'thinking_level is not supported' } }); };
+      const r = await call({ hist: [{ q: '앞', a: '네' }] }), ai = log.filter((x) => x[0].includes('googleapis')), e = log.find((x) => x[0].includes('res_end'))[1];
+      must(r.body.status === 'ok' && r.body.say === '아~ 네!' && r.body.left === 7 && ai.length === 2 && ai[1][1].contents.length === 3 && !ai[1][1].generationConfig.thinkingConfig && ai[0][2]['x-goog-api-key'] === 'K' && e.p_usd > 0 && e.p_hash?.length === 64, '대답이 이상해요 ' + JSON.stringify(r.body));
+      st = 'daily'; log.length = 0; must((await call({})).body.status === 'daily' && log.length === 1, '한도를 넘었는데 AI를 불러요');
+    } finally { globalThis.fetch = realFetch; console.warn = warn; env.forEach((k, i) => { if (saved[i] == null) delete process.env[k]; else process.env[k] = saved[i]; }); }
+    return '거르기·대답 읽기·한도·지시 글';
   });
   if (PART !== 'sql') await browserChecks();
   if (psql) try { psql('postgres', `drop database if exists ${DB};`); } catch { /* 정리 실패는 무시 */ }

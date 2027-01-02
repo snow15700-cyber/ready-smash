@@ -39,6 +39,8 @@ export function createCast(o) {
   const at = (r, ms) => rt.at(r.id, ms, keep);
   function move(r, dt, p, want, ms) { // → 지금 동작 { move, u }
     const d = dist(p, r); r.u += dt;
+    if (r.chat && d > 4.5) r.chat = null; // 멀어지면 대화 끝
+    if (r.chat) { r.say = r.hold = 0; r.st = 'free'; r.path = null; r.to = atan2(p[0] - r.x, p[1] - r.z); return { move: r.u < r.chat.sec ? r.chat.move : 'idle', u: r.u }; } // 💬 AI 대화 중 (ai/chat.js)
     if (r.say > 0 || r.hold > 0) { r.say = max(0, r.say - dt); r.hold = max(0, r.hold - dt); r.to = r.say > 0 ? atan2(p[0] - r.x, p[1] - r.z) : r.face; if (r.st === 'sched') r.st = 'free'; r.path = null; return { move: r.say > 0 ? 'talk' : 'idle', u: r.u }; }
     if (!want && r.st !== 'leave') { r.st = 'leave'; r.path = o.plan([r.x, r.z], door(r.x, r.z)); r.u = 0; }
     if (r.st === 'leave' && !want && r.out && d > 12) { r.st = 'gone'; return { move: 'idle', u: 0 }; } // 안 보이면 바로 들어간 셈
@@ -62,7 +64,7 @@ export function createCast(o) {
     if (!on || r.st !== 'sched' || now.move !== 'a') { song.rest(); return; } r.lyric = lyricAt(i, now.u); const k = 1 - max(0, d - 4) / 20; side.set(r.x, r.y ?? 0, r.z); o.root().localToWorld(side).applyMatrix4(camera.matrixWorldInverse);
     song.play(i, now.u, 0.34 * k * k, max(-0.7, min(0.7, side.x / max(4, d))));
   }
-  function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.back = true; } if (bub) bub.s.visible = false; }
+  function off() { song?.rest(); for (const r of all) { hide(r); r.say = r.hold = 0; r.chat = null; r.back = true; } if (bub) bub.s.visible = false; }
   function bubble() { if (!bub) bub = talkBubble(); const root = o.root(); if (bub.s.parent !== root) root.add(bub.s); return bub; }
   // 들어오는 로딩 창 뒤에서 한 명씩 미리 만듦(한 명 50~80ms — 놀다가 만들면 툭 끊김). 그동안은 장면이 쉬므로 따로 돌림. 붐비면 안 만들고 필요할 때만
   function prep() { clearTimeout(job); const r = all.find((q) => !q.m); if (!r || !o.root() || o.full()) return; madeAt = performance.now() / 1000; r.back = true; make(r); job = setTimeout(prep, 120); }
@@ -84,7 +86,7 @@ export function createCast(o) {
       g.position.set(r.x, r.y, r.z); g.rotation.set(0, r.yaw, 0); r.base ??= g.scale.x; g.scale.setScalar(max(0.01, r.base * r.size)); if (r.st !== 'leave' && r.size === 1) o.figs.set(r.id, r.fig); else o.figs.delete(r.id);
       r.acc += dt; if (d < SLOW || r.acc > 0.066) { r.m.tick(now.u, r.acc, now.move); r.acc = 0; } // 멀면 1초에 15번만
       const tag = d < NEAR_TAG; if (tag !== r.tag) { r.tag = tag; r.m.char.setTag(tag ? r.name : null, false, '주민'); }
-      if (r.say > 0) talker = r; else if (SAYS && !quiet && d < HEAR && r.st === 'sched' && (!voice || d < voice.d)) { const s = r.lyric || rt.says(r.id, ms, keep, o.rain?.()); /* 노래 중이면 가사 */ if (s) voice = { r, s, d }; }
+      if (r.chat) talker = r; else if (r.say > 0) { if (!talker?.chat) talker = r; } else if (SAYS && !quiet && d < HEAR && r.st === 'sched' && (!voice || d < voice.d)) { const s = r.lyric || rt.says(r.id, ms, keep, o.rain?.()); /* 노래 중이면 가사 */ if (s) voice = { r, s, d }; }
     }
     // 말풍선은 하나: 나에게 하는 말이 먼저, 아니면 가장 가까운 사람의 혼잣말·수다
     const w = talker || voice?.r; if (!w) { if (bub) bub.s.visible = false; return; } const B = bubble(); if (!talker) { const key = w.id + voice.s; if (B.key !== key || !B.s.visible) { B.key = key; B.s.visible = true; B.set(voice.s); } }
@@ -92,10 +94,17 @@ export function createCast(o) {
   }
   return {
     all, rt, dbg, made, song, figs: o.figs, prep, tick, off, people: () => all.filter((r) => r.m?.root.visible && r.size === 1), walkers: () => all.filter((r) => r.st !== 'gone' && keep.includes(r.id)),
-    // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). 3단계에서 AI로 바뀜
+    // 💬 AI 대화: 끝낼 때까지 내 화면에서만 멈춰서 나를 봄 (ai/chat.js) → { r, say(글, 몸짓, 초), end(), on }. 없거나 안 보이면 null
+    chat(id) {
+      const r = all.find((q) => q.id === id); if (!r?.m?.root.visible) return null; for (const q of all) { q.say = 0; q.chat = null; }
+      const C = (r.chat = { move: 'idle', sec: 0 }), B = bubble(); r.hi = true; r.u = 0; r.near = 0; r.st = 'free';
+      return { r, get on() { return r.chat === C; }, say(text, move = 'talk', sec = 4.2) { if (r.chat !== C) return; r.u = 0; C.move = move; C.sec = sec; B.key = ''; B.s.visible = true; B.set(text); }, end() { if (r.chat === C) r.chat = null; } };
+    },
+    hello(id) { const h = new Date(msNow()).getHours(); return (o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]; },
+    // 정해진 말을 차례로 (첫마디 = 때에 맞는 인사). AI 대화가 안 되는 주민·손님·한도를 넘었을 때
     talk(id) {
-      const r = all.find((q) => q.id === id); if (!r?.m) return; const B = bubble(); for (const q of all) if (q !== r) q.say = 0; const L = RES[id].lines, h = new Date(msNow()).getHours();
-      const hi = SAYS && !r.hi && ((o.rain?.() && RAIN[id]?.[0]) || HI[id][h >= 5 && h < 11 ? 0 : h >= 11 && h < 18 ? 1 : 2]); const wall = SAYS && !hi && Math.random() < WALL_P && WALL[id]; r.hi = true; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(hi || wall || L[r.line++ % L.length]); playUI('click');
+      const r = all.find((q) => q.id === id); if (!r?.m) return; const B = bubble(); for (const q of all) if (q !== r) q.say = 0; const L = RES[id].lines;
+      const hi = SAYS && !r.hi && this.hello(id); const wall = SAYS && !hi && Math.random() < WALL_P && WALL[id]; r.hi = true; r.say = SAY; r.hold = 0; r.u = 0; r.near = 0; B.key = ''; B.s.visible = true; B.set(hi || wall || L[r.line++ % L.length]); playUI('click');
     },
     // 장면이 바뀜: 새 곳에 다시 세움 / 떠남: 몸은 남겨 두고 뺌(다시 만들지 않게)
     enter() { for (const r of all) if (r.m) seat(r); off(); first = 0; seen = false; }, leave() { clearTimeout(job); off(); for (const r of all) r.m?.root.removeFromParent(); bub?.s.removeFromParent(); },

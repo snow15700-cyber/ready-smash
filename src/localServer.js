@@ -12,6 +12,7 @@ const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.o
 function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
+import { DAY_TURNS as RES_TURNS, EST_USD as RES_EST, MONTH_USD as RES_USD } from './games/residents/ai/rules.js'; // 200 💬 AI 주민
 import { studyLocal } from './games/study/rules.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
@@ -2459,6 +2460,30 @@ function localServerCore(fn, a) {
     else if (mine.some((r) => r.text === tx)) out = { status: 'already' };
     else if (mine.length >= 10) out = { status: 'too_many' };
     else { db.feedbacks.push({ from: p.id, kind: a.p_kind, text: tx, info: a.p_info || null, day, at: now }); out = { status: 'ok' }; }
+  } else if (fn.startsWith('pingpong_res_')) { // 200 💬 AI 주민 (supabase/200과 같은 규칙: 동의 · 하루 30마디 · 실패는 10번까지 돌려줌 · 한 달 한도와 하루 몫 · 진짜 대답만 신고). 서버 비밀만 없음
+    const p = me(), R = (db.res ||= { on: true, agrees: {}, turns: [], days: {}, reports: [] }), day = koreaDay(now);
+    const mine = R.turns.filter((t) => t.from === p?.id && t.day === day), bad = mine.filter((t) => t.state === 'fail').length, used = mine.length - bad + Math.max(bad - 10, 0);
+    const [y, m, d] = day.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate(), before = Object.entries(R.days).reduce((s, [k, v]) => s + (k.slice(0, 7) === day.slice(0, 7) && k < day ? v : 0), 0);
+    const cap = Math.max(RES_USD - before, 0) / (last - d + 1), today = R.days[day] || 0;
+    if (!p && fn !== 'pingpong_res_end') out = { status: 'no_session' }; // 끝내기는 열쇠 없이 (진짜는 서버 비밀)
+    else if (fn === 'pingpong_res_me') out = { status: 'ok', on: R.on && today < cap, agreed: !!R.agrees[p.id], left: Math.max(RES_TURNS - used, 0) };
+    else if (fn === 'pingpong_res_agree') { R.agrees[p.id] ||= now; out = { status: 'ok' }; }
+    else if (fn === 'pingpong_res_begin') {
+      if (!R.agrees[p.id]) out = { status: 'agree' };
+      else if (!R.on) out = { status: 'off' };
+      else if (used >= RES_TURNS) out = { status: 'daily' };
+      else if (today + RES_EST > cap) out = { status: 'budget' };
+      else { const id = crypto.randomUUID(); R.turns = R.turns.filter((t) => t.at > now - 8 * 86400000); R.turns.push({ id, from: p.id, res: a.p_res, day, at: now, est: RES_EST, state: 'open' }); R.days[day] = today + RES_EST; out = { status: 'ok', ticket: id, left: RES_TURNS - 1 - used }; }
+    } else if (fn === 'pingpong_res_end') {
+      const t = R.turns.find((q) => q.id === a.p_ticket && q.state === 'open');
+      if (!t) out = { status: 'not_found' };
+      else { t.state = a.p_hash ? 'ok' : 'fail'; t.hash = a.p_hash; R.days[t.day] = Math.max((R.days[t.day] || 0) - t.est + (a.p_usd ?? t.est), 0); out = { status: 'ok' }; }
+    } else if (fn === 'pingpong_res_report') {
+      const t = R.turns.find((q) => q.id === a.p_ticket && q.from === p.id && q.state === 'ok');
+      if (!t || t.hash !== `${a.p_q}\n${a.p_a}`) out = { status: 'bad' };
+      else if (R.reports.some((r) => r.turn === t.id)) out = { status: 'already' };
+      else { R.reports.push({ from: p.id, turn: t.id, res: t.res, q: a.p_q, a: a.p_a, at: now }); out = { status: 'ok' }; }
+    }
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };

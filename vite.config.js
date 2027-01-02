@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { aiLocal } from './scripts/ai-local.mjs'; // 💬 내 PC에서 주민 AI
 import museum from './scripts/museum-count.cjs'; // 🏛️ 역사관 6번 방 종이 더미 숫자
 
 // 여러 페이지: 게임(index.html) + 대어잡이(bigfish.html) + 썸네일 생성용(outfits.html) + 낚시 점검용(fishing.html)
@@ -108,6 +109,7 @@ const devMockInputs = {
   kimchMock: page('kimch-mock.html'), // 🌑 9·10단계 김제빵 새 차림 시안 (docs/dev/kimch-dark.md)
   npcMock: page('npc-mock.html'), // 🧭 숨은 단골들 0단계 시안 (docs/dev/npc.md)
   residentsMock: page('residents-mock.html'), // 🏘️ AI 주민 0단계 시안 (docs/dev/residents.md)
+  residentAiMock: page('resident-ai-mock.html'), // 💬 AI 대답 이름 가리고 비교 (docs/dev/residents.md 7-5)
   shopkeepersMock: page('shopkeepers-mock.html'), // 👩‍🍳 일하는 사장님들 1단계 시안 (docs/dev/shopkeepers.md)
   museumMock: page('museum-mock.html'), // 🏛️ 역사관 1단계 시안 (docs/dev/museum.md)
   studyMock: page('study-mock.html'), // 📖 독서실·카페 1단계 시안 (docs/dev/study.md)
@@ -118,7 +120,7 @@ const devMockInputs = {
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildName()), __MUSEUM_WORK__: JSON.stringify(museum.countNow()) },
-  plugins: [until09Dev, until09Pack],
+  plugins: [until09Dev, until09Pack, aiLocal],
   build: {
     // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],

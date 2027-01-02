@@ -1033,6 +1033,28 @@ export async function sendFeedback(kind, text, info = null) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_feedback', { p_token: token(), p_kind: kind, p_text: String(text || '').trim().slice(0, 500), p_info: info });
 }
+// 💬 AI 주민 (200, 회원만, docs/dev/residents.md 7-5)
+// 보기 { status, on(지금 AI가 대답하나), agreed, left(오늘 남은 마디) } · 동의 · 대답 신고(방금 그 대답만)
+export const resMe = async () => (account.loggedIn ? call('pingpong_res_me', { p_token: token() }) : { status: 'guest' });
+export const resAgree = () => call('pingpong_res_agree', { p_token: token() });
+export const resReport = (ticket, q, a) => call('pingpong_res_report', { p_token: token(), p_ticket: ticket, p_q: q, p_a: a });
+// 한 마디 → { status: ok(say, move, tips, serious, ticket, left) | hard | ban | info | bad | daily | budget | off | agree | no_session | fail }
+//  진짜 서버 = api/resident.js가 횟수·한도까지 · 내 PC(연습용 데이터) = 횟수는 가짜 서버가 세고 대답만 scripts/ai-local.mjs에서
+export async function resTalk(id, text, hist) {
+  if (!account.loggedIn) return { status: 'no_session' };
+  const post = async (body) => {
+    try {
+      const r = await fetch('/api/resident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+      return (r.headers.get('content-type') || '').includes('json') ? await r.json() : { status: 'off' }; // 서버 함수가 없는 곳
+    } catch { return { status: 'fail' }; }
+  };
+  if (ONLINE) return post({ token: token(), id, text, hist });
+  const t = await call('pingpong_res_begin', { p_token: token(), p_res: id });
+  if (t.status !== 'ok') return t;
+  const r = await post({ id, text, hist });
+  await call('pingpong_res_end', { p_ticket: t.ticket, p_usd: r.usd ?? null, p_hash: r.status === 'ok' ? `${text}\n${r.say}` : null });
+  return r.status === 'ok' ? { ...r, ticket: t.ticket, left: t.left } : r;
+}
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
 // 📷 소원에 사진 붙이기 (109, 로그인 필요, 내 소원·단 지 10분 안·한 번만) — photo = 'data:image/jpeg;base64,…' (16만 자 아래)

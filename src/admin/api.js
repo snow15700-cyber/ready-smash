@@ -51,6 +51,9 @@ export const api = {
   reports: (openOnly, limit) => call('pingpong_admin_reports', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   reportDone: (id, reason) => call('pingpong_admin_report_done', { p_token: tok(), p_id: id, p_reason: reason }),
   // 📮 건의·버그 제보 (SQL 166)
+  residents: (openOnly) => call('pingpong_admin_res', { p_token: tok(), p_open_only: openOnly }), // 💬 200
+  residentSwitch: (on, reason) => call('pingpong_admin_res_switch', { p_token: tok(), p_on: on, p_reason: reason }),
+  residentDone: (id, reason) => call('pingpong_admin_res_done', { p_token: tok(), p_id: id, p_reason: reason }),
   feedbacks: (openOnly, limit) => call('pingpong_admin_feedbacks', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   commute: (course, week) => call('pingpong_admin_commute', { p_token: tok(), p_course: course, p_week: week }), // 181
   commuteUse: (days, test) => call('pingpong_admin_commute_use', { p_token: tok(), p_days: days, p_test: test }), // 184

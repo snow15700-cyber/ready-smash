@@ -5,6 +5,7 @@ import { world } from '../../ui/state.js';
 import { snowNpcs } from '../../xmas/snowball.js';
 import { BAKERY_FRONT } from '../props/clockBakery.js';
 import { inGame } from '../stealth/plazaStealth.js';
+import { chatCam, chatDebug, chatting, closeChat, otherDots, talkTo, tickChat } from './ai/chat.js';
 import { ON, createCast } from './cast.js';
 import { PLAZA_IDS } from './routine.js';
 
@@ -14,10 +15,13 @@ const cast = createCast({
   root: () => plazaApi.view?.root, gl: () => ({ ren: world.renderer, camera: world.camera, scene: world.scene }), full: () => plazaApi.view.figs.size >= 6, rain: () => plazaApi.raining?.(),
 });
 function frame(_, me) {
-  const view = plazaApi.view; if (!view?.root || !me) return;
-  if (inGame() || plazaApi.inBubble?.()) { cast.off(); return; } // 잠입 작전 · 경기장 거품 안
-  cast.tick(addon('iride')?.at?.() || me, view.figs.size, addons().some((a) => a.takesOver?.()));
+  const view = plazaApi.view; if (!view?.root || !me) return; otherDots(performance.now());
+  if (inGame() || plazaApi.inBubble?.()) { off(); return; } // 잠입 작전 · 경기장 거품 안
+  cast.tick(addon('iride')?.at?.() || me, view.figs.size, addons().some((a) => a.takesOver?.())); tickChat();
 }
-if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: cast.off, walkers: cast.walkers, /* 찻길을 건널 때 차가 서 줌 (island/plazaRide.js) */ // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐
-  things: () => (inGame() ? [] : cast.people().map((r) => ({ id: `res-${r.id}`, r: 2.1, txt: `${r.name}에게 말 걸기`, d: (p) => Math.hypot(p[0] - r.x, p[1] - r.z) + 0.3, go: () => cast.talk(r.id) }))) });
-export const residentsDebug = { all: cast.all, made: cast.made, snow: snowNpcs, frame, rt: cast.rt, dbg: cast.dbg, talk: cast.talk, cast, get out() { return cast.out; }, get at() { return cast.at; } };
+function off() { cast.off(); closeChat(); }
+if (ON) registerAddon({ id: 'residents', order: 52, frame, hidden: off, walkers: cast.walkers, /* 찻길을 건널 때 차가 서 줌 (island/plazaRide.js) */ // 눈싸움(53)보다 먼저: 자리를 잡은 뒤 맞은 동작이 더해짐
+  things: () => (inGame() ? [] : cast.people().map((r) => ({ id: `res-${r.id}`, r: 2.1, txt: `${r.name}에게 말 걸기`, d: (p) => Math.hypot(p[0] - r.x, p[1] - r.z) + 0.3, go: () => talkTo(cast, r.id) }))),
+  // 💬 AI 대화 중 (ai/chat.js): 카메라·걷기·글쇠를 잠깐 맡음. 옆 사람에게는 '대화 중'만 알림
+  key: 'rt', state: () => (chatting() ? 1 : null), clean: (v) => (v === 1 ? 1 : null), camera: chatCam, noWalk: chatting, noKeys: chatting, noBubble: chatting, nearE: chatting, yieldTo: closeChat });
+export const residentsDebug = { all: cast.all, made: cast.made, snow: snowNpcs, frame, rt: cast.rt, dbg: cast.dbg, talk: cast.talk, cast, chat: chatDebug, go: (id) => talkTo(cast, id), get out() { return cast.out; }, get at() { return cast.at; } };
