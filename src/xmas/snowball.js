@@ -35,6 +35,10 @@ const PLAZA_S = {
   y: (x, z) => PLAZA.heightAt?.(x, z) || 0, layer: () => document.body,
 };
 let S = PLAZA_S;
+// 🏘️ 광장 주민(games/residents/plazaResidents.js)도 맞으면 움찔함: id → { c: { group }, yaw, npc: true, onHit(세기, dx, dz) }. 보기만 — 업적·미션·연속에는 안 셈
+export const snowNpcs = new Map();
+const figOf = (id) => S.view?.figs?.get(id) || snowNpcs.get(id);
+function* everyone() { if (S.view?.figs) yield* S.view.figs; if (S === PLAZA_S) yield* snowNpcs; }
 const inShield = (x, z) => (S.shield ? shieldAt(x, z) : null);
 
 const COOLDOWN_MS = 1500;
@@ -464,7 +468,7 @@ function pickTarget(cx, cy) {
   rc.setFromCamera(ndc, S.camera);
   const ray = rc.ray.clone().applyMatrix4(invRoot.copy(view.root.matrixWorld).invert()); // 경기장 거품에서 광장이 돌아가 있어도
   let bestId = null, bestPos = null, bestD = Infinity;
-  for (const [id, f] of view.figs) {
+  for (const [id, f] of everyone()) {
     if (f.me || !f.c.group.visible) continue;
     const gp = f.c.group.position;
     pBox.min.set(gp.x - pad, gp.y, gp.z - pad);
@@ -550,7 +554,7 @@ function onMsg(m, who, late = 0) {
   remoteCd.set(who.id, now);
   // 목표 근처에 사람이 있으면 가슴 높이로, 아니면 바닥으로
   let ty = m.h === 1 && S.ahead ? S.y(to[0], to[1]) + 0.95 : null;
-  if (ty == null) for (const [id, f] of S.view?.figs || []) {
+  if (ty == null) for (const [id, f] of everyone()) {
     if (id === who.id || !f.c.group.visible) continue;
     const gp = f.c.group.position;
     if (Math.hypot(gp.x - to[0], gp.z - to[1]) < 1.0) { ty = gp.y + 0.95; break; }
@@ -591,7 +595,7 @@ function reactFrame(now) {
   const dt = Math.min(0.05, now - (reactFrame.t || now)); reactFrame.t = now;
   const w = REACT.spring;
   for (const [id, r] of react) {
-    const f = figs.get(id);
+    const f = figOf(id);
     springStep(r.lean, w, dt); springStep(r.push, w, dt); springStep(r.squash, w * 1.5, dt);
     r.flash = Math.max(0, r.flash - dt * (r.flash / REACT.flashTime + 1));
     // 넘어졌다 일어남: 기울기 0 → 90° (넘어지기) → 누워 있기 → 일어나기, 그동안 맞은 쪽으로 밀려 보임
@@ -679,10 +683,10 @@ function hitMark(gp, p, now) {
 // 한 사람이 맞음 (b = 그 눈덩이 { from, to, p, sender })
 function hitOne(id, f, b, now) {
   const gp = f.c.group.position, dx = b.to.x - b.from.x, dz = b.to.z - b.from.z, L = Math.hypot(dx, dz) || 1;
-  hitReact(id, f, dx / L, dz / L, b.p, now);
+  hitReact(id, f, dx / L, dz / L, b.p, now); f.onHit?.(b.p, dx / L, dz / L);
   spawnPuff(gp.x, gp.y + 0.95, gp.z, 14 + Math.round(26 * b.p));
   if (b.p >= RING_P) spawnRing(gp.x, gp.y + 0.9, gp.z, b.p, now);
-  if (b.sender === S.myId()) hitMark(gp, b.p, now); // 던진 나에게 손맛
+  if (b.sender === S.myId() && !f.npc) hitMark(gp, b.p, now); // 던진 나에게 손맛
   if (f.me) { hurtFlash(b.p); achNote('got', now); } // 내가 맞음
 }
 // 🚗 마을에서 차에 치임 (village/carBump.js): 눈덩이 맞은 동작 그대로, 업적·연속·✕ 표시는 없음. (dx, dz) = 날아가는 쪽 · fly = 넘어질 때 날아가 보이는 거리 m · vol = 거리별 소리
@@ -904,7 +908,7 @@ function frame() {
       const figs = S.view?.figs, loud = S.loud?.(b.to.x, b.to.z) ?? 1, mineB = b.sender === S.myId();
       let hits = [];
       if (figs && (!S.owner || mineB)) {
-        for (const [id, f] of figs) {
+        for (const [id, f] of everyone()) {
           if (id === b.sender || !(f.c.group.visible || (f.me && S.meHidden?.()))) continue;
           const gp = f.c.group.position;
           if (inShield(gp.x, gp.z)) continue; // 🛡️ 보호막 안 사람은 안 맞음
@@ -916,9 +920,8 @@ function frame() {
         for (const [id, f] of hits) hitOne(id, f, b, now);
         if (S.owner && hits.length) { const ids = hits.sort((q, r) => (r[0] === b.aim) - (q[0] === b.aim) || q[2] - r[2]).map((h) => h[0]); S.sendHits(ids); tellHits(ids, b); } // 겨눈 사람 → 가까운 사람 차례
       }
-      const hitCount = hits.length;
-      const hitSomeone = hitCount > 0;
-      if (b.sender === S.myId()) {
+      const hitSomeone = hits.length > 0, hitCount = hits.filter((h) => !h[1].npc).length;
+      if (b.sender === S.myId() && (hitCount || !hitSomeone)) { // 주민만 맞혔으면 세지 않음
         achNote(hitSomeone ? 'hit' : 'miss', now, b.p); // 업적: 한 번 던져 여러 명 맞혀도 1번
         if (hitCount > 0 && SEASON_WINTER) {
           import('../ui/missions.js').then((m) => {
@@ -1015,7 +1018,7 @@ function hidden() {
   for (const id of [...holds.keys()]) letGo(id);
   friends.clear();
   trails.length = 0;
-  for (const [id, r] of react) { const f = plazaApi.view?.figs?.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } if (r.glow) r.glow.visible = false; }
+  for (const [id, r] of react) { const f = plazaApi.view?.figs?.get(id) || snowNpcs.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } if (r.glow) r.glow.visible = false; }
   react.clear();
   if (vigEl) { vigO = 0; vigEl.style.opacity = '0'; vigEl.style.display = 'none'; }
   if (zoomNow !== 1) { zoomNow = 1; if (!photoDebug?.on) S.view?.setZoom?.(1); }
@@ -1030,7 +1033,7 @@ window.addEventListener('keydown', (e) => {
 function setStage(next) {
   if (mode) setMode(false);
   cancelCharge();
-  for (const [id, r] of react) { const f = S.view?.figs?.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } }
+  for (const [id, r] of react) { const f = figOf(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } }
   for (const id of [...holds.keys()]) letGo(id);
   for (const L of [balls, trails, puffs, rings, glowPool]) L.length = 0;
   for (const M of [react, friends, remoteCd, shots]) M.clear();
