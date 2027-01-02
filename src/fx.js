@@ -190,6 +190,11 @@ const RAINBOW = ['#ff6b81', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc
 const PASTEL = ['#ffb3ba', '#ffd8a8', '#fff1a8', '#c8f2b0', '#b0e6f2', '#b8c4ff', '#dcc0ff'];
 // lv: 0 = BAD·BLOCK, 1 = GOOD, 2 = PERFECT
 const HITS = {
+  kd_pan10(emit, lv) { // 🌑 길든 무쇠 팬: 어둠 속 불티
+    emit({ tex: 'dot', n: [7, 11, 17][lv], color: ['#ff2a10', '#ff6a1c', '#ffb060'], size: 0.014, life: 0.75, speed: 1.3, up: 1.1, g: 3.2, add: true });
+    emit({ tex: 'glow', n: 1, color: '#ff2a10', size: [0.1, 0.14, 0.2][lv], grow: 1.8, life: 0.3, speed: 0, up: 0, add: true, alpha: 0.7 });
+    emit({ tex: 'puff', n: [1, 2, 3][lv], color: '#2a2024', size: 0.07, grow: 2.4, life: 0.9, speed: 0.15, up: 0.4, g: -0.2, alpha: 0.45 });
+  },
   pan(emit, lv) { // 기름이 탁! + 김 + (퍼펙트) 불꽃
     emit({ tex: 'dot', n: [5, 8, 12][lv], color: ['#fff3b0', '#ffd43b', '#ffffff'], size: 0.013, life: 0.5, speed: 1.5, up: 1.3, g: 6, add: true });
     emit({ tex: 'puff', n: [1, 2, 3][lv], color: '#ffffff', size: 0.07, grow: 2.2, life: 0.8, speed: 0.15, up: 0.45, g: -0.2, alpha: 0.4 });

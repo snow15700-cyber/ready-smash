@@ -6,6 +6,7 @@ import { ITEM, PADDLE_MODELS } from '../../items.js';
 import { OUTFIT_KIT as K, addOutfit, canvasTex } from '../../outfits.js';
 import { addHat } from '../../hats.js';
 import { addAcc } from '../../accs.js';
+import { DARK_ITEMS } from './darkItems.js';
 
 const { band, FX, M, py, BY0, BY1, mesh } = K, { sin, cos, abs, max, min, exp, PI, hypot } = Math;
 const WINE = '#6b1420', IRON = '#1b191d';
@@ -105,9 +106,10 @@ addHat('kd_hat9', (g) => {
 addHat('kd_hat10', (g) => {
   const h = new THREE.Group(); h.rotation.x = 0.1; g.add(h);
   const N = 11, tex = canvasTex(1024, 64, (c, w, hh) => { c.fillStyle = '#29262c'; c.fillRect(0, 0, w, hh); for (let i = 0; i < N * 2; i++) { const x = (i / N / 2) * w, s = w / N / 2, q = c.createLinearGradient(x, 0, x + s, 0); q.addColorStop(0, 'rgba(0,0,0,.75)'); q.addColorStop(0.5, 'rgba(255,255,255,.05)'); q.addColorStop(1, 'rgba(0,0,0,.75)'); c.fillStyle = q; c.fillRect(x, 0, s + 1, hh); } });
-  HATBAND(h, lam('#1a181c', { side: THREE.DoubleSide })); ringM(h, 0.172, 0.006, 0.118, lam('#85192a'));
+  HATBAND(h, lam('#1a181c', { side: THREE.DoubleSide })); const ember = lam('#85192a', { emissive: '#ff3a10', emissiveIntensity: 0.3 }); ringM(h, 0.172, 0.006, 0.118, ember); ringM(h, 0.1695, 0.0045, 0.054, ember); // 띠가 잉걸불처럼 은은하게
   mesh(surf((u, v) => { const a = u * PI * 2, pl = abs(sin(a * N)), k = min(1, v / 0.82), e = max(0, (v - 0.82) / 0.18), r = (mix(0.163, 0.196, k ** 1.5) * (0.945 + 0.055 * pl)) * cos(e * PI / 2), y = 0.118 + 0.27 * k + sin(e * PI / 2) * 0.022 + 0.008 * pl * k * (1 - e);
     return [sin(a) * r, y, cos(a) * r]; }, N * 18, 28), lam('#ffffff', { map: tex, side: THREE.DoubleSide }), 0, 0, 0, h);
+  return (t) => { ember.emissiveIntensity = 0.38 + sin(t * 1.7) * 0.2 + sin(t * 5.3) * 0.05; };
 });
 
 // ───── 얼굴을 덮는 것 (악세사리 칸) ─────
@@ -165,7 +167,7 @@ addAcc('kd_plate', (g) => {
   for (const d of [0.002, 0.004]) plates.push(mesh(geo, lam('#8d8374', { map: tex, alphaTest: 0.3, side: THREE.DoubleSide }), 0, 0, Z + d, g)); // 접시 두께
   const dark = new THREE.MeshBasicMaterial({ color: '#030203' });
   mesh(surf((u, v) => { const a = u * PI * 2, p = v * 1.35; return [sin(a) * sin(p) * 0.1625, cos(a) * sin(p) * 0.1625, -cos(p) * 0.1625]; }, 48, 20, -1), new THREE.MeshBasicMaterial({ color: '#030203', side: THREE.DoubleSide }), 0, 0, 0, g); // 가면 뒤는 얼굴이 아니라 어둠
-  const strap = mesh(new THREE.TorusGeometry(0.1655, 0.006, 10, 30, PI), lam(IRON), 0, 0.005, 0, g); strap.rotation.x = PI / 2; strap.scale.z = 1.8; // 끈은 뒤로만 for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.014, 0.03, 0.03), dark, s * 0.158, 0.005, -0.155, g);
+  const strap = mesh(new THREE.TorusGeometry(0.1655, 0.006, 10, 30, PI), lam(IRON), 0, 0.005, 0, g); strap.rotation.x = PI / 2; strap.scale.z = 1.8; for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.014, 0.03, 0.03), dark, s * 0.158, 0.005, -0.155, g);
   const eyes = new THREE.Group(); g.add(eyes); const hot = new THREE.MeshBasicMaterial({ color: '#ff2416' }), red = new THREE.MeshBasicMaterial({ color: '#4d0705' });
   for (const s of [-1, 1]) for (const [r, m, z] of [[0.017, red, 0], [0.0075, hot, -0.002]]) { const e = mesh(new THREE.CircleGeometry(r, 20), m, s * 0.058, 0.03, -0.163 + z, eyes); e.rotation.y = PI; e.castShadow = false; }
   let lv = 0; g.userData.eyes = eyes;
@@ -195,11 +197,9 @@ const pan = (rust) => () => {
 };
 PADDLE_MODELS.kd_pan9 = pan(true); PADDLE_MODELS.kd_pan10 = pan(false);
 
-const add = (o) => { ITEM[o.id] = { name: o.id, grade: 'rare', ...o }; };
-for (const n of [9, 10]) { add({ id: `kd_pan${n}`, cat: 'paddle', model: `kd_pan${n}`, sound: 'pan' }); add({ id: `kd_hat${n}`, cat: 'head', hat: `kd_hat${n}` }); }
-for (const id of ['kd_rag', 'kd_tail']) add({ id, cat: 'body', outfit: id });
-for (const id of ['kd_dough', 'kd_plate']) add({ id, cat: 'acc', acc: id });
-add({ id: 'kd_smash', cat: 'smash', fx: 'blackout' });
+const KEY = { paddle: 'model', head: 'hat', body: 'outfit', acc: 'acc' };
+for (const o of DARK_ITEMS) ITEM[o.id] = { ...o, [KEY[o.cat]]: o.id, ...(o.cat === 'paddle' && { sound: 'pan' }) };
+ITEM.kd_smash = { id: 'kd_smash', name: 'kd_smash', grade: 'rare', cat: 'smash', fx: 'blackout' };
 // 얼굴 장치 (acc 부품): level(0~1)·eyes
 export const faceOf = (c) => c.parts().acc?.group.userData || {};
 // 머리째 기울이기 (모자·가면·얼굴이 같은 중심을 돎)
