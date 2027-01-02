@@ -7,6 +7,7 @@
 import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
 import { openLightbox } from './lightbox.js';
+import { registerAddon } from './plazaAddons.js';
 
 const atHome = () => document.body.classList.contains('home-on'); // 🏠 내 집·겨울 마을 화면
 
@@ -141,6 +142,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, pageNames 
     el?.classList.add('hidden');
     el?.querySelectorAll('video').forEach((v) => v.pause());
   }
+  registerAddon({ id: `news:${id}`, yieldTo: () => { if (isOpen()) close(); } }); // ⚡ 읽는 중에 매칭되면 닫힘 (떠 있으면 3D가 쉬어 경기가 시작되지 않음)
   return { open, close, isOpen };
 }
 

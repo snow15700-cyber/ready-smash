@@ -67,6 +67,7 @@ import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추
 import './ui/settings.js'; // ⚙️ 설정: 화면 돌리기 좌우·상하 반전 (plaza/basics.md 1장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
 import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
+import { duoDebug, duoLook, duoStage } from './ui/duo.js'; // 🏓 가상 탁구대: 탁구 입구 대결·친구 초대 (modes.md 6-1장)
 import './ui/myPortrait.js'; // 🪪 내 증명사진 → 📝 필기 노트 라이어 프로필 (memo.md 3장)
 import { quietDebug } from './ui/quietHud.js'; // 🌙 조용한 HUD: 광장·겨울 마을 PC 메인 메뉴 (design.md 4장)
 import './ui/glow.js'; // ✨ 하루 첫 입장·광장 사람 늘면 은은하게 깜빡 (design.md 7장)
@@ -302,7 +303,7 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else { pt = pnow(); if (!SOLO || !soloStand(now)) { dressCam(now); if (SOLO && curScreen !== 'dress') soloCam(now); } plap('꾸미기 화면', pt); }
+  else { pt = pnow(); if (SOLO && duoStage(now)) soloCam(now); else if (!SOLO || !soloStand(now)) { dressCam(now); if (SOLO && curScreen !== 'dress') soloCam(now); } plap('꾸미기 화면', pt); }
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
@@ -311,7 +312,7 @@ function loop() {
   plap('옷 움직임', pt);
   // 🎒 빠른 매치가 잡혔으면(matchPrep.js) GO 뒤부터 그 경기 방장 것 — 방에 방장 정보가 오기 전에도 (예전엔 그사이 체육관을 지었다가 다시 지음)
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
-  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (SOLO ? soloLook() : preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  const arenaLook = room ? room.hostM?.look || prepLook() : kc.look() || prepLook() || bubbleLook() || (SOLO ? duoLook() || soloLook() : preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   pt = pnow();
   world.setArena(arenaOf(arenaLook)); if (SOLO) fadeArena();
   plap('배경 바꾸기·짓기', pt); pt = pnow();
@@ -382,7 +383,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null; probe.panel = perf;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { stars: starsDebug, field: plazaFieldDebug, vfield: villageFieldDebug, stealth: stealthDebug, lure: lureDebug, guards: guardsDebug, residents: residentsDebug, ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { stars: starsDebug, field: plazaFieldDebug, vfield: villageFieldDebug, stealth: stealthDebug, lure: lureDebug, guards: guardsDebug, residents: residentsDebug, ride: rideDebug, npc: npcDebug, nearE: nearEDebug, museum: museumDebug, study: studyDebug, carup: carupDebug, crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, duo: duoDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, realty: realtyDebug, furn: furnDebug, home: homeDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, news3: news3Debug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
