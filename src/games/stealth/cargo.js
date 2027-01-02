@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { dropGeo, makeBobber, makeLine, makeRod, seaHeight } from '../fishing/world.js';
 import { give, take } from './fishPool.js';
-import { REEL } from './rules.js';
+import { CAR, REEL } from './rules.js';
 import { waterYaw } from './sight.js';
 
 const { PI, sin, cos, hypot, atan2 } = Math, mat = (color) => new THREE.MeshLambertMaterial({ color });
@@ -47,6 +47,16 @@ export function makeTails(w, d) {
     tick(now, go) { held.forEach((m, i) => { const f = go ? 0.5 : Math.max(0, sin(now * 1.1 + i * 2.3)) ** 8; m.rotation.y = m.userData.y0 + sin(now * 22 + i) * 0.3 * f; m.userData.anim?.(now + i); }); } };
 }
 
+/* 두 손에 짐 들기 (나 = plazaStealth.js, 남 = others.js) */
+export function gripCargo(c, cargo, on) {
+  if (on) { const u = cargo.userData, side = u.fill && !u.crate, w = u.crate ? 0.39 : 0.19; cargo.position.set(side ? 0.42 : 0, side ? 0.43 : u.crate ? 0.66 : 0.7, side ? -0.04 : -0.38 + (u.crate ? 0 : 0.04)); (c.chest || c.body).add(cargo); if (!side) c.hands.holdIn(cargo, -w, -0.03, 0); if (side) c.hands.gripPaddleIn(cargo, 0, 0.34, 0); else c.hands.gripPaddleIn(cargo, w, -0.03, 0); return; }
+  cargo.removeFromParent(); if (c.hands.holding === cargo) c.hands.release(); if (c.hands.paddleHeld === cargo) c.hands.releasePaddle();
+}
+/* 🚗 차에 치여 날아가서 눕고 → 일어남. d = { t 지난 초, from, to } (나·남 같은 모습) */
+export function tumble(g, d) {
+  const k = Math.min(1, d.t / 0.55), up = Math.max(0, Math.min(1, (d.t - CAR.down + 0.4) / 0.4)), lie = Math.min(1, d.t / 0.4) * (1 - up);
+  g.position.x = d.from[0] + (d.to[0] - d.from[0]) * k; g.position.z = d.from[1] + (d.to[1] - d.from[1]) * k; g.position.y += sin(k * PI) * 1.1 + lie * 0.16; g.rotation.x = -lie * 1.45 - (k < 1 ? sin(k * PI) * 0.8 : 0);
+}
 export { waterYaw };
 /* 다음에 물 물고기의 그림자 (물 위에서 어른거림). big = 큰 놈 */
 export function makeShade() {

@@ -1,4 +1,4 @@
-// 📦 다른 사람이 쓴 상자 — 놀이를 안 하는 사람에게도 '상자를 쓴 모습'만 보임 (docs/dev/stealth-fishing.md 2장). 경비·짐·자리는 안 보냄, 쓰고 벗을 때만 소식 한 번
+// 📦 다른 사람이 쓴 상자 — 놀이를 안 하는 사람에게도 '상자를 쓴 모습'만 보임 (docs/dev/stealth-fishing.md 2장). 쓰고 벗을 때만 소식 한 번. 낚시·짐·차에 치임 = others.js
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { makeBox } from './look.js';
 

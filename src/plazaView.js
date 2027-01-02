@@ -932,6 +932,7 @@ export function createPlazaView(world, handlers) {
         g.rotation.y = f.yaw;
         const wp = toWorld(tmpV.set(f.disp[0], 1, f.disp[1]));
         const seen = g.visible && (f.me || viewFr.intersectsSphere(viewS.set(wp, SEEN_R)));
+        f.seen = seen; // 몸을 이번 장면에 새로 놓았나 (games/stealth/others.js)
         // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
         const dist = wp.distanceTo(camP);
         const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
