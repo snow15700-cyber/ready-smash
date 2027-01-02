@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
+import { floorReady } from './campusFloor.js';
 import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, HALL, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, GEAR_RACK, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPAWN_YAW, SPOTS, STUDY, TABLE_SPOTS, TIPS, MUSEUM, STAR_RING, toWorld } from './campusLayout.js';
@@ -308,6 +309,6 @@ export function buildPlaza() {
   };
   a.relink();
   if (c.after) a.after = c.after; // 🏗️ 새 섬: 합친 뒤 지붕 눈 (scene.js)
-  a.ready = fillProps(root, props, lightMat).then(() => a.relink()).catch((e) => console.warn('[광장 소품 모델]', e));
+  a.ready = Promise.all([fillProps(root, props, lightMat).then(() => a.relink()).catch((e) => console.warn('[광장 소품 모델]', e)), floorReady()]); // 소품 + 바닥 무늬(일꾼)
   return a;
 }

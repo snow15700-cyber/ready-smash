@@ -14,11 +14,7 @@ export function rng(seed) {
   };
 }
 
-// 결정론적 난수 (간단한 LCG — 배경·탁구대 무늬용, 위의 rng와 결과가 달라요)
-export function seeded(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
+export { seeded } from './seed.js'; // 결정론적 난수 (간단한 LCG — 배경·탁구대 무늬용, 위의 rng와 결과가 달라요)
 
 // 캔버스 그림 → 3D 무늬. anisotropy(비스듬히 볼 때 선명도)는 파일마다 원래 쓰던 값을 넘긴다.
 export function canvasTex(w, h, draw, anisotropy = 4) {

@@ -468,7 +468,7 @@ function setNear(k) {
 const shelter = createShelterPlay({
   api: plazaApi, view: () => view, cover: () => cover, n: () => spot?.n || 0,
   out: () => outNow() && !swapping && !shooting(), inside: () => inHome && !!view?.isOut(),
-  isNear: () => nearK === 'tt', near: () => { if (nearK === 'tt') setNear('tt'); }, sound: () => playUI('rare'),
+  plaza: () => needPlaza(), isNear: () => nearK === 'tt', near: () => { if (nearK === 'tt') setNear('tt'); }, sound: () => playUI('rare'),
   go: () => { // 마을은 치우지 않고 쉬게만 (끝나면 바로 이 자리) · 마을 채널에서 빠짐 = 경기 중엔 마을 소식 0건
     closePhoto(); shutShop(); moving = true; cover.classList.add('tt-go'); cover.classList.remove('emo-on', 'ppl-on', 'who-on');
     villClose(true); plazaApi.chat?.setHost(null); view.stop(); document.body.classList.remove('home-on');
@@ -1594,8 +1594,21 @@ function dropEntry() {
   cover?.classList.remove('on', 'hosting', 'can-out'); document.body.classList.remove('home-on');
   inHome = moving = cold = false; noteVillage(false); plazaApi.sendInfo?.();
 }
+const nextPaint = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 250); }); // 막·안내가 먼저 보이게
+const buildPlazaNow = () => { if (!world.plaza) world.setPlaza(true); };
+// 집에서 시작해 광장이 아직 없는데 ⚡ 빠른 매치·🏓 쉼터처럼 곧 쓸 일이 생김 → 잠깐 안내를 띄우고 지음 → 지어야 하면 true
+let building = false;
+function needPlaza() {
+  if (world.plaza) return false;
+  if (building) return true;
+  building = true;
+  const el = document.createElement('div'); el.className = 'hm-wait'; el.textContent = '경기장 준비하는 중…'; document.body.append(el);
+  nextPaint().then(() => { try { buildPlazaNow(); } finally { building = false; el.remove(); } });
+  return true;
+}
 async function warmCold() {
   cold = false;
+  if (!world.plaza) { await nextPaint(); buildPlazaNow(); } // 🚪 집에서 시작한 날: 광장을 여기(막 뒤)에서 처음 지음
   await Promise.race([world.plaza?.ready, wait(6000)]);
   const w = world.warmPlaza({}); await Promise.race([w.done, wait(12000)]); w.stop();
 }
@@ -1970,7 +1983,7 @@ registerAddon({
   crossOk, crossReady, crossTown, crossDrive: (...a) => crossDrive(...a).catch((e) => console.error(e)),
   calm: () => inHome && !moving && !entry && !trip && !shop && !shopBusy && !shelter.playing && !shooting() && !/ (key-shut|key-closing|storm-shut|to-plaza|tt-go|editing|tanking|picking) /.test(` ${cover.className} `), // 🌅 대단장 창이 떠도 되나 (ui/login.js)
   leave: () => (inHome ? leave() : null), // 🌅 대단장 바로 가기: 광장으로 나간 뒤
-  visit, toVillage, enterBakery, prepare: prepareEntry, arrive: arriveEntry, drop: dropEntry, startIfDue, // 🚪 접속 (ui/entrySplash.js, main.js)
+  visit, toVillage, enterBakery, needPlaza, prepare: prepareEntry, arrive: arriveEntry, drop: dropEntry, startIfDue, // 🚪 접속 (ui/entrySplash.js, main.js)
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => openShowChoice(() => enter(true))) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 전시대 누르기 = [차 강화하기]·[겨울 마을 출발] 고르는 창 (12/25 사용자, carup.md) → 출발 = 고른 차를 타고 마을로 (26장)
   takesOver: () => !!trip, noWalk: () => !!trip || shelter.joining,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때

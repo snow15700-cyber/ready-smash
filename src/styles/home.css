@@ -413,3 +413,5 @@ html:not(.quiet-m) body.home-dress #btn-dress-back { font-size: 0 !important; ga
 body.home-dress #dress > * { pointer-events: auto; }
 body.home-dress #dress .dress-panel > .seg, body.home-dress #dress .group-tabs { display: none !important; }
 body.home-dress .home-cover > :not(.hm-cv):not(.hm-knocks) { visibility: hidden; }
+/* 🏠 집에서 시작한 날: ⚡ 빠른 매치·🏓 쉼터를 처음 쓸 때 광장·경기장을 짓는 동안 (plazaHome.js needPlaza) */
+.hm-wait { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 9000; padding: 12px 20px; border-radius: 5px; background: #1e182df5; color: #efe0c2; font: 600 16px var(--font-ui); pointer-events: none; }

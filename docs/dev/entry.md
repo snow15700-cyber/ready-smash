@@ -21,7 +21,7 @@
 ## 3. 시작하는 곳 (`src/ui/startPlace.js`)
 - 이 브라우저의 `smash-start` = `{ nick, day, home 집이 있나, vil 마을에 있나 }`. 로그인 전에는 이 기록으로 어느 화면을 띄울지 짐작하고, 로그인 뒤 시작할 차례일 때만 서버에 집을 물어 확정. 처음 쓰는 기기는 광장 화면으로 떴다가 집이 있으면 집 화면으로 바뀜.
 - 직접 로그인한 집주인도 같은 규칙(`login.js` → `startIfDue`), 이때는 금 열쇠 화면으로 들어감.
-- 집 준비는 `plazaHome.js`의 `prepareEntry`(금 열쇠 화면 없이) → `arriveEntry`. 광장은 짓기만 해 두고, 처음 [광장으로] 나갈 때 열쇠 화면 뒤에서 통째 준비(`warmCold`).
+- 집 준비는 `plazaHome.js`의 `prepareEntry`(금 열쇠 화면 없이) → `arriveEntry`. 광장은 아직 짓지 않고, 처음 [광장으로] 나갈 때 열쇠 화면 뒤에서 짓고 준비(`warmCold`). 그 전에 빠른 매치·쉼터 탁구를 쓰면 안내를 띄우고 지음(`needPlaza`, `optimization.md` 18번).
 - 광장 준비는 12초, 집 준비는 40초가 상한. 집이 안 되면 광장으로.
 
 ## 4. 코드

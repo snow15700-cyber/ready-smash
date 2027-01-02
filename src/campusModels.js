@@ -33,6 +33,8 @@ export function loadModel(name) {
   });
   return cache[name];
 }
+/* 광장을 짓는 동안 미리 받기 (main.js) — 전에는 다 지은 뒤 한 개씩 차례로 받았음 */
+export const preloadModels = () => { for (const f of new Set(Object.values(MODELS).flatMap((d) => d.files))) loadModel(f).catch(() => {}); };
 export const fileFor = (o) => { const def = MODELS[o.userData.prop]; return def.files[Math.floor((o.userData.seed ?? 0) * def.files.length) % def.files.length]; };
 // 모델을 자리 크기에 맞추는 배율·바닥 높이
 export function fitOf(model, def) {
@@ -50,8 +52,9 @@ export async function fillProps(root, holder, matFn = (m) => m) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
   const glow = new Set();
+  const models = await Promise.all([...byFile.keys()].map(loadModel)); // 한꺼번에 받고, 넣는 순서는 늘 같게
   for (const [file, list] of byFile) {
-    const model = await loadModel(file);
+    const model = models.shift();
     const def = MODELS[list[0].userData.prop];
     const { k, y } = fitOf(model, def);
     const fit = new THREE.Matrix4().compose(new THREE.Vector3(0, y, 0), new THREE.Quaternion(), new THREE.Vector3(k, k, k));

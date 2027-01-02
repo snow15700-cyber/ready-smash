@@ -325,6 +325,7 @@ function startRecruit(k) {
   if (qm.join) qm.join = null;
   if (aboard()) crewAd()?.leave?.(); // 배 위에서 누르면 내려서 모집
   if (atTable()) plazaApi.stepOff?.(); // 탁구대에 서서 누르면 2.5m 걸어 나와서 모집 (옛 랜덤 매칭과 같음)
+  addon('home')?.needPlaza?.(); // 🏠 집에서 시작해 광장을 아직 안 지었으면 지금 (경기가 잡힌 뒤에 멈칫하지 않게)
   qm.mine = { k, at: Math.round(srvNow()) };
   qm.sig = ''; qm.prompt = null; qm.declined = false; qm.spot = null;
   qm.menu = false; qm.lastAct = Date.now();
@@ -340,6 +341,7 @@ function stopRecruit(msg = '') {
 function join(id) {
   const r = shown().find((x) => x.id === id);
   if (!r || cantJoin(r)) return;
+  addon('home')?.needPlaza?.();
   qm.join = { h: r.id, at: Math.round(srvNow()), nick: r.nick, k: r.k, hostAt: r.at }; // 다른 모집에 있었으면 저절로 옮김 (한 번에 하나만)
   qm.lastAct = Date.now();
   playUI('click');

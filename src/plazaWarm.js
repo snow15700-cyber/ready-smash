@@ -1,7 +1,7 @@
 // 🚪 로딩 창 뒤에서 광장을 통째로 준비 (12/24, optimization.md 16번)
 // 전에는 로딩 카메라에 보이는 것만 준비돼서, 입장하고 처음 둘러볼 때 나머지(모양 약 2/3 · 그림 약 50장)가 한꺼번에
 // 그래픽 카드로 올라가며 멈칫했다. 여기서는 안 보이는 것까지 전부, 한 프레임에 조금씩 미리 올린다.
-//  ① 늦게 도착한 소품 모델의 셰이더 준비(그래픽 카드가 뒤에서) → ② 그림을 몇 장씩 → ③ 물건을 몇 개씩 아주 작은 칸(4점)에 그려 봄
+//  ① 늦게 도착한 소품 모델의 셰이더 준비(그래픽 카드가 뒤에서) + 그동안 ② 그림을 몇 장씩 → ③ 물건을 몇 개씩 아주 작은 칸(4점)에 그려 봄
 //     (모양 데이터·셰이더 첫 사용·그림자까지 끝남). ③은 로딩 그림이 한창일 때를 피해 canDraw()가 참일 때부터
 // 화면은 로딩 창이 다 덮고 있어 안 보임. 겉모습·빛·판정은 그대로 (바꾼 값은 그 자리에서 되돌림).
 import * as THREE from 'three';
@@ -66,8 +66,9 @@ export function warmPlaza({ renderer, scene, camera, skip, canDraw = () => true,
 
   async function run() {
     const t0 = performance.now();
-    if (renderer.compileAsync) { const t = performance.now(); const p = renderer.compileAsync(scene, camera).catch(() => {}); log('셰이더 주문', t, 0); await Promise.race([p, new Promise((r) => setTimeout(r, COMPILE_WAIT))]); }
-    if (stopped) return;
+    // ① 주문만 해 두고, 그래픽 카드가 셰이더를 만드는 동안 ② 그림을 올림 (전에는 다 만들 때까지 아무것도 안 하고 기다렸음)
+    let shaders = null;
+    if (renderer.compileAsync) { const t = performance.now(); const p = renderer.compileAsync(scene, camera).catch(() => {}); log('셰이더 주문', t, 0); shaders = Promise.race([p, new Promise((r) => setTimeout(r, COMPILE_WAIT))]); }
     // ② 그림: 재질에 붙은 그림 전부
     const c0 = collect(), texs = new Set();
     for (const o of c0.objs) for (const m of [].concat(o.material)) if (m) for (const k in m) if (m[k]?.isTexture && m[k].image) texs.add(m[k]);
@@ -82,6 +83,7 @@ export function warmPlaza({ renderer, scene, camera, skip, canDraw = () => true,
       }
       onProgress(0.3 * (1 - tq.length / total));
     }
+    await shaders; if (stopped) return;
     while (!canDraw()) { if (stopped) return; await nextFrame(); }
     // ③ 물건: 몇 개씩. 빠르면 늘리고 느리면 줄임
     const c = collect(), list = c.objs.slice();

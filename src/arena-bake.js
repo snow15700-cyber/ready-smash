@@ -52,6 +52,30 @@ function same(a, b) {
   return true;
 }
 
+// 위 snap·same과 같은 비교를 더 빨리: 재질은 물건 여럿이 같이 쓰므로 한 번 볼 때 재질마다 한 번만 확인 (찾는 결과는 똑같음)
+function watcher(all) {
+  const matId = new Map(), mats = [], bad = []; // 재질 → 번호 · 처음 모습 · 바뀌었나
+  const ms = (o) => (o.material ? [].concat(o.material) : []);
+  const look = (m, out) => { const o = { position: ZERO, quaternion: ZERO, scale: ZERO, visible: true, matrixAutoUpdate: true, material: m }; return snap(o, out); };
+  const first = all.map((o) => {
+    const ids = ms(o).map((m) => { let i = matId.get(m); if (i == null) { matId.set(m, (i = mats.length)); mats.push([m, look(m, [])]); } return i; });
+    return { b: body(o, []), ids };
+  });
+  const tmp = [];
+  return {
+    step() { for (let i = 0; i < mats.length; i++) bad[i] = !same(look(mats[i][0], tmp), mats[i][1]); },
+    still(k) {
+      const o = all[k], { b, ids } = first[k], m = o.material, n = m ? (Array.isArray(m) ? m.length : 1) : 0;
+      if (n !== ids.length) return false;
+      for (let i = 0; i < n; i++) if (bad[ids[i]] || (Array.isArray(m) ? m[i] : m) !== mats[ids[i]][0]) return false;
+      return same(body(o, tmp), b);
+    },
+  };
+}
+const ZERO = { x: 0, y: 0, z: 0, w: 0 };
+const bare = { position: null, quaternion: null, scale: null, visible: true, matrixAutoUpdate: true, matrix: null, geometry: null };
+function body(o, out) { bare.position = o.position; bare.quaternion = o.quaternion; bare.scale = o.scale; bare.visible = o.visible; bare.matrixAutoUpdate = o.matrixAutoUpdate; bare.matrix = o.matrix; bare.geometry = o.geometry; return snap(bare, out); } // 재질만 뺀 모습
+
 // 같은 배경은 언제 지어도 같은 순서·같은 물건이라(정해진 난수) 한 번 찾은 결과를 다시 쓴다
 const cache = new Map();
 
@@ -60,21 +84,22 @@ function findChanging(a, id) {
   a.root.traverse((o) => all.push(o));
   const hit = id && cache.get(id);
   if (hit && hit.count === all.length) return new Set(hit.idx.map((i) => all[i]));
-  const first = all.map((o) => snap(o, []));
+  const eye = watcher(all);
   const changing = new Set();
   const live = all.map((_, k) => k); // 아직 안 바뀐 것만 계속 본다
   if (a.tick) {
     const t0 = performance.now() / 1000;
-    const ball = new THREE.Vector3(), tmp = [];
+    const ball = new THREE.Vector3();
     for (let i = 1; i <= SIM_SECONDS / SIM_DT; i++) {
       const t = t0 + i * SIM_DT;
       ball.set(Math.sin(t * 1.7) * 0.6, 0.9 + Math.abs(Math.sin(t * 3)) * 0.3, Math.sin(t * 0.9) * 1.3);
       a.tick(t, SIM_DT, ball, i % 7 === 0 ? 1 : 0); // 가끔 공이 튄다 → 반려동물 깜짝
       if (i % 2) continue; // 비교는 0.4초마다 (가장 짧게 바뀌는 것: 강아지 발 숨기 약 0.6초)
+      eye.step();
       let w = 0;
       for (let j = 0; j < live.length; j++) {
         const k = live[j];
-        if (same(snap(all[k], tmp), first[k])) live[w++] = k; else changing.add(all[k]);
+        if (eye.still(k)) live[w++] = k; else changing.add(all[k]);
       }
       live.length = w;
     }
