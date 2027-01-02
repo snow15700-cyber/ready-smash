@@ -2527,12 +2527,12 @@ async function sqlCheck() {
     purseK(10000000); const pull = psql(DB, `select count(*) filter (where r->>'grade' = 'myth'), count(*) filter (where i.pool = 'earn') from generate_series(1, 40) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then 'char' end, 10)->'results') r join public.pingpong_items i on i.id = r->>'item';`).trim().split('|');
     must(+pull[1] === 0, '198: 뽑기에서 획득 전용이 나와요');
     must(/m\.pool not in \('fish', 'earn'\)/.test(psql(DB, `select pg_get_functiondef('public.pingpong_gacha(text,text,int)'::regprocedure);`)), '198: 획득 전용 신화를 뽑기 신화로 세요');
-    // 204 🔴 신화는 자기 통에서만: 탁구 = 스매시 · 캐릭터 = 감정표현 (둘 다 실제로 나올 만큼 뽑아 봄 — s를 안 쓰면 DB가 한 번만 부름)
-    for (const [pool, want] of [['char', 'emote'], ['arena', 'smash']]) {
+    // 204 🔴 신화는 자기 통에서만: 탁구 = 스매시 · 캐릭터 = 감정표현·몸·머리·악세사리 (둘 다 실제로 나올 만큼 뽑아 봄 — s를 안 쓰면 DB가 한 번만 부름)
+    for (const [pool, want] of [['char', 'acc|body|emote|head'], ['arena', 'paddle|smash']]) {
       purseK(100000000); const on = psql(DB, `update public.pingpong_items set on_sale = true where grade = 'myth' and cat in ('smash', 'emote') and not on_sale returning id;`).split('\n').map((x) => x.trim()).filter((x) => /^(smash|emote)_/.test(x));
       const got = psql(DB, `select i.cat || ':' || i.pool, count(*) from generate_series(1, 300) s, lateral json_array_elements(public.pingpong_gacha(${t}, case when s > 0 then '${pool}' end, 10)->'results') r join public.pingpong_items i on i.id = r->>'item' where i.grade = 'myth' group by 1;`).trim();
       if (on.length) psql(DB, `update public.pingpong_items set on_sale = false where id in (${on.map((x) => `'${x}'`).join()});`);
-      must(new RegExp(`^${want}:${pool}\\|\\d+$`).test(got), `204: ${pool} 통의 신화가 ${want}만이 아니에요 → ${got || '하나도 안 나옴'}`);
+      must(got && got.split('\n').every((x) => new RegExp(`^(${want}):${pool}\\|\\d+$`).test(x.trim())), `204: ${pool} 통의 신화가 ${want}만이 아니에요 → ${got || '하나도 안 나옴'}`);
     }
     must(psql(DB, `select count(*) from public.pingpong_items where pool = 'earn' and (on_sale or public.pingpong__item_lock(id) is null);`).trim() === '0', '198: 관리자가 획득 전용을 판매로 켤 수 있어요');
     must(psql(DB, `select string_agg(id, ',' order by id) from public.pingpong_items where grade = 'legend' and id ~ '^(head|body)_npc_';`).trim() === ['body', 'head'].flatMap((c) => ['baker', 'butler', 'snowkid', 'star'].map((n) => `${c}_npc_${n}`)).join(), '199: 전설 단골 옷이 네 사람 것이 아니에요');

@@ -23,6 +23,9 @@ export const SETS = [
   { id: 'hero', name: '동네 히어로', head: 'head_mask', headCat: 'acc', body: 'body_cape', third: 'paddle_hammer', kind: 'win', pct: 15 },
   { id: 'bear', name: '곰돌이', head: 'head_bear', body: 'body_bear', third: 'paddle_duck', kind: 'mission', pct: 15 },
   { id: 'xmastree', name: '인간 트리', head: 'head_xmas_star', body: 'body_xmas_tree', third: 'paddle_xmas_gift', kind: 'daily', flat: 15 }, // 🎄 12/13 사용자 확정 (SQL 112)
+  // ❄️·△ 스매시·감정표현 시리즈 전용 칭호 세트 (코인 보너스 없음, SQL 204)
+  { id: 'series_winter', name: '이터널 블리자드', head: 'head_series_winter', body: 'body_myth_winter', third: 'acc_series_winter', kind: 'title', noBonus: true },
+  { id: 'series_triangle', name: '결계 : 삼위일체', head: 'head_series_triangle', body: 'body_myth_triangle', third: 'acc_series_triangle', kind: 'title', noBonus: true },
 ];
 
 // 장착 정보로 세트 찾기: { set, full } 또는 null (머리와 몸이 둘 다 맞아야 세트)
@@ -34,11 +37,12 @@ export function setOf(equip) {
   return { set: s, full: e[cat] === s.third };
 }
 
-// 보너스 크기 (완전 세트 = 2배)
-export const setAmount = (s, full) => (s.pct || s.flat) * (full ? 2 : 1);
+// 보너스 크기 (완전 세트 = 2배, 전용 칭호 세트는 0)
+export const setAmount = (s, full) => (s.noBonus ? 0 : (s.pct || s.flat || 0) * (full ? 2 : 1));
 
 // 보너스 설명 글자
 export function setBonusText(s, full = false) {
+  if (s.noBonus) return '전용 칭호 해금';
   const n = setAmount(s, full);
   return {
     win: `이긴 판 코인 +${n}%`,

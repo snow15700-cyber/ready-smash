@@ -1281,7 +1281,7 @@ function localServerCore(fn, a) {
       const base = items.reduce((s, i) => s + i.coins, 0);
       const st = setOf(p.equip);
       let brkPct = 50;
-      if (st && !coinsOnly) { // 86: 타임아웃·분쟁 판은 세트 보너스도 없음
+      if (st && !st.set.noBonus && !coinsOnly) { // 86: 타임아웃·분쟁 판은 세트 보너스도 없음 · 204: 전용 칭호 세트는 코인 보너스 없음
         const k = st.set.kind, amt = setAmount(st.set, st.full), sum = items.reduce((s, i) => s + i.coins, 0);
         const pctOf = (n) => Math.ceil((n * amt) / 100);
         let sb = 0;

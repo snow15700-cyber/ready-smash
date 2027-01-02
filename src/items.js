@@ -17,6 +17,7 @@ import './games/kimch/darkLook.js'; // 🌑 밤·흑막 김제빵 차림 모양 
 import { DARK_ITEMS } from './games/kimch/darkItems.js';
 import { GEAR } from './games/fishing/gear.js'; // 🎣 낚싯대·찌 (이름·등급·해금)
 import { mythicEmoteSwatchHtml } from './mythicEmotes/index.js';
+import { SERIES_ITEMS } from './series/index.js'; // ❄️·△ 스매시·감정표현 시리즈 꾸미기 (addOutfit·addHat·addAcc)
 export { smashImage, smashArtImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
@@ -39,8 +40,9 @@ export const GRADES = {
 export const MYTH_OWNED = 0.005; // 신화를 하나라도 가진 사람의 신화 확률 (서버 131·165, 낚시 신화는 안 셈)
 export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
 export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
-export const gachaMyth = (it) => it?.grade === 'myth' && it.pool !== 'fish' && it.pool !== 'earn'; // 뽑기에서 나오는 신화 (낚시·획득 전용은 빼고, 198)
-export const inPool = (it, pool) => it.pool === pool; // 🔴 신화도 자기 통에서만 (1/2 사용자, SQL 204 — 예전엔 모든 통에서)
+// 🔴 신화 뽑기 통 분리 (SQL 204): char = 신화 몸·신화 감정표현 / arena = 신화 스매시 (+ 추후 신화 탁구채)
+export const gachaMyth = (it, pool = null) => it?.grade === 'myth' && it.pool !== 'fish' && it.pool !== 'earn' && (!pool || it.pool === pool); // 뽑기에서 나오는 신화 (낚시·획득 전용 제외)
+export const inPool = (it, pool) => it.pool === pool; // 통별 분리: 신화도 자기 통에서만 나옴 (SQL 204)
 export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
@@ -211,6 +213,8 @@ export const ITEMS = [
   ...DARK_ITEMS.map((d) => ({ ...d, [{ paddle: 'model', head: 'hat', body: 'outfit', acc: 'acc' }[d.cat]]: d.id, ...(d.cat === 'paddle' ? { sound: 'pan' } : {}) })),
   ...GEAR.map((g) => ({ id: g.id, cat: g.slot, name: g.name, grade: g.grade, gear: g })),
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
+  // ❄️·△ 스매시·감정표현 시리즈 꾸미기 (1차 6종, SQL 204)
+  ...SERIES_ITEMS,
 ];
 // 🎖️ 획득 전용(pool 'earn') = 뽑기에서 안 나오는 것: 업적 옷(ach)·단골 옷(npc)·김제빵 차림(kimch). 옷장에서 따로 모아 보임
 for (const it of ITEMS) if (!it.pool) it.pool = it.ach || it.npc ? 'earn' : CATS[it.cat].pool;
@@ -334,7 +338,7 @@ export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThu
   scene.remove(obj);
   obj.traverse((o) => {
     if (o.geometry && !isShared(o.geometry)) o.geometry.dispose();
-    for (const mt of [].concat(o.material || [])) { if (mt.map && !isShared(mt.map)) mt.map.dispose(); mt.dispose(); }
+    for (const mt of [].concat(o.material || [])) { if (mt.map && !isShared(mt.map)) mt.map.dispose(); if (!isShared(mt)) mt.dispose(); }
   });
   return url;
 }
@@ -406,13 +410,23 @@ export function faceImage(it, px = 128) {
   }
   return thumbs[key];
 }
-// 악세사리: 흰 머리 + 3D 악세사리를 살짝 비스듬히 정면에서 (입체감이 잘 보이게)
+// 악세사리: 흰 머리(또는 attach:'body'면 몸+머리) + 3D 악세사리를 살짝 비스듬히 정면에서 (입체감이 잘 보이게)
 export function accImage(it, px = 128) {
   const key = it.id + '/' + px;
   if (thumbs[key] != null) return thumbs[key];
   try {
     const g = new THREE.Group();
     const a = it.acc ? makeAcc(it.acc, { swingT: -1 }) : null;
+    if (a?.attach === 'body') {
+      mesh(new THREE.CapsuleGeometry(0.18, 0.62, 6, 16), lam('#f6f5f1'), 0, 0.5, 0, g);
+      if (!a.hideHead) mesh(new THREE.SphereGeometry(0.16, 20, 14), lam('#f6f5f1'), 0, 1.17, 0, g);
+      g.add(a.group);
+      if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30);
+      g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
+      g.rotation.y = Math.PI + 0.45;
+      thumbs[key] = snap(g, px, 0.66, 1.2);
+      return thumbs[key];
+    }
     if (!a?.hideHead) headBall(g);
     if (a) { g.add(a.group); if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30); }
     g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
@@ -474,7 +488,7 @@ const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`] || GEAR_FILES[`./th
 export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
-  if (file) return it.grade === 'myth' && (it.cat === 'smash' || it.cat === 'emote') ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시·감정표현 = 빛이 스쳐 지나감 (dress.css)
+  if (file) return it.grade === 'myth' && (it.cat === 'smash' || it.cat === 'emote' || it.cat === 'body') ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시·감정표현·몸 = 빛이 스쳐 지나감 (dress.css)
   if (it.cat === 'smash') return `<img class="sw img" src="${smashImage(it)}" alt="" />`;
   if (it.cat === 'emote' && it.grade === 'myth') return mythicEmoteSwatchHtml(it);
   if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)

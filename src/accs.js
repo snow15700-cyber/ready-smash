@@ -107,13 +107,28 @@ export const ACCS = [
 ].map(([id, name, grade, pool, item]) => ({ id, name, grade, pool, ...(item ? { item } : {}) })); // item = 아이템 id가 acc_<id>가 아닐 때
 const HIDE_FACE = new Set([]); // 얼굴 아이템을 가리는 악세사리 (12/16 사용자: 🦸 영웅 가면은 얼굴을 끄지 않고 위에 얹기만 — 눈은 가려도 되고 입·볼이 보이게)
 const HIDE_HEAD = new Set();
+const ATTACH = {}; // 부착 위치: 기본 'head'(머리 중심), 'body'(몸 루트 — 어깨·등 파츠)
 
 export function makeAcc(id, char) {
   if (!BUILD[id]) return null;
   const group = new THREE.Group();
   const r = BUILD[id](group, char) || null;
   const update = typeof r === 'function' ? r : r?.update || null;
-  return { group, update, react: r?.react || null, hideFace: HIDE_FACE.has(id), hideHead: HIDE_HEAD.has(id) };
+  return {
+    group,
+    update,
+    react: r?.react || null,
+    setRally: r?.setRally || null,
+    setFirstPerson: r?.setFirstPerson || null,
+    hideFace: HIDE_FACE.has(id),
+    hideHead: HIDE_HEAD.has(id),
+    attach: r?.attach || ATTACH[id] || 'head',
+  };
 }
-// 다른 파일에서 악세사리 더하기 (games/kimch/darkLook.js). hideFace: 얼굴 아이템을 가림 · hideHead: 흰 머리까지 숨김(스스로 머리 모양)
-export function addAcc(id, build, { hideFace = false, hideHead = false } = {}) { BUILD[id] = build; if (hideFace) HIDE_FACE.add(id); if (hideHead) HIDE_HEAD.add(id); }
+// 다른 파일에서 악세사리 더하기 (games/kimch/darkLook.js · series/). hideFace: 얼굴 아이템을 가림 · hideHead: 흰 머리까지 숨김 · attach: 'head' | 'body'
+export function addAcc(id, build, { hideFace = false, hideHead = false, attach = 'head' } = {}) {
+  BUILD[id] = build;
+  if (hideFace) HIDE_FACE.add(id);
+  if (hideHead) HIDE_HEAD.add(id);
+  if (attach && attach !== 'head') ATTACH[id] = attach;
+}
