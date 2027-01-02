@@ -37,8 +37,9 @@ const PLAZA_S = {
 let S = PLAZA_S;
 // 🏘️ 광장 주민(games/residents/plazaResidents.js)도 맞으면 움찔함: id → { c: { group }, yaw, npc: true, onHit(세기, dx, dz) }. 보기만 — 업적·미션·연속에는 안 셈
 export const snowNpcs = new Map();
-const figOf = (id) => S.view?.figs?.get(id) || snowNpcs.get(id);
-function* everyone() { if (S.view?.figs) yield* S.view.figs; if (S === PLAZA_S) yield* snowNpcs; }
+const npcs = () => S.npcs || (S === PLAZA_S ? snowNpcs : null); // 주민 (광장 · 마을 stage.npcs)
+const figOf = (id) => S.view?.figs?.get(id) || npcs()?.get(id);
+function* everyone() { if (S.view?.figs) yield* S.view.figs; const N = npcs(); if (N) yield* N; }
 const inShield = (x, z) => (S.shield ? shieldAt(x, z) : null);
 
 const COOLDOWN_MS = 1500;
@@ -907,8 +908,9 @@ function frame() {
       // 착탄 눈가루 + 맞은 캐릭터 움찔 판정 (마을 = S.owner: 던진 사람 화면만 정해서 알려 줌 → 늦은 인터넷에서도 '맞혔는데 안 맞음'이 없게)
       const figs = S.view?.figs, loud = S.loud?.(b.to.x, b.to.z) ?? 1, mineB = b.sender === S.myId();
       let hits = [];
-      if (figs && (!S.owner || mineB)) {
+      if (figs) {
         for (const [id, f] of everyone()) {
+          if (S.owner && !mineB && !f.npc) continue; // 주민은 누가 던졌든 저마다 정함 (자리가 모두에게 같음)
           if (id === b.sender || !(f.c.group.visible || (f.me && S.meHidden?.()))) continue;
           const gp = f.c.group.position;
           if (inShield(gp.x, gp.z)) continue; // 🛡️ 보호막 안 사람은 안 맞음
@@ -918,7 +920,7 @@ function frame() {
         }
         if (S.owner && b.p < RING_P && hits.length > 1) hits = [hits.find((h) => h[0] === b.aim) || hits.sort((q, r) => q[2] - r[2])[0]]; // 작은 눈은 한 명만 (🚂 다닥다닥 붙은 기차)
         for (const [id, f] of hits) hitOne(id, f, b, now);
-        if (S.owner && hits.length) { const ids = hits.sort((q, r) => (r[0] === b.aim) - (q[0] === b.aim) || q[2] - r[2]).map((h) => h[0]); S.sendHits(ids); tellHits(ids, b); } // 겨눈 사람 → 가까운 사람 차례
+        if (S.owner && mineB && hits.some((h) => !h[1].npc)) { const ids = hits.filter((h) => !h[1].npc).sort((q, r) => (r[0] === b.aim) - (q[0] === b.aim) || q[2] - r[2]).map((h) => h[0]); S.sendHits(ids); tellHits(ids, b); } // 겨눈 사람 → 가까운 사람 차례
       }
       const hitSomeone = hits.length > 0, hitCount = hits.filter((h) => !h[1].npc).length;
       if (b.sender === S.myId() && (hitCount || !hitSomeone)) { // 주민만 맞혔으면 세지 않음
