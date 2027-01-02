@@ -15,6 +15,7 @@ import { makeZzz } from '../cats/models.js';
 import { makeNewCat } from '../cats/newCat.js';
 import { FISH } from '../fishing/data.js';
 import * as T from './talk.js';
+import { hushVoice, speak } from '../residents/voice.js';
 
 const { PI, sin, cos, min, max, exp, atan2, hypot } = Math, F = 0.05; // F = 마루 윗면
 
@@ -122,6 +123,7 @@ export function createResident(o) {
   const H = { root: o.scene, camera: () => o.camera, at: head, say: () => nextSay(o.id), onTalk: (on) => { if (!on) mineTalk = null; o.onTalk?.(on); } };
   const on = () => !!mineTalk && T.talkNow() === mineTalk, d = ([x, z]) => hypot(o.st.x - x, o.st.z - z);
   const talk = () => { if (T.busy() || gone) return; end(); o.st.path = []; T.open(o.id, H); mineTalk = T.talkNow(); };
+  const cry = (t) => { bub.set(t); if (t) speak('wake', o.id, t); };
   let wake = []; const play = () => { if (ring >= 0 || T.busy()) return; ring = 0; wake = typeof R.wake === 'function' ? R.wake() : R.wake; toy.play(); };
   const turn = (to) => atan2(sin(to - R.yaw), cos(to - R.yaw)), look = R.out || R.stand;
   // 침대에서 자는 사람: 놀라면 벌떡 일어났다 다시 잠 · 서 있는 사람: 말하면 카메라를 보고, 놀 땐 들썩임
@@ -140,7 +142,7 @@ export function createResident(o) {
     // 누른 가구가 그 사람 것이면 대신 처리 → true (침대 = 말 걸기)
     tap(it) { if (!R.bed || it?.f !== R.bed) return false; if (d(R.near) < R.r) talk(); else o.walkTo(...R.near); return true; },
     tick(t, dt) {
-      if (ring >= 0) { const was = ring; ring += dt; if (was < 0.5 && ring >= 0.5) bub.set(wake[0]); if (was < 2.9 && ring >= 2.9 && len > 3) bub.set(wake[1]); if (ring > 6 && bub.s.visible) bub.s.visible = false; if (ring > len) end(); }
+      if (ring >= 0) { const was = ring; ring += dt; if (was < 0.5 && ring >= 0.5) cry(wake[0]); if (was < 2.9 && ring >= 2.9 && len > 3) cry(wake[1]); if (ring > 6 && bub.s.visible) bub.s.visible = false; if (ring > len) end(); }
       toy.tick(t, dt, ring); pose(t, dt);
       for (const [x, z, r] of solid) { const a = o.st.x - x, b = o.st.z - z, l = hypot(a, b) || 0.01; if (l < r) { o.st.x = x + (a / l) * r; o.st.z = z + (b / l) * r; } }
       if (on()) T.tickBubble(dt); else if (bub.s.visible) { bub.s.position.set(...head()); bub.fit(o.camera, dt); }
@@ -150,7 +152,7 @@ export function createResident(o) {
       k = max(0, min(1, k + (on() ? dt / 0.55 : -dt / 0.4))); if (!k) return; const e = k * k * (3 - 2 * k); camera.position.lerp(shot.p, e); camera.quaternion.slerp(shot.q, e);
       const [a, b] = R.cam, x = b[0] - a[0], z = b[2] - a[2], f = max(-0.3, min(1, ((o.st.x - a[0]) * x + (o.st.z - a[2]) * z) / (x * x + z * z))); if (k > 0.3 && hypot(o.st.x - a[0] - x * f, o.st.z - a[2] - z * f) < 0.75) o.me.visible = o.blob.visible = false;
     },
-    dispose() { gone = true; if (on()) { T.closeBook(true); T.close(); } root.removeFromParent(); toy.dispose(); bub.s.removeFromParent(); bub.dispose(); },
+    dispose() { gone = true; hushVoice('wake'); if (on()) { T.closeBook(true); T.close(); } root.removeFromParent(); toy.dispose(); bub.s.removeFromParent(); bub.dispose(); },
   };
   return api;
 }

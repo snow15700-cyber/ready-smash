@@ -8,6 +8,8 @@ import hornUrl from './sounds/ship-horn.mp3?url';
 import boHitUrl from './sounds/blackout-hit.mp3?url';
 import boCutUrl from './sounds/blackout-cut.mp3?url';
 import gunUrl from './sounds/gun.mp3?url';
+import gloveUrl from './sounds/glove.mp3?url';
+import gripUrl from './sounds/glove-grip.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -90,7 +92,7 @@ export function initAudio() {
   ctx = ready;
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   loadMeows();
-  if (gunWant) loadGunshots();
+  for (const k in shots) if (shots[k].want) loadShot(k);
   pmark(`소리 켜기 ${(performance.now() - t0).toFixed(0)}ms${early ? '' : ' (미리 준비 못 함)'}`);
 }
 export function getAudio() {
@@ -211,9 +213,12 @@ export function playHit(grade, pos, when, skin = null, curve = 0) {
   const out = chain(t, pos, 0.9, true);
   if (curve >= 0.3) {
     const ck = Math.min(1, curve);
-    burst(out, t, { type: 'bandpass', f: 1500 * p, f2: 3600 * p, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
+    const low = skin === 'gauntlet' ? 0.22 : 1; // 건틀렛은 바람 소리도 낮게 '붕'
+    burst(out, t, { type: 'bandpass', f: 1500 * p * low, f2: 3600 * p * low, q: 2.4, amp: (0.09 + 0.11 * ck) * v, a: 0.006, d: 0.038, sweep: 0.085 });
   }
-  if (skin === 'revolver' && gunshot(out, t, { perfect: 'big', hard: 'big', block: 'block', bad: 'block' }[grade] || 'small')) return;
+  const file = { revolver: 'gun', gauntlet: 'glove' }[skin]; // 소리 파일이 있는 신화 탁구채
+  if (file && playShot(file, out, t, { perfect: 'big', hard: 'big', block: 'block', bad: 'block' }[grade] || 'small')) return;
+  const thud = { gauntlet_click: 'big', gauntlet_wake: 'wake' }[skin]; if (thud && playShot('grip', out, t, thud)) return;
   if (skin && HIT_SKINS[skin]) {
     // 등급: 퍼펙트일수록 크고 밝게 (bad는 얇고 작게, block은 먹먹하게)
     const isHard = grade === 'hard';
@@ -328,7 +333,7 @@ const GUITAR_CHORDS = [
 let chordIdx = 0;
 
 // 소리마다 음량 맞추기 (기본 타구음과 비슷하게 들리게. 수세미는 일부러 작게)
-const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1 };
+const SKIN_GAIN = { bread: 2.3, melon: 2.2, fish: 1.7, plastic: 1.4, sponge: 2.3, pan: 1.15, guitar: 1.9, keyboard: 1.6, mouse: 2.8, phone: 2.3, duck: 0.65, hammer: 1.05, katana: 1.1, katana_wake: 1.2, katana_click: 1.1, revolver: 1, revolver_wake: 1.1, revolver_click: 1, gauntlet: 1, gauntlet_wake: 1, gauntlet_click: 1 };
 
 const HIT_SKINS = {
   // 식빵·바게트·도넛·와플·피자: 빵 '푸석'
@@ -507,6 +512,13 @@ const HIT_SKINS = {
   revolver_click(o, t, { k }) { // 후~
     burst(o, t, { f: 900, f2: 1700, q: 0.9, amp: 0.3 * k, a: 0.07, d: 0.16, sweep: 0.2 });
   },
+  // 신화 황금 건틀렛(paddle-myth.md): 소리 파일(GLOVE_MODE)을 아직 못 받았을 때만 쓰는 합성음. 모두 둔탁한 '쿵'
+  gauntlet(o, t, { k, p }) {
+    burst(o, t, { type: 'lowpass', f: 700, f2: 180, q: 0.7, amp: 0.6 * k, a: 0.002, d: 0.05, sweep: 0.08 });
+    mode(o, t, 72 * p, 0.6 * k, 0.11, 0.8); mode(o, t, 148 * p, 0.35 * k, 0.05, 0.6);
+  },
+  gauntlet_wake(o, t, { k }) { for (const [d, a] of [[0, 0.6], [0.2, 1]]) { mode(o, t + d, 58, 0.6 * k * a, 0.16, 0.7); burst(o, t + d, { type: 'lowpass', f: 420, f2: 120, q: 0.7, amp: 0.45 * k * a, a: 0.003, d: 0.07, sweep: 0.1 }); } },
+  gauntlet_click(o, t, { k }) { for (const [d, a] of [[0, 1], [0.11, 0.5]]) { mode(o, t + d, 68, 0.6 * k * a, 0.12, 0.7); burst(o, t + d, { type: 'lowpass', f: 600, f2: 150, q: 0.7, amp: 0.5 * k * a, a: 0.002, d: 0.05, sweep: 0.08 }); } },
   // 신화 칼(paddle-myth.md): '챙' 맑은 쇳소리 + 짧은 바람. 퍼펙트일수록 길게 울림
   katana(o, t, { k, p, grade }) {
     const long = grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3;
@@ -751,30 +763,40 @@ function loadMeows() {
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }
 }
-// 🤠 총소리 파일 (paddle-myth.md 8장): 총을 든 사람이 있을 때만 받음. 녹음 파일로 바꾸려면 mp3만 갈아 끼우면 됨
+// 🤠☄️ 신화 탁구채 소리 파일 (paddle-myth.md 8·10장): 그 탁구채가 있을 때만 받음. 녹음 파일로 바꾸려면 mp3만 갈아 끼우면 됨
 //  파일마다 앞의 빈 곳을 재어 건너뜀(치는 순간과 딱 맞게) · 같은 소리를 세기만 바꿈: 팡!·스매시·컷신은 끝까지 크게, 톡·스핀은 짧고 작게, 블록·BAD는 더 낮고 먹먹하게
 const GUN_MODE = { // 길이 · 크기 · 빠르기(낮을수록 낮은 소리) · 높은 소리 자르기 · 줄어들기 시작(초)·빠르기
   big: { gain: 0.85, rate: 1, cut: 16000 },
   small: { len: 0.34, gain: 0.4, rate: 1.12, cut: 7000, hold: 0.05, fade: 0.075 },
   block: { len: 0.3, gain: 0.46, rate: 0.92, cut: 1900, hold: 0.035, fade: 0.05 },
 };
-let gun = null, gunWant = false; // gun = 받는 중(Promise) 또는 { buf, from }
-export function loadGunshots() {
-  gunWant = true; if (!ctx || gun) return;
-  gun = fetch(gunUrl).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {
+const GLOVE_MODE = {
+  big: { gain: 0.95, rate: 0.94, cut: 2600 },
+  small: { len: 0.45, gain: 0.66, rate: 1.16, cut: 1500, hold: 0.07, fade: 0.09 },
+  block: { len: 0.45, gain: 0.66, rate: 0.98, cut: 950, hold: 0.07, fade: 0.09 },
+};
+const shots = { gun: { url: gunUrl, modes: GUN_MODE }, glove: { url: gloveUrl, modes: GLOVE_MODE }, grip: { url: gripUrl, modes: { big: { gain: 0.95, rate: 1, cut: 2600 }, wake: { gain: 0.8, rate: 0.72, cut: 1200 } } } }; // .got = 받는 중(Promise) 또는 { buf, from } · .want
+function loadShot(k) {
+  const S = shots[k]; S.want = true; if (!ctx || S.got) return;
+  S.got = fetch(S.url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => {
     const d = buf.getChannelData(0); let top = 0, i = 0; for (const v of d) top = Math.max(top, Math.abs(v)); while (i < d.length && Math.abs(d[i]) < top * 0.12) i++;
-    gun = { buf, from: Math.max(0, i / buf.sampleRate - 0.0006) };
-  }).catch((e) => { console.warn('[총소리]', e); gun = null; });
+    S.got = { buf, from: Math.max(0, i / buf.sampleRate - 0.0006) };
+  }).catch((e) => { console.warn('[탁구채 소리]', k, e); S.got = null; });
 }
-function gunshot(out, t, mode, gain = 1) { // 파일이 아직 없으면 false (부르는 쪽이 옛 합성음)
-  if (!gun?.buf) { if (gunWant) loadGunshots(); return false; }
-  const m = GUN_MODE[mode], s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
-  s.buffer = gun.buf; s.playbackRate.value = jitter(0.035) * m.rate;
+function playShot(k, out, t, mode, gain = 1) { // 파일이 아직 없으면 false (부르는 쪽이 합성음)
+  const S = shots[k], got = S.got;
+  if (!got?.buf) { if (S.want) loadShot(k); return false; }
+  const m = S.modes[mode], s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  s.buffer = got.buf; s.playbackRate.value = jitter(0.035) * m.rate;
   lp.type = 'lowpass'; lp.frequency.value = m.cut;
   g.gain.setValueAtTime(gain * m.gain, t); if (m.fade) g.gain.setTargetAtTime(0, t + m.hold, m.fade);
-  s.connect(lp).connect(g).connect(out); s.start(t, gun.from, m.len || gun.buf.duration);
+  s.connect(lp).connect(g).connect(out); s.start(t, got.from, m.len || got.buf.duration);
   return true;
 }
+const gunshot = (out, t, mode, gain) => playShot('gun', out, t, mode, gain);
+export const loadGunshots = () => loadShot('gun');
+export const loadGlove = () => { loadShot('glove'); loadShot('grip'); };
+export function playGlove(kind = 'big', pos = null, gain = 1) { if (!ctx) return; const t = ctx.currentTime, out = chain(t, pos, 0.9, true); kind === 'grip' ? playShot('grip', out, t, 'big', gain) : playShot('glove', out, t, kind, gain); } // 컷신·승리 포즈
 export function playGunshot(pos = null) { if (!ctx) return false; const t = ctx.currentTime; return gunshot(chain(t, pos, 0.9, true), t, 'big'); }
 function playSample(key, out, when, gain = 1, offset = 0) {
   const buf = meowBuf[key];

@@ -538,7 +538,9 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
       }
 
       // 친 사람 몸동작은 motion/cutPose.js meteor: 하늘로 팔을 높이 들어 힘의 보석 조사 → 1.88 아래(상대 방향)로 묵직하게 끌어내려 투척!
-      const handX = ch.x + sx * 0.18, handY = e < WT_M.throwAt ? 1.38 : 1.38 - 0.56 * easeOut(lin(e, WT_M.throwAt, WT_M.hit)), handZ = ch.z + f * 0.28;
+      let handX = ch.x + sx * 0.18, handY = e < WT_M.throwAt ? 1.38 : 1.38 - 0.56 * easeOut(lin(e, WT_M.throwAt, WT_M.hit)), handZ = ch.z + f * 0.28;
+      const glove = c.char.paddleModel?.userData.pair === 'meteor' ? c.char.paddleModel.userData : null; // ☄️ 짝 장갑이면 광선이 진짜 주먹에서, 떠 있는 보석은 손등의 보석이 대신함 (paddle-myth.md)
+      if (glove) { c.char.group.updateMatrixWorld(true); glove.fistAt(tC, 0.03); handX = tC.x; handY = tC.y; handZ = tC.z; }
       if (onStage) {
         if (e < WT_M.throwAt) {
           ball.visible = false; // 공은 아직 운석으로 빚어지기 전
@@ -568,8 +570,10 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
         gemMesh.rotation.y += dt * 4.5; gemMesh.rotation.x += dt * 3.0;
         const gPulse = 0.9 + 0.25 * Math.sin(e * 32);
         gemMesh.scale.setScalar((e < WT_M.stage ? 0.7 : 1.15) * gPulse);
+        if (glove) gemMesh.visible = false;
         gemGlow.position.copy(gemMesh.position);
         gemGlow.scale.setScalar((e < WT_M.stage ? 0.42 : 0.78) * gPulse);
+        if (glove) { gemGlow.visible = e >= WT_M.beam; gemGlow.scale.multiplyScalar(0.55); }
         gemGlow.material.opacity = e < WT_M.throwAt ? 0.9 : 0.9 * (1 - lin(e, WT_M.throwAt, WT_M.hit));
       }
 
