@@ -11,6 +11,7 @@ import { hud } from './hud.js';
 import { closeWindow, curScreen, show } from './screen.js';
 import { $, QUIET_M, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
+import { arrange, closetTools, emptyNote, splitOwned } from './closetTools.js';
 import { poolList, poolPeek } from './poolList.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
@@ -297,6 +298,7 @@ export function renderDress() {
   $('pane-title').classList.toggle('hidden', !tt);
   $('cat-chips').classList.toggle('hidden', g || tt);
   $('item-grid').classList.toggle('hidden', g || tt);
+  showTools(!g && !tt && closetGroup !== 'fish');
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
   renderOutfitSets(dressTab === 'closet');
   renderCarry(!SOLO && !g && !tt && (closetCat === 'paddle' || closetCat === 'rod'));
@@ -343,14 +345,16 @@ function renderChips() {
 }
 // 🎖️ 획득 전용(뽑기에서 안 나옴)은 맨 아래에 따로 모음 (사용자 확정 1/2)
 // 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
-function withXmasTop(list, card) {
+function withXmasTop(list, card, split = false) { // split = 가진 것 / 없는 것 제목으로 나눔 (낚시 칸은 따로 나눔)
+  const mid = (l) => (split ? splitOwned(l, owns, card) : l.map(card).join(''));
   const x = list.filter((i) => i.pool === 'xmas'), e = list.filter((i) => i.pool === 'earn');
-  if (!x.length && !e.length) return list.map(card).join('');
+  if (!x.length && !e.length) return mid(list);
   return (x.length ? `<li class="grid-sep xmas">🎄 크리스마스 한정${xmasLeftText() ? ` · 12/31까지 (${xmasLeftText()})` : ''}</li>` + x.map(card).join('') : '')
-    + (x.length ? '<li class="grid-sep">기본 아이템</li>' : '') + list.filter((i) => i.pool !== 'xmas' && i.pool !== 'earn').map(card).join('')
+    + (x.length && !split ? '<li class="grid-sep">기본 아이템</li>' : '') + mid(list.filter((i) => i.pool !== 'xmas' && i.pool !== 'earn'))
     + (e.length ? '<li class="grid-sep">획득 전용 · 뽑기에서 나오지 않아요</li>' + e.map(card).join('') : '');
 }
 
+const showTools = closetTools($('item-grid'), () => { playUI('click'); renderGrid(); });
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 let lastGridKey = '';
 const cardRevHtml = (it, have, isOn) => {
@@ -369,7 +373,8 @@ function renderGrid() {
   const anim = gridKey !== lastGridKey;
   lastGridKey = gridKey;
   const on = equipped(myEquip(), closetCat)?.id;
-  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (closetGroup === 'fish' ? gearKind(a) - gearKind(b) : 0) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
+  const tidy = closetGroup !== 'fish', all = ITEMS.filter((i) => inGroup(i, closetCat));
+  const list = tidy ? arrange(all, owns, kimVeil) : all.sort((a, b) => (owns(b.id) - owns(a.id)) || (closetGroup === 'fish' ? gearKind(a) - gearKind(b) : 0) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
   let idx = 0;
   const grid = $('item-grid');
   let sep = -1; // 🎣 지금까지 제목을 붙인 칸 (items.md 5장)
@@ -383,7 +388,7 @@ function renderGrid() {
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
       const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have || open ? '' : `<span class="corner">${ic('lock')}</span>`;
       return `${head}<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${hid ? veilPic(it) : swatch(it)}<span class="nm">${hid ? '???' : esc(it.name)}</span>${price}<i class="bar"></i></li>`;
-    }) : '<li class="empty-msg">곧 열려요!</li>';
+    }, tidy) + (tidy ? emptyNote(list) : '') : all.length ? emptyNote(list) : '<li class="empty-msg">곧 열려요!</li>';
   };
   if (anim) write();
   else flipList(grid, 'li[data-id]', (el) => el.dataset.id, write);
@@ -395,7 +400,7 @@ function renderEmoteGrid() {
   const anim = gridKey !== lastGridKey;
   lastGridKey = gridKey;
   const slots = emoteSlots(myEquip());
-  const list = ITEMS.filter((i) => inGroup(i, 'emote')).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
+  const list = arrange(ITEMS.filter((i) => inGroup(i, 'emote')), owns);
   let idx = 0;
   const grid = $('item-grid');
   const write = () => {
@@ -405,13 +410,12 @@ function renderEmoteGrid() {
       const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
       const corner = isOn ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
       return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
-    });
+    }, true) + emptyNote(list);
   };
   if (anim) write();
   else flipList(grid, 'li[data-id]', (el) => el.dataset.id, write);
 }
 const EMO_USE = SOLO ? '승리 포즈' : '광장·승리 포즈';
-const gOrder = { common: 0, rare: 1, legend: 2, myth: 3 };
 function renderSlots() {
   const slots = emoteSlots(myEquip());
   $('emote-slots').innerHTML = `<div class="es-head">${ic('hand')} 내 감정표현 <small>${EMO_USE}에 쓸 ${EMOTE_SLOTS}개</small></div><div class="es-row">`
