@@ -181,7 +181,7 @@ ${lit ? '#ifndef FLAT_SHADED\nvNormal = normalize(mat3(viewMatrix) * (mat3(uBend
       qt.setFromAxisAngle(UP, at.tw); qb.setFromAxisAngle(ax.set(at.dz, 0, -at.dx), at.a);
       chest.quaternion.copy(qb).multiply(qt);
       chest.position.set(0, -BEND.neck, 0).applyQuaternion(chest.quaternion); chest.position.x += at.x; chest.position.y += at.y; chest.position.z += at.z;
-      const own = !char.head.visible; // 머리까지 옷인 캐릭터(병아리 등): 얼굴은 좌우로만 돌림 (몸 위쪽을 비틀어서)
+      const own = !!char.parts().outfit?.hideHead; // 머리까지 옷인 캐릭터(병아리 등): 얼굴은 좌우로만 돌림 (몸 위쪽을 비틀어서)
       const yaw = -at.tw * b.gaze;
       if (own) neck.quaternion.setFromAxisAngle(UP, yaw);
       else neck.quaternion.copy(one).slerp(qb.copy(chest.quaternion).invert(), b.gaze);

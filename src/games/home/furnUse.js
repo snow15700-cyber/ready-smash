@@ -21,7 +21,7 @@ export const SEATS_OF = {
 //  A = 이불 위에 똑바로 — 몸 전체가 캐릭터인 옷(병아리·펭귄처럼 머리를 숨기는 옷)은 이불 밖으로 나올 머리가 없어서 이렇게
 const FOOT = 0.5;
 export const LIE = { A: { name: '이불 위에 똑바로', up: 0.18 }, B: { name: '이불 덮고 머리만', up: 0.1 } };
-export const lieStyle = (c) => (c.head.visible ? 'B' : 'A');
+export const lieStyle = (c) => (c.parts().outfit?.hideHead ? 'A' : 'B');
 export function liePose(char, style = lieStyle(char)) {
   const b = char.body, off = char.hands?.off, off0 = off?.position.clone(), arm = char.arm, arm0 = arm.position.clone(), vis = new Map();
   const keep = new Set([char.head, char.hatAt, char.faceAt, char.accAt]);
